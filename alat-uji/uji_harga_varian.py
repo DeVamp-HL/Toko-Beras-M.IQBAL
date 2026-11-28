@@ -108,7 +108,9 @@ var HM = hitungMasuk({ id: null, tanggal: '2026-11-28', pemasok: 'RODA MAS', car
 ok('hitungMasuk: baris 55 · Royal 14.600 membawa arahVarian ▲100 dari IR64 Apex · Royal terakhir (AJ 25 Nov)', HM.baris[0].arahVarian && HM.baris[0].arahVarian.arah === 'naik' && HM.baris[0].arahVarian.lalu.tanggal === '2026-11-25', J(HM.baris[0].arahVarian));
 
 // ---- 5 · Laporan › Harga beli
-var RG = lpRentangHargaBeli('bulan', new Date()), RL = lpRentangHargaBeli('lalu', new Date()), R3 = lpRentangHargaBeli('3', new Date()), RS = lpRentangHargaBeli('semua', new Date());
+// patokan 'hari ini' DIBEKUKAN 28 Nov 2026 siang WIB (dulu new Date() → bom waktu: gagal sejak 29 Nov)
+var KINI = new Date(2026, 10, 28, 12, 0, 0);
+var RG = lpRentangHargaBeli('bulan', KINI), RL = lpRentangHargaBeli('lalu', KINI), R3 = lpRentangHargaBeli('3', KINI), RS = lpRentangHargaBeli('semua', KINI);
 ok('rentang pilihan: bulan ini 1–28 Nov; bulan lalu 1–31 Okt; 3 bulan 1 Sep–28 Nov; semua s.d. hari ini', RG.dari === '2026-11-01' && RG.sampai === '2026-11-28' && RL.dari === '2026-10-01' && RL.sampai === '2026-10-31' && R3.dari === '2026-09-01' && RS.sampai === '2026-11-28', J([RG, RL, R3, RS]));
 var HB = lpHargaBeli('2026-11-01', '2026-11-28', 'laris'); var bk = function (k) { return HB.baris.find(function (x) { return x.kunci === k; }); };
 ok('terlaris Nov: IR64 Apex · Royal paling atas (AJ 1.560.000 + 55 800.000 = 2.360.000, 150 kg, anggota AJ & 55); IR42 Select · Royal 850.000; Perahu Layar terjual dari buku 25 kg',
