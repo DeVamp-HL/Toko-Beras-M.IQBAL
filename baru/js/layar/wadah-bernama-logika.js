@@ -314,6 +314,10 @@ export function wbDokAtur(ubah, w) {
   const data = { id: w.idUnik(), tanggal: w.tanggal, jam: w.jam, tipe: 'atur', penuhKg: A.penuhKg, puncakKg: A.puncakKg, isiUlangKg: A.isiUlangKg, takarKg: A.takarKg, susutWajarKg: A.susutWajarKg, sisihKg: A.sisihKg,
     merekKarung: A.merekKarung.slice(), daftar: A.daftar.slice(), resep: Object.assign({}, A.resep) };
   if (A.literanLangsung) data.literanLangsung = A.literanLangsung.slice();
+  // 29 Nov 2026: berat 1 liter (kolom kgPerLiter) WAJIB ikut dibawa — dulu tertinggal, sehingga tombol literan langsung / ganti nama wadah diam-diam
+  // mengembalikan semua jualan sesudahnya ke 0,82 kg (terjadi 28 Nov 21:23: setelan 0,9 untuk 13 merek hilang). kgPerLiter membaca aturan TERBARU saja.
+  const kgl = A.kgPerLiter || { bawaan: null, merek: {} };
+  if (kgl.bawaan !== null || Object.keys(kgl.merek || {}).length) data.kgPerLiter = { bawaan: kgl.bawaan, merek: Object.assign({}, kgl.merek) };
   return { koleksi: 'wadahLiteran', data: Object.assign(data, ubah || {}) };
 }
 /** Tandai / lepas satu merek sebagai literan-langsung: aturan wadah baru (kolom lain dibawa apa adanya). */
@@ -359,7 +363,11 @@ export function wbSusunGantiNama(lama, baru, w) {
   const KBL = K.stokSendiri ? wbKarungBelakangWadah(L) : [];
   const kbMinus = KBL.filter((k) => k.bukuKg < -0.004);
   if (kbMinus.length) return { tolak: 'Karung di belakang ' + L + ' tercatat minus (' + kbMinus.map((k) => k.merk + ' ' + wbKG(k.bukuKg)).join(', ') + ') — samakan karungnya dulu, baru ganti nama' };
-  const dokumen = [wbDokAtur({ daftar, resep, gantiNama: { dari: L, ke: B } }, w)];
+  // berat 1 liter milik nama lama ikut pindah ke nama baru (seperti harga liternya), kecuali nama baru sudah punya angka sendiri
+  const kglL = A.kgPerLiter || { bawaan: null, merek: {} }; const kglMerek = Object.assign({}, kglL.merek);
+  if (kglMerek[L] !== undefined) { if (kglMerek[B] === undefined) kglMerek[B] = kglMerek[L]; delete kglMerek[L]; }
+  const ubahKgl = kglL.bawaan !== null || Object.keys(kglMerek).length ? { kgPerLiter: { bawaan: kglL.bawaan, merek: kglMerek } } : {};
+  const dokumen = [wbDokAtur(Object.assign({ daftar, resep, gantiNama: { dari: L, ke: B } }, ubahKgl), w)];
   if (K.stokSendiri) { const lahir = wbDokLahir([{ merk: wbKunci(B), stokWadah: B }], w); if (lahir) dokumen.push(lahir);
     if (K.totalKg > 0.004) dokumen.push(wbDokPindah([{ merk: K.kunci, kg: K.totalKg }], wbKunci(B), w, { gantiNamaWadah: { dari: L, ke: B }, keterangan: 'Ganti nama wadah ' + L + ' → ' + B + ': stok wadah ' + wbKG(K.totalKg) + ' ikut pindah' }));
     // 39b no. 6: komposisi turunan (merek asal) ikut dibawa titik samakan nama baru — riwayat isi ulangnya bernama L, jadi tanpa ini B "belum ada isi ulang"
