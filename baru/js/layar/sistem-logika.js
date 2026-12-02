@@ -15,7 +15,7 @@ import { tempoPemasok, petaGulir, gulirBon } from './bon-pemasok-logika.js';
 import { kantongLama } from './wadah-jual-logika.js';
 import { RP, ANGKA, hariIniIso, jamKini, tanggalPendek } from '../inti/format.js';
 import { semuaBon, pesanTagih, pnHariTagih } from './bon-logika.js';
-import { SERVER_BUKA, PERAN_BUKAN_OWNER } from '../data/akses.js';
+import { SERVER_BUKA, PERAN_BUKAN_OWNER, BUAT_STAF } from '../data/akses.js';
 import { HB_TEMPAT } from '../data/hemat-baca.js';
 // owner 7 Okt (JS2-C): bawaan batas nego satu sumber
 import { NG_BAWAAN, ngPeriksaMinta } from './nego-logika.js';
@@ -667,6 +667,21 @@ export const SS_PENGINGAT_OWNER = 'Pengingat ini diselesaikan atau ditunda owner
 export const SS_PENGINGAT_ATUR_OWNER = 'Aturan pengingat (nyala / mati, siapa yang diingatkan, hari sebelum) diatur owner — tablet hanya melihat.';
 /** Boleh menyelesaikan / menunda / mengirim WA / mengatur pengingat: owner. Tanpa akun (membaca cadangan) = owner, sama dengan layar Menu lain. */
 export const ssPengingatOwner = (akun) => !akun || akun.jenis === 'owner';
+// K34 sanggahan (3 Des 2026): "hanya melihat" bukan berarti tablet tidak mencatat apa-apa di sekitar pengingat. (1) Bayaran PELANGGAN (janji bayar, faktur,
+// hari tagih) dicatat tablet sendiri di Pelanggan → Bon (akses.js BUAT_STAF.piutangMutasi) — kalau tablet hanya mengabari owner lalu menaruh tunainya di laci,
+// piutang orang itu tetap dan laci malam itu lebih sebesar bayarannya. (2) Penjaga laci MENGISI cek timbangan & gudang dan kalender kepatuhan di lembar ini
+// (BUAT_STAF.cekGudang / kepatuhanCek, rules v19 / v22). Kalimat panel & kaki tab Kalender akun bukan owner menyebut keduanya menurut hak akun itu.
+export const SS_PENGINGAT_UANG_PELANGGAN = ['janji', 'faktur', 'tagih'];
+export const SS_PENGINGAT_BAYAR_PELANGGAN = 'Kalau pelanggan sudah bayar, catat dulu bayarannya di Pelanggan → Bon. Pengingatnya diselesaikan atau ditunda owner — kabari owner lewat Obrolan di lonceng.';
+const ssBuatStaf = (akun, koleksi) => !!akun && (BUAT_STAF[koleksi] || []).indexOf(akun.peran) >= 0;
+/** Kalimat panel pengingat terpilih untuk akun bukan owner: pengingat uang pelanggan → catat bayarannya dulu di Pelanggan → Bon (bila akun ini boleh mencatatnya). */
+export const ssPengingatKalimatLihat = (p, akun) => (p && SS_PENGINGAT_UANG_PELANGGAN.indexOf(p.jenis) >= 0 && ssBuatStaf(akun, 'piutangMutasi') ? SS_PENGINGAT_BAYAR_PELANGGAN : SS_PENGINGAT_OWNER);
+/** Kaki tab Kalender untuk akun bukan owner: yang diisi di lembar ini (Penjaga laci: cek gudang & kalender kepatuhan), siapa menyelesaikan sisanya, di mana bayaran pelanggan dicatat. */
+export function ssPengingatKakiLihat(akun) {
+  const isi = [ssBuatStaf(akun, 'cekGudang') ? 'cek timbangan & gudang' : '', ssBuatStaf(akun, 'kepatuhanCek') ? 'kalender kepatuhan' : ''].filter(Boolean).join(' dan ');
+  return (isi ? isi.charAt(0).toUpperCase() + isi.slice(1) + ' diisi di sini — pilih barisnya. Pengingat lain' : 'Pengingat') + ' diselesaikan atau ditunda owner.'
+    + (ssBuatStaf(akun, 'piutangMutasi') ? ' Bayaran pelanggan tetap dicatat di Pelanggan → Bon.' : '');
+}
 const ssDokPengingat =(p, w, tambahan) => ({ koleksi: 'pengingat', data: Object.assign({ id: p.id, jenis: p.jenis, kunci: p.kunci, jatuh: p.jatuh, teks: p.teks, tanggal: w.tanggal, jam: w.jam, status: 'tunda', catatan: p.catatan || '', tundaHari: p.tunda || 0, tundaKali: p.tundaKali || 0 }, tambahan) });
 export function susunSelesaiPengingat(p, catatan, w) {
   if (!p) return { tolak: 'Pilih pengingatnya' }; if (p.jenis === 'gudang') return { tolak: 'Cek gudang diselesaikan dengan mengisi kelima halnya — tombol SIMPAN CEK di bawah' }; if (p.selesai) return { tolak: 'Sudah ditandai selesai' }; if (p.sisa < 0 && ssKosong(catatan)) return { tolak: 'Pengingat yang sudah lewat butuh catatan: apa yang terjadi?' };

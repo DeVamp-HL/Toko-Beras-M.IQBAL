@@ -4996,8 +4996,27 @@ yang sudah dibereskan owner tidak hilang di tablet: tablet tidak boleh membaca k
   tanpa `window.open`); `bukaAtur` di lembar Pengingat juga menolak.
 - **Rules v28** (`docs/uji-rules-v28.md`): `match /pengingat` read `owner() || staf(['ben'])` (Penjaga laci saja, karyawan tidak), write owner. `akses.js`
   `BACA_BEN_PENGINGAT = ['pengingat']`, dipasang `pendengarPeran` untuk ben saja. Owner MENERBITKAN v28 di Console SEBELUM kode ini tayang (tanpa v28 pendengarnya
-  ditolak dan disebut di Perangkat & antrean). Catatan: rules tidak bisa menyaring per dokumen — Penjaga laci ikut bisa membaca isi pengingat owner (pajak, peringatan
+  ditolak: Jual di tablet Penjaga laci memasang pita merah "koleksi ditolak server: pengingat" tiap dibuka sampai v28 terbit & tablet dimuat ulang — bukan
+  kerusakan penjualan, nota tetap tercatat; juga disebut di Perangkat & antrean). Catatan: rules tidak bisa menyaring per dokumen — Penjaga laci ikut bisa membaca isi pengingat owner (pajak, peringatan
   uang); tablet tidak menggambar pengingat yang tidak ia hitung sendiri.
 - Uji: `uji_menu_baru.py` (logika: penyelesai = owner, pendengar ben ada / karyawan tidak, keadaan terbaca = hilang dari daftar; LAYAR ASLI Menu di jsc sebagai
   tablet / karyawan / owner — L1–L9; statis penolak langkah pertama; kontrol 69/69), `periksa_rules.py` (bentuk v28, model ★PG, pasal baca Penjaga laci = akses.js
   BACA_BEN*; kontrol), `uji_rules_emulator.py` KONTROL_V28 (+ model di `--periksa`). Mesin beku tidak disentuh.
+- **Sanggahan K34 (3 Des 2026), empat temuan terbukti di kotak pasir & dibetulkan:**
+  - *Petunjuk uang hilang di tablet.* Kalimat tablet menyuruh "kabari owner", padahal tablet sendiri mencatat bayaran bon pelanggan (`BUAT_STAF.piutangMutasi`);
+    sebelum K34 kaki tab menulis "bayar pelanggan di Pelanggan → Bon". Kalau tablet menurut kalimat baru lalu menaruh tunai di laci tanpa mencatatnya, piutang
+    orang itu tetap dan laci malam itu lebih sebesar bayarannya (kotak pasir: janji bayar Rp1.380.000). Kini `sistem-logika` `ssPengingatKalimatLihat(p, akun)`:
+    pengingat uang pelanggan (`SS_PENGINGAT_UANG_PELANGGAN` = janji bayar, faktur, hari tagih) → `SS_PENGINGAT_BAYAR_PELANGGAN` ("Kalau pelanggan sudah bayar, catat
+    dulu bayarannya di Pelanggan → Bon. Pengingatnya diselesaikan atau ditunda owner — kabari owner lewat Obrolan di lonceng."); jenis lain tetap `SS_PENGINGAT_OWNER`.
+  - *Kaki tab Kalender bilang "tablet hanya melihat"* padahal Penjaga laci menyimpan cek gudang & kalender kepatuhan di lembar yang sama. Kini
+    `ssPengingatKakiLihat(akun)` menurut hak akun (`BUAT_STAF.cekGudang` / `kepatuhanCek` / `piutangMutasi`): Penjaga laci "Cek timbangan & gudang dan kalender
+    kepatuhan diisi di sini — pilih barisnya. Pengingat lain diselesaikan atau ditunda owner. Bayaran pelanggan tetap dicatat di Pelanggan → Bon."; karyawan tanpa
+    kalimat cek gudang / kepatuhan.
+  - *Tab Aturan tolak diam:* 27 saklar & 54 pil penerima tampak bisa diketuk (cursor pointer) tetapi ketukannya diam, kalimat "diatur owner" baru ada sesudah baris
+    ke-27. Kini kalimatnya (`data-k="atur-owner"`, pita) di ATAS daftar, baris bertanda `pg-aturan lihat`, dan `menu.css` mengunci saklar & pil (`cursor: default;
+    pointer-events: none; opacity: 0.55`). Owner: HTML lembar (kalender, janji / bon / cek gudang terpilih, tab Aturan) tetap byte-sama dengan K34.
+  - *Dokumen v28 mengecilkan akibat* — lihat butir Rules v28 di atas (pita merah Jual). `docs/uji-rules-v28.md`, kepala `firestore.rules` (sidik di
+    `docs/prosedur-pulih-darurat.md` ikut), pesan commit.
+  - Uji: `uji_menu_baru.py` L1a2 L1b L1c L3c L4b L10 (cek gudang lewat 23 Sep disimpan tablet) + logika kalimat per jenis & akun + statis `menu.css`; kontrol
+    +13 (82/82). `periksa_rules.py` `periksa_v28_pita`: kepala rules & docs menyebut pita `koleksi ditolak server: pengingat` persis seperti `app.js` statusTeks yang
+    digambar `jual.js`; kontrol +5.

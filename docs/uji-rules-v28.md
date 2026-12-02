@@ -17,8 +17,12 @@ Yang ikut terbaca Penjaga laci: isi tiap dokumen `pengingat` (jenis, tanggal jat
 pengingat yang di aplikasi hanya dihitung untuk owner (pajak, peringatan uang, selisih laci). Rules tidak bisa menyaring per dokumen untuk pendengar koleksi utuh;
 tablet tidak menggambar pengingat yang tidak ia hitung sendiri.
 
-**Terbitkan v28 SEBELUM kode K34 tayang** (cabang `wip/abc-k31-k34` digabung). Tanpa v28: pendengar `pengingat` di tablet Penjaga laci ditolak server (disebut di
-Menu › Toko ini › Perangkat & antrean), pengingat yang sudah dibereskan owner tetap tampil di lonceng tablet; penjualan dan layar lain tetap jalan.
+**Terbitkan v28 SEBELUM kode K34 tayang** (cabang `wip/abc-k31-k34` digabung). Kalau urutannya meleset (kode tayang dulu), pendengar `pengingat` di tablet
+Penjaga laci ditolak server dan itu **terlihat di layar Jual tablet**: di bawah judul Jual muncul **pita merah `koleksi ditolak server: pengingat`** (kalimat yang
+sama di baris bawah judul Jual dan di lembar akun), menetap tiap Jual dibuka sampai v28 terbit dan aplikasi tablet dimuat ulang; juga disebut di Menu › Toko ini ›
+Perangkat & antrean. **Pita itu bukan kerusakan penjualan**: nota tetap tercatat dan terkirim, hanya keadaan pengingat yang tidak terbaca (pengingat yang sudah
+dibereskan owner tetap tampil di lonceng tablet). Pita itu muncul → terbitkan v28 (urutan di bawah), lalu muat ulang tablet. Karyawan tidak kena (tidak mendengar
+`pengingat`).
 
 ## Urutan (± 5 menit)
 

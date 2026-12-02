@@ -1,8 +1,9 @@
 // ============================================================================
 // ATURAN FIRESTORE v28 FINAL — Toko Beras M.IQBAL (DRAF 3 Des 2026, PENGINGAT DIBACA PENJAGA LACI) = v27 FINAL + PERSIS satu baris baca yang diperluas di
 // blok pengingat (alat-uji/periksa_rules.py membandingkannya dengan firestore.rules.v27; uji server: docs/uji-rules-v28.md). Owner menerbitkan v28 SEKALI lewat
-// Console SEBELUM kode K34 tayang (tanpa v28 pendengar pengingat di tablet Penjaga laci ditolak server dan disebut di Menu › Toko ini › Perangkat & antrean;
-// pengingat yang sudah dibereskan owner tetap tampil di lonceng tablet; layar lain tetap jalan):
+// Console SEBELUM kode K34 tayang (tanpa v28 pendengar pengingat di tablet Penjaga laci ditolak server: Jual di tablet Penjaga laci memasang pita merah
+// "koleksi ditolak server: pengingat" tiap dibuka sampai v28 terbit & tablet dimuat ulang — bukan kerusakan penjualan, nota tetap tercatat; juga disebut di
+// Menu › Toko ini › Perangkat & antrean; pengingat yang sudah dibereskan owner tetap tampil di lonceng tablet):
 //   (v28-1) pengingat read: + staf(['ben']) — Penjaga laci MEMBACA keadaan pengingat (selesai / ditunda / WA hari ini), owner 2 Des 2026: "owner saja yang
 //           menyelesaikan / menunda". Karyawan TIDAK. Tulis (selesai / tunda / WA) TETAP owner saja; tablet tidak punya tombolnya lagi (K34).
 // Kepala v27 di bawah ini apa adanya.

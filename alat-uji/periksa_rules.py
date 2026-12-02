@@ -3066,8 +3066,34 @@ def periksa_v28(rules, r27, c28, akses_js):
         if h27.boleh != harap27: cacat.append('model v28 %s atas firestore.rules.v27 → %s, harap %s (%s)' % (no, 'LOLOS' if h27.boleh else 'DITOLAK', 'LOLOS' if harap27 else 'DITOLAK', 'ubahan v28' if no in BEDA_V27 else 'wajib sama'))
     return cacat
 
-def periksa(rules, koleksi_js, akses_js):
+# Sanggahan K34 (3 Des 2026): kode K34 yang tayang SEBELUM v28 terbit tidak cuma "disebut di Perangkat & antrean" — Jual di tablet Penjaga laci memasang pita
+# merah statusAwas() = statusTeks() "koleksi ditolak server: pengingat" (app.js → jual.js pita-info awas) tiap dibuka sampai v28 terbit & tablet dimuat ulang.
+# Kepala firestore.rules v28 & docs/uji-rules-v28.md wajib menyebut pita itu dengan kalimat PERSIS yang dicetak aplikasi (dan bahwa itu bukan kerusakan
+# penjualan), dan kalimat aplikasinya wajib masih sama — kalau app.js / jual.js berubah, dokumennya ketahuan basi.
+APP_V28_TEKS = None   # kontrol: pengganti isi baru/js/app.js
+PITA_V28 = 'koleksi ditolak server: pengingat'
+
+
+def periksa_v28_pita(rules_mentah):
     cacat = []
+    app = APP_V28_TEKS if APP_V28_TEKS is not None else baca('baru/js/app.js'); jual = baca('baru/js/layar/jual.js')
+    if ("if (statusFb.ditolak && statusFb.ditolak.length) return 'koleksi ditolak server: ' + statusFb.ditolak.join(', ');" not in app
+            or "if ((statusFb.ditolak && statusFb.ditolak.length) || statusFb.galat) return statusTeks();" not in app):
+        cacat.append('app.js statusTeks / statusAwas tidak lagi mencetak "koleksi ditolak server: …" — kalimat pita v28 di kepala firestore.rules & docs/uji-rules-v28.md basi')
+    if "return aw ? h`<div class=\"pita-info awas baca-saja\">${aw}</div>` : '';" not in jual:
+        cacat.append('jual.js tidak lagi menggambar statusAwas sebagai pita merah — kalimat pita v28 di kepala firestore.rules & docs/uji-rules-v28.md basi')
+    kepala = rules_mentah.split('// Kepala v27 di bawah ini apa adanya.')[0]
+    if PITA_V28 not in kepala or 'Jual' not in kepala or 'bukan kerusakan penjualan' not in kepala:
+        cacat.append('kepala firestore.rules v28 tidak menyebut pita merah Jual "%s" (akibat kode K34 tayang sebelum v28 terbit; bukan kerusakan penjualan)' % PITA_V28)
+    dok = DOK_V28_TEKS if DOK_V28_TEKS is not None else (baca('docs/uji-rules-v28.md') if os.path.exists(os.path.join(AKAR, 'docs/uji-rules-v28.md')) else '')
+    m = re.search(r'\*\*Terbitkan v28 SEBELUM[^\n]*\n(?:[^\n]+\n)*', dok)
+    if not m or ('`' + PITA_V28 + '`') not in m.group(0) or 'Jual' not in m.group(0) or 'bukan kerusakan penjualan' not in m.group(0):
+        cacat.append('docs/uji-rules-v28.md bagian "Terbitkan v28 SEBELUM" tidak menyebut pita merah Jual `%s` dan bahwa itu bukan kerusakan penjualan' % PITA_V28)
+    return cacat
+
+
+def periksa(rules, koleksi_js, akses_js):
+    cacat = periksa_v28_pita(rules)
     rules = tanpa_komentar(rules)
     r27, c28 = ke_v27(rules)       # 32 · v28 → v27 (cabut balik satu baris baca pengingat yang diperluas — K34)
     cacat += periksa_v28(rules, r27, c28, akses_js)
@@ -3599,9 +3625,20 @@ if __name__ == '__main__':
                                        "v28: akses.js tanpa 'pengingat' (tablet Penjaga laci tidak mendengar)": (None, None, AK28.replace("export const BACA_BEN_PENGINGAT = ['pengingat'];", "export const BACA_BEN_PENGINGAT = [];")),
                                        'v28: pendengar pengingat tidak dipasang di pendengarPeran': (None, None, AK28.replace("\n  if (akun.peran === 'ben') BACA_BEN_PENGINGAT.forEach((n) => out.push({ nama: n }));", "")),
                                        'v28: pendengar pengingat untuk karyawan juga': (None, None, AK28.replace("if (akun.peran === 'ben') BACA_BEN_PENGINGAT.forEach(", "BACA_BEN_PENGINGAT.forEach(")),
-                                       'v28: pengingat masuk BACA_STAF (karyawan ikut mendengar)': (None, None, AK28.replace("'cekGudang', 'ambilBarang'];", "'cekGudang', 'ambilBarang', 'pengingat'];"))}.items():
+                                       'v28: pengingat masuk BACA_STAF (karyawan ikut mendengar)': (None, None, AK28.replace("'cekGudang', 'ambilBarang'];", "'cekGudang', 'ambilBarang', 'pengingat'];")),
+                                       'v28 (sanggahan K34): docs tidak menyebut pita merah Jual': (DOK28.replace('**pita merah `koleksi ditolak server: pengingat`**', '**pita merah**', 1), None, None),
+                                       'v28 (sanggahan K34): docs mengecilkan akibat lagi ("layar lain tetap jalan", tanpa "bukan kerusakan penjualan")': (DOK28.replace('**Pita itu bukan kerusakan penjualan**', '**Layar lain tetap jalan**', 1), None, None)}.items():
             if (dkx is not None and dkx == DOK28) or (v27x is not None and v27x == V27S) or (akx is not None and akx == AK28): print('KONTROL BASI  ' + nama); kode = 3; continue
             DOK_V28_TEKS, V27_TEKS, AKSES_V28_TEKS = dkx, v27x, akx; c = periksa(R, K, akx if akx is not None else A); DOK_V28_TEKS = V27_TEKS = AKSES_V28_TEKS = None
+            print(('BERBUNYI ' if c else 'DIAM!!   ') + nama + ' → ' + (c[0][:110] if c else '-'))
+            if not c: kode = 3
+        # sanggahan K34 (3 Des 2026): kepala firestore.rules v28 tanpa pita merah Jual / kalimat aplikasi berubah (dokumen basi) wajib ketahuan
+        APP28 = baca('baru/js/app.js')
+        for nama, (rx, apx) in {'v28 (sanggahan K34): kepala firestore.rules tanpa pita merah Jual': (R.replace('// "koleksi ditolak server: pengingat" tiap dibuka', '// pita tiap dibuka', 1), None),
+                                'v28 (sanggahan K34): kepala firestore.rules tanpa "bukan kerusakan penjualan"': (R.replace('— bukan kerusakan penjualan, nota tetap tercatat;', '— nota tetap tercatat;', 1), None),
+                                'v28 (sanggahan K34): app.js mengganti kalimat koleksi ditolak (pita di dokumen basi)': (None, APP28.replace("return 'koleksi ditolak server: ' + statusFb.ditolak.join(', ');", "return 'data ditolak server: ' + statusFb.ditolak.join(', ');", 1))}.items():
+            if (rx is not None and rx == R) or (apx is not None and apx == APP28): print('KONTROL BASI  ' + nama); kode = 3; continue
+            APP_V28_TEKS = apx; c = periksa(rx if rx is not None else R, K, A); APP_V28_TEKS = None
             print(('BERBUNYI ' if c else 'DIAM!!   ') + nama + ' → ' + (c[0][:110] if c else '-'))
             if not c: kode = 3
         # v26: berkas uji server, salinan v25, penjaga kiriman foto & tanda, penyusun tanda — catatan ★FD berkurang / pembanding berubah / penjaga longgar wajib ketahuan
