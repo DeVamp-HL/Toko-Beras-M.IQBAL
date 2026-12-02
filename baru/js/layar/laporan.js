@@ -139,7 +139,7 @@ export function pasangLayarLaporan(akar, opsi) {
     // ---- BIAYA (putaran 38)
     kbBulan: ({ b }) => set({ bulanK: b, kabar: '', pilahK: null }), kbBuka: ({ kId }) => { const o = Object.assign({}, st().bukaKb); o[kId] = !o[kId]; set({ bukaKb: o }); },
     kbPilah: ({ kata }) => set({ pilahK: st().pilahK === kata ? null : kata, kabar: '' }), kbPilahBatal: () => set({ pilahK: null }),
-    kbPilahKe: ({ jenis }) => { const kata = st().pilahK; if (!kata) return; tulis(KB.susunTambahKata(jenis, kata, waktu())); },
+    kbPilahKe: ({ jenis }) => { const kata = st().pilahK; if (!kata) return; return tulis(KB.susunTambahKata(jenis, kata, waktu())); },
     kbAturBuka: () => set({ aturB: KB.drafAturSemua(keyBiaya()), kabar: '' }), kbAturTutup: () => set({ aturB: null }),   // P2: + target bulanan & angka khusus bulan yang dilihat
     kbAturKetik: (v, el) => { const a = Object.assign({}, st().aturB || KB.drafAtur()); const kunci = String(el.dataset.kunci || '').split(':'); if (kunci[1]) { a[kunci[0]] = Object.assign({}, a[kunci[0]]); a[kunci[0]][kunci[1]] = v; } else a[kunci[0]] = v; set({ aturB: a }); },
     kbAturAcuan: () => { const s = st(); const daftar = LP.daftarBulan(kini(), 24); const key = s.bulanK && daftar.some((b) => b.key === s.bulanK) ? s.bulanK : bulanKini(); const D = KB.drafDariAcuan(KB.kendaliBulan(key, kini()), s.aturB || KB.drafAturSemua(key)); const DT = RB.rbDrafAcuanTarget(key, kini(), D.draf); D.draf = DT.draf; D.n += DT.n; set({ aturB: D.draf, kabar: D.n ? D.n + ' angka (anggaran & target) diisi dari acuan terukur (median bulan-bulan lalu, dibulatkan ke ribuan) — belum tersimpan, periksa lalu SIMPAN' : 'Belum ada acuan terukur — bulan-bulan sebelumnya tidak punya catatan jenis itu', kabarAwas: !D.n }); },
@@ -150,8 +150,8 @@ export function pasangLayarLaporan(akar, opsi) {
     abCatBuka: ({ pos, b }) => { const s = st(); if (s.catAb && s.catAb.pos === pos && s.catAb.bulan === b) return set({ catAb: null }); const c = KB.catatanPos(b)[pos] || {}; set({ catAb: { bulan: b, pos, sebab: c.sebab || '', tindakan: c.tindakan || '' }, kabar: '' }); },
     abCatKetik: (v, el) => { const a = Object.assign({}, st().catAb || {}); a[el.dataset.kolom] = String(v).slice(0, KB.AB_CATATAN_MAKS + 20); set({ catAb: a }); },
     abCatBatal: () => set({ catAb: null }),
-    abCatSimpan: () => { const a = st().catAb; if (a) tulis(KB.susunCatatanPos(a.bulan, a.pos, a.sebab, a.tindakan, waktu())); },
-    abCatHapus: () => { const a = st().catAb; if (a) tulis(KB.susunCatatanPos(a.bulan, a.pos, '', '', waktu())); },
+    abCatSimpan: () => { const a = st().catAb; if (a) return tulis(KB.susunCatatanPos(a.bulan, a.pos, a.sebab, a.tindakan, waktu())); },
+    abCatHapus: () => { const a = st().catAb; if (a) return tulis(KB.susunCatatanPos(a.bulan, a.pos, '', '', waktu())); },
     // Pondasi (owner 24 Nov 2026): buka rincian satu lampu · lembar ambang owner (aturanToko/pondasi)
     kwPilih: ({ q }) => set({ kuartalQ: q, kabar: '', aturTq: null }),
     hbRentang: ({ r }) => set({ hbRentang: r, hbBuka: null }), hbUrut: ({ u }) => set({ hbUrut: u }),

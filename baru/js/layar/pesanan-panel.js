@@ -60,23 +60,23 @@ export function buatPanelPesanan(ctx) {
     psUlang: ({ u }) => { const d = draf(); if (d && d.jadwal && PO.PO_ULANG[u]) ubahDraf({ jadwal: Object.assign({}, d.jadwal, { ulang: u }) }); },
     psHari: ({ n }) => { const d = draf(); if (d && d.jadwal) ubahDraf({ jadwal: Object.assign({}, d.jadwal, { hari: Number(n) }) }); },
     psTglBulan: (v) => { const d = draf(); if (d && d.jadwal) set({ psDraf: Object.assign({}, d, { jadwal: Object.assign({}, d.jadwal, { tanggalBulan: String(v || '').replace(/\D/g, '').slice(0, 2) }) }) }); },
-    psSimpan: () => { const d = draf(); if (!d || tahan()) return; tulis(PO.poSusunPesanan(d, ctx.waktu(), { harga: hargaDraf(d) }), Object.assign({ psDraf: null }, formKosong)); },
+    psSimpan: () => { const d = draf(); if (!d || tahan()) return; return tulis(PO.poSusunPesanan(d, ctx.waktu(), { harga: hargaDraf(d) }), Object.assign({ psDraf: null }, formKosong)); },
     // ---- uang muka
     psDpBuka: ({ id }) => { if (tahan()) return; set({ psBuka: { id: String(id), mode: 'dp' }, psDp: '', psDpCara: 'Tunai', psDraf: null }); },
     psDpKetik: (v) => set({ psDp: String(v || '').slice(0, 15) }),
     psDpCara: ({ c }) => set({ psDpCara: c === 'QRIS' ? 'QRIS' : 'Tunai' }),
-    psDpSimpan: () => { const s = S(); if (!s.psBuka || tahan()) return; tulis(PO.poSusunUangMuka(PO.poAmbil(s.psBuka.id), s.psDp, s.psDpCara, ctx.waktu()), { psBuka: null, psDp: '' }); },
+    psDpSimpan: () => { const s = S(); if (!s.psBuka || tahan()) return; return tulis(PO.poSusunUangMuka(PO.poAmbil(s.psBuka.id), s.psDp, s.psDpCara, ctx.waktu()), { psBuka: null, psDp: '' }); },
     // ---- batal (uang muka: jadi saldo / dikembalikan tunai — owner)
     psBatalBuka: ({ id }) => { if (tahan()) return; set({ psBuka: { id: String(id), mode: 'batal' }, psNasib: '', psAlasan: '', psDraf: null }); },
     psNasib: ({ n }) => { if (n === 'kembali' && !owner()) return set({ kabar: 'Mengembalikan uang muka = uang keluar dari laci — owner yang mencatatnya. Pilih "jadi saldo pelanggan", atau minta owner.', kabarAwas: true });
       set({ psNasib: n === 'kembali' ? 'kembali' : 'saldo' }); },
     psAlasan: (v) => set({ psAlasan: String(v || '').slice(0, 120) }),
-    psBatalSimpan: () => { const s = S(); if (!s.psBuka || tahan()) return; tulis(PO.poSusunBatal(PO.poAmbil(s.psBuka.id), s.psNasib, s.psAlasan, ctx.waktu(), { owner: owner() }), { psBuka: null, psNasib: '', psAlasan: '' }); },
+    psBatalSimpan: () => { const s = S(); if (!s.psBuka || tahan()) return; return tulis(PO.poSusunBatal(PO.poAmbil(s.psBuka.id), s.psNasib, s.psAlasan, ctx.waktu(), { owner: owner() }), { psBuka: null, psNasib: '', psAlasan: '' }); },
     psTutupBuka: () => set({ psBuka: null }),
     // ---- jadwal rutin
-    psLewati: ({ id, tgl }) => { if (tahan()) return; tulis(PO.poSusunLewati(id, tgl, ctx.waktu())); },
+    psLewati: ({ id, tgl }) => { if (tahan()) return; return tulis(PO.poSusunLewati(id, tgl, ctx.waktu())); },
     psRutinDaftar: () => set({ psRutinBuka: !S().psRutinBuka }),
-    psJadwalAktif: ({ id, a }) => { if (tahan()) return; tulis(PO.poSusunJadwalAktif(id, a === '1', ctx.waktu())); },
+    psJadwalAktif: ({ id, a }) => { if (tahan()) return; return tulis(PO.poSusunJadwalAktif(id, a === '1', ctx.waktu())); },
   };
 
   // ---------- gambar ----------

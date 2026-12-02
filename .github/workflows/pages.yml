@@ -102,6 +102,10 @@ jobs:
         if: matrix.bagian == 3
         run: python3 alat-uji/periksa_penangan_ganda.py && python3 alat-uji/periksa_penangan_ganda.py --kontrol
 
+      - name: "Sistem baru — paket B (2 Des 2026): penangan yang menulis mengembalikan janjinya ke delegasi (penahan ketukan ganda), Enter & tombol sekunci + kontrol positif"
+        if: matrix.bagian == 1
+        run: python3 alat-uji/periksa_ketuk_ganda.py && python3 alat-uji/periksa_ketuk_ganda.py --kontrol
+
       - name: "Sistem baru — logika layar Jual (kotak pasir) + kontrol positif"
         if: matrix.bagian == 2
         run: python3 alat-uji/uji_jual_baru.py && python3 alat-uji/uji_jual_baru.py --kontrol

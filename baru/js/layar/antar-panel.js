@@ -172,13 +172,13 @@ export function buatPanelAntar(ctx) {
     ajAlasanKetik: (v) => { const s = S(); if (s.ajAlasan) set({ ajAlasan: Object.assign({}, s.ajAlasan, { teks: String(v || '').slice(0, 160) }) }); },
     ajAlasanTutup: () => set({ ajAlasan: null }),
     ajAlasanSimpan: () => { const s = S(); const A = s.ajAlasan; if (!A) return; const sj = AJ.ajCari(A.id); const w = ctx.waktu();
-      tulis(A.jenis === 'batal' ? AJ.ajSusunBatal(sj, A.teks, w) : AJ.ajSusunGagal(sj, A.teks, w, namaAkun()), { ajAlasan: null }); },
+      return tulis(A.jenis === 'batal' ? AJ.ajSusunBatal(sj, A.teks, w) : AJ.ajSusunGagal(sj, A.teks, w, namaAkun()), { ajAlasan: null }); },
     ajSetorBuka: ({ id }) => { const tb = tombolAkun(akun(), 'terimaBon'); if (!tb.boleh) return set({ kabar: tb.kalimat, kabarAwas: true }); const sj = AJ.ajCari(id); if (!sj) return;
       set({ ajSetor: { id: String(id), uang: String(AJ.ajKeadaan(sj, hari()).sisaTagih || ''), caraUang: 'Tunai' }, ajAlasan: null }); },
     ajSetorKetik: (v) => { const s = S(); if (s.ajSetor) set({ ajSetor: Object.assign({}, s.ajSetor, { uang: String(v || '').slice(0, 12) }) }); },
     ajSetorCara: ({ c }) => { const s = S(); if (s.ajSetor) set({ ajSetor: Object.assign({}, s.ajSetor, { caraUang: c === 'QRIS' ? 'QRIS' : 'Tunai' }) }); },
     ajSetorTutup: () => set({ ajSetor: null }),
-    ajSetorSimpan: () => { const s = S(); const X = s.ajSetor; if (!X) return; tulis(AJ.ajSusunSetor(AJ.ajCari(X.id), X, ctx.waktu()), { ajSetor: null }); },
+    ajSetorSimpan: () => { const s = S(); const X = s.ajSetor; if (!X) return; return tulis(AJ.ajSusunSetor(AJ.ajCari(X.id), X, ctx.waktu()), { ajSetor: null }); },
     // gagal antar → owner membatalkan nota (Riwayat) atau mencatat retur: buka Retur atas baris pertama notanya
     ajKeRetur: ({ id }) => { const sj = AJ.ajCari(id); if (!sj) return; const b = (ambilPenjualanSemua() || []).find((p) => String(p.trxId || '') === String(sj.trxIdJual) && !p.dibatalkan);
       if (!b) return set({ kabar: 'Baris nota surat jalan ini tidak ditemukan (sudah dibatalkan?)', kabarAwas: true }); if (ctx.tunjukNota) ctx.tunjukNota(b.id); },

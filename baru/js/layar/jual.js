@@ -92,8 +92,8 @@ export function pasangLayarJual(akar, opsi) {
   const aksi = {
     pilihDilayani: ({ n }) => { const v = String(n || '').slice(0, 40); try { if (v) localStorage.setItem(KUNCI_DILAYANI, v); else localStorage.removeItem(KUNCI_DILAYANI); } catch (e) { /* tidak diingat */ } set({ dilayani: v }); },
     // B2 (owner 17 Nov 2026): owner menjadikan nota tersimpan sebagai faktur (pembeli minta faktur / instansi) — nomor perangkat ini + jatuh tempo pelanggan
-    jadikanFaktur: () => { if (!akunOwner()) return; const x = notaStruk(); if (!x) return; tulisUmum(FK.fkSusunJadikan(x.nota, L.waktuSekarang(S().sekarang || undefined))); },
-    ubahDilayani: ({ n }) => { if (!akunOwner()) return; const x = notaStruk(); if (!x) return; tulisUmum(ST.susunUbahDilayani(x.nota, n, L.waktuSekarang(S().sekarang || undefined))); },
+    jadikanFaktur: () => { if (!akunOwner()) return; const x = notaStruk(); if (!x) return; return tulisUmum(FK.fkSusunJadikan(x.nota, L.waktuSekarang(S().sekarang || undefined))); },
+    ubahDilayani: ({ n }) => { if (!akunOwner()) return; const x = notaStruk(); if (!x) return; return tulisUmum(ST.susunUbahDilayani(x.nota, n, L.waktuSekarang(S().sekarang || undefined))); },
     jalur: ({ jalur }) => set({ jalur, lembar: null, pilih: null }),
     jenisRak: ({ j }) => { jenisRak = jenisRak === j ? '' : (j || ''); gambar(); },
     mode: () => opsi.gantiMode(),
@@ -160,10 +160,10 @@ export function pasangLayarJual(akar, opsi) {
     terapkanNego: () => set(L.terapkanNego(SBN(), S().negoId, L.angkaKetik(S().ketik))),
     negoAlasan: (v) => set({ negoAlasan: String(v || '').slice(0, 80) }),
     pakaiBatasNego: () => { const m = S().negoMinta; if (m && m.batas) set(L.terapkanNego(SBN(), m.id, m.batas)); },
-    mintaOwnerNego: () => { const a = opsi.akun ? opsi.akun() : null; const mb = bolehMintaOwner(a) || {}; if (!mb.boleh) return set({ kabar: mb.kalimat || 'Minta owner belum bisa dari perangkat ini', kabarAwas: true }); tulisUmum(L.susunMintaNego(SBN(), L.waktuSekarang(S().sekarang || undefined))); },
+    mintaOwnerNego: () => { const a = opsi.akun ? opsi.akun() : null; const mb = bolehMintaOwner(a) || {}; if (!mb.boleh) return set({ kabar: mb.kalimat || 'Minta owner belum bisa dari perangkat ini', kabarAwas: true }); return tulisUmum(L.susunMintaNego(SBN(), L.waktuSekarang(S().sekarang || undefined))); },
     pakaiSetuju: ({ id, harga }) => set(L.terapkanNego(SBN(), id, Number(harga))),
     // owner 23 Nov 2026: bonus +1 staf di luar jatah → permintaan ke owner (papan persetujuan & Buku Nego yang sama); sesudah disetujui, ketuk bonus lagi
-    mintaOwnerBonus: () => { const a = opsi.akun ? opsi.akun() : null; const mb = bolehMintaOwner(a) || {}; if (!mb.boleh) { set({ kabar: mb.kalimat || 'Minta owner belum bisa dari perangkat ini', kabarAwas: true }); return; } tulisUmum(L.susunMintaBonus(SBN(), L.waktuSekarang(S().sekarang || undefined))); },
+    mintaOwnerBonus: () => { const a = opsi.akun ? opsi.akun() : null; const mb = bolehMintaOwner(a) || {}; if (!mb.boleh) { set({ kabar: mb.kalimat || 'Minta owner belum bisa dari perangkat ini', kabarAwas: true }); return; } return tulisUmum(L.susunMintaBonus(SBN(), L.waktuSekarang(S().sekarang || undefined))); },
     lepasBonusMinta: () => set({ bonusMinta: null, kabar: '' }),
     // Buku Nego (JS2-C): owner melihat tiap nego hari ini & memutus permintaan nego — keputusan = susunPutusPersetujuan (papan persetujuan yang sama)
     bukaBukuNego: () => { const tb = tombolLuarKisi(opsi.akun ? opsi.akun() : null); if (!tb.boleh) return set({ kabar: tb.kalimat, kabarAwas: true }); set({ lembar: 'bukuNego', ngAlasanTolak: '', kabar: '' }); },
@@ -231,7 +231,7 @@ export function pasangLayarJual(akar, opsi) {
     // B2 (owner 17 Nov 2026): bon lewat batas → MINTA PERSETUJUAN OWNER (Ben, yang boleh bon). Owner memakai "buka kredit sekali" di bawah.
     mintaKredit: () => { const a = opsi.akun ? opsi.akun() : null; const s = S(); const t = L.hitungTagihan(s); const mb = bolehMintaOwner(a) || {}; const tb = tombolAkun(a, 'jualBon');
       if (!mb.boleh || !tb.boleh) return set({ kabar: (!tb.boleh ? tb.kalimat : mb.kalimat) || 'Minta owner belum bisa dari perangkat ini', kabarAwas: true });
-      tulisUmum(FK.fkSusunMinta(a, s.pelanggan, L.bonKeranjang(s, t), L.waktuSekarang(s.sekarang || undefined), { sisaJadiBon: s.cara !== 'Kredit' && t.sisaJadiBon })); },
+      return tulisUmum(FK.fkSusunMinta(a, s.pelanggan, L.bonKeranjang(s, t), L.waktuSekarang(s.sekarang || undefined), { sisaJadiBon: s.cara !== 'Kredit' && t.sisaJadiBon })); },
     bukaKredit: () => { const tb = tombolLuarKisi(opsi.akun ? opsi.akun() : null); if (!tb.boleh) return set({ kabar: tb.kalimat, kabarAwas: true }); set({ kreditDibuka: true, kabar: 'Kredit dibuka sekali untuk nota ini — keputusan owner, tercatat di nota', kabarAwas: false }); },
     // ---- PUTARAN 20: rinci karcis kasir darurat (karcis-logika.js) ----
     bukaKarcis: () => set({ lembar: 'karcis', kabar: '' }),
@@ -280,7 +280,7 @@ export function pasangLayarJual(akar, opsi) {
     },
     kcBatalTutup: () => set({ kcBatal: null }),
     kcBatalAlasan: (v) => set({ kcBatal: Object.assign({}, S().kcBatal || {}, { alasan: String(v || '').slice(0, 120) }) }),
-    kcBatalSimpan: () => { const b = S().kcBatal; if (!b) return; tulisUmum(KC.susunBatalKarcis(b.id, b.alasan, L.waktuSekarang(S().sekarang || undefined))); },
+    kcBatalSimpan: () => { const b = S().kcBatal; if (!b) return; return tulisUmum(KC.susunBatalKarcis(b.id, b.alasan, L.waktuSekarang(S().sekarang || undefined))); },
     urungRinci: async ({ g, asli }) => { const r = KC.susunUrungRinci({ grupNota: g, asliId: asli }, L.waktuSekarang(S().sekarang || undefined)); if (r.tolak) return set({ kabar: r.tolak, kabarAwas: true }); await kirimUrung(r, { lembar: 'karcis' }); },
     simpanRinci: async () => {
       const r = KC.susunRinciDokumen(S(), L.waktuSekarang(S().sekarang || undefined));
@@ -342,7 +342,7 @@ export function pasangLayarJual(akar, opsi) {
     psNilai: (v) => set({ psNilai: String(v || '').slice(0, 15) }),
     simpanPesanan: () => tulisPesanan(L.susunPesananBaru(S(), L.waktuSekarang(S().sekarang || undefined))),
     antarPesanan: ({ id }) => { const tb = tombolAkun(opsi.akun ? opsi.akun() : null, 'pesanan'); if (!tb.boleh) return set({ kabar: tb.kalimat, kabarAwas: true });   // B4: owner + Ben
-      tulisPesanan(L.susunPesananAntar(id, L.waktuSekarang(S().sekarang || undefined))); },
+      return tulisPesanan(L.susunPesananAntar(id, L.waktuSekarang(S().sekarang || undefined))); },
     batalPesanan: ({ id }) => aksi.psBatalBuka({ id }),   // B4: batal lewat panel Pesanan (uang muka → jadi saldo / dikembalikan owner)
     ikatPesanan: ({ id }) => set(L.ikatPesanan(SBN(), id)),   // B1: nego dihitung ulang dengan akun yang masuk
     lepasPesanan: () => set(L.lepasPesanan(S())),
