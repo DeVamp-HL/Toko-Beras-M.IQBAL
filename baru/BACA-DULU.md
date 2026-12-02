@@ -4914,3 +4914,28 @@ Timbang pagi sesudah ada jualan hari baru = penyesuaian stok palsu.
   dulu; catatan yang dibatalkan sebelum tutup lalu dipulihkan sesudahnya ikut hari berikutnya.
 - Asap cadangan 2 Des: 34 malam ditutup lewat 00.00, 9 di antaranya akan ditanya (24 Nov 04:29: 5 catatan +1.394.500 sampai jam tutup; 27 Nov 08:50: 25 catatan
   +2.429.500). Uji: `alat-uji/uji_tutup_lewat_malam.py` (+ `--kontrol`, `--banding REV`) — kotak pasir, layar Uang asli di jsc, statis.
+
+## K32 · catatan yang terlambat diketik bisa ditandai "ini terjadi sebelum dihitung" (owner 2 Des 2026; cabang wip/abc-k31-k34)
+Perburuan bug TH-3 (tutup-hari-tablet-staf). Kejadian: tablet menghitung laci (mis. 21:00), lalu ada catatan laci yang DIKETIK sesudah jam hitung padahal
+kejadiannya sebelum dihitung (uangnya sudah di laci saat dihitung) → lembar owner menambahkannya lagi ke "laci sekarang" (hitungan + catatan sesudah jam hitung)
+→ LEBIH palsu sebesar itu (uang keluar yang terlambat diketik → KURANG palsu).
+- **Daftar & tombol (owner SAJA, Uang › Tutup hari, pita hitungan tablet yang dipakai — `daftarSesudahHitung`, `data-k="hlt-sesudah"`):** tiap catatan
+  "tercatat sesudah dihitung" satu baris (jam · jenis · rupiah bertanda; satu nota banyak baris = satu baris) dengan tombol "ini terjadi sebelum dihitung" (aksi
+  `tdSesudahKeluar`, SINKRON — hanya mengubah draf `D.sesudahKeluar` [id baris], tidak menulis). Ketuk lagi = dibatalkan. Akun bukan owner: daftar tidak
+  digambar dan ketukannya ditolak berkalimat (tablet tidak melihat tombol ini; lembar tablet `tutup-tablet-panel` tidak berubah).
+- **Angka:** `tdSesudahHitung` kini juga mengembalikan `daftar` [{ id, ids, jenis, jam, rp, baris }] (masuk / keluar / net / n tidak berubah — dipakai serah
+  laci). `tdSesudahDipakai(iso, D)` = itu dikurangi baris yang ditandai (net & n), dipakai `hitungTutup` untuk "laci sekarang". Id yang tidak ada lagi di daftar
+  diabaikan; Pakai hitungan lain / Lepas mengosongkan tanda (`hlTerapkan`, `hlLepas`).
+- **Jejak:** `tutupHari.dariTablet.dikeluarkan = [{ id, ids: [id dokumen], n (rupiah bertanda), jam, jenis }]` (hanya ditulis bila ada yang ditandai;
+  `dariTablet.sesudah` = net SESUDAH dikurangi). Rekap WA / Cetak (juga dari dokumen): "ditandai sebelum dihitung +Rp… tidak ditambah (n catatan)"; lembar
+  tertutup: `data-k="st-dikeluarkan"`.
+- **Koreksi (`wtPenutupanMemuat` (v), `wtSusunKoreksi`):** catatan yang ditandai dianggap SUDAH termuat hitungan — bila dibatalkan / dipulihkan sesudah tutup,
+  selisih malam itu yang digeser (seperti catatan sebelum hitungan), bukan laci yang dibawa ke besok; kalimat akibat menyebut tandanya (`out.ditandai`). Hasil
+  akhirnya sama dengan jalur tanpa tanda (selisih, laci saat ditutup, laci dibawa, patokan).
+- **Akur dengan K31:** tanda K32 hanya ada pada catatan bertanggal hari yang ditutup (jendela hitungan tablet yang ditulis di hari itu); uang hari baru K31
+  hanya catatan bertanggal sesudahnya — satu catatan tidak bisa ada di kedua daftar penutupan yang sama. Bila satu id ada di `hariBaru.id` malam D DAN di
+  `dikeluarkan` malam D+1, keduanya berlaku sendiri-sendiri: malam D tetap (K31, tidak ditulis), malam D+1 yang digeser (K32).
+- BATAS: tagihan bulanan & gaji (baris mesin tanpa id dokumen) yang ditandai lalu DIBATALKAN sesudah tutup tidak dikenali sebagai "ditandai" — dibaca seperti
+  jendela tablet (selisih malam itu tetap, laci yang dibawa ke besok yang dibetulkan; bedanya muncul di malam berikutnya). Jumlah dua malam tetap benar.
+- Asap cadangan 2 Des: 2 malam ditutup dari hitungan tablet, keduanya tanpa catatan "tercatat sesudah dihitung" (tidak ada data lama yang berubah).
+  Uji: `alat-uji/uji_sebelum_dihitung.py` (+ `--kontrol`) — kotak pasir, layar Uang asli di jsc (owner & akun tablet), statis.

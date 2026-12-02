@@ -232,6 +232,9 @@ jobs:
       - name: "K31 · tutup hari lewat tengah malam (owner 2 Des 2026, tanya tiap kali): uang & beras hari baru dipisah (SEKARANG) atau tidak (SEBELUM 00.00), tablet otomatis, batal catatan hari baru: malam itu tetap & hari berikutnya digeser (keputusan owner), layar asli Uang — kotak pasir + layar + statis + kontrol"
         if: matrix.bagian == 2
         run: python3 alat-uji/uji_tutup_lewat_malam.py && python3 alat-uji/uji_tutup_lewat_malam.py --kontrol
+      - name: "K32 · catatan yang terlambat diketik bisa ditandai owner 'ini terjadi sebelum dihitung' (owner 2 Des 2026, TH-3): tidak ditambahkan ke laci sekarang (dulu LEBIH palsu), ketuk lagi = batal, jejak dariTablet.dikeluarkan, batal / pulih sesudahnya menggeser selisih malam itu, akur dengan K31, tombol owner saja (layar asli Uang) — kotak pasir + layar + statis + kontrol"
+        if: matrix.bagian == 2
+        run: python3 alat-uji/uji_sebelum_dihitung.py && python3 alat-uji/uji_sebelum_dihitung.py --kontrol
       - name: "Paket P6 · rutinitas, tutup hari & halaman staf (owner 27 Nov 2026, A82 A119 A143 B116): daftar centang rutin harian/mingguan/bulanan (rutinCek, rules v25: owner + Penjaga laci + karyawan), alarm selisih laci berulang (bawaan 3 berturut / 4 dari 7) + tren + Dasbor, alasan selisih bebas + catatan tablet + ditagih sampai dijelaskan, halaman tugas staf (sama untuk semua) — kotak pasir + statis + kontrol"
         if: matrix.bagian == 2
         run: python3 alat-uji/uji_rutin_staf.py && python3 alat-uji/uji_rutin_staf.py --kontrol

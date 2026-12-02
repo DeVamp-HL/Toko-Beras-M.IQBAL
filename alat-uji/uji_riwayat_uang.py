@@ -533,7 +533,7 @@ def main():
             ('UK-1: teks jam satu tanggal — tutup 00:32 tidak ketemu', WT, t[WT].replace("    if (!(P.tanggal > tgl || P.saat >= wtSaatCatatan(tgl, jam))) { out.sebelum = P; continue; }", "    if (P.tanggal !== tgl || !(P.jam >= jam)) { if (P.tanggal === tgl) out.sebelum = P; continue; }")),
             ('UK-2: hanya tutup bertanggal sama yang dicari (hari tanpa tutup / sesudah tutup tidak membetulkan apa pun)', WT, t[WT].replace("    if (!(P.tanggal > tgl || P.saat >= wtSaatCatatan(tgl, jam))) { out.sebelum = P; continue; }", "    if (P.tanggal !== tgl || P.saat < wtSaatCatatan(tgl, jam)) { if (P.tanggal === tgl) out.sebelum = P; continue; }")),
             ('UK-2 (c): patokan hasil hitungan tidak dibetulkan lacinya', WT, t[WT].replace("      } else if (wtDalamPatokan(K)) patokan.laci = U.laci;", "      } else if (false) patokan.laci = U.laci;")),
-            ('UK-2: jendela hitungan tablet tidak dikenali', WT, t[WT].replace("{ out.lewat.push(P); continue; }", "{ }")),
+            ('UK-2: jendela hitungan tablet tidak dikenali', WT, t[WT].replace("      out.lewat.push(P); continue;\n", "")),
             ('UK-2: dokumen tutup lama tanpa dariTablet.tglTulis dianggap dihitung di hari tutupnya (hitungan lewat tengah malam jadi jendela tablet)', WT, t[WT].replace("String(dt.tglTulis || wtSaatTutup(P.tanggal, jt).slice(0, 10))", "String(dt.tglTulis || P.tanggal)")),
             ('upah: pengaruh slip lupa potongan kasbon (selisih malam itu salah)', RUL, R.replace("  return kb ? ruJumlah(e, ruEfek('kasbonMutasi', kb)) : e;", "  return e;")),
             ('upah: pulihkan walau hari kerjanya sudah dibayar lagi', RUL, R.replace("    if (lain) return { tolak: 'Hari kerja '", "    if (false) return { tolak: 'Hari kerja '")),
