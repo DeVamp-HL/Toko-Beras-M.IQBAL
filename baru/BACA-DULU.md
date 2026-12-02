@@ -4980,3 +4980,24 @@ dari setelan sekarang (angkanya berganti-ganti malam ke malam).
   dari isian yang ditolak atau dari setelan.
 - Uji tambahan: blok F (tutup ulang), G (hitungan tablet TIDAK dipindah + catatan tunai sesudah jam hitung: dipindah & batas "lebih" dari laci SEKARANG), D6b–D7b
   (isian 0 di rekap / kabar / dokumen; tanpa jejak bila tidak ada yang dipindah), layar L3b / L4b / L8–L11; kontrol 43 kerusakan.
+
+## K34 · pengingat diselesaikan owner saja; tablet Penjaga laci membaca keadaannya (owner 2 Des 2026; cabang wip/abc-k31-k34; RULES v28)
+Perburuan bug SL-4 (sistem-lonceng). Kejadian: tablet yang membuka Menu › Toko ini › Pengingat (pintu "Buka" di lonceng) melihat kotak catatan + SELESAI / tunda /
+kirim WA dan tab Aturan dengan saklar & penerima — semuanya menulis `pengingat` / `aturanToko` yang rules-nya owner saja, jadi tiap ketukan DITOLAK server. Pengingat
+yang sudah dibereskan owner tidak hilang di tablet: tablet tidak boleh membaca koleksi `pengingat`, jadi keadaannya (selesai / ditunda) tidak pernah sampai.
+- **Keputusan owner:** OWNER SAJA yang menyelesaikan / menunda. `sistem-logika` `ssPengingatOwner(akun)` (owner; tanpa akun = owner seperti layar Menu lain),
+  kalimat `SS_PENGINGAT_OWNER` ("Pengingat ini diselesaikan atau ditunda owner. Kalau sudah beres, kabari owner lewat Obrolan di lonceng.") dan
+  `SS_PENGINGAT_ATUR_OWNER`.
+- **Layar (`menu.js` `gambarPengingat`, `lihat = pgBukanOwner()`):** akun bukan owner — panel pengingat terpilih menulis kalimat itu (`data-k="pg-owner"`) di tempat
+  kotak catatan & tombol; kaki tab Kalender "Pengingat yang lewat diselesaikan atau ditunda owner — tablet hanya melihat." tanpa pintu Atur; tab Aturan: saklar &
+  penerima tanpa `data-aksi`, pintu Atur diganti `data-k="atur-owner"`. Owner: lembar persis seperti sebelumnya. Kartu cek gudang & kalender kepatuhan (hak Penjaga
+  laci, rules v19 / v22) tidak berubah.
+- **Penangan:** `selesaiG` / `tundaG` / `waG` / `saklarG` / `keG` menolak bukan owner sebagai LANGKAH PERTAMA (kabar merah, tanpa `S.ssPengingat` / `S.susun…`,
+  tanpa `window.open`); `bukaAtur` di lembar Pengingat juga menolak.
+- **Rules v28** (`docs/uji-rules-v28.md`): `match /pengingat` read `owner() || staf(['ben'])` (Penjaga laci saja, karyawan tidak), write owner. `akses.js`
+  `BACA_BEN_PENGINGAT = ['pengingat']`, dipasang `pendengarPeran` untuk ben saja. Owner MENERBITKAN v28 di Console SEBELUM kode ini tayang (tanpa v28 pendengarnya
+  ditolak dan disebut di Perangkat & antrean). Catatan: rules tidak bisa menyaring per dokumen — Penjaga laci ikut bisa membaca isi pengingat owner (pajak, peringatan
+  uang); tablet tidak menggambar pengingat yang tidak ia hitung sendiri.
+- Uji: `uji_menu_baru.py` (logika: penyelesai = owner, pendengar ben ada / karyawan tidak, keadaan terbaca = hilang dari daftar; LAYAR ASLI Menu di jsc sebagai
+  tablet / karyawan / owner — L1–L9; statis penolak langkah pertama; kontrol 69/69), `periksa_rules.py` (bentuk v28, model ★PG, pasal baca Penjaga laci = akses.js
+  BACA_BEN*; kontrol), `uji_rules_emulator.py` KONTROL_V28 (+ model di `--periksa`). Mesin beku tidak disentuh.

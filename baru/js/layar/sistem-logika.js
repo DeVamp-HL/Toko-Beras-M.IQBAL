@@ -660,7 +660,14 @@ export function susunCekGudang(cek, catatan, w, kini) {
   const data = { id: 'cg-' + w.tanggal + '-' + String(w.idUnik()).replace(/[^0-9a-z]/gi, '').slice(-10), tanggal: w.tanggal, jam: w.jam, minggu: G.jatuh, cek: C, catatan: cat };
   return { dokumen: [{ koleksi: 'cekGudang', data }], patch: { cekG: null, kabar: 'Cek timbangan & gudang tersimpan' + (masalah.length ? ' — ' + masalah.length + ' masalah dicatat: ' + masalah.map((x) => x.pendek).join(', ') : ' — semua beres') + ' · berikutnya ' + tanggalPendek(ssTambahHari(w.tanggal, G.tiap)), kabarAwas: masalah.length > 0 } };
 }
-const ssDokPengingat = (p, w, tambahan) => ({ koleksi: 'pengingat', data: Object.assign({ id: p.id, jenis: p.jenis, kunci: p.kunci, jatuh: p.jatuh, teks: p.teks, tanggal: w.tanggal, jam: w.jam, status: 'tunda', catatan: p.catatan || '', tundaHari: p.tunda || 0, tundaKali: p.tundaKali || 0 }, tambahan) });
+// K34 (owner 2 Des 2026, butir sistem-lonceng · SL-4): pengingat DISELESAIKAN / DITUNDA / di-WA / DIATUR owner saja — koleksi pengingat & aturanToko ditulis
+// owner (rules). Dulu tablet melihat tombol SELESAI / tunda / kirim WA yang selalu DITOLAK server; kini kalimat di bawah, dan penangannya menolak sebelum
+// dokumennya disusun. Tablet Penjaga laci MEMBACA keadaannya (rules v28), jadi pengingat yang sudah dibereskan owner ikut hilang di lonceng tablet.
+export const SS_PENGINGAT_OWNER = 'Pengingat ini diselesaikan atau ditunda owner. Kalau sudah beres, kabari owner lewat Obrolan di lonceng.';
+export const SS_PENGINGAT_ATUR_OWNER = 'Aturan pengingat (nyala / mati, siapa yang diingatkan, hari sebelum) diatur owner — tablet hanya melihat.';
+/** Boleh menyelesaikan / menunda / mengirim WA / mengatur pengingat: owner. Tanpa akun (membaca cadangan) = owner, sama dengan layar Menu lain. */
+export const ssPengingatOwner = (akun) => !akun || akun.jenis === 'owner';
+const ssDokPengingat =(p, w, tambahan) => ({ koleksi: 'pengingat', data: Object.assign({ id: p.id, jenis: p.jenis, kunci: p.kunci, jatuh: p.jatuh, teks: p.teks, tanggal: w.tanggal, jam: w.jam, status: 'tunda', catatan: p.catatan || '', tundaHari: p.tunda || 0, tundaKali: p.tundaKali || 0 }, tambahan) });
 export function susunSelesaiPengingat(p, catatan, w) {
   if (!p) return { tolak: 'Pilih pengingatnya' }; if (p.jenis === 'gudang') return { tolak: 'Cek gudang diselesaikan dengan mengisi kelima halnya — tombol SIMPAN CEK di bawah' }; if (p.selesai) return { tolak: 'Sudah ditandai selesai' }; if (p.sisa < 0 && ssKosong(catatan)) return { tolak: 'Pengingat yang sudah lewat butuh catatan: apa yang terjadi?' };
   return { dokumen: [ssDokPengingat(p, w, { status: 'selesai', catatan: String(catatan || '').trim().slice(0, 80) })], patch: { kabar: p.jenis === 'bon' ? 'Ditandai selesai — pembayarannya sendiri dicatat di bon pemasok (Harga & Pemasok → Bon pemasok)' : p.jenis === 'janji' ? 'Ditandai selesai — pembayarannya dicatat lewat Pelanggan → Bon' : 'Ditandai selesai', kabarAwas: false } };

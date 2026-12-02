@@ -2980,11 +2980,99 @@ def periksa_v27(rules, r26, c27, akses_js):
     return cacat
 
 
+# ---- v28 (K34, owner 2 Des 2026: pengingat diselesaikan / ditunda OWNER saja): baca pengingat + Penjaga laci (staf(['ben'])) — satu baris, tanpa fungsi baru ----
+# Bentuk sesudah komentar dibuang: baris "allow read, write: if owner();" v27 dipecah jadi baca (owner atau Penjaga laci) & tulis (owner).
+PG_BARU_V28 = "\n      allow read: if owner() || staf(['ben']);\n      allow write: if owner();"
+PG_LAMA_V28 = "\n      allow read, write: if owner();"
+V27_TEKS = None   # kontrol: pengganti isi firestore.rules.v27
+BANDING_V27 = True
+DOK_V28_TEKS = None   # kontrol: pengganti isi docs/uji-rules-v28.md
+AKSES_V28_TEKS = None   # kontrol: pengganti isi baru/js/data/akses.js (bagian v28)
+# ---- MODEL v28: kasus ★PG docs/uji-rules-v28.md — staf = U11 (ben, uid-uji-b); karyawan = U11_KARYAWAN; nonaktif = U11_MATI. Isi pengingat = CONTOH (kemasan).
+PG_ID = 'pg-uji-1'
+PG_DOK = dict({'id': PG_ID, 'jenis': 'kemasan', 'kunci': 'Contoh 5 kg|2026-10-20', 'jatuh': '2026-10-20', 'teks': 'Contoh 5 kg baik dipakai sebelum 20 Okt 2026', 'tanggal': '2026-10-09',
+               'jam': '10:00', 'status': 'selesai', 'catatan': 'Sudah dipakai', 'tundaHari': 0, 'tundaKali': 0}, **FD_ATR)
+DB_PG = {'pengingat/' + PG_ID: PG_DOK}
+WAJIB_V28 = ['★PG1', '★PG2']
+KASUS_V28 = [
+    ('★PG1', 'owner membaca keadaan pengingat', 'owner', 'get', 'pengingat', PG_ID, None, DB_PG, True, 0),
+    ('★PG2', 'owner menyelesaikan pengingat', 'owner', 'create', 'pengingat', PG_ID, dict(PG_DOK, oleh='Owner', olehUid='uid-uji', diubahOleh='Owner', diubahOlehUid='uid-uji'), None, True, 0),
+    ('★PG3', 'Penjaga laci membaca keadaan pengingat', 'staf', 'get', 'pengingat', PG_ID, None, DB_PG, True, 1),
+    ('★PG4', 'Penjaga laci mendengar seluruh koleksi pengingat (pendengar tablet)', 'staf', 'list', 'pengingat', PG_ID, None, DB_PG, True, 1),
+    ('★PG5', 'karyawan membaca pengingat', 'staf', 'get', 'pengingat', PG_ID, None, dict(DB_PG, **U11_KARYAWAN), False, None),
+    ('★PG6', 'karyawan mendengar seluruh koleksi pengingat', 'staf', 'list', 'pengingat', PG_ID, None, dict(DB_PG, **U11_KARYAWAN), False, None),
+    ('★PG7', 'Penjaga laci NONAKTIF membaca pengingat', 'staf', 'get', 'pengingat', PG_ID, None, dict(DB_PG, **U11_MATI), False, None),
+    ('★PG8', 'Penjaga laci menyelesaikan pengingat (create)', 'staf', 'create', 'pengingat', PG_ID, PG_DOK, None, False, None),
+    ('★PG9', 'Penjaga laci menunda pengingat (update)', 'staf', 'update', 'pengingat', PG_ID, dict(PG_DOK, status='tunda', tundaHari=3, tundaKali=1), DB_PG, False, None),
+    ('★PG10', 'Penjaga laci menghapus pengingat', 'staf', 'delete', 'pengingat', PG_ID, None, DB_PG, False, None),
+    ('★PG11', 'kasir@ membaca pengingat', 'kasir', 'get', 'pengingat', PG_ID, None, DB_PG, False, None),
+    ('★PG12', 'akun belum terdaftar membaca pengingat', 'baru', 'get', 'pengingat', PG_ID, None, DB_PG, False, None),
+]
+BEDA_V27 = {'★PG3', '★PG4'}   # yang DIBUKA v28; lain wajib sama
+
+
+def ke_v27(R):
+    """v28 → v27: cabut PERSIS ubahan v28 (baris baca pengingat yang diperluas). Kembali (teks, cacat)."""
+    ms = list(re.finditer(r'\n    match /pengingat/\{id\} \{\n.*?\n    \}', R, re.S))
+    if len(ms) != 1: return R, ['blok v28 pengingat ditemukan %d× (wajib 1×)' % len(ms)]
+    blok = ms[0].group(0); k = blok.count(PG_BARU_V28)
+    if k != 1: return R, ['v28 ≠ v27 + ubahan yang tercatat: baca pengingat + Penjaga laci — %r ditemukan %d× di blok pengingat (wajib 1×)' % (PG_BARU_V28.strip()[:90], k)]
+    return R[:ms[0].start()] + blok.replace(PG_BARU_V28, PG_LAMA_V28) + R[ms[0].end():], []
+
+
+def periksa_v28(rules, r27, c28, akses_js):
+    """32 · v28: bentuk persis blok pengingat (baca owner || Penjaga laci, tulis owner saja) + sisanya = firestore.rules.v27 + cermin akses.js
+    (BACA_BEN_PENGINGAT, pendengar ben saja) + model kasus ★PG (v28 & v27, beda = BEDA_V27)."""
+    cacat = list(c28); B = blok_rules(rules); rata = lambda t: re.sub(r'\s+', ' ', t).strip()
+    for op in OPERASI:
+        xs = [rata(x) for x in allow(B.get('pengingat', ''), op)]
+        w = "if owner() || staf(['ben'])" if op in ('get', 'list') else 'if owner()'
+        if xs != [w]: cacat.append('pengingat: allow %s bukan "%s" (v28 — baca owner & Penjaga laci, tulis owner saja): %s' % (op, w, xs))
+    ak = AKSES_V28_TEKS if AKSES_V28_TEKS is not None else akses_js
+    bp = daftar_js(ak, 'BACA_BEN_PENGINGAT')
+    if bp != ['pengingat']: cacat.append("akses.js BACA_BEN_PENGINGAT bukan cermin v28 (['pengingat'] — keadaan pengingat dibaca Penjaga laci): %s" % bp)
+    for nama in ('BACA_STAF', 'BACA_RUTIN', 'BACA_BEN', 'BACA_BEN_JANJI', 'BACA_UANG'):
+        if 'pengingat' in (daftar_js(ak, nama) or []): cacat.append('akses.js %s memuat pengingat — v28: hanya Penjaga laci, lewat BACA_BEN_PENGINGAT' % nama)
+    mp = re.search(r'export function pendengarPeran\(akun\) \{(.*?)\n\}', ak, re.S)
+    if not mp or "\n  if (akun.peran === 'ben') BACA_BEN_PENGINGAT.forEach((n) => out.push({ nama: n }));" not in mp.group(1):
+        cacat.append('akses.js pendengarPeran tidak memasang pendengar pengingat untuk Penjaga laci saja (v28)')
+    v27 = V27_TEKS if V27_TEKS is not None else baca('firestore.rules.v27')
+    a, b = rata(r27), rata(tanpa_komentar(v27))
+    if BANDING_V27 and a != b:
+        i = next((j for j in range(min(len(a), len(b))) if a[j] != b[j]), min(len(a), len(b)))
+        cacat.append('v28 mengubah lebih dari ubahan yang tercatat atas firestore.rules.v27 — dekat "…%s…" (v27: "…%s…")' % (a[max(0, i - 60):i + 60], b[max(0, i - 60):i + 60]))
+    dok = DOK_V28_TEKS if DOK_V28_TEKS is not None else (baca('docs/uji-rules-v28.md') if os.path.exists(os.path.join(AKAR, 'docs/uji-rules-v28.md')) else '')
+    v7dok = baca('docs/uji-rules-v7.md') if os.path.exists(os.path.join(AKAR, 'docs/uji-rules-v7.md')) else ''
+    lama = set(re.findall(r'(★[A-Z]+\d+)', v7dok)) | set(k[0] for k in KASUS_V27 + KASUS_V26 + KASUS_V25 + KASUS_V24 + KASUS_V23 + KASUS_V22 + KASUS_V21 + KASUS_V20 + KASUS_V19 + KASUS_V18 + KASUS_V17 + KASUS_V16 + KASUS_V15 + KASUS_V14 + KASUS_V13 + KASUS_V12 + KASUS_V11 + KASUS_V10 + KASUS_V9)
+    bentrok = sorted(set(k[0] for k in KASUS_V28) & lama)
+    if bentrok: cacat.append('nomor kasus v28 bertabrakan dengan v7–v27: ' + ', '.join(bentrok))
+    di_dok = set(re.findall(r'^\|(?: \d+ \|)? (★PG\d+) \|', dok, re.M)); di_model = set(k[0] for k in KASUS_V28)
+    if di_dok != di_model: cacat.append('docs/uji-rules-v28.md tidak sama dengan kasus model v28 — hanya di berkas: %s · hanya di model: %s' % (sorted(di_dok - di_model), sorted(di_model - di_dok)))
+    mw = re.search(r'\n## Wajib owner[^\n]*\n(.*?)\n## ', dok, re.S)
+    wajib = re.findall(r'^\| \d+ \| (★PG\d+) \|', mw.group(1), re.M) if mw else []
+    if wajib != WAJIB_V28: cacat.append('docs/uji-rules-v28.md bagian "Wajib owner" bukan WAJIB_V28 — berkas: %s · model: %s' % (wajib, WAJIB_V28))
+    for baris in re.findall(r'^\|(?: \d+ \|)? ★PG\d+ \|[^\n]*', dok, re.M):
+        no = re.search(r'(★PG\d+)', baris).group(1); K = next((k for k in KASUS_V28 if k[0] == no), None)
+        if K and ('| ' + ('LOLOS' if K[8] else 'DITOLAK') + ' |') not in baris:
+            cacat.append('docs/uji-rules-v28.md %s: kolom Wajib bukan %s (model)' % (no, 'LOLOS' if K[8] else 'DITOLAK'))
+    try: M28 = rules_mini.Rules(rules); M27 = rules_mini.Rules(tanpa_komentar(v27))
+    except Exception as e: return cacat + ['model v28: rules tidak bisa diurai penafsir mini — %s' % e]
+    for no, nama, aud, op, kol_, id_, data, ubah_db, boleh, maks in KASUS_V28:
+        db = dict(DB_UJI_V7); db.update(ubah_db or {}); db = dict((k, v) for k, v in db.items() if v is not None)
+        h = M28.nilai(op, kol_, id_, auth=AKUN_UJI[aud], data=data, sebelum=db, jam=JAM_UJI_V7)
+        if h.boleh != boleh: cacat.append('model v28 %s %s → %s, wajib %s%s' % (no, nama, 'LOLOS' if h.boleh else 'DITOLAK', 'LOLOS' if boleh else 'DITOLAK', (' (' + h.galat + ')') if h.galat else ''))
+        elif maks is not None and h.akses > maks: cacat.append('model v28 %s %s: %d access call (batas jalur ini %d)' % (no, nama, h.akses, maks))
+        h27 = M27.nilai(op, kol_, id_, auth=AKUN_UJI[aud], data=data, sebelum=db, jam=JAM_UJI_V7); harap27 = (not boleh) if no in BEDA_V27 else boleh
+        if h27.boleh != harap27: cacat.append('model v28 %s atas firestore.rules.v27 → %s, harap %s (%s)' % (no, 'LOLOS' if h27.boleh else 'DITOLAK', 'LOLOS' if harap27 else 'DITOLAK', 'ubahan v28' if no in BEDA_V27 else 'wajib sama'))
+    return cacat
+
 def periksa(rules, koleksi_js, akses_js):
     cacat = []
     rules = tanpa_komentar(rules)
-    r26, c27 = ke_v26(rules)       # 31 · v27 → v26 (cabut balik baca fotoBon, satu sambungan create persetujuan, dua blok & empat fungsi v27)
-    cacat += periksa_v27(rules, r26, c27, akses_js)
+    r27, c28 = ke_v27(rules)       # 32 · v28 → v27 (cabut balik satu baris baca pengingat yang diperluas — K34)
+    cacat += periksa_v28(rules, r27, c28, akses_js)
+    r26, c27 = ke_v26(r27)         # 31 · v27 → v26 (cabut balik baca fotoBon, satu sambungan create persetujuan, dua blok & empat fungsi v27)
+    cacat += periksa_v27(r27, r26, c27, akses_js)
     r25, c26 = ke_v25(r26)         # 30 · v26 → v25 (cabut balik satu baris create fotoBon, dua blok & dua fungsi v26)
     cacat += periksa_v26(r26, r25, c26, akses_js)
     r24, c25 = ke_v24(r25)         # 29 · v25 → v24 (cabut balik satu nama dokumen baca aturanToko, satu blok & satu fungsi v25)
@@ -3097,6 +3185,13 @@ def periksa(rules, koleksi_js, akses_js):
         ubah = [x for x in allow(b, 'update') if re.search(r'\bstaf\w*\(', x)]
         if n in UBAH and not ubah: cacat.append('akses.js UBAH_STAF memuat ' + n + ' tapi rules tidak membuka update-nya')
         if n not in UBAH and ubah: cacat.append('rules membuka update ' + n + ' untuk bukan-owner, akses.js UBAH_STAF tidak')
+    # 5b · v28 (K34): baca PENJAGA LACI SAJA (staf(['ben']), karyawan tidak) per koleksi = akses.js BACA_BEN + BACA_BEN_JANJI + BACA_BEN_PENGINGAT (pendengarPeran ben)
+    BEN = (daftar_js(akses_js, 'BACA_BEN') or []) + (daftar_js(akses_js, 'BACA_BEN_JANJI') or []) + (daftar_js(akses_js, 'BACA_BEN_PENGINGAT') or [])
+    for n in KOL:
+        if n in DOK: continue   # setelan per dokumen (aturanToko / pengaturan): diperiksa di baris dokumennya
+        baca_ben = any(re.search(r"(?<![\w])staf\(\['ben'\]\)", x) for x in allow(B.get(n, ''), 'read'))
+        if n in BEN and not baca_ben: cacat.append("akses.js memasang pendengar " + n + " untuk Penjaga laci (BACA_BEN*) tapi rules tidak membuka bacanya untuk staf(['ben'])")
+        if baca_ben and n not in BEN: cacat.append("rules membuka baca " + n + " untuk Penjaga laci (staf(['ben'])), akses.js BACA_BEN / BACA_BEN_JANJI / BACA_BEN_PENGINGAT tidak")
     m = re.search(r"id in \[([^\]]*)\] && staf", B.get('aturanToko', ''))
     if not m or re.findall(r"'(\w+)'", m.group(1)) != DOK.get('aturanToko'): cacat.append('dokumen aturanToko yang dibaca bukan-owner beda dengan akses.js DOK_STAF')
     if "id == '" + (DOK.get('pengaturan') or ['?'])[0] + "' && staf(" not in B.get('pengaturan', ''): cacat.append('dokumen pengaturan yang dibaca bukan-owner beda dengan akses.js DOK_STAF')
@@ -3200,7 +3295,7 @@ if __name__ == '__main__':
             'v7: batu nisan tertulis staf': R.replace("      allow create, update: if owner() && request.resource.data.capServer == request.time;", "      allow create, update: if (owner() || stafBuat(['ben', 'karyawan'])) && request.resource.data.capServer == request.time;"),
             'v7: batu nisan tanpa request.time (cap jam HP diterima)': R.replace("      allow create, update: if owner() && request.resource.data.capServer == request.time;", "      allow create, update: if owner();"),
             'v7: blok batu nisan hilang (hapus /baru/ ditolak seluruh batch)': re.sub(r"\n    match /batuNisan/\{id\} \{.*?\n    \}\n", '\n', R, flags=re.S),
-            'v7: baris lain berubah dari v6 (bentuk lain, arti sama — tetap wajib ketahuan)': R.replace("    match /pengingat/{id} {\n      allow read, write: if owner();", "    match /pengingat/{id} {\n      allow read: if owner();\n      allow write: if owner();"),
+            'v7: baris lain berubah dari v6 (bentuk lain, arti sama — tetap wajib ketahuan)': R.replace("    match /cadanganCatatan/{id} {\n      allow read, write: if owner();", "    match /cadanganCatatan/{id} {\n      allow read: if owner();\n      allow write: if owner();"),   # K34: jangkar pindah dari pengingat (dipecah di v28)
         })
         # 10/11 · v7 FINAL: persetujuan, foto bon, kasir@, pintu — BENTUK (pemeriksa khusus) dan MODEL saja ('model:' = bentuk & pembanding v6 dimatikan)
         PH = "|| salinanArsip(getAfter(/databases/$(database)/documents/arsipTahun/$(string(y) + '|' + kol + '|' + id)), y, kol, id, resource.data));"
@@ -3285,6 +3380,11 @@ if __name__ == '__main__':
             'v27: absen jaga dibaca staf': R.replace("    match /jagaLog/{id} {\n      allow read: if owner();", "    match /jagaLog/{id} {\n      allow read: if owner() || staf(['ben', 'karyawan']);"),
             'v27: foto bukti bukan gambar': R.replace(" && d.base64.size() <= 960000 && d.get('jenis', '') in ['image/jpeg', 'image/png', 'image/webp']\n        && d.keys().hasOnly(['id', 'tugasId'", " && d.base64.size() <= 960000\n        && d.keys().hasOnly(['id', 'tugasId'"),
             'v27: foto bukti dibaca staf': R.replace("    match /fotoBukti/{id} {\n      allow read: if owner();", "    match /fotoBukti/{id} {\n      allow read: if owner() || staf(['ben', 'karyawan']);"),
+            # v28 (K34): pengingat dibaca Penjaga laci saja, tulis owner — jangkar = akhir blok pengingat + awal blok persetujuan (baris baca staf(['ben']) kembar di kepatuhanCek & pesananPemasok)
+            'v28: baca pengingat tanpa baris staf (Penjaga laci ditolak)': R.replace("      allow read: if owner() || staf(['ben']);\n      allow write: if owner();\n    }\n\n    match /persetujuan/{id} {", "      allow read: if owner();\n      allow write: if owner();\n    }\n\n    match /persetujuan/{id} {"),
+            'v28: karyawan ikut membaca pengingat': R.replace("      allow read: if owner() || staf(['ben']);\n      allow write: if owner();\n    }\n\n    match /persetujuan/{id} {", "      allow read: if owner() || staf(['ben', 'karyawan']);\n      allow write: if owner();\n    }\n\n    match /persetujuan/{id} {"),
+            'v28: Penjaga laci boleh menulis pengingat': R.replace("      allow read: if owner() || staf(['ben']);\n      allow write: if owner();\n    }\n\n    match /persetujuan/{id} {", "      allow read: if owner() || staf(['ben']);\n      allow write: if owner() || stafBuat(['ben']);\n    }\n\n    match /persetujuan/{id} {"),
+            'v28: siapa pun yang login membaca pengingat': R.replace("      allow read: if owner() || staf(['ben']);\n      allow write: if owner();\n    }\n\n    match /persetujuan/{id} {", "      allow read: if owner() || masuk();\n      allow write: if owner();\n    }\n\n    match /persetujuan/{id} {"),
             'v26: tanda foto berjenis bebas': R.replace(" && d.get('jenis', '') in ['bon', 'tunai'] && d.get('tanggal', 0) is string", " && d.get('tanggal', 0) is string"),
             'v26: Penjaga laci membaca tanda foto': R.replace("    match /fotoTanda/{id} {\n      allow read: if owner();", "    match /fotoTanda/{id} {\n      allow read: if owner() || staf(['ben']);"),
             'v26: tautan Dasbor terbaca walau sudah lewat': R.replace("allow get: if kode.size() >= 20 && resource.data.sampai > request.time;", "allow get: if kode.size() >= 20;"),
@@ -3444,12 +3544,12 @@ if __name__ == '__main__':
             if isi == R: print('KONTROL BASI  ' + nama); kode = 3; continue
             # kontrol lama (sebelum v7) WAJIB tertangkap pemeriksa KHUSUSNYA — pembanding "sama dengan v6" (yang menangkap perubahan apa pun) dimatikan untuknya;
             # 'model:' — bentuk v7 (persetujuan, fotoBon, pintu) juga dimatikan: yang wajib berbunyi = penafsir rules mini pada kasus Playground ★/M
-            BANDING_V6 = nama.startswith('v7:') or nama.startswith('pintu:'); BENTUK_V7 = not nama.startswith('model:'); BANDING_V7 = BANDING_V6 or nama.startswith('v8:'); BANDING_V8 = BANDING_V7 or nama.startswith('v9:'); BANDING_V9 = BANDING_V8 or nama.startswith('v10:'); BANDING_V10 = BANDING_V9 or nama.startswith('v11:'); BANDING_V11 = BANDING_V10 or nama.startswith('v12:'); BANDING_V12 = BANDING_V11 or nama.startswith('v13:'); BANDING_V13 = BANDING_V12 or nama.startswith('v14:'); BANDING_V14 = BANDING_V13 or nama.startswith('v15:'); BANDING_V15 = BANDING_V14 or nama.startswith('v16:'); BANDING_V16 = BANDING_V15 or nama.startswith('v17:'); BANDING_V17 = BANDING_V16 or nama.startswith('v18:'); BANDING_V18 = BANDING_V17 or nama.startswith('v19:'); BANDING_V19 = BANDING_V18 or nama.startswith('v20:'); BANDING_V20 = BANDING_V19 or nama.startswith('v21:'); BANDING_V21 = BANDING_V20 or nama.startswith('v22:'); BANDING_V22 = BANDING_V21 or nama.startswith('v23:'); BANDING_V23 = BANDING_V22 or nama.startswith('v24:'); BANDING_V24 = BANDING_V23 or nama.startswith('v25:'); BANDING_V25 = BANDING_V24 or nama.startswith('v26:'); BANDING_V26 = BANDING_V25 or nama.startswith('v27:')
+            BANDING_V6 = nama.startswith('v7:') or nama.startswith('pintu:'); BENTUK_V7 = not nama.startswith('model:'); BANDING_V7 = BANDING_V6 or nama.startswith('v8:'); BANDING_V8 = BANDING_V7 or nama.startswith('v9:'); BANDING_V9 = BANDING_V8 or nama.startswith('v10:'); BANDING_V10 = BANDING_V9 or nama.startswith('v11:'); BANDING_V11 = BANDING_V10 or nama.startswith('v12:'); BANDING_V12 = BANDING_V11 or nama.startswith('v13:'); BANDING_V13 = BANDING_V12 or nama.startswith('v14:'); BANDING_V14 = BANDING_V13 or nama.startswith('v15:'); BANDING_V15 = BANDING_V14 or nama.startswith('v16:'); BANDING_V16 = BANDING_V15 or nama.startswith('v17:'); BANDING_V17 = BANDING_V16 or nama.startswith('v18:'); BANDING_V18 = BANDING_V17 or nama.startswith('v19:'); BANDING_V19 = BANDING_V18 or nama.startswith('v20:'); BANDING_V20 = BANDING_V19 or nama.startswith('v21:'); BANDING_V21 = BANDING_V20 or nama.startswith('v22:'); BANDING_V22 = BANDING_V21 or nama.startswith('v23:'); BANDING_V23 = BANDING_V22 or nama.startswith('v24:'); BANDING_V24 = BANDING_V23 or nama.startswith('v25:'); BANDING_V25 = BANDING_V24 or nama.startswith('v26:'); BANDING_V26 = BANDING_V25 or nama.startswith('v27:'); BANDING_V27 = BANDING_V26 or nama.startswith('v28:')
             c = periksa(isi, K, A)
-            if nama.startswith('model:') and c and not all(x.startswith(('model v7 ', 'model v8 ', 'model v9 ', 'model v10 ', 'model v11 ', 'model v12 ', 'model v13 ', 'model v14 ', 'model v15 ', 'model v16 ', 'model v17 ', 'model v18 ', 'model v19 ', 'model v20 ', 'model v21 ', 'model v22 ', 'model v23 ', 'model v24 ', 'model v25 ', 'model v26 ', 'model v27 ')) for x in c): c = ['BUKAN MODEL YANG BERBUNYI: ' + c[0]]; print('DIAM!!   ' + nama + ' → ' + c[0][:110]); kode = 3; continue
+            if nama.startswith('model:') and c and not all(x.startswith(('model v7 ', 'model v8 ', 'model v9 ', 'model v10 ', 'model v11 ', 'model v12 ', 'model v13 ', 'model v14 ', 'model v15 ', 'model v16 ', 'model v17 ', 'model v18 ', 'model v19 ', 'model v20 ', 'model v21 ', 'model v22 ', 'model v23 ', 'model v24 ', 'model v25 ', 'model v26 ', 'model v27 ', 'model v28 ')) for x in c): c = ['BUKAN MODEL YANG BERBUNYI: ' + c[0]]; print('DIAM!!   ' + nama + ' → ' + c[0][:110]); kode = 3; continue
             print(('BERBUNYI ' if c else 'DIAM!!   ') + nama + ' → ' + (c[0][:110] if c else '-'))
             if not c: kode = 3
-        BANDING_V6 = True; BENTUK_V7 = True; BANDING_V7 = True; BANDING_V8 = True; BANDING_V9 = True; BANDING_V10 = True; BANDING_V11 = True; BANDING_V12 = True; BANDING_V13 = True; BANDING_V14 = True; BANDING_V15 = True; BANDING_V16 = True; BANDING_V17 = True; BANDING_V18 = True; BANDING_V19 = True; BANDING_V20 = True; BANDING_V21 = True; BANDING_V22 = True; BANDING_V23 = True; BANDING_V24 = True; BANDING_V25 = True; BANDING_V26 = True; KP_TEKS = None   # kontrol tenggang terakhir mengganti kunci-periode.js — dikembalikan sebelum kontrol berkas
+        BANDING_V6 = True; BENTUK_V7 = True; BANDING_V7 = True; BANDING_V8 = True; BANDING_V9 = True; BANDING_V10 = True; BANDING_V11 = True; BANDING_V12 = True; BANDING_V13 = True; BANDING_V14 = True; BANDING_V15 = True; BANDING_V16 = True; BANDING_V17 = True; BANDING_V18 = True; BANDING_V19 = True; BANDING_V20 = True; BANDING_V21 = True; BANDING_V22 = True; BANDING_V23 = True; BANDING_V24 = True; BANDING_V25 = True; BANDING_V26 = True; BANDING_V27 = True; KP_TEKS = None   # kontrol tenggang terakhir mengganti kunci-periode.js — dikembalikan sebelum kontrol berkas
         for nama, isi in rusak_dok.items():
             DOK_V7_TEKS = isi; c = periksa(R, K, A); DOK_V7_TEKS = None
             c = [x for x in c if 'docs/uji-rules-v7.md' in x]   # berbunyi karena SEBABNYA (berkas Playground), bukan kegagalan lain
@@ -3488,6 +3588,20 @@ if __name__ == '__main__':
                                        'v21: penjaga kiriman tanpa batas atas harga': (None, None, AK21.replace('d.hargaPerKg >= 1000 && d.hargaPerKg <= 100000', 'd.hargaPerKg >= 1000'))}.items():
             if (dkx is not None and dkx == DOK21) or (v20x is not None and v20x == V20S) or (akx is not None and akx == AK21): print('KONTROL BASI  ' + nama); kode = 3; continue
             DOK_V21_TEKS, V20_TEKS, AKSES_V21_TEKS = dkx, v20x, akx; c = periksa(R, K, A); DOK_V21_TEKS = V20_TEKS = AKSES_V21_TEKS = None
+            print(('BERBUNYI ' if c else 'DIAM!!   ') + nama + ' → ' + (c[0][:110] if c else '-'))
+            if not c: kode = 3
+        # v28 (K34): berkas uji server, salinan v27, cermin akses.js — catatan ★PG berkurang / pembanding berubah / tablet tak mendengar / karyawan ikut mendengar wajib ketahuan
+        DOK28 = baca('docs/uji-rules-v28.md'); V27S = baca('firestore.rules.v27'); AK28 = baca('baru/js/data/akses.js')
+        for nama, (dkx, v27x, akx) in {'v28: catatan uji server kehilangan kasus ★PG5': (re.sub(r'\n\| ★PG5 \|[^\n]*', '', DOK28), None, None),
+                                       'v28: Wajib owner tanpa ★PG2': (re.sub(r'\n\| 2 \| ★PG2 \|[^\n]*', '', DOK28), None, None),
+                                       'v28: kolom Wajib ★PG8 di docs dibalik (DITOLAK → LOLOS)': (re.sub(r'(\n\| ★PG8 \|[^\n]*?\| )DITOLAK( \|)', r'\1LOLOS\2', DOK28), None, None),
+                                       'v28: salinan firestore.rules.v27 sudah membuka pengingat (pembanding ikut berubah)': (None, V27S.replace("    match /pengingat/{id} {\n      allow read, write: if owner();", "    match /pengingat/{id} {\n      allow read: if owner() || staf(['ben']);\n      allow write: if owner();"), None),
+                                       "v28: akses.js tanpa 'pengingat' (tablet Penjaga laci tidak mendengar)": (None, None, AK28.replace("export const BACA_BEN_PENGINGAT = ['pengingat'];", "export const BACA_BEN_PENGINGAT = [];")),
+                                       'v28: pendengar pengingat tidak dipasang di pendengarPeran': (None, None, AK28.replace("\n  if (akun.peran === 'ben') BACA_BEN_PENGINGAT.forEach((n) => out.push({ nama: n }));", "")),
+                                       'v28: pendengar pengingat untuk karyawan juga': (None, None, AK28.replace("if (akun.peran === 'ben') BACA_BEN_PENGINGAT.forEach(", "BACA_BEN_PENGINGAT.forEach(")),
+                                       'v28: pengingat masuk BACA_STAF (karyawan ikut mendengar)': (None, None, AK28.replace("'cekGudang', 'ambilBarang'];", "'cekGudang', 'ambilBarang', 'pengingat'];"))}.items():
+            if (dkx is not None and dkx == DOK28) or (v27x is not None and v27x == V27S) or (akx is not None and akx == AK28): print('KONTROL BASI  ' + nama); kode = 3; continue
+            DOK_V28_TEKS, V27_TEKS, AKSES_V28_TEKS = dkx, v27x, akx; c = periksa(R, K, akx if akx is not None else A); DOK_V28_TEKS = V27_TEKS = AKSES_V28_TEKS = None
             print(('BERBUNYI ' if c else 'DIAM!!   ') + nama + ' → ' + (c[0][:110] if c else '-'))
             if not c: kode = 3
         # v26: berkas uji server, salinan v25, penjaga kiriman foto & tanda, penyusun tanda — catatan ★FD berkurang / pembanding berubah / penjaga longgar wajib ketahuan
@@ -3580,6 +3694,7 @@ if __name__ == '__main__':
     if c: print('RULES CACAT (%d):' % len(c)); [print('   ✗ ' + x) for x in c]; sys.exit(2)
     KOL, TMIN = kp_js()
     nS = sum(1 for k in KASUS_BUKU if k[4]); nT = len(KASUS_BUKU) - nS
+    print('RULES v28 LULUS: v28 = firestore.rules.v27 + pengingat dibaca Penjaga laci (owner() || staf([\'ben\'])); karyawan tidak; menyelesaikan / menunda / WA tetap owner (model %d kasus ★PG, beda v27 = %d kasus).' % (len(KASUS_V28), len(BEDA_V27)))
     print('RULES v27 LULUS: v27 = firestore.rules.v26 + tablet saat owner pergi (fotoBon dibaca Penjaga laci bertanda hakFotoNota; usul tablet hargaJual · belanja · kabarToko · tugasSelesai atas nama penulisnya; absen jaga jagaLog dan foto bukti fotoBukti dibaca owner).')
     print('RULES v26 LULUS: v26 = firestore.rules.v25 + foto nota kedatangan dari tablet Penjaga laci (fotoBon create atas nama penulisnya, idBon = id kedatangan, kolom dibatasi; baca & hapus owner) + tanda foto (fotoTanda: tanpa gambar, jenis bon|tunai; dibaca owner) + tautan beku Dasbor (dasborPublik: get tanpa login per kode ≥ 20 huruf SELAMA belum lewat sampai; tulis owner, sampai ≤ 91 hari) (model %d kasus ★FD, beda v25 = %d kasus) · ' % (len(KASUS_V26), len(BEDA_V25))
           + 'v25 = firestore.rules.v24 + daftar centang rutin dari tablet / HP staf (aturanToko/rutin dibaca Penjaga laci & karyawan; rutinCek: centang atas nama penulisnya, butir & putaran berbentuk tetap, catatan ≤ 160; ubah & hapus owner) (model %d kasus ★O, beda v24 = %d kasus) · ' % (len(KASUS_V25), len(BEDA_V24))
