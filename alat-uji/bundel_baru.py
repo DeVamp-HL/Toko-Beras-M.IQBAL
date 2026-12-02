@@ -153,7 +153,12 @@ AS_PEMAKAI = ('uang-logika.js',)
 # paket A (2 Des 2026): waktu tutup hari & patokan kas — modul DAUN waktu-tutup-logika.js (data/toko.js, format & pembantu saja; tanpa panggilan impor di tingkat
 # atas). Ada di MODUL_DATA; alat uji yang menyusun daftarnya sendiri tanpa MODUL_DATA mendapatkannya OTOMATIS (sekali) DI DEPAN pemakai pertamanya.
 WT_MODUL = 'baru/js/layar/waktu-tutup-logika.js'
-WT_PEMAKAI = ('uang-logika.js', 'laci-logika.js', 'jurnal-logika.js', 'kas-rekening-logika.js', 'riwayat-uang-logika.js', 'stok-catat-logika.js', 'batal-nota-logika.js', 'tutup-hari-logika.js')
+WT_PEMAKAI = ('uang-logika.js', 'laci-logika.js', 'jurnal-logika.js', 'kas-rekening-logika.js', 'riwayat-uang-logika.js', 'stok-catat-logika.js', 'batal-nota-logika.js', 'tutup-hari-logika.js', 'karcis-logika.js')
+# paket A (JI-2, 2 Des 2026): karcis-logika membaca tempat pelunasan saat beli yang dicabut dengan aturan saldo per tempat (uang-logika kantongGerakan). Alat uji
+# yang memuat karcis-logika tanpa uang-logika mendapatkannya OTOMATIS (sekali, di belakang) bersama bon-pemasok-logika (TEMPAT_UANG); titipan, aset tetap &
+# antar menyusul lewat aturannya sendiri.
+UG_MODUL = ('baru/js/layar/bon-pemasok-logika.js', 'baru/js/layar/uang-logika.js')
+UG_PEMAKAI = ('karcis-logika.js',)
 # layar Laporan memakai aset-panel.js (Laporan › Aset tetap) — ikut OTOMATIS di belakang bila laporan.js ada.
 ASP_MODUL = 'baru/js/layar/aset-panel.js'
 ASP_PEMAKAI = ('laporan.js',)
@@ -220,6 +225,9 @@ PB_SUMBER = ('baru/js/layar/bon-pemasok-logika.js', 'baru/js/layar/susut-harga-l
 
 def lengkapi(daftar):
     d = list(daftar)
+    if any(os.path.basename(x) in UG_PEMAKAI for x in d) and not any(x.endswith('uang-logika.js') for x in d):
+        for m in UG_MODUL:
+            if not any(x.endswith(os.path.basename(m)) for x in d): d.append(m)
     if any(os.path.basename(x) in HJ_PEMAKAI for x in d) and not any(x.endswith('het-jual-logika.js') for x in d):
         for m in HJ_SUMBER:
             if not any(x.endswith(os.path.basename(m)) for x in d): d.append(m)

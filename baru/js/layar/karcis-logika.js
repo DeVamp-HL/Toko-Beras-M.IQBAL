@@ -6,8 +6,8 @@
 // hanya KELEBIHAN (barang > uang yang masuk) — aturan owner 9 Agu 2026 ([[rinci-darurat-fleksibel-scope]]). Tanggal & jam baris = tanggal & jam karcisnya (uangnya masuk hari itu).
 // Rapikan (perluKoreksi): bentuk koreksi (koreksiDari + alasanKoreksi, tanpa asalDarurat) dan jumlahnya harus menutup nominal PERSIS (uang tetap).
 // Tarik balik (urungkanRinciTrx): seluruh grup dibatalkan, catatan kantong id+1 dihapus, karcis asli dipulihkan — hanya bila grupnya masih utuh.
-import { penjualanMasihBerlaku, bakuCaraBayar, hargaKarungUtuh, namaSingkatTrx, kunciKemasan } from '../mesin/pembantu.js';
-import { ambilPenjualan, ambilPenjualanSemua, ambilHargaLiteran, ambilHargaKemasan, ambilPiutangMutasi, tolakKunci, butuhGet, ingatStokKarung , ingatPerVersi } from '../data/toko.js';
+import { penjualanMasihBerlaku, bakuCaraBayar, hargaKarungUtuh, namaSingkatTrx, kunciKemasan, caraBayarKunci } from '../mesin/pembantu.js';
+import { ambilPenjualan, ambilPenjualanSemua, ambilHargaLiteran, ambilHargaKemasan, ambilPiutangMutasi, tolakKunci, butuhGet, ingatStokKarung , ingatPerVersi, ingatGerakanKas } from '../data/toko.js';
 import { KP_BATAS_GET } from '../data/kunci-periode.js';
 import { RP, hariIniIso, tanggalPendek, jamSetempat } from '../inti/format.js';
 import { susunRak, masukkan, terapkanNego, periksaStokKeranjang, pecahItemsWadah, aturWadah, angkaRupiah } from './jual-logika.js';
@@ -16,6 +16,10 @@ import { koleksiWadah } from './wadah-jual-logika.js';
 import { skPecah, skHapusPemecah } from './setengah-logika.js';
 import { tolakBatalReturBon } from './retur-logika.js';
 import { ngAtur } from './nego-logika.js';
+// paket A (JI-2): karcis yang berubah sesudah harinya ditutup membetulkan selisih laci lewat penyusun koreksi BERSAMA (modul daun waktu-tutup-logika);
+// tempat pelunasan saat beli yang dicabut dibaca dengan aturan kantong yang sama dengan saldo per tempat (uang-logika kantongGerakan — tidak mengimpor balik)
+import { wtSusunKoreksi, WT_AWAL } from './waktu-tutup-logika.js';
+import { kantongGerakan } from './uang-logika.js';
 
 const KC_TERKUNCI = 'karcis ini tidak bisa dirinci lagi; stok yang terlanjur keluar dibetulkan lewat Stok › Cocokkan hari ini';
 const KC_TOLERANSI_BULAT = 500;   // literan: pecahan di bawah Rp500 tidak terpakai di lapangan (kandidatDarurat 32170)
@@ -139,6 +143,51 @@ function tolakNominal(k) {
   return '';
 }
 
+// ---- paket A (JI-2, perburuan bug 2 Des 2026): karcis yang dibatalkan, dirinci, diperbaiki, atau rinciannya ditarik balik SESUDAH harinya ditutup ----
+// Uang laci karcis ikut "laci seharusnya" penutupan yang memuatnya, dan selisih tersimpan dijumlah ke laba. Dulu keempat jalur ini tidak menulis tutupHari:
+// nominal dinaikkan / karcis dibatalkan sesudah tutup = laba kena dua kali (data toko 2 Des: Rp107.000). Sekarang SATU penyusun dengan batal nota
+// (wtSusunKoreksi): kepala = tanggal & jam KARCIS (saat uangnya masuk; tutup lewat tengah malam, tutup ulang, jendela hitungan tablet & patokan hasil hitungan
+// dikenali), perubahan laci L = uang laci sesudah − uang laci sebelum, jejak di tutupHari.koreksiKarcis. L = 0 → tidak ada koreksi.
+/** Uang laci satu catatan bercara `cara` sebesar n — aturan kantong mesin: QRIS & transfer → rekening, bon (Kredit) → belum uang, selain itu laci. */
+const kcLaci = (cara, n) => (['qris', 'transfer', 'kredit'].indexOf(caraBayarKunci({ caraBayar: cara })) >= 0 ? 0 : Math.round(Number(n) || 0));
+/** Uang laci pelunasan saat beli (piutangMutasi bayar) — tempatnya menurut aturan saldo per tempat (kolom `dari` menang, lalu cara bayar), bukan cara bayar saja. */
+function kcLaciBayar(daftar) {
+  if (!daftar.length) return 0; const tempat = kantongGerakan(); const rows = ingatGerakanKas();
+  return daftar.reduce((a, m) => { const r = rows.find((x) => String(x.id) === String(m.id) && x.masuk > 0 && /^Pelunasan piutang/.test(String(x.label || '')));
+    return a + (r && tempat(r) === 'laci' ? Math.round(r.masuk) : 0); }, 0);
+}
+/** Koreksi selisih tutup hari bila uang laci karcis `p` { id, tanggal, jam } berubah `laci` — null bila tidak berubah. jenis = batal | rinci | perbaikan | urung;
+ *  kini '' = mode periksa (lembar konfirmasi). */
+function kcKoreksi(p, laci, jenis, kini) {
+  const L = Math.round(Number(laci) || 0); if (!L || !p) return null;
+  return wtSusunKoreksi({ tanggal: p.tanggal, jam: p.jam, sumberJam: 'lama', nama: 'karcis ini' }, { laci: L }, { karcisId: String(p.id), jenis, geser: -L }, 'koreksiKarcis', kini);
+}
+/** Kalimat akibat koreksi untuk kabar & lembar konfirmasi: kosong bila belum ada tutup hari yang memuat karcis itu (kalimat lama "uang laci hari itu" berlaku). */
+const kcAkibat = (K, p) => (K && (K.tutup || K.lewat.length || K.titik || String((p && p.tanggal) || '') < WT_AWAL) ? K.akibat : []);
+const kcKoreksiBatal = (p, kini) => kcKoreksi(p, -kcLaci(p.caraBayar, p.hargaTotal), 'batal', kini);
+/** Grup satu rincian (baris + sisa), karcis aslinya, dan pelunasan saat beli yang ikut dicabut bila ditarik balik — satu sumber untuk susun & periksa. */
+function kcGrupRinci(rinci) {
+  const grup = ambilPenjualanSemua().filter((x) => String(x.grupNota) === String(rinci.grupNota) && (x.asalDarurat || String(x.koreksiDari) === String(rinci.asliId)));
+  const asli = ambilPenjualanSemua().find((x) => String(x.id) === String(rinci.asliId)) || null;
+  const bayar = (ambilPiutangMutasi() || []).filter((m) => m && m.tipe === 'bayar' && String(m.notaTrxId || '') === String(rinci.grupNota));
+  return { grup, asli, bayar };
+}
+/** Tarik balik: L = uang laci karcis asli yang dipulihkan − Σ uang laci baris grup − Σ uang laci pelunasan saat beli yang dicabut. */
+function kcKoreksiUrung(G, rinci, kini) {
+  const dasar = G.asli || G.grup[0]; if (!dasar) return null;
+  const L = (G.asli ? kcLaci(G.asli.caraBayar, G.asli.hargaTotal) : 0) - G.grup.reduce((a, g) => a + kcLaci(g.caraBayar, g.hargaTotal), 0) - kcLaciBayar(G.bayar);
+  return kcKoreksi({ id: rinci.asliId, tanggal: dasar.tanggal, jam: dasar.jam }, L, 'urung', kini);
+}
+/** Lembar konfirmasi Riwayat › Batalkan (batal-nota-logika): akibat koreksi tutup hari dari penyusun yang SAMA, mode periksa. → { akibat: [kalimat], tolak? } */
+export function kcPeriksaBatal(id) {
+  const p = ambilPenjualanSemua().find((x) => String(x.id) === String(id)); const K = p ? kcKoreksiBatal(p, '') : null;
+  return { akibat: kcAkibat(K, p), tolak: (K && K.tolak) || '' };
+}
+export function kcPeriksaUrung(rinci) {
+  if (!rinci || !rinci.grupNota) return { akibat: [], tolak: '' }; const G = kcGrupRinci(rinci); const K = kcKoreksiUrung(G, rinci, '');
+  return { akibat: kcAkibat(K, G.asli || G.grup[0]), tolak: (K && K.tolak) || '' };
+}
+
 /** Uang vs barang di keranjang saat merinci. Potongan nota TIDAK dipakai (harga barangnya yang dinego). Nominal = yang berlaku (bisa dibetulkan owner). */
 // owner 17 Nov 2026: karcis Tunai/QRIS yang barangnya LEBIH MAHAL dari uang yang masuk (belanja Rp720.000, dibayar Rp700.000) — kekurangannya boleh jadi
 // BON atas nama pembeli. Bentuk = bayar-kurang di Jual (jual-logika susunNotaDokumen): semua baris Kredit + SATU piutangMutasi bayar sebesar uang yang masuk,
@@ -207,9 +256,13 @@ export function susunRinciDokumen(s, w) {
   const asli = Object.assign({}, p, { dikoreksiOleh: ids[0], alasanKoreksi: (karcis ? 'Dirinci jadi ' : 'Dirapikan jadi ') + s.keranjang.length + ' barang: ' + label.join(' + ') + (karcis && H.sisa > 0 ? ' + sisa ' + RP(H.sisa) + ' belum diurai' : '') + (H.bon ? ' · kurang ' + RP(H.bon) + ' jadi bon ' + nama : '') + (teksNominal ? '; ' + teksNominal : '') });
   if (N.diubah) { asli.nominalDibetulkan = N.nominal; asli.alasanNominal = N.alasan.slice(0, 120); }   // dicabut lagi bila rinciannya ditarik balik (susunUrungRinci)
   dokumen.push({ koleksi: 'penjualan', data: asli });
+  // paket A (JI-2): uang laci sesudah = nominal yang berlaku bercara baru (baris, sisa karcis & pelunasan saat beli semuanya bercara karcisnya), sebelum = karcis
+  // tersimpan — hari yang sudah ditutup ikut dibetulkan selisihnya. Ditambahkan SEBELUM butuhGet, supaya penolakan "batas 18" tetap jujur.
+  const K = kcKoreksi(p, kcLaci(cara, N.nominal) - kcLaci(p.caraBayar, p.hargaTotal), 'rinci', kini); if (K && K.tolak) return { tolak: K.tolak };
+  if (K) K.dokumen.forEach((x) => dokumen.push(x)); const akibat = kcAkibat(K, p);
   // putaran 25: karcis bulan lalu (di luar masa tenggang) — tiap catatan diperiksa kunci di server; satu rincian tidak boleh butuh lebih dari 18 pemeriksaan
   const g = butuhGet(dokumen); if (g > KP_BATAS_GET) return { tolak: 'Karcis bulan lalu: rincian ini menyentuh ' + g + ' catatan (batas ' + KP_BATAS_GET + ' sekali kirim) — rinci sebagian barangnya dulu (sisanya tetap jadi karcis), lalu rinci lagi' };
-  const ringkas = (karcis ? 'Karcis ' : 'Nota ') + kcEkor(p.id) + ' ' + (N.diubah ? RP(N.asli) + ' dibetulkan jadi ' + RP(N.nominal) : RP(k.nominal)) + ' → ' + s.keranjang.length + ' barang ' + RP(H.total) + (H.sisa > 0 ? ' + sisa ' + RP(H.sisa) + ' tetap jadi karcis' : '') + (H.bon ? ' · dibayar ' + RP(H.nominal) + ' ' + cara + ', sisa ' + RP(H.bon) + ' jadi BON atas nama ' + nama : ' · ' + cara + (nama ? ' · ' + nama : '')) + ' · tanggal & jam mengikuti karcisnya' + (N.diubah ? ' · ' + teksDampakNominal(k, cara, nama) : '');
+  const ringkas = (karcis ? 'Karcis ' : 'Nota ') + kcEkor(p.id) + ' ' + (N.diubah ? RP(N.asli) + ' dibetulkan jadi ' + RP(N.nominal) : RP(k.nominal)) + ' → ' + s.keranjang.length + ' barang ' + RP(H.total) + (H.sisa > 0 ? ' + sisa ' + RP(H.sisa) + ' tetap jadi karcis' : '') + (H.bon ? ' · dibayar ' + RP(H.nominal) + ' ' + cara + ', sisa ' + RP(H.bon) + ' jadi BON atas nama ' + nama : ' · ' + cara + (nama ? ' · ' + nama : '')) + ' · tanggal & jam mengikuti karcisnya' + (N.diubah ? ' · ' + teksDampakNominal(k, cara, nama) : '') + (akibat.length ? ' · ' + akibat.join(' · ') : '');
   return { dokumen, ringkas, rinci: { grupNota: idGrup, asliId: p.id, ids }, patch: { keranjang: [], karcis: null, pelanggan: '', cara: 'Tunai', uang: 0, potongan: 0, negoId: null, lembar: null, ketik: '', penggantiTanya: null, kreditDibuka: false,
     notaTerakhir: { trxId: idGrup, idPenjualan: ids, piutangId, pesanan: null, retur: null, rinci: { grupNota: idGrup, asliId: p.id }, pada: Date.now(), ringkas, nama }, kabar: 'Tersimpan — ' + ringkas, kabarAwas: false } };
 }
@@ -230,13 +283,15 @@ export function susunPerbaikanKarcis(s, w) {
   const pengganti = Object.assign({}, p, { id: idBaru, caraBayar: cara, namaPelanggan: nama, koreksiDari: p.id, alasanKoreksi: 'Perbaikan ' + [berubah ? 'cara bayar / nama pembeli' : '', teksNominal].filter(Boolean).join('; '), dikoreksiPada: kini }); delete pengganti.dikoreksiOleh; delete pengganti.dibatalkan;
   if (N.diubah) { pengganti.hargaTotal = N.nominal; pengganti.nominalSebelum = N.asli; pengganti.alasanNominal = N.alasan.slice(0, 120); }
   const asli = Object.assign({}, p, { dikoreksiOleh: idBaru, alasanKoreksi: 'Diperbaiki: ' + [berubah, teksNominal].filter(Boolean).join('; ') });
-  return { dokumen: [{ koleksi: 'penjualan', data: pengganti }, { koleksi: 'penjualan', data: asli }], patch: { karcis: null, keranjang: s.keranjang, pelanggan: '', cara: 'Tunai', lembar: null, kreditDibuka: false, kabar: 'Karcis ' + kcEkor(p.id) + ' diperbaiki: ' + [berubah, N.diubah ? teksDampakNominal(k, cara, nama) : ''].filter(Boolean).join(' · ') + ' — barangnya masih menunggu dirinci (karcis pengganti ' + kcEkor(idBaru) + ')', kabarAwas: false } };
+  // paket A (JI-2): cara bayar / nominal yang dibetulkan sesudah harinya ditutup membetulkan selisih laci malam itu (L = laci sesudah − laci sebelum)
+  const K = kcKoreksi(p, kcLaci(pengganti.caraBayar, pengganti.hargaTotal) - kcLaci(p.caraBayar, p.hargaTotal), 'perbaikan', kini); if (K && K.tolak) return { tolak: K.tolak }; const akibat = kcAkibat(K, p);
+  return { dokumen: [{ koleksi: 'penjualan', data: pengganti }, { koleksi: 'penjualan', data: asli }].concat(K ? K.dokumen : []), patch: { karcis: null, keranjang: s.keranjang, pelanggan: '', cara: 'Tunai', lembar: null, kreditDibuka: false, kabar: 'Karcis ' + kcEkor(p.id) + ' diperbaiki: ' + [berubah, N.diubah ? teksDampakNominal(k, cara, nama) : ''].concat(akibat).filter(Boolean).join(' · ') + ' — barangnya masih menunggu dirinci (karcis pengganti ' + kcEkor(idBaru) + ')', kabarAwas: false } };
 }
 
 /** Tarik balik satu rincian (urungkanRinciTrx 32665): grup harus UTUH; semua baris dibatalkan, kantong id+1 dihapus, karcis asli dipulihkan ke antrean. */
 export function susunUrungRinci(rinci, w) {
   if (!rinci || !rinci.grupNota) return { tolak: 'Tidak ada rincian yang bisa ditarik balik' };
-  const grup = ambilPenjualanSemua().filter((x) => String(x.grupNota) === String(rinci.grupNota) && (x.asalDarurat || String(x.koreksiDari) === String(rinci.asliId)));
+  const G = kcGrupRinci(rinci); const grup = G.grup;
   if (!grup.length) return { tolak: 'Rincian itu tidak ditemukan lagi' };
   const terkunci = grup.map((x) => tolakKunci('penjualan', x, 'rincian ini tidak bisa ditarik balik; barang yang dikembalikan dicatat sebagai RETUR hari ini (menunjuk nota ini)')).find(Boolean);
   if (terkunci) return { tolak: terkunci, pembalik: 'retur' };   // putaran 25
@@ -248,14 +303,17 @@ export function susunUrungRinci(rinci, w) {
   grup.forEach((g) => { dokumen.push({ koleksi: 'penjualan', data: Object.assign({}, g, { dibatalkan: true, alasanKoreksi: 'Rincian diurungkan', dikoreksiPada: kini, dibatalkanPada: kini }) });
     if (g.jenis === 'literan' && g.kemasanLiteran) hapus.push({ koleksi: 'stokBahanLiteran', id: g.id + 1 }); if (g.jenis === 'wadah' && g.jenisWadah) hapus.push({ koleksi: koleksiWadah(g.jenisWadah), id: g.id + 1 }); if (g.kemasanRepack && g.jumlahKemasanRepackDipakai > 0) hapus.push({ koleksi: koleksiWadah(g.kemasanRepack), id: g.id + 1 }); });
   // owner 17 Nov: rincian yang sisanya jadi bon membawa SATU pelunasan saat beli (notaTrxId = grupNota) — ikut dicabut, kalau tidak uangnya tercatat dua kali
-  const hapusBayar = (ambilPiutangMutasi() || []).filter((m) => m && m.tipe === 'bayar' && String(m.notaTrxId || '') === String(rinci.grupNota)).map((m) => ({ koleksi: 'piutangMutasi', id: m.id }));
+  const hapusBayar = G.bayar.map((m) => ({ koleksi: 'piutangMutasi', id: m.id }));
   hapusBayar.forEach((x) => hapus.push(x));
-  const asli = ambilPenjualanSemua().find((x) => String(x.id) === String(rinci.asliId));
+  const asli = G.asli;
   if (asli) { const pulih = Object.assign({}, asli); delete pulih.dikoreksiOleh; delete pulih.alasanKoreksi; delete pulih.nominalDibetulkan; delete pulih.alasanNominal; dokumen.push({ koleksi: 'penjualan', data: pulih }); }   // owner 11 Okt: karcis kembali ke nominal aslinya
+  // paket A (JI-2): hari yang sudah ditutup — uang laci karcis asli yang dipulihkan menggantikan uang laci baris rinciannya & pelunasan saat beli yang dicabut
+  const K = kcKoreksiUrung(G, rinci, kini); if (K && K.tolak) return { tolak: K.tolak }; const kor = K ? K.dokumen : []; const akibat = kcAkibat(K, asli || grup[0]);
   // putaran 25: rincian besar dari bulan lalu (> 18 pemeriksaan kunci) dikirim BERTAHAP — satu kelompok per baris (baris + kantongnya), karcis asli dipulihkan PALING AKHIR
-  const kelompok = butuhGet(dokumen, hapus) > KP_BATAS_GET ? dokumen.filter((d) => String(d.data.id) !== String(rinci.asliId)).map((d) => ({ dokumen: [d], hapus: hapus.filter((h) => String(h.id) === String(Number(d.data.id) + 1)) }))
-    .concat([{ dokumen: dokumen.filter((d) => String(d.data.id) === String(rinci.asliId)), hapus: hapusPecah.concat(hapusBayar) }]) : null;
-  return { dokumen, hapus, kelompok, jumlah: grup.length, patch: { notaTerakhir: null, kabar: 'Rincian ditarik balik — ' + grup.length + ' catatan dibatalkan, karcis ' + kcEkor(rinci.asliId) + ' kembali ke antrean' + (hapusBayar.length ? ' (bon sisanya ikut dicabut)' : '') + (asli && asli.nominalDibetulkan ? ' dengan nominal aslinya ' + RP(asli.hargaTotal || 0) + ' (nominal yang dibetulkan ikut ditarik)' : ''), kabarAwas: false } };
+  // bersama koreksi tutup harinya (paket A): selisih malam itu baru berubah saat karcisnya kembali
+  const kelompok = butuhGet(dokumen.concat(kor), hapus) > KP_BATAS_GET ? dokumen.filter((d) => String(d.data.id) !== String(rinci.asliId)).map((d) => ({ dokumen: [d], hapus: hapus.filter((h) => String(h.id) === String(Number(d.data.id) + 1)) }))
+    .concat([{ dokumen: dokumen.filter((d) => String(d.data.id) === String(rinci.asliId)).concat(kor), hapus: hapusPecah.concat(hapusBayar) }]) : null;
+  return { dokumen: dokumen.concat(kor), hapus, kelompok, jumlah: grup.length, patch: { notaTerakhir: null, kabar: 'Rincian ditarik balik — ' + grup.length + ' catatan dibatalkan, karcis ' + kcEkor(rinci.asliId) + ' kembali ke antrean' + (hapusBayar.length ? ' (bon sisanya ikut dicabut)' : '') + (asli && asli.nominalDibetulkan ? ' dengan nominal aslinya ' + RP(asli.hargaTotal || 0) + ' (nominal yang dibetulkan ikut ditarik)' : '') + (akibat.length ? ' · ' + akibat.join(' · ') : ''), kabarAwas: false } };
 }
 
 // ---- PUTARAN 25b: BATALKAN karcis kasir darurat yang salah ketik (satu-satunya pekerjaan yang masih dilakukan owner di sistem lama, 25 Sep) ----
@@ -287,7 +345,10 @@ export function susunBatalKarcis(id, alasan, w) {
   const kini = (w && w.kini) || new Date().toISOString();
   const data = Object.assign({}, p, { dibatalkan: true, alasanKoreksi: a.slice(0, 120), dikoreksiPada: kini, dibatalkanPada: kini });
   const hapus = p.jenis === 'literan' && p.kemasanLiteran ? [{ koleksi: 'stokBahanLiteran', id: p.id + 1 }] : [];
-  return { dokumen: [{ koleksi: 'penjualan', data }], hapus, patch: { kcBatal: null, kabar: 'Karcis ' + kcEkor(p.id) + ' ' + RP(p.hargaTotal || 0) + ' (' + tanggalPendek(p.tanggal) + ' ' + (p.jam || '') + ') DIBATALKAN — ' + a + '. Barisnya tetap ada, ditandai dibatalkan; omzet & uang laci hari itu turun ' + RP(p.hargaTotal || 0) + '.', kabarAwas: false } };
+  // paket A (JI-2): karcis di hari yang sudah ditutup — laci seharusnya malam itu turun sebesar uang lacinya, selisihnya dibetulkan (jejak koreksiKarcis)
+  const K = kcKoreksiBatal(p, kini); if (K && K.tolak) return { tolak: K.tolak }; const akibat = kcAkibat(K, p);
+  return { dokumen: [{ koleksi: 'penjualan', data }].concat(K ? K.dokumen : []), hapus, patch: { kcBatal: null, kabar: 'Karcis ' + kcEkor(p.id) + ' ' + RP(p.hargaTotal || 0) + ' (' + tanggalPendek(p.tanggal) + ' ' + (p.jam || '') + ') DIBATALKAN — ' + a + '. Barisnya tetap ada, ditandai dibatalkan; '
+    + (akibat.length ? 'omzet hari itu turun ' + RP(p.hargaTotal || 0) + '. ' + akibat.join('. ') + '.' : 'omzet & uang laci hari itu turun ' + RP(p.hargaTotal || 0) + '.'), kabarAwas: false } };
 }
 
 /** Rincian yang dibuat hari `iso` (menurut jam dinding setempat) dan masih utuh (bisa ditarik balik dari daftar karcis). Terbaru dirinci dulu.

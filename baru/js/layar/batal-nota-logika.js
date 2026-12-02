@@ -18,7 +18,7 @@ import { kunciPelanggan, penjualanMasihBerlaku } from '../mesin/pembantu.js';
 import { RP, tanggalPendek, LEBIH_AMBANG } from '../inti/format.js';
 import { susunPembatalan } from './jual-logika.js';
 import { notaDari, bayarSaatBeli } from './struk-logika.js';
-import { kcDariDarurat, susunBatalKarcis, susunUrungRinci } from './karcis-logika.js';
+import { kcDariDarurat, susunBatalKarcis, susunUrungRinci, kcPeriksaBatal, kcPeriksaUrung } from './karcis-logika.js';
 import { tolakBatalReturBon } from './retur-logika.js';
 import { wtSusunKoreksi } from './waktu-tutup-logika.js';
 
@@ -42,10 +42,12 @@ export function bnPeriksa(kunci) {
   const kunciBulan = rows.map((p) => tolakKunci('penjualan', p, BN_TERKUNCI)).find(Boolean); if (kunciBulan) return { tolak: kunciBulan };
   // rinci / rapikan karcis → tarik balik (karcis kembali ke antrean)
   const rinci = rows.find((p) => p.asalDarurat || p.rinciDari || (p.koreksiDari && p.grupNota));
-  if (rinci) return { jalur: 'rinci', nota, rinci: { grupNota: String(rinci.grupNota), asliId: String(rinci.rinciDari || rinci.koreksiDari) },
-    akibat: ['Rincian ini ditarik balik: ' + rows.length + ' baris ditandai dibatalkan, karcis asalnya kembali ke antrean (bisa dibatalkan juga dari sana)'] };
-  if (rows.length === 1 && kcDariDarurat(rows[0])) return { jalur: 'karcis', nota, karcisId: String(rows[0].id),
-    akibat: ['Karcis kasir darurat ' + RP(nota.total) + ' ditandai dibatalkan (tidak dihapus)', 'Omzet ' + tanggalPendek(nota.tanggal) + ' turun ' + RP(nota.total)] };
+  // paket A (JI-2): hari yang sudah ditutup — kalimat koreksi selisih laci dari penyusun yang SAMA dengan fungsi karcis (mode periksa); bnSusun tetap
+  // mendelegasikan dokumennya ke fungsi karcis, jadi yang disebut di sini = yang ditulis
+  if (rinci) { const ri = { grupNota: String(rinci.grupNota), asliId: String(rinci.rinciDari || rinci.koreksiDari) }; const KU = kcPeriksaUrung(ri); if (KU.tolak) return { tolak: KU.tolak };
+    return { jalur: 'rinci', nota, rinci: ri, akibat: ['Rincian ini ditarik balik: ' + rows.length + ' baris ditandai dibatalkan, karcis asalnya kembali ke antrean (bisa dibatalkan juga dari sana)'].concat(KU.akibat) }; }
+  if (rows.length === 1 && kcDariDarurat(rows[0])) { const KB = kcPeriksaBatal(rows[0].id); if (KB.tolak) return { tolak: KB.tolak };
+    return { jalur: 'karcis', nota, karcisId: String(rows[0].id), akibat: ['Karcis kasir darurat ' + RP(nota.total) + ' ditandai dibatalkan (tidak dihapus)', 'Omzet ' + tanggalPendek(nota.tanggal) + ' turun ' + RP(nota.total)].concat(KB.akibat) }; }
   // nota biasa
   const ids = rows.map((p) => String(p.id));
   const tolakRb = tolakBatalReturBon(ids); if (tolakRb) return { tolak: tolakRb };

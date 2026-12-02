@@ -591,7 +591,7 @@ OWNER_JALUR = {
     'susunRakLanjut': 'pembaca — tidak menulis (owner 3 Okt: rak Jual inkremental, hasilnya = susunRak)',
     'susunAturTempat': 'pengaturan tempatSimpan / aturanToko / pindahTempat — tidak ada yang dikunci (pengaturan hanya titikKas)',
     'susunUbahDilayani': 'ubah yang melayani (owner 17 Nov): menulis ulang baris SATU nota saja (jumlah tetap = baris nota itu, tanpa perulangan yang membesar, seperti susunPembatalan); bulan terkunci → ditolak logika; kiriman > 18 pemeriksaan ditahan penjaga pusat',
-    'susunBatalKarcis': 'batal karcis kasir darurat (25b): TETAP 1 penjualan (+ paling banyak 1 kantong literan id+1) = ≤ 2 pemeriksaan; karcis bulan terkunci → ditolak logika',
+    'susunBatalKarcis': 'batal karcis kasir darurat (25b): 1 penjualan (+ paling banyak 1 kantong literan id+1) + paling banyak 2 dokumen koreksi tutup hari (paket A JI-2: penutupan yang memuat karcis itu, dan penutupan jendela hitungan tablet ATAU patokan kas) = ≤ 4 pemeriksaan — diukur di skenario owner (hari ditutup); karcis bulan terkunci → ditolak logika',
     # putaran 25c — setelan yang pindah dari sistem lama: satu dokumen pengaturan, BUKAN titikKas (satu-satunya dokumen pengaturan yang dikunci) → 0 pemeriksaan
     'susunJenisBeras': 'setelan pengaturan/jenisBeras (25c) — bukan titikKas, tidak dikunci',
     'susunCabutPinOperator': 'setelan pengaturan/aksesKasir (25c) — bukan titikKas, tidak dikunci', 'susunOperatorAktif': 'setelan pengaturan/aksesKasir (25c) — tidak dikunci',
@@ -657,6 +657,19 @@ function jalankan(keadaan) {
   ukur(keadaan, 'rinci karcis Agustus · 9 literan berkantong', 'susunRinciDokumen', sK(9));
   ukur(keadaan, 'tarik balik rincian Agustus · 12 baris + 12 kantong', 'susunUrungRinci', susunUrungRinci({ grupNota: 'gr', asliId: 2100 }, W));
   ukur(keadaan, 'perbaiki cara bayar karcis Agustus', 'susunPerbaikanKarcis', susunPerbaikanKarcis({ karcis: { id: '2000' }, cara: 'Kredit', pelanggan: 'Pelanggan Kini Contoh', keranjang: [] }, W));
+  // paket A (JI-2): karcis Agustus di hari yang SUDAH DITUTUP — dokumen koreksi tutup hari (bertanggal bulan itu, +1 pemeriksaan) ikut kiriman dan ikut dihitung
+  // SEBELUM batas 18 diperiksa: 7 literan + sisa + asli + tutupHari = 17; 8 literan = 19 → ditolak jujur
+  (function () { var Fk = foto();
+    terapkanKeCache([{ koleksi: 'penjualan', data: nota(2300, '2026-08-25', '', 650000, { jenis: 'kasir_darurat_nominal', merkSumber: null, totalKg: 0, perangkat: 'd-contoh' }) },
+      { koleksi: 'tutupHari', data: { id: '2026-08-25', tanggal: '2026-08-25', jam: '21:00', selisih: 0, selisihLaci: 0, kasSeharusnya: 1000000, kasFisikLaci: 1000000, sistemBaru: true, aturanSusulan: 2 } }]);
+    var sKt = function (nn) { var ik = ikatKarcis({ keranjang: [], antrean: [], aktifId: 1, idBerikut: 2 }, '2300', KINI); if (!ik.karcis) return { tolak: ik.kabar };
+      return susunRinciDokumen({ karcis: Object.assign({}, ik.karcis, { nominalBaru: '600000', alasanNominal: 'salah ketik' }), keranjang: literan(nn), cara: 'Tunai', pelanggan: '', potongan: 0, uang: 0 }, W); };
+    ukur(keadaan, 'rinci karcis Agustus hari ditutup · 7 literan, nominal dibetulkan (+ tutupHari)', 'susunRinciDokumen', sKt(7));
+    ukur(keadaan, 'rinci karcis Agustus hari ditutup · 8 literan, nominal dibetulkan (+ tutupHari)', 'susunRinciDokumen', sKt(8));
+    var ikP = ikatKarcis({ keranjang: [], antrean: [], aktifId: 1, idBerikut: 2 }, '2300', KINI);
+    ukur(keadaan, 'perbaiki karcis Agustus hari ditutup · Tunai jadi bon (+ tutupHari)', 'susunPerbaikanKarcis', susunPerbaikanKarcis({ karcis: ikP.karcis || { id: '2300' }, cara: 'Kredit', pelanggan: 'Pelanggan Kini Contoh', keranjang: [] }, W));
+    ukur(keadaan, 'batal karcis Agustus hari ditutup (+ tutupHari)', 'susunBatalKarcis', susunBatalKarcis(2300, 'salah ketik', W));
+    pulih(Fk); })();
   var O = semuaOrang(KINI); var lama = O.find(function (o) { return o.nama === 'Pelanggan Lama Contoh'; }), kini = O.find(function (o) { return o.nama === 'Pelanggan Kini Contoh'; });
   ukur(keadaan, 'SATUKAN nama dengan 60 nota Agustus', 'susunGabung', susunGabung(KINI, kini.kunci, lama.kunci, W));
   ukur(keadaan, 'hapus nama dengan 60 nota Agustus', 'susunHapusNama', susunHapusNama(KINI, lama.kunci, W, true));
@@ -835,7 +848,8 @@ if __name__ == '__main__':
             KO = {
                 'SATUKAN tanpa kirim bertahap': rusakO('baru/js/layar/pelanggan-logika.js', "  const kelompok = butuhGet(dokumen, hapus) > KP_BATAS_GET ? dokumen.map((d) => ({ dokumen: [d], hapus: [] })).concat(hapus.map((x) => ({ dokumen: [], hapus: [x] }))) : null;\n  return { dokumen, hapus, kelompok, patch: { kabar: '\"' + L.nama", "  const kelompok = null;\n  return { dokumen, hapus, kelompok, patch: { kabar: '\"' + L.nama"),
                 'rinci karcis bulan lalu tanpa batas 18': rusakO('baru/js/layar/karcis-logika.js', "const g = butuhGet(dokumen); if (g > KP_BATAS_GET) return", "const g = butuhGet(dokumen); if (false) return"),
-                'tarik balik rincian tanpa bertahap': rusakO('baru/js/layar/karcis-logika.js', "const kelompok = butuhGet(dokumen, hapus) > KP_BATAS_GET ?", "const kelompok = false ?"),
+                'tarik balik rincian tanpa bertahap': rusakO('baru/js/layar/karcis-logika.js', "const kelompok = butuhGet(dokumen.concat(kor), hapus) > KP_BATAS_GET ?", "const kelompok = false ?"),
+                'paket A (JI-2): rinci karcis menghitung batas 18 tanpa dokumen koreksi tutup hari': rusakO('baru/js/layar/karcis-logika.js', "const g = butuhGet(dokumen); if (g > KP_BATAS_GET) return", "const g = butuhGet(dokumen.filter((x) => x.koleksi !== 'tutupHari')); if (g > KP_BATAS_GET) return"),
                 'koreksi adukan tanpa bertahap': rusakO('baru/js/layar/stok-adukan-logika.js', "const kelompok = butuhGet(dokumen) > KP_BATAS_GET ?", "const kelompok = false ?"),
                 'adukan mundur tanpa batas 18': rusakO('baru/js/layar/stok-adukan-logika.js', "const g = butuhGet(dokumen); if (g > KP_BATAS_GET) return", "const g = butuhGet(dokumen); if (false) return"),
                 'karantina bulan terkunci tetap mengirim retur': rusakO('baru/js/layar/stok-karantina-logika.js', "if (kunci) return kunci;\n    if (kqSudahRework(k))", "\n    if (kqSudahRework(k))"),
