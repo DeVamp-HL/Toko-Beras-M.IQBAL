@@ -378,6 +378,9 @@ def periksa_statis(t):
     ok('Uang: owner memilih bon untuk bayar supir & melihat ke mana titipan barang masuk ditulis', 'ukTtBon: ({ b }) =>' in U and 'bonId: t.bonId || \'\'' in U and 'function tujuanTitip(t)' in U and '${tujuanTitip(t)}' in U)
     ok('Uang: kabar barang masuk ditandai "Sudah diperiksa"', "p.kabar ? 'Sudah diperiksa' : 'Tandai dibaca'" in U)
     ok('papan Persetujuan & notifikasi dalam aplikasi mengenal kabar barang masuk', "m.tindakan === TP_PESAN || m.tindakan === TP_KABAR) return tpSusunPutus(id, 'dibaca'" in t[SL] and "barangMasuk: 'Barang masuk dari tablet'" in t[KB])
+    gt = re.search(r'\n  function gambarTarifTanda\(d\) \{\n(.*?)\n  \}\n', S, re.S); gt = gt.group(1) if gt else ''
+    ok('SCM-2 tampilan: koreksi kedatangan ber-titipan upah bongkar menunggu → pita kalimat titipan (tpBongkarMenunggu(d.id)) SEBELUM pbCekBongkar, tanpa tautan "pakai Rp…"',
+       0 <= gt.find('tpBongkarMenunggu(d.id)') < gt.find('PB.pbCekBongkar(') and 'return h`<div class="pita-info awas" data-k="masuk-tarif">${TM.kalimat}</div>`;' in gt, gt[:200])
     ok('tanda terima: titipan bayar supir ikut (menunggu selalu; disetujui hanya bila buku bon tak terbaca)', "titipSupir: titipSupir(batch, terbaca)" in t[TBP] and "m.jenis === 'bayarBon' && String(m.batchId || '') === String(batch.id)" in t[TBP])
     ok('kartu titipan tablet: bayar bon pemasok memilih / mengetik pemasok', "data-aksi=\"tpPemasok\"" in t[TPP] and "tpPemasok: ({ p }) =>" in t[TPP])
     ok('index.html memuat masuk-tablet-logika lebih dulu (modulepreload)', '<link rel="modulepreload" href="js/layar/masuk-tablet-logika.js">' in t[IDX])

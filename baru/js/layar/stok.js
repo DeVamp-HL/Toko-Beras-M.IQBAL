@@ -10,7 +10,7 @@ import { RP, DESIMAL, ANGKA, tanggalPendek, tanggalTutupAktif } from '../inti/fo
 import * as S from './stok-logika.js';
 import * as L from './jual-logika.js';
 import * as C from './stok-catat-logika.js';
-import { tpSusunPutus } from './titipan-logika.js';   // Tahap 5: usul dari tablet yang sudah dikerjakan owner ditandai "sudah diperiksa" (kabar barang masuk)
+import { tpSusunPutus, tpBongkarMenunggu } from './titipan-logika.js';   // Tahap 5: usul dari tablet yang sudah dikerjakan owner ditandai "sudah diperiksa" (kabar barang masuk)
 // paket P4 (owner 27 Nov 2026, A25): tarif bongkar kuli per karung — dicek di Barang masuk (cuma tanda)
 import * as PB from './pembelian-logika.js';
 import * as MT from './masuk-tablet-logika.js';   // owner 22 Nov 2026 (paket ③): barang masuk dari tablet — bon + titipan bongkar & bayar supir + kabar owner
@@ -1133,6 +1133,9 @@ export function pasangLayarStok(akar, opsi) {
     return h`<div class="ket ${T.awas ? 'awas-teks' : ''}" data-k="masuk-tarif">${T.teks}${T.awas && T.harap > 0 ? h` <span class="tautan" data-aksi="mPilih" data-kolom="bongkar" data-nilai="${String(T.harap)}" data-k="masuk-tarif-pakai">pakai ${RP(T.harap)} ›</span>` : ''}</div>`;
   }
   /** Atur tarif bongkar kuli (owner): satu tarif toko per karung, per ukuran karung, berlaku sejak tanggal yang dipilih. */
+    // paket C (SCM-2 tampilan, 2 Des 2026): koreksi kedatangan yang upah bongkar / ongkos kirimnya masih TITIPAN tablet menunggu → kalimat titipan saja, TANPA
+    // tautan 'pakai Rp…' & tanpa 'Upah bongkar belum diisi' (mengetiknya = terhitung dua kali; penjaganya di susunSimpanMasuk)
+    const TM = d && d.id ? tpBongkarMenunggu(d.id) : null; if (TM && TM.n > 0) return h`<div class="pita-info awas" data-k="masuk-tarif">${TM.kalimat}</div>`;
   function gambarAturTarif(s) {
     const iso = waktu().tanggal; const T = PB.pbTarifKini(iso, C.ukuranKarungPilihan()); const ringkas = T.baris.filter((x) => x.rp !== null).map((x) => UK(x.berat) + ' kg ' + RP(x.rp)).join(' · ');
     return h`<div class="ket tautan" data-aksi="tbBuka" data-k="tb-buka">${s.tbBuka ? 'tutup tarif bongkar' : 'Atur tarif bongkar kuli per karung: ' + (ringkas || 'belum ditulis')}</div>
