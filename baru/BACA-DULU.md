@@ -5020,3 +5020,32 @@ yang sudah dibereskan owner tidak hilang di tablet: tablet tidak boleh membaca k
   - Uji: `uji_menu_baru.py` L1a2 L1b L1c L3c L4b L10 (cek gudang lewat 23 Sep disimpan tablet) + logika kalimat per jenis & akun + statis `menu.css`; kontrol
     +13 (82/82). `periksa_rules.py` `periksa_v28_pita`: kepala rules & docs menyebut pita `koleksi ditolak server: pengingat` persis seperti `app.js` statusTeks yang
     digambar `jual.js`; kontrol +5.
+
+## Tinjauan gabungan K31–K34 & tinjauan ulang K29 (3 Des 2026; cabang wip/abc-k31-k34)
+Temuan tinjauan dibuktikan dulu di kotak pasir (angka CONTOH), lalu dibetulkan + uji + kontrol. Mesin beku tidak disentuh (sidik beku2 91/91).
+
+**K31 temuan 1 (sedang) — owner menimbang SENDIRI di atas hitungan tablet sesudah 00.00 → penyesuaian stok palsu.** Kotak pasir DATA_A (`uji_tutup_lewat_malam`):
+tablet menghitung laci 24 Nov 21:00 (atau 25 Nov 02:35), owner memakai hitungan itu, menimbang Angsa sendiri 25 Nov 04:20 sesudah jual Angsa 50 kg 03:35, tutup
+04:29 → penyesuaian stok Angsa −50 kg bertanggal 24 Nov, rekap "kurang 50 kg (masuk susut)", buku Angsa akhir 25 Nov 629,6 kg padahal karungnya 679,6 kg (terpotong
+dua kali). Sebab: `kgHB` memilih jam menurut JENIS HITUNGAN LACI (tablet sebelum 00.00 = tidak dikurangkan; sesudah 00.00 = jam hitungan tablet), bukan jam timbang.
+- Kini jam timbang mengikuti SIAPA yang menimbang: angka yang diketik / di-Cocok-kan owner di draf (`D.timbangSaat`, `tdJamTimbang`) memakai jamnya sendiri; jam
+  hitungan tablet hanya untuk angka timbang KIRIMAN tablet (`kgKiriman`). Lembar owner tanpa tablet: tidak berubah (`--banding 7a43e76` byte-sama).
+- Beras yang ditimbang owner di atas hitungan tablet dan sudah terjual sesudah 00.00 sebelum ditimbang DITANYA — mengikuti keputusan owner 2 Des "tanya tiap kali"
+  (sama dengan lembar owner): kartu "Lewat tengah malam — kapan beras ditimbang?" di blok Timbang (`blokKgTablet`, `data-k="k5-hari-baru-kg"`), "Ditimbang
+  SEKARANG" / "Ditimbang SEBELUM 00.00" (aksi `tdHariBaru` yang sama, `D.hariBaru`). Tutup ditolak berkalimat sampai dipilih; langkah laci TIDAK (laci dari tablet).
+  Uang laci tetap aturan tablet K31. Cocok ikut pilihan (`tdPilihHariBaru`). Tutup ULANG sesudah tutup lewat 00.00 = otomatis SEKARANG (`kgUlang`, alasan hbUlang).
+  Kartu uang "kapan laci dihitung" tidak tampil di lembar tablet tanpa uang hari baru.
+- "Pakai hitungan ini" (`hlTerapkan`) mengosongkan `timbangCocok`, `timbangSaat` & `hariBaru` lembar owner: angka timbang diganti angka tablet, dan pilihan
+  SEKARANG milik hitungan laci owner tidak boleh diam-diam menjawab pertanyaan beras.
+- Jejak `tutupHari.hariBaru` (juga untuk hitungan tablet sebelum 00.00: pilih '', net 0, n 0, id []) + `kgPilih`, `kgOwner [{ merk, kg, saat }]`, `kgOtomatis:
+  'ulang'`; baris timbang membawa `hariBaru` kg seperti dulu.
+- KEPUTUSAN OWNER BELUM DITANYA (tinjauan menyebutnya): beras timbangan owner di lembar tablet DITANYA (yang dipasang, ikut "tanya tiap kali") atau otomatis
+  SEKARANG. BATAS: angka timbang KIRIMAN tablet yang diketik ulang owner tetap dibanding catatan SAAT tablet menimbang (`timbangSistem`, TH-6) dikurangi jualan
+  sesudah 00.00 sampai jam timbang owner — jualan antara jam timbang tablet dan 00.00 tidak ikut.
+
+**K31 temuan 2 (rendah) — Lepas hitungan tablet.** `hlLepas` kini ikut mengosongkan `timbangCocok`, `timbangSaat`, `hariBaru`; `tdPilihHariBaru` menggeser angka
+Cocok hanya bila merek itu masih berisi angka timbang (`ugKosong`). Dulu Cocok → Pakai → Lepas → SEKARANG mengisi lagi Angsa 685,1 kg: dokumen `timbang` berisi
+angka yang tidak pernah diisi, rekap "Timbang cepat · semua cocok" padahal langkah Timbang dilewati.
+- Uji: `uji_tutup_lewat_malam.py` TB1–TB9, CL1–CL3, layar asli L7/L7b (hitungan tablet 29 Nov 21:00 dipakai 30 Nov 04:29, owner MENGETIK timbang lewat aksi asli),
+  statis kartu; kontrol +14 (tiga kontrol lama diperbarui ke bentuk baru — kerusakan yang sama; juga dua kontrol `uji_tutup_tablet` TH-6 & dua
+  `uji_sebelum_dihitung` yang menunjuk ujung patch `hlTerapkan` / `hlLepas`). Kelima belas pemeriksaan baru gagal pada kode sebelum perbaikan.

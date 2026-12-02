@@ -19,6 +19,10 @@ Yang dipegang (kotak pasir, pola 24 Nov — angka contoh):
       (b) penyesuaian −24,8 kg (perilaku lama)
   CK · tombol "Cocok" diketuk sebelum memilih lalu pilihan berubah: angka Cocok ikut catatan baru (tdPilihHariBaru), tanpa penyesuaian palsu; angka yang
        diketik tetap (sanggahan K31)
+  TB · tinjauan K31–K34 (temuan 1): hitungan TABLET dipakai (24 Nov 21:00 sebelum 00.00, atau 25 Nov 02:35), owner menimbang Angsa SENDIRI 04:20 sesudah jual
+       03:35 → DITANYA "ditimbang SEKARANG / SEBELUM 00.00" (Tutup ditolak sampai dipilih, langkah laci tidak); SEKARANG = tanpa penyesuaian palsu (dulu −50 kg,
+       karung terpotong dua kali), SEBELUM = −50 kg; Cocok ikut pilihan; "Pakai hitungan" mengosongkan Cocok, jam timbang & pilihan; tutup ulang = otomatis
+  CL · (temuan 2) Cocok → Pakai hitungan tablet → Lepas → SEKARANG: timbang yang sudah dikosongkan tidak terisi lagi (dulu "semua cocok" padahal dilewati)
   D · batal nota hari baru yang IKUT dikurangkan — KEPUTUSAN OWNER "selisih malam 24 Nov tetap, hari berikutnya digeser": tutup 24 Nov tidak ditulis (kalimat
       akibat menyebutnya), laci seharusnya 25 Nov turun; bila 25 Nov sudah ditutup, tutup 25 Nov yang digeser. (Sanggahan K31: rancangan K31 lama membetulkan
       malam itu — benar untuk nota hantu, salah untuk batal + catat ulang (U), ditolak bulan terkunci (K), rantai tutup ulang (R), karcis dua langkah (KC).)
@@ -197,6 +201,89 @@ blok('CK', function () {
   var D4 = Object.assign({}, dasar, { timbang: { 'IR64 Apex': koma(bulat(B27 - 24.8)) }, timbangSaat: { 'IR64 Apex': '2026-11-28 08:40' } });
   var P4 = tdPilihHariBaru(D4, 'sekarang', K); var T4 = susunTutup(Object.assign({}, D4, P4), W, false);
   cek('CK2 angka yang diketik tidak diubah pilihan (patch hanya hariBaru), SEKARANG tanpa penyesuaian', J(P4) === J({ hariBaru: 'sekarang' }) && !T4.tolak && !dok(T4, 'penyesuaianStok').length, [P4, T4.tolak, dok(T4, 'penyesuaianStok')]);
+});
+
+// ==================== TB · hitungan TABLET dipakai, owner menimbang SENDIRI sesudah 00.00 (tinjauan K31–K34, temuan 1) ====================
+var BEN_T = { jenis: 'aktif', peran: 'ben', nama: 'Penjaga A', operatorId: 'o1', uid: 'uid-tablet' };
+var koma = function (x) { return String(x).replace('.', ','); };
+var mAngsa = function (H) { return ((H && H.timbang) || []).find(function (m) { return m.merk === 'Angsa'; }) || {}; };
+// tablet mengirim hitungan laci 2.900.000 (29 lembar, tidak dipindah) pada tgl / jam tulis; timbang = kiriman tablet (boleh kosong) → persetujuan menunggu
+var kirimHL = function (tgl, jam, timbang) { var R = hlSusunKirim({ lembar: { 100000: 29 }, receh: '0', amankan: 'tidak', timbang: timbang || {} }, BEN_T, w(tgl, jam));
+  var M = R.dokumen ? R.dokumen[0].data : null; if (M) pasok('persetujuan', cacheMentah('persetujuan').concat([M])); return M || { id: 'GAGAL ' + R.tolak }; };
+blok('TB', function () {
+  var K = kini('2026-11-25', '04:29'); var W = w('2026-11-25', '04:29');
+  // owner memakai hitungan tablet lalu menimbang Angsa SENDIRI 25 Nov 04:20 (jual Angsa 50 kg 03:35 hari baru): angka timbangan = buku 24 Nov − 50 kg
+  var pakai = function (tgl, jam, p) { reset(DATA_A); var M = kirimHL(tgl, jam); var P = hlTerapkan(M.id, { rekening: 'lewat', sisih: 'lewat' }); var B24 = buku('Angsa', '2026-11-24');
+    return DRAF(Object.assign({}, P.patch, { alasan: ALASAN, timbang: { Angsa: koma(bulat(B24 - 50)) }, timbangSaat: { Angsa: '2026-11-25 04:20' }, status: Object.assign({}, P.patch.status, { timbang: 'beres' }) }, p || {})); };
+  var B24 = (reset(DATA_A), buku('Angsa', '2026-11-24'));
+  // (a) hitungan tablet 24 Nov 21:00 — SEBELUM 00.00
+  var D0 = pakai('2026-11-24', '21:00'); var H0 = hitungTutup(D0, K); var T0 = susunTutup(D0, W, false);
+  cek('TB1 tablet 24 Nov 21:00 (sebelum 00.00) + owner menimbang Angsa sendiri 04:20: DITANYA — Tutup ditolak "beras terjual sesudah 00.00 sebelum ditimbang (Angsa 50 kg) — pilih dulu: ditimbang SEKARANG atau SEBELUM 00.00"; langkah laci TIDAK ditolak, uang hari baru tidak ada (laci dari tablet)',
+    H0.hariBaru && H0.hariBaru.kgTanya === true && H0.hariBaru.tablet === false && H0.hariBaru.n === 0 && H0.hariBaru.pilih === '' && /^Tutup lewat tengah malam: beras terjual sesudah 00\.00 sebelum ditimbang \(Angsa 50 kg\) — pilih dulu: ditimbang SEKARANG atau SEBELUM 00\.00$/.test(H0.tolakTutup)
+    && !H0.tolakLaci && H0.laciBuku === 2900000 && H0.selisih === 0 && mAngsa(H0).kgHariBaruAda === 50 && mAngsa(H0).kgHariBaru === 0 && /pilih dulu: ditimbang SEKARANG/.test(T0.tolak || '') && !T0.dokumen,
+    [H0.hariBaru, H0.tolakTutup, H0.tolakLaci, T0.tolak]);
+  var Ta = susunTutup(pakai('2026-11-24', '21:00', { hariBaru: 'sekarang' }), W, false); var ta = dok(Ta, 'tutupHari')[0] || {}; var tb = (ta.timbang || []).find(function (x) { return x.merk === 'Angsa'; }) || {};
+  cek('TB2 (a) "Ditimbang SEKARANG": pembanding = buku 24 Nov − 50 kg → cocok, TANPA penyesuaian stok (dulu −50 kg bertanggal 24 Nov); laci = hitungan tablet 2.900.000 pas; jejak hariBaru { pilih "", net 0, n 0, id [], kgPilih sekarang, kgOwner Angsa 50 kg 04:20 }, baris timbang hariBaru 50; rekap menyebut beras hari baru',
+    !Ta.tolak && !dok(Ta, 'penyesuaianStok').length && ta.kasFisikLaci === 2900000 && ta.selisih === 0 && ta.hariBaru && ta.hariBaru.pilih === '' && ta.hariBaru.net === 0 && ta.hariBaru.n === 0 && J(ta.hariBaru.id) === '[]'
+    && ta.hariBaru.kgPilih === 'sekarang' && J(ta.hariBaru.kgOwner) === J([{ merk: 'Angsa', kg: 50, saat: '2026-11-25 04:20' }]) && !('kgOtomatis' in ta.hariBaru) && tb.hariBaru === 50 && tb.sistem === bulat(B24 - 50)
+    && /\nTimbang cepat\s+semua cocok · terjual sesudah 00\.00 sebelum ditimbang: Angsa 50 kg\n/.test(Ta.teks || '') && !/uang hari baru di laci/.test(Ta.teks || ''), Ta.tolak || [ta.hariBaru, dok(Ta, 'penyesuaianStok'), ta.timbang, Ta.teks]);
+  terap(Ta);
+  cek('TB3 (a) buku Angsa akhir 25 Nov = isi karung sebenarnya ' + koma(bulat(B24 - 55.5)) + ' kg (dulu turun 50 kg lagi: dipotong dua kali)', buku('Angsa', '2026-11-25') === bulat(B24 - 55.5), [buku('Angsa', '2026-11-25'), bulat(B24 - 55.5)]);
+  var Tb = susunTutup(pakai('2026-11-24', '21:00', { hariBaru: 'sebelum' }), W, false); var pb = dok(Tb, 'penyesuaianStok'); var tbb = dok(Tb, 'tutupHari')[0] || {};
+  cek('TB4 (a) "Ditimbang SEBELUM 00.00" (ditimbang sebelum tengah malam, angkanya diketik belakangan) = pembanding buku 24 Nov → penyesuaian −50 kg (pilihan owner), jejak kgPilih sebelum',
+    !Tb.tolak && pb.length === 1 && pb[0].selisihKg === -50 && pb[0].kgSistem === B24 && tbb.hariBaru && tbb.hariBaru.kgPilih === 'sebelum' && !('hariBaru' in ((tbb.timbang || [])[0] || {})), Tb.tolak || [pb, tbb.hariBaru]);
+  // (b) hitungan tablet 25 Nov 02:35 — SESUDAH 00.00 (uang otomatis seperti dulu), owner menimbang 04:20
+  var Db = pakai('2026-11-25', '02:35'); var Hb = hitungTutup(Db, K); var Tb2 = susunTutup(Object.assign({}, Db, { hariBaru: 'sekarang' }), W, false); var tb2 = dok(Tb2, 'tutupHari')[0] || {};
+  cek('TB5 (b) tablet 25 Nov 02:35 + owner menimbang 04:20: uang tetap otomatis (pilih tablet, jam 02:35), beras DITANYA (dulu memakai jam 02:35 → −50 kg palsu); SEKARANG → tanpa penyesuaian, jejak pilih tablet + kgPilih sekarang',
+    Hb.hariBaru && Hb.hariBaru.tablet === true && Hb.hariBaru.pilih === 'tablet' && Hb.hariBaru.kgTanya === true && /ditimbang SEKARANG atau SEBELUM 00\.00$/.test(Hb.tolakTutup) && !Hb.tolakLaci
+    && !Tb2.tolak && !dok(Tb2, 'penyesuaianStok').length && tb2.hariBaru && tb2.hariBaru.pilih === 'tablet' && tb2.hariBaru.kgPilih === 'sekarang' && tb2.selisih === 0, [Hb.hariBaru, Hb.tolakTutup, Tb2.tolak, dok(Tb2, 'penyesuaianStok'), tb2.hariBaru]);
+  // Cocok di lembar tablet: catatan yang tampil sebelum memilih = buku 24 Nov; "Ditimbang SEKARANG" menggeser angka Cocok ke catatan baru
+  var Dc0 = pakai('2026-11-24', '21:00', { timbang: {}, timbangSaat: {} }); var mc0 = mAngsa(hitungTutup(Dc0, K));
+  var Dc1 = Object.assign({}, Dc0, { timbang: { Angsa: koma(mc0.sistem) }, timbangSaat: { Angsa: '2026-11-25 04:20' }, timbangCocok: { Angsa: true } });   // = tdTimbangCocok
+  var Pc = tdPilihHariBaru(Dc1, 'sekarang', K); var Tc = susunTutup(Object.assign({}, Dc1, Pc), W, false);
+  cek('TB6 Cocok Angsa di lembar tablet (catatan ' + koma(mc0.sistem) + ' kg) lalu "Ditimbang SEKARANG": angka Cocok ikut catatan baru ' + koma(bulat(B24 - 50)) + ' → tanpa penyesuaian',
+    mc0.sistem === B24 && Pc.hariBaru === 'sekarang' && Pc.timbang && Pc.timbang.Angsa === koma(bulat(B24 - 50)) && !Tc.tolak && !dok(Tc, 'penyesuaianStok').length, [mc0, Pc, Tc.tolak, dok(Tc, 'penyesuaianStok')]);
+  // "Pakai hitungan ini" mengosongkan isian K31 lembar owner: (1) jam timbang & Cocok — angka KIRIMAN tablet (02:35) memakai jam hitungan, otomatis; (2) pilihan
+  reset(DATA_A); var Md = kirimHL('2026-11-25', '02:35', { Angsa: koma(B24) });
+  var Do = DRAF_A({ hariBaru: 'sekarang', timbang: { Angsa: koma(bulat(B24 - 50)) }, timbangSaat: { Angsa: '2026-11-25 04:20' }, timbangCocok: { Angsa: true } });
+  var Pd = hlTerapkan(Md.id, Do.status); var Hd = hitungTutup(Object.assign({}, Do, Pd.patch, { alasan: ALASAN }), K); var md = mAngsa(Hd);
+  cek('TB7 Cocok & SEKARANG di lembar owner lalu "Pakai hitungan" 25 Nov 02:35 yang menimbang Angsa: tanda Cocok, jam timbang & pilihan dikosongkan; angka kiriman tablet memakai jam hitungan 02:35 (otomatis, tidak ditanya), cocok',
+    Pd.patch && Pd.patch.timbangCocok === null && Pd.patch.timbangSaat === null && Pd.patch.hariBaru === null && md.nyata === B24 && md.kgHariBaru === 0 && md.beda === 0 && !(Hd.hariBaru && Hd.hariBaru.kgTanya) && !Hd.tolakTutup,
+    [Pd.patch && [Pd.patch.timbangCocok, Pd.patch.timbangSaat, Pd.patch.hariBaru], md, Hd.hariBaru, Hd.tolakTutup]);
+  reset(DATA_A); var Me = kirimHL('2026-11-24', '21:00');
+  var De = Object.assign({}, DRAF_A({ hariBaru: 'sekarang' }), hlTerapkan(Me.id, LEWAT).patch, { alasan: ALASAN }); De.timbang = { Angsa: koma(bulat(B24 - 50)) }; De.timbangSaat = { Angsa: '2026-11-25 04:20' };
+  var He = hitungTutup(De, K);
+  cek('TB8 pilihan SEKARANG milik hitungan laci owner TIDAK terbawa ke hitungan tablet: beras yang lalu ditimbang owner tetap DITANYA', He.hariBaru && He.hariBaru.kgTanya === true && He.hariBaru.kgPilih === '' && /pilih dulu: ditimbang SEKARANG/.test(He.tolakTutup),
+    [He.hariBaru, He.tolakTutup]);
+  // tutup ULANG sesudah tutup lewat 00.00: hitungan tablet baru 25 Nov 05:00, owner menimbang Angsa 05:05 → otomatis SEKARANG (timbang sekarang pasti sesudah 00.00)
+  reset(DATA_A); terap(susunTutup(DRAF_A({ hariBaru: 'sekarang', alasan: ALASAN }), W, false)); var Mu = kirimHL('2026-11-25', '05:00');
+  var Du = DRAF(Object.assign({}, hlTerapkan(Mu.id, LEWAT).patch, { alasan: ALASAN, timbang: { Angsa: koma(bulat(B24 - 55.5)) }, timbangSaat: { Angsa: '2026-11-25 05:05' } }));
+  Du.status = Object.assign({}, Du.status, { timbang: 'beres' }); var Hu = hitungTutup(Du, kini('2026-11-25', '05:10')); var Tu = susunTutup(Du, w('2026-11-25', '05:10'), true); var tu = dok(Tu, 'tutupHari')[0] || {};
+  cek('TB9 tutup ULANG 05:10 (tutup pertama 04:29) dengan hitungan tablet 05:00 & timbang owner 05:05: tidak ditanya, beras 55,5 kg dikurangkan otomatis, tanpa penyesuaian; jejak kgOtomatis ulang',
+    Hu.hariBaru && Hu.hariBaru.kgTanya === false && Hu.hariBaru.kgPilih === 'sekarang' && mAngsa(Hu).kgHariBaru === 55.5 && mAngsa(Hu).beda === 0 && !Tu.tolak && !dok(Tu, 'penyesuaianStok').length && tu.hariBaru && tu.hariBaru.kgOtomatis === 'ulang',
+    [Hu.hariBaru, mAngsa(Hu), Tu.tolak, tu.hariBaru]);
+});
+
+// ==================== CL · Cocok → Pakai hitungan tablet → Lepas → SEKARANG (tinjauan K31–K34, temuan 2) ====================
+blok('CL', function () {
+  reset(DATA_A); var K = kini('2026-11-25', '04:29'); var W = w('2026-11-25', '04:29'); var M = kirimHL('2026-11-24', '21:00');
+  var a0 = mAngsa(hitungTutup(DRAF_A(), K));
+  var D0 = DRAF_A({ timbang: { Angsa: koma(a0.sistem) }, timbangCocok: { Angsa: true }, timbangSaat: { Angsa: '2026-11-25 04:20' } });   // = tdTimbangCocok
+  var D1 = Object.assign({}, D0, hlTerapkan(M.id, D0.status).patch); var D2 = Object.assign({}, D1, hlLepas(D1.status));
+  var D3 = Object.assign({}, D2, { lembar: { 100000: 42 }, receh: 75000, laciSaat: '2026-11-25 04:25', status: LEWAT, alasan: ALASAN });
+  var P = tdPilihHariBaru(D3, 'sekarang', K); var T = susunTutup(Object.assign({}, D3, P), W, false); var t = dok(T, 'tutupHari')[0] || {};
+  cek('CL1 Cocok → Pakai hitungan tablet → Lepas: tanda Cocok, jam timbang & pilihan ikut kosong; SEKARANG tidak mengisi lagi timbang yang kosong — dokumen tanpa baris timbang, rekap "Timbang cepat dilewati" (dulu "semua cocok" ' + koma(bulat(a0.sistem - 50)) + ' kg)',
+    D2.timbangCocok === null && D2.timbangSaat === null && D2.hariBaru === null && J(D2.timbang) === '{}' && J(P) === J({ hariBaru: 'sekarang' }) && !T.tolak && J(t.timbang) === '[]' && /\nTimbang cepat\s+dilewati\n/.test(T.teks || '') && !/semua cocok/.test(T.teks || ''),
+    [D2.timbangCocok, D2.timbangSaat, D2.hariBaru, P, T.tolak, t.timbang, (T.teks || '').split('\n').filter(function (x) { return /Timbang/.test(x); })]);
+  var P2 = tdPilihHariBaru(DRAF_A({ timbang: { Angsa: '' }, timbangCocok: { Angsa: true }, timbangSaat: { Angsa: '2026-11-25 04:20' } }), 'sekarang', K);
+  cek('CL2 tanda Cocok tanpa angka timbang (draf lama) → pilihan hanya menyimpan hariBaru, timbang tetap kosong', J(P2) === J({ hariBaru: 'sekarang' }), P2);
+  // Pakai hitungan tablet → owner menekan Cocok Angsa & "Ditimbang SEKARANG" di lembar tablet → Lepas → menghitung laci sendiri
+  reset(DATA_A); var M3 = kirimHL('2026-11-24', '21:00'); var E1 = Object.assign({}, DRAF_A(), hlTerapkan(M3.id, LEWAT).patch); var e1 = mAngsa(hitungTutup(E1, K));
+  var E2 = Object.assign({}, E1, { timbang: { Angsa: koma(e1.sistem) }, timbangSaat: { Angsa: '2026-11-25 04:20' }, timbangCocok: { Angsa: true } }); E2 = Object.assign({}, E2, tdPilihHariBaru(E2, 'sekarang', K));
+  var E3 = Object.assign({}, E2, hlLepas(E2.status), { lembar: { 100000: 42 }, receh: 75000, laciSaat: '2026-11-25 04:25', status: LEWAT, alasan: ALASAN }); var H3 = hitungTutup(E3, K);
+  cek('CL3 Pakai → Cocok & "Ditimbang SEKARANG" di lembar tablet → Lepas: tanda Cocok, jam timbang & pilihan ikut kosong; hitungan sendiri sesudahnya DITANYA lagi (uang hari baru Rp1.377.500), timbang kosong',
+    E2.hariBaru === 'sekarang' && E3.timbangCocok === null && E3.timbangSaat === null && E3.hariBaru === null && J(E3.timbang) === '{}' && H3.hariBaru && H3.hariBaru.tanya === true && H3.hariBaru.net === 1377500
+    && /pilih dulu: dihitung SEKARANG atau SEBELUM 00\.00/.test(H3.tolakTutup), [E2.hariBaru, E3.timbangCocok, E3.timbangSaat, E3.hariBaru, E3.timbang, H3.hariBaru && H3.hariBaru.tanya, H3.tolakTutup]);
 });
 
 // ==================== D · batal nota hari baru yang ikut dikurangkan — KEPUTUSAN OWNER: selisih malam itu TETAP, hari berikutnya digeser ====================
@@ -455,6 +542,21 @@ ok('L6 uang hari baru MINUS (uang keluar 00:30 Rp45.000): kartu "Kalau laci dihi
   /Kalau laci dihitung sesudah uangnya keluar, pisahkan — kalau tidak, malam 27 Nov 2026 KURANG dan besok LEBIH sebesar itu\./.test(h6) && !/27 Nov 2026 LEBIH dan besok KURANG/.test(h6)
   && /data-k="hb-sekarang">Dihitung SEKARANG — sesudah Rp45\.000 keluar \(1 catatan sesudah 00\.00\)</.test(h6) && /data-aksi="tdTutup">Tutup lewat tengah malam: uang hari baru Rp45\.000 \(1 catatan sesudah 00\.00\) sudah keluar dari laci — pilih dulu/.test(h6)
   && /data-k="hb-hasil"><span>Laci 27 Nov 2026 = Rp300\.000 \+ uang hari baru yang keluar Rp45\.000<\/span>/.test(h7), [h6.slice(Math.max(0, h6.indexOf('k5-hari-baru') - 50), h6.indexOf('k5-hari-baru') + 1400), (h7.match(/data-k="hb-hasil">.{0,160}/) || [''])[0]]);
+// tinjauan K31–K34 (temuan 1): hitungan TABLET 29 Nov 21:00 (sebelum 00.00) dipakai 30 Nov 04:29, owner MENGETIK timbang Angsa sendiri (jual Angsa 20 kg 03:00)
+function ketik(akar, nama, ds, v) { var f = akar.__aksi && akar.__aksi[nama]; if (!f) throw new Error('ketik tidak ada: ' + nama); var el = elDari(Object.assign({ ketik: nama }, ds || {}), v, 'ketik'); var r = f(v, el); __kurasMikro(); __tuntas(); __sisa(); return r; }
+__KINI = new __DateAsli('2026-11-29T21:29:00.000Z').getTime();   // 30 Nov 2026 04:29 WIB
+D.terapkanKeCache([jual('p29a', 'p29a', '2026-11-29', '10:00', 'Tunai', 'Angsa', 14, 200000), jual('p30a', 'p30a', '2026-11-30', '03:00', 'Tunai', 'Angsa', 20, 280000),
+  { koleksi: 'persetujuan', data: { id: 'hl-uji2', tindakan: 'hitungLaci', status: 'menunggu', tanggal: '2026-11-29', jam: '21:00', tanggalTulis: '2026-11-29', hitung: 1000000, lembar: { 100000: 10 }, receh: 0, amankan: 0, kembalian: 192500, timbang: [], cekWadah: { dicek: 0, aktif: 0 }, mintaUid: 'u-tab', dari: 'Penjaga A', peran: 'ben', pada: '2026-11-29T14:00:00.000Z' } }]);
+X.setel({ draf: null, keluarga: 'tutup', koreksi: false }); klik(X.a, 'tdHlPakai', { id: 'hl-uji2' }); ketik(X.a, 'tdTimbang', { merk: 'Angsa' }, '100'); var h8 = X.a.__html || ''; var d8 = X.s().draf || {};
+ok('L7 hitungan tablet 29 Nov 21:00 dipakai 30 Nov 04:29, owner mengetik timbang Angsa: kartu "Lewat tengah malam — kapan beras ditimbang?" (Angsa 20 kg) di blok Timbang, dua pilihan, pita ditolak; tanpa kartu uang "kapan laci dihitung"; tombol TUTUP berkalimat',
+  d8.dariHitung === 'hl-uji2' && d8.timbangSaat && d8.timbangSaat.Angsa === '2026-11-30 04:29' && /data-k="k5-hari-baru-kg"/.test(h8) && /Lewat tengah malam — kapan beras ditimbang\?/.test(h8) && /sebelum ditimbang: Angsa 20 kg\./.test(h8)
+  && /data-p="sekarang" data-k="hbk-sekarang">Ditimbang SEKARANG</.test(h8) && /data-p="sebelum" data-k="hbk-sebelum">Ditimbang SEBELUM 00\.00</.test(h8) && /data-k="hbk-belum"/.test(h8)
+  && !/data-k="k5-hari-baru"/.test(h8) && !/kapan laci dihitung/.test(h8) && /data-aksi="tdTutup">Tutup lewat tengah malam: beras terjual sesudah 00\.00 sebelum ditimbang \(Angsa 20 kg\) — pilih dulu: ditimbang SEKARANG atau SEBELUM 00\.00/.test(h8)
+  && h8.indexOf('data-k="blok-timbang"') >= 0 && h8.indexOf('k5-hari-baru-kg') > h8.indexOf('data-k="blok-timbang"'), [d8.dariHitung, d8.timbangSaat, h8.slice(Math.max(0, h8.indexOf('k5-hari-baru-kg') - 100), h8.indexOf('k5-hari-baru-kg') + 1200)]);
+klik(X.a, 'tdHariBaru', { p: 'sekarang' }); var h9 = X.a.__html || '';
+ok('L7b ketuk "Ditimbang SEKARANG" → pilihan aktif, pita ditolak hilang, baris timbang "20 kg terjual sesudah 00.00 sudah dikurangkan"',
+  X.s().draf.hariBaru === 'sekarang' && /seg aktif" data-aksi="tdHariBaru" data-p="sekarang" data-k="hbk-sekarang"/.test(h9) && !/data-k="hbk-belum"/.test(h9) && /20 kg terjual sesudah 00\.00 sudah dikurangkan/.test(h9),
+  h9.slice(Math.max(0, h9.indexOf('k5-hari-baru-kg') - 600), h9.indexOf('k5-hari-baru-kg') + 1000));
 ok('L tidak ada galat tertangkap', __galat.length === 0, __galat.slice(0, 3));
 print('@@HASIL@@' + J(H));
 """
@@ -537,6 +639,8 @@ def periksa_statis(t):
     ok('tombol Cocok menandai timbangCocok, mengetik angka menghapus tandanya (sanggahan K31)', "c[merk] = true; ubahDraf({ timbang: t, timbangSaat: j, timbangCocok: c });" in U and "delete c[el.dataset.merk]; ubahDraf({ timbang: t, timbangSaat: j, timbangCocok: c });" in U)
     ok('baris timbang menyebut beras terjual sesudah 00.00 (dikurangkan / belum)', "' terjual sesudah 00.00 sudah dikurangkan'" in U and "' terjual sesudah 00.00 (belum dikurangkan)'" in U)
     ok('lembar tertutup: laci dihitung fisik + baris uang hari baru dipisah (tdBarisTertutup)', '${tdBarisTertutup(sudah, [[\'Laci dihitung\', RP(sudah.laci)]' in U and "'Uang hari baru dipisah (00.00–'" in U)
+    ok('tinjauan K31–K34 (temuan 1): kartu beras lembar tablet "kapan beras ditimbang?" di blok Timbang; kartu uang "kapan laci dihitung" tidak tampil di lembar tablet tanpa uang hari baru',
+       '${blokKgTablet(d, H)}<div class="ket" style="font-size: 11px;">${H.belumTimbang' in U and "if (!B || (H.tablet && !B.tablet)) return '';" in U and 'data-k="k5-hari-baru-kg"' in U)
     ok('panel tablet: beras terjual sesudah 00.00 disebut di timbang cepat', 'data-k="hl-tb-hari-baru"' in t[HLP] and 'terjual sesudah 00.00 (sudah keluar dari karung)' in t[HLP])
     ok('batal nota, karcis & Riwayat uang mengirim id catatan ke penyusun koreksi (uang hari baru dikenali)',
        "tglTulis: nota.tanggalTulis || undefined, ids, sumberJam: 'lama'" in t[BN] and "{ tanggal: p.tanggal, jam: p.jam, ids: [String(p.id)], sumberJam: 'lama', nama: 'karcis ini' }" in t[KC]
@@ -586,13 +690,13 @@ def main():
             ('pengurangan uang hari baru dimatikan (laci 24 Nov = hitungan)', TDL, T.replace("const laciBuku = hitungKini - (terapHB ? HB.net : 0);", "const laciBuku = hitungKini;")),
             ('id hariBaru diabaikan penyusun koreksi (batal nota hari baru menggeser hari berikutnya)', WT, W_.replace("const HB = U.laci ? wtHariBaruMemuat(K) : null;", "const HB = null;")),
             ('pertanyaan tidak wajib (Tutup tidak ditolak sebelum memilih)', TDL, T.replace("const tolakTutup = !beres('laci') ? 'Hitung uang di laci dulu — cuma itu yang tidak boleh dilewati' : tolakHariBaru;", "const tolakTutup = !beres('laci') ? 'Hitung uang di laci dulu — cuma itu yang tidak boleh dilewati' : '';")),
-            ('langkah laci boleh ditandai sebelum memilih', TDL, T.replace("const tolakHBLaci = tolakHariBaru && HB.n > 0 ? tolakHariBaru : '';", "const tolakHBLaci = '';")),
+            ('langkah laci boleh ditandai sebelum memilih', TDL, T.replace("const tolakHBLaci = tolakUangHB && HB.n > 0 ? tolakUangHB : '';", "const tolakHBLaci = '';")),
             ('tutup ulang sesudah tutup lewat 00.00 ditanya lagi (pilihan SEBELUM membatalkan pemisahan)', TDL, T.replace("const hbUlang = hbBoleh && !hbTablet && !!R.sudah && ", "const hbUlang = false && !!R.sudah && ")),
             ('Uang: pita tutup ulang otomatis dicabut', UG, U.replace('if (B.ulang) return h`', 'if (false) return h`')),
             ('hitungan tablet sesudah 00.00 tidak otomatis', TDL, T.replace("const hbTablet = !!tablet && /^\\d{4}-\\d\\d-\\d\\d$/.test(String(D.hitungTgl || '')) && String(D.hitungTgl) > iso;", "const hbTablet = false;")),
-            ('beras hari baru tidak dikurangkan dari pembanding timbang', TDL, T.replace("const kgPakai = terapHB ? kgAda : 0;", "const kgPakai = 0;")),
+            ('beras hari baru tidak dikurangkan dari pembanding timbang', TDL, T.replace(" : terapHB ? kgAda : 0;", " : 0;")),
             ('jam laci dihitung diabaikan (catatan sesudah dihitung ikut dikurangkan)', TDL, T.replace("TD_SAAT.test(String(D.laciSaat || '')) && String(D.laciSaat) <= saatTutup ? String(D.laciSaat) : saatTutup;", "saatTutup;")),
-            ('jam timbang diabaikan (jual sesudah ditimbang ikut dikurangkan)', TDL, T.replace("TD_SAAT.test(String(t || '')) && String(t) <= saatTutup ? String(t) : saatTutup;", "saatTutup;")),
+            ('jam timbang diabaikan (jual sesudah ditimbang ikut dikurangkan)', TDL, T.replace("const s = kir ? saatHitung : tdJamTimbang(merk) || saatTutup;", "const s = kir ? saatHitung : saatTutup;")),
             ('catatan sesudah jam hitung ikut uang hari baru', TDL, T.replace("const sampai = (t, j) => /^\\d\\d:\\d\\d$/.test(String(j || '').slice(0, 5)) && wtSaatCatatan(t, j) <= batas;", "const sampai = (t, j) => /^\\d\\d:\\d\\d$/.test(String(j || '').slice(0, 5));")),
             ('saran amankan dari laci buku, bukan uang fisik', TDL, T.replace("Math.max(0, hitungKini - sisihBaru - tinggal)", "Math.max(0, laciBuku - sisihBaru - tinggal)")),
             ('titik laci dari hitungan fisik (uang hari baru dobel besok)', TDL, T.replace("const laciAkhir = laciBuku - sisihBaru - amankanBaru;", "const laciAkhir = hitungKini - sisihBaru - amankanBaru;")),
@@ -616,6 +720,20 @@ def main():
             ('Uang: ketuk pilihan tanpa menggeser angka Cocok', UG, U.replace("tdHariBaru: ({ p }) => ubahDraf(TD.tdPilihHariBaru(draf(), p, kini())),", "tdHariBaru: ({ p }) => ubahDraf({ hariBaru: p }),")),
             ('Uang: Cocok tanpa tanda', UG, U.replace("c[merk] = true; ubahDraf({ timbang: t, timbangSaat: j, timbangCocok: c });", "ubahDraf({ timbang: t, timbangSaat: j, timbangCocok: c });")),
             ('Uang: lembar tertutup tanpa baris uang hari baru', UG, U.replace("const B = sudah.hariBaru; if (!B ||", "const B = null; if (!B ||")),
+            # tinjauan K31–K34 (temuan 1, 2, 3)
+            ('temuan 1: jam timbang owner diabaikan di lembar tablet (angka owner dianggap kiriman tablet)', TDL, T.replace("const kgKiriman = (merk) => !!tablet && !tdJamTimbang(merk) && !ugKosong((D.timbang || {})[merk]);", "const kgKiriman = (merk) => !!tablet;")),
+            ('temuan 1: beras timbang owner di lembar tablet dikurangkan otomatis tanpa ditanya', TDL, T.replace("(pilihKg === 'sekarang' ? kgAda : 0)", "kgAda")),
+            ('temuan 1: pertanyaan beras lembar tablet tidak menahan Tutup', TDL, T.replace("const tolakHariBaru = tolakUangHB || tolakKgHB;", "const tolakHariBaru = tolakUangHB;")),
+            ('temuan 1: pertanyaan beras lembar tablet menahan langkah laci', TDL, T.replace("const tolakHBLaci = tolakUangHB && HB.n > 0 ? tolakUangHB : '';", "const tolakHBLaci = tolakHariBaru;")),
+            ('temuan 1: tutup ulang lembar tablet ditanya lagi', TDL, T.replace("const kgUlang = kgOwnerTablet && !!R.sudah && ", "const kgUlang = false && !!R.sudah && ")),
+            ('temuan 1: dokumen tanpa jejak kgPilih / kgOwner', TDL, T.replace("B.kgOwner ? { kgPilih: B.kgPilih,", "false ? { kgPilih: B.kgPilih,")),
+            ('temuan 1: Pakai hitungan tidak mengosongkan jam timbang owner', HLL, L.replace("sesudahKeluar: null,\n    timbangCocok: null, timbangSaat: null, hariBaru: null },\n    kabar:", "sesudahKeluar: null,\n    timbangCocok: null, hariBaru: null },\n    kabar:")),
+            ('temuan 1: Pakai hitungan membawa pilihan SEKARANG lembar owner', HLL, L.replace("sesudahKeluar: null,\n    timbangCocok: null, timbangSaat: null, hariBaru: null },\n    kabar:", "sesudahKeluar: null,\n    timbangCocok: null, timbangSaat: null },\n    kabar:")),
+            ('temuan 2: Lepas tidak mengosongkan tanda Cocok & jam timbang', HLL, L.replace("    timbangCocok: null, timbangSaat: null, hariBaru: null };\n}", "    hariBaru: null };\n}")),
+            ('temuan 2: Lepas membawa pilihan SEKARANG / SEBELUM', HLL, L.replace("    timbangCocok: null, timbangSaat: null, hariBaru: null };\n}", "    timbangCocok: null, timbangSaat: null };\n}")),
+            ('temuan 2: pilihan mengisi lagi timbang yang kosong (tanda Cocok tanpa angka)', TDL, T.replace(" || ugKosong(t[m.merk])) return;", ") return;")),
+            ('Uang: kartu beras lembar tablet dicabut dari blok Timbang', UG, U.replace('${blokKgTablet(d, H)}<div class="ket"', '<div class="ket"')),
+            ('Uang: kartu uang "kapan laci dihitung" tampil di lembar tablet sebelum 00.00', UG, U.replace("if (!B || (H.tablet && !B.tablet)) return '';", "if (!B) return '';")),
         ]
         kode = 0
         for nama, berkas, isi in rusak:
