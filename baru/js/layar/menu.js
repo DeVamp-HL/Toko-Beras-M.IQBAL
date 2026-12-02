@@ -11,6 +11,8 @@ import { pasangIsian } from '../inti/isian.js';
 import { RP, ANGKA, tanggalPendek, hariIniIso, jamKini, jamSetempat, waktuSetempat } from '../inti/format.js';
 import * as M from './menu-logika.js';
 import * as S from './sistem-logika.js';
+// paket C (HG-5, 2 Des 2026): usul harga jual tablet yang disetujui = terbit — katalog HP kasir ikut di kiriman yang sama (kabar jujur bila belum bisa)
+import { kkSertakanBilaTerbit } from '../data/katalog-kasir.js';
 import { kartuTitipan, aksiTitipan, TP_DRAF_KOSONG } from './titipan-panel.js';
 import { kartuUsulBanding, aksiUsulBanding, UB_DRAF_KOSONG } from './banding-panel.js';
 import { kartuTugasOwner, aksiTugasOwner, TO_DRAF_KOSONG } from './tugas-owner-panel.js';
@@ -178,7 +180,7 @@ export function pasangLayarMenu(akar, opsi) {
     namaiPerangkat: (v) => set({ namaBaru: String(v).slice(0, 30) }), namaiSimpan: () => { if (!opsi.namaiPerangkat) return; opsi.namaiPerangkat(st().namaBaru || ''); set({ kabar: 'Perangkat ini kini bernama ' + (st().namaBaru || '(tanpa nama)') + ' — jejak & denyut memakai nama itu', kabarAwas: false, namaBaru: '' }); },
     peran: ({ id }) => set({ peran: id, kabar: '' }), putarHak: async ({ peran, t }) => { await tulis(S.susunPutarHak(peran, t, waktu())); },
     mintaKe: ({ id }) => set({ mintaKe: st().mintaKe === id ? null : id, alasan: '' }), alasan: (v) => set({ alasan: String(v).slice(0, 80) }),
-    setujui: async () => { if (await tulis(S.susunPutusPersetujuan(st().mintaKe, true, '', waktu()))) set({ mintaKe: null }); }, tolak: async () => { if (await tulis(S.susunPutusPersetujuan(st().mintaKe, false, st().alasan, waktu()))) set({ mintaKe: null, alasan: '' }); },
+    setujui: async () => { if (await tulis(kkSertakanBilaTerbit(S.susunPutusPersetujuan(st().mintaKe, true, '', waktu()), waktu().kini))) set({ mintaKe: null }); }, tolak: async () => { if (await tulis(S.susunPutusPersetujuan(st().mintaKe, false, st().alasan, waktu()))) set({ mintaKe: null, alasan: '' }); },
     setujuiKecil: async () => { await tulis(S.susunSetujuiKecil(waktu())); },
     hariC: ({ iso }) => set({ hariC: iso }),
     // ---- hemat baca (owner 7 Okt 2026, siap 2027): saklar PER PERANGKAT dua ketukan (lalu aplikasi dimuat ulang), baca penuh, Console, semua perangkat

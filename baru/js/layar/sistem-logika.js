@@ -392,7 +392,8 @@ export function susunPutusPersetujuan(id, setuju, alasan, w) {
   if (m.tindakan === 'kabarToko' || m.tindakan === 'tugasSelesai') { const bal = String(alasan || '').trim().slice(0, 200);
     return { dokumen: [{ koleksi: 'persetujuan', data: Object.assign({}, m, { status: 'dibaca', balasan: bal, diputusTanggal: w.tanggal, diputusJam: w.jam, diputusPada: w.kini }) }], patch: { kabar: (SS_USUL_TABLET[m.tindakan] || 'Kabar') + ' ' + (m.dari || '') + ' ditandai dibaca' + (bal ? ' — balasan terbaca di tablet' : ''), kabarAwas: false } }; }
   // usul harga jual: menyetujui = TERBIT satu harga di kiriman yang sama (dihitung ulang dari katalog sekarang)
-  if (setuju && m.tindakan === 'hargaJual') { const u = m.usul || {}; const T = susunTerbitSatu(String(u.kunci || ''), u.baru, w); if (T.tolak) return { tolak: T.tolak };
+  // paket C (HG-5, 2 Des 2026): + harga yang dilihat tablet saat usul dibuat (u.lama) — harga yang sudah berubah sejak itu ditolak (usul tanpa kolom lama: tidak dijaga)
+  if (setuju && m.tindakan === 'hargaJual') { const u = m.usul || {}; const T = susunTerbitSatu(String(u.kunci || ''), u.baru, w, { lama: u.lama }); if (T.tolak) return { tolak: T.tolak };
     return { dokumen: [{ koleksi: 'persetujuan', data: Object.assign({}, m, { status: 'disetujui', alasanTolak: '', diputusTanggal: w.tanggal, diputusJam: w.jam, diputusPada: w.kini }) }].concat(T.dokumen), patch: { kabar: 'Disetujui & terbit — ' + T.patch.kabar, kabarAwas: false } }; }
   // owner 22 Nov 2026 (paket ④): menyetujui hitungan laci = menutup hari — hanya lewat lembar Tutup hari (dokumen uang ikut); menolak = minta hitung ulang (di bawah)
   if (m.tindakan === SS_HITUNG_LACI && setuju) return { tolak: 'Hitungan laci diselesaikan di Uang › Tutup hari — ketuk "Pakai hitungan ini", cek QRIS (atau lewati), lalu Tutup' };

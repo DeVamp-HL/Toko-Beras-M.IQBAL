@@ -349,10 +349,14 @@ export function susunTerbit(w, yakin) {
  * (dokumen katalog, label rak, riwayat hargaTerbit); draf barang itu dibuang, draf barang lain TIDAK disentuh. Di bawah modal = ditolak dengan kalimat (owner
  * menerbitkannya sendiri di Harga › Katalog kalau memang disengaja). → { dokumen, patch } | { tolak }.
  */
-export function susunTerbitSatu(k, harga, w) {
+export function susunTerbitSatu(k, harga, w, o) {
   const S = hgSemua(new Date(w.kini)); const b0 = S.baris.find((x) => x.k === k); if (!b0) return { tolak: 'Barang itu sudah tidak ada di katalog' };
   const n = Math.round(Number(harga) || 0); if (!(n > 0)) return { tolak: 'Harga usulnya tidak sah' };
   if (n === b0.lamaN) return { tolak: b0.judul + ' sudah ' + RP(n) + ' — tidak ada yang berubah' };
+  // paket C (HG-5, 2 Des 2026): usul tablet membawa harga yang dilihat tablet saat usul dibuat (o.lama). Harga katalog yang sudah berubah sejak itu → ditolak,
+  // supaya Setujui tidak diam-diam membalik harga yang owner ubah sesudah usul dibuat. Usul lama tanpa kolom lama tidak dijaga; terbit owner tanpa o.
+  if (o && o.lama !== undefined && o.lama !== null && Math.round(Number(o.lama) || 0) !== Math.round(b0.lamaN || 0)) return { tolak: b0.judul + ' sudah ' + (b0.lamaN ? RP(b0.lamaN) : 'belum ada harga')
+    + ' sejak usul dibuat (usulnya ' + (Number(o.lama) ? RP(Math.round(Number(o.lama))) : 'belum ada') + ' → ' + RP(n) + ') — tolak usulnya, atau terbitkan sendiri di Harga › Katalog' };
   const N = nilaiHarga(n, b0.modalUnit, b0.st.kg, S.target, b0.naik);
   if (N && N.status === 'rugi') return { tolak: b0.judul + ' ' + RP(n) + ' DI BAWAH modal — kalau memang disengaja, terbitkan sendiri di Harga › Katalog (dua ketukan)' };
   const b = Object.assign({}, b0, { n }); const dokumen = [{ koleksi: b0.koleksi, data: hgDokKatalog(b, w) }];
