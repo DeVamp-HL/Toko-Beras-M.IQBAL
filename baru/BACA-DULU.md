@@ -3286,6 +3286,14 @@ ditolak beralasan (`hlSusunTolak`), terbaca di tablet. Papan Persetujuan tidak b
 ulang. Pita di Uang › Uang keluar menunjuk Tutup hari; kabar dalam aplikasi & push HP (`functions/pesan.js`, sesudah fungsi dipasang ulang) menyebut
 hitungan laci. Server: rules v16 `stafHitungLaci(['ben']) && tglStaf` + aturanToko `tutupHari` terbaca ben (`docs/uji-rules-v16.md`, 19 kasus ★Y). Alat uji
 `alat-uji/uji_tutup_tablet.py` (jsc + kontrol) + `periksa_rules.py`, `uji_rules_emulator.py`.
+*Paket A (2 Des 2026, TH-4 · TH-5 · TH-6):* (1) uang yang SUDAH dipindah ke brankas di tablet (`amankanTetap`) = fakta — `hitungTutup` menganggap langkah
+amankan beres selama hitungan tablet dipakai (status yang tergeser ke "belum" tidak lagi menghapus `pindahUang`); jalan keluarnya tetap Lepas hitungan tablet.
+(2) "Pakai hitungan ini" membawa `timbangSistem` (buku tiap merek SAAT ditimbang di tablet); pembanding timbang = angka itu, jadi jualan sesudah ditimbang
+tidak jadi "lebih" palsu (buku sesudah = buku sekarang + beda). Sistem tablet dihitung dari cache tablet — jualan perangkat lain yang belum sampai ke tablet
+bisa membuat "kurang" palsu. (3) Tutup ULANG: penyesuaian timbang tutup sebelumnya (`dariTutup`) dihapus HANYA untuk merek yang ditimbang ulang sekarang;
+sistem dasarnya = buku − Σ penyesuaian lama merek itu (untuk sistem tablet: hanya bila hitungannya tersusun sesudah tutup sebelumnya), jejak `koreksiBatal`
+penyesuaian yang diganti dibawa ke penggantinya. Merek lain: penyesuaiannya tetap, baris timbangnya dibawa ke `tutupHari.timbang` bertanda `dibawa` (jam tutup
+asal), tidak masuk "tidak dikerjakan", rekap menulis "dari tutup jam X".
 
 **Cetak di tablet untuk Uang dan Laporan (owner 21 Nov 2026: "Oke kita bangun yang ini"):** di aplikasi tablet dialog cetak hanya berkelebat
 lalu hilang, jadi tombol Cetak di Uang (slip upah, rekap tutup hari) dan di Laporan (dokumen) terasa mati. *Uang:* di aplikasi tablet kedua

@@ -184,6 +184,79 @@ cek('slip hitungan: jumlah, brankas, sisa laci, timbang; tanpa seharusnya / seli
     Tt.tolak || [tht.selisih, Tt.titik, tht.dariTablet, tht.aturanSusulan]);
   cek('paket A (JI-1): tutupHari.dariTablet menyimpan hari hitungan DITULIS (tglTulis) — penyusun koreksi mengenali jendela hitungan tablet', tht.dariTablet && tht.dariTablet.tglTulis === I, tht.dariTablet);
 })();
+
+// ---------- paket A (TH-4, TH-5, TH-6): amankan dari tablet tidak terbalik · tutup ulang tidak menghapus timbang · timbang tablet dibanding buku SAAT ditimbang ----------
+(function () {
+  var I = '2026-09-25'; var simpanC = {}; ['penjualan', 'batchMasuk', 'penyesuaianStok', 'tutupHari', 'persetujuan', 'pindahUang', 'amplopLaba', 'pengaturan', 'setoranKas', 'modalOwner', 'pengeluaranHarian'].forEach(function (k) { simpanC[k] = cacheMentah((KOLEKSI.find(function (x) { return x.nama === k; }) || {}).cache).slice(); });
+  var w5 = function (jam) { return { tanggal: I, jam: jam, kini: new Date(I + 'T' + jam + ':00+07:00').toISOString(), idUnik: idU }; };
+  var terap = function (r) { terapkanKeCache((r.dokumen || []).concat((r.hapus || []).map(function (h) { return { koleksi: h.koleksi, hapus: h.id }; }))); };
+  var buku = function (m) { return Math.round(((ingatStokKarung(I)[m] || {}).sisaKg || 0) * 10) / 10; };
+  var jualK = function (id, m, kg, jam) { return { koleksi: 'penjualan', data: { id: id, trxId: id, tanggal: I, jam: jam || '10:00', caraBayar: 'Tunai', jenis: 'karung', merkSumber: m, beratKarungAcuan: 50, jumlahKarung: kg / 50, totalKg: kg, hargaTotal: kg * 14000, hppTotalSaatJual: kg * 13000 } }; };
+  var py = function (m) { return ambilPenyesuaianStok().filter(function (x) { return x.dariTutup === I && (!m || x.merk === m); }); };
+  var reset = function () { Object.keys(simpanC).forEach(function (k) { pasok(k, simpanC[k]); });
+    terapkanKeCache([{ koleksi: 'batchMasuk', data: { id: 'th5b', tanggal: '2026-09-22', jam: '08:00', pemasok: 'TOKO TUNAI', caraBayar: 'tunai', biayaBongkar: 0, merkList: ['Beo', 'Cendana', 'Delima'].map(function (m, i) { return { id: 'th5b' + i, merk: m, satuan: 'karung', beratKarung: 50, jumlahKarung: 10, totalKg: 500, hargaPerKg: 13000, subtotalHarga: 6500000 }; }) } },
+      jualK('th5j1', 'IR64 Apex', 40), jualK('th5j2', 'Beo', 30), jualK('th5j3', 'Cendana', 25)]); };
+  var DT = function (p) { return DRAF_OWNER(Object.assign({ receh: 1000000, alasan: ALASAN }, p)); };
+  // ---- TH-5: tutup ulang & timbang
+  reset(); var B0 = buku('IR64 Apex'); var TB0 = barangTimbang(I).map(function (m) { return m.merk; });
+  var T1 = susunTutup(DT({ status: { laci: 'beres', timbang: 'beres' }, timbang: { 'IR64 Apex': String(B0 - 1).replace('.', ',') } }), w5('21:00'), false); terap(T1);
+  cek('TH-5 (a) tutup 25 Sep 21:00 timbang IR64 Apex ' + (B0 - 1) + ' (buku ' + B0 + ') → penyesuaian −1, buku ' + (B0 - 1) + '; tiga besar Apex/Beo/Cendana', !T1.tolak && J(TB0) === J(['IR64 Apex', 'Beo', 'Cendana']) && py('IR64 Apex').length === 1 && py('IR64 Apex')[0].selisihKg === -1 && buku('IR64 Apex') === B0 - 1, [T1.tolak, TB0, py(), buku('IR64 Apex')]);
+  var T2 = susunTutup(DT({ status: { laci: 'beres' } }), w5('22:00'), true); var d2 = dok(T2, 'tutupHari')[0] || {};
+  cek('TH-5 (b) tutup ULANG hanya laci (timbang tidak diulang): penyesuaian tadi TIDAK dihapus, baris timbangnya dibawa ("dari tutup jam 21:00"), timbang bukan "tidak dikerjakan"', !T2.tolak && !(T2.hapus || []).some(function (h) { return h.koleksi === 'penyesuaianStok'; })
+    && d2.timbang.length === 1 && d2.timbang[0].merk === 'IR64 Apex' && d2.timbang[0].dibawa === '21:00' && d2.dilewati.indexOf('Timbang cepat') < 0 && /Timbang cepat\s+dari tutup jam 21:00: IR64 Apex kurang 1 kg/.test(T2.teks), [T2.tolak, T2.hapus, d2.timbang, d2.dilewati, T2.teks]);
+  terap(T2); cek('TH-5 (b) sesudah tutup ulang: buku Apex tetap ' + (B0 - 1) + ' (dulu kembali ' + B0 + ')', buku('IR64 Apex') === B0 - 1 && py('IR64 Apex').length === 1, [buku('IR64 Apex'), py()]);
+  // penyesuaian lama diberi jejak koreksi riwayat barang (koreksiBatal) → ikut ke penggantinya
+  var pL = py('IR64 Apex')[0]; terapkanKeCache([{ koleksi: 'penyesuaianStok', data: Object.assign({}, pL, { koreksiBatal: [{ batal: 'bt-uji', geser: 0, arah: 'batal', pada: '2026-09-25T15:10:00.000Z', sebelum: {} }] }) }]);
+  var T3 = susunTutup(DT({ status: { laci: 'beres', timbang: 'beres' }, timbang: { 'IR64 Apex': String(B0 - 1).replace('.', ',') } }), w5('22:30'), true); var n3 = dok(T3, 'penyesuaianStok').filter(function (x) { return x.merk === 'IR64 Apex'; });
+  cek('TH-5 (c) tutup ulang timbang Apex ' + (B0 - 1) + ' lagi: sistem = buku − penyesuaian lama (' + B0 + ') → penyesuaian lama DIGANTI −1, jejak koreksiBatal-nya dibawa', !T3.tolak && T3.hapus.some(function (h) { return h.koleksi === 'penyesuaianStok' && h.id === pL.id; })
+    && n3.length === 1 && n3[0].selisihKg === -1 && n3[0].kgSistem === B0 && Array.isArray(n3[0].koreksiBatal) && n3[0].koreksiBatal[0].batal === 'bt-uji', [T3.tolak, T3.hapus, n3]);
+  terap(T3); cek('TH-5 (c) buku Apex tetap ' + (B0 - 1), buku('IR64 Apex') === B0 - 1 && py('IR64 Apex').length === 1, [buku('IR64 Apex'), py()]);
+  var T4 = susunTutup(DT({ status: { laci: 'beres', timbang: 'beres' }, timbang: { 'IR64 Apex': String(B0 - 2).replace('.', ',') } }), w5('23:00'), true); terap(T4);
+  cek('TH-5 (d) tutup ulang timbang Apex ' + (B0 - 2) + ' → penyesuaian −2 menggantikan, buku ' + (B0 - 2), !T4.tolak && py('IR64 Apex').length === 1 && py('IR64 Apex')[0].selisihKg === -2 && buku('IR64 Apex') === B0 - 2, [T4.tolak, py(), buku('IR64 Apex')]);
+  // tiga besar berubah: A/B/C (Beo −1) → A/C/D; merek yang keluar dari tiga besar (Beo) tidak ditimbang ulang → penyesuaiannya tetap
+  reset(); var Bb = buku('Beo'), Ba = buku('IR64 Apex'), Bc = buku('Cendana');
+  var T5 = susunTutup(DT({ status: { laci: 'beres', timbang: 'beres' }, timbang: { 'IR64 Apex': String(Ba), Beo: String(Bb - 1), Cendana: String(Bc) } }), w5('21:00'), false); terap(T5);
+  terapkanKeCache([jualK('th5j4', 'Delima', 60, '21:30'), jualK('th5j5', 'Cendana', 20, '21:40')]); var TB1 = barangTimbang(I).map(function (m) { return m.merk; });
+  var Bd = buku('Delima'), Bc2 = buku('Cendana'), Ba2 = buku('IR64 Apex');
+  var T6 = susunTutup(DT({ status: { laci: 'beres', timbang: 'beres' }, timbang: { 'IR64 Apex': String(Ba2), Cendana: String(Bc2), Delima: String(Bd) } }), w5('22:00'), true); var d6 = dok(T6, 'tutupHari')[0] || {};
+  cek('TH-5 (e) tiga besar Apex/Beo/Cendana (Beo −1) → tutup ulang Apex/Cendana/Delima: penyesuaian Beo TIDAK dihapus, baris Beo dibawa "dari tutup jam 21:00"; buku Beo tetap ' + (Bb - 1),
+    !T5.tolak && !T6.tolak && J(TB1.slice().sort()) === J(['Cendana', 'Delima', 'IR64 Apex']) && !(T6.hapus || []).some(function (h) { return h.koleksi === 'penyesuaianStok'; }) && d6.timbang.some(function (x) { return x.merk === 'Beo' && x.dibawa === '21:00'; })
+    && /dari tutup jam 21:00: Beo kurang 1 kg/.test(T6.teks) && (terap(T6), buku('Beo') === Bb - 1 && py('Beo').length === 1), [T5.tolak, T6.tolak, TB1, T6.hapus, d6.timbang, buku('Beo'), py()]);
+  // ---- TH-6: timbang tablet 21:00 dibanding buku SAAT ditimbang; jualan 21:30 sesudahnya
+  reset(); var Bt = buku('IR64 Apex');
+  var kirimT = function (kg, jam) { var lb = { 100000: 24 }; var r = hlSusunKirim({ lembar: lb, receh: '80.000', amankan: 'tidak', timbang: { 'IR64 Apex': String(kg).replace('.', ',') } }, BEN, w5(jam)); simpan(r); return r.dokumen ? r.dokumen[0].data : {}; };
+  var M6 = kirimT(Bt, '21:00'); terapkanKeCache([jualK('th6j1', 'IR64 Apex', 25, '21:30')]);
+  var P6 = hlTerapkan(M6.id, {}); var D6 = DT(Object.assign({}, P6.patch, { status: Object.assign({}, P6.patch.status, { timbang: 'beres' }) })); var H6 = hitungTutup(D6, new Date(I + 'T22:00:00'));
+  var m6 = H6.timbang.find(function (x) { return x.merk === 'IR64 Apex'; }) || {};
+  cek('TH-6 tablet 21:00 Apex ' + Bt + ' = buku saat ditimbang; jual 25 kg 21:30 → sistem pembanding ' + Bt + ' (bukan ' + (Bt - 25) + '), beda 0, tanpa penyesuaian; buku tetap ' + (Bt - 25),
+    P6.patch && P6.patch.timbangSistem && P6.patch.timbangSistem['IR64 Apex'] === Bt && m6.sistem === Bt && m6.beda === 0 && (function () { var T = susunTutup(D6, w5('22:00'), false); terap(T); return !T.tolak && !dok(T, 'penyesuaianStok').length && buku('IR64 Apex') === Bt - 25; })(), [P6.patch && P6.patch.timbangSistem, m6, buku('IR64 Apex')]);
+  reset(); var M7 = kirimT(Bt - 1, '21:00'); terapkanKeCache([jualK('th6j1', 'IR64 Apex', 25, '21:30')]); var P7 = hlTerapkan(M7.id, {});
+  var D7 = DT(Object.assign({}, P7.patch, { status: Object.assign({}, P7.patch.status, { timbang: 'beres' }) })); var T7 = susunTutup(D7, w5('22:00'), false); var n7 = dok(T7, 'penyesuaianStok'); terap(T7);
+  cek('TH-6 tablet Apex ' + (Bt - 1) + ' lalu jual 25 kg → penyesuaian −1 (kgSistem ' + Bt + '), buku ' + (Bt - 26), !T7.tolak && n7.length === 1 && n7[0].selisihKg === -1 && n7[0].kgSistem === Bt && buku('IR64 Apex') === Bt - 26, [T7.tolak, n7, buku('IR64 Apex')]);
+  var L7 = Object.assign({}, D7, hlLepas(D7.status), { timbang: { 'IR64 Apex': String(Bt - 26) }, status: { laci: 'beres', timbang: 'beres' }, receh: 1000000 }); var H7 = hitungTutup(L7, new Date(I + 'T22:30:00'));
+  cek('TH-6 hitungan tablet dilepas: pembanding kembali buku sekarang (timbangSistem kosong)', hlLepas({}).timbangSistem === null && (H7.timbang.find(function (x) { return x.merk === 'IR64 Apex'; }) || {}).sistem === Math.round((buku('IR64 Apex') + 1) * 10) / 10, [hlLepas({}).timbangSistem, H7.timbang]);
+  // ---- TH-5 + TH-6: tutup ULANG memakai hitungan tablet — sistem tablet dikurangi penyesuaian lama hanya bila ditimbang SESUDAH tutup sebelumnya
+  var ulangTablet = function (jamTablet, sebelumTutup) {
+    reset(); var B = buku('IR64 Apex'); var rT = null;
+    if (sebelumTutup) rT = hlSusunKirim({ lembar: { 100000: 24 }, receh: '80.000', amankan: 'tidak', timbang: { 'IR64 Apex': String(B - 1) } }, BEN, w5(jamTablet));   // tersusun di tablet, belum sampai (luring)
+    var Ta = susunTutup(DT({ status: { laci: 'beres', timbang: 'beres' }, timbang: { 'IR64 Apex': String(B - 1) } }), w5('21:00'), false); terap(Ta);
+    if (!sebelumTutup) rT = hlSusunKirim({ lembar: { 100000: 24 }, receh: '80.000', amankan: 'tidak', timbang: { 'IR64 Apex': String(B - 1) } }, BEN, w5(jamTablet));
+    simpan(rT); var Mx = rT.dokumen ? rT.dokumen[0].data : {}; var Px = hlTerapkan(Mx.id, {});
+    var Tb = susunTutup(DT(Object.assign({}, Px.patch, { status: Object.assign({}, Px.patch.status, { timbang: 'beres' }) })), w5('22:00'), true); terap(Tb);
+    return { B: B, sistemTablet: (Mx.timbang || [])[0] && Mx.timbang[0].sistem, tolak: Ta.tolak || Tb.tolak, buku: buku('IR64 Apex'), py: py('IR64 Apex').map(function (x) { return x.selisihKg; }) }; };
+  var U1 = ulangTablet('21:30', false);
+  cek('TH-5/6 tutup ulang dengan timbang tablet 21:30 (SESUDAH tutup 21:00 yang menulis −1): sistem tablet ' + (U1.B - 1) + ' sudah memuat −1 → dikurangi → penyesuaian diganti −1, buku ' + (U1.B - 1), !U1.tolak && U1.sistemTablet === U1.B - 1 && J(U1.py) === J([-1]) && U1.buku === U1.B - 1, U1);
+  var U2 = ulangTablet('20:30', true);
+  cek('TH-5/6 tutup ulang dengan timbang tablet 20:30 (tersusun SEBELUM tutup 21:00, sampai sesudahnya): sistem tablet ' + U2.B + ' belum memuat −1 → tidak dikurangi → penyesuaian −1, buku ' + (U2.B - 1), !U2.tolak && U2.sistemTablet === U2.B && J(U2.py) === J([-1]) && U2.buku === U2.B - 1, U2);
+  // ---- TH-4: uang yang SUDAH dipindah ke brankas di tablet tidak terbalik walau status langkah amankan tergeser ke "belum"
+  reset(); var r8 = hlSusunKirim({ lembar: { 100000: 24 }, receh: '80.000', amankan: 'sudah' }, BEN, w5('21:00')); simpan(r8); var M8 = r8.dokumen ? r8.dokumen[0].data : {};
+  var P8 = hlTerapkan(M8.id, {}); var D8 = DT(Object.assign({}, P8.patch, { status: Object.assign({}, P8.patch.status, { amankan: 'belum' }) })); var H8 = hitungTutup(D8, new Date(I + 'T22:00:00')); var T8 = susunTutup(D8, w5('22:00'), false);
+  var pd8 = dok(T8, 'pindahUang', 'pd-' + I)[0] || {}; var S8 = saldoKantong(I);
+  cek('TH-4 tablet memindah Rp2.287.500 (hitungan 2.480.000 − kembalian 192.500); status amankan tergeser "belum" → tetap ditulis pindahUang 2.287.500, laci = laci sekarang − 2.287.500, brankas +2.287.500, bukan "tidak dikerjakan"',
+    M8.amankan === 2287500 && !T8.tolak && pd8.nominal === 2287500 && H8.amankanJadi === 2287500 && T8.titik.laci === H8.hitungKini - 2287500 && T8.titik.brankas === Math.round(S8.brankas + (H8.RL.susulan ? H8.RL.susulan.brankas : 0)) + 2287500
+    && H8.dilewati.indexOf('Amankan laci') < 0 && (H8.status.find(function (s) { return s.id === 'amankan'; }) || {}).st === 'beres', [M8.amankan, T8.tolak, pd8, H8.amankanJadi, T8.titik, H8.hitungKini, H8.dilewati]);
+  Object.keys(simpanC).forEach(function (k) { pasok(k, simpanC[k]); });
+})();
 print(J(hasil));
 """
 
@@ -252,6 +325,18 @@ def main():
             ('Ben tidak memindah tapi amankan dianggap beres', HLL, L.replace("amankan: b.amankan > 0 ? 'beres' : 'lewat'", "amankan: 'beres'")),
             ('karyawan boleh mengirim hitungan (penjaga kiriman)', AK, A.replace("if (P !== 'ben' || (hak.hitungLaci || 'tidak') === 'tidak'", "if ((hak.hitungLaci || 'tidak') === 'tidak'")),
             ('akun tablet tidak mendengar setelan tutup hari', AK, A.replace(".concat(akun.peran === 'ben' ? (DOK_BEN[n] || []).concat(DOK_BEN_PATUH[n] || []) : [])", ".concat(akun.peran === 'ben' ? (DOK_BEN_PATUH[n] || []) : [])")),   # v22: DOK_BEN (tutup hari) hilang, kalender tetap
+            # paket A (TH-4, TH-5, TH-6)
+            ('TH-4: amankan dari tablet mengikuti status langkah (pindah uang tidak ditulis, titik laci kelebihan)', TDL, T.replace("const st = amankanKunci ? Object.assign({}, D.status || {}, { amankan: 'beres' }) : (D.status || {});", "const st = D.status || {};")),
+            ('TH-5: tutup ulang menghapus penyesuaian timbang tanpa syarat', TDL, T.replace("if (x.dariTutup !== iso || !ditimbangUlang[x.merk]) return;", "if (x.dariTutup !== iso) return;")),
+            ('TH-5: tutup ulang bertimbang menghapus penyesuaian SEMUA merek (merek yang keluar dari tiga besar hilang)', TDL, T.replace("if (x.dariTutup !== iso || !ditimbangUlang[x.merk]) return;", "if (x.dariTutup !== iso || !(D.status && D.status.timbang === 'beres')) return;")),
+            ('TH-5: sistem tutup ulang tanpa mengurangi penyesuaian lama (timbang ulang angka sama = penyesuaian hilang)', TDL, T.replace("tdB1(m.sistem - (pyLama[m.merk] || 0))", "tdB1(m.sistem)")),
+            ('TH-5: jejak koreksiBatal penyesuaian yang diganti tidak dibawa', TDL, T.replace("jejakLama[m.merk] ? { koreksiBatal: jejakLama[m.merk] } : {}", "{}")),
+            ('TH-5: timbang tutup sebelumnya tidak dibawa (tutup ulang menyebutnya dilewati)', TDL, T.replace("!(l[0] === 'timbang' && timbangDibawa.length)", "true")),
+            ('TH-5/6: sistem tablet selalu dikurangi penyesuaian lama (timbangan sebelum tutup ikut dikurangi)', TDL, T.replace("const tabletSesudahTutup = !!(D.dariHitung && R.sudah && wtSaatCatatan(D.hitungTgl || iso, D.hitungJam) > wtSaatTutup(R.sudah.tanggal, R.sudah.jam));", "const tabletSesudahTutup = !!(D.dariHitung && R.sudah);")),
+            ('TH-5/6: sistem tablet tidak pernah dikurangi penyesuaian lama', TDL, T.replace("const tabletSesudahTutup = !!(D.dariHitung && R.sudah && wtSaatCatatan(D.hitungTgl || iso, D.hitungJam) > wtSaatTutup(R.sudah.tanggal, R.sudah.jam));", "const tabletSesudahTutup = false;")),
+            ('TH-6: sistem timbang tablet diabaikan (jualan sesudah ditimbang jadi lebih palsu)', TDL, T.replace("const ts = D.dariHitung && D.timbangSistem && typeof D.timbangSistem[m.merk] === 'number' && isFinite(D.timbangSistem[m.merk]) ? D.timbangSistem[m.merk] : null;", "const ts = null;")),
+            ('TH-6: Pakai hitungan tidak membawa sistem saat ditimbang', HLL, L.replace("hitungCatatan: b.catatan || null, timbangSistem },", "hitungCatatan: b.catatan || null },")),
+            ('TH-6: Lepas hitungan tidak mengosongkan sistem saat ditimbang', HLL, L.replace("hitungCatatan: null, timbangSistem: null };", "hitungCatatan: null };")),
             ('catatan sesudah hitungan tidak dihitung (selisih berubah)', TDL, T.replace("const hitungKini = hitung + (tablet ? tablet.sesudah.net : 0);", "const hitungKini = hitung;")),
             ('paket A: uang laci sesudah hitungan hanya membaca jam baris mesin (prive, tagihan, gaji, kedatangan, kantong = LEBIH palsu)', TDL, T.replace("const j = jamGerak(r).jam; if (!j) { out.nTakBerjam++; return; }", "const j = String(r.jam || '').slice(0, 5); if (!j) { out.nTakBerjam++; return; }")),
             ('paket A: dariTablet tanpa hari hitungan ditulis (jendela tablet tidak dikenali)', TDL, T.replace(", amankan: H.amankanTetap || 0, tglTulis: String(D.hitungTgl || iso) };", ", amankan: H.amankanTetap || 0 };")),

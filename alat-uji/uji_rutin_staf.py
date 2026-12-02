@@ -251,7 +251,7 @@ RUSAK = [
     ('pengingat jelaskan jatuh hari itu juga', LH, "jatuh: lhTambah(m.tanggal, 1),", "jatuh: m.tanggal,"),
     ('jendela lebih kecil dari M diterima', LH, "const D = baca('alarmDalam', 1, J.n, 'Malam berselisih dari ' + J.n + ' malam'); if (D.tolak) return D;", "const D = baca('alarmDalam', 1, 30, 'x'); if (D.tolak) return D;"),
     ('catatan tablet tidak dikirim', HL, "  if (catatan) data.catatan = catatan;\n", ""),
-    ('catatan tablet tidak sampai ke lembar owner', HL, "hitungCatatan: b.catatan || null },", "hitungCatatan: null },"),
+    ('catatan tablet tidak sampai ke lembar owner', HL, "hitungCatatan: b.catatan || null, timbangSistem },", "hitungCatatan: null, timbangSistem },"),
     ('catatan tablet tidak tersimpan di malam itu', TD, "  if (H.tablet && D.hitungCatatan) dokTutup.dariTablet.catatan = String(D.hitungCatatan).slice(0, 160);\n", ""),
     ('janji bayar hanya yang lewat', TS, "(b.status === 'janjiLewat' || (b.status === 'menunggu' && b.tagih.janji <= iso))", "(b.status === 'janjiLewat' && false)"),
     ('pesanan minggu depan ikut diantar', TS, "poHariKe(o.tanggalKirim) - hP <= 1", "true"),

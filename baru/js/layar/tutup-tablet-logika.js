@@ -112,12 +112,15 @@ export function hlTerapkan(id, statusLama) {
   const timbang = {}; b.timbang.forEach((t) => { timbang[t.merk] = String(t.fisik).replace('.', ','); });
   const perlu = barangTimbang(b.tanggal).map((x) => x.merk); const semuaDitimbang = perlu.length > 0 && perlu.every((mk) => timbang[mk] !== undefined);
   const status = Object.assign({}, statusLama || {}, { laci: 'beres', amankan: b.amankan > 0 ? 'beres' : 'lewat' }); if (semuaDitimbang) status.timbang = 'beres';
-  return { patch: { lembar, receh: b.receh, timbang, status, dariHitung: b.id, hitungTgl: b.tanggalTulis, hitungJam: b.jam, hitungOleh: b.dari, amankanTetap: b.amankan > 0 ? b.amankan : null, hitungCatatan: b.catatan || null },
+  // paket A (TH-6): "sistem" tiap merek SAAT DITIMBANG di tablet — pembanding timbang owner (jualan sesudah ditimbang tidak jadi "lebih" palsu). Hanya angka yang
+  // memang dikirim tablet (dokumen lama tanpa sistem = pembanding buku sekarang, seperti dulu)
+  const timbangSistem = {}; (Array.isArray(m.timbang) ? m.timbang : []).forEach((t) => { if (t && t.merk && typeof t.sistem === 'number' && isFinite(t.sistem)) timbangSistem[String(t.merk)] = t.sistem; });
+  return { patch: { lembar, receh: b.receh, timbang, status, dariHitung: b.id, hitungTgl: b.tanggalTulis, hitungJam: b.jam, hitungOleh: b.dari, amankanTetap: b.amankan > 0 ? b.amankan : null, hitungCatatan: b.catatan || null, timbangSistem },
     kabar: 'Hitungan ' + b.dari + ' jam ' + b.jam + ' dipakai — ' + RP(b.hitung) + (b.amankan ? ' · ' + RP(b.amankan) + ' sudah di brankas' : ' · tidak dipindah ke brankas') + (perlu.length && !semuaDitimbang ? ' · timbang belum lengkap' : '') + '. Cek QRIS (atau lewati), lalu Tutup.' };
 }
 /** Owner melepas hitungan tablet dari draf (kembali ke hitungan sendiri). */
 export function hlLepas(statusLama) {
-  return { lembar: {}, receh: 0, timbang: {}, status: Object.assign({}, statusLama || {}, { laci: 'belum', timbang: 'belum', amankan: 'belum' }), dariHitung: null, hitungTgl: null, hitungJam: null, hitungOleh: null, amankanTetap: null, hitungCatatan: null };
+  return { lembar: {}, receh: 0, timbang: {}, status: Object.assign({}, statusLama || {}, { laci: 'belum', timbang: 'belum', amankan: 'belum' }), dariHitung: null, hitungTgl: null, hitungJam: null, hitungOleh: null, amankanTetap: null, hitungCatatan: null, timbangSistem: null };
 }
 /** Owner minta hitung ulang = hitungan ditolak dengan alasan (terbaca di tablet). */
 export function hlSusunTolak(id, alasan, w) {

@@ -33,6 +33,8 @@ import { nilaiSelisihKg } from '../mesin/modal-fifo.js';
 const tdRpSelisih = (merk, beda, hpp, iso) => { const st = ingatStokKarung(iso)[merk]; return st && st.metode === 'fifo' ? Math.round(nilaiSelisihKg(st, beda)) : Math.round(beda * hpp); };
 import { aturHarga, hgPct } from './harga-logika.js';
 import { ugAngka, ugKosong, ugAturDok, ugTambahHari, saldoKantong, ugNamaTempat, kantongGerakan, ugLabaBersih, ugSesudahTitik, ugAmplopLawan, ugSusulan, ugJamPasang, ugJamGerak } from './uang-logika.js';
+// paket A (TH-5): waktu sebenarnya tutup sebelumnya vs hitungan tablet (modul daun)
+import { wtSaatTutup, wtSaatCatatan } from './waktu-tutup-logika.js';
 
 export const HL_TINDAKAN = 'hitungLaci';   // rules v16 stafHitungLaci — hitungan laci dari tablet
 export const ATUR_TUTUP_BAWAAN = { persenSisih: 10, kembalian: 500000, maafSelisih: 2000, alasan: ['Salah kasih kembalian', 'Ada pengeluaran belum dicatat', 'Ada penjualan belum dicatat', 'Belum tahu — dicari besok'], pecahan: [100000, 50000, 20000, 10000, 5000, 2000, 1000] };
@@ -146,11 +148,14 @@ export function tdSesudahHitung(iso, tglTulis, jam) {
 /** Jam sungguhan dari objek waktu tulis (w.kini = saat menulis) — bukan tengah hari tanggalnya: tanggal tutup bergantung pada JAM (tanggalTutupAktif). */
 export function tdKiniDari(w) { return new Date(String(w.tanggal) + 'T' + (/^\d\d:\d\d$/.test(String(w.jam || '')) ? w.jam : '12:00') + ':00'); }   // tanggal + jam tulis (w.kini = jam perangkat, bukan jam cadangan)
 export function hitungTutup(D, kini) {
-  const iso = tanggalTutupAktif(kini); const lewatMalam = iso !== hariIniIso(kini || new Date()); const A = aturTutup(); const R = ringkasHari(iso); const RL = rumusLaci(iso); const st = D.status || {}; const beres = (k) => st[k] === 'beres'; const lewat = (k) => st[k] === 'lewat';
+  // paket A (TH-4): uang yang SUDAH dipindah ke brankas di tablet (amankanTetap) adalah fakta, bukan pilihan langkah — langkah amankan selalu beres selama hitungan
+  // tablet dipakai (dulu status yang terbalik ke "belum" membuat pindahUang tidak ditulis: titik laci kelebihan, brankas kekurangan). Keluar = Lepas hitungan tablet.
+  const amankanKunci = !!D.dariHitung && Number.isInteger(D.amankanTetap) && D.amankanTetap > 0;
+  const iso = tanggalTutupAktif(kini); const lewatMalam = iso !== hariIniIso(kini || new Date()); const A = aturTutup(); const R = ringkasHari(iso); const RL = rumusLaci(iso); const st = amankanKunci ? Object.assign({}, D.status || {}, { amankan: 'beres' }) : (D.status || {}); const beres = (k) => st[k] === 'beres'; const lewat = (k) => st[k] === 'lewat';
   const lembar = D.lembar || {}; const hitung = A.pecahan.reduce((a, p) => a + p * (Number(lembar[p]) || 0), 0) + (Number(D.receh) || 0);
   // owner 22 Nov 2026: hitungan dari tablet — laci SEKARANG = hitungan + uang laci yang tercatat sesudah jam hitung; yang sudah dipindah ke brankas = angka tablet
   const tablet = D.dariHitung ? { id: String(D.dariHitung), oleh: String(D.hitungOleh || ''), jam: String(D.hitungJam || ''), sesudah: tdSesudahHitung(iso, D.hitungTgl, D.hitungJam) } : null;
-  const hitungKini = hitung + (tablet ? tablet.sesudah.net : 0); const amankanTetap = tablet && Number.isInteger(D.amankanTetap) && D.amankanTetap > 0 ? D.amankanTetap : null;
+  const hitungKini = hitung + (tablet ? tablet.sesudah.net : 0); const amankanTetap = amankanKunci ? D.amankanTetap : null;
   const seharusnya = RL.seharusnya; const selisih = seharusnya === null ? null : hitungKini - seharusnya; const dimaafkan = selisih !== null && Math.abs(selisih) <= A.maafSelisih;
   const rekNyata = D.rekPilih === 'beda' && D.rekNyata !== null && D.rekNyata !== undefined && D.rekNyata !== '' ? Math.round(ugAngka(D.rekNyata)) : null;
   const mdrJadi = D.rekPilih === 'beda' && rekNyata !== null ? Math.max(0, R.qris - rekNyata) : D.rekPilih === 'sudah' ? R.mdrKira : 0;   // 'belum' & kosong: tidak dicatat (dicek besok)
@@ -160,17 +165,31 @@ export function hitungTutup(D, kini) {
   const sisihLama = R.sudah ? Number((ambilAmplopLaba().find((a) => String(a.id) === 'am-' + iso) || {}).nominal) || 0 : 0; const amankanLama = R.sudah ? Number((ambilPindahUang().find((p) => String(p.id) === 'pd-' + iso) || {}).nominal) || 0 : 0; const mdrLama = R.mdrTercatat;
   const sisihBaru = beres('sisih') ? sisihN : 0; const amankanN = amankanTetap !== null ? amankanTetap : Math.max(0, hitungKini - sisihBaru - A.kembalian); const amankanBaru = beres('amankan') ? amankanN : 0; const laciAkhir = hitungKini - sisihBaru - amankanBaru;
   const sisihJadi = sisihLama + sisihBaru, amankanJadi = amankanLama + amankanBaru;
-  const timbang = barangTimbang(iso).map((m) => { const x = (D.timbang || {})[m.merk]; const nyata = x === undefined || x === null || x === '' ? null : tdB1(ugAngka(x)); const beda = nyata === null ? 0 : tdB1(nyata - m.sistem); return Object.assign({}, m, { nyata, beda, rp: tdRpSelisih(m.merk, beda, m.hpp, iso), teks: nyata === null ? 'belum' : beda === 0 ? 'cocok' : (beda > 0 ? 'lebih ' : 'kurang ') + KG(Math.abs(beda)) }); });
+  // paket A (TH-5, TH-6): "sistem" pembanding timbang. TH-6: hitungan tablet membawa sistem SAAT DITIMBANG (D.timbangSistem) — jualan sesudah ditimbang tidak
+  // jadi "lebih" palsu; buku sesudah = buku sekarang + beda. TH-5 (tutup ULANG): buku sekarang sudah memuat penyesuaian timbang tutup sebelumnya (dariTutup), jadi
+  // sistem dasar = buku − Σ penyesuaian lama merek itu (penyesuaian baru MENGGANTIKAN yang lama persis); sistem tablet dikurangi hanya bila hitungannya dikirim
+  // SESUDAH tutup sebelumnya (baru saat itu buku tablet sudah memuatnya). Catatan: sistem tablet dari cache tablet — jualan perangkat lain yang belum sampai ke
+  // tablet saat menimbang bisa membuat "kurang" palsu.
+  const pyLama = {}; if (R.sudah) ambilPenyesuaianStok().forEach((x) => { if (x && x.dariTutup === iso && x.merk) pyLama[x.merk] = tdB1((pyLama[x.merk] || 0) + (Number(x.selisihKg) || 0)); });
+  const tabletSesudahTutup = !!(D.dariHitung && R.sudah && wtSaatCatatan(D.hitungTgl || iso, D.hitungJam) > wtSaatTutup(R.sudah.tanggal, R.sudah.jam));
+  const timbang = barangTimbang(iso).map((m) => { const x = (D.timbang || {})[m.merk]; const nyata = x === undefined || x === null || x === '' ? null : tdB1(ugAngka(x));
+    const ts = D.dariHitung && D.timbangSistem && typeof D.timbangSistem[m.merk] === 'number' && isFinite(D.timbangSistem[m.merk]) ? D.timbangSistem[m.merk] : null;
+    const sistem = ts !== null ? tdB1(ts - (tabletSesudahTutup ? (pyLama[m.merk] || 0) : 0)) : tdB1(m.sistem - (pyLama[m.merk] || 0));
+    const beda = nyata === null ? 0 : tdB1(nyata - sistem); return Object.assign({}, m, { sistem, sistemBuku: m.sistem, nyata, beda, rp: tdRpSelisih(m.merk, beda, m.hpp, iso), teks: nyata === null ? 'belum' : beda === 0 ? 'cocok' : (beda > 0 ? 'lebih ' : 'kurang ') + KG(Math.abs(beda)) }); });
+  // TH-5: timbang tutup sebelumnya untuk merek yang TIDAK ditimbang ulang sekarang tetap berlaku (penyesuaiannya tidak dihapus) — dibawa ke dokumen & rekap
+  const ulangKini = beres('timbang') ? timbang.filter((m) => m.nyata !== null).map((m) => m.merk) : [];
+  const timbangDibawa = R.sudah ? (Array.isArray(R.sudah.timbang) ? R.sudah.timbang : []).filter((x) => x && x.merk && ulangKini.indexOf(String(x.merk)) < 0)
+    .map((x) => ({ merk: String(x.merk), sistem: Number(x.sistem) || 0, fisik: Number(x.fisik) || 0, dibawa: String(x.dibawa || R.sudah.jam || '') })) : [];
   const belumTimbang = timbang.filter((m) => m.nyata === null).length; const bedaTimbang = tdB1(timbang.reduce((a, m) => a + m.beda, 0));
   const tolakLaci = !(hitung > 0) ? 'Hitung dulu uangnya' : amankanTetap !== null && hitungKini < amankanTetap ? 'Hitungan laci (' + RP(hitungKini) + ') lebih kecil dari yang sudah dipindah ke brankas (' + RP(amankanTetap) + ')' : seharusnya === null ? '' : (!dimaafkan && !D.alasan ? 'Selisihnya di luar yang dimaafkan — pilih alasannya' : '');
   const tolakRek = D.rekPilih === 'beda' ? (!(rekNyata > 0) ? 'Ketik jumlah yang benar-benar masuk' : rekNyata > R.qris ? (R.qrisBon || R.qrisKasbon ? 'Lebih besar dari uang QRIS hari ini (' + RP(R.qris) + ' = penjualan ' + RP(R.qrisJual) + (R.qrisBon ? ' + bayar bon ' + RP(R.qrisBon) : '') + (R.qrisKasbon ? ' + kasbon kembali ' + RP(R.qrisKasbon) : '') + ')' : 'Lebih besar dari penjualan QRIS hari ini (' + RP(R.qris) + ')') + ' — uang lain yang ikut masuk dicatat di Pindah uang atau Owner & toko' : '') : '';
   const sisaLaci = hitungKini - (beres('amankan') && amankanTetap !== null ? amankanTetap : 0);
   const tolakSisih = !beres('laci') ? 'Hitung laci dulu' : sisihN > sisaLaci ? 'Laci cuma ' + RP(sisaLaci) + (sisaLaci < hitungKini ? ' sesudah dipindah ke brankas' : '') : !(sisihN > 0) ? 'Nominalnya nol — lewati saja' : '';
   const tolakAman = !beres('laci') ? 'Hitung laci dulu' : amankanTetap !== null ? '' : !(amankanN > 0) ? 'Isi laci tidak lebih dari uang kembalian ' + RP(A.kembalian) : '';
-  const dilewati = LANGKAH_TUTUP.filter((l) => l[0] !== 'rekap' && !beres(l[0])).map((l) => l[1]);
+  const dilewati = LANGKAH_TUTUP.filter((l) => l[0] !== 'rekap' && !beres(l[0]) && !(l[0] === 'timbang' && timbangDibawa.length)).map((l) => l[1]);
   const tolakTutup = !beres('laci') ? 'Hitung uang di laci dulu — cuma itu yang tidak boleh dilewati' : '';
   const S = RL.S1 || saldoKantong(iso);
-  return { iso, A, R, RL, S, hitung, hitungKini, tablet, amankanTetap, seharusnya, selisih, dimaafkan, perluAlasan: hitung > 0 && selisih !== null && !dimaafkan, tolakLaci, rekNyata, mdrJadi, mdrLama, mdrDicatat: D.rekPilih === 'sudah' || (D.rekPilih === 'beda' && rekNyata !== null), labaHari, saranSisih, sisihN, sisihLama, sisihBaru, sisihJadi, amankanN, amankanLama, amankanBaru, amankanJadi, laciAkhir, timbang, belumTimbang, bedaTimbang, tolakRek, tolakSisih, tolakAman, dilewati, tolakTutup, koreksi: !!R.sudah,
+  return { iso, A, R, RL, S, hitung, hitungKini, tablet, amankanTetap, seharusnya, selisih, dimaafkan, perluAlasan: hitung > 0 && selisih !== null && !dimaafkan, tolakLaci, rekNyata, mdrJadi, mdrLama, mdrDicatat: D.rekPilih === 'sudah' || (D.rekPilih === 'beda' && rekNyata !== null), labaHari, saranSisih, sisihN, sisihLama, sisihBaru, sisihJadi, amankanN, amankanLama, amankanBaru, amankanJadi, laciAkhir, timbang, timbangDibawa, belumTimbang, bedaTimbang, tolakRek, tolakSisih, tolakAman, dilewati, tolakTutup, koreksi: !!R.sudah,
     selisihTeks: !(hitung > 0) ? 'belum dihitung' : seharusnya === null ? 'seharusnya tidak bisa dihitung (titik kas belum disetel) — selisih TIDAK BISA DITANYA, bukan berarti cocok' : selisih === 0 ? 'PAS — tidak ada selisih' : (selisih > 0 ? 'LEBIH ' : 'KURANG ') + RP(Math.abs(selisih)) + (dimaafkan ? ' · masih dimaafkan (sampai ' + RP(A.maafSelisih) + ')' : ''),
     rekCatatan: D.rekPilih === 'sudah' ? 'sudah masuk ' + RP(R.qris - R.mdrKira) + ' (potongan perkiraan ' + RP(R.mdrKira) + ')' : D.rekPilih === 'belum' ? 'BELUM masuk semua — dicek lagi besok, potongan belum dicatat' : D.rekPilih === 'beda' && rekNyata !== null ? 'masuk ' + RP(rekNyata) + ' · potongan sebenarnya ' + RP(R.qris - rekNyata) : 'QRIS ' + RP(R.qris) + ' · potongan kira-kira ' + RP(R.mdrKira),
     cod: ajCodBelumSetor(iso), kalimatCod: ajKalimatCod(ajCodBelumSetor(iso)), titipan: tpMenungguSampai(iso),
@@ -185,7 +204,7 @@ export function rekapTutup(H) {
     // owner 22 Nov 2026: uang laci yang tercatat sesudah hitungan tablet (laci sekarang = hitungan + ini)
     ...(H.tablet && H.tablet.sesudah.n ? [['  tercatat sesudah dihitung', (H.tablet.sesudah.net < 0 ? '−' : '+') + RP(Math.abs(H.tablet.sesudah.net)), '']] : []), ['Selisih laci', H.hitung > 0 ? (H.selisih === null ? 'tidak bisa dihitung' : H.selisih === 0 ? 'pas' : RP(H.selisih) + (H.perluAlasan && H.alasanJadi ? ' · ' + H.alasanJadi : '')) : '—', H.hitung > 0 && H.selisih !== 0 ? 'awas' : ''],
     ['Disisihkan ke amplop laba', H.sisihJadi > 0 ? RP(H.sisihJadi) : (H.status.find((s) => s.id === 'sisih').st === 'dilewati' ? 'dilewati' : 'belum'), ''], ['Diamankan ke brankas', H.amankanJadi > 0 ? RP(H.amankanJadi) : (H.status.find((s) => s.id === 'amankan').st === 'dilewati' ? 'dilewati' : 'belum'), ''],
-    ['Timbang cepat', H.belumTimbang === 0 && H.timbang.length ? (H.bedaTimbang === 0 ? 'semua cocok' : (H.bedaTimbang < 0 ? 'kurang ' : 'lebih ') + KG(Math.abs(H.bedaTimbang)) + ' (masuk susut)') : (H.status.find((s) => s.id === 'timbang').st === 'dilewati' ? 'dilewati' : H.timbang.length ? 'belum' : 'tidak ada beras karung/literan keluar'), ''],
+    ['Timbang cepat', tdTeksTimbang(H), ''],
     ['Tinggal di laci', H.hitung > 0 ? RP(H.laciAkhir) : '—', 'jumlah']],
     // B3: bayar di tempat hari ini yang uangnya belum pulang — bukan uang laci; disebut supaya tidak dianggap selisih / hilang
     H.cod && H.cod.length ? [['Bayar di tempat BELUM disetor · ' + H.cod.map((x) => x.pengantar || 'pengantar').filter((p, i, a) => a.indexOf(p) === i).join(', '), RP(H.cod.reduce((a, x) => a + x.sisa, 0)), 'awas']] : [],
@@ -194,6 +213,13 @@ export function rekapTutup(H) {
     // owner 24 Nov 2026: transfer masuk rekening hari ini — dicocokkan dengan mutasi rekening usaha (bukan uang laci, tanpa MDR)
     R.transferJual || R.transferBon ? [['Transfer masuk rekening · cocokkan dengan mutasi rekening usaha', RP(R.transferJual + R.transferBon), '']] : []);
   return rows.map((r) => ({ a: r[0], b: r[1], kelas: r[2] }));
+}
+/** Baris rekap "Timbang cepat" — paket A (TH-5): timbang tutup sebelumnya yang dibawa (tidak ditimbang ulang) disebut "dari tutup jam X", bukan dilewati / belum. */
+function tdTeksTimbang(H) {
+  const D = H.timbangDibawa || []; const bawa = D.length ? 'dari tutup jam ' + D.map((x) => x.dibawa).filter((j, i, a) => j && a.indexOf(j) === i).join(' & ') + ': ' + D.map((x) => x.merk + ' ' + (tdB1(x.fisik - x.sistem) === 0 ? 'cocok' : (x.fisik < x.sistem ? 'kurang ' : 'lebih ') + KG(Math.abs(tdB1(x.fisik - x.sistem))))).join(', ') : '';
+  const kini = H.belumTimbang === 0 && H.timbang.length && H.status.find((s) => s.id === 'timbang').st === 'beres' ? (H.bedaTimbang === 0 ? 'semua cocok' : (H.bedaTimbang < 0 ? 'kurang ' : 'lebih ') + KG(Math.abs(H.bedaTimbang)) + ' (masuk susut)') : '';
+  if (kini || bawa) return [kini, bawa].filter(Boolean).join(' · ');
+  return H.belumTimbang === 0 && H.timbang.length ? (H.bedaTimbang === 0 ? 'semua cocok' : (H.bedaTimbang < 0 ? 'kurang ' : 'lebih ') + KG(Math.abs(H.bedaTimbang)) + ' (masuk susut)') : (H.status.find((s) => s.id === 'timbang').st === 'dilewati' ? 'dilewati' : H.timbang.length ? 'belum' : 'tidak ada beras karung/literan keluar');
 }
 export function teksRekap(H, iso, jam) {
   const L = ['TOKO BERAS M.IQBAL', 'REKAP TUTUP HARI · ' + tanggalPendek(iso) + (jam ? ' ' + jam : ''), ''];
@@ -219,6 +245,8 @@ export function susunTutup(D, w, yakinUlang) {
   const dokTutup = { id: iso, tanggal: iso, jam: w.jam, omzet: H.R.omzet, jumlahTransaksi: H.R.baris, jumlahNota: H.R.nota, kasSeharusnya: H.RL.kasTotal === undefined ? null : H.RL.kasTotal, kasFisikLaci: H.hitungKini, kasFisikRekening: rekening, kasFisikAmplop: amplop, kasFisikBrankas: brankas,
     selisih: H.selisih, alasanSelisih: alasan, setoranOwner: 0, kasAwalBesokLaci: H.laciAkhir, menggantung: { rapikanKasir: H.R.rapikan, daruratBelumRinci: H.R.darurat }, diubahPada: w.kini,
     sistemBaru: true, aturanSusulan: 2, dihitung: { laci: true, rekening: !!D.rekPilih, amplop: false, brankas: false }, langkah: H.status.map((s) => s.id + ':' + s.st).join(' '), mdr: { kira: H.R.mdrKira, jadi: H.mdrDicatat ? H.mdrJadi : 0, nyata: H.rekNyata, pilih: D.rekPilih || '' }, sisihJadi: H.sisihJadi, amankanJadi: H.amankanJadi, timbang: H.timbang.filter((m) => m.nyata !== null).map((m) => ({ merk: m.merk, sistem: m.sistem, fisik: m.nyata })), selisihLaci: H.selisih, labaHari: H.labaHari, dilewati: H.dilewati };
+  // paket A (TH-5): baris timbang tutup sebelumnya yang dibawa (merek yang tidak ditimbang ulang — penyesuaiannya tetap berlaku), bertanda jam tutup asalnya
+  H.timbangDibawa.forEach((x) => dokTutup.timbang.push({ merk: x.merk, sistem: x.sistem, fisik: x.fisik, dibawa: x.dibawa }));
   // owner 22 Nov 2026: laci dihitung di tablet — siapa, jam, hitungan asli, uang laci sesudahnya, yang sudah dipindah ke brankas (kasFisikLaci = laci saat ditutup)
   // paket A: aturanSusulan 2 = sejak paket ini jam baris mesin dibaca dari dokumen asalnya (ugJamGerak) — penyusun koreksi (waktu-tutup-logika) membedakan
   // penutupan yang dihitung dengan aturan lama (catatan berjam "baru" dulu dianggap sebelum tutup)
@@ -233,8 +261,12 @@ export function susunTutup(D, w, yakinUlang) {
   if (H.mdrDicatat && H.mdrJadi > 0) dokumen.push({ koleksi: 'pengeluaranHarian', data: { id: 'mdr-' + iso, kategori: 'toko', untuk: 'toko', tanggal: iso, jam: w.jam, keterangan: 'Potongan QRIS (MDR) · ' + H.R.qrisNota.filter((q) => q.jenis === 'jual').length + ' nota' + (H.R.qrisBon ? ' + ' + H.R.qrisNota.filter((q) => q.jenis === 'bon').length + ' bayar bon' : '') + (H.R.qrisKasbon ? ' + ' + H.R.qrisNota.filter((q) => q.jenis === 'kasbon').length + ' kasbon kembali' : '') + (H.rekNyata !== null ? ' · sebenarnya' : ' · perkiraan'), nominal: H.mdrJadi, dari: 'rekening', mdr: true } });
   else if (ambilPengeluaranHarian().some((h) => String(h.id) === 'mdr-' + iso)) hapus.push({ koleksi: 'pengeluaranHarian', id: 'mdr-' + iso });
   if (H.amankanJadi > 0) dokumen.push({ koleksi: 'pindahUang', data: { id: 'pd-' + iso, tanggal: iso, jam: w.jam, dari: 'laci', ke: 'brankas', nominal: H.amankanJadi, alasan: 'Amankan laci (tutup hari)', biayaAdmin: 0, adminNama: '' } });
-  ambilPenyesuaianStok().forEach((x) => { if (x.dariTutup === iso) hapus.push({ koleksi: 'penyesuaianStok', id: x.id }); });
-  if (D.status && D.status.timbang === 'beres') H.timbang.forEach((m) => { if (m.nyata === null || m.beda === 0) return; dokumen.push({ koleksi: 'penyesuaianStok', data: { id: w.idUnik(), tanggal: iso, jam: w.jam, merk: m.merk, kgSistem: m.sistem, kgFisik: m.nyata, selisihKg: m.beda, alasan: 'Timbang cepat tutup hari', nilaiRp: m.rp, hppPerKgSaatOpname: Math.round(m.hpp), dariTutup: iso } }); });
+  // paket A (TH-5): penyesuaian timbang tutup sebelumnya dihapus HANYA untuk merek yang ditimbang ulang sekarang (dulu semua, tanpa syarat — tutup ulang tanpa
+  // timbang mengembalikan buku ke angka sebelum ditimbang). Jejak koreksi riwayat barang (koreksiBatal) penyesuaian yang diganti dibawa ke penggantinya.
+  const ditimbangUlang = {}; if (D.status && D.status.timbang === 'beres') H.timbang.forEach((m) => { if (m.nyata !== null) ditimbangUlang[m.merk] = true; });
+  const jejakLama = {}; ambilPenyesuaianStok().forEach((x) => { if (x.dariTutup !== iso || !ditimbangUlang[x.merk]) return; hapus.push({ koleksi: 'penyesuaianStok', id: x.id });
+    if (Array.isArray(x.koreksiBatal) && x.koreksiBatal.length) jejakLama[x.merk] = (jejakLama[x.merk] || []).concat(x.koreksiBatal); });
+  if (D.status && D.status.timbang === 'beres') H.timbang.forEach((m) => { if (m.nyata === null || m.beda === 0) return; dokumen.push({ koleksi: 'penyesuaianStok', data: Object.assign({ id: w.idUnik(), tanggal: iso, jam: w.jam, merk: m.merk, kgSistem: m.sistem, kgFisik: m.nyata, selisihKg: m.beda, alasan: 'Timbang cepat tutup hari', nilaiRp: m.rp, hppPerKgSaatOpname: Math.round(m.hpp), dariTutup: iso }, jejakLama[m.merk] ? { koreksiBatal: jejakLama[m.merk] } : {}) }); });
   // titik = isi SESUDAH tutup: S sudah memuat sisihan/amankan/MDR yang ditulis malam ini sebelumnya (bila tutup ulang); yang baru ditambahkan, MDR diganti
   // paket A (uang-kas-T1): dihitungPada = kapan tiap tempat terakhir DIHITUNG FISIK (laci = malam ini; brankas / rekening = Catat isi, dibawa dari patokan sekarang)
   const tLama = ambilTitikKas(); const dihitungPada = Object.assign({}, tLama && tLama.dihitungPada && typeof tLama.dihitungPada === 'object' ? tLama.dihitungPada : {}, { laci: w.kini });
