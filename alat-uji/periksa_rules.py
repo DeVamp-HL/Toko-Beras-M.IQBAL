@@ -2481,6 +2481,9 @@ KASUS_V24 = [
     ('★I17', 'Penjaga laci menghapus pesanan', 'staf', 'delete', 'pesananPemasok', PP_ID, None, DB_PP, False, None),
     ('★I18', 'kasir@ membaca pesanan ke pemasok', 'kasir', 'get', 'pesananPemasok', PP_ID, None, DB_PP, False, None),
     ('★I19', 'akun tablet yang dinonaktifkan owner', 'staf', 'update', 'pesananPemasok', PP_ID, PP_ISI, dict(DB_PP, **U11_MATI), False, None),
+    # 2 Des 2026: kiriman tablet yang ikut dicap jam server (dulu pesananPemasok berkelas hemat → pasangCap menambah capServer) = DITOLAK. Karena itu koleksi.js
+    # pesananPemasok wajib kelas 'tetap' (alat-uji/uji_hemat_baca.py J1/J2); membuka capServer di hasOnly = rules v28, perlu terbit owner.
+    ('★I20', 'Penjaga laci menggeser janji dengan cap jam server (capServer)', 'staf', 'update', 'pesananPemasok', PP_ID, dict(PP_GESER, capServer=JAM_UJI_V7), DB_PP_JANJI, False, None),
 ]
 BEDA_V23 = {'★I4', '★I5', '★I6'}   # yang DIBUKA v24 (ditolak v23: pesananPemasok owner saja); lain wajib sama
 
@@ -3528,6 +3531,13 @@ if __name__ == '__main__':
             if (dkx is not None and dkx == DOK24) or (v23x is not None and v23x == V23S) or (akx is not None and akx == AK24) or (jnx is not None and jnx == JN24): print('KONTROL BASI  ' + nama); kode = 3; continue
             DOK_V24_TEKS, V23_TEKS, AKSES_V24_TEKS, JANJI_V24_TEKS = dkx, v23x, akx, jnx; c = periksa(R, K, akx if akx is not None else A); DOK_V24_TEKS = V23_TEKS = AKSES_V24_TEKS = JANJI_V24_TEKS = None
             print(('BERBUNYI ' if c else 'DIAM!!   ') + nama + ' → ' + (c[0][:110] if c else '-'))
+            if not c: kode = 3
+        # 2 Des 2026: hasOnly stafJanjiPemasok diberi 'capServer' tanpa niat rules v28 → wajib berbunyi DI KASUS ★I20 sendiri (bukan hanya di pemeriksa bentuk fungsi)
+        HO24 = "affectedKeys().hasOnly(['janjiTanggal', 'janjiRiwayat', 'diubahOleh', 'diubahOlehUid', 'diubahPerangkat', 'diubahPada'])"
+        if R.count(HO24) != 1: print('KONTROL BASI  v24: hasOnly janji diberi capServer'); kode = 3
+        else:
+            c = [x for x in periksa(R.replace(HO24, HO24[:-2] + ", 'capServer'])"), K, A) if '★I20' in x]
+            print(('BERBUNYI ' if c else 'DIAM!!   ') + 'v24: hasOnly janji diberi capServer (★I20) → ' + (c[0][:110] if c else '-'))
             if not c: kode = 3
         # v23: berkas uji server, salinan v22, penjaga kiriman & bacaan staf, penyusun ambil — catatan ★C berkurang / pembanding berubah / bonPublik ikut dibaca wajib ketahuan
         DOK23 = baca('docs/uji-rules-v23.md'); V22S = baca('firestore.rules.v22'); AK23 = baca('baru/js/data/akses.js'); AB23 = baca('baru/js/layar/ambil-logika.js')

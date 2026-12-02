@@ -55,8 +55,12 @@ Kasus staf butuh akun uji staf aktif (U11 dari `docs/uji-rules-v7.md`: `aksesAku
 | ★I17 | Penjaga laci | delete `pesananPemasok/1796090000000.5` | — | DITOLAK | hapus = owner |
 | ★I18 | kasir@ | get `pesananPemasok/1796090000000.5` | — | DITOLAK | kasir darurat tidak membaca pesanan |
 | ★I19 | Penjaga laci nonaktif | update `pesananPemasok/1796090000000.5` | janji | DITOLAK | akun yang dinonaktifkan owner |
+| ★I20 | Penjaga laci | update `pesananPemasok/1796090000000.5` | janji 3 → 5 Des + `capServer` jam server | DITOLAK | kiriman tablet tanpa cap jam server |
 
 Di **v23** kasus ★I4, ★I5, ★I6 DITOLAK (pesananPemasok owner saja); kasus lain sama hasilnya.
+
+★I20 ditambah 2 Des 2026 (rules tidak berubah): dulu aplikasi mencap tiap pesanan ke pemasok dengan jam server, jadi geser janji dari tablet selalu ditolak
+server. Sejak itu pesanan ke pemasok tidak dicap lagi (`baru/js/data/koleksi.js`, kelas `tetap`); kasus ini menjaga supaya kolom `capServer` tetap ditolak.
 
 ## Bukti emulator
 

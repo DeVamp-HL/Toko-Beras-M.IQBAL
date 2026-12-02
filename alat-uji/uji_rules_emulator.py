@@ -282,6 +282,7 @@ KONTROL_V24 = [
     ('janji berbentuk bebas', [(" && d.janjiTanggal.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')", "")], ['★I12']),
     ('janji atas nama siapa saja', [(" && d.get('diubahOlehUid', '') == request.auth.uid", "")], ['★I13']),
     ('riwayat janji tanpa batas', [(" && d.janjiRiwayat.size() <= 30", "")], ['★I15']),
+    ('janji boleh membawa cap jam server (capServer)', [("hasOnly(['janjiTanggal', 'janjiRiwayat', 'diubahOleh', 'diubahOlehUid', 'diubahPerangkat', 'diubahPada'])", "hasOnly(['janjiTanggal', 'janjiRiwayat', 'diubahOleh', 'diubahOlehUid', 'diubahPerangkat', 'diubahPada', 'capServer'])")], ['★I20']),
 ]
 # ---- V23 (owner 26 Nov 2026, paket QR kedua: karcis ambil nanti & cek bon dari HP): kasus ★C docs/uji-rules-v23.md (periksa_rules.KASUS_V23) atas
 # firestore.rules (v23) dan atas firestore.rules.v22 — yang berbeda WAJIB persis periksa_rules.BEDA_V22. Akun 'tamu' = permintaan TANPA token. Kontrol: ubahan v23 dirusak.

@@ -594,7 +594,8 @@ export async function hapusBerkas(daftar) {
 }
 // ---- hemat baca: cap jam server, batu nisan, penjaga tulis (owner 7 Okt 2026, siap 2027) ----
 // CAP: hanya koleksi HEMAT (koleksi.js tanpa `kelas`). Koleksi tetap TIDAK dicap: tutupBukuAcara (kirim ulang identik SDK wajib lolos tulisUlangSama v6),
-// pesanan & perangkatStatus staf (rules membatasi kolomnya), aturanToko/pengaturan/aksesAkun/permintaanAkses (selalu didengar penuh), logAktivitas (jejak
+// pesanan, pesananPemasok & perangkatStatus staf (rules membatasi kolomnya; pesananPemasok = janji dari tablet, rules v24 stafJanjiPemasok),
+// aturanToko/pengaturan/aksesAkun/permintaanAkses (selalu didengar penuh), logAktivitas (jejak
 // berbatas), ringkasanKasir (bentuk dokumen beku = sistem lama), arsipTahun (tidak didengar). alat-uji/uji_hemat_baca.py memeriksa SETIAP jalan tulis.
 const pasangCap = (koleksi, d) => (hbHemat(koleksi) ? Object.assign({}, d, { capServer: serverTimestamp() }) : d);
 const nisanId = (koleksi, id) => koleksi + '|' + String(id);

@@ -240,7 +240,7 @@ var SNY3 = hbSiapNyala({ perangkat: [tabLama8], kiniMs: T0, lihat: { tab: T0 - H
 ok('daftar siap-nyala: tab lama yang `pada`-nya 8 hari lalu (jam tab terlambat) tapi terlihat BERUBAH kemarin → merah; tanpa jam terlihat → menurut `pada`',
   !SNY3.find(function (x) { return x.id === 'lama'; }).ok && SNY4.find(function (x) { return x.id === 'lama'; }).ok, J([SNY3[1], SNY4[1]]));
 ok('saklar: bawaan MATI (tidak ada / rusak / penyimpanan diblokir); disetel per perangkat', !hbSaklar({ baca: function () { return null; } }) && !hbSaklar({ baca: function () { throw new Error('blokir'); } }) && hbSaklar({ baca: function () { return 'nyala'; } }) && !hbSaklar({ baca: function () { return 'ya'; } }));
-ok('kelas koleksi: 48 hemat, tetap = setelan/berita acara/denyut/akun/pesanan, jejak = logAktivitas', hbKoleksiHemat().length === 48 && hbKelas('tutupBukuAcara') === 'tetap' && hbKelas('pesanan') === 'tetap' && hbKelas('logAktivitas') === 'jejak' && hbHemat('penjualan') && !hbHemat('aturanToko') && !hbHemat('ringkasanKasir'), hbKoleksiHemat().length);
+ok('kelas koleksi: 47 hemat, tetap = setelan/berita acara/denyut/akun/pesanan/pesanan ke pemasok, jejak = logAktivitas', hbKoleksiHemat().length === 47 && hbKelas('tutupBukuAcara') === 'tetap' && hbKelas('pesanan') === 'tetap' && hbKelas('pesananPemasok') === 'tetap' && hbKelas('logAktivitas') === 'jejak' && hbHemat('penjualan') && !hbHemat('aturanToko') && !hbHemat('ringkasanKasir'), hbKoleksiHemat().length);
 
 // ===================== B · SERVER MAINAN =====================
 var TS = function (ms) { return { toMillis: function () { return ms; } }; };
@@ -1528,6 +1528,36 @@ if (__MODE === 'mati') {
 print(J({ lulus: lulus, gagal: gagal }));
 """
 
+# J · JANJI PEMASOK DARI TABLET (2 Des 2026): Penjaga laci menggeser janji datang lewat penulis pusat ASLI (firebase.js tulisBerkas, SDK palsu). Rules v24
+# stafJanjiPemasok hanya membolehkan kolom janji + atribusi berubah; cap jam server (capServer) di kiriman = ditolak server. Karena itu SETIAP koleksi yang
+# kolomnya dibatasi rules untuk staf (akses.js UBAH_STAF) wajib kelas 'tetap' (tanpa cap) — pesananPemasok dulu terlewat, tiap geser janji dari tablet ditolak.
+_JN = ['baru/js/layar/pesanan-logika.js', 'baru/js/layar/bon-pemasok-logika.js', 'baru/js/layar/janji-logika.js']
+SKENARIO_JANJI = r"""
+var CAP = function (d) { return !!(d && d.capServer && d.capServer.__sentinel === 'serverTimestamp'); };
+ok('J1 setiap koleksi yang kolomnya dibatasi rules untuk staf (UBAH_STAF) berkelas tetap — tanpa cap jam server',
+  Object.keys(UBAH_STAF).length > 0 && Object.keys(UBAH_STAF).every(function (k) { return hbKelas(k) === 'tetap'; }), J(Object.keys(UBAH_STAF).map(function (k) { return [k, hbKelas(k)]; })));
+db = { palsu: true }; auth = { currentUser: { email: 'tablet@contoh', uid: 'uid-tab' } };
+status.akun = keadaanAkun('tablet@contoh', 'uid-tab', { peran: 'ben', aktif: true, nama: 'Tablet contoh' }); status.masuk = true;
+setelSumberHak(function () { return { kedatangan: 'sendiri' }; });   // kisi peran Penjaga laci: barang masuk boleh sendiri (janji pesanan pemasok ikut tindakan ini)
+// pesanan ke pemasok yang menunggu, seperti tersimpan di server (dibuat owner; angka & nama contoh)
+var PP = { id: 'pp1', tanggal: '2026-10-05', jam: '09:00', pemasok: 'Pemasok Contoh', baris: [{ merk: 'Beras Contoh', karung: 10, berat: 50, kg: 500, hargaPerKg: 12000 }],
+  karung: 10, kg: 500, rp: 6000000, status: 'menunggu', teks: 'Pesanan contoh', keNomor: '', janjiTanggal: '2026-10-08',
+  janjiRiwayat: [{ tanggal: '2026-10-08', pada: '2026-10-05T02:10:00.000Z', oleh: 'Owner' }], oleh: 'Owner', olehUid: 'uid-owner', perangkat: 'HP owner',
+  diubahOleh: 'Owner', diubahOlehUid: 'uid-owner', diubahPerangkat: 'HP owner', diubahPada: '2026-10-05T02:10:00.000Z' };
+pasok('pesananPemasok', [salin(PP)]);
+var W = { tanggal: '2026-10-07', jam: '10:00', kini: '2026-10-07T03:00:00.000Z' };
+var G = jnSusunJanjiPemasok('pp1', '2026-10-10', W, 'Tablet contoh');
+__rek.tulis = []; var hJ = null; tulisBerkas(G.dokumen || []).then(function (r) { hJ = r; }); drainMicrotasks();
+var opJ = (__rek.tulis[0] || []).find(function (o) { return o[0] === 'set' && o[1] === 'pesananPemasok' && o[2] === 'pp1'; }); var kirimJ = opJ ? opJ[3] : {};
+var kunciJ = {}; Object.keys(PP).concat(Object.keys(kirimJ)).forEach(function (k) { kunciJ[k] = true; });
+var berubahJ = Object.keys(kunciJ).filter(function (k) { return J(PP[k]) !== J(kirimJ[k]); });
+var KOLOM_V24 = ['janjiTanggal', 'janjiRiwayat', 'diubahOleh', 'diubahOlehUid', 'diubahPerangkat', 'diubahPada'];   // = hasOnly stafJanjiPemasok (rules v24)
+ok('J2 tablet menggeser janji 8 → 10 Okt: kiriman yang sampai SDK hanya mengubah kolom janji + atribusi (rules v24 menerima) — tanpa cap jam server',
+  !!G.dokumen && !!opJ && !CAP(kirimJ) && kirimJ.janjiTanggal === '2026-10-10' && berubahJ.indexOf('janjiTanggal') >= 0 && berubahJ.every(function (k) { return KOLOM_V24.indexOf(k) >= 0; }),
+  J({ tolak: G.tolak, hasil: hJ, berubah: berubahJ }));
+print(J({ lulus: lulus, gagal: gagal }));
+"""
+
 
 def fungsi(teks, nama):
     m = re.search(r'\n(?:export )?(?:async )?function ' + nama + r'\([^)]*\) \{.*?\n\}\n', teks, re.S); return m.group(0) if m else ''
@@ -1560,7 +1590,7 @@ def statis(t):
     out = []; ok = lambda n, c, k='': out.append(('statis · ' + n, bool(c), k))
     kol = t['baru/js/data/koleksi.js']; kelas = {}
     for m in re.finditer(r"\{ nama: '(\w+)',([^}]*)\}", kol): km = re.search(r"kelas: '(\w+)'", m.group(2)); kelas[m.group(1)] = km.group(1) if km else 'hemat'
-    for nama, kls in (('logAktivitas', 'jejak'), ('perangkatStatus', 'tetap'), ('aturanToko', 'tetap'), ('permintaanAkses', 'tetap'), ('pesanan', 'tetap'), ('tutupBukuAcara', 'tetap')):
+    for nama, kls in (('logAktivitas', 'jejak'), ('perangkatStatus', 'tetap'), ('aturanToko', 'tetap'), ('permintaanAkses', 'tetap'), ('pesanan', 'tetap'), ('pesananPemasok', 'tetap'), ('tutupBukuAcara', 'tetap')):
         ok('koleksi.js: %s kelas %s (tidak dicap, didengar penuh)' % (nama, kls), kelas.get(nama) == kls, kelas.get(nama))
     ok('koleksi.js: ringkasanKasir & arsipTahun & batuNisan bukan koleksi yang didengar', all(n not in kelas for n in ('ringkasanKasir', 'arsipTahun', 'batuNisan')))
     # setiap situs tulis di baru/js
@@ -1757,6 +1787,10 @@ def utama(t):
         h, e = jalan(ALAT + js2 + '\n' + SKENARIO_FB)
         if h is None: hasil.append(('jsc C (firebase.js, saklar ' + mode + ') jalan', False, e))
         else: hasil += [('C ' + mode + ' · ' + str(i), True, '') for i in range(h['lulus'])] + [('C ' + mode + ' · ' + g, False, '') for g in h['gagal']]
+    js3 = bundel(t, bundel_baru.lengkapi(_M + _JN)).replace(bundel_baru.PRELUDE, bundel_baru.PRELUDE + SDK_PALSU + "var __MODE = 'mati';\n", 1)
+    h, e = jalan(ALAT + js3 + '\n' + SKENARIO_JANJI)
+    if h is None: hasil.append(('jsc J (janji pemasok dari tablet lewat firebase.js) jalan', False, e))
+    else: hasil += [('J · ' + str(i), True, '') for i in range(h['lulus'])] + [('J · ' + g, False, '') for g in h['gagal']]
     return hasil
 
 
@@ -1769,8 +1803,10 @@ def rusak(t, ganti):
     return t
 
 
-HB = 'baru/js/data/hemat-baca.js'; FB = 'baru/js/data/firebase.js'; KD = 'kasir-darurat-nominal.html'
+HB = 'baru/js/data/hemat-baca.js'; FB = 'baru/js/data/firebase.js'; KD = 'kasir-darurat-nominal.html'; KO = 'baru/js/data/koleksi.js'; AK = 'baru/js/data/akses.js'
 KONTROL = [
+    ('(J1) pesananPemasok kembali tanpa kelas tetap (geser janji dari tablet ikut dicap jam server → ditolak rules v24)', {KO: [("{ nama: 'pesananPemasok',      urut: 'id',    cache: 'pesananPemasok', kelas: 'tetap' }", "{ nama: 'pesananPemasok',      urut: 'id',    cache: 'pesananPemasok' }")]}),
+    ('(J2) koleksi hemat masuk UBAH_STAF (kolom staf dibatasi rules, tapi kirimannya dicap jam server)', {AK: [("export const UBAH_STAF = {\n", "export const UBAH_STAF = {\n  penjualan: { peran: ['ben'], kolom: ['catatan'] },\n")]}),
     ('(a) delta mendengar diubahPada (jam HP), bukan capServer', {FB: [("const lewat = (B) => where('capServer', '>', Timestamp.fromMillis(B));", "const lewat = (B) => where('diubahPada', '>', new Date(B).toISOString());")]}),
     ('(b) baca penuh = collection(k) polos (berbagi view simpanan — "selesai" tanpa server)', {FB: [("penuh: (k, cb, galat) => dengar(query(collection(db, k), limit(HB_LIMIT_F)),", "penuh: (k, cb, galat) => dengar(collection(db, k),")]}),
     # tinjauan 7 Okt: dulu penggantinya menghasilkan "&& ) n += 1;" — SyntaxError, berbunyi karena jsc gagal jalan, bukan karena saringan nisan. Kini kerusakan SEMANTIK.
