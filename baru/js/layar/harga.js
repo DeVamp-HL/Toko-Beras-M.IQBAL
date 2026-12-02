@@ -34,8 +34,7 @@ import * as HET from './het-logika.js';
 import * as SH from './susut-harga-logika.js';
 import { kunciKemasan } from '../mesin/pembantu.js';   // 25c: setelan jenis beras pindah dari sistem lama
 // owner 28 Nov 2026 (rules v27): Harga & Pemasok di TABLET — hanya yang diizinkan owner (hak tablet per peran); nota pemasok dari buku kedatangan
-import { ssHakTablet } from './sistem-logika.js';
-import { bukanOwner } from './akses-layar.js';
+import { bukanOwner, hakTabletAkun } from './akses-layar.js';
 import * as SC from './stok-catat-logika.js';
 // putaran 29: bayar bon menjaga isi kantong yang dipilih (tunai laci/brankas · transfer rekening) — saldo per tempat dari uang-logika
 import { saldoKantong } from './uang-logika.js';
@@ -98,7 +97,7 @@ export function pasangLayarHarga(akar, opsi) {
   // atas persetujuan gua." Tidak ada yang langsung berubah dari sini: harga jual & daftar belanja = USUL (persetujuan, rules v27 stafUsulTablet) yang owner Setujui di HP.
   const AKUN = () => (opsi.akun ? opsi.akun() : null);
   const stafKini = () => bukanOwner(AKUN());
-  const hakStaf = (id) => { const a = AKUN(); return !a || a.jenis === 'owner' || ssHakTablet(a.peran, id); };
+  const hakStaf = (id) => hakTabletAkun(AKUN(), id);   // paket C (2 Des 2026): satu gerbang hak tablet (akses-layar.js), perilaku sama
   const ubahPesanStaf = (p) => { simpanLokal(KUNCI_DRAF_STAF, Object.keys(p).length ? p : null); set({ pesanStaf: p }); };
   const rpStaf = (n) => (hakStaf('hargaBeli') ? RP(Math.round(n)) : '··');
   function usulHargaJual() {

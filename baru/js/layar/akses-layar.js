@@ -2,9 +2,12 @@
 // Satu pintu untuk layar: kisi SS2 (sistem-logika) × yang dibuka server (akses.js). Penegaknya tetap penulis pusat & rules;
 // di sini hanya supaya tombol tampil MATI dengan kalimat sebabnya, bukan hilang diam-diam.
 import { tombolTindakan, angkaBoleh, batasBarisNota, batasHasilAdukan, batasDokumenKirim, bolehLayar, bisaBekerja, BUAT_STAF, BACA_STAF } from '../data/akses.js';
-import { ssPeran, SS_TINDAKAN } from './sistem-logika.js';
+import { ssPeran, SS_TINDAKAN, ssHakTabletAkun } from './sistem-logika.js';
 
 export const bukanOwner = (akun) => !!akun && akun.jenis !== 'owner';
+/** paket C (2 Des 2026): hak TABLET akun ini (Menu › Toko ini › Peran & persetujuan › Orang di tablet › Hak) — owner & mode cadangan selalu boleh. Satu gerbang
+ *  untuk semua layar (ssHakTabletAkun); bukan kisi SS2 (hakAkun di bawah). */
+export const hakTabletAkun = (akun, id) => ssHakTabletAkun(akun, id);
 /** Tombol yang membuka LAYAR LAIN tampil hanya kalau akun ini boleh membuka layar itu — sama persis dengan gerbang pindah() di app.js (akun yang belum
  *  bisa bekerja & mode cadangan tidak disaring di sini). Owner 7 Okt (tinjauan): staf tanpa Laporan tidak diberi tombol yang hanya berujung kabar
  *  "tidak termasuk hak". */

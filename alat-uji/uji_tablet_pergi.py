@@ -36,9 +36,9 @@ FJ = 'functions/jaga.js'; FP = 'functions/pesan.js'; FI = 'functions/index.js'
 APP = 'baru/js/app.js'; HG = 'baru/js/layar/harga.js'; MN = 'baru/js/layar/menu.js'; UG = 'baru/js/layar/uang.js'; LC = 'baru/js/layar/lonceng.js'; TO = 'baru/js/layar/tugas-owner-panel.js'; FB = 'baru/js/data/firebase.js'
 MODUL = list(dict.fromkeys(UH.MODUL + ['baru/js/data/hemat-baca.js', 'baru/js/layar/titipan-logika.js', AK, 'baru/js/layar/bon-logika.js', 'baru/js/layar/faktur-logika.js',
                                        'baru/js/layar/banding-catat-logika.js', 'baru/js/inti/langit-logika.js', SL, KB, JG]))
-IDX = 'baru/index.html'; KK = 'baru/js/data/katalog-kasir.js'
+IDX = 'baru/index.html'; KK = 'baru/js/data/katalog-kasir.js'; AKL = 'baru/js/layar/akses-layar.js'
 MODUL = MODUL + [KK]   # paket C (HG-5, 2 Des 2026): pembungkus katalog HP kasir untuk putusan yang menerbitkan harga (kkSertakanBilaTerbit)
-LAYAR = [APP, HG, MN, UG, LC, TO, FB, FI, IDX]
+LAYAR = [APP, HG, MN, UG, LC, TO, FB, FI, IDX, AKL]
 MODUL = list(dict.fromkeys(bundel_baru.lengkapi(MODUL)))   # modul yang dipakai modul di atas ikut (kg-liter, harga tingkat, …)
 JAM_TETAP = UH.JAM_TETAP
 
@@ -234,6 +234,9 @@ def statis(t):
     ok('absen jaga ditulis tiap PIN / sidik jari berhasil (bukan owner, hanya Firestore)', 'setTimeout(() => catatJaga(op), 0);' in app and "if (!a || a.jenis === 'owner' || sumberData().jenis !== 'firestore' || !op) return;" in app and "tulisDokumen([{ koleksi: 'jagaLog', data }])" in app)
     ok('kabar toko hanya untuk nota BARU akun ini, saklar owner dihormati', "String(p.olehUid || '') === String(asli.uid || '')" in app and "if (!_ktSiap) { semua.forEach((p) => p && _ktLihat.add(String(p.id))); _ktSiap = true; return; }" in app and '.filter((x) => KT[x.data.jenis] !== false)' in app)
     ok('layar Harga staf: tampilan tablet sendiri, tidak ada yang langsung berubah', 'if (stafKini())' in hg and 'gambarStaf(' in hg)
+    # paket C (2 Des 2026): hak tablet lewat SATU gerbang per akun (akses-layar hakTabletAkun → sistem-logika ssHakTabletAkun), bukan rumus sendiri di layar
+    ok('layar Harga: hak tablet lewat satu gerbang (hakTabletAkun), tanpa rumus owner/peran sendiri', "const hakStaf = (id) => hakTabletAkun(AKUN(), id);" in hg and 'ssHakTablet(' not in hg
+       and "export const hakTabletAkun = (akun, id) => ssHakTabletAkun(akun, id);" in t[AKL])
     # paket C (HG-5, 2 Des 2026): Setujui di papan Persetujuan membungkus putusannya — usul harga jual yang terbit membawa katalog HP kasir (kabar jujur bila belum bisa)
     ok('papan Persetujuan: Setujui lewat kkSertakanBilaTerbit (katalog HP kasir ikut usul harga yang terbit)', "setujui: async () => { if (await tulis(kkSertakanBilaTerbit(S.susunPutusPersetujuan(st().mintaKe, true, '', waktu()), waktu().kini))) set({ mintaKe: null }); }" in mn
        and "import { kkSertakanBilaTerbit } from '../data/katalog-kasir.js';" in mn)
@@ -289,6 +292,8 @@ RUSAK = [
     ('nav: petak Harga sesudah Menu', IDX, '<div data-tujuan="harga" data-staf="1" hidden>', '<div data-tujuan="hargaX" data-staf="1" hidden>'),
     ('tablet: saklar kabar diabaikan', APP, ".filter((x) => KT[x.data.jenis] !== false)", ""),
     ('firebase: foto nota tertutup untuk akun bertanda', FB, "status.akun.hakFotoNota === true", "false"),
+    # paket C (2 Des 2026): satu gerbang hak tablet
+    ('hak tablet: layar Harga kembali menghitung sendiri', HG, "const hakStaf = (id) => hakTabletAkun(AKUN(), id);", "const hakStaf = (id) => { const a = AKUN(); return !a || a.jenis === 'owner' || ssHakTablet(a.peran, id); };"),
     # paket C (HG-5, 2 Des 2026)
     ('HG-5: usul yang harganya sudah berubah tetap terbit', HL, "if (o && o.lama !== undefined && o.lama !== null && Math.round(Number(o.lama) || 0) !== Math.round(b0.lamaN || 0)) return", "if (false) return"),
     ('HG-5: papan Persetujuan tidak mengirim harga lama usul', SL, "susunTerbitSatu(String(u.kunci || ''), u.baru, w, { lama: u.lama })", "susunTerbitSatu(String(u.kunci || ''), u.baru, w)"),

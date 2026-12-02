@@ -145,6 +145,9 @@ export function ssHakTablet(peran, id) {
   if (peran === 'owner') return true; const H = SS_HAK_TABLET.find((x) => x.id === id); if (!H || (H.hanya && H.hanya !== peran)) return false;
   return ((ssBersihHakTablet(ssAtur('peran').hakTablet) || {})[peran] || {})[id] === true;
 }
+/** paket C (SL-3 pembantu, 2 Des 2026): SATU gerbang hak tablet untuk sebuah AKUN — owner & mode cadangan (tanpa akun) selalu boleh, akun tablet menurut
+ *  perannya (ssHakTablet). Layar memakainya lewat akses-layar.js hakTabletAkun. Nama sengaja beda dari hakAkun (kisi SS2 'sendiri' / 'owner' / 'tidak'). */
+export function ssHakTabletAkun(akun, id) { return !akun || akun.jenis === 'owner' || ssHakTablet(akun.peran, id); }
 /** Nyalakan / matikan satu hak tablet untuk satu peran. fotoNota = juga tanda hakFotoNota di tiap akun tablet berperan Penjaga laci (rules v27). */
 export function susunHakTablet(peran, id, nyala, w) {
   if (SS_PERAN_TABLET.indexOf(peran) < 0) return { tolak: 'Peran tidak dikenal' };
