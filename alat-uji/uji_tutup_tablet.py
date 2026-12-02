@@ -334,7 +334,7 @@ def main():
             ('TH-4: amankan dari tablet mengikuti status langkah (pindah uang tidak ditulis, titik laci kelebihan)', TDL, T.replace("const st = amankanKunci ? Object.assign({}, D.status || {}, { amankan: 'beres' }) : (D.status || {});", "const st = D.status || {};")),
             ('TH-5: tutup ulang menghapus penyesuaian timbang tanpa syarat', TDL, T.replace("if (x.dariTutup !== iso || !ditimbangUlang[x.merk]) return;", "if (x.dariTutup !== iso) return;")),
             ('TH-5: tutup ulang bertimbang menghapus penyesuaian SEMUA merek (merek yang keluar dari tiga besar hilang)', TDL, T.replace("if (x.dariTutup !== iso || !ditimbangUlang[x.merk]) return;", "if (x.dariTutup !== iso || !(D.status && D.status.timbang === 'beres')) return;")),
-            ('TH-5: sistem tutup ulang tanpa mengurangi penyesuaian lama (timbang ulang angka sama = penyesuaian hilang)', TDL, T.replace("tdB1(m.sistem - (pyLama[m.merk] || 0))", "tdB1(m.sistem)")),
+            ('TH-5: sistem tutup ulang tanpa mengurangi penyesuaian lama (timbang ulang angka sama = penyesuaian hilang)', TDL, T.replace("tdB1(m.sistem - (pyLama[m.merk] || 0) - kgPakai)", "tdB1(m.sistem - kgPakai)")),   # K31: pembanding juga dikurangi beras hari baru
             ('TH-5: jejak koreksiBatal penyesuaian yang diganti tidak dibawa', TDL, T.replace("jejakLama[m.merk] ? { koreksiBatal: jejakLama[m.merk] } : {}", "{}")),
             ('TH-5: timbang tutup sebelumnya tidak dibawa (tutup ulang menyebutnya dilewati)', TDL, T.replace("!(l[0] === 'timbang' && timbangDibawa.length)", "true")),
             ('TH-5/6: sistem tablet selalu dikurangi penyesuaian lama (timbangan sebelum tutup ikut dikurangi)', TDL, T.replace("const tabletSesudahTutup = !!(D.dariHitung && R.sudah && wtSaatCatatan(D.hitungTgl || iso, D.hitungJam) > wtSaatTutup(R.sudah.tanggal, R.sudah.jam));", "const tabletSesudahTutup = !!(D.dariHitung && R.sudah);")),
@@ -347,7 +347,7 @@ def main():
             ('paket A: dariTablet tanpa hari hitungan ditulis (jendela tablet tidak dikenali)', TDL, T.replace(", amankan: H.amankanTetap || 0, tglTulis: String(D.hitungTgl || iso) };", ", amankan: H.amankanTetap || 0 };")),
             ('paket A: penutupan tanpa tanda aturanSusulan', TDL, T.replace("sistemBaru: true, aturanSusulan: 2, dihitung:", "sistemBaru: true, dihitung:")),
             ('hitungan lewat tengah malam ikut ditambah catatan sesudahnya', TDL, T.replace("if (!/^\\d\\d:\\d\\d$/.test(J) || String(tglTulis || '') !== String(iso)) return out;", "if (!/^\\d\\d:\\d\\d$/.test(J)) return out;")),
-            ('laci tutupHari = hitungan tablet, bukan laci saat ditutup', TDL, T.replace("kasFisikLaci: H.hitungKini,", "kasFisikLaci: H.hitung,")),
+            ('laci tutupHari = hitungan tablet, bukan laci saat ditutup', TDL, T.replace("kasFisikLaci: H.laciBuku,", "kasFisikLaci: H.hitung,")),   # K31: laci saat ditutup = laciBuku (hitungKini − uang hari baru yang dipisah)
             ('paket A: langkah amankan dari tablet bisa dibuka lagi (penjaga dicabut)', UG, t[UG].replace("if (k === 'amankan' && H.amankanTetap) return set(", "if (false) return set(")),
             ('paket A: label amankan terkunci kembali "ketuk untuk membuka lagi"', UG, t[UG].replace("(k === 'amankan' && H.amankanTetap ? '✓ Sudah dipindah di tablet ' + RP(H.amankanTetap) : '✓ ' + label + ' — ketuk untuk membuka lagi')", "'✓ ' + label + ' — ketuk untuk membuka lagi'")),
             ('paket A: pita tanpa kalimat catatan tanpa jam', UG, t[UG].replace("' catatan laci hari ini tanpa jam — dianggap sebelum dihitung'", "''")),

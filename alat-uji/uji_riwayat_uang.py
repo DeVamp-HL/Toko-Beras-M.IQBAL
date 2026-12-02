@@ -515,7 +515,7 @@ def main():
             ('titipan tablet tetap disetujui', RUL, R.replace("tt.map((p) => ({ koleksi: 'persetujuan', data: Object.assign({}, p, { status: 'ditolak',", "[].map((p) => ({ koleksi: 'persetujuan', data: Object.assign({}, p, { status: 'ditolak',")),
             ('potongan QRIS tutup hari boleh dibatalkan di sini', RUL, R.replace("if (koleksi === 'pengeluaranHarian' && (d.mdr || /^mdr-/.test(id))) return", "if (false) return")),
             ('pembayaran bersama nota boleh dibatalkan di sini', RUL, R.replace("if (koleksi === 'piutangMutasi' && (d.notaTrxId || d.dariNota)) return", "if (false) return")),
-            ('pulihkan tidak membalik selisih', RUL, R.replace("const R = ruKoreksiDari(K[0].data, Object.assign(ruKosong(), x.efek || {}), +1, String(x.id), kini, K[0].koleksi);", "const R = ruKoreksiDari(K[0].data, ruKosong(), +1, String(x.id), kini, K[0].koleksi);")),
+            ('pulihkan tidak membalik selisih', RUL, R.replace("Object.assign(ruKosong(), x.efek || {}), +1, String(x.id), kini, K[0].koleksi);", "ruKosong(), +1, String(x.id), kini, K[0].koleksi);")),
             ('pulihkan boleh dua kali', RUL, R.replace("if (ruCari(d.koleksi, d.data.id)) return { tolak:", "if (false) return { tolak:")),
             ('bulan terkunci boleh dibatalkan', RUL, R.replace("for (const x of K) { const k = tolakKunci(x.koleksi, x.data, 'bulan itu sudah dikunci — catatan tidak bisa dibatalkan lagi') || tolakBukuDitutup(x.data, 'catatan tidak dibatalkan lagi'); if (k) return { tolak: k }; }", "")),
             # gladi ulang 23 Nov 2026 (K-B): tahun yang sudah ditutup buku

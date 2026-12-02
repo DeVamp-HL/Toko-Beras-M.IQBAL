@@ -27,7 +27,9 @@ const BN_TERKUNCI = 'nota di bulan itu tidak bisa dibatalkan lagi — barang yan
 
 /** Koreksi selisih tutup hari bila uang tunai nota ini dibatalkan (laci seharusnya −tunai) — penyusun bersama wtSusunKoreksi, jejak di koreksiBatalNota. */
 function bnKoreksi(nota, tunai, kini) {
-  return wtSusunKoreksi({ tanggal: nota.tanggal, jam: nota.jam, tglTulis: nota.tanggalTulis || undefined, sumberJam: 'lama', nama: 'nota ini' }, { laci: -tunai },
+  // K31: ids = baris nota + pelunasan saat beli — penyusun mengenali nota sesudah 00.00 yang uangnya dipisah sebagai uang hari baru tutup malam sebelumnya
+  const bb = bayarSaatBeli(nota); const ids = (nota.baris || []).map((p) => String(p.id)).concat(bb && bb.id ? [String(bb.id)] : []);
+  return wtSusunKoreksi({ tanggal: nota.tanggal, jam: nota.jam, tglTulis: nota.tanggalTulis || undefined, ids, sumberJam: 'lama', nama: 'nota ini' }, { laci: -tunai },
     { trxId: String(nota.trxId || nota.grupNota || nota.id), tunai }, 'koreksiBatalNota', kini);
 }
 /**

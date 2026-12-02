@@ -160,7 +160,7 @@ function kcLaciBayar(daftar) {
  *  kini '' = mode periksa (lembar konfirmasi). */
 function kcKoreksi(p, laci, jenis, kini) {
   const L = Math.round(Number(laci) || 0); if (!L || !p) return null;
-  return wtSusunKoreksi({ tanggal: p.tanggal, jam: p.jam, sumberJam: 'lama', nama: 'karcis ini' }, { laci: L }, { karcisId: String(p.id), jenis, geser: -L }, 'koreksiKarcis', kini);
+  return wtSusunKoreksi({ tanggal: p.tanggal, jam: p.jam, ids: [String(p.id)], sumberJam: 'lama', nama: 'karcis ini' }, { laci: L }, { karcisId: String(p.id), jenis, geser: -L }, 'koreksiKarcis', kini);   // ids: K31 uang hari baru
 }
 /** Kalimat akibat koreksi untuk kabar & lembar konfirmasi: kosong bila belum ada tutup hari yang memuat karcis itu (kalimat lama "uang laci hari itu" berlaku). */
 const kcAkibat = (K, p) => (K && (K.tutup || K.lewat.length || K.titik || String((p && p.tanggal) || '') < WT_AWAL) ? K.akibat : []);

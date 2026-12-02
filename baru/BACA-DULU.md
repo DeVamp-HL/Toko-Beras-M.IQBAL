@@ -4847,7 +4847,7 @@ Agu–Des, neraca, dan selisih laci per malam November SAMA dengan main — tamb
 - Serah laci: laci seharusnya pada jam serah tidak lagi bergantung patokan sekarang (`khLaciPada`). Jurnal ikut catatan susulan. Rekap WA & Cetak tutup hari disusun
   dari dokumen tersimpan (`tdHitungDariDok`). Amankan dari tablet tidak bisa terbalik; tutup ulang tidak menghapus timbang.
 - BATAS: dua perangkat / antrean tanpa internet yang menutup hari yang sama bisa saling menimpa dokumen `tutupHari` (writeBatch set). Tutup lewat 00.00 dengan
-  catatan sesudah 00.00 = keputusan owner "tanya tiap kali" (menyusul).
+  catatan sesudah 00.00 = keputusan owner "tanya tiap kali" — dibangun di K31 (bab berikut).
 
 **Paket B — ketukan ganda**
 - Penahan di `inti/dom.js` `delegasi`: kunci = nama aksi + data-* (tanpa data-aksi / enter / ketik); selama janji penangan sebuah kunci belum selesai, ketukan /
@@ -4876,3 +4876,31 @@ Agu–Des, neraca, dan selisih laci per malam November SAMA dengan main — tamb
 - Usul harga dari tablet ditolak bila harga sudah berubah sejak usul dibuat; kirim daftar belanja tablet & geser janji pesanan pemasok dari tablet tidak galat lagi;
   kabar omzet fungsi server memakai rumus nota yang sama dengan aplikasi (berlaku sesudah owner memasang ulang fungsi: `functions/pasang.sh`).
 - Alat uji baru: `uji_modal_tablet.py` (layar Stok asli sebagai tablet, tangkap semua rupiah; kontrol 7/7). Uji ketukan ganda ujung ke ujung: `uji_ketuk_ganda.py`.
+
+## K31 · tutup hari lewat tengah malam: uang & beras hari baru dipisah (owner 2 Des 2026, "TANYA TIAP KALI"; cabang wip/abc-k31-k34)
+Perburuan bug TH-1 + TH-T1. Kejadian toko (data toko cadangan 2 Des): tutup 24 Nov dilakukan 25 Nov ±04.29; laci yang dihitung sudah memuat catatan 25 Nov
+03.35–04.17 (jual, bayar bon, kasbon) → malam 24 Nov tercatat LEBIH +1.377.500, malam 25 Nov KURANG — uangnya dihitung di laci 24 Nov DAN ikut "seharusnya" 25 Nov.
+Timbang pagi sesudah ada jualan hari baru = penyesuaian stok palsu.
+- **Pertanyaan (owner, Uang › Tutup hari, blok laci):** tutup lewat 00.00 (`lewatMalam`) dan ada uang laci bertanggal hari kalender SESUDAH hari yang ditutup yang
+  tercatat sampai laci dihitung (`tdHariBaru`: gerakan kas mesin tempat laci, jam dari dokumen asal `ugJamGerak`, + amplop / pindah yang menyentuh laci; satu nota =
+  satu catatan; baris tanpa jam tidak ikut, disebut) — atau beras terjual sesudah 00.00 pada merek yang sudah ditimbang. Dua pilihan WAJIB (`D.hariBaru`):
+  **SEKARANG** → laci hari yang ditutup `laciBuku` = laci dihitung − uang hari baru; selisih, `kasFisikLaci`, laci dibawa ke besok & titik kas memakai `laciBuku`
+  (catatan itu tidak dobel di laci seharusnya hari berikutnya); saran amankan & batas sisihan tetap dari uang FISIK (patokan laci bisa minus — jujur di buku: uang
+  hari baru sudah ikut dipindah ke brankas). **SEBELUM 00.00** → seperti dulu. Belum memilih: langkah laci & TUTUP ditolak berkalimat. Jam laci dihitung =
+  pecahan terakhir diketik (`D.laciSaat`), selain itu saat tutup. Tutup sebelum 00.00: tidak ada yang ditanya maupun dikurangkan (byte-sama, `--banding 7a43e76`).
+- **Tablet:** hitungan laci bertanggal tulis sesudah hari yang ditutup (`hitungTgl` > hari itu) → otomatis seperti SEKARANG, batasnya jam hitungan, tanpa
+  bertanya. Kiriman tablet tidak berubah; lembar tablet menyebut "X kg terjual sesudah 00.00" di timbang cepat.
+- **Beras:** pilihan SEKARANG / tablet → kg merek itu yang terjual sesudah 00.00 sampai jam timbang (`D.timbangSaat[merk]` saat kg diketik / Cocok; tablet: jam
+  hitungan) dikurangkan dari PEMBANDING timbang (`tdKgHariBaru`), bukan dari buku. Hanya jualan — barang masuk / adukan pagi itu tidak (batas).
+- **Jejak:** `tutupHari.hariBaru = { pilih: sekarang | sebelum | tablet, net, n, tanggal, jam, id[], kg? }` (SEBELUM: net 0, id [], yang tercatat di `diabaikan`);
+  baris timbang membawa `hariBaru` kg. Rekap WA / Cetak (juga dari dokumen, `tdHitungDariDok`): "uang hari baru di laci −Rp… (00.00–jam, n catatan)", "Tinggal di
+  laci … (tanpa uang hari baru)", "di laci sebenarnya". Lembar tertutup: laci dihitung (fisik) + "Uang hari baru dipisah".
+- **Koreksi (`wtSusunKoreksi`, `wtHariBaruMemuat`):** catatan yang id-nya ada di `hariBaru.id` (batal nota & karcis & Riwayat uang mengirim `ids`) bila dibatalkan /
+  dipulihkan membetulkan MALAM ITU: laci malam itu, laci dibawa, titik salinannya (dan patokan sekarang bila masih patokan malam itu) −Δ, selisih malam itu −Δ;
+  laci seharusnya hari berikutnya TIDAK berubah (patokan −Δ, catatannya +Δ) jadi tutup hari berikutnya tidak digeser. Tutup ulang sesudahnya pada malam yang
+  sama ikut bergeser patokannya. BERBEDA dari rancangan awal ("selisih malam itu tetap, geser hari berikutnya"): batal = salah catat (hitungan fisik tetap), jadi
+  nota salah yang ikut dikurangkan membuat malam itu KURANG — rancangan awal meninggalkan KURANG itu dan menambah LEBIH palsu di hari berikutnya.
+- BATAS: catatan bertanggal hari baru yang baru tercatat SESUDAH tutup (antrean / perangkat lain) tidak ikut dikurangkan — malam itu LEBIH, besok KURANG seperti
+  dulu; catatan yang dibatalkan sebelum tutup lalu dipulihkan sesudahnya ikut hari berikutnya.
+- Asap cadangan 2 Des: 34 malam ditutup lewat 00.00, 9 di antaranya akan ditanya (24 Nov 04:29: 5 catatan +1.394.500 sampai jam tutup; 27 Nov 08:50: 25 catatan
+  +2.429.500). Uji: `alat-uji/uji_tutup_lewat_malam.py` (+ `--kontrol`, `--banding REV`) — kotak pasir, layar Uang asli di jsc, statis.

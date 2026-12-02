@@ -142,14 +142,14 @@ export const ruOrang = (iso) => ruDaftar(iso, '').map((b) => b.oleh).filter((o, 
  * Koreksi yang menyertai kelompok K bila DIBATALKAN (arah −1) atau DIPULIHKAN (+1): geser selisih penutupan yang memuatnya (laci) & titik kas (tempat lain).
  * → { dokumen: [...], akibat: [kalimat], tutup: {tanggal, jam, geser} | null, titik: {tempat: Δ} | null }
  */
-function ruKoreksi(K, arah, idBatal, kini) { return ruKoreksiDari(K[0].data, K.reduce((a, x) => ruJumlah(a, ruEfek(x.koleksi, x.data)), ruKosong()), arah, idBatal, kini, K[0].koleksi); }
+function ruKoreksi(K, arah, idBatal, kini) { return ruKoreksiDari(Object.assign({}, K[0].data, { ids: K.map((x) => x.data && x.data.id) }), K.reduce((a, x) => ruJumlah(a, ruEfek(x.koleksi, x.data)), ruKosong()), arah, idBatal, kini, K[0].koleksi); }   // ids: K31 uang hari baru
 /**
  * Sama dengan ruKoreksi, dengan pengaruh `e` yang sudah dihitung (upah & tagihan: baris gaji/pos mesin tidak ber-id) dan `kepala` = { tanggal, jam, id } catatannya.
  * Batal = "seharusnya" tiap tempat berubah −e (uang keluar laci Rp50.000 dibatalkan = laci seharusnya +50.000), pulih = +e — penyusun bersama wtSusunKoreksi.
  */
 function ruKoreksiDari(kepala, e, arah, idBatal, kini, koleksi) {
   const ubah = {}; RU_TEMPAT.forEach((k) => { ubah[k] = arah < 0 ? -(e[k] || 0) : (e[k] || 0); });
-  const K = wtSusunKoreksi({ tanggal: String(kepala.tanggal || ''), jam: kepala.jam || '', id: kepala.id, sumberJam: ruSumberJam(koleksi), nama: 'catatan ini' }, ubah,
+  const K = wtSusunKoreksi({ tanggal: String(kepala.tanggal || ''), jam: kepala.jam || '', id: kepala.id, ids: Array.isArray(kepala.ids) ? kepala.ids : undefined, sumberJam: ruSumberJam(koleksi), nama: 'catatan ini' }, ubah,
     { batal: String(idBatal), geser: -ubah.laci, arah: arah < 0 ? 'batal' : 'pulih' }, 'koreksiBatal', kini);
   return { dokumen: K.dokumen, akibat: K.akibat, tutup: K.tutup ? { tanggal: K.tutup.tanggal, jam: K.tutup.jam, geser: K.tutup.geser } : null, titik: K.titik, efek: e, tolak: K.tolak };
 }
@@ -398,7 +398,7 @@ export function ruSusunPulih(idBatal, w) {
 }
 /** Koreksi saat memulihkan: efek kelompok = efek tersimpan (catatannya sedang tidak di buku, gerakan kas tidak memuatnya), sisanya sama dengan ruKoreksi arah +1. */
 function ruKoreksiPulih(K, x, kini) {
-  const R = ruKoreksiDari(K[0].data, Object.assign(ruKosong(), x.efek || {}), +1, String(x.id), kini, K[0].koleksi);
+  const R = ruKoreksiDari(Object.assign({}, K[0].data, { ids: K.map((y) => y.data && y.data.id) }), Object.assign(ruKosong(), x.efek || {}), +1, String(x.id), kini, K[0].koleksi);   // ids: K31 uang hari baru
   return { dokumen: R.dokumen, akibat: R.akibat, tolak: R.tolak };
 }
 /** Hapus permanen satu baris Dibatalkan (catatannya sudah tidak di buku — hanya salinannya yang hilang). */

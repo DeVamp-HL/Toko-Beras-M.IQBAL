@@ -12,7 +12,7 @@
 //     hitungannya disetujui di kiriman yang sama (tutup-hari-logika susunTutup).
 import { cacheMentah } from '../data/toko.js';
 import { RP, KG, tanggalPendek, tanggalTutupAktif, hariIniIso } from '../inti/format.js';
-import { aturTutup, barangTimbang, tdKiniDari, HL_TINDAKAN } from './tutup-hari-logika.js';
+import { aturTutup, barangTimbang, tdKiniDari, tdSaat, tdKgHariBaru, HL_TINDAKAN } from './tutup-hari-logika.js';
 import { ugAngka } from './uang-logika.js';
 import { wbCekHari } from './wadah-bernama-logika.js';
 
@@ -43,8 +43,11 @@ export function hlHitung(draf, kini) {
     : !(hitung > 0) ? 'Hitung uangnya dulu — isi jumlah lembar tiap pecahan' : hitung > 1000000000 ? 'Hitungan di atas Rp1 miliar — periksa lagi ketikannya' : '';
   // amankan laci: uang kembalian = angka OWNER (aturanToko/tutupHari, terbaca Penjaga laci sejak rules v16). Belum terbaca = tidak ditebak dari angka bawaan.
   const amankanBisa = A.dariOwner; const kembalian = A.kembalian; const pindah = amankanBisa ? Math.max(0, hitung - kembalian) : 0;
+  // K31 (owner 2 Des 2026): lewat 00.00 — beras yang sudah terjual sesudah 00.00 (hari baru) sudah keluar dari karung tapi belum di catatan hari yang ditutup;
+  // disebut supaya yang menimbang tidak bingung. Pembandingnya dikurangkan di HP owner (jam hitungan ini), kiriman tidak berubah.
+  const kgHb = iso !== hariIniIso(kini || new Date()) ? tdKgHariBaru(iso, tdSaat(kini || new Date())) : {};
   const timbang = barangTimbang(iso).map((m) => { const x = (d.timbang || {})[m.merk]; const ada = !hlKosong(x); const fisik = ada ? hlB1(ugAngka(x)) : null;
-    return { merk: m.merk, sistem: m.sistem, keluar: m.keluar, fisik, salah: ada && !(fisik >= 0 && /\d/.test(String(x))), teks: fisik === null ? 'belum ditimbang' : KG(fisik) }; });
+    return { merk: m.merk, sistem: m.sistem, keluar: m.keluar, hariBaru: kgHb[m.merk] || 0, fisik, salah: ada && !(fisik >= 0 && /\d/.test(String(x))), teks: fisik === null ? 'belum ditimbang' : KG(fisik) }; });
   const tolakTimbang = timbang.some((m) => m.salah) ? 'Berat timbang hanya angka kg (mis. 48,5)' : '';
   const CW = wbCekHari(iso); const aktif = CW.daftar.filter((x) => x.aktif);
   return { iso, A, pecahan, receh: receh > 0 ? receh : 0, hitung, tolakHitung, kembalian, amankanBisa, pindah, tinggal: hitung - (d.amankan === 'sudah' ? pindah : 0), timbang, tolakTimbang,
