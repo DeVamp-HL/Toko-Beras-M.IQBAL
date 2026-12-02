@@ -4969,3 +4969,14 @@ dari setelan sekarang (angkanya berganti-ganti malam ke malam).
   dari tablet: tidak ada kolom baru — keluaran byte-sama dengan sebelum K33 (`uji_tinggal_laci.py --banding 2889513`).
 - Uji: `alat-uji/uji_tinggal_laci.py` (+ `--kontrol`) — kotak pasir (setelan CONTOH 500.000, hitungan 2.480.000, isian 190.000 → brankas 2.290.000, patokan laci
   190.000, kiriman tanpa aturanToko, tablet tetap 500.000; kosong byte-sama; amankanTetap; kalimat tolak; akur K31), layar Uang asli di jsc, statis.
+- **Sanggahan K33 — tutup ulang malam yang sama:** isian kosong saat tutup ulang = isian tutup sebelumnya (`H.tinggalTadi` dari `R.sudah.tinggalDiminta` →
+  `H.tinggalBawaan`), bukan setelan. Dulu draf baru kembali ke setelan dan menyarankan memindah lagi selisih isian − setelan ke brankas, sehingga keputusan malam
+  itu terbalik. Petunjuk isian: "Kosong = isian tadi malam ini Rp… (tutup jam …)"; langkah yang tidak memindah apa pun ditolak "… yang ditinggal malam ini Rp…
+  (isian tutup jam …)". Isian yang diketik tetap menang. Tidak berlaku untuk hitungan tablet yang memindah uang (`amankanTetap`, memakai setelan).
+- **Jejak tetap ada sesudah tutup ulang:** tanpa pemindahan baru (`amankanBaru` 0) tetapi uang malam ini sudah diamankan (`amankanLama > 0`), `tinggalDipakai` =
+  isian tutup sebelumnya, jadi `tutupHari.tinggalDiminta`, rekap, rekap dari dokumen, kabar, dan lembar tertutup tetap menyebutnya (dulu hanya tersisa di
+  `riwayat[0]`). Isian 0 diperiksa sebagai angka (`!== null`), bukan truthy.
+- **Isian ditolak:** blok Amankan menulis "Dipindah ke brankas —" dan "belum bisa dihitung: betulkan isian tinggal di laci dulu, atau kosongkan", bukan rencana
+  dari isian yang ditolak atau dari setelan.
+- Uji tambahan: blok F (tutup ulang), G (hitungan tablet TIDAK dipindah + catatan tunai sesudah jam hitung: dipindah & batas "lebih" dari laci SEKARANG), D6b–D7b
+  (isian 0 di rekap / kabar / dokumen; tanpa jejak bila tidak ada yang dipindah), layar L3b / L4b / L8–L11; kontrol 43 kerusakan.

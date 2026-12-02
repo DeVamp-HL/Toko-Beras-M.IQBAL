@@ -16,8 +16,14 @@ Yang dipegang (kotak pasir 19 Sep, setelan kembalian CONTOH Rp500.000):
   C  · uang sudah dipindah di tablet (amankanTetap, K16/K25) → isian diabaikan (juga isian salah), dokumen byte-sama dengan tanpa isian
   D  · isian ditolak berkalimat: bukan angka, minus, lebih dari uang di laci (juga sesudah sisihan); Tutup ditahan selama Amankan beres; 0 boleh; bentuk rupiah
   E  · akur K31 (lewat 00.00, pilihan SEKARANG): isian = isi laci FISIK sesudah tutup; buku laci = isian − uang hari baru; pilihan SEBELUM = laci buku = isian
+  F  · sanggahan K33 — TUTUP ULANG malam yang sama: isian kosong = isian tutup tadi (bukan setelan; tidak menyarankan memindah lagi), jejak isian dibawa ke
+       dokumen baru bila tidak ada pemindahan baru (rekap, rekap dari dokumen, bacaTutup); isian diketik menang; tutup pertama tanpa isian tetap setelan;
+       hitungan tablet yang memindah uang tidak membawa isian tadi
+  G  · sanggahan K33 — hitungan tablet TIDAK dipindah (amankanTetap null) + catatan tunai sesudah jam hitung: dipindah & batas "lebih" dari laci SEKARANG
   L  · LAYAR ASLI Uang › Tutup hari (jsc, pemuat modul ES uji_layar_mulus): isian tampil di Amankan laci, ketik → angka berubah & langkah dibuka lagi,
-       isian salah menolak langkah, Tutup lewat ketukan asli → dokumen & lembar tertutup menyebutnya, setelan tetap
+       isian salah menolak langkah (dan blok Amankan tidak menulis rencana dari isian yang ditolak), mengosongkan isian sesudah ditandai membuka langkah lagi,
+       Tutup lewat ketukan asli → dokumen & lembar tertutup menyebutnya, setelan tetap; tutup ulang (petunjuk "tadi malam ini", jejak tetap), isian 0 di lembar
+       tertutup; hitungan tablet tidak dipindah → isian tampil, dipindah dari laci SEKARANG
 
     python3 alat-uji/uji_tinggal_laci.py               → 0 = lulus, 1 = gagal
     python3 alat-uji/uji_tinggal_laci.py --kontrol     → tiap kerusakan WAJIB ketahuan; 0 = semua tertangkap, 3 = ada yang lolos
@@ -142,8 +148,18 @@ blok('D', function () {
   cek('D5 isian salah tapi Amankan DILEWATI: kalimatnya tampil, Tutup TIDAK ditahan (isian tidak dipakai)', lw.tt !== '' && lw.tu === '' && lw.tolak === '', lw);
   var Z = susun(DRAF({ tinggal: '0' })); var z = dok(Z, 'tutupHari')[0] || {};
   cek('D6 isian 0 (laci dikosongkan) boleh: dipindah semua 2.480.000, laci dibawa 0, jejak tinggalDiminta 0', !Z.tolak && z.amankanJadi === 2480000 && z.kasAwalBesokLaci === 0 && z.tinggalDiminta === 0 && Z.titik.laci === 0, [Z.tolak, z.amankanJadi, z.tinggalDiminta]);
-  var Hp = hitungTutup(DRAF({ tinggal: '2.480.000' }), K23);
+  // sanggahan K33: Rp0 adalah isian, bukan "kosong" — tidak boleh hilang di rekap, kabar, rekap dari dokumen, bacaTutup (pemeriksaan nilai-benar, bukan truthy)
+  cek('D6b isian 0 di rekap WA/Cetak "  tinggal di laci malam ini   Rp0 (isian owner, bukan setelan kembalian)" dan kabar "· laci ditinggal Rp0 (malam ini saja)"',
+    /\n  tinggal di laci malam ini   Rp0 \(isian owner, bukan setelan kembalian\)\n/.test(Z.teks) && / · laci ditinggal Rp0 \(malam ini saja\)/.test(Z.patch.kabar), [Z.teks, Z.patch && Z.patch.kabar]);
+  terap(Z); var Hz = tdHitungDariDok(TD_(I)); var Tz = teksRekap(Hz, I, '23:00');
+  cek('D6c isian 0 dari DOKUMEN: tdHitungDariDok.tinggalDipakai 0, rekap dari dokumen memuat baris Rp0, bacaTutup & riwayatTutup tinggalDiminta 0',
+    Hz.tinggalDipakai === 0 && /\n  tinggal di laci malam ini   Rp0 \(isian owner, bukan setelan kembalian\)\n/.test(Tz) && bacaTutup(TD_(I)).tinggalDiminta === 0 && riwayatTutup(3)[0].tinggalDiminta === 0,
+    [Hz.tinggalDipakai, bacaTutup(TD_(I)).tinggalDiminta, Tz]);
+  reset();
+  var Hp = hitungTutup(DRAF({ tinggal: '2.480.000' }), K23); var Tp = susun(DRAF({ tinggal: '2.480.000' })); var tp = dok(Tp, 'tutupHari')[0] || {};
   cek('D7 isian = seluruh laci: tidak ada yang dipindah — langkah ditolak "Isi laci tidak lebih dari yang ditinggal malam ini Rp2.480.000"', Hp.amankanN === 0 && Hp.tolakTinggal === '' && Hp.tolakAman === 'Isi laci tidak lebih dari yang ditinggal malam ini Rp2.480.000', [Hp.amankanN, Hp.tolakAman]);
+  cek('D7b Tutup dengan isian itu (Amankan tertanda tapi tidak ada yang dipindah): tanpa pindah uang, TANPA jejak tinggalDiminta', !Tp.tolak && dok(Tp, 'pindahUang').length === 0 && !adaKolom(tp, 'tinggalDiminta') && tp.kasAwalBesokLaci === 2480000,
+    [Tp.tolak, Object.keys(tp), dok(Tp, 'pindahUang')]);
   var Hk = hitungTutup(DRAF({ tinggal: null }), K23); var Hb = hitungTutup(DRAF({ lembar: { 100000: 5 } }), K23);
   cek('D8 isian kosong & laci ≤ setelan: kalimat lama "Isi laci tidak lebih dari uang kembalian Rp500.000"', Hk.tolakAman === '' && Hb.tolakAman === 'Isi laci tidak lebih dari uang kembalian Rp500.000', [Hk.tolakAman, Hb.tolakAman]);
   var bentuk = ['190000', '190.000', 'Rp 190.000', 'rp190.000', '190.000,-', '190.000,00', ' 190000 '].map(function (v) { return tdTinggalBaca(v).n; });
@@ -169,6 +185,75 @@ blok('E', function () {
   var Bd = hitungTutup(D({ hariBaru: 'sekarang', tinggal: '2.500.000' }), K1);
   cek('E4 batas "lebih dari uang yang ada" memakai uang FISIK (2.530.000): isian 2.500.000 boleh, 2.600.000 ditolak', Bd.tolakTinggal === '' && Bd.amankanN === 30000
     && hitungTutup(D({ hariBaru: 'sekarang', tinggal: '2.600.000' }), K1).tolakTinggal === 'Tinggal di laci Rp2.600.000 lebih dari uang yang ada di laci (Rp2.530.000)', [Bd.tolakTinggal, Bd.amankanN]);
+});
+// ==================== F · sanggahan K33: TUTUP ULANG di malam yang sama ====================
+blok('F', function () {
+  reset();
+  var T1 = susun(DRAF({ tinggal: '900.000' })); var t1 = dok(T1, 'tutupHari')[0] || {}; terap(T1);
+  var K2330 = kini(I, '23:30'), W2330 = w(I, '23:30'); var LEWAT = { laci: 'beres', rekening: 'lewat', sisih: 'lewat', timbang: 'lewat', amankan: 'lewat' };
+  // draf tutup ulang = draf baru (uang.js mengosongkan draf sesudah Tutup); laci dihitung lagi 900.000, tidak ada catatan baru
+  var DU = function (p) { return Object.assign({ lembar: { 100000: 9 }, receh: 0, alasan: ALASAN, rekPilih: '', rekNyata: '', sisih: null, tinggal: null, timbang: {}, status: LEWAT }, p || {}); };
+  var ulang = function (D) { _id = 0; return susunTutup(D, W2330, true); };
+  var ISIAN900 = /\n  tinggal di laci malam ini   Rp900\.000 \(isian owner, bukan setelan kembalian\)\n/;
+  cek('F0 tutup 23:00 dengan isian 900.000 (setelan 500.000): dipindah 1.580.000, laci dibawa 900.000, jejak 900.000', !T1.tolak && t1.amankanJadi === 1580000 && t1.kasAwalBesokLaci === 900000 && t1.tinggalDiminta === 900000,
+    [T1.tolak, t1.amankanJadi, t1.kasAwalBesokLaci, t1.tinggalDiminta]);
+  var Hu = hitungTutup(DU(), K2330);
+  cek('F1 TUTUP ULANG 23:30, isian kosong, laci 900.000: bawaan = isian tadi 900.000 (bukan setelan 500.000) — tidak menyarankan memindah 400.000 lagi; langkah Amankan ditolak "… Rp900.000 (isian tutup jam 23:00)"',
+    Hu.koreksi && Hu.tinggalTadi === 900000 && Hu.tinggalBawaan === 900000 && Hu.tinggalDiminta === null && Hu.tinggal === 900000 && Hu.amankanN === 0 && Hu.tolakTinggal === ''
+    && Hu.tolakAman === 'Isi laci tidak lebih dari yang ditinggal malam ini Rp900.000 (isian tutup jam 23:00)', [Hu.tinggalBawaan, Hu.tinggal, Hu.amankanN, Hu.tolakAman]);
+  var Tb = ulang(DU()); var tb = dok(Tb, 'tutupHari')[0] || {};
+  cek('F2 tutup ulang, Amankan dilewati: brankas malam ini tetap 1.580.000, laci dibawa 900.000; jejak isian DIBAWA (tinggalDiminta 900.000, riwayat[0] 900.000); rekap & kabar menyebut isian',
+    !Tb.tolak && tb.amankanJadi === 1580000 && (dok(Tb, 'pindahUang', 'pd-' + I)[0] || {}).nominal === 1580000 && tb.kasAwalBesokLaci === 900000 && Tb.titik.laci === 900000 && tb.tinggalDiminta === 900000
+    && (tb.riwayat || []).length === 1 && tb.riwayat[0].tinggalDiminta === 900000 && ISIAN900.test(Tb.teks) && / · laci ditinggal Rp900\.000 \(malam ini saja\)/.test(Tb.patch.kabar),
+    [Tb.tolak, tb.amankanJadi, tb.kasAwalBesokLaci, tb.tinggalDiminta, (tb.riwayat || []).length, Tb.teks, Tb.patch && Tb.patch.kabar]);
+  terap(Tb); var Hd = tdHitungDariDok(TD_(I)); var Td = teksRekap(Hd, I, '23:30');
+  cek('F3 sesudah tutup ulang: rekap dari DOKUMEN, bacaTutup (lembar tertutup) & riwayatTutup masih menyebut isian 900.000', Hd.tinggalDipakai === 900000 && ISIAN900.test(Td)
+    && bacaTutup(TD_(I)).tinggalDiminta === 900000 && riwayatTutup(3)[0].tinggalDiminta === 900000, [Hd.tinggalDipakai, bacaTutup(TD_(I)).tinggalDiminta, Td]);
+  // penjaga: jejak hanya dibawa bila uang malam ini memang sudah diamankan (amankanLama > 0). Riwayat uang menolak membatalkan pd-tanggal ("betulkan lewat tutup
+  // ulang"), jadi ini hanya untuk data tanpa dokumen pemindahan — tanpa uang di brankas, baris "isian owner" bertentangan dengan "Diamankan … dilewati"
+  var tanpaPd = [{ koleksi: 'pindahUang', hapus: 'pd-' + I }]; terapkanKeCache(tanpaPd); var Hn = hitungTutup(DU(), K2330); var tn = dok(ulang(DU()), 'tutupHari')[0] || {};
+  cek('F3b data tanpa pemindahan malam itu (pd-tanggal tidak ada): jejak TIDAK dibawa (tidak ada uang di brankas karena isian)', Hn.amankanLama === 0 && Hn.tinggalDipakai === null && !adaKolom(tn, 'tinggalDiminta'),
+    [Hn.amankanLama, Hn.tinggalDipakai, Object.keys(tn)]);
+  terap(Tb);
+  var D4 = DU({ tinggal: '300.000', status: Object.assign({}, LEWAT, { amankan: 'beres' }) }); var H4 = hitungTutup(D4, K2330); var T4 = ulang(D4); var t4 = dok(T4, 'tutupHari')[0] || {};
+  cek('F4 isian BARU 300.000 saat tutup ulang (yang diketik menang atas isian tadi): pindah tambahan 600.000, brankas malam ini 2.180.000, laci dibawa 300.000, jejak 300.000; isian 950.000 ditolak "(Rp900.000)"',
+    H4.tinggal === 300000 && H4.amankanN === 600000 && !T4.tolak && t4.amankanJadi === 2180000 && t4.kasAwalBesokLaci === 300000 && t4.tinggalDiminta === 300000
+    && hitungTutup(DU({ tinggal: '950.000' }), K2330).tolakTinggal === 'Tinggal di laci Rp950.000 lebih dari uang yang ada di laci (Rp900.000)', [H4.tinggal, H4.amankanN, T4.tolak, t4.amankanJadi, t4.kasAwalBesokLaci, t4.tinggalDiminta]);
+  var D4b = DU({ tinggal: '300.000' }); var t4b = dok(ulang(D4b), 'tutupHari')[0] || {};
+  cek('F4b isian baru 300.000 tapi Amankan DILEWATI: isian baru tidak dipakai — jejak tetap isian tadi 900.000 (uang di brankas dipindah karenanya)', t4b.tinggalDiminta === 900000 && t4b.amankanJadi === 1580000, [t4b.tinggalDiminta, t4b.amankanJadi]);
+  // tutup pertama TANPA isian (setelan): tutup ulang tetap seperti dulu
+  reset(); var S1 = susun(DRAF()); terap(S1);
+  var D5 = DU({ lembar: { 100000: 5 } }); var H5 = hitungTutup(D5, K2330); var T5 = ulang(D5); var t5 = dok(T5, 'tutupHari')[0] || {};
+  cek('F5 tutup pertama tanpa isian: tutup ulang tetap memakai setelan 500.000 — tanpa bawaan, tanpa jejak, kalimat lama "uang kembalian Rp500.000"',
+    H5.tinggalTadi === null && H5.tinggalBawaan === null && H5.tinggal === 500000 && H5.amankanN === 0 && H5.tolakAman === 'Isi laci tidak lebih dari uang kembalian Rp500.000' && !T5.tolak
+    && !adaKolom(t5, 'tinggalDiminta') && !/tinggal di laci malam ini/.test(T5.teks), [H5.tinggalBawaan, H5.tinggal, H5.tolakAman, T5.tolak, Object.keys(t5)]);
+  // hitungan tablet SESUDAH tutup dengan isian: tablet memindah hitungan − setelan (angka tablet = fakta) — isian tadi tidak dipakai & tidak dibawa
+  reset(); var T7a = susun(DRAF({ tinggal: '900.000' })); terap(T7a);
+  var R7 = hlSusunKirim({ lembar: { 100000: 9 }, receh: '', amankan: 'sudah', timbang: {} }, BEN, w(I, '23:40')); var M7 = R7.dokumen ? R7.dokumen[0].data : null;
+  if (M7) pasok('persetujuan', cacheMentah('persetujuan').concat([M7]));
+  var P7 = hlTerapkan(M7 && M7.id, { rekening: 'lewat', sisih: 'lewat', timbang: 'lewat' }); var D7 = DRAF(Object.assign({}, P7.patch, { alasan: ALASAN }));
+  var H7 = hitungTutup(D7, kini(I, '23:45')); _id = 0; var T7 = susunTutup(D7, w(I, '23:45'), true); var t7 = dok(T7, 'tutupHari')[0] || {};
+  cek('F6 hitungan tablet 23:40 sesudah tutup dengan isian 900.000: tablet memindah 900.000 − setelan 500.000 = 400.000; tutup ulang dari hitungan itu TANPA bawaan & TANPA jejak isian',
+    M7 && M7.amankan === 400000 && H7.amankanTetap === 400000 && H7.tinggalBawaan === null && H7.tinggalDipakai === null && !T7.tolak && !adaKolom(t7, 'tinggalDiminta') && t7.amankanJadi === 1980000 && t7.kasAwalBesokLaci === 500000,
+    [M7 && M7.amankan, H7.amankanTetap, H7.tinggalBawaan, H7.tinggalDipakai, T7.tolak, t7.amankanJadi, t7.kasAwalBesokLaci, Object.keys(t7)]);
+});
+
+// ==================== G · sanggahan K33: hitungan tablet TIDAK dipindah + catatan tunai sesudah jam hitung ====================
+blok('G', function () {
+  reset([{ koleksi: 'penjualan', data: { id: 'j-sesudah', trxId: 'trx-sesudah', tanggal: I, jam: '21:30', caraBayar: 'Tunai', jenis: 'karung', merkSumber: 'Angsa', totalKg: 21, beratKarungAcuan: 50, jumlahKarung: 0.42, hargaTotal: 300000, hppTotalSaatJual: 276000 } }]);
+  var R = hlSusunKirim({ lembar: LEMBAR, receh: '', amankan: 'tidak', timbang: {} }, BEN, w(I, '21:00')); var M = R.dokumen ? R.dokumen[0].data : null;
+  if (M) pasok('persetujuan', cacheMentah('persetujuan').concat([M]));
+  var P = hlTerapkan(M && M.id, { rekening: 'lewat', sisih: 'lewat', timbang: 'lewat' });
+  var DG = function (p) { return DRAF(Object.assign({}, P.patch, { alasan: ALASAN, status: Object.assign({}, (P.patch || {}).status, { laci: 'beres', amankan: 'beres' }) }, p || {})); };
+  var H = hitungTutup(DG({ tinggal: '2.700.000' }), K23);
+  cek('G1 tablet menghitung 2.480.000 jam 21:00 TIDAK dipindah (amankanTetap null), jual tunai 300.000 jam 21:30 → laci SEKARANG 2.780.000; isian 2.700.000 → dipindah 80.000, laci tinggal 2.700.000, tanpa tolak',
+    !!M && M.amankan === 0 && P.patch.amankanTetap === null && H.amankanTetap === null && H.hitung === 2480000 && H.hitungKini === 2780000 && H.amankanN === 80000 && H.laciAkhir === 2700000
+    && H.tolakTinggal === '' && H.tolakAman === '' && H.tolakTutup === '' && H.tinggalDipakai === 2700000, [M && M.amankan, H.hitung, H.hitungKini, H.amankanN, H.laciAkhir, H.tolakTinggal, H.tolakAman]);
+  var Hl = hitungTutup(DG({ tinggal: '2.790.000' }), K23);
+  cek('G2 batas "lebih" dari laci SEKARANG (hitungan + catatan sesudahnya): isian 2.790.000 ditolak "(Rp2.780.000)"', Hl.tolakTinggal === 'Tinggal di laci Rp2.790.000 lebih dari uang yang ada di laci (Rp2.780.000)', Hl.tolakTinggal);
+  var T = susun(DG({ tinggal: '2.700.000' })); var t = dok(T, 'tutupHari')[0] || {};
+  cek('G3 Tutup: pindah uang 80.000, laci dibawa 2.700.000, jejak 2.700.000, hitungan tablet asli 2.480.000 (tidak dipindah) di dariTablet', !T.tolak && (dok(T, 'pindahUang', 'pd-' + I)[0] || {}).nominal === 80000
+    && t.kasAwalBesokLaci === 2700000 && t.tinggalDiminta === 2700000 && !!t.dariTablet && t.dariTablet.hitung === 2480000 && t.dariTablet.amankan === 0, [T.tolak, t.kasAwalBesokLaci, t.tinggalDiminta, t.dariTablet]);
 });
 print(J(hasil));
 """
@@ -260,9 +345,20 @@ ok('L2 Amankan ditandai, lalu isian diketik "190.000": draf.tinggal "190.000", l
 ketik(X.a, 'tdTinggal', {}, 'abc'); var a3 = blokA(X.a.__html || ''); klik(X.a, 'tdLangkah', { kLangkah: 'amankan', st: 'beres' }); var s3 = X.s();
 ok('L3 isian "abc": kalimat merah di bawah isian, ketuk PINDAHKAN ditolak berkalimat, langkah tetap belum', /data-k="td-tinggal-ket">Tinggal di laci hanya angka rupiah bulat \(mis\. 190000 atau 190\.000\)</.test(a3) && /class="ket awas-teks"/.test(a3)
   && s3.draf.status.amankan !== 'beres' && /hanya angka rupiah bulat/.test(s3.kabar || '') && s3.kabarAwas === true, [s3.draf.status, s3.kabar, a3.slice(0, 1600)]);
+// sanggahan K33: isian DITOLAK → jumlah dipindah belum bisa dihitung; blok tidak menulis rencana dari isian yang ditolak (atau dari setelan)
+var BELUM = /Dipindah ke brankas<\/span><span class="n" style="font-size: 18px;">—<\/span>/; var BELUM_ARTI = /<b>Amankan laci<\/b> — belum bisa dihitung: betulkan isian tinggal di laci dulu, atau kosongkan/;
+ketik(X.a, 'tdTinggal', {}, '2.500.000'); var a3b = blokA(X.a.__html || ''); ketik(X.a, 'tdTinggal', {}, '-190000'); var a3c = blokA(X.a.__html || '');
+ok('L3b isian ditolak ("abc", "2.500.000" lebih dari laci 2.480.000, "-190000"): "Dipindah ke brankas —", "belum bisa dihitung"; TIDAK menulis "laci tinggal Rp…" / "brankas bertambah Rp…" / "Rp1.980.000"',
+  [a3, a3b, a3c].every(function (a) { return BELUM.test(a) && BELUM_ARTI.test(a) && !/laci tinggal Rp/.test(a) && !/brankas bertambah Rp/.test(a) && !/Dipindah ke brankas<\/span><span class="n" style="font-size: 18px;">Rp/.test(a); })
+  && /lebih dari uang yang ada di laci \(Rp2\.480\.000\)/.test(a3b) && /tidak boleh minus/.test(a3c), [a3.slice(0, 1400), a3b.slice(0, 1400), a3c.slice(0, 1400)]);
 ketik(X.a, 'tdTinggal', {}, ''); var d4 = X.s().draf; ketik(X.a, 'tdTinggal', {}, '190.000');
 klik(X.a, 'tdLangkah', { kLangkah: 'amankan', st: 'beres' }); var s5 = X.s().draf.status.amankan;
 ok('L4 isian dikosongkan = kembali ke setelan (tinggal null); diketik lagi 190.000 → PINDAHKAN ditandai beres', d4.tinggal === null && s5 === 'beres', [d4.tinggal, s5]);
+// sanggahan K33: isian DIKOSONGKAN sesudah langkah ditandai → jumlah dipindah turun ke setelan (1.980.000), langkah wajib dibuka lagi
+ketik(X.a, 'tdTinggal', {}, ''); var d4b = X.s().draf; var a4b = blokA(X.a.__html || '');
+ok('L4b Amankan ditandai dengan isian 190.000, lalu isian DIKOSONGKAN → langkah dibuka lagi (belum), PINDAHKAN kembali Rp1.980.000 (setelan)',
+  d4b.tinggal === null && d4b.status.amankan === 'belum' && /PINDAHKAN Rp1\.980\.000 ke brankas/.test(a4b) && /Dipindah ke brankas<\/span><span class="n" style="font-size: 18px;">Rp1\.980\.000</.test(a4b), [d4b.tinggal, d4b.status, a4b.slice(0, 1400)]);
+ketik(X.a, 'tdTinggal', {}, '190.000'); klik(X.a, 'tdLangkah', { kLangkah: 'amankan', st: 'beres' });
 klik(X.a, 'tdTutup'); var h6 = X.a.__html || '';
 var dk = (D.ambilTutupHari() || []).find(function (t) { return t.tanggal === '2026-11-24'; }) || {}; var pd = (D.ambilPindahUang() || []).find(function (p) { return String(p.id) === 'pd-2026-11-24'; }) || {};
 ok('L5 TUTUP lewat ketukan asli: dokumen laci 2.480.000, amankanJadi 2.290.000, laci dibawa 190.000, tinggalDiminta 190.000; pindah uang 2.290.000; patokan laci 190.000',
@@ -273,6 +369,41 @@ ok('L6 setelan kembalian TIDAK berubah (aturanToko sama persis, aturTutup 500.00
   && /laci ditinggal Rp190\.000 \(malam ini saja\)/.test(X.s().kabar || ''), [TDX.aturTutup().kembalian, X.s().rekapTeks, X.s().kabar]);
 ok('L7 lembar tertutup menyebut "Laci ditinggal Rp190.000 malam itu (isian owner malam itu, bukan setelan kembalian — setelannya tidak diubah)."',
   /data-k="tertutup"/.test(h6) && /data-k="st-tinggal">Laci ditinggal Rp190\.000 malam itu \(isian owner malam itu, bukan setelan kembalian — setelannya tidak diubah\)\.<\/div>/.test(h6), h6.slice(Math.max(0, h6.indexOf('tertutup')), h6.indexOf('tertutup') + 1800));
+// ---------- sanggahan K33: TUTUP ULANG malam yang sama (23:30) lewat ketukan asli — laci dihitung lagi 190.000 ----------
+var hitung190 = function () { [['100000', '1'], ['50000', '1'], ['20000', '2']].forEach(function (x) { ketik(X.a, 'tdPecahanKetik', { p: x[0] }, x[1]); }); klik(X.a, 'tdLangkah', { kLangkah: 'laci', st: 'beres' }); };
+var dok24 = function () { return (D.ambilTutupHari() || []).find(function (t) { return t.tanggal === '2026-11-24'; }) || {}; };
+__KINI = new __DateAsli('2026-11-24T16:30:00.000Z').getTime();
+klik(X.a, 'tdKoreksi'); hitung190(); var a8 = blokA(X.a.__html || ''); var d8 = X.s().draf;
+ok('L8 Tutup ulang (draf baru, isian kosong): petunjuk "tadi malam ini Rp190.000" & "Kosong = isian tadi malam ini Rp190.000 (tutup jam 23:00)"; dipindah Rp0, laci tinggal Rp190.000; langkah ditolak (bukan PINDAHKAN Rp…)',
+  d8.tinggal === null && d8.status.laci === 'beres' && /placeholder="tadi malam ini Rp190\.000" value="" data-ketik="tdTinggal"/.test(a8)
+  && /data-k="td-tinggal-ket">Kosong = isian tadi malam ini Rp190\.000 \(tutup jam 23:00\) · setelan kembalian Rp500\.000 tidak berubah</.test(a8)
+  && /Dipindah ke brankas<\/span><span class="n" style="font-size: 18px;">Rp0</.test(a8) && /laci tinggal Rp190\.000 untuk kembalian besok/.test(a8) && /malam ini sudah diamankan Rp2\.290\.000/.test(a8)
+  && /Isi laci tidak lebih dari yang ditinggal malam ini Rp190\.000 \(isian tutup jam 23:00\)/.test(a8) && !/PINDAHKAN Rp/.test(a8), [d8.tinggal, d8.status, a8.slice(0, 2200)]);
+klik(X.a, 'tdLangkah', { kLangkah: 'amankan', st: 'lewat' }); klik(X.a, 'tdTutup'); klik(X.a, 'tdTutup'); var h9 = X.a.__html || ''; var d9 = dok24();
+ok('L9 Tutup ulang (Amankan dilewati) lewat ketukan asli: brankas malam ini tetap 2.290.000, laci dibawa 190.000, jejak tinggalDiminta 190.000 DIBAWA; lembar tertutup & rekap WA tetap menyebut isian',
+  d9.amankanJadi === 2290000 && d9.kasAwalBesokLaci === 190000 && d9.tinggalDiminta === 190000 && (d9.riwayat || []).length === 1 && /data-k="tertutup"/.test(h9)
+  && /data-k="st-tinggal">Laci ditinggal Rp190\.000 malam itu/.test(h9) && /\n  tinggal di laci malam ini   Rp190\.000 \(isian owner, bukan setelan kembalian\)\n/.test(X.s().rekapTeks || '') && J(D.cacheMentah('aturan')) === AT0,
+  [X.s().kabar, d9.amankanJadi, d9.kasAwalBesokLaci, d9.tinggalDiminta, (d9.riwayat || []).length, X.s().rekapTeks]);
+// tutup ulang lagi 23:40: laci DIKOSONGKAN (isian 0) — lembar tertutup wajib menyebut Rp0 (bukan dianggap kosong)
+__KINI = new __DateAsli('2026-11-24T16:40:00.000Z').getTime();
+klik(X.a, 'tdKoreksi'); hitung190(); ketik(X.a, 'tdTinggal', {}, '0'); var a10 = blokA(X.a.__html || ''); klik(X.a, 'tdLangkah', { kLangkah: 'amankan', st: 'beres' }); klik(X.a, 'tdTutup'); klik(X.a, 'tdTutup');
+var h10 = X.a.__html || ''; var d10 = dok24();
+ok('L10 tutup ulang dengan isian "0": PINDAHKAN Rp190.000; dokumen tinggalDiminta 0, brankas malam ini 2.480.000, laci dibawa 0; lembar tertutup "Laci ditinggal Rp0 malam itu"; rekap WA baris Rp0',
+  /PINDAHKAN Rp190\.000 ke brankas/.test(a10) && d10.tinggalDiminta === 0 && d10.amankanJadi === 2480000 && d10.kasAwalBesokLaci === 0 && D.ambilTitikKas().laci === 0
+  && /data-k="st-tinggal">Laci ditinggal Rp0 malam itu \(isian owner malam itu, bukan setelan kembalian — setelannya tidak diubah\)\.<\/div>/.test(h10)
+  && /\n  tinggal di laci malam ini   Rp0 \(isian owner, bukan setelan kembalian\)\n/.test(X.s().rekapTeks || ''), [X.s().kabar, d10.tinggalDiminta, d10.amankanJadi, d10.kasAwalBesokLaci, a10.slice(0, 1200)]);
+// ---------- sanggahan K33: hari 25 Nov — hitungan tablet TIDAK dipindah (amankanTetap null) + jual tunai SESUDAH jam hitung ----------
+// patokan sesudah 24 Nov: laci 0. 25 Nov (ANGKA CONTOH): jual tunai 1.000.000 jam 10:00, tablet menghitung 1.000.000 jam 21:00 (tidak dipindah), jual tunai 300.000 jam 21:30
+__KINI = new __DateAsli('2026-11-25T16:00:00.000Z').getTime();
+var jual25 = function (id, jam, harga) { return { koleksi: 'penjualan', data: { id: id, trxId: id, tanggal: '2026-11-25', jam: jam, caraBayar: 'Tunai', jenis: 'karung', merkSumber: 'Angsa', beratKarungAcuan: 50, jumlahKarung: harga / 14000 / 50, totalKg: harga / 14000, hargaTotal: harga, hppTotalSaatJual: Math.round(harga * 0.92) } }; };
+D.terapkanKeCache([jual25('k33b', '10:00', 1000000), jual25('k33c', '21:30', 300000),
+  { koleksi: 'persetujuan', data: { id: 'hl-k33', tindakan: 'hitungLaci', status: 'menunggu', tanggal: '2026-11-25', jam: '21:00', tanggalTulis: '2026-11-25', hitung: 1000000, lembar: { 100000: 10 }, receh: 0, amankan: 0, kembalian: 500000, timbang: [], cekWadah: { dicek: 0, aktif: 0 }, mintaUid: 'u-tab', dari: 'Penjaga A', peran: 'ben', pada: '2026-11-25T14:00:00.000Z' } }]);
+X.setel({ keluarga: 'tutup', draf: null, koreksi: false, yakinUlang: false }); klik(X.a, 'tdHlPakai', { id: 'hl-k33' }); var a11 = blokA(X.a.__html || ''); var d11 = X.s().draf;
+ketik(X.a, 'tdTinggal', {}, '1.200.000'); var a12 = blokA(X.a.__html || ''); ketik(X.a, 'tdTinggal', {}, '1.350.000'); var a13 = blokA(X.a.__html || '');
+ok('L11 hitungan tablet 21:00 Rp1.000.000 TIDAK dipindah dipakai (amankanTetap null) + jual 300.000 jam 21:30: isian TAMPIL; kosong → dipindah 1.300.000 − 500.000 = Rp800.000; isian 1.200.000 → Rp100.000 (dari laci SEKARANG); 1.350.000 ditolak "(Rp1.300.000)"',
+  d11.dariHitung === 'hl-k33' && (d11.amankanTetap === null || d11.amankanTetap === undefined) && /data-k="td-tinggal"/.test(a11) && /Dipindah ke brankas<\/span><span class="n" style="font-size: 18px;">Rp800\.000</.test(a11)
+  && /Dipindah ke brankas<\/span><span class="n" style="font-size: 18px;">Rp100\.000</.test(a12) && /laci tinggal Rp1\.200\.000 untuk kembalian besok/.test(a12) && !/lebih dari uang/.test(a12)
+  && /data-k="td-tinggal-ket">Tinggal di laci Rp1\.350\.000 lebih dari uang yang ada di laci \(Rp1\.300\.000\)</.test(a13), [X.s().kabar, d11.dariHitung, d11.amankanTetap, a11.slice(0, 1200), a12.slice(0, 1200), a13.slice(0, 1200)]);
 ok('L tidak ada galat tertangkap', __galat.length === 0, __galat.slice(0, 3));
 print('@@HASIL@@' + J(H));
 """
@@ -319,7 +450,7 @@ def periksa_statis(t):
     U = t[UG]; T = t[TDL]; L = t[HLL]
     ok('Uang: draf kosong membawa tinggal: null (draf per malam — malam berikutnya kembali ke setelan)', "sisih: null, tinggal: null, timbang: {}, status: {} });" in U)
     ok('Uang: SATU isian tdTinggal, di blok Amankan laci, tidak tampil bila uang sudah dipindah di tablet', U.count('data-ketik="tdTinggal"') == 1 and "const tinggalIsian = H.amankanTetap ? '' : h`" in U
-       and "${RP(H.amankanN)}</span></div>${tinggalIsian}<div class=\"ug-arti\">" in U)
+       and "${amankanBelum ? '—' : RP(H.amankanN)}</span></div>${tinggalIsian}<div class=\"ug-arti\">" in U)
     i = U.find('    tdTinggal: (v) =>'); j = U.find('\n    tdTimbang:', i); P = U[i:j] if i >= 0 and j > i else ''
     ok('Uang: penangan tdTinggal hanya mengubah draf (tidak menulis, tidak menyentuh setelan)', P != '' and 'ubahDraf(' in P and 'tulis(' not in P and 'susunAturTutup' not in P and 'aturT' not in P, P[:300])
     ok('tablet tetap memakai setelan kembalian: logika & panel tablet tidak membaca isian', 'tdTinggal' not in L and 'D.tinggal' not in L and 'tinggalDiminta' not in L and 'tdTinggal' not in t[HLP]
@@ -374,18 +505,39 @@ def main():
             ('Tutup tidak ditahan isian salah', TDL, T.replace("tolakTutup: tolakTutup || tolakTinggalTutup,", "tolakTutup,")),
             ('jejak tinggalDiminta tidak ditulis', TDL, T.replace("  if (H.tinggalDipakai !== null) dokTutup.tinggalDiminta = H.tinggalDipakai;\n", "")),
             ('jejak ditulis walau isian kosong (dokumen tidak byte-sama)', TDL, T.replace("  if (H.tinggalDipakai !== null) dokTutup.tinggalDiminta = H.tinggalDipakai;\n", "  dokTutup.tinggalDiminta = H.tinggalDipakai;\n")),
-            ('jejak ditulis walau Amankan dilewati', TDL, T.replace("const tinggalDipakai = tinggalDiminta !== null && amankanBaru > 0 ? tinggalDiminta : null;", "const tinggalDipakai = tinggalDiminta;")),
+            ('jejak ditulis walau Amankan dilewati', TDL, T.replace(": amankanLama > 0 ? tinggalTadi : null;", ": amankanLama > 0 ? tinggalTadi : tinggalDiminta;")),
             ('rekap tanpa baris isian', TDL, T.replace("...(H.tinggalDipakai !== null && H.tinggalDipakai !== undefined ? [['  tinggal di laci malam ini',", "...(false ? [['  tinggal di laci malam ini',")),
             ('rekap dari dokumen tanpa isian', TDL, T.replace("tinggalDipakai: typeof dok.tinggalDiminta === 'number' && isFinite(dok.tinggalDiminta) ? dok.tinggalDiminta : null };", "tinggalDipakai: null };")),
             ('isian dari laci BUKU (tanpa uang hari baru), bukan uang fisik — tidak akur K31', TDL, T.replace("Math.max(0, hitungKini - sisihBaru - tinggal)", "Math.max(0, laciBuku - sisihBaru - tinggal)")),
-            ('kalimat lama "uang kembalian" dipakai untuk isian', TDL, T.replace("(tinggalDiminta !== null ? 'Isi laci tidak lebih dari yang ditinggal malam ini ' + RP(tinggalDiminta) : 'Isi laci tidak lebih dari uang kembalian ' + RP(A.kembalian))", "'Isi laci tidak lebih dari uang kembalian ' + RP(A.kembalian)")),
-            ('Uang: isian dicabut dari langkah Amankan laci', UG, U.replace("${RP(H.amankanN)}</span></div>${tinggalIsian}<div class=\"ug-arti\">", "${RP(H.amankanN)}</span></div><div class=\"ug-arti\">")),
+            ('kalimat lama "uang kembalian" dipakai untuk isian', TDL, T.replace("(tinggalIsian !== null ? 'Isi laci tidak lebih dari yang ditinggal malam ini ' + RP(tinggalIsian) + (tinggalDiminta === null ? ' (isian tutup jam ' + String(R.sudah.jam || '') + ')' : '') : 'Isi laci tidak lebih dari uang kembalian ' + RP(A.kembalian))", "'Isi laci tidak lebih dari uang kembalian ' + RP(A.kembalian)")),
+            ('Uang: isian dicabut dari langkah Amankan laci', UG, U.replace("${amankanBelum ? '—' : RP(H.amankanN)}</span></div>${tinggalIsian}<div class=\"ug-arti\">", "${amankanBelum ? '—' : RP(H.amankanN)}</span></div><div class=\"ug-arti\">")),
             ('Uang: ketikan tidak membuka langkah Amankan lagi', UG, U.replace("ubahDraf(Object.assign({ tinggal: t }, buka ?", "ubahDraf(Object.assign({ tinggal: t }, false ?")),
             ('Uang: isian kosong disimpan "" (bukan null — kembali ke setelan tidak jelas)', UG, U.replace("const t = String(v).trim() === '' ? null : String(v).slice(0, 16);", "const t = String(v).slice(0, 16);")),
             ('Uang: penangan menulis setelan kembalian', UG, U.replace("ubahDraf(Object.assign({ tinggal: t }, buka ?", "tulis(TD.susunAturTutup(Object.assign({}, TD.aturTutup(), { kembalian: t }), waktu())); ubahDraf(Object.assign({ tinggal: t }, buka ?")),
             ('Uang: "laci tinggal" tetap angka setelan', UG, U.replace("laci tinggal ${RP(H.tinggal)} untuk kembalian besok", "laci tinggal ${RP(H.A.kembalian)} untuk kembalian besok")),
             ('Uang: lembar tertutup tanpa jejak', UG, U.replace('data-k="st-tinggal">Laci ditinggal', 'data-k="st-x">Laci ditinggal')),
             ('Uang: draf kosong tanpa tinggal: null', UG, U.replace("sisih: null, tinggal: null, timbang: {}, status: {} });", "sisih: null, timbang: {}, status: {} });")),
+            # --- sanggahan K33 ---
+            ('tutup ulang melupakan isian tadi (bawaan R.sudah dicabut — kembali ke setelan)', TDL, T.replace("const tinggalBawaan = amankanTetap === null && tinggalDiminta === null ? tinggalTadi : null;", "const tinggalBawaan = null;")),
+            ('tutup ulang tanpa isian tadi sama sekali (bawaan & jejak dari R.sudah dicabut)', TDL, T.replace("const tinggalTadi = R.sudah && typeof R.sudah.tinggalDiminta === 'number' && isFinite(R.sudah.tinggalDiminta) ? R.sudah.tinggalDiminta : null;", "const tinggalTadi = null;")),
+            ('tutup ulang tanpa pemindahan baru tidak membawa jejak isian tadi', TDL, T.replace(": amankanLama > 0 ? tinggalTadi : null;", ": null;")),
+            ('jejak isian tadi dibawa walau tutup pertama tidak memindah uang (amankanLama tidak diperiksa)', TDL, T.replace(": amankanLama > 0 ? tinggalTadi : null;", ": tinggalTadi;")),
+            ('isian yang diketik kalah dari isian tadi saat tutup ulang', TDL, T.replace("const tinggalIsian = tinggalDiminta !== null ? tinggalDiminta : tinggalBawaan;", "const tinggalIsian = tinggalTadi !== null && amankanTetap === null ? tinggalTadi : tinggalDiminta !== null ? tinggalDiminta : tinggalBawaan;")),
+            ('hitungan tablet yang memindah uang ikut membawa jejak isian tadi', TDL, T.replace("(amankanTetap === null ? tinggalIsian : null)", "(amankanTetap === null ? tinggalIsian : tinggalTadi)")),
+            ('kalimat tolak tutup ulang tanpa jam isian tadi', TDL, T.replace("(tinggalDiminta === null ? ' (isian tutup jam ' + String(R.sudah.jam || '') + ')' : '')", "''")),
+            ('jejak ditulis walau langkah tertanda tapi tidak ada yang dipindah (M6)', TDL, T.replace("const tinggalDipakai = amankanBaru > 0 ?", "const tinggalDipakai = beres('amankan') ?")),
+            ('batas "lebih" memakai hitungan tablet, bukan laci SEKARANG (M4)', TDL, T.replace("tinggalDiminta > hitungKini - sisihBaru ?", "tinggalDiminta > hitung - sisihBaru ?")),
+            ('dipindah dari hitungan tablet, bukan laci SEKARANG (M5)', TDL, T.replace("Math.max(0, hitungKini - sisihBaru - tinggal)", "Math.max(0, hitung - sisihBaru - tinggal)")),
+            ('rekap membuang isian 0 (truthy, M1)', TDL, T.replace("...(H.tinggalDipakai !== null && H.tinggalDipakai !== undefined ? [['  tinggal di laci malam ini',", "...(H.tinggalDipakai ? [['  tinggal di laci malam ini',")),
+            ('kabar membuang isian 0 (truthy, M2)', TDL, T.replace("(H.tinggalDipakai !== null ? ' · laci ditinggal '", "(H.tinggalDipakai ? ' · laci ditinggal '")),
+            ('bacaTutup membuang jejak 0 (M7)', TDL, T.replace("tinggalDiminta: typeof dok.tinggalDiminta === 'number' && isFinite(dok.tinggalDiminta) ? dok.tinggalDiminta : null };", "tinggalDiminta: dok.tinggalDiminta || null };")),
+            ('rekap dari dokumen membuang jejak 0 (M12)', TDL, T.replace("tinggalDipakai: typeof dok.tinggalDiminta === 'number' && isFinite(dok.tinggalDiminta) ? dok.tinggalDiminta : null };", "tinggalDipakai: dok.tinggalDiminta || null };")),
+            ('Uang: lembar tertutup membuang isian 0 (truthy, M3)', UG, U.replace("${sudah.tinggalDiminta !== null ? h`", "${sudah.tinggalDiminta ? h`")),
+            ('Uang: mengosongkan isian sesudah ditandai tidak membuka langkah (M11)', UG, U.replace("ubahDraf(Object.assign({ tinggal: t }, buka ?", "ubahDraf(Object.assign({ tinggal: t }, buka && t !== null ?")),
+            ('Uang: isian ditolak tetap menulis angka dipindah', UG, U.replace("${amankanBelum ? '—' : RP(H.amankanN)}</span>", "${RP(H.amankanN)}</span>")),
+            ('Uang: isian ditolak tetap menulis rencana (laci tinggal / brankas bertambah)', UG, U.replace("const amankanBelum = !!H.tolakTinggal;", "const amankanBelum = false;")),
+            ('Uang: petunjuk tutup ulang tidak menyebut isian tadi', UG, U.replace("const tadi = H.tinggalBawaan !== null && H.tinggalBawaan !== undefined ?", "const tadi = false ?")),
+            ('Uang: isian disembunyikan juga saat hitungan tablet TIDAK dipindah', UG, U.replace("const tinggalIsian = H.amankanTetap ? '' : h`", "const tinggalIsian = H.tablet ? '' : h`")),
         ]
         kode = 0
         for nama, berkas, isi in rusak:
