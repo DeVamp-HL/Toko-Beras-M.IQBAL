@@ -315,6 +315,17 @@ pasok('aturanToko', cacheMentah('aturan').filter(function (a) { return a.id !== 
   var R6 = ruSusunBatal('pengeluaranHarian', 'ua-6', 'Salah catat', Wn); var t26 = dT(R6, '2026-11-26') || {}; var t27 = dT(R6, '2026-11-27') || {};
   cek('UK-2 jendela tablet: selisih 26 Nov TETAP, laci saat ditutup & dibawa ke besok +80.000; tutup 27 Nov dibetulkan +80.000 → 0', !R6.tolak && t26.selisih === -20000 && t26.kasFisikLaci === 960000 && t26.kasAwalBesokLaci === 960000 && t26.titik.laci === 960000
     && t26.dariTablet.sesudah === 0 && t27.selisih === 0, R6.tolak || [t26, t27]);
+  // bentuk dokumen DATA TOKO 22 Nov (sebelum paket ini, dariTablet tanpa tglTulis): laci dihitung di tablet 23 Nov 02:35, tutup 02:38 — uang keluar laci 22 Nov
+  // 15:00 sudah ada di hitungan itu, jadi selisih 22 Nov yang dibetulkan (bukan laci dibawa ke besok + lebih palsu di tutup 23 Nov)
+  var tab22 = td('2026-11-22', '02:38', 50000, { kasFisikLaci: 950000, kasSeharusnya: 900000, kasAwalBesokLaci: 950000, titik: { laci: 950000, brankas: 0, rekening: 0, amplop: 0 }, aturanSusulan: undefined,
+    dariTablet: { id: 'hl-z', oleh: 'Penjaga', jam: '02:35', hitung: 950000, sesudah: 0, amankan: 0 } });
+  mulai([tab22, td('2026-11-23', '23:00', 0)], null, [hk('ua-7', '2026-11-22', '15:00', 50000)]);
+  var R7 = ruSusunBatal('pengeluaranHarian', 'ua-7', 'Salah catat', Wn); var t22 = dT(R7, '2026-11-22') || {};
+  cek('UK-2 dokumen lama 22 Nov (hitung tablet 02:35 = 23 Nov dini hari, tanpa tglTulis): batal uang keluar 22 Nov 15:00 membetulkan selisih 22 Nov +50.000 → 0; laci dibawa ke besok tetap; tutup 23 Nov tidak disentuh',
+    !R7.tolak && t22.selisih === 0 && t22.kasFisikLaci === 950000 && t22.kasAwalBesokLaci === 950000 && t22.titik.laci === 950000 && !dT(R7, '2026-11-23') && !t22.koreksiBatal[0].jendela
+    && !/dihitung di tablet/.test(R7.patch.kabar), R7.tolak || [t22, dT(R7, '2026-11-23'), R7.patch.kabar]);
+  terap(R7); var P7 = ruSusunPulih(R7.dokumen[0].data.id, Wn); terap(P7); var t22p = ambilTutupHari().find(function (d) { return d.id === '2026-11-22'; }) || {};
+  cek('UK-2 dokumen lama 22 Nov: pulihkan mengembalikan selisih 22 Nov +50.000, laci dibawa ke besok tetap', !P7.tolak && t22p.selisih === 50000 && t22p.kasAwalBesokLaci === 950000, P7.tolak || t22p);
   Object.keys(simpan).forEach(function (k) { pasok(k, simpan[k]); });
 })();
 print(J(hasil));
@@ -500,6 +511,7 @@ def main():
             ('UK-2: hanya tutup bertanggal sama yang dicari (hari tanpa tutup / sesudah tutup tidak membetulkan apa pun)', WT, t[WT].replace("    if (!(P.tanggal > tgl || P.saat >= wtSaatCatatan(tgl, jam))) { out.sebelum = P; continue; }", "    if (P.tanggal !== tgl || P.saat < wtSaatCatatan(tgl, jam)) { if (P.tanggal === tgl) out.sebelum = P; continue; }")),
             ('UK-2 (c): patokan hasil hitungan tidak dibetulkan lacinya', WT, t[WT].replace("      } else if (wtDalamPatokan(K)) patokan.laci = U.laci;", "      } else if (false) patokan.laci = U.laci;")),
             ('UK-2: jendela hitungan tablet tidak dikenali', WT, t[WT].replace("{ out.lewat.push(P); continue; }", "{ }")),
+            ('UK-2: dokumen tutup lama tanpa dariTablet.tglTulis dianggap dihitung di hari tutupnya (hitungan lewat tengah malam jadi jendela tablet)', WT, t[WT].replace("String(dt.tglTulis || wtSaatTutup(P.tanggal, jt).slice(0, 10))", "String(dt.tglTulis || P.tanggal)")),
             ('upah: pengaruh slip lupa potongan kasbon (selisih malam itu salah)', RUL, R.replace("  return kb ? ruJumlah(e, ruEfek('kasbonMutasi', kb)) : e;", "  return e;")),
             ('upah: pulihkan walau hari kerjanya sudah dibayar lagi', RUL, R.replace("    if (lain) return { tolak: 'Hari kerja '", "    if (false) return { tolak: 'Hari kerja '")),
             ('upah: pulihkan menaruh baris gaji di ujung (urutan berubah)', RUL, R.replace("d.rincianGaji = sisa.slice(0, i).concat([b.baris], sisa.slice(i));", "d.rincianGaji = sisa.concat([b.baris]);")),

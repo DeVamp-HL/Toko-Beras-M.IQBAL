@@ -1089,6 +1089,22 @@ Object.keys(k0.data || {}).forEach(function (k) { KUNCI.karantina[k] = 1; });
   var Kj2 = wtSusunKoreksi(kj, { laci: 100000 }, { batal: 'x', geser: -100000, arah: 'batal' }, 'koreksiBatal', W.kini);
   ok('JI-1 (j) tutup 24 Nov tanpa aturanSusulan: catatan "baru" 23:10 dimuat tutup itu (100.000 → 0), tutup 25 Nov tidak digeser; dengan aturanSusulan 2 = tutup 25 Nov', Kj.tutup && Kj.tutup.tanggal === '2026-11-24' && Kj.dokumen.length === 1 && Kj.dokumen[0].data.selisih === 0
     && Kj2.tutup && Kj2.tutup.tanggal === '2026-11-25' && Kj2.dokumen[0].data.selisih === -100000, JSON.stringify([Kj.tutup, Kj2.tutup]));
+  // (k) bentuk dokumen DATA TOKO 22 Nov (sebelum paket ini: dariTablet TANPA tglTulis, tanpa aturanSusulan): laci dihitung di tablet 23 Nov 02:35, owner tutup 02:38.
+  //     Semua catatan 22 Nov sudah ada di hitungan itu — nota 22 Nov 15:00 dibatalkan = selisih 22 Nov dibetulkan, BUKAN jendela tablet (laci dibawa ke besok jadi
+  //     minus, tutup 23 Nov dapat lebih palsu). Hari tulis hitungan dibaca dari jamnya (sebelum 12 siang = besoknya); hitungan 23:46 tetap hari itu.
+  terapkanKeCache([jl(70010, 'ja10', '2026-11-22', '15:00', 'Tunai', 100000)]); pasok('pengaturan', []);
+  var t22k = { id: '2026-11-22', tanggal: '2026-11-22', jam: '02:38', selisih: -100000, selisihLaci: -100000, kasSeharusnya: 1000000, kasFisikLaci: 900000, kasAwalBesokLaci: 900000, sistemBaru: true,
+    titik: { laci: 900000, brankas: 0, rekening: 0, amplop: 0 }, dariTablet: { id: 'hl-k', oleh: 'Penjaga', jam: '02:35', hitung: 900000, sesudah: 0, amankan: 0 } };
+  pasok('tutupHari', [t22k, { id: '2026-11-23', tanggal: '2026-11-23', jam: '23:00', selisih: 0, selisihLaci: 0, kasSeharusnya: 800000, kasFisikLaci: 800000, sistemBaru: true }]);
+  var Rk = bnSusun({ trxId: 'ja10' }, 'uji coba', W); var tk22 = cari(Rk, '2026-11-22') || {}; var akK = ak({ trxId: 'ja10' });
+  ok('JI-1 (k) dokumen lama 22 Nov (hitung tablet 02:35 = 23 Nov dini hari, tanpa tglTulis): nota 22 Nov 15:00 membetulkan selisih 22 Nov −100.000 → pas; laci saat ditutup & dibawa ke besok TETAP; tutup 23 Nov tidak disentuh',
+    !Rk.tolak && tk22.selisih === 0 && tk22.selisihLaci === 0 && tk22.kasSeharusnya === 900000 && tk22.kasFisikLaci === 900000 && tk22.kasAwalBesokLaci === 900000 && tk22.titik.laci === 900000
+    && !cari(Rk, '2026-11-23') && !tk22.koreksiBatalNota[0].jendela && !/dihitung di tablet/.test(akK) && /dibetulkan kurang Rp100\.000 → pas/.test(akK), JSON.stringify([Rk.tolak, tk22, cari(Rk, '2026-11-23'), akK]));
+  pasok('tutupHari', [{ id: '2026-11-23', tanggal: '2026-11-23', jam: '00:01', selisih: -1000, selisihLaci: -1000, kasSeharusnya: 1000000, kasFisikLaci: 999000, kasAwalBesokLaci: 999000, sistemBaru: true,
+    dariTablet: { id: 'hl-k2', oleh: 'Penjaga', jam: '23:46', hitung: 999000, sesudah: 0, amankan: 0 } }]);
+  var Kk = wtSusunKoreksi({ tanggal: '2026-11-23', jam: '23:50', sumberJam: 'lama', nama: 'catatan ini' }, { laci: 50000 }, { batal: 'y', geser: -50000, arah: 'batal' }, 'koreksiBatal', W.kini);
+  ok('JI-1 (k) dokumen lama 23 Nov (hitung tablet 23:46 = hari itu, tanpa tglTulis, tutup 00:01): catatan 23:50 tetap jendela tablet — selisih tetap, laci dibawa ke besok +50.000',
+    Kk.lewat.length === 1 && !Kk.tutup && Kk.dokumen.length === 1 && Kk.dokumen[0].data.selisih === -1000 && Kk.dokumen[0].data.kasAwalBesokLaci === 1049000, JSON.stringify([Kk.tutup, Kk.lewat, Kk.akibat]));
   pasok('tutupHari', simpanT); pasok('pengaturan', simpanP); pasok('penjualan', simpanJ); pasok('retur', simpanR);
 })();
 
@@ -1436,6 +1452,8 @@ if __name__ == '__main__':
             'JI-1: penutupan diurutkan menurut teks jam (localeCompare), bukan waktu sebenarnya': js.replace("(a.saat < b.saat ? -1 : a.saat > b.saat ? 1 :", "(a.tanggal + a.jam < b.tanggal + b.jam ? -1 : a.tanggal + a.jam > b.tanggal + b.jam ? 1 :"),
             'JI-1: pengecualian penutupan sistem lama sebelum 21 Agu dicabut': js.replace("if (tgl < WT_AWAL) { out.lama = true; return out; }", "").replace("if (!td || !wtIsoSah(td.tanggal) || td.tanggal < WT_AWAL) return;", "if (!td || !wtIsoSah(td.tanggal)) return;"),
             'JI-1: jendela hitungan tablet tidak dikenali (selisih malam itu ikut berubah)': js.replace("{ out.lewat.push(P); continue; }", "{ }"),
+            'JI-1 (k): dokumen tutup lama tanpa dariTablet.tglTulis dianggap dihitung di hari tutupnya (hitungan lewat tengah malam jadi jendela tablet)': js.replace("String(dt.tglTulis || wtSaatTutup(P.tanggal, jt).slice(0, 10))", "String(dt.tglTulis || P.tanggal)"),
+            'JI-1 (k): dokumen tutup lama tanpa dariTablet.tglTulis tidak pernah jendela tablet': js.replace("String(dt.tglTulis || wtSaatTutup(P.tanggal, jt).slice(0, 10))", "String(dt.tglTulis || '')"),
             'JI-1: penanda aturanSusulan diabaikan': js.replace("const jam = kepala.sumberJam === 'baru' && !(Number(P.td.aturanSusulan) >= 2) ? '' : jamC;", "const jam = jamC;"),
             'batal: selisih dibetulkan ke arah yang salah': js.replace("angka(x, 'selisih', -U.laci); angka(x, 'selisihLaci', -U.laci);", "angka(x, 'selisih', U.laci); angka(x, 'selisihLaci', U.laci);"),
             'batal: pelunasan saat beli tidak ikut dicabut': js.replace("piutangId: bb ? bb.id : null,", "piutangId: null,"),

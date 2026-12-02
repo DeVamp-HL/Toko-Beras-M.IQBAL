@@ -164,6 +164,9 @@ export function wtDalamPatokan(kepala, t) {
  *        SEBELUM tutup (jam dianggap kosong) — begitulah laci seharusnya malam itu dihitung;
  *  (iv)  JENDELA TABLET: penutupan dari hitungan tablet, catatan bertanggal & ditulis di hari hitungan, jamnya sesudah jam hitung — catatan itu ikut hitungan
  *        laci sekarang DAN seharusnya, jadi selisih malam itu tidak memuatnya; penutupan itu dilewati (masuk `lewat`) dan pencarian lanjut ke berikutnya.
+ *        Hari hitungan ditulis = dariTablet.tglTulis; dokumen tutup sebelum paket ini tidak menyimpannya, jadi harinya dibaca dari jam hitung dengan aturan
+ *        tanggalTutupAktif (hitungan tablet bertanggal hari dagang: jam sebelum 12 siang = ditulis besoknya). Data toko 22 Nov: laci dihitung 23 Nov 02:35 —
+ *        semua catatan 22 Nov sudah ada di hitungan itu, jadi selisih 22 Nov yang dibetulkan, bukan laci yang dibawa ke besok.
  */
 export function wtPenutupanMemuat(kepala) {
   const tgl = String((kepala && kepala.tanggal) || ''); const out = { pemuat: null, lewat: [], sebelum: null, lama: false };
@@ -174,7 +177,7 @@ export function wtPenutupanMemuat(kepala) {
     const jam = kepala.sumberJam === 'baru' && !(Number(P.td.aturanSusulan) >= 2) ? '' : jamC;
     if (!(P.tanggal > tgl || P.saat >= wtSaatCatatan(tgl, jam))) { out.sebelum = P; continue; }
     const dt = P.dok.dariTablet && typeof P.dok.dariTablet === 'object' ? P.dok.dariTablet : null; const jt = dt ? wtJamSah(dt.jam) : '';
-    if (jt && P.tanggal === tgl && tulis === String(dt.tglTulis || P.tanggal) && jam && jam > jt) { out.lewat.push(P); continue; }
+    if (jt && P.tanggal === tgl && tulis === String(dt.tglTulis || wtSaatTutup(P.tanggal, jt).slice(0, 10)) && jam && jam > jt) { out.lewat.push(P); continue; }
     out.pemuat = P; break;
   }
   return out;
