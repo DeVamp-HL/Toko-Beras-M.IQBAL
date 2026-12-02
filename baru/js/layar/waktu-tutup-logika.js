@@ -80,20 +80,46 @@ export function wtTitikKoreksi(t, ubah) {
 }
 
 // ---------- jam baris gerakan kas (paket A · UK-4, UK-5, TH-2) ----------
-/** Peta sumber jam (diingat per versi cache): per id dokumen asal, per pos tagihan bulanan (bulan|pos & nama bulan|label), per slip upah (tanggal|kunci). */
+/**
+ * Peta sumber jam (diingat per versi cache): per id dokumen asal, per pos tagihan bulanan (bulan|pos & nama bulan|label), per slip upah (tanggal|kunci).
+ * K32 (sanggahan): juga nama bulan → bulan (bulanNama, dari label baris mesin "— biaya <Bulan Tahun>") dan slip upah tanggal|kunci → id slip (slipId) — id tetap
+ * baris mesin tanpa id dokumen (wtIdGerak).
+ */
 function wtPetaJam() {
   return ingatPerVersi('wtPetaJam', () => {
     const id = {}; const isi = (x, sumber) => { if (!x || x.id === undefined || x.id === null || x.id === '') return; const k = String(x.id); const j = wtJamSah(x.jam); if (j && !id[k]) id[k] = { jam: j, sumber }; };
     (ambilPengeluaranHarian() || []).forEach((h) => isi(h, 'lama'));
     (ambilSemuaBatch() || []).forEach((b) => isi(b, 'baru')); (ambilBahanKemasan() || []).forEach((b) => isi(b, 'baru')); (ambilBahanLiteran() || []).forEach((b) => isi(b, 'baru'));
     // tagihan bulanan: baris mesin ber-id 0 berlabel "<label pos> — biaya <Bulan Tahun>"; jamBayarPos ditulis sejak 23 Nov 2026 (Uang › Tagihan)
-    const posBulan = {}; const posLabel = {};
-    (ambilBiayaBulanan() || []).forEach((b) => { const jp = (b && b.jamBayarPos) || {}; Object.keys(jp).forEach((k) => { const j = wtJamSah(jp[k]); if (!j || !b.bulan) return; posBulan[String(b.bulan) + '|' + k] = j;
+    const posBulan = {}; const posLabel = {}; const bulanNama = {};
+    (ambilBiayaBulanan() || []).forEach((b) => { if (b && /^\d{4}-\d\d$/.test(String(b.bulan || ''))) bulanNama[namaBulanPanjang(String(b.bulan) + '-01')] = String(b.bulan);
+      const jp = (b && b.jamBayarPos) || {}; Object.keys(jp).forEach((k) => { const j = wtJamSah(jp[k]); if (!j || !b.bulan) return; posBulan[String(b.bulan) + '|' + k] = j;
       const P = POS_BIAYA_BULANAN.find((q) => q.kunci === k); if (P) posLabel[namaBulanPanjang(String(b.bulan) + '-01') + '|' + P.label] = j; }); });
     // gaji: baris mesin berlabel PERSIS "Gaji " + kunci baris (= slip.kunci; kunci pembayaran kedua hari itu berakhiran " · HH:MM", paket B · UP-1)
-    const slip = {}; (ambilSlipUpah() || []).forEach((s) => { const j = wtJamSah(s && s.jam); if (j && s.kunci && s.tanggal) slip[String(s.tanggal) + '|' + String(s.kunci)] = j; });
-    return { id, posBulan, posLabel, slip };
+    const slip = {}; const slipId = {};
+    (ambilSlipUpah() || []).forEach((s) => { if (!s || !s.kunci || !s.tanggal) return; const k = String(s.tanggal) + '|' + String(s.kunci); const j = wtJamSah(s.jam); if (j) slip[k] = j;
+      if (s.id !== undefined && s.id !== null && s.id !== '' && !slipId[k]) slipId[k] = String(s.id); });
+    return { id, posBulan, posLabel, slip, bulanNama, slipId };
   });
+}
+/** K32 (sanggahan): id tetap pembayaran tagihan bulanan pos `pos` bulan `bulan` — 'bb|<bulan>|<pos>' (bentuk kejadian jurnal yang dikenali wtJamGerak). */
+export const wtIdTagihan = (bulan, pos) => 'bb|' + String(bulan || '') + '|' + String(pos || '');
+/**
+ * K32 (sanggahan, owner 2 Des 2026): id TETAP satu baris gerakan kas → fungsi (r) → id | ''. Baris ber-id dokumen → id itu. Baris mesin biaya bulanan ber-id 0
+ * (pembantu daftarGerakanKas, label "<label pos | Gaji kunci> — biaya <Bulan Tahun>"): tagihan → wtIdTagihan (yang juga dikirim Riwayat uang saat tagihannya
+ * dibatalkan / dipulihkan), gaji → id slip upah berkunci sama pada tanggal bayarnya (yang dikirim batal / pulih slip), tanpa slip → 'bb|<bulan>|gaji:<kunci>'.
+ * Dulu baris ini hanya berlabel: tanda "ini terjadi sebelum dihitung" (tutupHari.dariTablet.dikeluarkan) tidak pernah cocok dengan pembatalannya, sehingga
+ * tagihan / gaji yang ditandai lalu dibatalkan sesudah tutup dibaca seperti jendela tablet — laci yang dihitung tercatat berubah dan KURANG palsu pindah ke
+ * malam berikutnya. Label yang tidak dikenali → ''.
+ */
+export function wtIdGerak() {
+  const P = wtPetaJam();
+  return (r) => {
+    if (!r) return ''; if (r.id !== undefined && r.id !== null && r.id !== '' && r.id !== 0) return String(r.id);
+    const m = String(r.label || '').match(/^(.*?)(?: \(kotor.*)? — biaya (.+)$/); if (!m) return ''; const bulan = P.bulanNama[m[2]] || '';
+    if (m[1].indexOf('Gaji ') === 0) { const k = m[1].slice(5); return P.slipId[String(r.t) + '|' + k] || (bulan ? wtIdTagihan(bulan, 'gaji:' + k) : ''); }
+    const pos = POS_BIAYA_BULANAN.find((q) => q.label === m[1]); return bulan && pos ? wtIdTagihan(bulan, pos.kunci) : '';
+  };
 }
 /**
  * Jam DICATAT satu baris gerakan kas → fungsi (r) → { jam: 'HH:MM' | '', sumber: 'lama' | 'baru' | '' }. Urutan: r.jam (penjualan, bon, kasbon, modal, utang,
@@ -186,7 +212,9 @@ export function wtDalamPatokan(kepala, t) {
  *        semua catatan 22 Nov sudah ada di hitungan itu, jadi selisih 22 Nov yang dibetulkan, bukan laci yang dibawa ke besok.
  *  (v)   K32 (owner 2 Des 2026): catatan di jendela tablet yang ditandai owner "ini terjadi sebelum dihitung" (id / ids-nya ada di dariTablet.dikeluarkan
  *        penutupan itu) TIDAK ditambahkan ke laci sekarang — uangnya sudah ada di hitungan. Jadi penutupan itu yang MEMUATnya (seperti catatan sebelum
- *        hitungan): pemuat = penutupan itu, out.keluar = penutupan itu (kalimat akibat menyebut tandanya).
+ *        hitungan): pemuat = penutupan itu, out.keluar = penutupan itu (kalimat akibat menyebut tandanya). Dicocokkan PER ID: hanya catatan yang id-nya
+ *        ditandai; catatan lain di jendela yang sama tetap dilewati. Tagihan & gaji (baris mesin tanpa id dokumen) memakai id tetap wtIdGerak —
+ *        Riwayat uang mengirim id yang sama (tagihan: ids [wtIdTagihan], slip: id slip).
  */
 export function wtPenutupanMemuat(kepala) {
   const tgl = String((kepala && kepala.tanggal) || ''); const out = { pemuat: null, lewat: [], sebelum: null, lama: false, keluar: null };
@@ -245,11 +273,13 @@ export function wtHariBaruMemuat(kepala) {
  *          besok lebih sebesar itu — keduanya pilihan owner.
  *  K32 · DITANDAI "TERJADI SEBELUM DIHITUNG" (keputusan owner 2 Des 2026): catatan di jendela tablet yang ditandai owner (dariTablet.dikeluarkan) tidak
  *          ditambahkan ke laci sekarang malam itu — ia dianggap SUDAH termuat hitungan, jadi bila dibatalkan / dipulihkan selisih malam itu yang digeser
- *          (seperti catatan sebelum hitungan; wtPenutupanMemuat (v)), bukan laci yang dibawa ke besok. Kalimat akibat menyebut tandanya (out.ditandai).
+ *          (seperti catatan sebelum hitungan; wtPenutupanMemuat (v)), bukan laci yang dibawa ke besok — hitungan fisik, laci dibawa, dariTablet.sesudah dan
+ *          patokan tetap. Kalimat akibat menyebut tandanya (out.ditandai). Tagihan & gaji ikut (id tetap wtIdGerak, sanggahan K32).
  *          AKUR DENGAN K31: tanda K32 hanya ada pada catatan bertanggal HARI YANG DITUTUP (jendela tablet: hitungan ditulis di hari itu), uang hari baru K31
  *          hanya catatan bertanggal SESUDAHNYA — satu catatan tidak bisa berada di kedua daftar penutupan yang sama. Bila satu id ada di hariBaru.id malam D
  *          DAN di dikeluarkan malam D+1 (uangnya ada di laci saat kedua hitungan), keduanya berlaku sendiri-sendiri: malam D tetap (K31, tidak ditulis),
- *          malam D+1 = penutupan yang memuatnya (K32, selisih digeser).
+ *          malam D+1 = penutupan yang memuatnya (K32, selisih digeser). Id tetap tagihan & gaji (wtIdGerak) tidak masuk hariBaru.id (K31 tidak berubah):
+ *          untuk keduanya hanya aturan K32 yang bisa berlaku.
  *  TEMPAT LAIN (brankas, rekening, amplop: tidak dihitung fisik) → patokan kas sekarang bila catatan termuat patokan itu. Semua patokan dalam SATU dokumen
  *  (wtTitikKoreksi, jam pasang asli terbawa).
  *  Nota / karcis QRIS & transfer TIDAK mengirim rekening ke sini: rekening toko masih satu dengan uang pribadi owner dan isinya disamakan lewat Uang › Catat isi

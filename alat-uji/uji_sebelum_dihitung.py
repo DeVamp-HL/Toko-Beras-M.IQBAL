@@ -18,6 +18,9 @@ Yang dipegang (kotak pasir 19 Sep, angka contoh):
       dengan jalur tanpa tanda (laci dibawa yang dibetulkan) — selisih +50.000, laci = hitungan, patokan = hitungan
   RU · uang keluar laci 30.000 diketik 22:10 (terjadi sebelum dihitung): tanpa tanda KURANG 30.000 palsu, ditandai PAS; batal lewat Riwayat uang → malam itu
        KURANG 30.000 (selisih digeser), pulihkan → PAS lagi
+  TG · (sanggahan K32) tagihan bulanan (baris mesin TANPA id dokumen) 100.000 dibayar dari laci sebelum hitungan, diketik 22:10: id TETAP bb|bulan|pos; ditandai,
+       ditutup PAS, lalu DIBATALKAN lewat Riwayat uang → selisih 19 Sep KURANG 100.000, hitungan fisik / laci dibawa / patokan tetap, malam 20 Sep PAS; dipulihkan → PAS
+  GJ · (sanggahan K32) sama untuk gaji (bonus lewat Uang › Upah, slip diketik 22:15): id TETAP = id slip; batal & pulih slip; id tetap label "(kotor …)" & tanpa slip
   HB · akur dengan K31: satu id di hariBaru.id malam D DAN di dikeluarkan malam D+1 → malam D tidak ditulis (K31), malam D+1 yang digeser (K32)
   L · LAYAR ASLI Uang › Tutup hari (jsc, pemuat modul ES uji_layar_mulus): owner melihat daftar & tombol, ketuk → PAS, ketuk lagi → LEBIH; akun tablet tidak melihat
       tombol dan ketukannya ditolak; Tutup lewat ketukan asli → dokumen menyimpan jejak, lembar tertutup menyebutnya
@@ -141,6 +144,55 @@ blok('RU', function () {
   var Pu = ruSusunPulih(idB, w('2026-09-20', '09:30')); terap(Pu); var s2 = TD_(I).selisih;
   cek('RU2 batal lewat Riwayat uang (id dokumen dikirim): selisih malam itu digeser → KURANG 30.000 (hitungan fisik tetap); pulihkan → PAS lagi',
     !T.tolak && !B.tolak && !Pu.tolak && J(dok(B, 'tutupHari').map(function (x) { return x.tanggal; })) === J([I]) && s1 === -30000 && s2 === 0 && TD_(I).kasFisikLaci === X, [T.tolak, B.tolak, Pu.tolak, s1, s2, dok(B, 'tutupHari')]);
+});
+
+// laci fisik malam 20 Sep = `n` (tidak ada gerakan 20 Sep di kotak pasir) → hitungTutup malam itu (owner menghitung sendiri)
+var malam20 = function (n) { return hitungTutup(DRAF({ lembar: { 100000: Math.floor(n / 100000) }, receh: String(n % 100000), status: { laci: 'beres' } }), kini('2026-09-20', '23:00')); };
+
+// ==================== TG · (sanggahan K32) TAGIHAN bulanan (baris mesin tanpa id dokumen) ditandai, lalu dibatalkan & dipulihkan sesudah tutup ====================
+blok('TG', function () {
+  reset(); var X = rumusLaci(I).seharusnya - 100000; var M = hitungTablet(X); var ID = 'bb|2026-09|internet';
+  var BT = susunBayarTagihan('internet', '100000', 'laci', w(I, '22:10')); terap(BT);
+  var D0 = DRAF(pakai(M).patch); var H0 = hitungTutup(D0, K23); var S0 = H0.tablet.sesudah; var x0 = S0.daftar[0] || {};
+  cek('TG1 tagihan internet 100.000 dari laci, dibayar sebelum hitungan 21:00, diketik 22:10: satu baris id TETAP ' + ID + ' (ids sama); tanpa tanda KURANG 100.000 palsu',
+    !BT.tolak && S0.daftar.length === 1 && x0.id === ID && J(x0.ids) === J([ID]) && x0.rp === -100000 && x0.jam === '22:10' && H0.selisih === -100000, [BT.tolak, baris(S0), x0.id, H0.selisih]);
+  var T = susunTutup(Object.assign({}, D0, tdTandaiSebelum(D0, x0.id)), W23, false); terap(T); var t0 = JSON.parse(J(TD_(I)));
+  cek('TG2 ditandai → Tutup PAS, laci = hitungan ' + X + ', jejak dikeluarkan { id & ids ' + ID + ', n −100.000, 22:10 }',
+    !T.tolak && t0.selisih === 0 && t0.kasFisikLaci === X && J((t0.dariTablet.dikeluarkan || []).map(function (e) { return [e.id, e.ids, e.n, e.jam]; })) === J([[ID, [ID], -100000, '22:10']]), [T.tolak, t0.selisih, t0.kasFisikLaci, t0.dariTablet]);
+  var B = ruSusunBatal('biayaBulanan', '2026-09|internet', 'salah catat', w('2026-09-20', '09:00')); terap(B); var u = TD_(I); var kb = J(B.patch || {});
+  cek('TG3 tagihan yang ditandai DIBATALKAN sesudah tutup: selisih 19 Sep digeser PAS → KURANG 100.000; laci saat ditutup, laci dibawa, dariTablet.sesudah & patokan TETAP (' + X + '); kalimat menyebut tandanya',
+    !B.tolak && u.selisih === -100000 && u.kasFisikLaci === X && u.kasAwalBesokLaci === X && u.dariTablet.sesudah === 0 && ambilTitikKas().laci === X && dok(B, 'pengaturan').length === 0
+    && /ditandai owner \\"terjadi sebelum dihitung\\" — ikut hitungan malam itu: selisih laci malam itu dibetulkan pas → kurang Rp100\.000/.test(kb) && !/dibawa ke besok dibetulkan/.test(kb),
+    [B.tolak, u.selisih, u.kasFisikLaci, u.kasAwalBesokLaci, u.dariTablet, ambilTitikKas().laci, B.patch && B.patch.kabar]);
+  var H20 = malam20(X);
+  cek('TG4 malam 20 Sep: laci fisik ' + X + ' = seharusnya → PAS (dulu KURANG 100.000 palsu pindah ke malam ini)', H20.hitung === X && H20.selisih === 0, [H20.hitung, H20.seharusnya, H20.selisih]);
+  var Pu = ruSusunPulih((dok(B, 'bukuHapus')[0] || {}).id, w('2026-09-20', '09:30')); terap(Pu); var v = TD_(I);
+  cek('TG5 dipulihkan → selisih 19 Sep kembali PAS; laci saat ditutup & patokan tetap', !Pu.tolak && v.selisih === 0 && v.kasFisikLaci === X && v.kasAwalBesokLaci === X && ambilTitikKas().laci === X,
+    [Pu.tolak, v.selisih, v.kasFisikLaci, ambilTitikKas().laci, Pu.patch && Pu.patch.kabar]);
+});
+
+// ==================== GJ · (sanggahan K32) GAJI (bonus lewat Uang › Upah; baris mesin tanpa id dokumen) ditandai, lalu slipnya dibatalkan & dipulihkan ====================
+blok('GJ', function () {
+  reset(); var X = rumusLaci(I).seharusnya - 100000; var M = hitungTablet(X);
+  var BB = susunBonus('Karyawan Contoh', { ketik: '100000', alasan: 'Rajin' }, w(I, '22:15')); terap(BB); var SID = BB.slip ? String(BB.slip.id) : '?'; var KUNCI = BB.slip ? BB.slip.kunci : '?';
+  var D0 = DRAF(pakai(M).patch); var H0 = hitungTutup(D0, K23); var S0 = H0.tablet.sesudah; var x0 = S0.daftar[0] || {};
+  cek('GJ1 bonus 100.000 dari laci, dibayar sebelum hitungan 21:00, slip diketik 22:15: satu baris id TETAP = id slip (ids sama); tanpa tanda KURANG 100.000 palsu',
+    !BB.tolak && S0.daftar.length === 1 && x0.id === SID && J(x0.ids) === J([SID]) && x0.rp === -100000 && x0.jam === '22:15' && H0.selisih === -100000, [BB.tolak, SID, baris(S0), x0.id, H0.selisih]);
+  var T = susunTutup(Object.assign({}, D0, tdTandaiSebelum(D0, x0.id)), W23, false); terap(T); var t0 = JSON.parse(J(TD_(I)));
+  cek('GJ2 ditandai → Tutup PAS, laci = hitungan, jejak dikeluarkan memuat id slip', !T.tolak && t0.selisih === 0 && t0.kasFisikLaci === X && J((t0.dariTablet.dikeluarkan || []).map(function (e) { return [e.id, e.ids]; })) === J([[SID, [SID]]]),
+    [T.tolak, t0.selisih, t0.kasFisikLaci, t0.dariTablet]);
+  var B = ruSusunBatal('slipUpah', SID, 'salah catat', w('2026-09-20', '09:00')); terap(B); var u = TD_(I); var kb = J(B.patch || {});
+  cek('GJ3 slip yang ditandai DIBATALKAN sesudah tutup: selisih 19 Sep PAS → KURANG 100.000; laci saat ditutup, laci dibawa, dariTablet.sesudah & patokan TETAP; kalimat menyebut tandanya',
+    !B.tolak && u.selisih === -100000 && u.kasFisikLaci === X && u.kasAwalBesokLaci === X && u.dariTablet.sesudah === 0 && ambilTitikKas().laci === X && /ditandai owner/.test(kb) && !/dibawa ke besok dibetulkan/.test(kb),
+    [B.tolak, u.selisih, u.kasFisikLaci, u.kasAwalBesokLaci, u.dariTablet, ambilTitikKas().laci, B.patch && B.patch.kabar]);
+  var H20 = malam20(X);
+  cek('GJ4 malam 20 Sep: laci fisik ' + X + ' = seharusnya → PAS', H20.hitung === X && H20.selisih === 0, [H20.hitung, H20.seharusnya, H20.selisih]);
+  var Pu = ruSusunPulih((dok(B, 'bukuHapus')[0] || {}).id, w('2026-09-20', '09:30')); terap(Pu); var v = TD_(I);
+  cek('GJ5 slip dipulihkan → selisih 19 Sep kembali PAS; laci saat ditutup & patokan tetap', !Pu.tolak && v.selisih === 0 && v.kasFisikLaci === X && ambilTitikKas().laci === X, [Pu.tolak, v.selisih, v.kasFisikLaci, ambilTitikKas().laci]);
+  var f = wtIdGerak(); var g1 = f({ t: I, id: 0, label: 'Gaji ' + KUNCI + ' (kotor Rp150.000 − kasbon Rp50.000) — biaya September 2026' });
+  var g2 = f({ t: I, id: 0, label: 'Gaji Contoh Lain · 19 Sep 2026 — biaya September 2026' }); var g3 = f({ t: I, id: 0, label: 'Internet / Wifi — biaya September 2026' }); var g4 = f({ t: I, id: 'uk-1', label: 'Harian — x' });
+  cek('GJ6 id tetap wtIdGerak: gaji berpotongan kasbon "(kotor …)" → id slip; gaji tanpa slip → bb|2026-09|gaji:<kunci>; tagihan → bb|2026-09|internet; ber-id dokumen → id itu; label lain → kosong',
+    g1 === SID && g2 === 'bb|2026-09|gaji:Contoh Lain · 19 Sep 2026' && g3 === 'bb|2026-09|internet' && g4 === 'uk-1' && f({ t: I, id: 0, label: 'Lain-lain' }) === '', [g1, g2, g3, g4]);
 });
 
 // ==================== HB · akur dengan K31: satu id di hariBaru.id malam D DAN di dikeluarkan malam D+1 ====================
@@ -320,7 +372,7 @@ def periksa(t, diam=False):
 def main():
     t = baca_semua()
     if '--kontrol' in sys.argv:
-        T = t[TDL]; W_ = t[WT]; L = t[HLL]; U = t[UG]
+        T = t[TDL]; W_ = t[WT]; L = t[HLL]; U = t[UG]; R = t[RUL]
         rusak = [
             ('D.sesudahKeluar diabaikan (tanda tidak mengurangi laci sekarang)', TDL, T.replace("const pilih = (D && Array.isArray(D.sesudahKeluar) ? D.sesudahKeluar : []).map(String);", "const pilih = [];")),
             ('Uang: tombol tampil di akun bukan owner', UG, U.replace("|| !S.daftar.length || !akunOwner()) return '';", "|| !S.daftar.length) return '';")),
@@ -338,6 +390,11 @@ def main():
             ('rekap dari dokumen tanpa tanda', TDL, T.replace("const kel = dt && Array.isArray(dt.dikeluarkan) ?", "const kel = false ?")),
             ('Uang: daftar dicabut dari pita hitungan tablet', UG, U.replace("${pakai ? daftarSesudahHitung(H) : ''}", "")),
             ('Uang: lembar tertutup tanpa jejak', UG, U.replace('data-k="st-dikeluarkan">Ditandai owner', 'data-k="st-x">Ditandai owner')),
+            # sanggahan K32
+            ('id tetap baris mesin dibuang (tagihan & gaji kembali hanya berlabel, ids kosong)', TDL, T.replace("const sid = idGerak(r);", "const sid = r.id === undefined || r.id === null || r.id === 0 ? '' : String(r.id);")),
+            ('Riwayat uang: batal tagihan tanpa id tetap (kepala ber-id 0 saja)', RUL, R.replace("id: 0, ids: [wtIdTagihan(T.bulan, T.pos)] });", "id: 0 });")),
+            ('Riwayat uang: pulihkan tagihan tanpa id tetap', RUL, R.replace("ruKoreksiDari(ruKepalaPos({ tanggal: b.tanggalBayar, jam: b.jam || '', bulan: b.bulan, pos: b.pos }),", "ruKoreksiDari({ tanggal: b.tanggalBayar, jam: b.jam || '', id: 0 },")),
+            ('id tetap gaji bukan id slip (tidak cocok dengan batal / pulih slip)', WT, W_.replace("return P.slipId[String(r.t) + '|' + k] || (bulan ?", "return (bulan ?")),
         ]
         kode = 0
         for nama, berkas, isi in rusak:

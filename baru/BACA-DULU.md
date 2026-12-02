@@ -4935,7 +4935,13 @@ kejadiannya sebelum dihitung (uangnya sudah di laci saat dihitung) → lembar ow
 - **Akur dengan K31:** tanda K32 hanya ada pada catatan bertanggal hari yang ditutup (jendela hitungan tablet yang ditulis di hari itu); uang hari baru K31
   hanya catatan bertanggal sesudahnya — satu catatan tidak bisa ada di kedua daftar penutupan yang sama. Bila satu id ada di `hariBaru.id` malam D DAN di
   `dikeluarkan` malam D+1, keduanya berlaku sendiri-sendiri: malam D tetap (K31, tidak ditulis), malam D+1 yang digeser (K32).
-- BATAS: tagihan bulanan & gaji (baris mesin tanpa id dokumen) yang ditandai lalu DIBATALKAN sesudah tutup tidak dikenali sebagai "ditandai" — dibaca seperti
-  jendela tablet (selisih malam itu tetap, laci yang dibawa ke besok yang dibetulkan; bedanya muncul di malam berikutnya). Jumlah dua malam tetap benar.
+- **Id tetap baris mesin (sanggahan K32):** tagihan bulanan & gaji adalah baris mesin ber-id 0 (pembantu `daftarGerakanKas`). `wtIdGerak` (waktu-tutup-logika)
+  memberinya id TETAP — tagihan `bb|<bulan>|<pos>` (`wtIdTagihan`), gaji = id slip upah berkunci sama pada tanggal bayarnya (tanpa slip: `bb|<bulan>|gaji:<kunci>`)
+  — dipakai `tdSesudahHitung` sebagai kunci baris DAN `ids`. Riwayat uang mengirim id yang sama saat batal / pulih (`ruKepalaPos` ids [wtIdTagihan]; slip: id
+  slip), jadi tagihan / gaji yang ditandai lalu dibatalkan sesudah tutup menggeser selisih malam itu (contoh kotak pasir 19 Sep: PAS → KURANG Rp100.000), laci
+  dihitung, laci dibawa, `dariTablet.sesudah` & patokan tetap, malam berikutnya PAS. (Dulu tercatat BATAS: tanda tidak cocok, dibaca seperti jendela tablet —
+  `kasFisikLaci` tercatat berubah padahal hitungannya tetap, dan KURANG palsu pindah ke Penjaga laci malam berikutnya.) Id tetap ini TIDAK masuk `hariBaru.id`
+  (K31 tidak berubah), jadi untuk tagihan & gaji hanya aturan K32 yang bisa berlaku.
 - Asap cadangan 2 Des: 2 malam ditutup dari hitungan tablet, keduanya tanpa catatan "tercatat sesudah dihitung" (tidak ada data lama yang berubah).
-  Uji: `alat-uji/uji_sebelum_dihitung.py` (+ `--kontrol`) — kotak pasir, layar Uang asli di jsc (owner & akun tablet), statis.
+  Uji: `alat-uji/uji_sebelum_dihitung.py` (+ `--kontrol`) — kotak pasir (termasuk TG tagihan, GJ gaji: batal & pulih sesudah tutup), layar Uang asli di jsc
+  (owner & akun tablet), statis.

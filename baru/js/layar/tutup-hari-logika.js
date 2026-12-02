@@ -35,7 +35,7 @@ const tdRpSelisih = (merk, beda, hpp, iso) => { const st = ingatStokKarung(iso)[
 import { aturHarga, hgPct } from './harga-logika.js';
 import { ugAngka, ugKosong, ugAturDok, ugTambahHari, saldoKantong, ugNamaTempat, kantongGerakan, ugLabaBersih, ugSesudahTitik, ugAmplopLawan, ugSusulan, ugJamPasang, ugJamGerak } from './uang-logika.js';
 // paket A (TH-5): waktu sebenarnya tutup sebelumnya vs hitungan tablet (modul daun)
-import { wtSaatTutup, wtSaatCatatan, wtSelisih } from './waktu-tutup-logika.js';
+import { wtSaatTutup, wtSaatCatatan, wtSelisih, wtIdGerak } from './waktu-tutup-logika.js';
 
 export const HL_TINDAKAN = 'hitungLaci';   // rules v16 stafHitungLaci — hitungan laci dari tablet
 export const ATUR_TUTUP_BAWAAN = { persenSisih: 10, kembalian: 500000, maafSelisih: 2000, alasan: ['Salah kasih kembalian', 'Ada pengeluaran belum dicatat', 'Ada penjualan belum dicatat', 'Belum tahu — dicari besok'], pecahan: [100000, 50000, 20000, 10000, 5000, 2000, 1000] };
@@ -133,20 +133,22 @@ export function rumusLaci(iso) {
  * laci sekarang dan selisih LEBIH palsu ikut disimpan. Baris laci hari itu yang jamnya tetap tidak diketahui dianggap sebelum, jumlahnya = nTakBerjam.
  * → { masuk, keluar, net, n, nTakBerjam, daftar }. Laci SEKARANG = hitungan + net.
  * K32 (owner 2 Des 2026): daftar = satu baris per CATATAN (satu nota banyak baris = satu baris; retur refund + tambah = satu baris bersih) →
- * [{ id (kunci baris: kunci nota / id dokumen / label baris mesin tanpa id), ids: [id dokumen], jenis, jam, rp (bertanda: masuk +, keluar −), baris (jumlah
+ * [{ id (kunci baris: kunci nota / id dokumen / id tetap baris mesin), ids: [id dokumen], jenis, jam, rp (bertanda: masuk +, keluar −), baris (jumlah
  * baris yang dihitung n) }], urut jam. Dibaca lembar owner "ini terjadi sebelum dihitung" (tdSesudahDipakai). Angka masuk / keluar / net / n tidak berubah.
+ * Sanggahan K32: baris mesin tanpa id dokumen (tagihan bulanan, gaji) memakai id TETAP wtIdGerak (tagihan 'bb|bulan|pos', gaji = id slip upah) sebagai kunci
+ * baris DAN ids — sama dengan id yang dikirim Riwayat uang saat tagihan / slip itu dibatalkan atau dipulihkan, jadi tandanya dikenali penyusun koreksi.
  */
 export function tdSesudahHitung(iso, tglTulis, jam) {
   const out = { masuk: 0, keluar: 0, n: 0, net: 0, nTakBerjam: 0, daftar: [] }; const J = String(jam || ''); if (!/^\d\d:\d\d$/.test(J) || String(tglTulis || '') !== String(iso)) return out;
-  const tempatnya = kantongGerakan(); const jamGerak = ugJamGerak(); const lewat = (t, j) => t === iso && String(j || '') > J;
+  const tempatnya = kantongGerakan(); const jamGerak = ugJamGerak(); const idGerak = wtIdGerak(); const lewat = (t, j) => t === iso && String(j || '') > J;
   const nota = {}; ambilPenjualan().forEach((p) => { if (p.tanggal === iso) nota[String(p.id)] = kunciNota(p); });
   const grup = {}; const urut = [];
   const catat = (kunci, j, jenis, rp, id) => { const k = String(kunci); if (!grup[k]) { grup[k] = { id: k, ids: [], jenis, jam: String(j || '').slice(0, 5), rp: 0, baris: 0 }; urut.push(k); }
     const g = grup[k]; g.rp += rp; g.baris++; if (id !== undefined && id !== null && id !== '' && id !== 0 && g.ids.indexOf(String(id)) < 0) g.ids.push(String(id)); };
   ingatGerakanKas().forEach((r) => { if (r.t !== iso || tempatnya(r) !== 'laci') return; const j = jamGerak(r).jam; if (!j) { out.nTakBerjam++; return; }
     if (!lewat(r.t, j)) return; out.masuk += r.masuk || 0; out.keluar += r.keluar || 0; out.n++;
-    const sid = r.id === undefined || r.id === null || r.id === 0 ? '' : String(r.id); const arah = (r.masuk || 0) > 0 ? 1 : -1;
-    catat(nota[sid] || sid || r.label, j, tdNamaGerak(r.label, arah), (r.masuk || 0) - (r.keluar || 0), r.id); });
+    const sid = idGerak(r); const arah = (r.masuk || 0) > 0 ? 1 : -1;
+    catat(nota[sid] || sid || r.label, j, tdNamaGerak(r.label, arah), (r.masuk || 0) - (r.keluar || 0), sid); });
   ambilAmplopLaba().forEach((a) => { if (a.tutupBuku || String(a.id) === 'am-' + iso || !lewat(a.tanggal, a.jam) || ugAmplopLawan(a) !== 'laci') return; const n = Number(a.nominal) || 0; if (a.tipe === 'ambil') out.masuk += n; else out.keluar += n; out.n++;
     catat(a.id, a.jam, a.tipe === 'ambil' ? 'Diambil dari amplop laba' : 'Disisihkan ke amplop laba', a.tipe === 'ambil' ? n : -n, a.id); });
   ambilPindahUang().forEach((p) => { if (String(p.id) === 'pd-' + iso || !lewat(p.tanggal, p.jam)) return; const n = Number(p.nominal) || 0;
@@ -160,7 +162,8 @@ export function tdSesudahHitung(iso, tglTulis, jam) {
  * SEBELUM dihitung (uangnya sudah di laci saat dihitung) dulu ditambahkan lagi ke "laci sekarang" → LEBIH palsu sebesar itu. Owner menandainya "ini terjadi
  * sebelum dihitung" (D.sesudahKeluar = id baris tdSesudahHitung, aksi tdSesudahKeluar — owner saja) → catatan itu keluar dari hitungan malam itu: net & n
  * dikurangi. Id yang tidak ada lagi di daftar (catatan dibatalkan, hitungan lain dipakai) diabaikan. Jejak di tutupHari.dariTablet.dikeluarkan (susunTutup).
- * BATAS: baris mesin tanpa id dokumen (tagihan bulanan, gaji) tidak membawa ids — bila dibatalkan sesudah tutup dibaca seperti jendela tablet (BACA-DULU K32).
+ * Tagihan bulanan & gaji (baris mesin tanpa id dokumen) membawa id tetap (wtIdGerak) — bila dibatalkan / dipulihkan sesudah tutup, tandanya dikenali seperti
+ * catatan lain: selisih malam itu yang digeser (sanggahan K32; dulu BATAS: dibaca seperti jendela tablet, KURANG palsu pindah ke malam berikutnya).
  * → tdSesudahHitung + { daftar (+ keluar: bool), dikeluarkan: [baris], rpKeluar, netTercatat, nTercatat }; net & n = SESUDAH dikurangi.
  */
 export function tdSesudahDipakai(iso, D) {

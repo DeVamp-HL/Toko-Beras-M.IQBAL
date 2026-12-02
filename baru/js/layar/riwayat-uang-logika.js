@@ -30,7 +30,7 @@ import { RP, tanggalPendek } from '../inti/format.js';
 import { kantongGerakan, ugAmplopLawan, ugNamaTempat } from './uang-logika.js';
 import { kunciPelanggan, POS_BIAYA_BULANAN, namaBulanPanjang } from '../mesin/pembantu.js';
 // paket A (UK-1, UK-2, UK-3): satu penyusun koreksi selisih tutup hari & patokan kas (modul daun waktu-tutup-logika; patokan membawa jam pasang aslinya)
-import { wtSusunKoreksi } from './waktu-tutup-logika.js';
+import { wtSusunKoreksi, wtIdTagihan } from './waktu-tutup-logika.js';
 // sumber jam catatan untuk penyusun koreksi: baris mesin yang membawa jamnya sendiri = 'lama'; upah (slip) & tagihan bulanan dibaca jamnya dari dokumen asal
 // sejak paket A ('baru' — penutupan yang ditulis sebelum paket ini menghitungnya sebagai sebelum tutup)
 const ruSumberJam = (koleksi) => (koleksi === 'slipUpah' || koleksi === 'biayaBulanan' ? 'baru' : 'lama');
@@ -322,8 +322,10 @@ function ruCariPos(id) {
 }
 const ruJenisPos = (T) => 'Tagihan ' + T.P.label + ' · ' + namaBulanPanjang(T.bulan + '-01');
 const ruEfekPos = (T) => ruEfekBiaya((r) => r.t === T.tanggal && String(r.label || '') === T.P.label + ruLabelBulan(T.bulan));
-// jam bayar tagihan baru dicatat sejak 23 Nov 2026 (jamBayarPos); tagihan lama tanpa jam dianggap dibayar sebelum tutup hari itu (siang hari, bukan sesudah tutup)
-const ruKepalaPos = (T) => ({ tanggal: T.tanggal, jam: T.jam, id: 0 });
+// jam bayar tagihan baru dicatat sejak 23 Nov 2026 (jamBayarPos); tagihan lama tanpa jam dianggap dibayar sebelum tutup hari itu (siang hari, bukan sesudah tutup).
+// Sanggahan K32: ids = id tetap baris mesin tagihan ini (wtIdTagihan, sama dengan daftar "tercatat sesudah dihitung" tdSesudahHitung) — tanda owner "ini terjadi
+// sebelum dihitung" (tutupHari.dariTablet.dikeluarkan) dikenali saat tagihannya dibatalkan / dipulihkan sesudah tutup. Baris mesinnya sendiri tetap ber-id 0.
+const ruKepalaPos = (T) => ({ tanggal: T.tanggal, jam: T.jam, id: 0, ids: [wtIdTagihan(T.bulan, T.pos)] });
 const ruPosDitutup = (bulan, tanggal, apa) => tolakBukuDitutup({ bulan }, apa) || tolakBukuDitutup({ tanggal }, apa);
 function ruBarisPos(T) {
   const sebab = ruPosDitutup(T.bulan, T.tanggal, 'tidak dibatalkan lagi'); const e = ruEfekPos(T);
@@ -357,7 +359,8 @@ function ruPulihPos(x, w) {
   const kini = ruDokBulan(b.bulan); if (kini && ruN(kini[b.pos]) > 0 && ruTglPos(kini, b.pos)) return { tolak: P.label + ' ' + namaBulanPanjang(b.bulan + '-01') + ' sudah dibayar lagi (' + tanggalPendek(ruTglPos(kini, b.pos)) + ') — tidak dipulihkan supaya tidak dihitung dua kali' };
   const d = ruPetaPos(kini || { id: b.bulan, bulan: b.bulan }); d.id = b.bulan; d.bulan = b.bulan; d[b.pos] = ruN(b.nominal); d.tanggalBayarPos = Object.assign({}, d.tanggalBayarPos, { [b.pos]: b.tanggalBayar });
   if (b.dari) d.dariPos = Object.assign({}, d.dariPos || {}, { [b.pos]: b.dari }); if (b.jam) d.jamBayarPos = Object.assign({}, d.jamBayarPos || {}, { [b.pos]: b.jam });
-  const R = ruKoreksiPulih([{ koleksi: 'biayaBulanan', data: { tanggal: b.tanggalBayar, jam: b.jam || '', id: 0 } }], x, w.kini);
+  // sanggahan K32: kepala = ruKepalaPos (id tetap tagihan ikut) — efek tersimpan saat dibatalkan, arah +1 (seperti ruKoreksiPulih)
+  const R = ruKoreksiDari(ruKepalaPos({ tanggal: b.tanggalBayar, jam: b.jam || '', bulan: b.bulan, pos: b.pos }), Object.assign(ruKosong(), x.efek || {}), +1, String(x.id), w.kini, 'biayaBulanan');
   for (const t of R.dokumen) { const kk = tolakBukuDitutup(t.data, 'tutup hari & patokan kas ' + String(t.data.tanggal || '').slice(0, 4) + ' tidak diubah lagi'); if (kk) return { tolak: kk }; }
   return { dokumen: [{ koleksi: 'biayaBulanan', data: d }].concat(R.dokumen), hapus: [{ koleksi: 'bukuHapus', id: String(x.id) }], jejakHapus: 'Pulihkan: ' + String(x.ringkas || ''),
     patch: { kabar: 'Dipulihkan — ' + String(x.ringkas || '') + ' kembali dibayar ' + tanggalPendek(b.tanggalBayar) + (R.akibat.length ? '. ' + R.akibat.join(' · ') : ''), kabarAwas: false } };
