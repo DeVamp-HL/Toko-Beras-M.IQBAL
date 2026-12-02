@@ -21,7 +21,7 @@ import { tpMenunggu, tpSusunPutus } from './titipan-logika.js';
 import { astEfekLaba } from './aset-tetap-logika.js';
 // paket A (2 Des 2026): jam pasang patokan & selisih satu malam — modul DAUN waktu-tutup-logika (tidak mengimpor balik; pembungkus di bawah berupa function,
 // bukan alias const, supaya urutan evaluasi modul di peramban tidak pernah menyentuh binding yang belum hidup)
-import { wtPasangDari, wtJamPasang, wtSelisihMalam, wtSesudahTitik, wtJamGerak } from './waktu-tutup-logika.js';
+import { wtPasangDari, wtJamPasang, wtSelisihMalam, wtSesudahTitik, wtJamGerak, wtSesudahPatokan } from './waktu-tutup-logika.js';
 
 export const NAMA_KASBON_OWNER = 'Owner';
 // owner 26 Nov 2026: + Rekening (cocok rekening usaha ke mutasi bank — kas-rekening-logika.js)
@@ -86,15 +86,13 @@ export function ugJamGerak() { return wtJamGerak(); }
  */
 /** Jam patokan dipasang (HH:MM setempat) bila dipasang pada hari tanggalnya sendiri; selain itu '' (tidak ada catatan susulan). Aturan ugSesudahTitik (waktu-tutup-logika). */
 export function ugJamPasang(t) { return wtJamPasang(t); }
+// paket A (TB-4): penentu "dicatat sesudah patokan" untuk ketiga sumber = wtSesudahPatokan (waktu-tutup-logika), satu aturan dengan jurnal
+export function ugSesudahPatokan(t) { return wtSesudahPatokan(t); }
 export function ugSusulan(t) {
-  const s = { laci: 0, brankas: 0, rekening: 0, amplop: 0 }; if (!t) return s; const susul = ugSesudahTitik(t); const tempat = kantongGerakan();
+  const s = { laci: 0, brankas: 0, rekening: 0, amplop: 0 }; if (!t) return s; const susul = ugSesudahPatokan(t); const tempat = kantongGerakan();
   ingatGerakanKas().forEach((r) => { if (!susul(r)) return; const k = tempat(r); if (s[k] === undefined) return; if (r.masuk > 0) s[k] += r.masuk; if (r.keluar > 0) s[k] -= r.keluar; });
-  const jamT = ugJamPasang(t);
-  if (jamT) {
-    const lewat = (x) => x.tanggal === t.tanggal && /^\d\d:\d\d/.test(String(x.jam || '')) && String(x.jam).slice(0, 5) > jamT;
-    ambilAmplopLaba().forEach((a) => { if (a.tutupBuku || String(a.id) === 'am-' + t.tanggal || !lewat(a)) return; const n = Number(a.nominal) || 0; const lain = ugAmplopLawan(a); if (a.tipe === 'ambil') { s.amplop -= n; s[lain] += n; } else { s[lain] -= n; s.amplop += n; } });
-    ambilPindahUang().forEach((p) => { if (String(p.id) === 'pd-' + t.tanggal || !lewat(p)) return; const n = Number(p.nominal) || 0; if (s[p.dari] !== undefined) s[p.dari] -= n; if (s[p.ke] !== undefined) s[p.ke] += n; });
-  }
+  ambilAmplopLaba().forEach((a) => { if (a.tutupBuku || !susul({ t: a.tanggal, jam: a.jam, id: a.id, jenis: 'amplop' })) return; const n = Number(a.nominal) || 0; const lain = ugAmplopLawan(a); if (a.tipe === 'ambil') { s.amplop -= n; s[lain] += n; } else { s[lain] -= n; s.amplop += n; } });
+  ambilPindahUang().forEach((p) => { if (!susul({ t: p.tanggal, jam: p.jam, id: p.id, jenis: 'pindah' })) return; const n = Number(p.nominal) || 0; if (s[p.dari] !== undefined) s[p.dari] -= n; if (s[p.ke] !== undefined) s[p.ke] += n; });
   return s;
 }
 /**

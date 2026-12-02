@@ -129,6 +129,20 @@ export function wtSesudahTitik(t) {
   const jamT = jamKini(d); const jamGerak = wtJamGerak();
   return (r) => { if (!r || r.t !== t.tanggal) return false; const j = jamGerak(r).jam; return /^\d\d:\d\d$/.test(j) && j > jamT; };
 }
+/**
+ * paket A (TB-4): SATU penentu "dicatat SESUDAH patokan `t` dipasang" untuk semua sumber uang — baris gerakan kas mesin { t, jam, id, label } (aturan
+ * wtSesudahTitik: jam dari dokumen asalnya) dan amplop laba / pindah uang { t, jam, id, jenis: 'amplop' | 'pindah' } yang berjam lewat jam pasang (sisihan 'am-'
+ * & amankan 'pd-' tutup patokan itu sendiri sudah termuat). Dipakai catatan susulan (ugSusulan — buku kas harian, tutup hari, Catat isi) dan jurnal (jrSaldo,
+ * jrPeriode), jadi saldo uang jurnal = buku kas harian.
+ */
+export function wtSesudahPatokan(t) {
+  const mesin = wtSesudahTitik(t); const jamT = t ? wtJamPasang(t) : '';
+  return (r) => {
+    if (!r || !t || r.t !== t.tanggal) return false;
+    if (r.jenis === 'amplop' || r.jenis === 'pindah') { const j = wtJamSah(r.jam); return !!jamT && !!j && j > jamT && String(r.id) !== 'am-' + t.tanggal && String(r.id) !== 'pd-' + t.tanggal; }
+    return mesin(r);
+  };
+}
 
 // ---------- penutupan yang MEMUAT sebuah catatan & SATU penyusun koreksi selisih tutup hari (paket A · JI-1, UK-1, UK-2) ----------
 // Perbaikan tanggalTutupAktif (sistem lama, commit 286012a) terbit 21 Agu 2026: dokumen tutupHari sebelum itu (15–19 Agu, jam 03:59 dst.) bertanggal KALENDER,
