@@ -333,7 +333,8 @@ export function pasangLayarUang(akar, opsi) {
     tdPecahanKetik: (v, el) => { const d = draf(); const l = Object.assign({}, d.lembar); l[el.dataset.p] = Math.max(0, Math.floor(UG.ugAngka(v))); ubahDraf({ lembar: l, laciSaat: TD.tdSaat(kini()) }); },
     tdReceh: (v) => ubahDraf({ receh: Math.max(0, Math.round(UG.ugAngka(v))), laciSaat: TD.tdSaat(kini()) }),
     // K31 (owner 2 Des 2026, "TANYA TIAP KALI"): tutup lewat 00.00 — laci dihitung SEKARANG (uang hari baru dipisah) atau SEBELUM 00.00
-    tdHariBaru: ({ p }) => ubahDraf({ hariBaru: p === 'sekarang' || p === 'sebelum' ? p : '' }),
+    // sanggahan K31: timbang yang diisi tombol Cocok ikut catatan pembanding yang bergeser karena pilihan ini (TD.tdPilihHariBaru)
+    tdHariBaru: ({ p }) => ubahDraf(TD.tdPilihHariBaru(draf(), p, kini())),
     tdAlasan: ({ a }) => ubahDraf({ alasan: draf().alasan === a ? '' : a }),
     // paket P6 (owner 27 Nov 2026, A82): alasan selisih BEBAS diketik owner (selain pilihan daftar) — 120 huruf
     tdAlasanKetik: (v) => ubahDraf({ alasan: String(v).slice(0, 120) }),
@@ -349,8 +350,9 @@ export function pasangLayarUang(akar, opsi) {
     tdRekKetik: (v) => ubahDraf({ rekNyata: String(v).slice(0, 14) }),
     tdSisih: (v) => ubahDraf({ sisih: String(v).slice(0, 14) }), tdSisihSaran: () => ubahDraf({ sisih: null }),
     // K31: timbangSaat[merk] = jam kg diketik — beras terjual sesudah 00.00 sampai jam itu dikurangkan dari pembanding (pilihan "SEKARANG")
-    tdTimbang: (v, el) => { const t = Object.assign({}, draf().timbang); t[el.dataset.merk] = String(v).slice(0, 10); const j = Object.assign({}, draf().timbangSaat); j[el.dataset.merk] = TD.tdSaat(kini()); ubahDraf({ timbang: t, timbangSaat: j }); },
-    tdTimbangCocok: ({ merk, sistem }) => { const t = Object.assign({}, draf().timbang); t[merk] = String(sistem).replace('.', ','); const j = Object.assign({}, draf().timbangSaat); j[merk] = TD.tdSaat(kini()); ubahDraf({ timbang: t, timbangSaat: j }); },
+    // sanggahan K31: timbangCocok[merk] = diisi tombol Cocok ("sama dengan catatan") — mengetik angka menghapus tandanya
+    tdTimbang: (v, el) => { const t = Object.assign({}, draf().timbang); t[el.dataset.merk] = String(v).slice(0, 10); const j = Object.assign({}, draf().timbangSaat); j[el.dataset.merk] = TD.tdSaat(kini()); const c = Object.assign({}, draf().timbangCocok); delete c[el.dataset.merk]; ubahDraf({ timbang: t, timbangSaat: j, timbangCocok: c }); },
+    tdTimbangCocok: ({ merk, sistem }) => { const t = Object.assign({}, draf().timbang); t[merk] = String(sistem).replace('.', ','); const j = Object.assign({}, draf().timbangSaat); j[merk] = TD.tdSaat(kini()); const c = Object.assign({}, draf().timbangCocok); c[merk] = true; ubahDraf({ timbang: t, timbangSaat: j, timbangCocok: c }); },
     tdTutup: async () => { const d = draf(); const r = TD.susunTutup(d, waktu(), st().yakinUlang); if (r.perluYakin === 'ulang') { set({ yakinUlang: true, kabar: r.tolak, kabarAwas: true }); return; } if (await tulis(r)) { setelTitik(r.titik); simpanLokal(KUNCI_DRAF_TUTUP, null); set({ draf: null, koreksi: false, yakinUlang: false, rekapTeks: r.teks }); sekali(akar.querySelector('.th-kertas'), 'pegas', 520); keAtas(); } },
     tdKoreksi: () => { set({ koreksi: !st().koreksi, yakinUlang: false, kabar: st().koreksi ? '' : 'Tutup ulang: hitung lagi isi laci SEKARANG (uang yang sudah dipindah ke brankas/amplop tidak ikut). Catatan lama turun ke riwayat.', kabarAwas: false }); },
     tdWa: () => { const teks = rekapTutupTeks(); if (!teks) return set({ kabar: 'Belum ada rekap — hari ini belum ditutup', kabarAwas: true }); const w = bukaWa(teks); set({ kabar: w ? 'WhatsApp dibuka dengan rekapnya' : 'Peramban menahan jendela WhatsApp', kabarAwas: !w }); },

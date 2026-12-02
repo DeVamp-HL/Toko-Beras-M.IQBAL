@@ -267,6 +267,18 @@ export function hitungTutup(D, kini) {
     lewatMalam, kalimatTanggal: lewatMalam ? 'Lewat tengah malam: yang ditutup hari ' + tanggalPendek(iso) + ' (hari dagang kemarin). Tutup sebelum jam ' + '12 siang = menutup hari kemarin.' : '',
     status: LANGKAH_TUTUP.map((l) => ({ id: l[0], judul: l[1], st: l[0] === 'rekap' ? (R.sudah ? 'beres' : 'belum') : beres(l[0]) ? 'beres' : lewat(l[0]) ? 'dilewati' : l[0] === 'laci' ? 'wajib' : 'belum' })) };
 }
+/**
+ * K31 (sanggahan): pilihan SEKARANG / SEBELUM 00.00 diketuk → patch draf. Timbang yang diisi tombol "Cocok" (D.timbangCocok[merk]) berarti "sama dengan
+ * catatan", bukan angka beku: bila catatan pembandingnya bergeser karena pilihan ini (beras terjual sesudah 00.00 dikurangkan / tidak), angkanya ikut catatan
+ * yang baru — dulu Cocok yang diketuk sebelum memilih jadi penyesuaian stok palsu (lebih / kurang sebesar kg hari baru). Angka yang DIKETIK tetap (timbangan).
+ */
+export function tdPilihHariBaru(D, p, kini) {
+  const patch = { hariBaru: p === 'sekarang' || p === 'sebelum' ? p : '' }; const C = (D && D.timbangCocok) || {};
+  if (!Object.keys(C).some((m) => C[m])) return patch;
+  const t = Object.assign({}, D.timbang || {}); let ubah = false;
+  hitungTutup(Object.assign({}, D, patch), kini).timbang.forEach((m) => { if (!C[m.merk] || !(m.kgHariBaruAda > 0)) return; const x = String(m.sistem).replace('.', ','); if (t[m.merk] !== x) { t[m.merk] = x; ubah = true; } });
+  if (ubah) patch.timbang = t; return patch;
+}
 /** K31: uang hari baru dipisah dari laci hari yang ditutup (pilihan "SEKARANG" / hitungan tablet sesudah 00.00) dan ada catatannya. */
 export const tdHbDipisah = (H) => !!(H && H.hariBaru && H.hariBaru.terapkan && H.hariBaru.n > 0);
 /** Baris rekap (dibaca kertas, teks WA, dan dokumen). */

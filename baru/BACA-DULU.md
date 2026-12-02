@@ -4896,6 +4896,8 @@ Timbang pagi sesudah ada jualan hari baru = penyesuaian stok palsu.
   00.00 lalu tutup ulang lewat 00.00: tetap ditanya (hitungannya bisa sebelum 00.00). Sanggahan K31.
 - **Beras:** pilihan SEKARANG / tablet → kg merek itu yang terjual sesudah 00.00 sampai jam timbang (`D.timbangSaat[merk]` saat kg diketik / Cocok; tablet: jam
   hitungan) dikurangkan dari PEMBANDING timbang (`tdKgHariBaru`), bukan dari buku. Hanya jualan — barang masuk / adukan pagi itu tidak (batas).
+  Tombol **Cocok** = "sama dengan catatan", bukan angka beku: ditandai `D.timbangCocok[merk]`; ketukan pilihan (`tdPilihHariBaru`) menggeser angka Cocok ke
+  catatan pembanding yang baru (dulu Cocok sebelum memilih → penyesuaian stok palsu ± kg hari baru). Angka yang diketik tetap. Sanggahan K31.
 - **Jejak:** `tutupHari.hariBaru = { pilih: sekarang | sebelum | tablet, net, n, tanggal, jam, id[], kg? }` (SEBELUM: net 0, id [], yang tercatat di `diabaikan`);
   baris timbang membawa `hariBaru` kg. Rekap WA / Cetak (juga dari dokumen, `tdHitungDariDok`): "uang hari baru di laci −Rp… (00.00–jam, n catatan)", "Tinggal di
   laci … (tanpa uang hari baru)", "di laci sebenarnya". Lembar tertutup: laci dihitung (fisik) + "Uang hari baru dipisah".
