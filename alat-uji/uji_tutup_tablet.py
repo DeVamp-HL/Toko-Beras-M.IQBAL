@@ -295,6 +295,11 @@ def periksa_statis(t):
     U = t[UG]
     ok('Uang › Tutup hari: hitungan tablet di blok laci & di lembar yang sudah tertutup (tutup ulang)', "const laci = h`<div>${pitaHitungTablet(s, d, H, false)}" in U and "${pitaHitungTablet(s, d, H, true)}" in U and 'data-aksi="tdHlPakai"' in U and 'data-aksi="tdHlTolakBuka"' in U)
     ok('Uang › Uang keluar: pita hitungan laci menunggu → buka Tutup hari', 'data-k="hl-pita"' in U and 'data-aksi="tdHlKeTutup"' in U)
+    # paket A (TH-4 / TH-2 / UK-5 tampilan, 2 Des 2026): langkah amankan terkunci selama hitungan tablet dipakai + pita catatan laci tanpa jam
+    tl = re.search(r"tdLangkah: \(\{ kLangkah: k, st: nilai \}\) => \{(.*?)\n", U); tl = tl.group(1) if tl else ''
+    ok('tdLangkah memeriksa amankanTetap SEBELUM mengubah status (langkah amankan dari tablet tidak bisa dibuka)', 0 <= tl.find("if (k === 'amankan' && H.amankanTetap) return set(") < tl.find('ubahDraf(') , tl[:160])
+    ok('tombol amankan terkunci berlabel "✓ Sudah dipindah di tablet Rp…" tanpa "ketuk untuk membuka lagi"', "(k === 'amankan' && H.amankanTetap ? '✓ Sudah dipindah di tablet ' + RP(H.amankanTetap) : '✓ ' + label + ' — ketuk untuk membuka lagi')" in U)
+    ok('pita hitungan tablet menyebut catatan laci hari ini tanpa jam (dianggap sebelum dihitung)', "H.tablet.sesudah.nTakBerjam + ' catatan laci hari ini tanpa jam — dianggap sebelum dihitung'" in U)
     ok('papan Persetujuan menolak "Setujui" hitungan laci; tindakan sama dengan tutup-hari-logika', "if (m.tindakan === SS_HITUNG_LACI && setuju) return { tolak:" in t[SL] and "export const SS_HITUNG_LACI = 'hitungLaci';" in t[SL] and "export const HL_TINDAKAN = 'hitungLaci';" in t[TDL])
     ok('kabar dalam aplikasi → layar Uang untuk hitungan laci', "hitungLaci: 'Hitungan laci dari tablet'" in t[KB] and "m.tindakan === 'hitungLaci' ? 'uang' : 'menu'" in t[KB])
     ok('push HP menyebut hitungan laci & membuka Uang', "hitungLaci: 'Hitungan laci'" in t[FN] and "t === 'barangMasuk' || t === 'hitungLaci' ? 'uang' : 'menu'" in t[FN])
@@ -343,6 +348,9 @@ def main():
             ('paket A: penutupan tanpa tanda aturanSusulan', TDL, T.replace("sistemBaru: true, aturanSusulan: 2, dihitung:", "sistemBaru: true, dihitung:")),
             ('hitungan lewat tengah malam ikut ditambah catatan sesudahnya', TDL, T.replace("if (!/^\\d\\d:\\d\\d$/.test(J) || String(tglTulis || '') !== String(iso)) return out;", "if (!/^\\d\\d:\\d\\d$/.test(J)) return out;")),
             ('laci tutupHari = hitungan tablet, bukan laci saat ditutup', TDL, T.replace("kasFisikLaci: H.hitungKini,", "kasFisikLaci: H.hitung,")),
+            ('paket A: langkah amankan dari tablet bisa dibuka lagi (penjaga dicabut)', UG, t[UG].replace("if (k === 'amankan' && H.amankanTetap) return set(", "if (false) return set(")),
+            ('paket A: label amankan terkunci kembali "ketuk untuk membuka lagi"', UG, t[UG].replace("(k === 'amankan' && H.amankanTetap ? '✓ Sudah dipindah di tablet ' + RP(H.amankanTetap) : '✓ ' + label + ' — ketuk untuk membuka lagi')", "'✓ ' + label + ' — ketuk untuk membuka lagi'")),
+            ('paket A: pita tanpa kalimat catatan tanpa jam', UG, t[UG].replace("' catatan laci hari ini tanpa jam — dianggap sebelum dihitung'", "''")),
             ('brankas tablet diganti rumus', TDL, T.replace("amankanTetap !== null ? amankanTetap : Math.max(", "false ? amankanTetap : Math.max(")),
             ('hitungan dipakai tidak ditandai disetujui', TDL, T.replace("dipakai ? { status: 'disetujui', tutupJam: w.jam } :", "dipakai ? { status: 'menunggu' } :")),
             ('hitungan lain hari itu tetap menunggu', TDL, T.replace("(m.status || 'menunggu') === 'menunggu' && String(m.tanggal || '') === iso).forEach(", "(m.status || 'menunggu') === 'menunggu' && String(m.tanggal || '') === iso && H.tablet && String(m.id) === H.tablet.id).forEach(")),
