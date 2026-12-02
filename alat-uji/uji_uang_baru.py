@@ -272,8 +272,51 @@ var BO = bukuOwner(20); ok('buku owner: terbaru di atas (saling lunaskan), setia
   pasok('penjualan', jualAsli); pasok('piutangMutasi', piuAsli);
 })();
 
+__UP1__
 __K5K6__
 print(JSON.stringify({ lulus: lulus, gagal: gagal }));
+"""
+
+# paket B (2 Des 2026, UP-1): pembayaran KEDUA untuk orang yang sama di HARI YANG SAMA. Dulu kunci baris gaji = nama + tanggal, jadi baris kedua MENGGANTI
+# baris pertama (gaji, kas keluar & laba salah). Kotak pasir direset di awal blok (K5 sesudahnya mereset lagi). Angka contoh.
+UP1 = r"""
+(function () {
+  Object.keys(KOTAK).forEach(function (n) { pasok(n, KOTAK[n]); }); localStorage.setItem('miqbal_titik_kas_v1', JSON.stringify({ tanggal: '2026-09-15', laci: 2000000, brankas: 10000000, rekening: 3000000, amplop: 1000000 }));
+  var bln = function (b) { return ambilBiayaBulanan().find(function (x) { return x.bulan === b; }) || {}; };
+  var orang = function (b, nama) { return (bln(b).rincianGaji || []).filter(function (r) { return r.orang === nama; }).map(function (r) { return [r.nama, r.gaji]; }); };
+  var Wj = function (tgl, jam) { return { tanggal: tgl, jam: jam, kini: W.kini, idUnik: W.idUnik }; };
+  // (a) dua bonus di waktu yang sama
+  var g0 = Number(bln('2026-09').gaji) || 0, k0 = kasPada();
+  var A1 = tulis(susunBonus('Hana', { ketik: '50.000', alasan: 'Bantu bongkar' }, W)), A2 = tulis(susunBonus('Hana', { ketik: '30.000', alasan: 'Lembur' }, W));
+  ok('UP-1 (a) bonus 50.000 lalu 30.000 di jam yang sama: DUA baris bonus Hana, gaji bulan ini +80.000, kas −80.000; kunci slip pertama tetap bentuk lama, yang kedua berbeda',
+    J(orang('2026-09', 'Hana')) === J([['Hana · bonus · 19 Sep 2026', 50000], ['Hana · bonus · 19 Sep 2026 · 10:00', 30000]]) && Number(bln('2026-09').gaji) === g0 + 80000 && kasPada() === k0 - 80000
+    && A1.slip.kunci === 'Hana · bonus · 19 Sep 2026' && A2.slip.kunci === 'Hana · bonus · 19 Sep 2026 · 10:00'
+    && bln('2026-09').tanggalBayarGaji[A2.slip.kunci] === '2026-09-19' && bln('2026-09').dariPos['gaji:' + A2.slip.kunci] === 'laci', J([orang('2026-09', 'Hana'), Number(bln('2026-09').gaji) - g0, kasPada() - k0]));
+  // (b) upah sampai kemarin pagi, lalu hari ini diisi dan dibayar sore
+  var l0 = saldoKantong().laci;
+  var B1 = tulis(susunBayarUpah('Alfa Contoh', 'tidak', W)); tulis(susunAbsen('Alfa Contoh', '2026-09-19', 1, W)); var B2 = tulis(susunBayarUpah('Alfa Contoh', 'tidak', Wj('2026-09-19', '16:00')));
+  ok('UP-1 (b) upah sampai kemarin 990.000 (pagi), lalu hari ini diisi & dibayar 60.000 (sore): DUA baris gaji, laci turun 1.050.000; kunci kedua "… · 16:00"',
+    J(orang('2026-09', 'Alfa Contoh')) === J([['Alfa Contoh · 19 Sep 2026', 990000], ['Alfa Contoh · 19 Sep 2026 · 16:00', 60000]]) && saldoKantong().laci === l0 - 1050000
+    && B1.slip.kunci === 'Alfa Contoh · 19 Sep 2026' && B2.slip.kunci === 'Alfa Contoh · 19 Sep 2026 · 16:00', J([orang('2026-09', 'Alfa Contoh'), l0 - saldoKantong().laci]));
+  // (c) lewat tengah malam: tanggalnya sudah beda, jadi tanpa akhiran
+  var C1 = tulis(susunBonus('Gama', { ketik: '10.000', alasan: 'Lembur' }, Wj('2026-09-19', '23:59'))), C2 = tulis(susunBonus('Gama', { ketik: '10.000', alasan: 'Lembur' }, Wj('2026-09-20', '00:01')));
+  ok('UP-1 (c) bonus 23.59 lalu 00.01: dua kunci TANPA akhiran (tanggalnya beda), dua baris', C1.slip.kunci === 'Gama · bonus · 19 Sep 2026' && C2.slip.kunci === 'Gama · bonus · 20 Sep 2026'
+    && orang('2026-09', 'Gama').length === 2, J([C1.slip.kunci, C2.slip.kunci, orang('2026-09', 'Gama')]));
+  // (d) upah melintas Agu–Sep; bulan KEDUA sudah punya baris berkunci sama (catatan tanpa slip) → kunci bebas di kedua bulan
+  pasok('absenKaryawan', ambilAbsenKaryawan().concat([{ id: 'dedi contoh|2026-08', nama: 'Dedi Contoh', bulan: '2026-08', hari: { '2026-08-30': 1, '2026-08-31': 1 } },
+    { id: 'dedi contoh|2026-09', nama: 'Dedi Contoh', bulan: '2026-09', hari: (function () { var h = {}; for (var d = 1; d <= 18; d++) h['2026-09-' + (d < 10 ? '0' : '') + d] = 1; return h; })() }]));
+  var b9 = JSON.parse(J(bln('2026-09'))); b9.rincianGaji = (b9.rincianGaji || []).concat([{ nama: 'Dedi Contoh · 19 Sep 2026', hari: 0, gaji: 100000, orang: 'Dedi Contoh', sistemBaru: true }]);
+  b9.gaji = b9.rincianGaji.reduce(function (a, r) { return a + (Number(r.gaji) || 0); }, 0); terapkanKeCache([{ koleksi: 'biayaBulanan', data: b9 }]);
+  var D1 = tulis(susunBayarUpah('Dedi Contoh', 'tidak', W));
+  ok('UP-1 (d) upah Agu–Sep sedangkan September sudah punya baris "Dedi Contoh · 19 Sep 2026": kunci baru dipakai di KEDUA bulan, baris lama September utuh',
+    D1.slip.kunci === 'Dedi Contoh · 19 Sep 2026 · 10:00' && J(orang('2026-08', 'Dedi Contoh')) === J([[D1.slip.kunci, 120000]])
+    && J(orang('2026-09', 'Dedi Contoh')) === J([['Dedi Contoh · 19 Sep 2026', 100000], [D1.slip.kunci, 1080000]]), J([D1.slip.kunci, orang('2026-08', 'Dedi Contoh'), orang('2026-09', 'Dedi Contoh')]));
+  // (e) jalur layar Uang › Upah: upah ditolak "tidak ada hari" → bonus (POLA = aturan uang.js yang sama), dua kali
+  var layar = function (nama, bonusU, w) { var adaBonus = Number(String(bonusU.ketik || '').replace(/\D/g, '')) > 0; var r = susunBayarUpah(nama, 'semua', w, bonusU);
+    if (r.tolak && adaBonus && POLA.test(r.tolak)) r = susunBonus(nama, bonusU, w); return tulis(r); };
+  var E1 = layar('Ika Contoh', { ketik: '15.000', alasan: 'Hari raya' }, W), E2 = layar('Ika Contoh', { ketik: '15.000', alasan: 'Hari raya' }, W);
+  ok('UP-1 (e) jalur layar Uang (upah ditolak → bonus) dua kali di jam yang sama: DUA baris bonus', E1.slip.jenis === 'bonus' && E2.slip.kunci !== E1.slip.kunci && orang('2026-09', 'Ika Contoh').length === 2, J(orang('2026-09', 'Ika Contoh')));
+})();
 """
 
 K5K6 = r"""
@@ -496,8 +539,14 @@ def jalan(js):
     return json.loads(r.stdout.strip().split('\n')[-1]), ''
 
 
+def pola_layar():
+    """paket B (UP-1): aturan "upah ditolak → bayar sebagai bonus" diambil dari uang.js yang sungguhan (upBayar), bukan disalin."""
+    m = re.search(r"if \(r\.tolak && adaBonus && (/[^/]+/)\.test\(r\.tolak\)\) r = UP\.susunBonus\(", open(os.path.join(AKAR, 'baru/js/layar/uang.js'), encoding='utf-8').read())
+    return m.group(1) if m else '/POLA-TIDAK-TERBACA-DARI-UANG-JS/'
+
+
 def utama(js):
-    h, e = jalan(JAM_TETAP + js + '\nvar KOTAK = ' + json.dumps(KOTAK) + ';\n' + SKENARIO.replace('__K5K6__', K5K6))
+    h, e = jalan(JAM_TETAP + js + '\nvar KOTAK = ' + json.dumps(KOTAK) + ';\nvar POLA = ' + pola_layar() + ';\n' + SKENARIO.replace('__UP1__', UP1).replace('__K5K6__', K5K6))
     if h is None: return 0, ['JSC JATUH: ' + e]
     return h['lulus'], h['gagal']
 
@@ -555,7 +604,10 @@ if __name__ == '__main__':
             '"sejak terakhir dibayar" mengabaikan slip sistem baru': js.replace("if (sampai) M = { mulai: ugTambahHari(sampai, 1), sumber: 'slip',", "if (false) M = { mulai: ugTambahHari(sampai, 1), sumber: 'slip',"),
             'hari belum diisi dianggap tidak masuk (bayar tetap jalan)': js.replace("if (H.kosongLama > 0) return { tolak: H.kosongLama + ' hari belum diisi", "if (false) return { tolak: H.kosongLama + ' hari belum diisi"),
             'potongan kasbon ditulis "Potong gaji" (mesin lama mengalokasikannya ke baris lain)': js.replace("caraBayar: 'Dipotong upah', catatan: 'dipotong dari upah '", "caraBayar: 'Potong gaji', catatan: 'dipotong dari upah '"),
-            'baris gaji bernama polos (dua pembayaran sebulan saling menimpa)': js.replace("const kunci = String(nama).trim() + ' · ' + tanggalPendek(w.tanggal); const perBulan = {};", "const kunci = String(nama).trim(); const perBulan = {};"),
+            'baris gaji bernama polos (dua pembayaran sebulan saling menimpa)': js.replace("const kunciDasar = String(nama).trim() + ' · ' + tanggalPendek(w.tanggal); const perBulan = {};", "const kunciDasar = String(nama).trim(); const perBulan = {};"),
+            # paket B (2 Des 2026, UP-1)
+            'UP-1: kunci baris gaji selalu bentuk dasar (pembayaran kedua hari itu menimpa yang pertama)': js.replace("  if (!pakai.has(dasar)) return dasar;", "  return dasar;"),
+            'UP-1: kunci baris gaji hanya memeriksa bulan pertama': js.replace("ambilBiayaBulanan().forEach((b) => { if (!bulan.has(String(b.bulan))) return;", "ambilBiayaBulanan().forEach((b) => { if (String(b.bulan) !== String((bulanList || [])[0])) return;"),
             'setengah hari dibayar penuh': js.replace("const upNilaiHari = (x, th) => (x === 1 ? th : x === 0.5 ? Math.round(th / 2) : 0);", "const upNilaiHari = (x, th) => (x === 1 ? th : x === 0.5 ? th : 0);"),
             'tarif upah angka mati (setelan owner diabaikan)': js.replace("const a = ugAturDok('upah') || {}; const tarif = isFinite(Number(a.tarif)) && Number(a.tarif) > 0 ? Math.round(Number(a.tarif)) : ATUR_UPAH_BAWAAN.tarif;", "const a = ugAturDok('upah') || {}; const tarif = ATUR_UPAH_BAWAAN.tarif;"),
             'gaji bulan berjalan yang dibayar tengah bulan menutup SELURUH bulan (hari sesudah tanggal bayar terkunci)': js.replace("const tutup = tgl < akhir ? tgl : akhir; if (tutup > sampai) sampai = tutup;", "const tutup = akhir; if (tutup > sampai) sampai = tutup;"),

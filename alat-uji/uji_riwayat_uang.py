@@ -19,7 +19,7 @@ sys.path.insert(0, SINI)
 import bundel_baru  # noqa: E402
 import uji_uang_baru as UB  # noqa: E402
 JSC = UB.JSC
-RUL = 'baru/js/layar/riwayat-uang-logika.js'; TK = 'baru/js/data/toko.js'; MN = 'baru/js/layar/menu.js'; ML = 'baru/js/layar/menu-logika.js'; IDX = 'baru/index.html'
+RUL = 'baru/js/layar/riwayat-uang-logika.js'; UPL = 'baru/js/layar/upah-logika.js'; TK = 'baru/js/data/toko.js'; MN = 'baru/js/layar/menu.js'; ML = 'baru/js/layar/menu-logika.js'; IDX = 'baru/index.html'
 MODUL = list(dict.fromkeys(UB.MODUL + ['baru/js/data/hemat-baca.js', 'baru/js/layar/titipan-logika.js', RUL]))
 STATIS = [MN, ML, IDX]
 
@@ -229,6 +229,26 @@ pasok('aturanToko', cacheMentah('aturan').concat([{ id: 'kunciPeriode', sampaiBu
 cek('bulan terkunci: batal & pulihkan ditolak', !!ruSusunBatal('pengeluaranHarian', 'ru-h3', 'x', W).tolak && !!ruSusunPulih(idA, W).tolak);
 cek('bulan terkunci: batal upah & tagihan, pulihkan tagihan ditolak', /dikunci/.test(ruSusunBatal('slipUpah', String(BU3.slip.id), 'x', W).tolak || '') && /dikunci/.test(ruSusunBatal('biayaBulanan', '2026-09|internet', 'x', W).tolak || '')
   && !!ruSusunPulih(RL2.dokumen[0].data.id, W).tolak);
+// ---------- paket B (2 Des 2026, UP-1): dua bonus orang yang sama di HARI YANG SAMA — batal / pulih slip menyentuh barisnya sendiri saja ----------
+// Dulu kunci baris gaji = nama + tanggal: bonus kedua MENGGANTI baris bonus pertama, dan batal slip pertama ikut menghapus baris kedua. Kotak pasir, angka contoh.
+pasok('aturanToko', cacheMentah('aturan').filter(function (a) { return a.id !== 'kunciPeriode'; }));
+(function () {
+  var NB = 'Pekerja Bonus', WB = { tanggal: '2026-09-19', jam: '17:00', kini: '2026-09-19T10:00:00.000Z', idUnik: W.idUnik };
+  var baris = function () { return (dokBln('2026-09').rincianGaji || []).filter(function (r) { return r.orang === NB; }).map(function (r) { return [r.nama, r.gaji]; }); };
+  var B1 = susunBonus(NB, { ketik: '50000', alasan: 'Rajin' }, WB); terap(B1); var B2 = susunBonus(NB, { ketik: '30000', alasan: 'Rajin' }, WB); terap(B2);
+  cek('UP-1 dua bonus hari yang sama: DUA baris gaji (50.000 & 30.000); kunci slip pertama bentuk lama, yang kedua berakhiran jam',
+    !B1.tolak && !B2.tolak && B1.slip.kunci === NB + ' · bonus · 19 Sep 2026' && B2.slip.kunci === NB + ' · bonus · 19 Sep 2026 · 17:00' && J(baris()) === J([[B1.slip.kunci, 50000], [B2.slip.kunci, 30000]]),
+    [B1.tolak || B1.slip.kunci, B2.tolak || B2.slip.kunci, baris()]);
+  var kas0 = kasPada(); var RB1 = ruSusunBatal('slipUpah', String(B1.slip.id), 'Salah catat', W); terap(RB1);
+  cek('UP-1 batal slip bonus PERTAMA: hanya barisnya yang hilang, baris bonus kedua utuh; kas berbalik sebesar slip pertama saja (+50.000)',
+    !RB1.tolak && J(baris()) === J([[B2.slip.kunci, 30000]]) && kasPada() === kas0 + 50000, [RB1.tolak, baris(), kasPada() - kas0]);
+  var PB1 = ruSusunPulih(RB1.dokumen[0].data.id, W); terap(PB1);
+  cek('UP-1 pulihkan slip pertama: kembali tanpa tolakan, dua baris lagi, kas kembali', !PB1.tolak && baris().length === 2 && kasPada() === kas0, [PB1.tolak, baris()]);
+  var RB1b = ruSusunBatal('slipUpah', String(B1.slip.id), 'Salah catat', W); terap(RB1b);
+  var B3 = susunBonus(NB, { ketik: '20000', alasan: 'Rajin' }, WB); terap(B3); var PB1b = ruSusunPulih(RB1b.dokumen[0].data.id, W); if (!PB1b.tolak) terap(PB1b);
+  cek('UP-1 batal slip #1, bonus lain di hari & menit yang sama, lalu pulihkan #1: bonus baru TIDAK memakai kunci #1 (salinan di daftar Dibatalkan ikut dihitung), pulihkan berhasil → tiga baris',
+    !B3.tolak && B3.slip.kunci === NB + ' · bonus · 19 Sep 2026 · 17:00 · 2' && !PB1b.tolak && baris().length === 3, [B3.tolak || B3.slip.kunci, PB1b.tolak, baris()]);
+})();
 print(J(hasil));
 """
 
@@ -420,6 +440,9 @@ def main():
             ('tagihan/upah: tempat uang diabaikan (semua dianggap laci)', RUL, R.replace("ingatGerakanKas().forEach((r) => { if (r.id || !cocok(r)) return; const k = tempatnya(r);", "ingatGerakanKas().forEach((r) => { if (r.id || !cocok(r)) return; const k = 'laci';")),
             ('tagihan: tahun ditutup tetap bisa dipulihkan', RUL, R.replace("|| bagian.map((b) => tolakBukuDitutup({ bulan: b && b.bulan }, 'catatannya tidak dipulihkan lagi') || tolakBukuDitutup({ tanggal: b && b.tanggalBayar }, 'catatannya tidak dipulihkan lagi')).find(Boolean) || '';", "|| '';")
              .replace("|| ruPosDitutup(b.bulan, b.tanggalBayar, 'catatannya tidak dipulihkan lagi');\n  if (k) return { tolak: k };", ";\n  if (k) return { tolak: k };")),
+            # paket B (2 Des 2026, UP-1): kunci baris gaji pembayaran kedua hari yang sama
+            ('UP-1: kunci baris gaji tidak membaca salinan slip yang dibatalkan (pulihkan bertabrakan)', UPL, t[UPL].replace("  (cacheMentah('bukuHapus') || []).forEach((x) => {", "  [].forEach((x) => {")),
+            ('UP-1: kunci baris gaji selalu nama + tanggal (pembayaran kedua menimpa yang pertama)', UPL, t[UPL].replace("  if (!pakai.has(dasar)) return dasar;", "  return dasar;")),
             ('bayar tagihan tanpa jam bayar', 'baru/js/layar/uang-logika.js', t['baru/js/layar/uang-logika.js'].replace("  if (w.jam) data.jamBayarPos = ", "  if (false) data.jamBayarPos = ")),
             ('tombol Batalkan tidak tergambar', MN, t[MN].replace('data-aksi="ruBuka" data-k-ru=', 'data-k-ru=')),
             ('panel memakai nama yang tidak ada (layar jatuh)', MN, t[MN].replace("{ daftar: RU.ruDaftar, orang: RU.ruOrang, periksa: RU.ruPeriksa }", "{ daftar: RU.ruDaftarX, orang: RU.ruOrang, periksa: RU.ruPeriksa }")),
