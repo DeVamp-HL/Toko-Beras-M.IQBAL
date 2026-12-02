@@ -232,18 +232,24 @@ export function tdHitungDariDok(dok) {
   const baris = Array.isArray(dok.timbang) ? dok.timbang.filter((x) => x && x.merk) : [];
   const timbang = baris.filter((x) => !x.dibawa).map((x) => { const sistem = n(x.sistem), nyata = n(x.fisik); const beda = tdB1(nyata - sistem); return { merk: String(x.merk), sistem, nyata, beda, teks: beda === 0 ? 'cocok' : (beda > 0 ? 'lebih ' : 'kurang ') + KG(Math.abs(beda)) }; });
   const timbangDibawa = baris.filter((x) => x.dibawa).map((x) => ({ merk: String(x.merk), sistem: n(x.sistem), fisik: n(x.fisik), dibawa: String(x.dibawa) }));
+  // tinjauan K17: dokumen hanya menyimpan barang yang SUDAH ditimbang. Langkah timbang yang tidak beres (belum / dilewati): barang terlaris hari itu yang tidak
+  // ditimbang dihitung ulang dari jualan hari itu (sama dengan hitungTutup) — dulu selalu 0, rekapnya "tidak ada beras karung/literan keluar" padahal ada
+  // yang tidak ditimbang. Langkah beres = semua sudah ditimbang (tombol CATAT HASIL TIMBANG menolak bila masih ada yang belum).
+  const sudahDitimbang = timbang.map((m) => m.merk);
+  const belumTimbang = (status.find((s) => s.id === 'timbang') || {}).st === 'beres' ? 0 : barangTimbang(iso).filter((m) => sudahDitimbang.indexOf(String(m.merk)) < 0).length;
   const mdr = dok.mdr && typeof dok.mdr === 'object' ? dok.mdr : {}; const rekNyata = mdr.nyata === null || mdr.nyata === undefined || mdr.nyata === '' ? null : n(mdr.nyata);
   return { iso, R, dariDok: true, hitung, hitungKini, tablet, amankanTetap: dt && n(dt.amankan) > 0 ? n(dt.amankan) : null, selisih: wtSelisih(dok), perluAlasan: !!dok.alasanSelisih, alasanJadi: String(dok.alasanSelisih || ''),
     mdrJadi: n(mdr.jadi), mdrDicatat: mdr.pilih === 'sudah' || (mdr.pilih === 'beda' && rekNyata !== null), rekNyata, labaHari: n(dok.labaHari), sisihJadi: n(dok.sisihJadi), amankanJadi: n(dok.amankanJadi),
-    laciAkhir: n(dok.kasAwalBesokLaci), timbang, timbangDibawa, belumTimbang: 0, bedaTimbang: tdB1(timbang.reduce((a, m) => a + m.beda, 0)), status, dilewati: Array.isArray(dok.dilewati) ? dok.dilewati.slice() : [],
+    laciAkhir: n(dok.kasAwalBesokLaci), timbang, timbangDibawa, belumTimbang, bedaTimbang: tdB1(timbang.reduce((a, m) => a + m.beda, 0)), status, dilewati: Array.isArray(dok.dilewati) ? dok.dilewati.slice() : [],
     cod: ajCodBelumSetor(iso), titipan: tpMenungguSampai(iso) };
 }
-/** Baris rekap "Timbang cepat" — paket A (TH-5): timbang tutup sebelumnya yang dibawa (tidak ditimbang ulang) disebut "dari tutup jam X", bukan dilewati / belum. */
+/** Baris rekap "Timbang cepat" — paket A (TH-5): timbang tutup sebelumnya yang dibawa (tidak ditimbang ulang) disebut "dari tutup jam X", bukan dilewati / belum.
+ *  "belum" juga dibaca dari belumTimbang: rekap dari dokumen hanya memuat barang yang sudah ditimbang (tinjauan K17). */
 function tdTeksTimbang(H) {
   const D = H.timbangDibawa || []; const bawa = D.length ? 'dari tutup jam ' + D.map((x) => x.dibawa).filter((j, i, a) => j && a.indexOf(j) === i).join(' & ') + ': ' + D.map((x) => x.merk + ' ' + (tdB1(x.fisik - x.sistem) === 0 ? 'cocok' : (x.fisik < x.sistem ? 'kurang ' : 'lebih ') + KG(Math.abs(tdB1(x.fisik - x.sistem))))).join(', ') : '';
   const kini = H.belumTimbang === 0 && H.timbang.length && H.status.find((s) => s.id === 'timbang').st === 'beres' ? (H.bedaTimbang === 0 ? 'semua cocok' : (H.bedaTimbang < 0 ? 'kurang ' : 'lebih ') + KG(Math.abs(H.bedaTimbang)) + ' (masuk susut)') : '';
   if (kini || bawa) return [kini, bawa].filter(Boolean).join(' · ');
-  return H.belumTimbang === 0 && H.timbang.length ? (H.bedaTimbang === 0 ? 'semua cocok' : (H.bedaTimbang < 0 ? 'kurang ' : 'lebih ') + KG(Math.abs(H.bedaTimbang)) + ' (masuk susut)') : (H.status.find((s) => s.id === 'timbang').st === 'dilewati' ? 'dilewati' : H.timbang.length ? 'belum' : 'tidak ada beras karung/literan keluar');
+  return H.belumTimbang === 0 && H.timbang.length ? (H.bedaTimbang === 0 ? 'semua cocok' : (H.bedaTimbang < 0 ? 'kurang ' : 'lebih ') + KG(Math.abs(H.bedaTimbang)) + ' (masuk susut)') : (H.status.find((s) => s.id === 'timbang').st === 'dilewati' ? 'dilewati' : H.timbang.length || H.belumTimbang ? 'belum' : 'tidak ada beras karung/literan keluar');
 }
 export function teksRekap(H, iso, jam) {
   const L = ['TOKO BERAS M.IQBAL', 'REKAP TUTUP HARI · ' + tanggalPendek(iso) + (jam ? ' ' + jam : ''), ''];
