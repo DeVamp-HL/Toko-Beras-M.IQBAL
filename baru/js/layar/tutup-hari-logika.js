@@ -244,8 +244,9 @@ export function hitungTutup(D, kini) {
   const tanyaHB = hbBoleh && !hbTablet && !hbUlang && (HB.n > 0 || kgDitimbang.length > 0);
   const hariBaru = hbBoleh && (tanyaHB || ((hbTablet || hbUlang) && (HB.n > 0 || timbang.some((m) => m.kgHariBaru > 0)))) ? Object.assign({}, HB, { pilih: pilihHB, terapkan: terapHB, tanya: tanyaHB, tablet: hbTablet, ulang: hbUlang ? String(R.sudah.jam || '') : '', saatHitung,
     kg: timbang.filter((m) => m.nyata !== null && m.kgHariBaruAda > 0).map((m) => ({ merk: m.merk, kg: m.kgHariBaruAda, dipakai: m.kgHariBaru > 0 })) }) : null;
-  const uangHB = hariBaru && HB.n ? (HB.net < 0 ? '−' : '') + RP(Math.abs(HB.net)) + ' (' + HB.n + ' catatan sesudah 00.00)' : '';
-  const tolakHariBaru = hariBaru && hariBaru.tanya && !pilihHB ? 'Tutup lewat tengah malam: ' + [uangHB ? 'uang hari baru ' + uangHB + ' sudah di laci' : '', kgDitimbang.length ? 'beras terjual sesudah 00.00 sebelum ditimbang' : ''].filter(Boolean).join(' dan ') + ' — pilih dulu: dihitung SEKARANG atau SEBELUM 00.00' : '';
+  // sanggahan K31: uang hari baru MINUS (lebih banyak keluar dari laci) disebut "sudah keluar dari laci", bukan "−Rp… sudah di laci"
+  const uangHB = hariBaru && HB.n ? RP(Math.abs(HB.net)) + ' (' + HB.n + ' catatan sesudah 00.00) sudah ' + (HB.net < 0 ? 'keluar dari laci' : 'di laci') : '';
+  const tolakHariBaru = hariBaru && hariBaru.tanya && !pilihHB ? 'Tutup lewat tengah malam: ' + [uangHB ? 'uang hari baru ' + uangHB : '', kgDitimbang.length ? 'beras terjual sesudah 00.00 sebelum ditimbang' : ''].filter(Boolean).join(' dan ') + ' — pilih dulu: dihitung SEKARANG atau SEBELUM 00.00' : '';
   const tolakHBLaci = tolakHariBaru && HB.n > 0 ? tolakHariBaru : '';
   // TH-5: timbang tutup sebelumnya untuk merek yang TIDAK ditimbang ulang sekarang tetap berlaku (penyesuaiannya tidak dihapus) — dibawa ke dokumen & rekap
   const ulangKini = beres('timbang') ? timbang.filter((m) => m.nyata !== null).map((m) => m.merk) : [];
@@ -289,7 +290,7 @@ export function rekapTutup(H) {
     // owner 22 Nov 2026: uang laci yang tercatat sesudah hitungan tablet (laci sekarang = hitungan + ini)
     ...(H.tablet && H.tablet.sesudah.n ? [['  tercatat sesudah dihitung', (H.tablet.sesudah.net < 0 ? '−' : '+') + RP(Math.abs(H.tablet.sesudah.net)), '']] : []),
     // K31: uang hari baru (sesudah 00.00) yang sudah di laci saat dihitung — dipisah dari laci hari yang ditutup. Label ≤ 30 huruf: teksRekap memotong label di 30.
-    ...(tdHbDipisah(H) ? [['  uang hari baru di laci', (H.hariBaru.net < 0 ? '+' : '−') + RP(Math.abs(H.hariBaru.net)) + ' (00.00–' + H.hariBaru.jam + ', ' + H.hariBaru.n + ' catatan)', '']] : []), ['Selisih laci', H.hitung > 0 ? (H.selisih === null ? 'tidak bisa dihitung' : H.selisih === 0 ? 'pas' : RP(H.selisih) + (H.perluAlasan && H.alasanJadi ? ' · ' + H.alasanJadi : '')) : '—', H.hitung > 0 && H.selisih !== 0 ? 'awas' : ''],
+    ...(tdHbDipisah(H) ? [[H.hariBaru.net < 0 ? '  uang hari baru keluar laci' : '  uang hari baru di laci', (H.hariBaru.net < 0 ? '+' : '−') + RP(Math.abs(H.hariBaru.net)) + ' (00.00–' + H.hariBaru.jam + ', ' + H.hariBaru.n + ' catatan)', '']] : []), ['Selisih laci', H.hitung > 0 ? (H.selisih === null ? 'tidak bisa dihitung' : H.selisih === 0 ? 'pas' : RP(H.selisih) + (H.perluAlasan && H.alasanJadi ? ' · ' + H.alasanJadi : '')) : '—', H.hitung > 0 && H.selisih !== 0 ? 'awas' : ''],
     ['Disisihkan ke amplop laba', H.sisihJadi > 0 ? RP(H.sisihJadi) : (H.status.find((s) => s.id === 'sisih').st === 'dilewati' ? 'dilewati' : 'belum'), ''], ['Diamankan ke brankas', H.amankanJadi > 0 ? RP(H.amankanJadi) : (H.status.find((s) => s.id === 'amankan').st === 'dilewati' ? 'dilewati' : 'belum'), ''],
     ['Timbang cepat', tdTeksTimbang(H), ''],
     ['Tinggal di laci', H.hitung > 0 ? RP(H.laciAkhir) + (tdHbDipisah(H) ? ' (tanpa uang hari baru)' : '') : '—', 'jumlah'],

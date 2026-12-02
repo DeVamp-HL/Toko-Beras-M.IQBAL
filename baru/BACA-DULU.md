@@ -4886,7 +4886,9 @@ Timbang pagi sesudah ada jualan hari baru = penyesuaian stok palsu.
   satu catatan; baris tanpa jam tidak ikut, disebut) — atau beras terjual sesudah 00.00 pada merek yang sudah ditimbang. Dua pilihan WAJIB (`D.hariBaru`):
   **SEKARANG** → laci hari yang ditutup `laciBuku` = laci dihitung − uang hari baru; selisih, `kasFisikLaci`, laci dibawa ke besok & titik kas memakai `laciBuku`
   (catatan itu tidak dobel di laci seharusnya hari berikutnya); saran amankan & batas sisihan tetap dari uang FISIK (patokan laci bisa minus — jujur di buku: uang
-  hari baru sudah ikut dipindah ke brankas). **SEBELUM 00.00** → seperti dulu. Belum memilih: langkah laci & TUTUP ditolak berkalimat. Jam laci dihitung =
+  hari baru sudah ikut dipindah ke brankas). **SEBELUM 00.00** → seperti dulu. Belum memilih: langkah laci & TUTUP ditolak berkalimat. Uang hari baru MINUS
+  (lebih banyak keluar dari laci — data toko cadangan 2 Des: 4 dari 9 malam) berkalimat searah: "sudah keluar dari laci", "malam … KURANG dan besok LEBIH",
+  "Dihitung SEKARANG — sesudah Rp… keluar", rekap "uang hari baru keluar laci +Rp…" (sanggahan K31). Jam laci dihitung =
   pecahan terakhir diketik (`D.laciSaat`), selain itu saat tutup. Tutup sebelum 00.00: tidak ada yang ditanya maupun dikurangkan (byte-sama, `--banding 7a43e76`).
 - **Tablet:** hitungan laci bertanggal tulis sesudah hari yang ditutup (`hitungTgl` > hari itu) → otomatis seperti SEKARANG, batasnya jam hitungan, tanpa
   bertanya. Kiriman tablet tidak berubah; lembar tablet menyebut "X kg terjual sesudah 00.00" di timbang cepat.
