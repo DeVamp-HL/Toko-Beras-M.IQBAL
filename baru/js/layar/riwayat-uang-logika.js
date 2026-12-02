@@ -11,10 +11,12 @@
 // pinjaman owner (modalOwner setor pinjaman + utangOwnerMutasi saldoAwal, kolom pasangan) · saling lunaskan (kasbon owner + utang toko ke owner, satu jam).
 // TITIPAN tablet (dariPersetujuan): titipannya ikut ditandai "dibatalkan owner" (status ditolak + alasan) — tablet melihatnya; pulihkan = titipan kembali.
 //
-// HARI YANG SUDAH DITUTUP (pola batal nota bnTutup): catatan yang menyentuh LACI di hari yang ada penutupan berjam ≥ jam catatannya mengubah "laci seharusnya"
-// malam itu. Membatalkannya: seharusnya bergeser −L (L = pengaruh catatan ke laci; uang keluar L < 0), jadi selisih malam itu += L (fisik tetap) — tanpa ini
-// laba kena dua kali (biaya hilang DAN lebih/kurang kas tetap). Jejaknya di tutupHari.koreksiBatal. Tempat yang TIDAK dihitung fisik (rekening, brankas,
-// amplop) ada di titik kas: catatan yang sudah termuat titik kas (bertanggal sebelum titik, atau hari titik tapi sebelum titik dipasang) → titik[tempat] −= E.
+// HARI YANG SUDAH DITUTUP: catatan yang menyentuh LACI mengubah "laci seharusnya" penutupan yang memuatnya. Membatalkannya: seharusnya bergeser −L (L = pengaruh
+// catatan ke laci; uang keluar L < 0), jadi selisih malam itu += L (fisik tetap) — tanpa ini laba kena dua kali (biaya hilang DAN lebih/kurang kas tetap).
+// Jejaknya di tutupHari.koreksiBatal. Tempat yang TIDAK dihitung fisik (rekening, brankas, amplop) ada di titik kas: catatan yang sudah termuat titik kas
+// (bertanggal sebelum titik, atau hari titik tapi sebelum titik dipasang) → titik[tempat] −= E. paket A (UK-1, UK-2): SATU penyusun dengan batal nota —
+// wtSusunKoreksi (waktu-tutup-logika): penutupan yang memuat dicari menurut waktu SEBENARNYA (tutup '00:32' = dini hari berikutnya), catatan sesudah tutup /
+// di hari yang tidak ditutup ikut tutup berikutnya, patokan hasil hitungan (Catat isi) ikut dibetulkan lacinya, jendela hitungan tablet dikenali.
 // Pulihkan = kebalikannya, dinilai dari keadaan SEKARANG (titik / penutupan yang lahir sesudah pembatalan ikut benar).
 //
 // TIDAK lewat sini (disebut sebabnya di baris): catatan buatan tutup hari (MDR, amankan, sisihan, setoran nol, titik kas) → tutup ulang; pembayaran bon yang
@@ -23,12 +25,15 @@
 // yang dibatalkan hanya BAGIANNYA (baris gaji satu slip / satu pos tagihan) dan pulihkan menggabungkannya lagi ke dokumen sekarang.
 // Bulan terkunci = ditolak (tolakKunci). Tahun yang sudah ditutup buku = ditolak juga, batal & pulihkan (tolakBukuDitutup; keputusan owner K-B 23 Nov 2026).
 import { cacheMentah, ambilPengeluaranHarian, ambilKasbonMutasi, ambilModalOwner, ambilUtangOwnerMutasi, ambilAmplopLaba, ambilPindahUang, ambilUtangPemasokMutasi,
-  ambilPiutangMutasi, ambilTutupHari, ambilTitikKas, ambilSlipUpah, ambilBiayaBulanan, ingatGerakanKas, tolakKunci, tolakKunciTanggal, tolakBukuDitutup } from '../data/toko.js';
+  ambilPiutangMutasi, ambilSlipUpah, ambilBiayaBulanan, ingatGerakanKas, tolakKunci, tolakKunciTanggal, tolakBukuDitutup } from '../data/toko.js';
 import { RP, tanggalPendek } from '../inti/format.js';
-import { kantongGerakan, ugAmplopLawan, ugSesudahTitik, ugNamaTempat } from './uang-logika.js';
+import { kantongGerakan, ugAmplopLawan, ugNamaTempat } from './uang-logika.js';
 import { kunciPelanggan, POS_BIAYA_BULANAN, namaBulanPanjang } from '../mesin/pembantu.js';
-// paket A (UK-3): patokan kas yang dikoreksi membawa jam pasang aslinya (modul daun waktu-tutup-logika)
-import { wtTitikKoreksi } from './waktu-tutup-logika.js';
+// paket A (UK-1, UK-2, UK-3): satu penyusun koreksi selisih tutup hari & patokan kas (modul daun waktu-tutup-logika; patokan membawa jam pasang aslinya)
+import { wtSusunKoreksi } from './waktu-tutup-logika.js';
+// sumber jam catatan untuk penyusun koreksi: baris mesin yang membawa jamnya sendiri = 'lama'; upah (slip) & tagihan bulanan dibaca jamnya dari dokumen asal
+// sejak paket A ('baru' — penutupan yang ditulis sebelum paket ini menghitungnya sebagai sebelum tutup)
+const ruSumberJam = (koleksi) => (koleksi === 'slipUpah' || koleksi === 'biayaBulanan' ? 'baru' : 'lama');
 
 export const RU_ALASAN = [['salah', 'Salah catat'], ['dobel', 'Tercatat dua kali'], ['uji', 'Uji coba']];
 export const RU_TEMPAT = ['laci', 'brankas', 'rekening', 'amplop'];
@@ -133,52 +138,20 @@ export function ruDaftar(iso, saring) {
 export const ruOrang = (iso) => ruDaftar(iso, '').map((b) => b.oleh).filter((o, i, a) => o && a.indexOf(o) === i);
 
 // ---------- koreksi hari tertutup & titik kas ----------
-/** Penutupan yang memuat catatan bertanggal `tgl` berjam `jam` (pola bnTutup): penutupan pertama hari itu yang jamnya ≥ jam catatan. */
-function ruPenutupan(tgl, jam) {
-  const td = ambilTutupHari().find((t) => t && t.tanggal === tgl); if (!td) return null;
-  const urut = (Array.isArray(td.riwayat) ? td.riwayat.map((x, i) => ({ dok: x, i })) : []).concat([{ dok: td, i: -1 }]).sort((a, b) => ruJam(a.dok.jam).localeCompare(ruJam(b.dok.jam)));
-  const kena = urut.find((x) => ruJam(x.dok.jam) >= ruJam(jam)) || null; return kena ? { td, kena } : null;
-}
-/** tutupHari sesudah selisih penutupan `T.kena` digeser +geser (dan kasSeharusnya −geser); jejak di koreksiBatal. */
-function ruDokTutup(T, geser, jejak) {
-  const ubah = (x) => { const d = Object.assign({}, x); ['selisih', 'selisihLaci'].forEach((k) => { if (typeof d[k] === 'number') d[k] = d[k] + geser; }); if (typeof d.kasSeharusnya === 'number') d.kasSeharusnya = d.kasSeharusnya - geser; return d; };
-  let d = Object.assign({}, T.td); if (T.kena.i < 0) d = ubah(d); else d.riwayat = d.riwayat.map((x, i) => (i === T.kena.i ? ubah(x) : x));
-  d.koreksiBatal = (Array.isArray(T.td.koreksiBatal) ? T.td.koreksiBatal : []).concat([jejak]);
-  return { koleksi: 'tutupHari', data: d };
-}
-/** Catatan ini sudah termuat titik kas sekarang? (sebelum hari titik, atau hari titik tapi sebelum titik dipasang) */
-function ruDalamTitik(d) {
-  const t = ambilTitikKas(); if (!t || !t.tanggal) return false; const tgl = String(d.tanggal || '');
-  if (tgl < t.tanggal) return true; if (tgl > t.tanggal) return false;
-  return !ugSesudahTitik(t)({ t: tgl, jam: d.jam || '', id: d.id });
-}
 /**
- * Koreksi yang menyertai kelompok K bila DIBATALKAN (arah −1) atau DIPULIHKAN (+1): geser selisih penutupan (laci) & titik kas (tempat lain).
+ * Koreksi yang menyertai kelompok K bila DIBATALKAN (arah −1) atau DIPULIHKAN (+1): geser selisih penutupan yang memuatnya (laci) & titik kas (tempat lain).
  * → { dokumen: [...], akibat: [kalimat], tutup: {tanggal, jam, geser} | null, titik: {tempat: Δ} | null }
  */
-function ruKoreksi(K, arah, idBatal, kini) { return ruKoreksiDari(K[0].data, K.reduce((a, x) => ruJumlah(a, ruEfek(x.koleksi, x.data)), ruKosong()), arah, idBatal, kini); }
-/** Sama dengan ruKoreksi, dengan pengaruh `e` yang sudah dihitung (upah & tagihan: baris gaji/pos mesin tidak ber-id) dan `kepala` = { tanggal, jam, id } catatannya. */
-function ruKoreksiDari(kepala, e, arah, idBatal, kini) {
-  const dokumen = []; const akibat = [];
-  let tutup = null;
-  if (e.laci) {
-    const T = ruPenutupan(String(kepala.tanggal || ''), kepala.jam);
-    if (T) {
-      const geser = arah < 0 ? e.laci : -e.laci; const lama = typeof T.kena.dok.selisih === 'number' ? T.kena.dok.selisih : typeof T.kena.dok.selisihLaci === 'number' ? T.kena.dok.selisihLaci : null;
-      dokumen.push(ruDokTutup(T, geser, { batal: String(idBatal), geser, jamTutup: ruJam(T.kena.dok.jam), arah: arah < 0 ? 'batal' : 'pulih', pada: kini }));
-      tutup = { tanggal: T.td.tanggal, jam: ruJam(T.kena.dok.jam), geser };
-      akibat.push('Tutup hari ' + tanggalPendek(T.td.tanggal) + ' ' + ruJam(T.kena.dok.jam) + ': selisih laci ' + (lama === null ? 'digeser ' + (geser > 0 ? '+' : '−') + RP(Math.abs(geser)) : RP(lama) + ' → ' + RP(lama + geser)) + ' (hitungan fisik tetap)');
-    }
-  }
-  let titik = null;
-  if (ruDalamTitik(kepala)) {
-    const t = ambilTitikKas(); const ubah = {}; ['brankas', 'rekening', 'amplop'].forEach((k) => { if (e[k]) ubah[k] = arah < 0 ? -e[k] : e[k]; });
-    if (Object.keys(ubah).length) {
-      dokumen.push({ koleksi: 'pengaturan', data: wtTitikKoreksi(t, ubah) }); titik = ubah;
-      akibat.push('Patokan kas ' + tanggalPendek(t.tanggal) + ': ' + Object.keys(ubah).map((k) => ugNamaTempat(k) + ' ' + (ubah[k] > 0 ? '+' : '−') + RP(Math.abs(ubah[k]))).join(' · ') + ' (tempat yang tidak dihitung fisik)');
-    }
-  }
-  return { dokumen, akibat, tutup, titik, efek: e };
+function ruKoreksi(K, arah, idBatal, kini) { return ruKoreksiDari(K[0].data, K.reduce((a, x) => ruJumlah(a, ruEfek(x.koleksi, x.data)), ruKosong()), arah, idBatal, kini, K[0].koleksi); }
+/**
+ * Sama dengan ruKoreksi, dengan pengaruh `e` yang sudah dihitung (upah & tagihan: baris gaji/pos mesin tidak ber-id) dan `kepala` = { tanggal, jam, id } catatannya.
+ * Batal = "seharusnya" tiap tempat berubah −e (uang keluar laci Rp50.000 dibatalkan = laci seharusnya +50.000), pulih = +e — penyusun bersama wtSusunKoreksi.
+ */
+function ruKoreksiDari(kepala, e, arah, idBatal, kini, koleksi) {
+  const ubah = {}; RU_TEMPAT.forEach((k) => { ubah[k] = arah < 0 ? -(e[k] || 0) : (e[k] || 0); });
+  const K = wtSusunKoreksi({ tanggal: String(kepala.tanggal || ''), jam: kepala.jam || '', id: kepala.id, sumberJam: ruSumberJam(koleksi), nama: 'catatan ini' }, ubah,
+    { batal: String(idBatal), geser: -ubah.laci, arah: arah < 0 ? 'batal' : 'pulih' }, 'koreksiBatal', kini);
+  return { dokumen: K.dokumen, akibat: K.akibat, tutup: K.tutup ? { tanggal: K.tutup.tanggal, jam: K.tutup.jam, geser: K.tutup.geser } : null, titik: K.titik, efek: e, tolak: K.tolak };
 }
 
 // ---------- batal ----------
@@ -294,7 +267,7 @@ function ruPeriksaSlip(id) {
   const B = ruBagianSlip(s); const kb = ruPotonganSlip(s);
   const cek = [{ koleksi: 'slipUpah', data: s }].concat(kb ? [{ koleksi: 'kasbonMutasi', data: kb }] : [], B.map((b) => ({ koleksi: 'biayaBulanan', data: { bulan: b.bulan } })));
   for (const x of cek) { const k = tolakKunci(x.koleksi, x.data, 'bulan itu sudah dikunci — upah tidak bisa dibatalkan lagi') || tolakBukuDitutup(x.data, 'upahnya tidak dibatalkan lagi'); if (k) return { tolak: k }; }
-  const e = ruEfekSlip(s, B, kb); const R = ruKoreksiDari(s, e, -1, 'cek', '');
+  const e = ruEfekSlip(s, B, kb); const R = ruKoreksiDari(s, e, -1, 'cek', '', 'slipUpah');
   for (const x of R.dokumen) { const k = tolakBukuDitutup(x.data, 'tutup hari & patokan kas ' + String(x.data.tanggal || '').slice(0, 4) + ' tidak diubah lagi'); if (k) return { tolak: k }; }
   const akibat = ['Dibatalkan: ' + ruJenisSlip(s) + ' ' + RP(ruN(s.diterima)) + ' — slip, biaya gaji ' + B.map((b) => b.bulan).join(' & ') + (kb ? ', dan potongan kasbon ' + RP(ruN(kb.nominal)) : '') + ' keluar dari buku bersama; salinannya tetap di daftar Dibatalkan'];
   if (s.jenis !== 'bonus') akibat.push('Hari kerja ' + tanggalPendek(s.dari) + ' – ' + tanggalPendek(s.sampai) + ' kembali "belum dibayar" di Uang › Upah');
@@ -309,7 +282,7 @@ function ruTanpaBarisGaji(dok, kunci) {
   return d;
 }
 function ruSusunBatalSlip(id, a, w) {
-  const P = ruPeriksaSlip(id); if (P.tolak) return P; const { s, B, kb, e } = P; const idBatal = 'bt-' + w.idUnik(); const R = ruKoreksiDari(s, e, -1, idBatal, w.kini); const kunci = String(s.kunci);
+  const P = ruPeriksaSlip(id); if (P.tolak) return P; const { s, B, kb, e } = P; const idBatal = 'bt-' + w.idUnik(); const R = ruKoreksiDari(s, e, -1, idBatal, w.kini, 'slipUpah'); const kunci = String(s.kunci);
   const arsip = { id: idBatal, tanggal: w.tanggal, jam: w.jam, koleksi: 'slipUpah', idDok: String(s.id), tanggalDok: String(s.tanggal || ''), pemasok: '',
     ringkas: ruJenisSlip(s) + ' · ' + RP(ruN(s.diterima)) + ' (+' + (B.length + (kb ? 1 : 0)) + ' pendamping)', alasan: a, jenisBatal: 'uang', bentuk: 'upah',
     dokumen: [{ koleksi: 'slipUpah', data: s }].concat(kb ? [{ koleksi: 'kasbonMutasi', data: kb }] : []), bagian: B.map((b) => ({ bulan: b.bulan, baris: b.baris, urutan: b.urutan, tanggalBayar: b.tanggalBayar, dari: b.dari })),
@@ -361,7 +334,7 @@ function ruPeriksaPos(id) {
   const T = ruCariPos(id); if (!T) return { tolak: 'Tagihan ini tidak ada atau belum dibayar' };
   const k = tolakKunci('biayaBulanan', { bulan: T.bulan }, 'bulan itu sudah dikunci — tagihan tidak bisa dibatalkan lagi') || tolakKunciTanggal(T.tanggal, 'bulan itu sudah dikunci — tagihan tidak bisa dibatalkan lagi')
     || ruPosDitutup(T.bulan, T.tanggal, 'tagihannya tidak dibatalkan lagi'); if (k) return { tolak: k };
-  const e = ruEfekPos(T); const R = ruKoreksiDari(ruKepalaPos(T), e, -1, 'cek', '');
+  const e = ruEfekPos(T); const R = ruKoreksiDari(ruKepalaPos(T), e, -1, 'cek', '', 'biayaBulanan');
   for (const x of R.dokumen) { const kk = tolakBukuDitutup(x.data, 'tutup hari & patokan kas ' + String(x.data.tanggal || '').slice(0, 4) + ' tidak diubah lagi'); if (kk) return { tolak: kk }; }
   const akibat = ['Dibatalkan: ' + ruJenisPos(T) + ' ' + RP(T.n) + ' — kembali "belum dibayar" di Uang › Tagihan (bisa dibayar ulang); tagihan lain & gaji bulan itu tidak tersentuh; biaya bulan itu di laba turun ' + RP(T.n)];
   if (ruTeksEfek(e)) akibat.push('Uang yang tercatat berbalik: ' + ruTeksEfek(Object.fromEntries(RU_TEMPAT.map((q) => [q, -e[q]]))));
@@ -369,7 +342,7 @@ function ruPeriksaPos(id) {
   return { T, e, akibat: akibat.concat(R.akibat) };
 }
 function ruSusunBatalPos(id, a, w) {
-  const P = ruPeriksaPos(id); if (P.tolak) return P; const { T, e } = P; const idBatal = 'bt-' + w.idUnik(); const R = ruKoreksiDari(ruKepalaPos(T), e, -1, idBatal, w.kini);
+  const P = ruPeriksaPos(id); if (P.tolak) return P; const { T, e } = P; const idBatal = 'bt-' + w.idUnik(); const R = ruKoreksiDari(ruKepalaPos(T), e, -1, idBatal, w.kini, 'biayaBulanan');
   const d = ruPetaPos(T.dok); d[T.pos] = 0; const peta = Object.assign({}, d.tanggalBayarPos); delete peta[T.pos]; d.tanggalBayarPos = peta;
   if (d.dariPos) { const dp = Object.assign({}, d.dariPos); delete dp[T.pos]; d.dariPos = dp; } if (d.jamBayarPos) { const jp = Object.assign({}, d.jamBayarPos); delete jp[T.pos]; d.jamBayarPos = jp; }
   const arsip = { id: idBatal, tanggal: w.tanggal, jam: w.jam, koleksi: 'biayaBulanan', idDok: T.bulan + '|' + T.pos, tanggalDok: T.tanggal, pemasok: '', ringkas: ruJenisPos(T) + ' · ' + RP(T.n), alasan: a,
@@ -425,18 +398,8 @@ export function ruSusunPulih(idBatal, w) {
 }
 /** Koreksi saat memulihkan: efek kelompok = efek tersimpan (catatannya sedang tidak di buku, gerakan kas tidak memuatnya), sisanya sama dengan ruKoreksi arah +1. */
 function ruKoreksiPulih(K, x, kini) {
-  const e = Object.assign(ruKosong(), x.efek || {}); const kepala = K[0].data; const dokumen = []; const akibat = [];
-  if (e.laci) {
-    const T = ruPenutupan(String(kepala.tanggal || ''), kepala.jam);
-    if (T) { const geser = -e.laci; dokumen.push(ruDokTutup(T, geser, { batal: String(x.id), geser, jamTutup: ruJam(T.kena.dok.jam), arah: 'pulih', pada: kini }));
-      akibat.push('Tutup hari ' + tanggalPendek(T.td.tanggal) + ' ' + ruJam(T.kena.dok.jam) + ': selisih laci digeser ' + (geser > 0 ? '+' : '−') + RP(Math.abs(geser)) + ' kembali'); }
-  }
-  if (ruDalamTitik(kepala)) {
-    const t = ambilTitikKas(); const ubah = {}; ['brankas', 'rekening', 'amplop'].forEach((k) => { if (e[k]) ubah[k] = e[k]; });
-    if (Object.keys(ubah).length) { dokumen.push({ koleksi: 'pengaturan', data: wtTitikKoreksi(t, ubah) });
-      akibat.push('Patokan kas ' + tanggalPendek(t.tanggal) + ': ' + Object.keys(ubah).map((k) => ugNamaTempat(k) + ' ' + (ubah[k] > 0 ? '+' : '−') + RP(Math.abs(ubah[k]))).join(' · ')); }
-  }
-  return { dokumen, akibat };
+  const R = ruKoreksiDari(K[0].data, Object.assign(ruKosong(), x.efek || {}), +1, String(x.id), kini, K[0].koleksi);
+  return { dokumen: R.dokumen, akibat: R.akibat, tolak: R.tolak };
 }
 /** Hapus permanen satu baris Dibatalkan (catatannya sudah tidak di buku — hanya salinannya yang hilang). */
 export function ruSusunHapusPermanen(idBatal) {

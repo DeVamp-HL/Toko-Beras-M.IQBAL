@@ -28,7 +28,7 @@ STATIS = [MN, ML, IDX]
 def kotak():
     K = copy.deepcopy(UB.KOTAK)
     K['pengaturan'] = [{'id': 'titikKas', 'tanggal': '2026-09-15', 'laci': 2000000, 'brankas': 10000000, 'rekening': 3000000, 'amplop': 1000000, 'diubahPada': '2026-09-15T14:00:00.000Z'}]
-    K['tutupHari'] = [{'id': '2026-09-15', 'tanggal': '2026-09-15', 'jam': '21:00', 'selisih': 50000, 'selisihLaci': 50000, 'kasSeharusnya': 15950000, 'kasFisikLaci': 2000000, 'sistemBaru': True}]
+    K['tutupHari'] = [{'id': '2026-09-15', 'tanggal': '2026-09-15', 'jam': '21:00', 'selisih': 50000, 'selisihLaci': 50000, 'kasSeharusnya': 15950000, 'kasFisikLaci': 2000000, 'sistemBaru': True, 'aturanSusulan': 2}]
     hk = lambda i, tgl, jam, n, **x: dict({'id': i, 'kategori': 'toko', 'untuk': 'toko', 'tanggal': tgl, 'jam': jam, 'keterangan': 'uji ' + i, 'nominal': n, 'dari': 'laci', 'oleh': 'Owner'}, **x)
     K['pengeluaranHarian'] = K.get('pengeluaranHarian', []) + [
         hk('ru-h1', '2026-09-15', '10:00', 50000),                                     # laci, hari tertutup (penutupan 21.00)
@@ -270,6 +270,53 @@ pasok('aturanToko', cacheMentah('aturan').filter(function (a) { return a.id !== 
   cek('UK-3 pulihkan: brankas kembali 5.000.000, jam pasang tetap 22:42, susulan & laci seharusnya tetap', !P.tolak && tB.brankas === 5000000 && ugJamPasang(tB) === '22:42' && ugSusulan(tB).laci === -50000 && rumusLaci('2026-11-29').seharusnya === RL29, P.tolak || [tB, ugSusulan(tB)]);
   Object.keys(simpan).forEach(function (k) { pasok(k, simpan[k]); });
 })();
+// ---------- paket A (UK-1, UK-2): batal & pulih uang memakai penyusun koreksi bersama — waktu SEBENARNYA penutupan, hari tanpa tutup, patokan hasil hitungan ----------
+(function () {
+  var simpan = {}; ['pengaturan', 'pengeluaranHarian', 'tutupHari', 'bukuHapus'].forEach(function (k) { simpan[k] = cacheMentah(cacheDari(k)).slice(); });
+  var Wn = { tanggal: '2026-11-30', jam: '10:00', kini: '2026-11-30T03:00:00.000Z', idUnik: W.idUnik };
+  var hk = function (i, tgl, jam, n, dari) { return { id: i, kategori: 'toko', untuk: 'toko', tanggal: tgl, jam: jam, keterangan: 'uji ' + i, nominal: n, dari: dari || 'laci', oleh: 'Owner' }; };
+  var td = function (tgl, jam, sel, x) { return Object.assign({ id: tgl, tanggal: tgl, jam: jam, selisih: sel, selisihLaci: sel, kasSeharusnya: 900000, kasFisikLaci: 900000 + sel, sistemBaru: true, aturanSusulan: 2 }, x || {}); };
+  var dT = function (R, id) { return (R.dokumen || []).filter(function (x) { return x.koleksi === 'tutupHari' && x.data.id === id; }).map(function (x) { return x.data; })[0]; };
+  var dP = function (R) { return (R.dokumen || []).filter(function (x) { return x.koleksi === 'pengaturan'; }).map(function (x) { return x.data; })[0]; };
+  var mulai = function (tutup, titik, catat) { pasok('tutupHari', tutup); pasok('pengaturan', titik ? [titik] : []); pasok('pengeluaranHarian', simpan.pengeluaranHarian.concat(catat)); pasok('bukuHapus', simpan.bukuHapus); };
+  // UK-1: tutup 15 Nov ditulis 16 Nov 00:32 memuat uang keluar laci 15 Nov 14:00
+  mulai([td('2026-11-15', '00:32', 100000)], null, [hk('ua-1', '2026-11-15', '14:00', 100000)]);
+  var R1 = ruSusunBatal('pengeluaranHarian', 'ua-1', 'Salah catat', Wn); var t1 = dT(R1, '2026-11-15') || {};
+  cek('UK-1 tutup 15 Nov jam 00:32 MEMUAT uang keluar 14:00: kiriman [bukuHapus, tutupHari], selisih +100.000 → 0, geser −100.000, arsip koreksi.tutup bertanggal 15 Nov', !R1.tolak && J(R1.dokumen.map(function (x) { return x.koleksi; })) === J(['bukuHapus', 'tutupHari'])
+    && t1.selisih === 0 && t1.selisihLaci === 0 && t1.koreksiBatal[0].geser === -100000 && t1.koreksiBatal[0].tanggalTutup === '2026-11-15' && t1.koreksiBatal[0].jamTutup === '00:32' && R1.dokumen[0].data.koreksi.tutup.tanggal === '2026-11-15'
+    && /jam 00:32 \(16 Nov dini hari\)/.test(R1.patch.kabar), R1.tolak || [R1.dokumen, R1.patch.kabar]);
+  terap(R1); var P1 = ruSusunPulih(R1.dokumen[0].data.id, Wn); terap(P1);
+  cek('UK-1 pulihkan: selisih 15 Nov kembali +100.000', !P1.tolak && ambilTutupHari().find(function (d) { return d.id === '2026-11-15'; }).selisih === 100000, P1.tolak || ambilTutupHari());
+  // tutup ulang 21:00 → 00:40, catatan 22:00 → tutup 00:40 (dokumen)
+  mulai([td('2026-11-15', '00:40', 40000, { riwayat: [td('2026-11-15', '21:00', -5000)] })], null, [hk('ua-2', '2026-11-15', '22:00', 40000)]);
+  var R2 = ruSusunBatal('pengeluaranHarian', 'ua-2', 'Salah catat', Wn); var t2 = dT(R2, '2026-11-15') || {};
+  cek('UK-1 tutup ulang 21:00 → 00:40: uang keluar 22:00 membetulkan tutup 00:40 (dokumen), tutup 21:00 (riwayat) tidak', !R2.tolak && t2.selisih === 0 && t2.riwayat[0].selisih === -5000, R2.tolak || t2);
+  // UK-2 (a): 20 & 21 Nov tidak ditutup → tutup 22 Nov
+  mulai([td('2026-11-19', '22:00', 0), td('2026-11-22', '22:00', 100000)], null, [hk('ua-3', '2026-11-20', '10:00', 100000)]);
+  var R3 = ruSusunBatal('pengeluaranHarian', 'ua-3', 'Salah catat', Wn); var t3 = dT(R3, '2026-11-22') || {};
+  cek('UK-2 (a) uang keluar 20 Nov, 20 & 21 Nov tidak ditutup: tutup 22 Nov dibetulkan +100.000 → 0, tutup 19 Nov tidak', !R3.tolak && t3.selisih === 0 && !dT(R3, '2026-11-19'), R3.tolak || R3.dokumen);
+  terap(R3); var P3 = ruSusunPulih(R3.dokumen[0].data.id, Wn); terap(P3);
+  cek('UK-2 (d) pulihkan (a): selisih 22 Nov kembali +100.000', !P3.tolak && ambilTutupHari().find(function (d) { return d.id === '2026-11-22'; }).selisih === 100000, P3.tolak);
+  // UK-2 (b): dicatat sesudah tutup 19 Nov 22:00 → tutup 20 Nov
+  mulai([td('2026-11-19', '22:00', 0), td('2026-11-20', '22:00', 100000)], null, [hk('ua-4', '2026-11-19', '23:00', 100000)]);
+  var R4 = ruSusunBatal('pengeluaranHarian', 'ua-4', 'Salah catat', Wn); var t4 = dT(R4, '2026-11-20') || {};
+  cek('UK-2 (b) uang keluar 19 Nov 23:00 sesudah tutup 22:00: tutup 20 Nov dibetulkan, tutup 19 Nov tidak; kalimat "dicatat sesudah tutup"', !R4.tolak && t4.selisih === 0 && !dT(R4, '2026-11-19') && /dicatat sesudah tutup 19 Nov 2026 22:00/.test(R4.patch.kabar), R4.tolak || [R4.dokumen, R4.patch.kabar]);
+  // UK-2 (c): Catat isi brankas sesudah catatan, belum ada tutup sesudahnya → patokan laci (hitungan) dibetulkan
+  mulai([td('2026-11-19', '22:00', 0, { titik: { laci: 900000, brankas: 2000000, rekening: 0, amplop: 0 } })], { id: 'titikKas', tanggal: '2026-11-19', laci: 900000, brankas: 2000000, rekening: 0, amplop: 0, diubahPada: '2026-11-19T15:00:00.000Z' }, [hk('ua-5', '2026-11-19', '23:00', 100000)]);
+  var CI = susunTitikBrankas('2.000.000', { tanggal: '2026-11-20', jam: '09:00', kini: '2026-11-20T02:00:00.000Z', idUnik: W.idUnik }); terap(CI); var tCI = ambilTitikKas();
+  var R5 = ruSusunBatal('pengeluaranHarian', 'ua-5', 'Salah catat', Wn); var p5 = dP(R5) || {};
+  cek('UK-2 (c) Catat isi brankas sesudah catatan (patokan laci = hitungan), belum ada tutup sesudahnya: patokan laci +100.000, tanpa tutupHari', !CI.tolak && !R5.tolak && !(R5.dokumen || []).some(function (x) { return x.koleksi === 'tutupHari'; })
+    && p5.laci === tCI.laci + 100000 && p5.brankas === tCI.brankas && R5.dokumen[0].data.koreksi.titik.laci === 100000, [CI.tolak, R5.tolak || R5.dokumen, tCI]);
+  terap(R5); var P5 = ruSusunPulih(R5.dokumen[0].data.id, Wn); terap(P5);
+  cek('UK-2 (d) pulihkan (c): patokan laci kembali', !P5.tolak && ambilTitikKas().laci === tCI.laci, P5.tolak || ambilTitikKas());
+  // jendela tablet: uang keluar laci 22:05 sesudah hitungan tablet 21:00, tutup 23:00, tutup berikutnya 27 Nov
+  var tab = td('2026-11-26', '23:00', -20000, { kasFisikLaci: 880000, kasSeharusnya: 900000, kasAwalBesokLaci: 880000, titik: { laci: 880000, brankas: 0, rekening: 0, amplop: 0 }, dariTablet: { id: 'hl-y', oleh: 'Penjaga', jam: '21:00', hitung: 960000, sesudah: -80000, amankan: 0, tglTulis: '2026-11-26' } });
+  mulai([tab, td('2026-11-27', '22:00', 80000)], null, [hk('ua-6', '2026-11-26', '22:05', 80000)]);
+  var R6 = ruSusunBatal('pengeluaranHarian', 'ua-6', 'Salah catat', Wn); var t26 = dT(R6, '2026-11-26') || {}; var t27 = dT(R6, '2026-11-27') || {};
+  cek('UK-2 jendela tablet: selisih 26 Nov TETAP, laci saat ditutup & dibawa ke besok +80.000; tutup 27 Nov dibetulkan +80.000 → 0', !R6.tolak && t26.selisih === -20000 && t26.kasFisikLaci === 960000 && t26.kasAwalBesokLaci === 960000 && t26.titik.laci === 960000
+    && t26.dariTablet.sesudah === 0 && t27.selisih === 0, R6.tolak || [t26, t27]);
+  Object.keys(simpan).forEach(function (k) { pasok(k, simpan[k]); });
+})();
 print(J(hasil));
 """
 
@@ -422,9 +469,9 @@ def main():
     if '--kontrol' in sys.argv:
         R = t[RUL]
         rusak = [
-            ('hari tertutup: selisih malam itu tidak dibetulkan (laba kena dua kali)', RUL, R.replace("  if (e.laci) {\n    const T = ruPenutupan(String(kepala.tanggal || ''), kepala.jam);\n    if (T) {\n      const geser", "  if (false) {\n    const T = ruPenutupan(String(kepala.tanggal || ''), kepala.jam);\n    if (T) {\n      const geser")),
-            ('selisih digeser ke arah yang salah', RUL, R.replace("const geser = arah < 0 ? e.laci : -e.laci;", "const geser = arah < 0 ? -e.laci : e.laci;")),
-            ('patokan rekening tidak dibetulkan', RUL, R.replace("  let titik = null;\n  if (ruDalamTitik(kepala)) {", "  let titik = null;\n  if (false) {")),
+            ('hari tertutup: selisih malam itu tidak dibetulkan (laba kena dua kali)', WT, t[WT].replace("        if (lama === null) out.akibat.push(", "        if (true) out.akibat.push(")),
+            ('selisih digeser ke arah yang salah', RUL, R.replace("const ubah = {}; RU_TEMPAT.forEach((k) => { ubah[k] = arah < 0 ? -(e[k] || 0) : (e[k] || 0); });", "const ubah = {}; RU_TEMPAT.forEach((k) => { ubah[k] = arah < 0 ? (e[k] || 0) : -(e[k] || 0); });")),
+            ('patokan rekening tidak dibetulkan', WT, t[WT].replace("  if (['brankas', 'rekening', 'amplop'].some((k) => U[k]) && wtDalamPatokan(K))", "  if (false)")),
             ('UK-3: patokan dikoreksi tanpa dipasangPada (jam pasang ikut cap ulang, catatan susulan hilang)', WT, t[WT].replace("pasang ? { dipasangPada: pasang } : {}, T.diubahPada ?", "{}, T.diubahPada ?")),
             ('patokan dibetulkan tanpa memajukan diubahPada (salinan perangkat lama menang)', WT, t[WT].replace("T.diubahPada ? { diubahPada: isFinite(ms) ? new Date(ms + 1).toISOString() : T.diubahPada } : {});", "{});")),
             ('biaya admin tertinggal saat pindah uang dibatalkan', RUL, R.replace("if (koleksi === 'pindahUang' && String(h.dariPindah || '') === sid) out.push", "if (false) out.push")),
@@ -434,7 +481,7 @@ def main():
             ('titipan tablet tetap disetujui', RUL, R.replace("tt.map((p) => ({ koleksi: 'persetujuan', data: Object.assign({}, p, { status: 'ditolak',", "[].map((p) => ({ koleksi: 'persetujuan', data: Object.assign({}, p, { status: 'ditolak',")),
             ('potongan QRIS tutup hari boleh dibatalkan di sini', RUL, R.replace("if (koleksi === 'pengeluaranHarian' && (d.mdr || /^mdr-/.test(id))) return", "if (false) return")),
             ('pembayaran bersama nota boleh dibatalkan di sini', RUL, R.replace("if (koleksi === 'piutangMutasi' && (d.notaTrxId || d.dariNota)) return", "if (false) return")),
-            ('pulihkan tidak membalik selisih', RUL, R.replace("if (T) { const geser = -e.laci; dokumen.push(", "if (false) { const geser = -e.laci; dokumen.push(")),
+            ('pulihkan tidak membalik selisih', RUL, R.replace("const R = ruKoreksiDari(K[0].data, Object.assign(ruKosong(), x.efek || {}), +1, String(x.id), kini, K[0].koleksi);", "const R = ruKoreksiDari(K[0].data, ruKosong(), +1, String(x.id), kini, K[0].koleksi);")),
             ('pulihkan boleh dua kali', RUL, R.replace("if (ruCari(d.koleksi, d.data.id)) return { tolak:", "if (false) return { tolak:")),
             ('bulan terkunci boleh dibatalkan', RUL, R.replace("for (const x of K) { const k = tolakKunci(x.koleksi, x.data, 'bulan itu sudah dikunci — catatan tidak bisa dibatalkan lagi') || tolakBukuDitutup(x.data, 'catatan tidak dibatalkan lagi'); if (k) return { tolak: k }; }", "")),
             # gladi ulang 23 Nov 2026 (K-B): tahun yang sudah ditutup buku
@@ -448,7 +495,11 @@ def main():
             ('upah: potongan kasbon slip tertinggal di buku', RUL, R.replace("hapus: [{ koleksi: 'slipUpah', id: String(s.id) }].concat(kb ? [{ koleksi: 'kasbonMutasi', id: String(kb.id) }] : []),", "hapus: [{ koleksi: 'slipUpah', id: String(s.id) }],")),
             ('upah: slip lama boleh dibatalkan selagi ada slip sesudahnya', RUL, R.replace("    if (sesudah) return 'ada slip upah", "    if (false) return 'ada slip upah")),
             ('upah: baris gaji tetap di biaya bulanan', RUL, R.replace("d.rincianGaji = d.rincianGaji.filter((r) => r.nama !== kunci); ruHitungGaji(d);", "ruHitungGaji(d);")),
-            ('upah: hari tertutup tidak dibetulkan', RUL, R.replace("const R = ruKoreksiDari(s, e, -1, idBatal, w.kini); const kunci = String(s.kunci);", "const R = ruKoreksiDari(s, ruKosong(), -1, idBatal, w.kini); const kunci = String(s.kunci);")),
+            ('upah: hari tertutup tidak dibetulkan', RUL, R.replace("const R = ruKoreksiDari(s, e, -1, idBatal, w.kini, 'slipUpah'); const kunci = String(s.kunci);", "const R = ruKoreksiDari(s, ruKosong(), -1, idBatal, w.kini, 'slipUpah'); const kunci = String(s.kunci);")),
+            ('UK-1: teks jam satu tanggal — tutup 00:32 tidak ketemu', WT, t[WT].replace("    if (!(P.tanggal > tgl || P.saat >= wtSaatCatatan(tgl, jam))) { out.sebelum = P; continue; }", "    if (P.tanggal !== tgl || !(P.jam >= jam)) { if (P.tanggal === tgl) out.sebelum = P; continue; }")),
+            ('UK-2: hanya tutup bertanggal sama yang dicari (hari tanpa tutup / sesudah tutup tidak membetulkan apa pun)', WT, t[WT].replace("    if (!(P.tanggal > tgl || P.saat >= wtSaatCatatan(tgl, jam))) { out.sebelum = P; continue; }", "    if (P.tanggal !== tgl || P.saat < wtSaatCatatan(tgl, jam)) { if (P.tanggal === tgl) out.sebelum = P; continue; }")),
+            ('UK-2 (c): patokan hasil hitungan tidak dibetulkan lacinya', WT, t[WT].replace("      } else if (wtDalamPatokan(K)) patokan.laci = U.laci;", "      } else if (false) patokan.laci = U.laci;")),
+            ('UK-2: jendela hitungan tablet tidak dikenali', WT, t[WT].replace("{ out.lewat.push(P); continue; }", "{ }")),
             ('upah: pengaruh slip lupa potongan kasbon (selisih malam itu salah)', RUL, R.replace("  return kb ? ruJumlah(e, ruEfek('kasbonMutasi', kb)) : e;", "  return e;")),
             ('upah: pulihkan walau hari kerjanya sudah dibayar lagi', RUL, R.replace("    if (lain) return { tolak: 'Hari kerja '", "    if (false) return { tolak: 'Hari kerja '")),
             ('upah: pulihkan menaruh baris gaji di ujung (urutan berubah)', RUL, R.replace("d.rincianGaji = sisa.slice(0, i).concat([b.baris], sisa.slice(i));", "d.rincianGaji = sisa.concat([b.baris]);")),

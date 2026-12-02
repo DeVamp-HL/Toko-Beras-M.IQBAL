@@ -182,6 +182,7 @@ cek('slip hitungan: jumlah, brankas, sisa laci, timbang; tanpa seharusnya / seli
   var Tt = susunTutup(Dt, { tanggal: I, jam: '23:00', kini: '2026-09-21T16:00:00.000Z', idUnik: idU }, true); var tht = dok(Tt, 'tutupHari')[0] || {};
   cek('paket A: Tutup — selisih 0, titik laci = laci sekarang, dariTablet.sesudah −1.075.000, tanda aturanSusulan 2', !Tt.tolak && tht.selisih === 0 && Tt.titik && Tt.titik.laci === RL0 - 1075000 && tht.dariTablet && tht.dariTablet.sesudah === -1075000 && tht.aturanSusulan === 2,
     Tt.tolak || [tht.selisih, Tt.titik, tht.dariTablet, tht.aturanSusulan]);
+  cek('paket A (JI-1): tutupHari.dariTablet menyimpan hari hitungan DITULIS (tglTulis) — penyusun koreksi mengenali jendela hitungan tablet', tht.dariTablet && tht.dariTablet.tglTulis === I, tht.dariTablet);
 })();
 print(J(hasil));
 """
@@ -253,6 +254,7 @@ def main():
             ('akun tablet tidak mendengar setelan tutup hari', AK, A.replace(".concat(akun.peran === 'ben' ? (DOK_BEN[n] || []).concat(DOK_BEN_PATUH[n] || []) : [])", ".concat(akun.peran === 'ben' ? (DOK_BEN_PATUH[n] || []) : [])")),   # v22: DOK_BEN (tutup hari) hilang, kalender tetap
             ('catatan sesudah hitungan tidak dihitung (selisih berubah)', TDL, T.replace("const hitungKini = hitung + (tablet ? tablet.sesudah.net : 0);", "const hitungKini = hitung;")),
             ('paket A: uang laci sesudah hitungan hanya membaca jam baris mesin (prive, tagihan, gaji, kedatangan, kantong = LEBIH palsu)', TDL, T.replace("const j = jamGerak(r).jam; if (!j) { out.nTakBerjam++; return; }", "const j = String(r.jam || '').slice(0, 5); if (!j) { out.nTakBerjam++; return; }")),
+            ('paket A: dariTablet tanpa hari hitungan ditulis (jendela tablet tidak dikenali)', TDL, T.replace(", amankan: H.amankanTetap || 0, tglTulis: String(D.hitungTgl || iso) };", ", amankan: H.amankanTetap || 0 };")),
             ('paket A: penutupan tanpa tanda aturanSusulan', TDL, T.replace("sistemBaru: true, aturanSusulan: 2, dihitung:", "sistemBaru: true, dihitung:")),
             ('hitungan lewat tengah malam ikut ditambah catatan sesudahnya', TDL, T.replace("if (!/^\\d\\d:\\d\\d$/.test(J) || String(tglTulis || '') !== String(iso)) return out;", "if (!/^\\d\\d:\\d\\d$/.test(J)) return out;")),
             ('laci tutupHari = hitungan tablet, bukan laci saat ditutup', TDL, T.replace("kasFisikLaci: H.hitungKini,", "kasFisikLaci: H.hitung,")),

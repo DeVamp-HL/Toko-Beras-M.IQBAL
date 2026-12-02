@@ -222,7 +222,8 @@ export function susunTutup(D, w, yakinUlang) {
   // owner 22 Nov 2026: laci dihitung di tablet — siapa, jam, hitungan asli, uang laci sesudahnya, yang sudah dipindah ke brankas (kasFisikLaci = laci saat ditutup)
   // paket A: aturanSusulan 2 = sejak paket ini jam baris mesin dibaca dari dokumen asalnya (ugJamGerak) — penyusun koreksi (waktu-tutup-logika) membedakan
   // penutupan yang dihitung dengan aturan lama (catatan berjam "baru" dulu dianggap sebelum tutup)
-  if (H.tablet) dokTutup.dariTablet = { id: H.tablet.id, oleh: H.tablet.oleh, jam: H.tablet.jam, hitung: H.hitung, sesudah: H.tablet.sesudah.net, amankan: H.amankanTetap || 0 };
+  // paket A: tglTulis = hari hitungan DITULIS — penyusun koreksi (waktu-tutup-logika) mengenali catatan yang ikut "laci sekarang" (jendela hitungan tablet)
+  if (H.tablet) dokTutup.dariTablet = { id: H.tablet.id, oleh: H.tablet.oleh, jam: H.tablet.jam, hitung: H.hitung, sesudah: H.tablet.sesudah.net, amankan: H.amankanTetap || 0, tglTulis: String(D.hitungTgl || iso) };
   // paket P6 (owner 27 Nov 2026, A82): catatan bebas Penjaga laci yang ikut hitungannya — tersimpan di malam itu (dibaca kartu Selisih laci, laci-logika)
   if (H.tablet && D.hitungCatatan) dokTutup.dariTablet.catatan = String(D.hitungCatatan).slice(0, 160);
   thDorongRiwayat(dokTutup, H.R.sudah);
