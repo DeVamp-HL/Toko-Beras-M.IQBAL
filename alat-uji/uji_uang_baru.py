@@ -360,6 +360,18 @@ ok('+ amplopLaba am-2026-09-19 setor 10.000 · setoranKas st- 0 · modalOwner mo
 tulis(R5); localStorage.setItem('miqbal_titik_kas_v1', JSON.stringify(R5.titik));
 var S5 = identitas('sesudah tutup hari'); ok('sesudah tutup: kas = titik baru 17.848.000 = kas sebelum (17.880.000) − MDR 2.000 − selisih kurang 30.000; laci 500.000; brankas 11.940.000; laba hari ini 83.600 − MDR 2.000 − susut timbang 7.000 − kurang kas 30.000 = 44.600 (39b no. 38, SENGAJA: dulu 74.600 — selisih laci tidak masuk laba; laba mesin tetap 74.600); stok Apex 459,5', S5.total === 17848000 && S5.total === kasT - 2000 - 30000 && S5.laci === 500000 && S5.brankas === 11940000 && ringkasHari('2026-09-19').laba.labaBersih === 44600 && ringkasHari('2026-09-19').laba.labaMesin === 74600 && ringkasHari('2026-09-19').laba.lebihKurangKas === -30000 && Math.abs(hitungStokKarungPerMerk()['IR64 Apex'].sisaKg - 459.5) < 1e-6 && ringkasHari('2026-09-19').sudah, J(S5));
 ok('riwayat tutup: 19 Sep, sistem baru, selisih −30.000, sisih 10.000, amankan 1.940.000, 0 koreksi; teks rekap menyebut "Tidak dikerjakan" hanya bila ada yang dilewati (tidak ada)', riwayatTutup()[0].tanggal === '2026-09-19' && riwayatTutup()[0].sistemBaru && riwayatTutup()[0].selisih === -30000 && riwayatTutup()[0].sisih === 10000 && riwayatTutup()[0].amankan === 1940000 && riwayatTutup()[0].nKoreksi === 0 && !/Tidak dikerjakan/.test(R5.teks) && /REKAP TUTUP HARI/.test(R5.teks));
+// paket A (UK-12): Kirim WA & Cetak rekap SESUDAH aplikasi dibuka ulang (draf malam itu sudah dibuang) — rekap disusun dari DOKUMEN tutupHari tersimpan
+(function () {
+  var dk = ambilTutupHari().find(function (x) { return x.id === '2026-09-19'; }); var HD = tdHitungDariDok(dk); var TX = teksRekap(HD, '2026-09-19', dk.jam);
+  ok('UK-12 rekap dari dokumen: laci dihitung Rp2.450.000, selisih −30.000 + alasannya, potongan QRIS sebenarnya −2.000, laba 81.600, disisihkan 10.000, diamankan 1.940.000, timbang kurang 0,5 kg, tinggal di laci 500.000; tanpa "Tidak dikerjakan"',
+    !!HD && /Laci dihitung\s+Rp2\.450\.000/.test(TX) && /Selisih laci\s+−Rp30\.000 · Salah kasih kembalian/.test(TX) && /Potongan QRIS \(MDR\) · sebenarn−Rp2\.000/.test(TX) && /Laba hari ini · sudah dipotongRp81\.600/.test(TX)
+    && /Disisihkan ke amplop laba\s+Rp10\.000/.test(TX) && /Diamankan ke brankas\s+Rp1\.940\.000/.test(TX) && /Timbang cepat\s+kurang 0,5 kg/.test(TX) && /Tinggal di laci\s+Rp500\.000/.test(TX) && !/Tidak dikerjakan/.test(TX), TX);
+  ok('UK-12 rekap dari dokumen = rekap yang ditulis saat tutup (selain alasan selisih yang kini ikut disebut)', TX.replace(' · Salah kasih kembalian', '') === R5.teks, [TX, R5.teks]);
+  var dkT = Object.assign({}, dk, { kasFisikLaci: 2450000, dariTablet: { id: 'hl-uji', oleh: 'Penjaga A', jam: '19:30', hitung: 2400000, sesudah: 50000, amankan: 0, tglTulis: '2026-09-19' } });
+  var TT = teksRekap(tdHitungDariDok(dkT), '2026-09-19', dk.jam);
+  ok('UK-12 rekap dokumen dari tablet: "Laci dihitung Penjaga A 19:30" Rp2.400.000 + baris "tercatat sesudah dihitung" +Rp50.000', /Laci dihitung Penjaga A 19:30\s+Rp2\.400\.000/.test(TT) && /tercatat sesudah dihitung\s+\+Rp50\.000/.test(TT), TT);
+  ok('UK-12 tanpa dokumen: tidak ada rekap (layar menyebut "belum ditutup", WA / cetak tidak dibuka)', tdHitungDariDok(null) === null);
+})();
 // tutup ulang (koreksi): hitungan laci sekarang 500.000 (uang sudah di brankas), seharusnya = titik laci 500.000 → pas; sisih lagi 5.000; MDR diganti "sudah masuk" (perkiraan 1.800)
 var D2 = { lembar: { 100000: 5 }, receh: 0, alasan: '', rekPilih: 'sudah', rekNyata: '', sisih: '5.000', timbang: {}, status: { laci: 'beres', rekening: 'beres', sisih: 'beres' } }; var H2 = hitungTutup(D2, KINI5);
 ok('tutup ulang: seharusnya laci = titik 500.000 (uang sudah dipindah) → PAS; sisihan malam ini 10.000 (lama) + 5.000 (baru) = 15.000; amankan lama 1.940.000 tetap; laci akhir 495.000; amankan tidak dikerjakan lagi → dilewati diakui; timbang tidak diulang → timbang tutup tadi DIBAWA (paket A TH-5, bukan dilewati)', H2.koreksi && H2.seharusnya === 500000 && H2.selisih === 0 && H2.sisihLama === 10000 && H2.sisihJadi === 15000 && H2.amankanLama === 1940000 && H2.amankanJadi === 1940000 && H2.laciAkhir === 495000
@@ -559,6 +571,23 @@ def pola_layar():
     return m.group(1) if m else '/POLA-TIDAK-TERBACA-DARI-UANG-JS/'
 
 
+def statis_uk12(u):
+    """paket A (UK-12): Kirim WA & Cetak rekap tutup hari memakai rekap dari dokumen tersimpan (tdHitungDariDok), bukan draf tiruan; tanpa rekap = kabar."""
+    g = []
+    if "const rekapTutupTeks = () => { const R = TD.ringkasHari(isoTutup()); return st().rekapTeks || (R.sudah ? TD.teksRekap(TD.tdHitungDariDok(R.sudah), isoTutup(), R.sudah.jam) : ''); };" not in u:
+        g.append('uang.js: rekap WA/cetak tidak disusun dari dokumen tersimpan (tdHitungDariDok)')
+    if "tdWa: () => { const teks = rekapTutupTeks(); if (!teks) return set({ kabar: 'Belum ada rekap — hari ini belum ditutup'" not in u or "tdCetak: () => { const teks = rekapTutupTeks(); if (!teks) return set({ kabar: 'Belum ada rekap — hari ini belum ditutup'" not in u:
+        g.append('uang.js: Kirim WA / Cetak rekap tidak memakai rekap yang sama atau tidak menyebut "belum ditutup"')
+    if 'lembar: { 1:' in u: g.append('uang.js: draf tiruan lama (lembar: { 1: … }) masih ada')
+    return g
+
+
+RUSAK_UK12 = {
+    'UK-12 statis: Kirim WA kembali ke draf tiruan': ("tdWa: () => { const teks = rekapTutupTeks();", "tdWa: () => { const R = TD.ringkasHari(isoTutup()); const teks = st().rekapTeks || (R.sudah ? TD.teksRekap(TD.hitungTutup(Object.assign({}, DRAF_TUTUP_KOSONG(), { lembar: { 1: R.sudah.kasFisikLaci || 0 }, status: { laci: 'beres' } }), kini()), isoTutup(), R.sudah.jam) : '');"),
+    'UK-12 statis: Cetak hanya rekap malam ini (kosong sesudah dibuka ulang)': ("tdCetak: () => { const teks = rekapTutupTeks(); if (!teks) return set({ kabar: 'Belum ada rekap — hari ini belum ditutup', kabarAwas: true }); return cetak(teks, 'Rekap tutup hari'); },", "tdCetak: () => cetak(st().rekapTeks, 'Rekap tutup hari'),"),
+}
+
+
 def utama(js):
     h, e = jalan(JAM_TETAP + js + '\nvar KOTAK = ' + json.dumps(KOTAK) + ';\nvar POLA = ' + pola_layar() + ';\n' + SKENARIO.replace('__UP1__', UP1).replace('__K5K6__', K5K6))
     if h is None: return 0, ['JSC JATUH: ' + e]
@@ -670,8 +699,17 @@ if __name__ == '__main__':
             'paket A: baris tanpa sumber jam dipaksa jadi catatan susulan': js.replace("const j = jamGerak(r).jam; return /^\\d\\d:\\d\\d$/.test(j) && j > jamT;", "const j = jamGerak(r).jam; return !j || j > jamT;"),
             'UU38-1: titik yang dipasang lewat tengah malam dianggap punya catatan susulan': js.replace("|| hariIniIso(d) !== t.tanggal) return () => false;", ") return () => false;"),
             'UU38-1: kasSeharusnya dokumen tutup tidak ikut catatan susulan (Σ fisik − seharusnya ≠ selisih)': js.replace("kasTotal: S1.total + suTotal,", "kasTotal: S1.total,"),
+            # ---- paket A (UK-12): rekap WA & cetak sesudah aplikasi dibuka ulang
+            'UK-12: rekap dari draf tiruan lama (lembar { 1: kasFisikLaci }, hanya laci beres)': js.replace("function tdHitungDariDok(dok) {\n  if (!dok || !dok.tanggal) return null;", "function tdHitungDariDok(dok) {\n  if (!dok || !dok.tanggal) return null; return hitungTutup({ lembar: { 1: dok.kasFisikLaci || 0 }, receh: 0, timbang: {}, status: { laci: 'beres' } }, tdKiniDari({ tanggal: dok.tanggal, jam: dok.jam }));"),
+            'UK-12: rekap dari dokumen tanpa timbang & yang dibawa': js.replace("  const baris = Array.isArray(dok.timbang) ? dok.timbang.filter((x) => x && x.merk) : [];", "  const baris = [];"),
+            'UK-12: rekap dari dokumen tanpa hitungan tablet': js.replace("  const dt = dok.dariTablet && typeof dok.dariTablet === 'object' ? dok.dariTablet : null;", "  const dt = null;"),
         }
         kode = 0
+        U0 = open(os.path.join(AKAR, 'baru/js/layar/uang.js'), encoding='utf-8').read()
+        for nama, (lama, baru) in RUSAK_UK12.items():
+            if U0.count(lama) != 1: print('KONTROL BASI  ' + nama); kode = 3; continue
+            gs = statis_uk12(U0.replace(lama, baru)); print(('BERBUNYI ' if gs else 'DIAM!!   ') + nama + ' → ' + (gs[0][:120] if gs else '-'))
+            if not gs: kode = 3
         for nama, isi in rusak.items():
             if isi == js: print('KONTROL BASI  ' + nama); kode = 3; continue
             l, g = utama(isi)
@@ -679,6 +717,7 @@ if __name__ == '__main__':
             if not g: kode = 3
         sys.exit(kode)
     l, g = utama(js)
+    gs = statis_uk12(open(os.path.join(AKAR, 'baru/js/layar/uang.js'), encoding='utf-8').read()); g = list(g) + gs; l = l + (0 if gs else 1)
     print('KOTAK PASIR: %d lulus · %d gagal' % (l, len(g))); [print('   ✗ ' + x) for x in g]
     def urut_cadangan(p):   # tinjauan no. 3 K1: unduhan kedua di hari yang sama = "…-2026-09-29-2.json" → sesudah "…-2026-09-29.json"
         m = re.search(r'(\d{4}-\d{2}-\d{2})(?:-(\d+))?\.json$', os.path.basename(p)); return (m.group(1), int(m.group(2) or 1)) if m else ('', 0)

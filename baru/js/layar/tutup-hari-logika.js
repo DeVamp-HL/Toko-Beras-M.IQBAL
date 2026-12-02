@@ -34,7 +34,7 @@ const tdRpSelisih = (merk, beda, hpp, iso) => { const st = ingatStokKarung(iso)[
 import { aturHarga, hgPct } from './harga-logika.js';
 import { ugAngka, ugKosong, ugAturDok, ugTambahHari, saldoKantong, ugNamaTempat, kantongGerakan, ugLabaBersih, ugSesudahTitik, ugAmplopLawan, ugSusulan, ugJamPasang, ugJamGerak } from './uang-logika.js';
 // paket A (TH-5): waktu sebenarnya tutup sebelumnya vs hitungan tablet (modul daun)
-import { wtSaatTutup, wtSaatCatatan } from './waktu-tutup-logika.js';
+import { wtSaatTutup, wtSaatCatatan, wtSelisih } from './waktu-tutup-logika.js';
 
 export const HL_TINDAKAN = 'hitungLaci';   // rules v16 stafHitungLaci — hitungan laci dari tablet
 export const ATUR_TUTUP_BAWAAN = { persenSisih: 10, kembalian: 500000, maafSelisih: 2000, alasan: ['Salah kasih kembalian', 'Ada pengeluaran belum dicatat', 'Ada penjualan belum dicatat', 'Belum tahu — dicari besok'], pecahan: [100000, 50000, 20000, 10000, 5000, 2000, 1000] };
@@ -213,6 +213,30 @@ export function rekapTutup(H) {
     // owner 24 Nov 2026: transfer masuk rekening hari ini — dicocokkan dengan mutasi rekening usaha (bukan uang laci, tanpa MDR)
     R.transferJual || R.transferBon ? [['Transfer masuk rekening · cocokkan dengan mutasi rekening usaha', RP(R.transferJual + R.transferBon), '']] : []);
   return rows.map((r) => ({ a: r[0], b: r[1], kelas: r[2] }));
+}
+/**
+ * paket A (UK-12): bentuk H (seperti hitungTutup) dari DOKUMEN tutupHari tersimpan — dibaca rekapTutup / teksRekap untuk Kirim WA & Cetak rekap sesudah aplikasi
+ * dibuka ulang (draf malam itu sudah dibuang). Dulu layar menyusun draf tiruan (lembar { 1: kasFisikLaci }, hanya laci beres): rekapnya menulis QRIS, sisih,
+ * timbang & amankan "belum" / "Tidak dikerjakan" dan selisih dihitung ulang dari keadaan SEKARANG. Angka malam itu dibaca dari dokumen (laci dihitung &
+ * dari tablet, selisih, alasan, potongan QRIS, laba, sisihan, amankan, laci dibawa ke besok, timbang termasuk yang dibawa dari tutup sebelumnya, langkah &
+ * yang dilewati); omzet, per jenis, bayar di tempat & titipan tetap dari catatan hari itu (sama dengan hitungTutup).
+ */
+export function tdHitungDariDok(dok) {
+  if (!dok || !dok.tanggal) return null;
+  const iso = String(dok.tanggal); const R = ringkasHari(iso); const n = (v) => Number(v) || 0;
+  const dt = dok.dariTablet && typeof dok.dariTablet === 'object' ? dok.dariTablet : null;
+  const tablet = dt ? { id: String(dt.id || ''), oleh: String(dt.oleh || ''), jam: String(dt.jam || ''), sesudah: { net: n(dt.sesudah), n: n(dt.sesudah) ? 1 : 0 } } : null;
+  const hitungKini = n(dok.kasFisikLaci); const hitung = dt && typeof dt.hitung === 'number' ? dt.hitung : hitungKini;
+  const langkah = {}; String(dok.langkah || '').split(' ').forEach((x) => { const i = x.indexOf(':'); if (i > 0) langkah[x.slice(0, i)] = x.slice(i + 1); });
+  const status = LANGKAH_TUTUP.map((l) => ({ id: l[0], judul: l[1], st: l[0] === 'rekap' ? 'beres' : langkah[l[0]] || (l[0] === 'laci' ? 'beres' : 'belum') }));
+  const baris = Array.isArray(dok.timbang) ? dok.timbang.filter((x) => x && x.merk) : [];
+  const timbang = baris.filter((x) => !x.dibawa).map((x) => { const sistem = n(x.sistem), nyata = n(x.fisik); const beda = tdB1(nyata - sistem); return { merk: String(x.merk), sistem, nyata, beda, teks: beda === 0 ? 'cocok' : (beda > 0 ? 'lebih ' : 'kurang ') + KG(Math.abs(beda)) }; });
+  const timbangDibawa = baris.filter((x) => x.dibawa).map((x) => ({ merk: String(x.merk), sistem: n(x.sistem), fisik: n(x.fisik), dibawa: String(x.dibawa) }));
+  const mdr = dok.mdr && typeof dok.mdr === 'object' ? dok.mdr : {}; const rekNyata = mdr.nyata === null || mdr.nyata === undefined || mdr.nyata === '' ? null : n(mdr.nyata);
+  return { iso, R, dariDok: true, hitung, hitungKini, tablet, amankanTetap: dt && n(dt.amankan) > 0 ? n(dt.amankan) : null, selisih: wtSelisih(dok), perluAlasan: !!dok.alasanSelisih, alasanJadi: String(dok.alasanSelisih || ''),
+    mdrJadi: n(mdr.jadi), mdrDicatat: mdr.pilih === 'sudah' || (mdr.pilih === 'beda' && rekNyata !== null), rekNyata, labaHari: n(dok.labaHari), sisihJadi: n(dok.sisihJadi), amankanJadi: n(dok.amankanJadi),
+    laciAkhir: n(dok.kasAwalBesokLaci), timbang, timbangDibawa, belumTimbang: 0, bedaTimbang: tdB1(timbang.reduce((a, m) => a + m.beda, 0)), status, dilewati: Array.isArray(dok.dilewati) ? dok.dilewati.slice() : [],
+    cod: ajCodBelumSetor(iso), titipan: tpMenungguSampai(iso) };
 }
 /** Baris rekap "Timbang cepat" — paket A (TH-5): timbang tutup sebelumnya yang dibawa (tidak ditimbang ulang) disebut "dari tutup jam X", bukan dilewati / belum. */
 function tdTeksTimbang(H) {

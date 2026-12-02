@@ -915,7 +915,8 @@ memuat satu pun bayar bon QRIS. Mesin TIDAK diubah.
   `saldoKantong`; (C, dibetulkan penjelasannya oleh tinjauan T2) tukar yang dibayar QRIS: baris pengganti ditulis HARGA PENUH ber-QRIS, kredit barang
   kembali jadi uang keluar LACI (retur `nominalRefund`) → uang QRIS tutup hari kebesaran sebesar kreditnya → potongan palsu sebesar itu bila angka bank
   dicocokkan; (D, T3) "Kirim WA"/"Cetak" untuk hari yang SUDAH ditutup sesudah layar dibuka ulang menyusun rekap dari draf kosong ("Laci dihitung:
-  belum", langkah "tidak dikerjakan") — sudah ada sebelum cabang ini; (E, T4) baris Potongan harga HP kasir (`hargaTotal` minus) dibuang mesin beku dari
+  belum", langkah "tidak dikerjakan") — sudah ada sebelum cabang ini [DIBETULKAN paket A 2 Des 2026, UK-12: rekap disusun dari dokumen tersimpan
+  `tdHitungDariDok` (tutup-hari-logika), Kirim WA & Cetak memakai teks yang sama; belum ditutup = kabar, WA/cetak tidak dibuka]; (E, T4) baris Potongan harga HP kasir (`hargaTotal` minus) dibuang mesin beku dari
   kas → laci/rekening mesin = harga KOTOR: nota tunai berpotongan tampil "kurang" di laci, nota QRIS berpotongan membuat rekening sistem lebih besar
   dari bank (usul: kasir.html membagi potongan ke baris barang seperti Jual `/baru/`); (F, T6) catatan uang yang dicatat SESUDAH tutup hari di tanggal
   yang sama baru ikut kas bila tutup hari diulang sebelum jam 12 esoknya — sesudah itu tidak pernah (tertelan jadi selisih laci esok hari).

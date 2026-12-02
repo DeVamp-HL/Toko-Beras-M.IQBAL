@@ -100,6 +100,8 @@ export function pasangLayarUang(akar, opsi) {
   // owner 21 Nov 2026: di aplikasi tablet dialog cetak hanya berkelebat lalu hilang, jadi tombol Cetak terasa mati. Di tablet slip upah &
   // rekap tutup hari dicetak LANGSUNG ke printer struk (gaya teks) dan hasilnya dikabarkan; di peramban (HP, Mac) tetap dialog cetak.
   // Satu cetakan pada satu waktu: selama cetakan lain belum dikabari printer, tidak ada yang dikirim.
+  // paket A (UK-12): rekap tutup hari untuk Kirim WA & Cetak — teks malam ini, atau (sesudah aplikasi dibuka ulang) disusun dari DOKUMEN tutupHari tersimpan
+  const rekapTutupTeks = () => { const R = TD.ringkasHari(isoTutup()); return st().rekapTeks || (R.sudah ? TD.teksRekap(TD.tdHitungDariDok(R.sudah), isoTutup(), R.sudah.jam) : ''); };
   const cetak = (teks, nama) => {
     if (!asliAda()) { const pre = document.getElementById('cetakStruk'); if (pre) pre.textContent = teks; try { window.print(); } catch (e) { /* abaikan */ } return; }
     if (!String(teks || '').trim()) return set({ kabar: 'Belum ada ' + nama.toLowerCase() + ' untuk dicetak', kabarAwas: true });
@@ -345,8 +347,8 @@ export function pasangLayarUang(akar, opsi) {
     tdTimbangCocok: ({ merk, sistem }) => { const t = Object.assign({}, draf().timbang); t[merk] = String(sistem).replace('.', ','); ubahDraf({ timbang: t }); },
     tdTutup: async () => { const d = draf(); const r = TD.susunTutup(d, waktu(), st().yakinUlang); if (r.perluYakin === 'ulang') { set({ yakinUlang: true, kabar: r.tolak, kabarAwas: true }); return; } if (await tulis(r)) { setelTitik(r.titik); simpanLokal(KUNCI_DRAF_TUTUP, null); set({ draf: null, koreksi: false, yakinUlang: false, rekapTeks: r.teks }); sekali(akar.querySelector('.th-kertas'), 'pegas', 520); keAtas(); } },
     tdKoreksi: () => { set({ koreksi: !st().koreksi, yakinUlang: false, kabar: st().koreksi ? '' : 'Tutup ulang: hitung lagi isi laci SEKARANG (uang yang sudah dipindah ke brankas/amplop tidak ikut). Catatan lama turun ke riwayat.', kabarAwas: false }); },
-    tdWa: () => { const R = TD.ringkasHari(isoTutup()); const teks = st().rekapTeks || (R.sudah ? TD.teksRekap(TD.hitungTutup(Object.assign({}, DRAF_TUTUP_KOSONG(), { lembar: { 1: R.sudah.kasFisikLaci || 0 }, status: { laci: 'beres' } }), kini()), isoTutup(), R.sudah.jam) : ''); const w = bukaWa(teks); set({ kabar: w ? 'WhatsApp dibuka dengan rekapnya' : 'Peramban menahan jendela WhatsApp', kabarAwas: !w }); },
-    tdCetak: () => cetak(st().rekapTeks, 'Rekap tutup hari'),
+    tdWa: () => { const teks = rekapTutupTeks(); if (!teks) return set({ kabar: 'Belum ada rekap — hari ini belum ditutup', kabarAwas: true }); const w = bukaWa(teks); set({ kabar: w ? 'WhatsApp dibuka dengan rekapnya' : 'Peramban menahan jendela WhatsApp', kabarAwas: !w }); },
+    tdCetak: () => { const teks = rekapTutupTeks(); if (!teks) return set({ kabar: 'Belum ada rekap — hari ini belum ditutup', kabarAwas: true }); return cetak(teks, 'Rekap tutup hari'); },
     // owner 22 Nov 2026 (paket ④): hitungan laci dari tablet — Pakai = mengisi lembar (laci, timbang, amankan); Minta hitung ulang = ditolak dengan alasan; Lepas
     tdHlPakai: ({ id }) => { const r = HL.hlTerapkan(id, draf().status); if (r.tolak) return set({ kabar: r.tolak, kabarAwas: true }); ubahDraf(r.patch); set({ kabar: r.kabar, kabarAwas: false, hlTolak: null, koreksi: TD.ringkasHari(isoTutup()).sudah ? true : st().koreksi, yakinUlang: false }); },
     tdHlLepas: () => { ubahDraf(HL.hlLepas(draf().status)); set({ kabar: 'Hitungan tablet dilepas — lembar kosong lagi: hitung sendiri atau pakai hitungan lain', kabarAwas: false }); },
