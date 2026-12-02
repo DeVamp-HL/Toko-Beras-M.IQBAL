@@ -22,7 +22,8 @@ sys.path.insert(0, SINI)
 import bundel_baru, uji_dasbor_sensus, uji_kunci_periode, uji_sisa_sensus  # noqa: E402
 AF = 'baru/js/layar/arsip-foto-logika.js'; ORP = 'baru/js/layar/omzet-perangkat-logika.js'; JC = 'baru/js/layar/jejak-cari-logika.js'; DPB = 'baru/js/layar/dasbor-publik-logika.js'
 BP = 'baru/js/layar/bon-publik-logika.js'; FB = 'baru/js/layar/foto-bon-logika.js'; AK = 'baru/js/data/akses.js'; CD = 'baru/js/data/cadangan.js'; DL = 'baru/js/layar/dasbor-logika.js'
-MODUL = bundel_baru.lengkapi(list(dict.fromkeys(uji_dasbor_sensus.MODUL + [AF, ORP, JC, DPB, BP, FB, AK, CD])))
+FNP = 'baru/js/layar/foto-nota-panel.js'   # paket C (SL-9, 2 Des 2026): kartu foto nota dijalankan di jsc (h dari dom.js, gerbang akun dari akses-layar.js)
+MODUL = bundel_baru.lengkapi(list(dict.fromkeys(uji_dasbor_sensus.MODUL + [AF, ORP, JC, DPB, BP, FB, AK, CD, 'baru/js/inti/dom.js', 'baru/js/layar/akses-layar.js', FNP])))
 SUMBER = {'pages': '.github/workflows/pages.yml', 'baca': 'baru/BACA-DULU.md', 'html': 'baru/dasbor-publik.html', 'hal': 'baru/js/dasbor-publik-halaman.js', 'fb': 'baru/js/data/firebase.js',
           'rules': 'firestore.rules', 'koleksi': 'baru/js/data/koleksi.js', 'app': 'baru/js/app.js', 'stok': 'baru/js/layar/stok.js', 'menu': 'baru/js/layar/menu.js', 'dasbor': 'baru/js/layar/dasbor.js',
           'kisi': 'baru/js/layar/dasbor-kisi.js', 'index': 'baru/index.html', 'panel': 'baru/js/layar/arsip-audit-panel.js', 'fnp': 'baru/js/layar/foto-nota-panel.js', 'bundel': 'alat-uji/bundel_baru.py',
@@ -103,6 +104,20 @@ ok('AF: berkas arsip = HTML mandiri, urut tanggal foto, nama pemasok di-escape, 
 ok('AF: bulan tanpa foto → ditolak (tidak mengunduh berkas kosong)', !!afBerkasArsip([], '2026-12', KINI).tolak);
 var KD = afKedatangan('1764000000002.5');
 ok('AF: kartu kedatangan — jenis, pemasok, jumlah foto bertanda; stok awal bukan kedatangan', KD && KD.jenis === 'bon' && KD.nFoto === 1 && KD.noBon === '77' && afKedatangan('1700000000000.5') === null && afIdKedatanganSah('1764000000001.5') && !afIdKedatanganSah('uk-1'));
+
+// ==================== paket C (SL-9, 2 Des 2026) · foto nota dilihat dari tablet yang diberi hak 'Lihat foto nota' ====================
+// bundel tanpa impor: panel memakai namespace AF.* & FB.* — dipetakan ke fungsi bundel yang sama
+globalThis.AF = { afKedatangan: afKedatangan }; globalThis.FB = { fbnUrut: fbnUrut, fbnSrc: fbnSrc, fbnKB: fbnKB, FBN_TARGET: FBN_TARGET, FBN_PALING_BANYAK: FBN_PALING_BANYAK };
+var KF = function (id, akun, s) { try { var x = kartuFotoNota(id, { s: s || {}, akun: akun }); return x && x.__mentah ? x.html : String(x); } catch (e) { return 'GALAT ' + e.message; } };
+var AO = { jenis: 'owner', peran: 'owner', nama: 'Owner' }, AT = { jenis: 'aktif', peran: 'ben', nama: 'Tablet', hakFotoNota: true }, AN = { jenis: 'aktif', peran: 'ben', nama: 'Tablet' };
+var kT = KF('1764000000001.5', AT), kN = KF('1764000000001.5', AN), kO0 = KF('1764000000001.5', AO), kO1 = KF('1764000000002.5', AO);
+ok('SL-9: tablet BERHAK melihat foto → tombol "lihat foto" walau tablet tidak membaca tanda foto (tanpa angka), tanpa tombol hapus; tablet tanpa hak → tanpa tombol, kalimat lama "owner yang melihatnya"; owner tidak berubah',
+  /data-aksi="fnLihat"/.test(kT) && />lihat foto<\/div>/.test(kT) && !/fnHapus/.test(kT) && /ketuk (&quot;|")lihat foto/.test(kT) && !/data-aksi="fnLihat"/.test(kN) && /owner yang melihatnya/.test(kN)
+  && !/data-aksi="fnLihat"/.test(kO0) && /lihat foto \(1\)/.test(kO1), JSON.stringify([kT.slice(0, 300), kN.slice(0, 200)]));
+var SF = { fn: { id: '1764000000001.5', muat: 'ada', daftar: [{ id: 'f1.5', idBon: '1764000000001.5', base64: 'QUJD', jenis: 'image/jpeg', tanggal: '2026-11-30', jam: '10:00', byte: 3 }], pesan: '' } };
+var kTF = KF('1764000000001.5', AT, SF), kNF = KF('1764000000001.5', AN, SF), kOF = KF('1764000000001.5', AO, SF);
+ok('SL-9: foto yang sudah dimuat — tablet berhak bisa MEMPERBESAR (fnBesar) tetapi TIDAK menghapus; tablet tanpa hak tidak memperbesar; owner memperbesar & menghapus',
+  /data-aksi="fnBesar"/.test(kTF) && !/fnHapus/.test(kTF) && !/data-aksi="fnBesar"/.test(kNF) && /data-aksi="fnBesar"/.test(kOF) && /fnHapus/.test(kOF) && fnBolehLihat(AT) && !fnBolehLihat(AN) && fnBolehLihat(AO), kTF.slice(0, 300));
 
 // ==================== ORP · OMZET PER PERANGKAT (B13) ====================
 ok('ORP: label = perangkat pencatat; kasir darurat tanpa nama; tanpa keterangan = tidak tercatat', orpLabel({ perangkat: ' Mac Owner ' }) === 'Mac Owner' && orpLabel({ asalDarurat: true }) === 'kasir darurat' && orpLabel({}) === ORP_TANPA);
@@ -232,6 +247,9 @@ RUSAK = [
     ('tautan: yang sudah lewat dianggap aktif', DPB, "const aktif = isFinite(ms) && ms > t;", "const aktif = isFinite(ms);"),
     ('tautan: bersihkan menghapus yang masih aktif', DPB, "const lewat = dpbSemua(kini).filter((x) => !x.aktif);", "const lewat = dpbSemua(kini);"),
     ('akses: tanda foto berkolom asing diterima', AK, "if (Object.keys(d).some((k) => TANDA_FOTO_KOLOM.indexOf(k) < 0)) return false;\n  return typeof d.idBon", "\n  return typeof d.idBon"),
+    ('SL-9: tombol lihat tablet kembali bergantung jumlah tanda foto (tablet tidak membacanya → tombol tak pernah tampil)', FNP, "        : !owner && lihat && F.muat !== 'ada' && F.muat !== 'muat' ? h`", "        : !owner && lihat && F.muat !== 'ada' && F.muat !== 'muat' && K.nFoto ? h`"),
+    ('SL-9: tombol hapus foto memakai hak lihat (tablet bisa menghapus)', FNP, "${owner && !f.antre ? h`<div class=\"kaca-btn kecil", "${lihat && !f.antre ? h`<div class=\"kaca-btn kecil"),
+    ('SL-9: hak lihat dari peran saja (bukan tanda hakFotoNota akun)', FNP, "export const fnBolehLihat = (a) => !bukanOwner(a) || !!(a && a.hakFotoNota === true);", "export const fnBolehLihat = (a) => !bukanOwner(a) || !!(a && a.peran === 'ben');"),
     ('akses: karyawan boleh memotret nota', AK, "export const FOTO_STAF = ['ben'];", "export const FOTO_STAF = ['ben', 'karyawan'];"),
     ('akses: foto nota kas kecil dari tablet diterima', AK, "return ID_KEDATANGAN_SAH.test(String(d.idBon || '')) && typeof d.idBon === 'string' && ", "return typeof d.idBon === 'string' && "),
 ]
@@ -265,6 +283,7 @@ STATIS = [
     ('dasbor-logika: Mutu memuat afBelum apa adanya', 'dl', ["foto: aman(() => afBelum(kini)),"]),
     ('index.html memuat modul baru lebih dulu', 'index', ['<link rel="modulepreload" href="js/layar/arsip-foto-logika.js">', '<link rel="modulepreload" href="js/layar/omzet-perangkat-logika.js">', '<link rel="modulepreload" href="js/layar/jejak-cari-logika.js">',
       '<link rel="modulepreload" href="js/layar/dasbor-publik-logika.js">', '<link rel="modulepreload" href="js/layar/foto-nota-panel.js">', '<link rel="modulepreload" href="js/layar/arsip-audit-panel.js">']),
+    ('foto nota (SL-9): fnLihat dijaga hak lihat, fnHapus tetap owner saja', 'fnp', ["      if (!fnBolehLihat(ak())) return; ubah(id, { muat: 'muat',", "const F = st().fn; if (!F || bukanOwner(ak())) return; if (F.yakinHapus !== String(id))"]),
     ('akses.js: Penjaga laci membuat tanda foto (BUAT_STAF) & penjaga kiriman tanda', 'ak', ["fotoTanda: ['ben'],", "if (x.koleksi === 'fotoTanda' && !tandaFotoSah(d))"]),
     ('bundel uji: arsip-foto ikut otomatis bila Dasbor dibundel', 'bundel', ["AF_MODUL = 'baru/js/layar/arsip-foto-logika.js'", "AF_PEMAKAI = ('dasbor-logika.js'"]),
     ('peta_akses: kiriman tanda foto Penjaga laci diukur', 'peta', ["catat('tanda foto nota'"]),
@@ -272,6 +291,7 @@ STATIS = [
     ('CSS menu: batang omzet tumbuh, hormati kurangi gerak', 'css_menu', ['.layar-menu .aa-batang i', '@keyframes aa-tumbuh', 'prefers-reduced-motion: reduce) { .layar-menu .aa-batang i']),
 ]
 RUSAK_STATIS = [
+    ('SL-9: fnLihat kembali owner saja', 'fnp', "      if (!fnBolehLihat(ak())) return; ubah(id, { muat: 'muat',", "      if (bukanOwner(ak())) return; ubah(id, { muat: 'muat',"),
     ('pages.yml tanpa uji ini', 'pages', 'python3 alat-uji/uji_arsip_audit_p8.py', 'true'),
     ('halaman tamu boleh menyambung ke mana saja', 'html', 'connect-src https://firestore.googleapis.com;', 'connect-src *;'),
     ('penulis pusat menempelkan atribusi ke dasborPublik', 'fb', "if (x.koleksi === 'dasborPublik') {", "if (x.koleksi === 'dasborPublikX') {"),
