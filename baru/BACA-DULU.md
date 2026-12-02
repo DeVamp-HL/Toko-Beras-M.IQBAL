@@ -4947,3 +4947,25 @@ kejadiannya sebelum dihitung (uangnya sudah di laci saat dihitung) → lembar ow
 - Asap cadangan 2 Des: 2 malam ditutup dari hitungan tablet, keduanya tanpa catatan "tercatat sesudah dihitung" (tidak ada data lama yang berubah).
   Uji: `alat-uji/uji_sebelum_dihitung.py` (+ `--kontrol`) — kotak pasir (termasuk CM campuran ditandai / tidak, TG tagihan, GJ gaji: batal & pulih sesudah
   tutup), layar Uang asli di jsc (owner & akun tablet; nota berbentuk data toko: dua baris, id angka, grupNota ≠ id, id tombol dibaca dari HTML), statis.
+
+## K33 · isian "tinggal di laci malam ini" di langkah Amankan laci (owner 2 Des 2026; cabang wip/abc-k31-k34)
+Perburuan bug TH-7 (tutup-hari-tablet-staf). Kejadian: uang yang dipindah ke brankas selalu = hitungan − sisihan − setelan kembalian
+(`aturanToko/tutupHari.kembalian`); owner kadang meninggalkan jumlah lain di laci malam itu — satu-satunya jalan dulu mengubah SETELAN (dibaca tablet juga).
+Cadangan data toko 2 Des: setelan terakhir disimpan 2 Des 05:34; laci yang dibawa ke besok pada 55 dari 56 malam sistem baru yang mengamankan laci berbeda
+dari setelan sekarang (angkanya berganti-ganti malam ke malam).
+- **Keputusan owner:** ISIAN PER MALAM di blok Amankan laci (lembar owner, `uang.js`, `data-k="td-tinggal"`, aksi ketik `tdTinggal`): "Tinggal di laci malam
+  ini", kosong = setelan kembalian (petunjuknya menyebut angka setelan), hanya berlaku malam itu (draf per hari; malam berikutnya kosong lagi). Setelan
+  kembalian TIDAK ditulis / diubah / disarankan; hitungan tablet (`hlHitung`) tetap memakai setelan.
+- **Angka (`hitungTutup`):** `amankanN = max(0, hitungKini − sisihBaru − (isian ?? A.kembalian))` — dari uang FISIK (`hitungKini`, sama dengan saran amankan K31):
+  isian = isi laci sebenarnya sesudah tutup; buku laci dibawa (`laciAkhir`) = isian − uang hari baru bila dipisah (K31 SEKARANG; rekap "di laci sebenarnya" =
+  isian). Tidak berlaku bila uangnya sudah dipindah di tablet (`amankanTetap`, K16/K25): isian (juga yang salah) diabaikan, isiannya tidak digambar.
+  `H.tinggal` (yang dipakai), `tinggalDiminta` (isian sah), `tinggalDipakai` (isian sah DAN Amankan memindah uang), `tolakTinggal`.
+- **Ditolak berkalimat (`tdTinggalBaca`):** bukan angka ("hanya angka rupiah bulat"), minus ("tidak boleh minus — isi 0 bila laci dikosongkan"), lebih dari
+  uang di laci ("… lebih dari uang yang ada di laci (Rp… sesudah disisihkan Rp…)", hanya sesudah laci dihitung). Bentuk boleh: 190000 / 190.000 / Rp 190.000 /
+  190.000,- / 190.000,00; 0 boleh (laci dikosongkan). Kalimatnya tampil di bawah isian, menolak langkah Amankan, dan menahan Tutup selama Amankan beres.
+  Isian berubah sesudah Amankan ditandai = langkah itu dibuka lagi (uang yang dipindah ikut berubah).
+- **Jejak:** `tutupHari.tinggalDiminta` (hanya bila `tinggalDipakai`); rekap WA / Cetak (juga dari dokumen): "  tinggal di laci malam ini  Rp… (isian owner,
+  bukan setelan kembalian)"; kabar tutup "laci ditinggal Rp… (malam ini saja)"; lembar tertutup `data-k="st-tinggal"`. Isian kosong / Amankan dilewati /
+  dari tablet: tidak ada kolom baru — keluaran byte-sama dengan sebelum K33 (`uji_tinggal_laci.py --banding 2889513`).
+- Uji: `alat-uji/uji_tinggal_laci.py` (+ `--kontrol`) — kotak pasir (setelan CONTOH 500.000, hitungan 2.480.000, isian 190.000 → brankas 2.290.000, patokan laci
+  190.000, kiriman tanpa aturanToko, tablet tetap 500.000; kosong byte-sama; amankanTetap; kalimat tolak; akur K31), layar Uang asli di jsc, statis.

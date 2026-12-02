@@ -594,7 +594,7 @@ def main():
             ('jam laci dihitung diabaikan (catatan sesudah dihitung ikut dikurangkan)', TDL, T.replace("TD_SAAT.test(String(D.laciSaat || '')) && String(D.laciSaat) <= saatTutup ? String(D.laciSaat) : saatTutup;", "saatTutup;")),
             ('jam timbang diabaikan (jual sesudah ditimbang ikut dikurangkan)', TDL, T.replace("TD_SAAT.test(String(t || '')) && String(t) <= saatTutup ? String(t) : saatTutup;", "saatTutup;")),
             ('catatan sesudah jam hitung ikut uang hari baru', TDL, T.replace("const sampai = (t, j) => /^\\d\\d:\\d\\d$/.test(String(j || '').slice(0, 5)) && wtSaatCatatan(t, j) <= batas;", "const sampai = (t, j) => /^\\d\\d:\\d\\d$/.test(String(j || '').slice(0, 5));")),
-            ('saran amankan dari laci buku, bukan uang fisik', TDL, T.replace("Math.max(0, hitungKini - sisihBaru - A.kembalian)", "Math.max(0, laciBuku - sisihBaru - A.kembalian)")),
+            ('saran amankan dari laci buku, bukan uang fisik', TDL, T.replace("Math.max(0, hitungKini - sisihBaru - tinggal)", "Math.max(0, laciBuku - sisihBaru - tinggal)")),
             ('titik laci dari hitungan fisik (uang hari baru dobel besok)', TDL, T.replace("const laciAkhir = laciBuku - sisihBaru - amankanBaru;", "const laciAkhir = hitungKini - sisihBaru - amankanBaru;")),
             ('kasFisikLaci = hitungan fisik (selisih dokumen ≠ laci − seharusnya)', TDL, T.replace("kasFisikLaci: H.laciBuku,", "kasFisikLaci: H.hitungKini,")),
             ('dokumen tanpa jejak hariBaru', TDL, T.replace("if (H.hariBaru) { const B = H.hariBaru; dokTutup.hariBaru", "if (false) { const B = H.hariBaru; dokTutup.hariBaru")),
