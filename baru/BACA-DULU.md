@@ -4895,11 +4895,13 @@ Timbang pagi sesudah ada jualan hari baru = penyesuaian stok palsu.
 - **Jejak:** `tutupHari.hariBaru = { pilih: sekarang | sebelum | tablet, net, n, tanggal, jam, id[], kg? }` (SEBELUM: net 0, id [], yang tercatat di `diabaikan`);
   baris timbang membawa `hariBaru` kg. Rekap WA / Cetak (juga dari dokumen, `tdHitungDariDok`): "uang hari baru di laci −Rp… (00.00–jam, n catatan)", "Tinggal di
   laci … (tanpa uang hari baru)", "di laci sebenarnya". Lembar tertutup: laci dihitung (fisik) + "Uang hari baru dipisah".
-- **Koreksi (`wtSusunKoreksi`, `wtHariBaruMemuat`):** catatan yang id-nya ada di `hariBaru.id` (batal nota & karcis & Riwayat uang mengirim `ids`) bila dibatalkan /
-  dipulihkan membetulkan MALAM ITU: laci malam itu, laci dibawa, titik salinannya (dan patokan sekarang bila masih patokan malam itu) −Δ, selisih malam itu −Δ;
-  laci seharusnya hari berikutnya TIDAK berubah (patokan −Δ, catatannya +Δ) jadi tutup hari berikutnya tidak digeser. Tutup ulang sesudahnya pada malam yang
-  sama ikut bergeser patokannya. BERBEDA dari rancangan awal ("selisih malam itu tetap, geser hari berikutnya"): batal = salah catat (hitungan fisik tetap), jadi
-  nota salah yang ikut dikurangkan membuat malam itu KURANG — rancangan awal meninggalkan KURANG itu dan menambah LEBIH palsu di hari berikutnya.
+- **Koreksi (`wtSusunKoreksi`, `wtHariBaruMemuat`) — keputusan owner:** catatan yang id-nya ada di `hariBaru.id` (batal nota & karcis & Riwayat uang mengirim
+  `ids`) bila dibatalkan / dipulihkan TIDAK menggeser malam itu: dokumen tutup malam itu tidak ditulis sama sekali (selisih, laci, laci dibawa tetap), kalimat
+  akibat menyebutnya ("ikut dipisah sebagai uang hari baru … selisih laci malam itu tetap …"); hari catatan itu dicari seperti biasa (penutupan yang memuatnya
+  digeser, atau tutup berikutnya menghitungnya sendiri). Batal + catat ulang (uangnya memang ada) = dua malam tetap benar; nota hantu (uangnya tidak pernah ada)
+  = malam itu tetap kurang, besok lebih sebesar itu. (K31 pertama sempat membetulkan malam itu tanpa keputusan owner — sanggahan K31: salah untuk batal + catat
+  ulang, ditolak bila bulan malam itu sudah dikunci, salah di rantai tutup ulang & karcis dua langkah; dikembalikan.) Tagihan & slip upah (baris mesin tanpa
+  id) tidak masuk `hariBaru.id` — angkanya mengikuti aturan yang sama, hanya kalimat "ikut dipisah" yang tidak muncul.
 - BATAS: catatan bertanggal hari baru yang baru tercatat SESUDAH tutup (antrean / perangkat lain) tidak ikut dikurangkan — malam itu LEBIH, besok KURANG seperti
   dulu; catatan yang dibatalkan sebelum tutup lalu dipulihkan sesudahnya ikut hari berikutnya.
 - Asap cadangan 2 Des: 34 malam ditutup lewat 00.00, 9 di antaranya akan ditanya (24 Nov 04:29: 5 catatan +1.394.500 sampai jam tutup; 27 Nov 08:50: 25 catatan

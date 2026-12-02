@@ -229,7 +229,7 @@ jobs:
         # gabung #171 + #172 (22 Nov 2026): langkah #171 lahir sebelum pembagian CI — diberi bagian sesudah periksa_ci.py berbunyi di main
         if: matrix.bagian == 2
         run: python3 alat-uji/uji_tutup_tablet.py && python3 alat-uji/uji_tutup_tablet.py --kontrol
-      - name: "K31 · tutup hari lewat tengah malam (owner 2 Des 2026, tanya tiap kali): uang & beras hari baru dipisah (SEKARANG) atau tidak (SEBELUM 00.00), tablet otomatis, batal catatan hari baru membetulkan malam itu, layar asli Uang — kotak pasir + layar + statis + kontrol"
+      - name: "K31 · tutup hari lewat tengah malam (owner 2 Des 2026, tanya tiap kali): uang & beras hari baru dipisah (SEKARANG) atau tidak (SEBELUM 00.00), tablet otomatis, batal catatan hari baru: malam itu tetap & hari berikutnya digeser (keputusan owner), layar asli Uang — kotak pasir + layar + statis + kontrol"
         if: matrix.bagian == 2
         run: python3 alat-uji/uji_tutup_lewat_malam.py && python3 alat-uji/uji_tutup_lewat_malam.py --kontrol
       - name: "Paket P6 · rutinitas, tutup hari & halaman staf (owner 27 Nov 2026, A82 A119 A143 B116): daftar centang rutin harian/mingguan/bulanan (rutinCek, rules v25: owner + Penjaga laci + karyawan), alarm selisih laci berulang (bawaan 3 berturut / 4 dari 7) + tren + Dasbor, alasan selisih bebas + catatan tablet + ditagih sampai dijelaskan, halaman tugas staf (sama untuk semua) — kotak pasir + statis + kontrol"

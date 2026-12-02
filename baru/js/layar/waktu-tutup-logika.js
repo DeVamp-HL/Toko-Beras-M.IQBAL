@@ -201,15 +201,14 @@ export function wtPenutupanMemuat(kepala) {
 }
 /**
  * K31 (owner 2 Des 2026): penutupan lewat tengah malam yang memisahkan UANG HARI BARU — catatan bertanggal sesudah hari yang ditutup yang sudah ada di laci saat
- * dihitung (tutupHari.hariBaru, pilih 'sekarang' | 'tablet', id[] = dokumen yang dikurangkan). Catatan `kepala` (id / ids) termasuk id[] itu → { awal (penutupan
- * PERTAMA yang mengurangkannya), rantai: [{ P, punya }] = awal + tutup ulang sesudahnya pada dokumen yang sama } | null. Tanpa id = null (dicari seperti biasa).
+ * dihitung (tutupHari.hariBaru, pilih 'sekarang' | 'tablet', id[] = dokumen yang dikurangkan). Catatan `kepala` (id / ids) termasuk id[] itu → penutupan PERTAMA
+ * (waktu sebenarnya) yang mengurangkannya | null. Tanpa id = null. Hanya DIBACA untuk kalimat akibat (wtSusunKoreksi tidak menulis malam itu — keputusan owner).
  */
 export function wtHariBaruMemuat(kepala) {
   const K = kepala || {}; const ids = [K.id].concat(Array.isArray(K.ids) ? K.ids : []).filter((x) => x !== undefined && x !== null && x !== '' && x !== 0).map(String);
-  if (!ids.length) return null; const tgl = String(K.tanggal || ''); const semua = wtPenutupan();
+  if (!ids.length) return null; const tgl = String(K.tanggal || '');
   const punya = (P) => { const b = P.dok && P.dok.hariBaru; return !!b && typeof b === 'object' && (b.pilih === 'sekarang' || b.pilih === 'tablet') && Array.isArray(b.id) && b.id.some((x) => ids.indexOf(String(x)) >= 0); };
-  const i0 = semua.findIndex((P) => P.tanggal < tgl && punya(P)); if (i0 < 0) return null;
-  const awal = semua[i0]; return { awal, rantai: semua.slice(i0).filter((P) => P.td === awal.td).map((P) => ({ P, punya: punya(P) })) };
+  return wtPenutupan().find((P) => P.tanggal < tgl && punya(P)) || null;
 }
 /**
  * SATU penyusun koreksi selisih tutup hari — dipakai batal nota (kolom koreksiBatalNota), batal & pulih catatan uang (koreksiBatal) dan, sesudah paket ini,
@@ -224,11 +223,11 @@ export function wtHariBaruMemuat(kepala) {
  *        · tidak ada yang memuat tapi termuat patokan kas sekarang → patokan itu pasti HITUNGAN (patokan dari tutup hari D selalu membuat tutup D jadi
  *          pemuat), jadi patokan laci +laci;
  *        · selain itu belum ada tutup yang memuatnya — tutup berikutnya menghitungnya sendiri.
- *  K31 · UANG HARI BARU (wtHariBaruMemuat): catatan sesudah 00.00 yang uangnya dikurangkan dari laci malam itu (laci hari itu = hitungan − uang hari baru). Batal /
- *          pulih = uang hari baru yang dikurangkan berubah +laci, jadi laci malam itu (kasFisikLaci), laci dibawa ke besok (kasAwalBesokLaci, titik.laci salinannya,
- *          patokan kas sekarang bila masih patokan malam itu) −laci dan SELISIH MALAM ITU −laci; laci seharusnya hari berikutnya TIDAK berubah (patokan −laci,
- *          catatannya +laci), jadi penutupan hari berikutnya tidak digeser. Tutup ulang sesudahnya pada malam yang sama: patokannya ikut bergeser (kasSeharusnya),
- *          laci & selisihnya mengikuti apakah ia juga mengurangkan catatan itu.
+ *  K31 · UANG HARI BARU (keputusan owner 2 Des 2026): catatan sesudah 00.00 yang uangnya ikut dipisah dari laci malam sebelumnya (tutupHari.hariBaru.id[],
+ *          wtHariBaruMemuat) — dibaca seperti jendela tablet: malam itu DILEWATI, selisih, laci & laci dibawanya TETAP (tidak ada dokumen malam itu yang ditulis),
+ *          lalu dicari seperti biasa (hari catatan itu: penutupan yang memuatnya digeser, atau tutup berikutnya menghitungnya sendiri). Satu kalimat akibat
+ *          menyebutnya (out.hariBaru). Batal lalu catat ulang (uangnya memang ada) = malam itu & besok tetap benar; nota hantu = malam itu tetap kurang,
+ *          besok lebih sebesar itu — keduanya pilihan owner.
  *  TEMPAT LAIN (brankas, rekening, amplop: tidak dihitung fisik) → patokan kas sekarang bila catatan termuat patokan itu. Semua patokan dalam SATU dokumen
  *  (wtTitikKoreksi, jam pasang asli terbawa).
  *  Nota / karcis QRIS & transfer TIDAK mengirim rekening ke sini: rekening toko masih satu dengan uang pribadi owner dan isinya disamakan lewat Uang › Catat isi
@@ -243,22 +242,15 @@ export function wtSusunKoreksi(kepala, ubah, jejak, kolom, kini) {
   const ubahEntri = (P, f, tambahJejak) => { const d = salin(P); if (P.i < 0) f(d); else { const x = Object.assign({}, d.riwayat[P.i]); f(x); d.riwayat[P.i] = x; }
     d[kolom] = (Array.isArray(d[kolom]) ? d[kolom] : []).concat([Object.assign({}, jejak || {}, { tanggalTutup: P.tanggal, jamTutup: P.jam, pada }, tambahJejak || {})]); };
   const angka = (x, k, n) => { if (typeof x[k] === 'number') x[k] = x[k] + n; };
-  const patokan = {}; let kataLaci = 'laci patokan ini hitungan, belum ada tutup hari yang memuat ' + nama;
+  const patokan = {};
+  // K31 (keputusan owner 2 Des 2026): catatan yang ikut uang hari baru malam sebelumnya — malam itu dilewati (selisih TETAP, tidak ditulis), hari catatan itu
+  // dicari seperti biasa di bawah. Hanya kalimatnya; dokumen malam itu tidak disentuh (juga bila bulannya sudah dikunci / tahunnya sudah tutup buku).
   const HB = U.laci ? wtHariBaruMemuat(K) : null;
   if (HB) {
-    // K31: catatan ini ikut uang hari baru yang DIKURANGKAN dari laci malam itu — koreksinya membetulkan malam itu, bukan hari berikutnya
-    const P0 = HB.awal; const lama = wtSelisih(P0.dok); const baru = lama === null ? null : lama - U.laci; let geserSebelum = 0;
-    HB.rantai.forEach(({ P, punya }) => { const buku = punya ? -U.laci : 0; const seh = geserSebelum; if (!buku && !seh) return;
-      ubahEntri(P, (x) => { angka(x, 'kasSeharusnya', seh); angka(x, 'kasFisikLaci', buku); angka(x, 'kasAwalBesokLaci', buku); angka(x, 'selisih', buku - seh); angka(x, 'selisihLaci', buku - seh);
-        if (buku && x.titik && typeof x.titik === 'object') { x.titik = Object.assign({}, x.titik); angka(x.titik, 'laci', buku); }
-        if (punya && x.hariBaru && typeof x.hariBaru === 'object') { x.hariBaru = Object.assign({}, x.hariBaru); angka(x.hariBaru, 'net', U.laci); } }, { hariBaru: true, laciGeser: buku, seharusnyaGeser: seh });
-      geserSebelum = buku; });
-    out.tutup = { tanggal: P0.tanggal, jam: P0.jam, geser: -U.laci, selisihLama: lama, hariBaru: true };
-    out.akibat.push('Tutup ' + wtNamaTutup(P0) + ': ' + nama + ' dicatat sesudah 00.00 dan uangnya ikut laci yang dihitung malam itu (dipisah sebagai uang hari baru ' + wtPendek(tgl) + ') — '
-      + (lama === null ? 'selisih laci malam itu memang tidak bisa dihitung, tidak diubah' : 'selisih laci malam itu dibetulkan ' + wtArah(lama) + ' → ' + wtArah(baru)) + '; laci yang dibawa ke besok dibetulkan ' + (U.laci < 0 ? '+' : '−') + RP(Math.abs(U.laci))
-      + '; laci seharusnya ' + wtPendek(tgl) + ' tidak berubah');
-    const t = ambilTitikKas(); if (geserSebelum && t && t.tanggal === P0.tanggal) { patokan.laci = geserSebelum; kataLaci = 'laci patokan ini = laci tutup ' + wtNamaTutup(P0) + ' tanpa uang hari baru'; }
-  } else if (U.laci) {
+    out.hariBaru = { tanggal: HB.tanggal, jam: HB.jam };
+    out.akibat.push('Tutup ' + wtNamaTutup(HB) + ': ' + nama + ' dicatat sesudah 00.00 dan uangnya ikut dipisah sebagai uang hari baru ' + wtPendek(tgl) + ' — selisih laci malam itu tetap ' + (wtSelisihMalam(HB.td) === null ? '(tidak bisa dihitung)' : wtArah(wtSelisihMalam(HB.td))));
+  }
+  if (U.laci) {
     const M = wtPenutupanMemuat(K);
     if (M.lama) out.akibat.push('Penutupan sistem lama sebelum ' + tanggalPendek(WT_AWAL) + ' tidak dibetulkan otomatis — selisih laci hari itu tetap seperti tercatat');
     else {
@@ -299,7 +291,7 @@ export function wtSusunKoreksi(kepala, ubah, jejak, kolom, kini) {
   if (Object.keys(patokan).length) {
     const t = ambilTitikKas(); out.dokumen.push({ koleksi: 'pengaturan', data: wtTitikKoreksi(t, patokan) }); out.titik = patokan;
     out.akibat.push('Patokan kas ' + tanggalPendek(t.tanggal) + ': ' + WT_TEMPAT.filter((k) => patokan[k]).map((k) => WT_NAMA[k] + ' ' + (patokan[k] > 0 ? '+' : '−') + RP(Math.abs(patokan[k]))).join(' · ')
-      + ' (' + (patokan.laci ? kataLaci + (Object.keys(patokan).length > 1 ? '; ' : '') : '') + (Object.keys(patokan).some((k) => k !== 'laci') ? 'tempat yang tidak dihitung fisik' : '') + ')');
+      + ' (' + (patokan.laci ? 'laci patokan ini hitungan, belum ada tutup hari yang memuat ' + nama + (Object.keys(patokan).length > 1 ? '; ' : '') : '') + (Object.keys(patokan).some((k) => k !== 'laci') ? 'tempat yang tidak dihitung fisik' : '') + ')');
   }
   // jejak koreksi patokan: satu dokumen aturanToko (owner saja) — entri baru ditambahkan, entri lama dibawa
   if (jejakP) { out.dokumen.push({ koleksi: 'aturanToko', data: Object.assign({}, wtDokJejak() || {}, { id: WT_JEJAK_ID, daftar: wtJejakPatokan().concat([jejakP]) }) }); out.jejakPatokan = jejakP; }

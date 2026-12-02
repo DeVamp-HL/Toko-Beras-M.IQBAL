@@ -17,12 +17,15 @@ Yang dipegang (kotak pasir, pola 24 Nov — angka contoh):
       dibanding buku dikurangi beras terjual sesudah 00.00; kiriman tablet tidak berubah
   C · stok: tutup 27 Nov pada 28 Nov 08:50, IR64 Apex terjual 24,8 kg 07:30, ditimbang 08:40 (jual 08:45 tidak ikut) → (a) tanpa penyesuaian palsu,
       (b) penyesuaian −24,8 kg (perilaku lama)
-  D · batal nota hari baru yang IKUT dikurangkan (nota salah catat 04:00 Rp100.000 yang uangnya tidak pernah ada): selisih malam 24 Nov DIBETULKAN
-      (−102.500 → −2.500), laci dibawa & patokan +100.000, laci seharusnya 25 Nov TIDAK berubah; bila 25 Nov sudah ditutup, tutup 25 Nov tidak digeser
-      (BERBEDA dari rancangan awal "selisih 24 Nov tetap, geser hari berikutnya" — itu meninggalkan −102.500 di 24 Nov dan LEBIH 100.000 palsu di 25 Nov)
+  D · batal nota hari baru yang IKUT dikurangkan — KEPUTUSAN OWNER "selisih malam 24 Nov tetap, hari berikutnya digeser": tutup 24 Nov tidak ditulis (kalimat
+      akibat menyebutnya), laci seharusnya 25 Nov turun; bila 25 Nov sudah ditutup, tutup 25 Nov yang digeser. (Sanggahan K31: rancangan K31 lama membetulkan
+      malam itu — benar untuk nota hantu, salah untuk batal + catat ulang (U), ditolak bulan terkunci (K), rantai tutup ulang (R), karcis dua langkah (KC).)
   E · tutup SEBELUM tengah malam: isian K31 di draf tidak berpengaruh sama sekali (byte-sama), tanpa kolom hariBaru
-  F · tutup ULANG malam yang sama (05:10) lalu batal nota hari baru: selisih SATU MALAM (wtSelisihMalam) betul, patokan ikut
-  G · batal kasbon hari baru (salah catat) lewat Riwayat uang: selisih 24 Nov dibetulkan
+  F · tutup ULANG malam yang sama (05:10) lalu batal nota hari baru: malam 24 Nov tidak ditulis, kalimat menyebut tutup pertama yang memisahkannya
+  G · batal & pulih kasbon hari baru lewat Riwayat uang: malam 24 Nov tidak ditulis
+  U · nota hari baru SUNGGUHAN dibatalkan lalu dicatat ulang: 24 Nov tetap, 25 Nov pas · K · November dikunci, nota 1 Des dibatalkan: lolos (tutup 1 Des)
+  R · rantai tutup → tutup ulang → tutup 25 Nov → batal: jumlah dua malam naik 100.000 · KC · perbaikan karcis sekali = dua langkah
+  T · batal tagihan & slip upah hari baru (baris mesin tanpa id) = aturan yang sama dengan uang keluar ber-id
   H · rekap WA / Cetak dari DOKUMEN (aplikasi dibuka ulang) menyebut uang hari baru & laci sebenarnya
   L · LAYAR ASLI Uang › Tutup hari (jsc, pemuat modul ES uji_layar_mulus, DOM longgar, jam palsu 25 Nov 04:29): pertanyaan, daftar, dua pilihan, pita "ditolak
       sampai dipilih", ketuk SEKARANG → baris laci 24 Nov, Tutup lewat ketukan asli → lembar tertutup menyebut uang hari baru; hitungan tablet 22 Nov 02:35 → pita otomatis
@@ -171,52 +174,111 @@ blok('C', function () {
   cek('C3 (b) SEBELUM 00.00 = perilaku lama: penyesuaian −24,8 kg (palsu bila sebenarnya ditimbang pagi)', !Tb.tolak && pb.length === 1 && pb[0].selisihKg === -24.8 && pb[0].kgSistem === B27, Tb.tolak || pb);
 });
 
-// ==================== D · batal nota hari baru yang ikut dikurangkan ====================
-var NOTA_SALAH = jual('k25e', 'k25e', '2026-11-25', '04:00', 'Tunai', 'Angsa', 7, 100000);   // salah catat: uangnya tidak pernah ada di laci
+// ==================== D · batal nota hari baru yang ikut dikurangkan — KEPUTUSAN OWNER: selisih malam itu TETAP, hari berikutnya digeser ====================
+var NOTA_SALAH = jual('k25e', 'k25e', '2026-11-25', '04:00', 'Tunai', 'Angsa', 7, 100000);   // salah catat: uangnya tidak pernah ada di laci (nota hantu)
 var tutupA = function (tambah) { reset(DATA_A.concat([NOTA_SALAH]).concat(tambah || [])); var T = susunTutup(DRAF_A({ hariBaru: 'sekarang', alasan: ALASAN }), w('2026-11-25', '04:29'), false); terap(T); return T; };
+var TD_ = function (iso) { return (ambilTutupHari() || []).find(function (x) { return x.tanggal === iso; }) || {}; };
+var ST_L = { laci: 'beres', rekening: 'lewat', sisih: 'lewat', timbang: 'lewat', amankan: 'lewat' };
+var tutup25 = function (jam) { var T = susunTutup(DRAF({ lembar: { 100000: 2 }, receh: 72500, alasan: ALASAN, status: ST_L }), w('2026-11-25', jam || '21:00'), false); terap(T); return T; };
+var dokKoreksi = function (R) { return (R.dokumen || []).filter(function (x) { return x.koleksi === 'tutupHari' || x.koleksi === 'pengaturan'; }).map(function (x) { return x.koleksi + ':' + (x.data.tanggal || x.data.id); }); };
 blok('D', function () {
   var T = tutupA(); var t0 = dok(T, 'tutupHari')[0] || {};
   cek('D0 nota salah catat 04:00 ikut uang hari baru (1.477.500, 4 catatan) → malam 24 Nov KURANG 102.500 (owner mencarinya)', t0.selisih === -102500 && t0.hariBaru.net === 1477500 && t0.hariBaru.n === 4 && t0.hariBaru.id.indexOf('k25e') >= 0 && t0.kasAwalBesokLaci === -1285000, t0);
   var P = bnPeriksa({ trxId: 'k25e' }); var R = bnSusun({ trxId: 'k25e' }, 'salah catat', w('2026-11-25', '10:00'));
-  var d24 = dok(R, 'tutupHari', '2026-11-24')[0] || {}; var pt = dok(R, 'pengaturan', 'titikKas')[0] || {};
-  cek('D1 batal: selisih malam 24 Nov DIBETULKAN kurang 102.500 → kurang 2.500; laci 24 Nov & laci dibawa +100.000; seharusnya 24 Nov tetap; uang hari baru 1.377.500; jejak koreksiBatalNota bertanda hariBaru',
-    !R.tolak && d24.selisih === -2500 && d24.selisihLaci === -2500 && d24.kasFisikLaci === 2897500 && d24.kasAwalBesokLaci === -1185000 && d24.titik.laci === -1185000 && d24.kasSeharusnya === t0.kasSeharusnya
-    && d24.hariBaru.net === 1377500 && d24.koreksiBatalNota && d24.koreksiBatalNota[0].hariBaru === true && d24.koreksiBatalNota[0].trxId === 'k25e', R.tolak || d24);
-  cek('D2 patokan kas (masih patokan malam 24 Nov) laci +100.000 → −1.185.000, jam pasang asli dibawa; kalimat menyebut uang hari baru & 25 Nov tidak berubah',
-    pt.laci === -1185000 && pt.dipasangPada === t0.diubahPada && P.akibat && P.akibat.some(function (x) { return /dipisah sebagai uang hari baru 25 Nov\) — selisih laci malam itu dibetulkan kurang Rp102\.500 → kurang Rp2\.500; laci yang dibawa ke besok dibetulkan \+Rp100\.000; laci seharusnya 25 Nov tidak berubah/.test(x); }),
-    [pt, P.akibat]);
+  cek('D1 batal: malam 24 Nov DILEWATI — tidak ada dokumen tutup 24 Nov maupun patokan yang ditulis (selisih −102.500, laci & laci dibawa tetap)',
+    !R.tolak && !dok(R, 'tutupHari').length && !dok(R, 'pengaturan').length, R.tolak || dokKoreksi(R));
+  cek('D2 kalimat: nota ini ikut uang hari baru malam 24 Nov — selisih malam itu tetap; 25 Nov belum ditutup, tutup berikutnya menghitungnya sendiri',
+    P.akibat && P.akibat.some(function (x) { return /^Tutup 24 Nov 2026 04:29 \(25 Nov dini hari\): nota ini dicatat sesudah 00\.00 dan uangnya ikut dipisah sebagai uang hari baru 25 Nov — selisih laci malam itu tetap kurang Rp102\.500$/.test(x); })
+    && P.akibat.some(function (x) { return /^Hari 25 Nov 2026 belum ditutup — belum ada tutup hari yang memuat nota ini/.test(x); }), P.akibat);
   terap(R);
-  cek('D3 sesudah batal: laci seharusnya 25 Nov = laci sebenarnya 272.500', rumusLaci('2026-11-25').seharusnya === 272500, rumusLaci('2026-11-25').seharusnya);
+  cek('D3 sesudah batal: malam 24 Nov tetap −102.500; laci seharusnya 25 Nov = patokan −1.285.000 + catatan 25 Nov 1.457.500 = 172.500 (nota hantu: 25 Nov akan LEBIH 100.000 — pilihan owner)',
+    wtSelisihMalam(TD_('2026-11-24')) === -102500 && rumusLaci('2026-11-25').seharusnya === 172500, [wtSelisihMalam(TD_('2026-11-24')), rumusLaci('2026-11-25').seharusnya]);
 });
 blok('D4', function () {
   // 25 Nov SUDAH ditutup (21:00, laci sebenarnya 272.500 → pas) sebelum nota salah itu dibatalkan
-  tutupA(); var T25 = susunTutup(DRAF({ lembar: { 100000: 2 }, receh: 72500, status: { laci: 'beres', rekening: 'lewat', sisih: 'lewat', timbang: 'lewat', amankan: 'lewat' } }), w('2026-11-25', '21:00'), false); terap(T25);
-  var s25 = (dok(T25, 'tutupHari')[0] || {}).selisih;
-  var R = bnSusun({ trxId: 'k25e' }, 'salah catat', w('2026-11-26', '09:00')); var d24 = dok(R, 'tutupHari', '2026-11-24')[0] || {};
-  cek('D4 25 Nov sudah ditutup (pas): batal nota hari baru membetulkan 24 Nov (−102.500 → −2.500) dan TIDAK menggeser tutup 25 Nov maupun patokan 25 Nov — jumlah dua malam = −2.500 (sungguhan)',
-    s25 === 0 && !R.tolak && d24.selisih === -2500 && !dok(R, 'tutupHari', '2026-11-25').length && !dok(R, 'pengaturan').length, [s25, R.tolak, d24.selisih, dok(R, 'tutupHari', '2026-11-25'), dok(R, 'pengaturan')]);
+  tutupA(); var s25 = (dok(tutup25(), 'tutupHari')[0] || {}).selisih;
+  var R = bnSusun({ trxId: 'k25e' }, 'salah catat', w('2026-11-26', '09:00')); var d25 = dok(R, 'tutupHari', '2026-11-25')[0] || {};
+  cek('D4 25 Nov sudah ditutup (pas): batal nota hari baru TIDAK menulis tutup 24 Nov, menggeser tutup 25 Nov 0 → LEBIH 100.000 — jumlah dua malam −2.500 (sungguhan)',
+    s25 === 0 && !R.tolak && !dok(R, 'tutupHari', '2026-11-24').length && d25.selisih === 100000 && wtSelisihMalam(TD_('2026-11-24')) + d25.selisih === -2500, [s25, R.tolak, dokKoreksi(R), d25.selisih]);
 });
 
 // ==================== F · tutup ULANG malam yang sama lalu batal ====================
 blok('F', function () {
-  tutupA(); var T2 = susunTutup(DRAF({ lembar: { 100000: 2 }, receh: 72500, laciSaat: '2026-11-25 05:05', hariBaru: 'sekarang', status: { laci: 'beres', rekening: 'lewat', sisih: 'lewat', timbang: 'lewat', amankan: 'lewat' } }), w('2026-11-25', '05:10'), true);
+  tutupA(); var T2 = susunTutup(DRAF({ lembar: { 100000: 2 }, receh: 72500, laciSaat: '2026-11-25 05:05', hariBaru: 'sekarang', status: ST_L }), w('2026-11-25', '05:10'), true);
   var t2 = dok(T2, 'tutupHari')[0] || {}; terap(T2);
   cek('F0 tutup ulang 05:10: laci sebenarnya 272.500 − uang hari baru 1.557.500 (6 catatan) = −1.285.000 = patokan tutup 04:29 → selisih 0; selisih satu malam −102.500', !T2.tolak && t2.selisih === 0 && t2.hariBaru.n === 6 && t2.riwayat.length === 1 && wtSelisihMalam(t2) === -102500, T2.tolak || [t2.selisih, t2.hariBaru, wtSelisihMalam(t2)]);
-  var R = bnSusun({ trxId: 'k25e' }, 'salah catat', w('2026-11-25', '10:00')); var d = dok(R, 'tutupHari', '2026-11-24')[0] || {}; var pt = dok(R, 'pengaturan', 'titikKas')[0] || {};
-  cek('F1 batal: tutup 04:29 −102.500 → −2.500; tutup ulang 05:10 seharusnya & laci +100.000, selisihnya tetap 0; selisih satu malam −2.500; laci dibawa & patokan −1.185.000',
-    !R.tolak && d.riwayat[0].selisih === -2500 && d.selisih === 0 && d.kasSeharusnya === t2.kasSeharusnya + 100000 && d.kasFisikLaci === t2.kasFisikLaci + 100000 && wtSelisihMalam(d) === -2500 && d.kasAwalBesokLaci === -1185000 && pt.laci === -1185000,
-    R.tolak || [d.riwayat && d.riwayat[0] && d.riwayat[0].selisih, d.selisih, d.kasSeharusnya, t2.kasSeharusnya, wtSelisihMalam(d), d.kasAwalBesokLaci, pt.laci]);
+  var R = bnSusun({ trxId: 'k25e' }, 'salah catat', w('2026-11-25', '10:00')); var P = bnPeriksa({ trxId: 'k25e' });
+  cek('F1 batal: dokumen tutup 24 Nov (tutup 04:29 & tutup ulang 05:10) TIDAK ditulis, selisih satu malam tetap −102.500; kalimat menyebut tutup PERTAMA yang memisahkannya (04:29)',
+    !R.tolak && !dok(R, 'tutupHari').length && !dok(R, 'pengaturan').length && P.akibat.some(function (x) { return /^Tutup 24 Nov 2026 04:29 \(25 Nov dini hari\): nota ini .* tetap kurang Rp102\.500$/.test(x); }), R.tolak || [dokKoreksi(R), P.akibat]);
 });
 
-// ==================== G · batal kasbon hari baru lewat Riwayat uang ====================
+// ==================== G · batal & pulih kasbon hari baru lewat Riwayat uang ====================
 blok('G', function () {
   reset(DATA_A.concat([{ koleksi: 'kasbonMutasi', data: { id: 'k25g', tipe: 'ambil', namaPegawai: 'Karyawan Contoh', nominal: 50000, tanggal: '2026-11-25', jam: '04:10', catatan: 'salah catat' } }]));
   var T = susunTutup(DRAF_A({ hariBaru: 'sekarang', alasan: ALASAN }), w('2026-11-25', '04:29'), false); terap(T); var t0 = dok(T, 'tutupHari')[0] || {};
-  var R = ruSusunBatal('kasbonMutasi', 'k25g', 'salah catat', w('2026-11-25', '10:00')); var d = dok(R, 'tutupHari', '2026-11-24')[0] || {};
-  cek('G kasbon 04:10 Rp50.000 yang salah catat ikut dikurangkan → malam 24 Nov LEBIH 47.500; batal lewat Riwayat uang → selisih −2.500, laci dibawa −50.000',
-    t0.selisih === 47500 && !R.tolak && d.selisih === -2500 && d.kasAwalBesokLaci === t0.kasAwalBesokLaci - 50000 && d.hariBaru.net === 1377500 && d.koreksiBatal && d.koreksiBatal[0].hariBaru === true, R.tolak || [t0.selisih, d]);
-  terap(R); var bh = (dok(R, 'bukuHapus')[0] || {}).id; var Q = ruSusunPulih(bh, w('2026-11-25', '11:00')); var q = dok(Q, 'tutupHari', '2026-11-24')[0] || {};
-  cek('G pulihkan kasbon itu → malam 24 Nov kembali LEBIH 47.500, laci dibawa & uang hari baru kembali seperti saat ditutup', !!bh && !Q.tolak && q.selisih === 47500 && q.kasAwalBesokLaci === t0.kasAwalBesokLaci && q.hariBaru.net === t0.hariBaru.net, Q.tolak || [bh, q.selisih, q.kasAwalBesokLaci, q.hariBaru]);
+  var R = ruSusunBatal('kasbonMutasi', 'k25g', 'salah catat', w('2026-11-25', '10:00'));
+  cek('G kasbon 04:10 Rp50.000 yang salah catat ikut dikurangkan → malam 24 Nov LEBIH 47.500; batal lewat Riwayat uang → malam 24 Nov TIDAK ditulis (tetap lebih 47.500), kabar menyebutnya',
+    t0.selisih === 47500 && !R.tolak && !dok(R, 'tutupHari').length && /selisih laci malam itu tetap lebih Rp47\.500/.test((R.patch && R.patch.kabar) || ''), R.tolak || [t0.selisih, dokKoreksi(R), R.patch && R.patch.kabar]);
+  terap(R); var bh = (dok(R, 'bukuHapus')[0] || {}).id; var Q = ruSusunPulih(bh, w('2026-11-25', '11:00'));
+  cek('G pulihkan kasbon itu → malam 24 Nov juga tidak ditulis', !!bh && !Q.tolak && !dok(Q, 'tutupHari').length, Q.tolak || [bh, dokKoreksi(Q)]);
+});
+
+// ==================== U · nota hari baru SUNGGUHAN dibatalkan lalu dicatat ulang (sanggahan K31: rancangan K31 lama membuat 24 Nov LEBIH, 25 Nov KURANG) ====================
+blok('U', function () {
+  reset(DATA_A.concat([NOTA_SALAH]));   // nota 04:00 Rp100.000 yang uangnya ADA di laci (barangnya salah ketik): laci dihitung 4.375.000
+  var T = susunTutup(DRAF_A({ lembar: { 100000: 43 }, receh: 75000, hariBaru: 'sekarang', alasan: ALASAN }), w('2026-11-25', '04:29'), false); var t0 = dok(T, 'tutupHari')[0] || {}; terap(T);
+  var R = bnSusun({ trxId: 'k25e' }, 'salah catat', w('2026-11-25', '10:00')); terap(R);
+  terapkanKeCache([jual('k25e2', 'k25e2', '2026-11-25', '10:00', 'Tunai', 'IR64 Apex', 7, 100000)]);
+  var s25 = (dok(tutup25(), 'tutupHari')[0] || {}).selisih;
+  cek('U batal + catat ulang Rp100.000 (25 Nov 10:00): malam 24 Nov tetap −2.500, laci seharusnya 25 Nov 272.500 = laci sebenarnya, tutup 25 Nov PAS',
+    t0.selisih === -2500 && !R.tolak && !dok(R, 'tutupHari').length && wtSelisihMalam(TD_('2026-11-24')) === -2500 && s25 === 0, [t0.selisih, R.tolak, dokKoreksi(R), wtSelisihMalam(TD_('2026-11-24')), s25]);
+});
+
+// ==================== K · pergantian bulan: tutup 30 Nov lewat 00.00, November dikunci, nota 1 Des dibatalkan (sanggahan K31: batal DITOLAK) ====================
+blok('K', function () {
+  reset([titik('2026-11-29', 1000000, '2026-11-29T14:00:00.000Z'), jual('n30', 'n30', '2026-11-30', '10:00', 'Tunai', 'Angsa', 140, 2000000), jual('d01', 'd01', '2026-12-01', '00:30', 'Tunai', 'Angsa', 7, 100000)]);
+  var T30 = susunTutup(DRAF({ lembar: { 100000: 31 }, receh: 0, laciSaat: '2026-12-01 00:55', hariBaru: 'sekarang', alasan: ALASAN, status: ST_L }), w('2026-12-01', '01:00'), false); var t30 = dok(T30, 'tutupHari')[0] || {}; terap(T30);
+  var T1 = susunTutup(DRAF({ lembar: { 100000: 31 }, receh: 0, alasan: ALASAN, status: ST_L }), w('2026-12-01', '21:00'), false); terap(T1);
+  terapkanKeCache([{ koleksi: 'aturanToko', data: { id: 'kunciPeriode', sampaiBulan: '2026-11' } }]);
+  var R = bnSusun({ trxId: 'd01' }, 'salah catat', w('2026-12-03', '10:00')); var j = jagaKunci(R.dokumen || [], R.hapus || []);
+  cek('K tutup 30 Nov (1 Des 01:00, SEKARANG) memisahkan nota 1 Des 00:30; November dikunci; batal nota itu 3 Des LOLOS — koreksi jatuh ke tutup 1 Des, tutup 30 Nov (terkunci) tidak disentuh',
+    !T30.tolak && J(t30.hariBaru.id) === J(['d01']) && kunciSampai() === '2026-11' && !R.tolak && !j && J(dokKoreksi(R)) === J(['tutupHari:2026-12-01']), [T30.tolak, t30.hariBaru, R.tolak, j && j.pesan, dokKoreksi(R)]);
+});
+
+// ==================== R · rantai: tutup SEKARANG → tutup ulang → tutup 25 Nov → batal (sanggahan K31: jumlah selisih tidak berubah) ====================
+blok('R', function () {
+  tutupA(); var T2 = susunTutup(DRAF({ lembar: { 100000: 2 }, receh: 72500, laciSaat: '2026-11-25 05:05', hariBaru: 'sebelum', alasan: ALASAN, status: ST_L }), w('2026-11-25', '05:10'), true); terap(T2); tutup25();
+  var jml = function () { return wtSelisihMalam(TD_('2026-11-24')) + wtSelisihMalam(TD_('2026-11-25')); }; var a = jml();
+  var R = bnSusun({ trxId: 'k25e' }, 'salah catat', w('2026-11-26', '09:00')); terap(R);
+  cek('R batal nota hantu 26 Nov: tutup 25 Nov yang digeser (24 Nov tidak), jumlah dua malam naik 100.000 → −2.500 (hitungan fisik tetap, Rp100.000 hantu keluar dari buku)',
+    !R.tolak && J(dokKoreksi(R)) === J(['tutupHari:2026-11-25']) && jml() - a === 100000 && jml() === -2500, [R.tolak, dokKoreksi(R), a, jml()]);
+});
+
+// ==================== KC · karcis 25 Nov 03:40 "Tunai" yang dibayar QRIS: sekali perbaikan vs dua langkah (karcis pengganti ber-id baru) — hasilnya SAMA ====================
+blok('KC', function () {
+  var KARCIS = { koleksi: 'penjualan', data: { id: 'k25k', tanggal: '2026-11-25', jam: '03:40', caraBayar: 'Tunai', jenis: 'kasir_darurat_nominal', hargaTotal: 100000, namaPelanggan: '' } };
+  var mulai = function () { reset(DATA_A.concat([KARCIS])); var T = susunTutup(DRAF_A({ hariBaru: 'sekarang', alasan: ALASAN }), w('2026-11-25', '04:29'), false); terap(T); return dok(T, 'tutupHari')[0] || {}; };
+  var t0 = mulai(); var P1 = susunPerbaikanKarcis({ karcis: { id: 'k25k', nominal: 100000 }, cara: 'QRIS', pelanggan: '', keranjang: [] }, w('2026-11-25', '09:00')); terap(P1);
+  var j1 = [wtSelisihMalam(TD_('2026-11-24')), rumusLaci('2026-11-25').seharusnya];
+  mulai(); var P2a = susunPerbaikanKarcis({ karcis: { id: 'k25k', nominal: 100000 }, cara: 'Tunai', pelanggan: 'Pembeli Contoh', keranjang: [] }, w('2026-11-25', '09:00')); terap(P2a);
+  var ganti = ((P2a.dokumen || []).find(function (x) { return x.koleksi === 'penjualan' && x.data.koreksiDari === 'k25k'; }) || {}).data || {};
+  var P2b = susunPerbaikanKarcis({ karcis: { id: String(ganti.id), nominal: 100000 }, cara: 'QRIS', pelanggan: 'Pembeli Contoh', keranjang: [] }, w('2026-11-25', '09:05')); terap(P2b);
+  var j2 = [wtSelisihMalam(TD_('2026-11-24')), rumusLaci('2026-11-25').seharusnya];
+  cek('KC perbaikan karcis jadi QRIS: sekali perbaikan = dua langkah (pengganti ' + ganti.id + ') — malam 24 Nov tetap −102.500, laci seharusnya 25 Nov 172.500 di kedua jalur',
+    t0.selisih === -102500 && !P1.tolak && !P2a.tolak && !P2b.tolak && J(j1) === J([-102500, 172500]) && J(j2) === J(j1), [t0.selisih, P1.tolak, P2a.tolak, P2b.tolak, j1, j2]);
+});
+
+// ==================== T · tagihan & slip upah hari baru (baris mesin tanpa id) dibatalkan — aturan SAMA dengan uang keluar ber-id ====================
+blok('T', function () {
+  var cara = [
+    ['uang keluar', 150000, function () { terapkanKeCache([{ koleksi: 'pengeluaranHarian', data: { id: 'k25x', kategori: 'toko', untuk: 'toko', tanggal: '2026-11-25', jam: '03:00', keterangan: 'Salah catat', nominal: 150000, dari: 'laci' } }]); return function () { return ruSusunBatal('pengeluaranHarian', 'k25x', 'salah catat', w('2026-11-25', '10:00')); }; }],
+    ['tagihan listrik', 150000, function () { var B = susunBayarTagihan('listrik', '150000', 'laci', w('2026-11-25', '03:00')); terap(B); return function () { return ruSusunBatal('biayaBulanan', '2026-11|listrik', 'salah catat', w('2026-11-25', '10:00')); }; }],
+    ['slip upah', 300000, function () { pasok('absenKaryawan', ambilAbsenKaryawan().concat([{ id: 'karyawan uji|2026-11', nama: 'Karyawan Uji', bulan: '2026-11', hari: { '2026-11-20': 1, '2026-11-21': 1, '2026-11-22': 1, '2026-11-23': 1, '2026-11-24': 1 } }]));
+      var B = susunBayarUpah('Karyawan Uji', 'semua', w('2026-11-25', '02:00')); terap(B); return function () { return ruSusunBatal('slipUpah', String(B.slip.id), 'salah catat', w('2026-11-25', '10:00')); }; }]];
+  var hasil = cara.map(function (c) { reset(DATA_A); var batal = c[2](); var T = susunTutup(DRAF_A({ hariBaru: 'sekarang', alasan: ALASAN }), w('2026-11-25', '04:29'), false); terap(T); var t0 = dok(T, 'tutupHari')[0] || {};
+    var R = batal(); terap(R); return { nama: c[0], selisih: t0.selisih, tolak: R.tolak || '', ditulis: dokKoreksi(R), malam24: wtSelisihMalam(TD_('2026-11-24')), seharusnya25: rumusLaci('2026-11-25').seharusnya, harap: [-2500 + c[1], 272500 + c[1]] }; });
+  cek('T uang keluar, tagihan & slip upah 25 Nov dini hari (salah catat, ikut dikurangkan) dibatalkan: ketiganya malam 24 Nov TETAP (tidak ditulis), laci seharusnya 25 Nov naik sebesar catatannya',
+    hasil.every(function (x) { return !x.tolak && !x.ditulis.length && x.selisih === x.harap[0] && x.malam24 === x.harap[0] && x.seharusnya25 === x.harap[1]; }), hasil);
 });
 
 // ==================== E · tutup SEBELUM tengah malam: tanpa pertanyaan, tanpa pengurangan, byte-sama ====================
@@ -451,9 +513,9 @@ def main():
             ('dokumen tanpa jejak hariBaru', TDL, T.replace("if (H.hariBaru) { const B = H.hariBaru; dokTutup.hariBaru", "if (false) { const B = H.hariBaru; dokTutup.hariBaru")),
             ('rekap WA tanpa baris uang hari baru', TDL, T.replace("...(tdHbDipisah(H) ? [['  uang hari baru di laci'", "...(false ? [['  uang hari baru di laci'")),
             ('rekap dari dokumen: laci dihitung tanpa uang hari baru', TDL, T.replace("const hitungKini = laciBuku + (hariBaru ? hariBaru.net : 0);", "const hitungKini = laciBuku;")),
-            ('koreksi uang hari baru juga menggeser hari berikutnya (rancangan awal)', WT, W_.replace("  } else if (U.laci) {\n    const M = wtPenutupanMemuat(K);", "  } if (U.laci) {\n    const M = wtPenutupanMemuat(K);")),
-            ('koreksi uang hari baru tidak membetulkan patokan sekarang', WT, W_.replace("if (geserSebelum && t && t.tanggal === P0.tanggal) {", "if (false) {")),
-            ('tutup ulang sesudahnya: patokannya tidak ikut bergeser', WT, W_.replace("const buku = punya ? -U.laci : 0; const seh = geserSebelum;", "const buku = punya ? -U.laci : 0; const seh = 0;")),
+            # sanggahan K31 (keputusan owner): malam yang memisahkan uang hari baru TIDAK ditulis saat catatannya dibatalkan / dipulihkan; hari catatan itu dicari biasa
+            ('koreksi uang hari baru menulis malam itu (rancangan K31 lama: selisih malam itu dibetulkan)', WT, W_.replace("out.hariBaru = { tanggal: HB.tanggal, jam: HB.jam };", "out.hariBaru = { tanggal: HB.tanggal, jam: HB.jam }; ubahEntri(HB, (x) => { angka(x, 'selisih', -U.laci); angka(x, 'selisihLaci', -U.laci); angka(x, 'kasFisikLaci', -U.laci); angka(x, 'kasAwalBesokLaci', -U.laci); });")),
+            ('catatan uang hari baru: hari catatan itu tidak dicari (tutup berikutnya tidak digeser)', WT, W_.replace("  if (U.laci) {\n    const M = wtPenutupanMemuat(K);", "  if (U.laci && !HB) {\n    const M = wtPenutupanMemuat(K);")),
             ('batal nota tanpa id baris (uang hari baru tidak dikenali)', BN, t[BN].replace("tglTulis: nota.tanggalTulis || undefined, ids, sumberJam: 'lama'", "tglTulis: nota.tanggalTulis || undefined, sumberJam: 'lama'")),
             ('karcis tanpa id', KC, t[KC].replace("ids: [String(p.id)], sumberJam: 'lama', nama: 'karcis ini'", "sumberJam: 'lama', nama: 'karcis ini'")),
             ('tablet: beras terjual sesudah 00.00 tidak disebut', HLL, L.replace("hariBaru: kgHb[m.merk] || 0, fisik,", "hariBaru: 0, fisik,")),

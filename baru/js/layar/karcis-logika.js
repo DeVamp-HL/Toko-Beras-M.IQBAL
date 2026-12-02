@@ -163,7 +163,7 @@ function kcKoreksi(p, laci, jenis, kini) {
   return wtSusunKoreksi({ tanggal: p.tanggal, jam: p.jam, ids: [String(p.id)], sumberJam: 'lama', nama: 'karcis ini' }, { laci: L }, { karcisId: String(p.id), jenis, geser: -L }, 'koreksiKarcis', kini);   // ids: K31 uang hari baru
 }
 /** Kalimat akibat koreksi untuk kabar & lembar konfirmasi: kosong bila belum ada tutup hari yang memuat karcis itu (kalimat lama "uang laci hari itu" berlaku). */
-const kcAkibat = (K, p) => (K && (K.tutup || K.lewat.length || K.titik || String((p && p.tanggal) || '') < WT_AWAL) ? K.akibat : []);
+const kcAkibat = (K, p) => (K && (K.tutup || K.lewat.length || K.titik || K.hariBaru || String((p && p.tanggal) || '') < WT_AWAL) ? K.akibat : []);   // K31: hariBaru = ikut uang hari baru malam sebelumnya
 const kcKoreksiBatal = (p, kini) => kcKoreksi(p, -kcLaci(p.caraBayar, p.hargaTotal), 'batal', kini);
 /** Grup satu rincian (baris + sisa), karcis aslinya, dan pelunasan saat beli yang ikut dicabut bila ditarik balik — satu sumber untuk susun & periksa. */
 function kcGrupRinci(rinci) {
