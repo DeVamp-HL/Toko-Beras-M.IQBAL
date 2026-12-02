@@ -267,7 +267,7 @@ def periksa_statis(t):
     ok('pesan & kabar barang masuk tidak ikut setujui sekaligus', "if (m.tindakan === TP_PESAN || m.tindakan === TP_KABAR) Object.assign(b, { n: 0, sekaligus: false });" in t[SL])
     ok('penjaga kiriman akses.js: bentuk titipan & pesan = rules v13 + v15 (jenis = JENIS_TITIPAN, bongkar wajib batchId, bayarBon wajib pemasok)', "JENIS_TITIPAN.indexOf(d.jenis) < 0" in t[AK] and 'd.teks.length > 500' in t[AK]
        and "(d.jenis === 'bongkar' && !(typeof d.batchId === 'string' && d.batchId.length > 0))" in t[AK] and "export const JENIS_TITIPAN = ['toko', 'karyawan', 'kasbon', 'bongkar', 'bayarBon'];" in t[AK])
-    ok('tutup hari menyebut titipan menunggu (rekap & layar)', 'titipan: tpMenungguSampai(iso),' in t[TH] and "'Titipan uang keluar tablet BELUM diputus · '" in t[TH] and t[UJ].count('data-k="k5-titipan"') == 3)
+    ok('tutup hari menyebut titipan menunggu (rekap & layar)', 'kalimatCod: ajKalimatCod(ajCodBelumSetor(iso)), titipan: tpMenungguSampai(iso),' in t[TH] and "'Titipan uang keluar tablet BELUM diputus · '" in t[TH] and t[UJ].count('data-k="k5-titipan"') == 3)
     ok('kartu tablet paling atas di Menu akun tablet', "${kartuTitipan(s, { akun: akunM, orang, kiniIso: hariIniIso(kini()) })}\n      ${hlTampil(akunM) ? kartuTutupTablet(s, { akun: akunM, kini: kini() }) : ''}\n      <div class=\"kartu\" data-k=\"staf-akun\"" in t[MN])   # owner 22 Nov 2026 (paket ④): kartu Tutup hari tepat di bawahnya
     ok('Uang owner: Setujui / Betulkan / Tolak + pesan dibaca', all(x in t[UJ] for x in ('data-aksi="ukTtBetul"', 'data-aksi="ukTtSetujuBetul"', 'data-aksi="ukPesanBaca"', '${gambarTitipan(s, TT)}')))
     ok('notifikasi dalam aplikasi dipasang di app.js (pembanding, pita, lampu)', 'const baru = kbSidik(a); const ev = kbBanding(_kb, baru); _kb = baru;' in t[APP] and "if (asliAda()) lampuKejadian('owner');" in t[APP] and 'id="kabarBaru"' in t[IDX])
@@ -337,7 +337,7 @@ MUTASI = [
     ('setujui sekaligus kembali hanya dokumen pertama tiap putusan', TKO, 'if (r && Array.isArray(r.dokumen)) r.dokumen.forEach((d) => sejauh.push(d));', 'if (r && Array.isArray(r.dokumen)) sejauh.push(r.dokumen[0]);'),
     ('setujui sekaligus dengan dokumen kembar (satukanDokumen identitas)', TKO, 'if (k in ke) out[ke[k]] = d; else { ke[k] = out.length; out.push(d); }', 'out.push(d);'),
     ('papan Persetujuan menandai titipan tanpa menulis uang', SL, "  if (m.tindakan === TP_TINDAKAN) return tpSusunPutus(id, setuju ? 'setuju' : 'tolak', setuju ? {} : { alasan }, w);\n", ''),
-    ('tutup hari diam soal titipan', TH, "titipan: tpMenungguSampai(iso),", ''),
+    ('tutup hari diam soal titipan', TH, "kalimatCod: ajKalimatCod(ajCodBelumSetor(iso)), titipan: tpMenungguSampai(iso),", "kalimatCod: ajKalimatCod(ajCodBelumSetor(iso)),"),
     ('rules: token notifikasi terbaca staf', RULES, "    match /notifOwner/{id} {\n      allow read, write: if owner();", "    match /notifOwner/{id} {\n      allow read, write: if owner() || staf(['ben', 'karyawan']);"),
     ('CSP kehilangan pendaftaran token', IDX, " https://fcmregistrations.googleapis.com https://api.open-meteo.com", " https://api.open-meteo.com"),   # sesudahnya: cuaca langit gerbang (26 Nov)
     ('fungsi server di region tetap (tidak ikut lokasi database)', FIX, "region: process.env.LOKASI || 'asia-southeast2'", "region: 'us-central1'"),
