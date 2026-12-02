@@ -19,6 +19,9 @@ import { TEMPAT_UANG, aturBon } from './bon-pemasok-logika.js';
 import { tpMenunggu, tpSusunPutus } from './titipan-logika.js';
 // owner 26 Nov 2026 (modul ERP no. 70): aset tetap & penyusutan — modul daun, dibaca laba bersih (ugLabaBersih)
 import { astEfekLaba } from './aset-tetap-logika.js';
+// paket A (2 Des 2026): jam pasang patokan & selisih satu malam — modul DAUN waktu-tutup-logika (tidak mengimpor balik; pembungkus di bawah berupa function,
+// bukan alias const, supaya urutan evaluasi modul di peramban tidak pernah menyentuh binding yang belum hidup)
+import { wtPasangDari, wtJamPasang, wtSelisihMalam } from './waktu-tutup-logika.js';
 
 export const NAMA_KASBON_OWNER = 'Owner';
 // owner 26 Nov 2026: + Rekening (cocok rekening usaha ke mutasi bank — kas-rekening-logika.js)
@@ -68,9 +71,8 @@ export function kantongGerakan() { const peta = ugPetaKantong(); return (r) => u
  * ini tutup berikutnya menganggapnya lebih/kurang laci dan no. 38 menghitungnya lagi di laba. Titik tanpa jam pasang, atau yang dipasang lewat tengah malam
  * (hari kalender berikutnya), tidak punya catatan susulan. Baris uang keluar dari mesin tidak berjam — jamnya dibaca dari dokumennya.
  */
-// owner 26 Nov 2026 ("tambal 31 Des"): jam patokan DIPASANG. Biasanya = diubahPada; titik yang dikembalikan saat Batalkan tutup buku membawa diubahPada BARU
-// (supaya HP lain mengambilnya — ambilTitikKas memilih diubahPada terbaru) dan jam pasang aslinya di dipasangPada, jadi catatan susulannya tidak hilang
-export const ugPasangDari = (t) => String((t && (t.dipasangPada || t.diubahPada)) || '');
+// owner 26 Nov 2026 ("tambal 31 Des"): jam patokan DIPASANG = dipasangPada bila ada, selain itu diubahPada. Aturannya SATU di waktu-tutup-logika (paket A).
+export function ugPasangDari(t) { return wtPasangDari(t); }
 export function ugSesudahTitik(t) {
   const p = ugPasangDari(t); const d = p ? new Date(p) : null;
   if (!d || !isFinite(d.getTime()) || hariIniIso(d) !== t.tanggal) return () => false;
@@ -84,8 +86,8 @@ export function ugSesudahTitik(t) {
  * begitu patokan berikutnya ditulis (laci sudah aman lewat hitungan fisik + rumus laci). Dipakai buku kas harian (khSusulan), tutup hari (titik berikutnya
  * & laci seharusnya), dan Catat isi rekening / brankas. → { laci, brankas, rekening, amplop } (bertanda: masuk +, keluar −).
  */
-/** Jam patokan dipasang (HH:MM setempat) bila dipasang pada hari tanggalnya sendiri; selain itu '' (tidak ada catatan susulan). Aturan ugSesudahTitik. */
-export const ugJamPasang = (t) => { const p = ugPasangDari(t); const d = p ? new Date(p) : null; return d && isFinite(d.getTime()) && hariIniIso(d) === t.tanggal ? jamKini(d) : ''; };
+/** Jam patokan dipasang (HH:MM setempat) bila dipasang pada hari tanggalnya sendiri; selain itu '' (tidak ada catatan susulan). Aturan ugSesudahTitik (waktu-tutup-logika). */
+export function ugJamPasang(t) { return wtJamPasang(t); }
 export function ugSusulan(t) {
   const s = { laci: 0, brankas: 0, rekening: 0, amplop: 0 }; if (!t) return s; const susul = ugSesudahTitik(t); const tempat = kantongGerakan();
   ingatGerakanKas().forEach((r) => { if (!susul(r)) return; const k = tempat(r); if (s[k] === undefined) return; if (r.masuk > 0) s[k] += r.masuk; if (r.keluar > 0) s[k] -= r.keluar; });
@@ -147,9 +149,10 @@ export function ugCukup(S, tempat, n) {
 // disusun DI SINI saja; Laba, laba-rugi berkop, neraca (laba berjalan), Biaya, Menu, kunci bulan & tutup hari membacanya dari sini (mesin beku tidak diubah).
 // Satu malam = selisih catatan tutup sekarang + selisih tiap tutup sebelumnya di riwayatnya (tutup ulang memasang titik kas lagi, jadi tiap selisih sudah
 // masuk kas). Selisih yang tidak bisa dihitung (titik kas belum disetel) = 0: tidak diketahui, bukan lebih/kurang. Kolom = yang dibaca rekap harian.
+// paket A (UK-10): selisih satu malam = wtSelisihMalam — aturan yang SAMA dengan alarm selisih laci (lhBaca), buku kas harian dan jurnal.
 export function ugLebihKurangKas(dari, sampai) {
-  let n = 0, malam = 0; const sel = (x) => Number((x && (x.selisihLaci || x.selisih)) || 0);
-  ambilTutupHari().forEach((t) => { if (!t || !t.tanggal || t.tanggal < dari || t.tanggal > sampai) return; const s = (Array.isArray(t.riwayat) ? t.riwayat : []).reduce((a, x) => a + sel(x), sel(t)); if (s) { n += s; malam += 1; } });
+  let n = 0, malam = 0;
+  ambilTutupHari().forEach((t) => { if (!t || !t.tanggal || t.tanggal < dari || t.tanggal > sampai) return; const s = wtSelisihMalam(t) || 0; if (s) { n += s; malam += 1; } });
   return { n: Math.round(n), malam };
 }
 /** hitungLabaBersihRentang (mesin beku) + baris lebih/kurang kas: labaMesin = laba tanpa selisih laci, labaBersih = labaMesin + lebihKurangKas. */

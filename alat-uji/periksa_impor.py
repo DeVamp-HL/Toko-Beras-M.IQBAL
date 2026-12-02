@@ -7,8 +7,12 @@ Kenapa: uji jsc memakai bundel_baru.py yang MEMBUANG semua `import` dan menjadik
 jsc, tetapi di peramban (modul ES) jatuh `ReferenceError` saat barisnya dijalankan. 30 Sep 2026: `jual-logika.js` memanggil `denganCacheSementara`
 tanpa impor → tombol "ISI ULANG · CATAT N TAKAR" untuk wadah yang sudah aktif diam tanpa kabar (galat di konsol saja).
 
+Paket A (2 Des 2026) — MODUL DAUN: modul yang diimpor modul logika lain dan TIDAK BOLEH mengimpor balik (daftar DAUN, impor yang diizinkan tercatat).
+uang-logika mengimpor waktu-tutup-logika; kalau waktu-tutup-logika mengimpor ./*-logika.js terjadi impor melingkar — di peramban alias `const` ke modul yang
+belum dievaluasi melempar ReferenceError saat dimuat (aplikasi gagal terbuka). jsc tidak melihatnya (bundel membuang impor), jadi dijaga di sini.
+
     python3 alat-uji/periksa_impor.py            → 0 temuan = lulus (keluar 0), ada temuan = keluar 1
-    python3 alat-uji/periksa_impor.py --kontrol  → impor yang dicabut wajib ketahuan (keluar 3 kalau diam)
+    python3 alat-uji/periksa_impor.py --kontrol  → impor yang dicabut / impor balik modul daun wajib ketahuan (keluar 3 kalau diam)
 """
 import os, re, sys
 AKAR = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
@@ -111,17 +115,44 @@ def baca():
     return {p: open(p, encoding='utf-8').read() for p in berkas_js()}
 
 
+# modul DAUN → impor yang diizinkan (jalur persis seperti ditulis di berkasnya). Impor lain, termasuk import() dinamis, = temuan.
+DAUN = {'layar/waktu-tutup-logika.js': {'../data/toko.js', '../inti/format.js', '../mesin/pembantu.js'}}
+
+
+def periksa_daun(teks_per_berkas):
+    temuan = []
+    for rel, boleh in sorted(DAUN.items()):
+        p = os.path.join(DIR, rel)
+        if p not in teks_per_berkas: temuan.append((os.path.relpath(p, AKAR), 0, '(berkas modul daun tidak ada)')); continue
+        t = teks_per_berkas[p]
+        for m in re.finditer(r"^\s*import\s+(?:[^;]*?\s+from\s+)?'([^']+)'|\bimport\(\s*'([^']+)'", t, re.M | re.S):
+            asal = m.group(1) or m.group(2)
+            if asal not in boleh: temuan.append((os.path.relpath(p, AKAR), t.count('\n', 0, m.start()) + 1, asal))
+    return temuan
+
+
 if __name__ == '__main__':
     T = baca()
     if '--kontrol' in sys.argv:
+        kode = 0
         p = os.path.join(DIR, 'layar', 'jual-logika.js'); rusak = dict(T)
         a = ", denganCacheSementara } from '../data/toko.js';"
         if a not in T[p]: print('KONTROL BASI  impor denganCacheSementara di jual-logika.js'); sys.exit(3)
         rusak[p] = T[p].replace(a, " } from '../data/toko.js';")
         h = periksa(rusak); kena = [x for x in h if x[0].endswith('jual-logika.js') and x[2] == 'denganCacheSementara']
         print(('BERBUNYI ' if kena else 'DIAM!!   ') + 'impor denganCacheSementara dicabut dari jual-logika.js → ' + (('%s:%d %s' % kena[0][:3]) if kena else '-'))
-        sys.exit(0 if kena else 3)
-    h = periksa(T)
+        if not kena: kode = 3
+        # modul daun mengimpor balik uang-logika (impor melingkar) — wajib ketahuan
+        p = os.path.join(DIR, 'layar', 'waktu-tutup-logika.js'); rusak = dict(T)
+        a = "import { JAM_BATAS_TUTUP"
+        if T.get(p, '').count(a) != 1: print('KONTROL BASI  baris impor format.js di waktu-tutup-logika.js'); sys.exit(3)
+        rusak[p] = T[p].replace(a, "import { ugAngka } from './uang-logika.js';\n" + a)
+        kena = [x for x in periksa_daun(rusak) if x[2] == './uang-logika.js']
+        print(('BERBUNYI ' if kena else 'DIAM!!   ') + "modul daun waktu-tutup-logika.js mengimpor './uang-logika.js' → " + (('%s:%d %s' % kena[0]) if kena else '-'))
+        if not kena: kode = 3
+        sys.exit(kode)
+    h = periksa(T); hd = periksa_daun(T)
     for f, b, x, asal in h: print('   ✗ %s:%d memanggil %s() tanpa impor (diekspor %s)' % (f, b, x, asal))
-    print('PERIKSA IMPOR /baru/: %d berkas · %d temuan' % (len(T), len(h)))
-    sys.exit(1 if h else 0)
+    for f, b, asal in hd: print('   ✗ %s:%d modul DAUN mengimpor %s (yang boleh: %s)' % (f, b, asal, ', '.join(sorted(DAUN[os.path.relpath(os.path.join(AKAR, f), DIR)]))))
+    print('PERIKSA IMPOR /baru/: %d berkas · %d temuan · modul daun %d temuan' % (len(T), len(h), len(hd)))
+    sys.exit(1 if h or hd else 0)

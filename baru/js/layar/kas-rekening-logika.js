@@ -17,6 +17,7 @@ import { caraBayarKunci } from '../mesin/pembantu.js';
 import { ambilTutupHari, ambilTitikKas, ambilAmplopLaba, ambilPindahUang, ambilPenjualan, ambilPiutangMutasi, ambilKasbonMutasi, ambilPengeluaranHarian, ingatGerakanKas, cacheMentah, kunciNota } from '../data/toko.js';
 import { RP, hariIniIso, jamKini, tanggalPendek } from '../inti/format.js';
 import { saldoKantong, ugTambahHari, ugHariKe, ugSesudahTitik, kantongGerakan, ugAmplopLawan, ugNamaTempat, ugAngka, ugKosong, ugAturDok, adalahMdr, ugSetor, ugSusulan } from './uang-logika.js';
+import { wtSelisihMalam } from './waktu-tutup-logika.js';
 
 export const KH_TEMPAT = ['laci', 'brankas', 'rekening', 'amplop'];
 export const CR_NAMA = 'Rekening usaha';
@@ -61,7 +62,8 @@ export function khGerakHari(iso) {
  */
 export function khBukuHari(iso, kini) {
   const kemarin = ugTambahHari(iso, -1); const A = khPosisi(kemarin), Z = khPosisi(iso); const G = khGerakHari(iso);
-  const T = ambilTutupHari().find((d) => d && d.tanggal === iso) || null; const selLaci = T ? Number(T.selisihLaci !== undefined && T.selisihLaci !== null ? T.selisihLaci : T.selisih) || 0 : 0;
+  // paket A (UK-10): selisih laci malam itu = wtSelisihMalam (dokumen + riwayat tutup ulang) — satu aturan dengan laba, alarm selisih laci & jurnal
+  const T = ambilTutupHari().find((d) => d && d.tanggal === iso) || null; const selLaci = T ? wtSelisihMalam(T) || 0 : 0;
   const tempat = KH_TEMPAT.map((k) => { const g = G[k]; const awal = A.ada ? A[k] : null; const akhir = Z.ada ? Z[k] : null; const gerak = g.masuk - g.keluar + g.pindahMasuk - g.pindahKeluar;
     const beda = awal !== null && akhir !== null ? Math.round(akhir - awal - gerak) : null;
     const sebab = beda === null ? (awal === null ? 'awal hari belum bisa dihitung — ' + A.sebab : 'akhir hari belum bisa dihitung — ' + Z.sebab) : beda === 0 ? '' :

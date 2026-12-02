@@ -876,7 +876,7 @@ if __name__ == '__main__':
             '39b-38: Laba tanpa baris lebih/kurang kas (tangga tidak menutup)': js.replace(".concat(L.lebihKurangKas ? [[lpNamaLebihKurang(L), L.lebihKurangKas]] : []).concat(L.asetDariBiaya ?", ".concat(L.asetDariBiaya ?"),
             '39b-38: laba-rugi berkop tanpa baris lebih/kurang kas': js.replace(".concat(L.lebihKurangKas ? [{ nama: lpNamaLebihKurang(L), n: L.lebihKurangKas }] : [])", ""),
             '39b-38: Ke mana laba kotor diam soal lebih/kurang kas (tidak menutup)': js.replace("+ L.susutStok + L.lebihKurangKas + EA) - L.labaBersih) < 0.5", "+ L.susutStok + EA) - L.labaBersih) < 0.5"),
-            '39b-38: selisih tutup hari sistem lama (tanpa selisihLaci) tidak dibaca': js.replace("const sel = (x) => Number((x && (x.selisihLaci || x.selisih)) || 0);", "const sel = (x) => Number((x && x.selisihLaci) || 0);"),
+            '39b-38: selisih tutup hari sistem lama (tanpa selisihLaci) tidak dibaca': js.replace("  return a !== null ? a : wtAngka(x.selisih);", "  return a;"),   # paket A: aturan selisih satu malam di waktu-tutup-logika (wtSelisih)
             '39b-38: neraca memakai laba mesin (laba berjalan tanpa lebih/kurang kas)': js.replace("return { laba: ugLabaBersih(pertama, s || iso).labaBersih, prive };", "return { laba: ugLabaBersih(pertama, s || iso).labaMesin, prive };"),
             '39b-38: Banding tanpa baris lebih/kurang kas': js.replace(".concat(A1.kas || A2.kas ? [['Lebih/kurang kas', 'kas']] : [])", ""),
             '39b-38: Tahunan tanpa jumlah lebih/kurang kas': js.replace("lebihKurangKas: jml('kas'), maks,", "lebihKurangKas: 0, maks,"),

@@ -159,6 +159,11 @@ ok('BK: TIAP tempat menutup: awal + masuk − keluar ± pindah + beda = akhir; �
 var B26 = khBukuHari('2026-11-26', KINI); var t26 = function (k) { return B26.tempat.find(function (x) { return x.id === k; }); };
 ok('BK: hari ini laci 820.000 + 200.000 − 20.000 − 80.000 = 920.000; brankas 25.500.000 − galon 60.000 − setor 15.000.000; rekening + transfer + bon QRIS + setoran', t26('laci').akhir === 920000 && t26('brankas').akhir === 10440000 && t26('rekening').akhir === 2346000 + 750000 + 120000 + 15000000 && B26.tempat.every(function (x) { return x.beda === 0; }), J(B26.tempat));
 ok('BK: hari ini empat tempat (tanpa catatan sesudah tutup) = kas mesin', B26.hariIni && B26.cocokMesin === true, J([B26.cocokMesin, saldoKantong().total, saldoKantong().mesin]));
+// paket A (UK-10): malam bertutup ulang — selisih malam = dokumen + riwayat (wtSelisihMalam), satu aturan dengan laba, alarm selisih laci & jurnal
+ok('BK: malam 25 Nov bertutup ulang (20.30 kurang 3.000, 21.00 kurang 2.000) — beda laci −5.000 dikenali sebagai selisih tutup hari = jumlah kedua tutup', (function () {
+  var T = JSON.parse(J(KOTAK.tutupHari)); var t = T[1]; t.riwayat = [Object.assign({}, t, { jam: '20:30', selisihLaci: -3000, digantiPada: '2026-11-25T14:00:00.000Z' })]; t.selisihLaci = -2000; pasok('tutupHari', T);
+  var B = khBukuHari('2026-11-25', KINI); var l = B.tempat.find(function (x) { return x.id === 'laci'; }); pasok('tutupHari', JSON.parse(J(KOTAK.tutupHari)));
+  return l.beda === -5000 && /selisih hitungan laci/.test(l.sebab) && B.tutup && B.tutup.selisihLaci === -5000; })());
 var B23 = khBukuHari('2026-11-23', KINI);
 ok('BK: hari sebelum ada patokan → belum bisa dihitung (disebut, tidak 0)', B23.tempat.every(function (x) { return x.awal === null && x.akhir === null && x.beda === null; }) && B23.total.akhir === null && /belum ada hitungan tutup hari/.test(B23.teksAwal), J(B23));
 ok('BK: patokan disetel ulang (catat isi rekening) → beda rekening DISEBUT', (function () { pasok('pengaturan', [{ id: 'titikKas', tanggal: '2026-11-26', laci: 920000, brankas: 10440000, rekening: 18000000, amplop: 310000, diubahPada: '2026-11-26T07:00:00.000Z' }]);
@@ -253,6 +258,7 @@ RUSAK = [
     ('setor: rutin menyetor semua brankas (tanpa sisakan)', UG, "n: Math.max(0, Math.round(S.brankas - A.setorSisa)), bisa: S.brankas - A.setorSisa >= 1,", "n: Math.max(0, Math.round(S.brankas)), bisa: S.brankas >= 1,"),
     ('setor: aturan pindah menghapus kolom lama', UG, "data: Object.assign({}, lama, { id: 'pindahUang',", "data: Object.assign({}, {}, { id: 'pindahUang',"),
     ('buku kas: catatan sesudah tutup tidak dihitung', UG, "  ingatGerakanKas().forEach((r) => { if (!susul(r)) return; const k = tempat(r); if (s[k] === undefined) return; if (r.masuk > 0) s[k] += r.masuk; if (r.keluar > 0) s[k] -= r.keluar; });\n", ""),   # 26 Nov 2026: aturan susulan pindah ke uang-logika ugSusulan
+    ('buku kas: selisih malam bertutup ulang dibaca dari dokumen saja (UK-10)', KR, "const selLaci = T ? wtSelisihMalam(T) || 0 : 0;", "const selLaci = T ? wtSelisih(T) || 0 : 0;"),
     ('buku kas: beda dihitung dengan tanda terbalik', KR, "Math.round(akhir - awal - gerak)", "Math.round(awal + gerak - akhir)"),
     ('buku kas: patokan = titik kas sekarang saja (tutup hari lampau diabaikan)', KR, "  ambilTutupHari().forEach((d) => { if (!d || !d.titik || !khIsoSah(d.tanggal) || d.tanggal > iso) return;", "  [].forEach((d) => { if (!d || !d.titik || !khIsoSah(d.tanggal) || d.tanggal > iso) return;"),
     ('rekening: QRIS per baris penjualan, bukan per nota', KR, "dorong('n:' + kunciNota(p), r.t,", "dorong('n:' + p.id, r.t,"),

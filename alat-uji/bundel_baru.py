@@ -150,6 +150,10 @@ SMP_MODUL = 'baru/js/layar/stok-minimum-panel.js'
 # Ikut OTOMATIS (sekali) DI DEPAN uang-logika.js bila pemakainya ada: konstanta `const` modul itu sudah hidup sebelum modul lain memanggilnya.
 AS_MODUL = 'baru/js/layar/aset-tetap-logika.js'
 AS_PEMAKAI = ('uang-logika.js',)
+# paket A (2 Des 2026): waktu tutup hari & patokan kas — modul DAUN waktu-tutup-logika.js (data/toko.js, format & pembantu saja; tanpa panggilan impor di tingkat
+# atas). Ada di MODUL_DATA; alat uji yang menyusun daftarnya sendiri tanpa MODUL_DATA mendapatkannya OTOMATIS (sekali) DI DEPAN pemakai pertamanya.
+WT_MODUL = 'baru/js/layar/waktu-tutup-logika.js'
+WT_PEMAKAI = ('uang-logika.js', 'laci-logika.js', 'jurnal-logika.js', 'kas-rekening-logika.js')
 # layar Laporan memakai aset-panel.js (Laporan › Aset tetap) — ikut OTOMATIS di belakang bila laporan.js ada.
 ASP_MODUL = 'baru/js/layar/aset-panel.js'
 ASP_PEMAKAI = ('laporan.js',)
@@ -239,6 +243,9 @@ def lengkapi(daftar):
         d.append(JN_MODUL)
         for m in JN_SUMBER:
             if not any(x.endswith(os.path.basename(m)) for x in d): d.append(m)
+    if any(os.path.basename(x) in WT_PEMAKAI for x in d) and not any(x.endswith('waktu-tutup-logika.js') for x in d):
+        i = next(i for i, x in enumerate(d) if os.path.basename(x) in WT_PEMAKAI)
+        d.insert(i, WT_MODUL)
     if any(os.path.basename(x) in AS_PEMAKAI for x in d) and not any(x.endswith('aset-tetap-logika.js') for x in d):
         i = next(i for i, x in enumerate(d) if os.path.basename(x) in AS_PEMAKAI)
         d.insert(i, AS_MODUL)
@@ -332,7 +339,8 @@ var _ssm = susunSimpanMasuk; susunSimpanMasuk = function (d, w, y) { return _ssm
 
 # owner 26 Nov 2026: aset-tetap-logika.js (modul daun: toko.js + format) ikut di sini — uang-logika (laba bersih) memakainya, dan banyak alat uji menyusun daftar modulnya
 # sendiri dari MODUL_DATA tanpa lengkapi().
-MODUL_DATA = ['baru/js/data/koleksi.js', 'baru/js/data/kunci-periode.js', 'baru/js/mesin/pembantu.js', 'baru/js/data/toko.js', 'baru/js/mesin/modal-fifo.js', 'baru/js/mesin/beku.js', 'baru/js/layar/aset-tetap-logika.js']
+# paket A (2 Des 2026): waktu-tutup-logika.js (modul daun) sesudah toko.js — dibaca uang-logika, laci-logika, jurnal & buku kas harian.
+MODUL_DATA = ['baru/js/data/koleksi.js', 'baru/js/data/kunci-periode.js', 'baru/js/mesin/pembantu.js', 'baru/js/data/toko.js', 'baru/js/layar/waktu-tutup-logika.js', 'baru/js/mesin/modal-fifo.js', 'baru/js/mesin/beku.js', 'baru/js/layar/aset-tetap-logika.js']
 
 if __name__ == '__main__':
     import sys

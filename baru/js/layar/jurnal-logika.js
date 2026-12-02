@@ -24,6 +24,7 @@ import { kantongGerakan, saldoKantong, ugLabaBersih, ugAmplopLawan, ugAngka, ugK
 import { neracaTanggal, lpFinal, lpNamaBulan, aturLaporan } from './laporan-logika.js';
 import { khPatokan } from './kas-rekening-logika.js';
 import { astAtur, astSusut, astDariBiaya, astGeser, astTambahBulan, astAkhirBulan } from './aset-tetap-logika.js';
+import { wtSelisihMalam } from './waktu-tutup-logika.js';
 
 // ==================== bagan akun ====================
 // kel: harta · kewajiban · modal · laba (pendapatan & beban). khusus = baris yang HANYA ada di jurnal (bukan baris Neraca Laporan) · penyesuaian = penjelas beda
@@ -130,9 +131,8 @@ export function jrKejadian() {
       out.push(jrE(b.tanggal, '', 'bahan', b.id, 'Beli kantong / bahan — ' + nm + (b.tanggal === TANGGAL_STOK_AWAL ? ' (stok awal)' : ''), b.tanggal === TANGGAL_STOK_AWAL ? [['persediaan', n], ['saldoAwal', -n]] : [['persediaan', n], [n > 0 ? kas(b.id, '', 0, n) : 'bedaBuku', -n]])); });
     // susut & selisih stok (baris mesin yang sama dengan laba)
     barisSusutStok(() => true).forEach((x, i) => { const n = jrN(x.nilaiRp); out.push(jrE(x.tanggal, x.jam, 'susut', 'su|' + i, (n < 0 ? 'Susut / selisih kurang — ' : 'Selisih lebih — ') + x.nama, [['susut', -n], ['persediaan', n]])); });
-    // lebih/kurang laci tutup hari (aturan ugLebihKurangKas: selisih catatan + riwayat tutup ulang)
-    const sel = (x) => Number((x && (x.selisihLaci || x.selisih)) || 0);
-    ambilTutupHari().forEach((t) => { if (!t || !jrIso(t.tanggal)) return; const s = (Array.isArray(t.riwayat) ? t.riwayat : []).reduce((a, x) => a + sel(x), sel(t)); if (!s) return;
+    // lebih/kurang laci tutup hari (aturan ugLebihKurangKas: wtSelisihMalam = selisih catatan + riwayat tutup ulang)
+    ambilTutupHari().forEach((t) => { if (!t || !jrIso(t.tanggal)) return; const s = wtSelisihMalam(t) || 0; if (!s) return;
       out.push(jrE(t.tanggal, t.jam || '23:59', 'tutup', 'th|' + t.tanggal, s > 0 ? 'Laci lebih saat tutup hari' : 'Laci kurang saat tutup hari', [['laci', s], ['lebihKurang', -s]])); });
     // amplop laba & pindah uang (pindah tempat — tidak menyentuh laba)
     ambilAmplopLaba().forEach((a) => { if (a.tutupBuku) return; const n = jrN(a.nominal); if (!n) return; const lawan = ugAmplopLawan(a);

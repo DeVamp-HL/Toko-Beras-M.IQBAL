@@ -133,7 +133,18 @@ ok('1: Dasbor › Mutu memuat kelompok rutin yang sama', J(dbMutu(KINI).rutin.ha
 // ==================== 2 · A119 ALARM & TREN SELISIH LACI ====================
 var AT = lhAtur();
 ok('2: bawaan 3 berturut / 4 dari 7, batas maaf = aturTutup (5.000 owner)', AT.beruntun === 3 && AT.dalam === 4 && AT.jendela === 7 && AT.maaf === aturTutup().maafSelisih && AT.maaf === 5000 && !AT.dariOwner, J(AT));
-ok('2: selisih tiap malam = bacaTutup apa adanya', GK.tutupHari.every(function (d) { var a = lhBaca(d, AT).selisih; var b = bacaTutup(d).selisih; return (a === null && (b === null || b === undefined)) || a === b; }));
+ok('2: selisih tiap malam TANPA tutup ulang = bacaTutup apa adanya', GK.tutupHari.every(function (d) { var a = lhBaca(d, AT).selisih; var b = bacaTutup(d).selisih; return !(d.riwayat || []).length && ((a === null && (b === null || b === undefined)) || a === b); }));
+// paket A (UK-10): malam bertutup ulang — selisih malam = selisih dokumen + selisih tiap entri riwayat (wtSelisihMalam), aturan yang SAMA dengan laba (ugLebihKurangKas)
+(function () {
+  var mlm = function (tgl, s, ex) { var x = { id: tgl, tanggal: tgl, jam: '21:00', omzet: 1000000, selisihLaci: s, selisih: s, alasanSelisih: '', sistemBaru: true, kasFisikLaci: 1000000, kasAwalBesokLaci: 1000000 }; Object.keys(ex || {}).forEach(function (k) { x[k] = ex[k]; }); return x; };
+  pasok('tutupHari', [mlm('2026-11-28', 6000), mlm('2026-11-27', 7000), mlm('2026-11-26', 100000, { jam: '21:30', alasanSelisih: 'Salah kasih kembalian', riwayat: [mlm('2026-11-26', -100000, { alasanSelisih: 'Salah kasih kembalian', digantiPada: '2026-11-26T14:30:00.000Z' })] })]);
+  var U = lhMalam(KINI); var u26 = U.find(function (m) { return m.tanggal === '2026-11-26'; }); var UA = lhAlarm(KINI);
+  ok('2: tutup ulang 26 Nov (21:00 kurang 100 rb, 21:30 lebih 100 rb) = selisih malam 0, tidak lewat batas · dua malam lain lewat sedikit → alarm TIDAK menyala', u26 && u26.selisih === 0 && !u26.lewat && u26.arah === 'pas' && !UA.nyala && UA.beruntun === 2 && UA.lebih === 13000, J([u26, UA.beruntun, UA.kalimat]));
+  var sumU = U.filter(function (m) { return m.selisih !== null; }).reduce(function (a, m) { return a + m.selisih; }, 0); var LK = ugLebihKurangKas('2026-11-01', '2026-11-30');
+  ok('2: Σ selisih malam (lhMalam) = baris lebih/kurang kas laba (ugLebihKurangKas) — satu aturan untuk malam bertutup ulang', sumU === LK.n && sumU === 13000 && LK.malam === 2, J([sumU, LK]));
+  ok('2: malam tanpa tutup ulang di rentang yang sama tetap = bacaTutup', ['2026-11-27', '2026-11-28'].every(function (tg) { return U.find(function (m) { return m.tanggal === tg; }).selisih === bacaTutup(ambilTutupHari().find(function (d) { return d.tanggal === tg; })).selisih; }));
+  pasok('tutupHari', JSON.parse(J(GK.tutupHari)));
+})();
 var L = lhAlarm(KINI);
 ok('2: 1 Des +50 rb · 30 Nov −20 rb · 29 Nov +8 rb (lewat 5 rb) = 3 berturut-turut → ALARM', L.nyala && L.beruntun === 3 && L.kenaBeruntun && L.dalam === 4 && L.jendela === 7 && L.lebih === 158000 && L.kurang === -20000, J([L.beruntun, L.dalam, L.jendela, L.lebih, L.kurang]));
 ok('2: malam 1 Okt (> 30 hari) tidak ikut alarm; 15 Jan 2027 (semua malam basi) = alarm tidak berbunyi', L.malam.every(function (m) { return m.tanggal >= '2026-11-01'; })
@@ -228,6 +239,7 @@ RUSAK = [
     ('atur menerima hari minggu 9', RN, "if (ulang === 'mingguan' && !(Number.isInteger(h) && h >= 1 && h <= 7))", "if (ulang === 'mingguan' && false)"),
     ('batal centang oleh staf', RN, "  if (rnPeran(akun) !== 'owner') return { tolak: 'Membatalkan centang hanya owner' };\n", ""),
     ('Dasbor rutin menghitung otomatis sebagai terlewat', RN, "b.nyala && b.ulang === 'harian' && !b.otomatis && !(C[b.id] || {})[kemarin]", "b.nyala && b.ulang === 'harian' && !(C[b.id] || {})[kemarin]"),
+    ('selisih malam bertutup ulang dibaca dari dokumen saja (UK-10)', LH, "const s0 = wtSelisihMalam(d);", "const s0 = wtSelisih(d);"),
     ('beruntun tidak berhenti di malam pas', LH, "let beruntun = 0; for (const m of M) { if (!m.lewat) break; beruntun++; }", "let beruntun = 0; for (const m of M) { if (m.lewat) beruntun++; }"),
     ('dimaafkan dihitung berselisih', LH, "const lewat = selisih !== null && Math.abs(selisih) > A.maaf;", "const lewat = selisih !== null && selisih !== 0;"),
     ('malam basi ikut alarm', LH, "filter((m) => lhHariKe(iso) - lhHariKe(m.tanggal) <= LH_UMUR_HARI)", "filter((m) => true)"),
@@ -297,7 +309,10 @@ var kini = new Date(Date.now()); var iso = hariIniIso(kini); var out = { akhir: 
 var aman = function (nama, f) { try { return f(); } catch (e) { out.galat.push(nama + ': ' + e); return null; } };
 var akK = keadaanAkun('kry@contoh.com', 'uid-kry', { uid: 'uid-kry', nama: 'K', peran: 'karyawan', aktif: true }); var akB = keadaanAkun('ben@contoh.com', 'uid-ben', { uid: 'uid-ben', nama: 'B', peran: 'ben', aktif: true });
 var A = lhAtur(); var M = aman('malam', function () { return lhMalam(kini); });
-out.malam = M ? M.length : null; out.samaBacaTutup = M ? ambilTutupHari().every(function (d) { var a = lhBaca(d, A).selisih; var b = bacaTutup(d).selisih; return (a === null && (b === null || b === undefined)) || a === b; }) : false;
+out.malam = M ? M.length : null; out.samaBacaTutup = M ? ambilTutupHari().every(function (d) { if ((d.riwayat || []).length) return true; var a = lhBaca(d, A).selisih; var b = bacaTutup(d).selisih; return (a === null && (b === null || b === undefined)) || a === b; }) : false;
+// paket A (UK-10): Σ selisih semua malam = baris lebih/kurang kas laba di rentang yang sama (angka rupiah tidak dicetak — hanya sama/tidak)
+out.nTutupUlang = ambilTutupHari().filter(function (d) { return (d.riwayat || []).length; }).length;
+out.samaLaba = M ? (function () { var tg = M.map(function (m) { return m.tanggal; }).sort(); if (!tg.length) return true; var s = M.reduce(function (a, m) { return a + (m.selisih || 0); }, 0); return s === ugLebihKurangKas(tg[0], tg[tg.length - 1]).n; })() : false;
 var L = aman('alarm', function () { return lhAlarm(kini); }); out.alarm = L ? { nyala: L.nyala, beruntun: L.beruntun, dalam: L.dalam, jendela: L.jendela, umurTerakhir: L.terakhir ? L.terakhir.tanggal : null } : null;
 var T = aman('tren', function () { return lhTren(kini, 30); }); out.tren = T ? { n: T.n, lewat: T.nLewat, pas: T.nPas, dimaafkan: T.nDimaafkan, tanpa: T.nTanpa } : null;
 out.perluJelas = aman('jelas', function () { return lhPerluJelas(kini).length; }); out.perOrang = aman('orang', function () { return lhPerOrang(kini, 30).map(function (x) { return [x.n, x.nLewat]; }); });
@@ -388,7 +403,7 @@ if __name__ == '__main__':
         if r.returncode != 0 or not out.startswith('{'): print('ASAP DATA TOKO: JSC JATUH ' + (r.stderr or r.stdout)[-600:]); g.append('asap')
         else:
             h = json.loads(out)
-            beres = (not h['galat'] and h['samaBacaTutup'] and h['alarm'] is not None and h['tren'] is not None and h['rutin'] is not None and not h['rutin']['otomatisGalat']
+            beres = (not h['galat'] and h['samaBacaTutup'] and h['samaLaba'] and h['alarm'] is not None and h['tren'] is not None and h['rutin'] is not None and not h['rutin']['otomatisGalat']
                      and not h['tugasGalat'] and h['tugasBenGalat'] == 0 and h['dasborLaci'] and h['dasborRutin'])
             # angka RUPIAH toko TIDAK dicetak (repo publik) — hanya keadaan & jumlah malam / butir / tugas
             print('ASAP DATA TOKO (%s, hari terakhir %s): %s — %s' % (os.path.basename(cad[-1]), h['akhir'], 'MENUTUP' if beres else 'GAGAL', json.dumps(h, ensure_ascii=False)))

@@ -395,6 +395,12 @@ var u38K20 = new Date('2026-09-20T21:00:00+07:00'); var u38Nota = { koleksi: 'pe
 var u38F = typeof ugSesudahTitik === 'function' ? ugSesudahTitik({ tanggal: '2026-09-19', diubahPada: '2026-09-19T14:00:00.000Z' }) : null, u38G = typeof ugSesudahTitik === 'function' ? ugSesudahTitik({ tanggal: '2026-09-19', diubahPada: '2026-09-19T17:30:00.000Z' }) : null;
 ok('UU38-1 penentu "dicatat sesudah titik": titik 19 Sep dipasang 21.00 → catatan 19 Sep 21.30 ya, 21.00 & 20.59 tidak, 20 Sep tidak; titik 19 Sep dipasang lewat tengah malam (20 Sep 00.30) → tidak ada (semua catatan 19 Sep sudah ada sebelum hitungan); titik tanpa jam pasang → tidak ada',
   !!u38F && u38F({ t: '2026-09-19', jam: '21:30' }) && !u38F({ t: '2026-09-19', jam: '21:00' }) && !u38F({ t: '2026-09-19', jam: '20:59' }) && !u38F({ t: '2026-09-20', jam: '21:30' }) && !u38G({ t: '2026-09-19', jam: '23:00' }) && !ugSesudahTitik({ tanggal: '2026-09-19' })({ t: '2026-09-19', jam: '23:00' }));
+// paket A (2 Des 2026): ugPasangDari & ugJamPasang = pembungkus pembantu modul daun waktu-tutup-logika — jawabannya sama dengan aturan lama
+ok('paket A: jam pasang patokan — dipasangPada menang atas diubahPada; tanpa keduanya kosong; jam setempat hanya bila dipasang di hari tanggalnya; sama persis dengan wtPasangDari / wtJamPasang',
+  ugPasangDari({ dipasangPada: '2026-09-19T13:15:00.000Z', diubahPada: '2026-09-20T02:00:00.000Z' }) === '2026-09-19T13:15:00.000Z' && ugPasangDari({ diubahPada: '2026-09-19T14:00:00.000Z' }) === '2026-09-19T14:00:00.000Z' && ugPasangDari(null) === '' && ugPasangDari({}) === ''
+  && ugJamPasang({ tanggal: '2026-09-19', diubahPada: '2026-09-19T14:00:00.000Z' }) === '21:00' && ugJamPasang({ tanggal: '2026-09-19', dipasangPada: '2026-09-19T13:15:00.000Z', diubahPada: '2026-09-20T02:00:00.000Z' }) === '20:15'
+  && ugJamPasang({ tanggal: '2026-09-19', diubahPada: '2026-09-19T17:30:00.000Z' }) === '' && ugJamPasang({ tanggal: '2026-09-19' }) === ''
+  && ugJamPasang({ tanggal: '2026-09-19', diubahPada: '2026-09-19T14:00:00.000Z' }) === wtJamPasang({ tanggal: '2026-09-19', diubahPada: '2026-09-19T14:00:00.000Z' }) && ugPasangDari({ diubahPada: 'x' }) === wtPasangDari({ diubahPada: 'x' }));
 // (a) tutup 19 Sep PAS, nota tunai 21.30 (modal 90.000) bertanggal 19 Sep; 20 Sep laci dihitung apa adanya (= seharusnya tanpa nota + 100.000)
 u38Mulai(); var u38a0 = u38Laba(); u38Tutup('2026-09-19', '21:00', '2026-09-19T14:00:00.000Z', rumusLaci('2026-09-19').seharusnya, '');
 var u38s20 = rumusLaci('2026-09-20').seharusnya; terapkanKeCache([u38Nota]);
@@ -647,7 +653,8 @@ if __name__ == '__main__':
             'titik kas 31 Des tidak ditulis saat kunci (kas tahun lama menguap)': js.replace("const titik = K.ada && T0 && T0.dari === 'titikKas' ? { id: 'titikKas', tanggal: T.cutoff,", "const titik = false ? { id: 'titikKas', tanggal: T.cutoff,"),
             # ---- 39b no. 38 (owner 30 Sep): selisih laci = baris lebih/kurang kas di laba
             '39b-38: lebih/kurang kas tidak masuk laba bersih (desain lama)': js.replace("labaBersih: L.labaBersih + K.n },", "labaBersih: L.labaBersih },"),
-            '39b-38: tutup ulang menghapus selisih tutup pertama (riwayat tidak dihitung)': js.replace(".reduce((a, x) => a + sel(x), sel(t));", ".reduce((a, x) => a, sel(t));"),
+            '39b-38: tutup ulang menghapus selisih tutup pertama (riwayat tidak dihitung)': js.replace("(Array.isArray(dok.riwayat) ? dok.riwayat : []).concat([dok]).forEach(", "[dok].forEach("),
+            'paket A: jam pasang patokan mengabaikan dipasangPada (catatan susulan titik yang dikembalikan hilang)': js.replace("return String((t && (t.dipasangPada || t.diubahPada)) || '');", "return String((t && t.diubahPada) || '');"),
             '39b-38: lembar tutup memakai laba yang sudah memuat selisih laci (dasar sisihan bergeser)': js.replace("const labaSebelumMdr = L.labaMesin + mdrTercatat;", "const labaSebelumMdr = L.labaBersih + mdrTercatat;"),
             # ---- tinjauan 39b UU38-1: catatan bertanggal hari yang sudah ditutup, dicatat sesudah tutup
             'UU38-1: catatan sesudah tutup tidak ikut "seharusnya" laci (lebih/kurang palsu dihitung lagi di laba)': js.replace("const susul = ugSesudahTitik(t);", "const susul = () => false;"),

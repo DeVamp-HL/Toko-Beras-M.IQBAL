@@ -1,7 +1,8 @@
 // SELISIH LACI · ALARM BERULANG · TREN · PENJELASAN SUSULAN (owner 27 Nov 2026, sensus ulang A119 + A82 — paket P6). Tanpa DOM, BACA SAJA kecuali dua penyusun,
-// awalan lh. TIDAK ADA RUMUS UANG BARU: selisih tiap malam = angka dokumen tutupHari apa adanya (bentuk bacaTutup tutup-hari-logika: selisihLaci, kalau tidak ada
-// selisih); batas maaf = aturanToko/tutupHari.maafSelisih (sama dengan aturTutup). Dibaca LANGSUNG dari cache supaya Dasbor tidak perlu memuat tutup-hari-logika;
-// uji_laci_rutin membandingkan keduanya.
+// awalan lh. TIDAK ADA RUMUS UANG BARU: selisih tiap malam = wtSelisihMalam (waktu-tutup-logika, modul daun): selisih dokumen tutupHari (selisihLaci, kalau tidak
+// ada selisih) + selisih tiap tutup ulang di riwayatnya — aturan yang SAMA dengan baris lebih/kurang kas di laba (ugLebihKurangKas). Malam tanpa tutup ulang =
+// bacaTutup apa adanya. Batas maaf = aturanToko/tutupHari.maafSelisih (sama dengan aturTutup). Dibaca LANGSUNG dari cache supaya Dasbor tidak perlu memuat
+// tutup-hari-logika; uji_rutin_staf membandingkan keduanya.
 // Keputusan owner 27 Nov 2026:
 //   · alarm selisih laci BERULANG = N malam tutup BERTURUT-TURUT berselisih lewat batas maaf, ATAU M dari W malam tutup terakhir — bawaan 3 beruntun / 4 dari 7
 //     (setelan owner di Uang › Tutup hari › Atur: aturanToko/selisihLaci). Lonceng & Dasbor owner. "Malam" = hari yang DITUTUP (hari tanpa tutup tidak dihitung,
@@ -11,6 +12,7 @@
 //     owner TIAP HARI lewat pengingat sampai penjelasan susulannya ditulis (tutupHari.penjelasan { teks, tanggal, jam } — owner, satu dokumen yang sama).
 import { ambilTutupHari, cacheMentah } from '../data/toko.js';
 import { RP, hariIniIso, tanggalPendek } from '../inti/format.js';
+import { wtSelisihMalam } from './waktu-tutup-logika.js';
 
 export const LH_ID = 'selisihLaci';   // aturanToko/selisihLaci — setelan alarm (owner)
 export const LH_BAWAAN = { maafSelisih: 2000, alarmBeruntun: 3, alarmDalam: 4, alarmJendela: 7 };   // maafSelisih = ATUR_TUTUP_BAWAAN.maafSelisih tutup-hari-logika
@@ -34,9 +36,9 @@ export function lhAtur() {
   const dalam = bul(S.alarmDalam, LH_BAWAAN.alarmDalam, 1, jendela);
   return { maaf, beruntun, dalam: Math.min(dalam, jendela), jendela, dariOwner: !!lhDok(LH_ID), nyala: S.nyala !== false };
 }
-/** Satu malam dari dokumen tutupHari (selisih = bacaTutup: selisihLaci, kalau tidak ada selisih). */
+/** Satu malam dari dokumen tutupHari (selisih = wtSelisihMalam: dokumen + riwayat tutup ulang; tanpa tutup ulang = bacaTutup). */
 export function lhBaca(d, A) {
-  const s0 = d.selisihLaci !== undefined ? d.selisihLaci : d.selisih; const selisih = s0 === null || s0 === undefined || !isFinite(Number(s0)) ? null : Math.round(Number(s0));
+  const s0 = wtSelisihMalam(d); const selisih = s0 === null ? null : Math.round(s0);
   const lewat = selisih !== null && Math.abs(selisih) > A.maaf; const alasan = String(d.alasanSelisih || ''); const P = d.penjelasan && typeof d.penjelasan === 'object' && lhTeks(d.penjelasan.teks) ? d.penjelasan : null;
   const cari = lewat && (d.cariBesok === true || alasan === LH_CARI || alasan === LH_CARI_LAMA);
   const tablet = d.dariTablet && typeof d.dariTablet === 'object' ? d.dariTablet : null;
