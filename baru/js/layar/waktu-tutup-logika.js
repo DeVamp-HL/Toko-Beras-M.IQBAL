@@ -10,8 +10,12 @@
 //    '00:30' terjadi 29 Nov 00:30. Waktu sebenarnya dibaca dari tanggal + jam dokumen, BUKAN diubahPada (dicap ulang tiap tulis);
 //  · berapa selisih laci SATU MALAM — tutup ulang menambah selisih baru terhadap patokan tutup pertama, jadi selisih malam = selisih dokumen + selisih tiap
 //    entri riwayatnya (dibaca laba, alarm selisih laci, buku kas harian & jurnal);
-//  · jam patokan kas DIPASANG — dipasangPada (bila ditulis) atau diubahPada, hanya bila dipasang pada hari tanggalnya sendiri.
+//  · jam patokan kas DIPASANG — dipasangPada (bila ditulis) atau diubahPada, hanya bila dipasang pada hari tanggalnya sendiri;
+//  · jam berapa sebuah baris gerakan kas DICATAT (wtJamGerak) — baris mesin beku banyak yang tanpa jam (bongkar & belanja beras, uang keluar, biaya bulanan &
+//    gaji, beli kantong/bahan); jamnya dibaca dari dokumen asalnya, jadi catatan susulan, uang laci sesudah hitungan tablet dan serah laci memakai SATU jawaban.
+import { ambilPengeluaranHarian, ambilSemuaBatch, ambilBahanKemasan, ambilBahanLiteran, ambilBiayaBulanan, ambilSlipUpah, ingatPerVersi } from '../data/toko.js';
 import { JAM_BATAS_TUTUP, hariIniIso, jamKini } from '../inti/format.js';
+import { POS_BIAYA_BULANAN, namaBulanPanjang } from '../mesin/pembantu.js';
 
 const wtIsoSah = (t) => /^\d{4}-\d\d-\d\d$/.test(String(t || ''));
 /** Jam 'HH:MM' dari teks jam (detik dibuang); bukan jam = ''. */
@@ -53,4 +57,55 @@ export function wtPasangDari(t) { return String((t && (t.dipasangPada || t.diuba
 export function wtJamPasang(t) {
   const p = wtPasangDari(t); const d = p ? new Date(p) : null;
   return d && isFinite(d.getTime()) && hariIniIso(d) === t.tanggal ? jamKini(d) : '';
+}
+
+// ---------- jam baris gerakan kas (paket A · UK-4, UK-5, TH-2) ----------
+/** Peta sumber jam (diingat per versi cache): per id dokumen asal, per pos tagihan bulanan (bulan|pos & nama bulan|label), per slip upah (tanggal|kunci). */
+function wtPetaJam() {
+  return ingatPerVersi('wtPetaJam', () => {
+    const id = {}; const isi = (x, sumber) => { if (!x || x.id === undefined || x.id === null || x.id === '') return; const k = String(x.id); const j = wtJamSah(x.jam); if (j && !id[k]) id[k] = { jam: j, sumber }; };
+    (ambilPengeluaranHarian() || []).forEach((h) => isi(h, 'lama'));
+    (ambilSemuaBatch() || []).forEach((b) => isi(b, 'baru')); (ambilBahanKemasan() || []).forEach((b) => isi(b, 'baru')); (ambilBahanLiteran() || []).forEach((b) => isi(b, 'baru'));
+    // tagihan bulanan: baris mesin ber-id 0 berlabel "<label pos> — biaya <Bulan Tahun>"; jamBayarPos ditulis sejak 23 Nov 2026 (Uang › Tagihan)
+    const posBulan = {}; const posLabel = {};
+    (ambilBiayaBulanan() || []).forEach((b) => { const jp = (b && b.jamBayarPos) || {}; Object.keys(jp).forEach((k) => { const j = wtJamSah(jp[k]); if (!j || !b.bulan) return; posBulan[String(b.bulan) + '|' + k] = j;
+      const P = POS_BIAYA_BULANAN.find((q) => q.kunci === k); if (P) posLabel[namaBulanPanjang(String(b.bulan) + '-01') + '|' + P.label] = j; }); });
+    // gaji: baris mesin berlabel PERSIS "Gaji " + kunci baris (= slip.kunci; kunci pembayaran kedua hari itu berakhiran " · HH:MM", paket B · UP-1)
+    const slip = {}; (ambilSlipUpah() || []).forEach((s) => { const j = wtJamSah(s && s.jam); if (j && s.kunci && s.tanggal) slip[String(s.tanggal) + '|' + String(s.kunci)] = j; });
+    return { id, posBulan, posLabel, slip };
+  });
+}
+/**
+ * Jam DICATAT satu baris gerakan kas → fungsi (r) → { jam: 'HH:MM' | '', sumber: 'lama' | 'baru' | '' }. Urutan: r.jam (penjualan, bon, kasbon, modal, utang,
+ * retur) · jam dokumen asal per id (uang keluar = 'lama'; kedatangan, beli kantong & bahan = 'baru') · baris biaya bulanan id 0: tagihan dari jamBayarPos,
+ * gaji dari slip upah berkunci sama ('baru') · cap waktu id (Date.now saat ditulis) bila hari setempatnya = tanggal baris ('baru') · '' (tidak diketahui —
+ * dianggap SEBELUM, tidak ditebak). Juga menerima kejadian jurnal biaya bulanan { t, id: 'bb|bulan|pos' } (pos 'gaji:' + kunci → slip berkunci itu).
+ * 'baru' = sumber yang baru dibaca sejak paket ini; penutupan yang ditulis sebelum paket ini belum memakainya (tutupHari.aturanSusulan, waktu-tutup K11).
+ */
+export function wtJamGerak() {
+  const P = wtPetaJam(); const kosong = { jam: '', sumber: '' };
+  return (r) => {
+    if (!r) return kosong; const j0 = wtJamSah(r.jam); if (j0) return { jam: j0, sumber: 'lama' };
+    const sid = r.id === undefined || r.id === null ? '' : String(r.id);
+    const bb = sid.match(/^bb\|(\d{4}-\d\d)\|(.+)$/);
+    if (bb) { const j = bb[2].indexOf('gaji:') === 0 ? P.slip[String(r.t) + '|' + bb[2].slice(5)] : P.posBulan[bb[1] + '|' + bb[2]]; return j ? { jam: j, sumber: 'baru' } : kosong; }
+    if (r.id && P.id[sid]) return P.id[sid];
+    if (!r.id) { const m = String(r.label || '').match(/^(.*?)(?: \(kotor.*)? — biaya (.+)$/);
+      if (m) { const j = m[1].indexOf('Gaji ') === 0 ? P.slip[String(r.t) + '|' + m[1].slice(5)] : P.posLabel[m[2] + '|' + m[1]]; if (j) return { jam: j, sumber: 'baru' }; } }
+    const n = typeof r.id === 'number' ? r.id : /^\d{12,}(\.\d+)?$/.test(sid) ? Number(sid) : NaN;
+    if (n >= 1e12) { const d = new Date(n); if (isFinite(d.getTime()) && hariIniIso(d) === String(r.t)) return { jam: jamKini(d), sumber: 'baru' }; }
+    return kosong;
+  };
+}
+/**
+ * Tinjauan 39b UU38-1: penentu baris gerakan kas yang DICATAT SESUDAH patokan `t` dipasang — bertanggal hari patokan (t.tanggal), jam catatannya (wtJamGerak)
+ * lewat jam patokan dipasang (wtPasangDari, hari yang sama). Hitungan fisik patokan itu belum memuatnya, padahal saldoKantong dan mesin hanya membaca tanggal
+ * > patokan; tanpa ini tutup berikutnya menganggapnya lebih/kurang laci. Patokan tanpa jam pasang, atau yang dipasang lewat tengah malam (hari kalender
+ * berikutnya), tidak punya catatan susulan. Baris yang jamnya tidak diketahui dianggap sebelum (tidak susulan).
+ */
+export function wtSesudahTitik(t) {
+  const p = wtPasangDari(t); const d = p ? new Date(p) : null;
+  if (!d || !isFinite(d.getTime()) || hariIniIso(d) !== t.tanggal) return () => false;
+  const jamT = jamKini(d); const jamGerak = wtJamGerak();
+  return (r) => { if (!r || r.t !== t.tanggal) return false; const j = jamGerak(r).jam; return /^\d\d:\d\d$/.test(j) && j > jamT; };
 }

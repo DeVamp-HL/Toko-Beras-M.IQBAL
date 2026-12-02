@@ -32,7 +32,7 @@ import { nilaiSelisihKg } from '../mesin/modal-fifo.js';
 // modal FIFO (owner 9 Okt, tinjauan): rupiah selisih timbang cepat merek karung FIFO = irisan karung terlama (sama dengan Cocokkan); saklar mati = beda × modal
 const tdRpSelisih = (merk, beda, hpp, iso) => { const st = ingatStokKarung(iso)[merk]; return st && st.metode === 'fifo' ? Math.round(nilaiSelisihKg(st, beda)) : Math.round(beda * hpp); };
 import { aturHarga, hgPct } from './harga-logika.js';
-import { ugAngka, ugKosong, ugAturDok, ugTambahHari, saldoKantong, ugNamaTempat, kantongGerakan, ugLabaBersih, ugSesudahTitik, ugAmplopLawan, ugSusulan, ugJamPasang } from './uang-logika.js';
+import { ugAngka, ugKosong, ugAturDok, ugTambahHari, saldoKantong, ugNamaTempat, kantongGerakan, ugLabaBersih, ugSesudahTitik, ugAmplopLawan, ugSusulan, ugJamPasang, ugJamGerak } from './uang-logika.js';
 
 export const HL_TINDAKAN = 'hitungLaci';   // rules v16 stafHitungLaci — hitungan laci dari tablet
 export const ATUR_TUTUP_BAWAAN = { persenSisih: 10, kembalian: 500000, maafSelisih: 2000, alasan: ['Salah kasih kembalian', 'Ada pengeluaran belum dicatat', 'Ada penjualan belum dicatat', 'Belum tahu — dicari besok'], pecahan: [100000, 50000, 20000, 10000, 5000, 2000, 1000] };
@@ -125,12 +125,16 @@ export function rumusLaci(iso) {
 /**
  * Uang laci yang tercatat SESUDAH hitungan tablet: hari `iso`, ditulis di hari yang sama (tglTulis = iso — hitungan lewat tengah malam = semua catatan iso
  * sudah sebelumnya), jam > jam hitung. Gerakan kas mesin (tempat laci) + amplop laba & pindah uang yang menyentuh laci (bukan sisihan/amankan tutup itu sendiri).
- * → { masuk, keluar, net, n }. Laci SEKARANG = hitungan + net.
+ * paket A (UK-5, TH-2): jam baris mesin = ugJamGerak (dokumen asal: uang keluar & prive, tagihan, gaji dari slip, kedatangan, kantong ber-cap id) — aturan yang
+ * SAMA dengan catatan susulan; dulu baris mesin tanpa jam selalu dianggap sebelum dihitung, sehingga uang yang keluar laci sesudah hitungan tidak mengurangi
+ * laci sekarang dan selisih LEBIH palsu ikut disimpan. Baris laci hari itu yang jamnya tetap tidak diketahui dianggap sebelum, jumlahnya = nTakBerjam.
+ * → { masuk, keluar, net, n, nTakBerjam }. Laci SEKARANG = hitungan + net.
  */
 export function tdSesudahHitung(iso, tglTulis, jam) {
-  const out = { masuk: 0, keluar: 0, n: 0, net: 0 }; const J = String(jam || ''); if (!/^\d\d:\d\d$/.test(J) || String(tglTulis || '') !== String(iso)) return out;
-  const tempatnya = kantongGerakan(); const lewat = (t, j) => t === iso && String(j || '') > J;
-  ingatGerakanKas().forEach((r) => { if (!lewat(r.t, r.jam) || tempatnya(r) !== 'laci') return; out.masuk += r.masuk || 0; out.keluar += r.keluar || 0; out.n++; });
+  const out = { masuk: 0, keluar: 0, n: 0, net: 0, nTakBerjam: 0 }; const J = String(jam || ''); if (!/^\d\d:\d\d$/.test(J) || String(tglTulis || '') !== String(iso)) return out;
+  const tempatnya = kantongGerakan(); const jamGerak = ugJamGerak(); const lewat = (t, j) => t === iso && String(j || '') > J;
+  ingatGerakanKas().forEach((r) => { if (r.t !== iso || tempatnya(r) !== 'laci') return; const j = jamGerak(r).jam; if (!j) { out.nTakBerjam++; return; }
+    if (!lewat(r.t, j)) return; out.masuk += r.masuk || 0; out.keluar += r.keluar || 0; out.n++; });
   ambilAmplopLaba().forEach((a) => { if (a.tutupBuku || String(a.id) === 'am-' + iso || !lewat(a.tanggal, a.jam) || ugAmplopLawan(a) !== 'laci') return; const n = Number(a.nominal) || 0; if (a.tipe === 'ambil') out.masuk += n; else out.keluar += n; out.n++; });
   ambilPindahUang().forEach((p) => { if (String(p.id) === 'pd-' + iso || !lewat(p.tanggal, p.jam)) return; const n = Number(p.nominal) || 0; if (p.dari === 'laci') { out.keluar += n; out.n++; } if (p.ke === 'laci') { out.masuk += n; out.n++; } });
   out.net = out.masuk - out.keluar; return out;
@@ -214,8 +218,10 @@ export function susunTutup(D, w, yakinUlang) {
   const alasan = H.perluAlasan ? String(D.alasan || '').trim() : (H.selisih === null ? String(D.alasan || 'patokan kas belum bisa dihitung').trim() : '');
   const dokTutup = { id: iso, tanggal: iso, jam: w.jam, omzet: H.R.omzet, jumlahTransaksi: H.R.baris, jumlahNota: H.R.nota, kasSeharusnya: H.RL.kasTotal === undefined ? null : H.RL.kasTotal, kasFisikLaci: H.hitungKini, kasFisikRekening: rekening, kasFisikAmplop: amplop, kasFisikBrankas: brankas,
     selisih: H.selisih, alasanSelisih: alasan, setoranOwner: 0, kasAwalBesokLaci: H.laciAkhir, menggantung: { rapikanKasir: H.R.rapikan, daruratBelumRinci: H.R.darurat }, diubahPada: w.kini,
-    sistemBaru: true, dihitung: { laci: true, rekening: !!D.rekPilih, amplop: false, brankas: false }, langkah: H.status.map((s) => s.id + ':' + s.st).join(' '), mdr: { kira: H.R.mdrKira, jadi: H.mdrDicatat ? H.mdrJadi : 0, nyata: H.rekNyata, pilih: D.rekPilih || '' }, sisihJadi: H.sisihJadi, amankanJadi: H.amankanJadi, timbang: H.timbang.filter((m) => m.nyata !== null).map((m) => ({ merk: m.merk, sistem: m.sistem, fisik: m.nyata })), selisihLaci: H.selisih, labaHari: H.labaHari, dilewati: H.dilewati };
+    sistemBaru: true, aturanSusulan: 2, dihitung: { laci: true, rekening: !!D.rekPilih, amplop: false, brankas: false }, langkah: H.status.map((s) => s.id + ':' + s.st).join(' '), mdr: { kira: H.R.mdrKira, jadi: H.mdrDicatat ? H.mdrJadi : 0, nyata: H.rekNyata, pilih: D.rekPilih || '' }, sisihJadi: H.sisihJadi, amankanJadi: H.amankanJadi, timbang: H.timbang.filter((m) => m.nyata !== null).map((m) => ({ merk: m.merk, sistem: m.sistem, fisik: m.nyata })), selisihLaci: H.selisih, labaHari: H.labaHari, dilewati: H.dilewati };
   // owner 22 Nov 2026: laci dihitung di tablet — siapa, jam, hitungan asli, uang laci sesudahnya, yang sudah dipindah ke brankas (kasFisikLaci = laci saat ditutup)
+  // paket A: aturanSusulan 2 = sejak paket ini jam baris mesin dibaca dari dokumen asalnya (ugJamGerak) — penyusun koreksi (waktu-tutup-logika) membedakan
+  // penutupan yang dihitung dengan aturan lama (catatan berjam "baru" dulu dianggap sebelum tutup)
   if (H.tablet) dokTutup.dariTablet = { id: H.tablet.id, oleh: H.tablet.oleh, jam: H.tablet.jam, hitung: H.hitung, sesudah: H.tablet.sesudah.net, amankan: H.amankanTetap || 0 };
   // paket P6 (owner 27 Nov 2026, A82): catatan bebas Penjaga laci yang ikut hitungannya — tersimpan di malam itu (dibaca kartu Selisih laci, laci-logika)
   if (H.tablet && D.hitungCatatan) dokTutup.dariTablet.catatan = String(D.hitungCatatan).slice(0, 160);

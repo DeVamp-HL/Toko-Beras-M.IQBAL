@@ -157,6 +157,32 @@ var dl = function (a) { var x = pendengarPeran(a).find(function (p) { return p.n
 cek('Penjaga laci mendengar aturanToko/tutupHari (rules v16); karyawan tidak', dl(BEN).indexOf('tutupHari') >= 0 && dl(KRY).indexOf('tutupHari') < 0 && dl(KRY).indexOf('produkArsip') >= 0, [dl(BEN), dl(KRY)]);
 var CT = hlTeksCetak(hlBaris(M1), { nama: 'Toko Contoh' }, { tanggal: '2026-09-19', jam: '21:01', oleh: 'Penjaga A' });
 cek('slip hitungan: jumlah, brankas, sisa laci, timbang; tanpa seharusnya / selisih', /JUMLAH DIHITUNG  Rp607\.500/.test(CT) && /Dipindah ke brankas  Rp415\.000/.test(CT) && /Tinggal di laci  Rp192\.500/.test(CT) && /Angsa  30,5 kg/.test(CT) && !/seharusnya|selisih/i.test(CT), CT);
+
+// ---------- paket A (UK-5, TH-2): uang yang keluar laci SESUDAH hitungan tablet — baris mesin tanpa jam dibaca jamnya dari dokumen asal ----------
+(function () {
+  var I = '2026-09-21'; var cap = function (s) { return new Date(s).getTime() + 0.25; }; var KG = 'Uji Gaji · 21 Sep 2026';
+  terapkanKeCache([{ koleksi: 'pengeluaranHarian', data: { id: 'tt-tanpa', kategori: 'toko', untuk: 'toko', tanggal: I, keterangan: 'Bensin (tanpa jam)', nominal: 10000, dari: 'laci' } }]);
+  var RL0 = rumusLaci(I).seharusnya; var lb = {}; lb[100000] = Math.floor(RL0 / 100000);
+  var Rt = hlSusunKirim({ lembar: lb, receh: String(RL0 - lb[100000] * 100000), amankan: 'tidak' }, BEN, { tanggal: I, jam: '21:00', kini: '2026-09-21T14:00:00.000Z', idUnik: idU }); var Mt = Rt.dokumen ? Rt.dokumen[0].data : {}; simpan(Rt);
+  cek('paket A: hitungan tablet 21 Sep 21:00 PAS dengan laci seharusnya (' + RL0 + ')', RL0 > 100000 && Mt.hitung === RL0, Rt.tolak || Mt);
+  var b9 = JSON.parse(J(ambilBiayaBulanan().find(function (b) { return b.bulan === '2026-09'; }) || { id: '2026-09', bulan: '2026-09', listrik: 0, akses: 0, keamanan: 0, internet: 0, gaji: 0, gajiHariOrang: 0, rincianGaji: [] }));
+  b9.keamanan = 150000; b9.tanggalBayarPos = Object.assign({}, b9.tanggalBayarPos || {}, { keamanan: I }); b9.dariPos = Object.assign({}, b9.dariPos || {}, { keamanan: 'laci' }); b9.dariPos['gaji:' + KG] = 'laci';
+  b9.jamBayarPos = Object.assign({}, b9.jamBayarPos || {}, { keamanan: '22:10' }); b9.rincianGaji = (b9.rincianGaji || []).concat([{ nama: KG, hari: 0, gaji: 100000 }]); b9.gaji = (Number(b9.gaji) || 0) + 100000;
+  b9.tanggalBayarGaji = Object.assign({}, b9.tanggalBayarGaji || {}); b9.tanggalBayarGaji[KG] = I;
+  terapkanKeCache([{ koleksi: 'pengeluaranHarian', data: { id: 'tt-prive', kategori: 'owner', tanggal: I, jam: '22:05', keterangan: 'Ambil pribadi', nominal: 300000, dari: 'laci' } }, { koleksi: 'biayaBulanan', data: b9 },
+    { koleksi: 'slipUpah', data: { id: 'tt-slip', jenis: 'bonus', nama: 'Uji Gaji', tanggal: I, jam: '22:15', kunci: KG, bonus: 100000, diterima: 100000, bulanan: [{ bulan: '2026-09', gaji: 100000, kunci: KG }] } },
+    { koleksi: 'batchMasuk', data: { id: 'tt-kd', tanggal: I, jam: '22:20', pemasok: 'TOKO TUNAI', caraBayar: 'tunai', biayaBongkar: 0, merkList: [{ id: 'tt-kd-1', merk: 'Angsa', satuan: 'karung', beratKarung: 50, jumlahKarung: 1, totalKg: 50, hargaPerKg: 10000, subtotalHarga: 500000 }] } },
+    { koleksi: 'stokBahanKemasan', data: { id: cap('2026-09-21T22:25:00+07:00'), tipe: 'beli', jenis: 'kantong5', jumlah: 10, hargaTotal: 25000, tanggal: I } }]);
+  var SH9 = tdSesudahHitung(I, I, '21:00');
+  cek('paket A: uang laci sesudah hitungan 21:00 = prive 300.000 (22:05) + keamanan 150.000 (22:10) + gaji 100.000 (22:15) + beras tunai 500.000 (22:20) + kantong 25.000 (cap 22:25) = 5 catatan; 1 catatan laci tanpa jam dianggap sebelum',
+    SH9.keluar === 1075000 && SH9.masuk === 0 && SH9.n === 5 && SH9.net === -1075000 && SH9.nTakBerjam === 1, SH9);
+  cek('paket A: hitungan lewat tengah malam (tanggal tulis 22 Sep) tetap nol', J(tdSesudahHitung(I, '2026-09-22', '00:30')) === J({ masuk: 0, keluar: 0, n: 0, net: 0, nTakBerjam: 0 }), tdSesudahHitung(I, '2026-09-22', '00:30'));
+  var Pt = hlTerapkan(Mt.id, {}); var Dt = DRAF_OWNER(Pt.patch || {}); var Ht = hitungTutup(Dt, new Date(I + 'T23:00:00'));
+  cek('paket A: lembar owner — laci sekarang = hitungan − 1.075.000 dan seharusnya ikut turun → selisih PAS (dulu LEBIH Rp1.075.000)', Ht.hitung === RL0 && Ht.hitungKini === RL0 - 1075000 && Ht.seharusnya === RL0 - 1075000 && Ht.selisih === 0, [RL0, Ht.hitung, Ht.hitungKini, Ht.seharusnya, Ht.selisih]);
+  var Tt = susunTutup(Dt, { tanggal: I, jam: '23:00', kini: '2026-09-21T16:00:00.000Z', idUnik: idU }, true); var tht = dok(Tt, 'tutupHari')[0] || {};
+  cek('paket A: Tutup — selisih 0, titik laci = laci sekarang, dariTablet.sesudah −1.075.000, tanda aturanSusulan 2', !Tt.tolak && tht.selisih === 0 && Tt.titik && Tt.titik.laci === RL0 - 1075000 && tht.dariTablet && tht.dariTablet.sesudah === -1075000 && tht.aturanSusulan === 2,
+    Tt.tolak || [tht.selisih, Tt.titik, tht.dariTablet, tht.aturanSusulan]);
+})();
 print(J(hasil));
 """
 
@@ -226,6 +252,8 @@ def main():
             ('karyawan boleh mengirim hitungan (penjaga kiriman)', AK, A.replace("if (P !== 'ben' || (hak.hitungLaci || 'tidak') === 'tidak'", "if ((hak.hitungLaci || 'tidak') === 'tidak'")),
             ('akun tablet tidak mendengar setelan tutup hari', AK, A.replace(".concat(akun.peran === 'ben' ? (DOK_BEN[n] || []).concat(DOK_BEN_PATUH[n] || []) : [])", ".concat(akun.peran === 'ben' ? (DOK_BEN_PATUH[n] || []) : [])")),   # v22: DOK_BEN (tutup hari) hilang, kalender tetap
             ('catatan sesudah hitungan tidak dihitung (selisih berubah)', TDL, T.replace("const hitungKini = hitung + (tablet ? tablet.sesudah.net : 0);", "const hitungKini = hitung;")),
+            ('paket A: uang laci sesudah hitungan hanya membaca jam baris mesin (prive, tagihan, gaji, kedatangan, kantong = LEBIH palsu)', TDL, T.replace("const j = jamGerak(r).jam; if (!j) { out.nTakBerjam++; return; }", "const j = String(r.jam || '').slice(0, 5); if (!j) { out.nTakBerjam++; return; }")),
+            ('paket A: penutupan tanpa tanda aturanSusulan', TDL, T.replace("sistemBaru: true, aturanSusulan: 2, dihitung:", "sistemBaru: true, dihitung:")),
             ('hitungan lewat tengah malam ikut ditambah catatan sesudahnya', TDL, T.replace("if (!/^\\d\\d:\\d\\d$/.test(J) || String(tglTulis || '') !== String(iso)) return out;", "if (!/^\\d\\d:\\d\\d$/.test(J)) return out;")),
             ('laci tutupHari = hitungan tablet, bukan laci saat ditutup', TDL, T.replace("kasFisikLaci: H.hitungKini,", "kasFisikLaci: H.hitung,")),
             ('brankas tablet diganti rumus', TDL, T.replace("amankanTetap !== null ? amankanTetap : Math.max(", "false ? amankanTetap : Math.max(")),

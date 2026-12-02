@@ -395,6 +395,12 @@ var u38K20 = new Date('2026-09-20T21:00:00+07:00'); var u38Nota = { koleksi: 'pe
 var u38F = typeof ugSesudahTitik === 'function' ? ugSesudahTitik({ tanggal: '2026-09-19', diubahPada: '2026-09-19T14:00:00.000Z' }) : null, u38G = typeof ugSesudahTitik === 'function' ? ugSesudahTitik({ tanggal: '2026-09-19', diubahPada: '2026-09-19T17:30:00.000Z' }) : null;
 ok('UU38-1 penentu "dicatat sesudah titik": titik 19 Sep dipasang 21.00 → catatan 19 Sep 21.30 ya, 21.00 & 20.59 tidak, 20 Sep tidak; titik 19 Sep dipasang lewat tengah malam (20 Sep 00.30) → tidak ada (semua catatan 19 Sep sudah ada sebelum hitungan); titik tanpa jam pasang → tidak ada',
   !!u38F && u38F({ t: '2026-09-19', jam: '21:30' }) && !u38F({ t: '2026-09-19', jam: '21:00' }) && !u38F({ t: '2026-09-19', jam: '20:59' }) && !u38F({ t: '2026-09-20', jam: '21:30' }) && !u38G({ t: '2026-09-19', jam: '23:00' }) && !ugSesudahTitik({ tanggal: '2026-09-19' })({ t: '2026-09-19', jam: '23:00' }));
+// paket A (UK-4): baris yang jamnya tidak bisa diketahui dari sumber mana pun (tanpa jam, id bukan cap waktu / cap hari lain, bukan biaya bulanan berjam) tetap
+// dianggap SEBELUM patokan dipasang — tidak ditebak jadi catatan susulan
+ok('paket A: baris tanpa sumber jam bukan catatan susulan (tanpa jam & id teks · id 0 label asing · cap id hari lain); uang keluar berjam sesudah titik tetap susulan',
+  !!u38F && !u38F({ t: '2026-09-19', jam: '', id: 'tanpa-sumber', label: 'Harian — tanpa jam' }) && !u38F({ t: '2026-09-19', jam: '', id: 0, label: 'Sesuatu — biaya September 2026' })
+  && !u38F({ t: '2026-09-19', jam: '', id: new Date('2026-09-20T23:00:00+07:00').getTime(), label: 'Beli kantong kemasan — x' }) && u38F({ t: '2026-09-19', jam: '', id: new Date('2026-09-19T23:00:00+07:00').getTime(), label: 'Beli kantong kemasan — x' })
+  && ugJamGerak()({ t: '2026-09-19', jam: '', id: 'tanpa-sumber' }).jam === '');
 // paket A (2 Des 2026): ugPasangDari & ugJamPasang = pembungkus pembantu modul daun waktu-tutup-logika — jawabannya sama dengan aturan lama
 ok('paket A: jam pasang patokan — dipasangPada menang atas diubahPada; tanpa keduanya kosong; jam setempat hanya bila dipasang di hari tanggalnya; sama persis dengan wtPasangDari / wtJamPasang',
   ugPasangDari({ dipasangPada: '2026-09-19T13:15:00.000Z', diubahPada: '2026-09-20T02:00:00.000Z' }) === '2026-09-19T13:15:00.000Z' && ugPasangDari({ diubahPada: '2026-09-19T14:00:00.000Z' }) === '2026-09-19T14:00:00.000Z' && ugPasangDari(null) === '' && ugPasangDari({}) === ''
@@ -658,7 +664,8 @@ if __name__ == '__main__':
             '39b-38: lembar tutup memakai laba yang sudah memuat selisih laci (dasar sisihan bergeser)': js.replace("const labaSebelumMdr = L.labaMesin + mdrTercatat;", "const labaSebelumMdr = L.labaBersih + mdrTercatat;"),
             # ---- tinjauan 39b UU38-1: catatan bertanggal hari yang sudah ditutup, dicatat sesudah tutup
             'UU38-1: catatan sesudah tutup tidak ikut "seharusnya" laci (lebih/kurang palsu dihitung lagi di laba)': js.replace("const susul = ugSesudahTitik(t);", "const susul = () => false;"),
-            'UU38-1: jam uang keluar tidak dibaca dari dokumennya (baris mesin tanpa jam)': js.replace("const j = String(r.jam || jamDok[String(r.id)] || '').slice(0, 5);", "const j = String(r.jam || '').slice(0, 5);"),
+            'UU38-1: jam uang keluar tidak dibaca dari dokumennya (baris mesin tanpa jam)': js.replace("if (r.id && P.id[sid]) return P.id[sid];", "if (false) return P.id[sid];"),
+            'paket A: baris tanpa sumber jam dipaksa jadi catatan susulan': js.replace("const j = jamGerak(r).jam; return /^\\d\\d:\\d\\d$/.test(j) && j > jamT;", "const j = jamGerak(r).jam; return !j || j > jamT;"),
             'UU38-1: titik yang dipasang lewat tengah malam dianggap punya catatan susulan': js.replace("|| hariIniIso(d) !== t.tanggal) return () => false;", ") return () => false;"),
             'UU38-1: kasSeharusnya dokumen tutup tidak ikut catatan susulan (Σ fisik − seharusnya ≠ selisih)': js.replace("kasTotal: S1.total + suTotal,", "kasTotal: S1.total,"),
         }

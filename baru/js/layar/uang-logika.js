@@ -21,7 +21,7 @@ import { tpMenunggu, tpSusunPutus } from './titipan-logika.js';
 import { astEfekLaba } from './aset-tetap-logika.js';
 // paket A (2 Des 2026): jam pasang patokan & selisih satu malam — modul DAUN waktu-tutup-logika (tidak mengimpor balik; pembungkus di bawah berupa function,
 // bukan alias const, supaya urutan evaluasi modul di peramban tidak pernah menyentuh binding yang belum hidup)
-import { wtPasangDari, wtJamPasang, wtSelisihMalam } from './waktu-tutup-logika.js';
+import { wtPasangDari, wtJamPasang, wtSelisihMalam, wtSesudahTitik, wtJamGerak } from './waktu-tutup-logika.js';
 
 export const NAMA_KASBON_OWNER = 'Owner';
 // owner 26 Nov 2026: + Rekening (cocok rekening usaha ke mutasi bank — kas-rekening-logika.js)
@@ -69,16 +69,14 @@ export function kantongGerakan() { const peta = ugPetaKantong(); return (r) => u
  * Tinjauan 39b UU38-1: penentu baris gerakan kas yang DICATAT SESUDAH titik kas dipasang — bertanggal hari titik (titik.tanggal), jam catatannya lewat jam
  * titik dipasang (diubahPada, hari yang sama). Hitungan fisik titik itu belum memuatnya, padahal saldoKantong dan mesin hanya membaca tanggal > titik; tanpa
  * ini tutup berikutnya menganggapnya lebih/kurang laci dan no. 38 menghitungnya lagi di laba. Titik tanpa jam pasang, atau yang dipasang lewat tengah malam
- * (hari kalender berikutnya), tidak punya catatan susulan. Baris uang keluar dari mesin tidak berjam — jamnya dibaca dari dokumennya.
+ * (hari kalender berikutnya), tidak punya catatan susulan. paket A (UK-4): baris mesin tanpa jam (bongkar & belanja beras, uang keluar, biaya bulanan & gaji,
+ * beli kantong/bahan) jamnya dibaca dari dokumen asalnya — wtJamGerak (waktu-tutup-logika), satu jawaban dengan uang laci sesudah hitungan tablet.
  */
 // owner 26 Nov 2026 ("tambal 31 Des"): jam patokan DIPASANG = dipasangPada bila ada, selain itu diubahPada. Aturannya SATU di waktu-tutup-logika (paket A).
 export function ugPasangDari(t) { return wtPasangDari(t); }
-export function ugSesudahTitik(t) {
-  const p = ugPasangDari(t); const d = p ? new Date(p) : null;
-  if (!d || !isFinite(d.getTime()) || hariIniIso(d) !== t.tanggal) return () => false;
-  const jamT = jamKini(d); const jamDok = {}; ambilPengeluaranHarian().forEach((h) => { if (h.id !== undefined && h.id !== null && h.jam) jamDok[String(h.id)] = String(h.jam); });
-  return (r) => { const j = String(r.jam || jamDok[String(r.id)] || '').slice(0, 5); return r.t === t.tanggal && /^\d\d:\d\d$/.test(j) && j > jamT; };
-}
+export function ugSesudahTitik(t) { return wtSesudahTitik(t); }
+/** Jam DICATAT satu baris gerakan kas → fungsi (r) → { jam, sumber } (wtJamGerak, waktu-tutup-logika). */
+export function ugJamGerak() { return wtJamGerak(); }
 /**
  * owner 26 Nov 2026 (paket brankas & catatan susulan): catatan bertanggal hari patokan `t` yang dicatat SESUDAH patokan dipasang, PER TEMPAT — gerakan kas mesin
  * (aturan ugSesudahTitik) + amplop laba + pindah uang yang jamnya lewat jam pasang (sisihan 'am-' & amankan 'pd-' tutup itu sendiri sudah termuat patokan).

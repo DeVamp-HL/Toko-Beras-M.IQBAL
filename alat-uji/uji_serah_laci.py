@@ -74,6 +74,13 @@ var jual = cacheMentah('penjualan').slice(); var j4 = jual.find(function (p) { r
 pasok('penjualan', jual.concat([Object.assign({}, j4, { id: 'j-sesudah', jam: '15:30', totalKg: 3.5, jumlahKarung: 0.07, hargaTotal: 50000, hppTotalSaatJual: 45500 })]));
 var X2 = slSelisih(M1);
 ok('nota tunai SESUDAH serah terima (15.30) tidak mengubah seharusnya / selisih pada 13:05', X2.seharusnya === X1.seharusnya && X2.selisih === X1.selisih && rumusLaci('2026-09-19').seharusnya === RL + 50000, [X1, X2]);
+// paket A (UK-5): uang yang keluar laci SESUDAH serah terima — baris mesin tanpa jam (uang keluar, prive, tagihan) dibaca jamnya dari dokumen asal
+var b9 = JSON.parse(J(ambilBiayaBulanan().find(function (b) { return b.bulan === '2026-09'; }) || { id: '2026-09', bulan: '2026-09', listrik: 0, akses: 0, keamanan: 0, internet: 0, gaji: 0, gajiHariOrang: 0, rincianGaji: [] }));
+b9.keamanan = 120000; b9.tanggalBayarPos = Object.assign({}, b9.tanggalBayarPos || {}, { keamanan: '2026-09-19' }); b9.dariPos = Object.assign({}, b9.dariPos || {}, { keamanan: 'laci' }); b9.jamBayarPos = Object.assign({}, b9.jamBayarPos || {}, { keamanan: '16:30' });
+terapkanKeCache([{ koleksi: 'pengeluaranHarian', data: { id: 'sl-keluar', kategori: 'toko', untuk: 'toko', tanggal: '2026-09-19', jam: '16:00', keterangan: 'Bensin antar', nominal: 200000, dari: 'laci' } },
+  { koleksi: 'pengeluaranHarian', data: { id: 'sl-prive', kategori: 'owner', tanggal: '2026-09-19', jam: '16:10', keterangan: 'Ambil pribadi', nominal: 50000, dari: 'laci' } }, { koleksi: 'biayaBulanan', data: b9 }]);
+var X3 = slSelisih(M1);
+ok('paket A: uang keluar laci 16:00, prive 16:10 & tagihan keamanan 16:30 SESUDAH serah terima 13:05 tidak mengubah seharusnya / selisih (dulu LEBIH Rp370.000)', X3.seharusnya === X1.seharusnya && X3.selisih === X1.selisih && rumusLaci('2026-09-19').seharusnya === RL + 50000 - 370000, [X1, X3]);
 ok('selisih disebut LEBIH / KURANG / PAS dengan jaga siapa', /(LEBIH|KURANG) Rp[\d.]+ \(jaga Jaga Pagi\)|PAS/.test(X2.teks), X2.teks);
 ok('bukan serah terima / tanpa jam = tidak dihitung', slSelisih({ jenis: 'habis', tanggal: '2026-09-19', jam: '13:05' }).ada === false && slSelisih(Object.assign({}, M1, { jam: '' })).ada === false);
 
@@ -139,6 +146,7 @@ RUSAK = [
     ('serah terima yang belum dikirim hilang saat orang lain masuk', SLL, "if (wajibLama && wajibLama.tanggal === w.tanggal) return", "if (false) return"),
     ('tablet membawa angka seharusnya', SLL, "return { pecahan: H.pecahan, receh: H.receh, hitung: H.hitung, tolak: H.tolakHitung };", "return { seharusnya: 0, pecahan: H.pecahan, receh: H.receh, hitung: H.hitung, tolak: H.tolakHitung };"),
     ('owner boleh mengirim serah terima', SLL, "if (!akun || !akun.uid || akun.jenis === 'owner') return", "if (!akun || !akun.uid) return"),
+    ('paket A: uang keluar sesudah serah terima dibaca dari jam baris mesin saja (LEBIH palsu)', 'baru/js/layar/tutup-hari-logika.js', "const j = jamGerak(r).jam; if (!j) { out.nTakBerjam++; return; }", "const j = String(r.jam || '').slice(0, 5); if (!j) { out.nTakBerjam++; return; }"),
     ('nota sesudah serah terima mengubah selisih', SLL, "const seharusnya = Math.round(R.seharusnya - (Number(S.net) || 0));", "const seharusnya = Math.round(R.seharusnya);"),
     ('papan menamai kabar toko biasa', SIS, "namaTindakan: m.jenis === 'serahLaci' ? 'Serah terima laci' : SS_USUL_TABLET[m.tindakan],", "namaTindakan: SS_USUL_TABLET[m.tindakan],"),
     ('push tanpa judul serah terima', FP, ", serahLaci: 'Serah terima laci' };", " };"),
