@@ -4809,8 +4809,10 @@ selalu tampil (total rupiah tetap ikut hak harga beli).
 - **Wajib**: selama belum terkirim, `pindah()` menahan layar lain di Menu; kartu serah terima PALING ATAS Menu tablet (`serah-laci-panel.js`), di atas Tugas hari ini.
 - **Hitung buta** (`slHitung` = pecahan & receh setelan Tutup hari): tablet tidak pernah menampilkan seharusnya / selisih. Kiriman = persetujuan `kabarToko` jenis
   `serahLaci` (rules v27 `stafUsulTablet` — tanpa rules baru): hitung, lembar, receh, dari → ke, jam.
-- **Owner** (papan Persetujuan, `slSelisih`): seharusnya pada jam serah = `rumusLaci` hari itu − uang laci yang tercatat SESUDAH jam itu (`tdSesudahHitung`, sama dengan
-  hitungan tutup tablet) → LEBIH / KURANG / PAS + jaga siapa. Ditandai dibaca (boleh dibalas). Push HP: "Serah terima laci · <yang datang>".
+- **Owner** (papan Persetujuan, `slSelisih`): seharusnya pada jam serah = isi laci pada jam itu (`khLaciPada`, kas-rekening-logika — paket A UK-6: patokan yang
+  DIPASANG paling akhir sebelum jam itu + catatan laci sampai jam itu, jam catatan dari dokumen asalnya; sisihan & amankan tutup X terjadi saat tutup X
+  sebenarnya) → LEBIH / KURANG / PAS + jaga siapa; sama sebelum tutup, sesudah tutup, dan sesudah patokan kas maju (dulu "Seharusnya Rp0 · LEBIH" / "titik kas
+  belum disetel"). Ditandai dibaca (boleh dibalas). Push HP: "Serah terima laci · <yang datang>".
 - **Belanja tablet** (`harga.js` `gambarStafBelanja`): sama dengan daftar belanja owner — per pemasok, satu baris per HARGA beli terakhir (`blKelompokHarga` label
   "beras Rp…/kg"), merek seharga jadi keterangan; + − / saran lewat `ubahKelompok` / `ketukKelompok`; usul ke owner menyebut baris harganya.
 - **Tutup hari tablet rapi**: baris hitung per pecahan, timbang cepat & cek wadah (tiga tombol sebaris) di Menu tablet memakai gaya yang sama dengan Uang ›

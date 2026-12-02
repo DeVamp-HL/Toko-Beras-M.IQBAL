@@ -113,7 +113,7 @@ PD_PEMAKAI = ('dasbor-logika.js',)
 # owner 26 Nov 2026 (kas & rekening): Dasbor memakai kas-rekening-logika (awal hari semua tempat, cocok rekening) — modul itu membaca uang-logika & data/toko.js.
 # Ikut OTOMATIS (sekali, di belakang) bila pemakainya ada; fungsi terangkat, jadi urutan tidak menentukan.
 KR_MODUL = 'baru/js/layar/kas-rekening-logika.js'
-KR_PEMAKAI = ('dasbor-logika.js',)
+KR_PEMAKAI = ('dasbor-logika.js', 'serah-laci-logika.js')   # paket A (UK-6): serah laci memakai khLaciPada
 
 # paket Susut + HPP & harga minimum (owner 26 Nov 2026): Dasbor memakai susut-harga-logika (target susut, opname bulan ini, harga minimum, alarm HET) — modul itu
 # hanya membaca laporan / kendali biaya / harga / HET / stok-catat / jual, yang sudah ada di bundel Dasbor. Ikut OTOMATIS (sekali, di belakang).
