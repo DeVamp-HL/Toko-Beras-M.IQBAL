@@ -89,6 +89,11 @@ cek('titipan upah bongkar: 70.000, menunjuk kedatangannya, menunggu owner', TB.t
 cek('titipan bayar supir: 1.000.000, pemasok & kedatangan ikut', TS.jenis === 'bayarBon' && TS.nominal === 1000000 && TS.pemasok === 'RODA CONTOH' && TS.batchId === String(BM.id), TS);
 cek('kabar owner: barangMasuk menunggu, menunjuk kedatangan, menyebut harga beda, bongkar & bayar supir', KBR.tindakan === 'barangMasuk' && KBR.batchId === String(BM.id) && /Pandan Contoh Rp14\.500 \(lalu Rp14\.000\)/.test(KBR.teks) && /bongkar Rp70\.000/.test(KBR.teks) && /supir Rp1\.000\.000/.test(KBR.teks), KBR.teks);
 cek('kiriman lolos penjaga kiriman akses.js (bentuk rules v15)', !kirim(BEN, R, HAK_BEN).tolak, kirim(BEN, R, HAK_BEN));
+// paket C (SL-3, owner 2 Des 2026 "semua rupiah beli ditutup"): daftar titipan tablet tanpa hak 'Lihat harga beli & modal' — harga lalu dibuang, harga ketikan & tanda tetap
+var KM_ = denganCacheSementara(R.dokumen, function () { return { tutup: tpMilikSaya(BEN, '2026-09-19', 7, { lihatBeli: false }).filter(function (b) { return b.kabar; })[0], buka: tpMilikSaya(BEN, '2026-09-19', 7).filter(function (b) { return b.kabar; })[0] }; });
+cek('SL-3: titipan tablet tanpa hak harga beli → "(lalu Rp14.000)" dibuang, "Pandan Contoh Rp14.500" (ketikan) & tanda harga beda tetap; tanpa opsi = kalimat lama',
+  KM_.tutup && KM_.tutup.teks.indexOf('(lalu Rp14.000)') < 0 && /Pandan Contoh Rp14\.500/.test(KM_.tutup.teks) && /harga beda/.test(KM_.tutup.teks) && KM_.tutup.hargaBeda.every(function (x) { return x.lalu === null; })
+  && KM_.buka && KM_.buka.teks.indexOf('(lalu Rp14.000)') >= 0, [KM_.tutup && KM_.tutup.teks, KM_.buka && KM_.buka.teks]);
 cek('kiriman yang sama dari karyawan / Penjaga laci berkisi kedatangan "tidak" ditolak', !!kirim(KRY, R, HAK_KRY).tolak && !!kirim(BEN, R, Object.assign({}, HAK_BEN, { kedatangan: 'tidak' })).tolak);
 cek('penjaga kiriman: kedatangan tablet yang TUNAI atau membawa upah bongkar ditolak (= rules v15)', !!kirim(BEN, { dokumen: [{ koleksi: 'batchMasuk', data: Object.assign({}, BM, { caraBayar: 'tunai' }) }] }, HAK_BEN).tolak
   && !!kirim(BEN, { dokumen: [{ koleksi: 'batchMasuk', data: Object.assign({}, BM, { biayaBongkar: 70000 }) }] }, HAK_BEN).tolak);
@@ -373,14 +378,14 @@ def periksa_statis(t):
     m = re.search(r'\n  function gambarMasukTablet\(s\) \{\n(.*?)\n  \}\n', S, re.S); f = m.group(1) if m else ''
     ok('form tablet: tanpa pilihan cara bayar / tanggal / koreksi / hapus / aturan; ada upah bongkar & bayar ke supir', f and not re.search(r"caraBayar|mTanggal|mKoreksi|mHapus|bukaAturC|mKelas|mVarian", f) and 'data-kolom="bongkar"' in f and 'data-kolom="bayarSupir"' in f, len(f))
     ok('form tablet: merek baru diberi pita "tetap dicatat, owner dikabari" (bukan penolakan)', 'data-k="mt-baru-${i}"' in f and "b.merekBaru ? 'merek baru" in f)
+    gt = re.search(r'\n  function gambarTarifTanda\(d\) \{\n(.*?)\n  \}\n', S, re.S); gt = gt.group(1) if gt else ''
+    ok('SCM-2 tampilan: koreksi kedatangan ber-titipan upah bongkar menunggu → pita kalimat titipan (tpBongkarMenunggu(d.id)) SEBELUM pbCekBongkar, tanpa tautan "pakai Rp…"',
+       0 <= gt.find('tpBongkarMenunggu(d.id)') < gt.find('PB.pbCekBongkar(') and 'return h`<div class="pita-info awas" data-k="masuk-tarif">${TM.kalimat}</div>`;' in gt, gt[:200])
     ok('Stok: draf kosong tablet = mtDrafKosong (selalu bon)', "bukanOwner(opsi.akun ? opsi.akun() : null) ? MT.mtDrafKosong(waktu()) : C.drafMasukKosong(waktu())" in S)
     U = t[UG]
     ok('Uang: owner memilih bon untuk bayar supir & melihat ke mana titipan barang masuk ditulis', 'ukTtBon: ({ b }) =>' in U and 'bonId: t.bonId || \'\'' in U and 'function tujuanTitip(t)' in U and '${tujuanTitip(t)}' in U)
     ok('Uang: kabar barang masuk ditandai "Sudah diperiksa"', "p.kabar ? 'Sudah diperiksa' : 'Tandai dibaca'" in U)
     ok('papan Persetujuan & notifikasi dalam aplikasi mengenal kabar barang masuk', "m.tindakan === TP_PESAN || m.tindakan === TP_KABAR) return tpSusunPutus(id, 'dibaca'" in t[SL] and "barangMasuk: 'Barang masuk dari tablet'" in t[KB])
-    gt = re.search(r'\n  function gambarTarifTanda\(d\) \{\n(.*?)\n  \}\n', S, re.S); gt = gt.group(1) if gt else ''
-    ok('SCM-2 tampilan: koreksi kedatangan ber-titipan upah bongkar menunggu → pita kalimat titipan (tpBongkarMenunggu(d.id)) SEBELUM pbCekBongkar, tanpa tautan "pakai Rp…"',
-       0 <= gt.find('tpBongkarMenunggu(d.id)') < gt.find('PB.pbCekBongkar(') and 'return h`<div class="pita-info awas" data-k="masuk-tarif">${TM.kalimat}</div>`;' in gt, gt[:200])
     ok('tanda terima: titipan bayar supir ikut (menunggu selalu; disetujui hanya bila buku bon tak terbaca)', "titipSupir: titipSupir(batch, terbaca)" in t[TBP] and "m.jenis === 'bayarBon' && String(m.batchId || '') === String(batch.id)" in t[TBP])
     ok('kartu titipan tablet: bayar bon pemasok memilih / mengetik pemasok', "data-aksi=\"tpPemasok\"" in t[TPP] and "tpPemasok: ({ p }) =>" in t[TPP])
     ok('index.html memuat masuk-tablet-logika lebih dulu (modulepreload)', '<link rel="modulepreload" href="js/layar/masuk-tablet-logika.js">' in t[IDX])
@@ -479,6 +484,8 @@ def main():
             ('SCM-2: draf basi menimpa upah bongkar yang sudah disetujui', SC, t[SC].replace("    if (basi) return { tolak: 'Upah bongkar / ongkos kirim kedatangan ini berubah", "    if (false) return { tolak: 'Upah bongkar / ongkos kirim kedatangan ini berubah")),
             ('SCM-2: draf lama tanpa penanda tidak dijaga', SC, t[SC].replace(": Array.isArray(lama.bongkarTitipan) && lama.bongkarTitipan.length > 0 && Math.round(h.bongkar + h.ongkir) !== kini;", ": false;")),
             ('SCM-2: titipan yang sudah disetujui tetap dianggap menunggu', TPL, T.replace("tpJenis(m) === 'bongkar' && (m.status || 'menunggu') === 'menunggu' && String(m.batchId", "tpJenis(m) === 'bongkar' && String(m.batchId")),
+            ('SCM-2 tampilan: pita titipan menunggu dibuang dari koreksi kedatangan', STK, t[STK].replace("const TM = d && d.id ? tpBongkarMenunggu(d.id) : null;", "const TM = null;")),
+            ('SL-3: tpTanpaHargaLalu identitas (harga lalu tetap tampil di tablet tanpa hak)', TPL, T.replace("export const tpTanpaHargaLalu = (teks) => String(teks || '').replace(/ \\(lalu Rp[\\d.]+\\)/g, '');", "export const tpTanpaHargaLalu = (teks) => String(teks || '');")),
             # paket C (stok-catat-masuk-T1, owner 2 Des 2026 "campuran"): hapus kedatangan ber-upah titipan yang disetujui
             ('T1: kedatangan biasa ber-upah titipan disetujui boleh dihapus (uangnya hilang dari buku)', SC, t[SC].replace("  if (ckBongkarTitip && !ckBerkemasan) return { tolak:", "  if (false) return { tolak:")),
             ('T1: kedatangan berkemasan dihapus tanpa menulis uang keluar upah bongkar', SC, t[SC].replace("alasan: String(alasan).trim(), pasangan: pasangan.length } }].concat(uangHk),", "alasan: String(alasan).trim(), pasangan: pasangan.length } }],")),

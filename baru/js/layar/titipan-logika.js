@@ -107,10 +107,14 @@ export function tpSusunPesan(teks, akun, w) {
   return { dokumen: [{ koleksi: 'persetujuan', data }], patch: { kabar: 'Pesan terkirim ke owner', kabarAwas: false } };
 }
 /** Titipan & pesan dari akun ini: yang masih menunggu (semua) + yang sudah diputus dalam `hari` hari terakhir, terbaru di atas. */
-export function tpMilikSaya(akun, kiniIso, hari) {
-  const batas = tpMundur(kiniIso, hari === undefined ? 7 : hari);
+/** paket C (SL-3, owner 2 Des 2026 "semua rupiah beli ditutup"): harga beli LALU (' (lalu Rp…)') dibuang dari kalimat untuk tablet tanpa hak 'Lihat harga beli &
+ *  modal' — harga yang diketik tablet sendiri & tanda "harga beda" tetap. */
+export const tpTanpaHargaLalu = (teks) => String(teks || '').replace(/ \(lalu Rp[\d.]+\)/g, '');
+export function tpMilikSaya(akun, kiniIso, hari, o) {
+  const batas = tpMundur(kiniIso, hari === undefined ? 7 : hari); const tutup = !!(o && o.lihatBeli === false);
   return cacheMentah('persetujuan').filter((m) => (m.tindakan === TP_TINDAKAN || m.tindakan === TP_PESAN || m.tindakan === TP_KABAR) && milik(m, akun)
-    && ((m.status || 'menunggu') === 'menunggu' || String(m.tanggal || '') >= batas)).sort(urutTerbaru).map(tpBaris);
+    && ((m.status || 'menunggu') === 'menunggu' || String(m.tanggal || '') >= batas)).sort(urutTerbaru).map(tpBaris)
+    .map((b) => (tutup ? Object.assign({}, b, { teks: tpTanpaHargaLalu(b.teks), ringkas: tpTanpaHargaLalu(b.ringkas), hargaBeda: b.hargaBeda.map((x) => Object.assign({}, x, { lalu: null })) }) : b));
 }
 function tpMundur(iso, hari) {
   const t = new Date(String(iso || '').slice(0, 10) + 'T00:00:00Z'); if (!isFinite(t.getTime())) return '';

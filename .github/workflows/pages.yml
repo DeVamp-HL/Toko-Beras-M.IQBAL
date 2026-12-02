@@ -110,6 +110,10 @@ jobs:
         if: matrix.bagian == 3
         run: python3 alat-uji/uji_ketuk_ganda.py && python3 alat-uji/uji_ketuk_ganda.py --kontrol
 
+      - name: "Sistem baru — paket C (2 Des 2026): tablet tanpa hak 'Lihat harga beli & modal' tidak melihat rupiah modal / harga beli di layar Stok asli (tangkap semua, ketikan sendiri tetap) + kontrol positif"
+        if: matrix.bagian == 3
+        run: python3 alat-uji/uji_modal_tablet.py && python3 alat-uji/uji_modal_tablet.py --kontrol
+
       - name: "Sistem baru — logika layar Jual (kotak pasir) + kontrol positif"
         if: matrix.bagian == 2
         run: python3 alat-uji/uji_jual_baru.py && python3 alat-uji/uji_jual_baru.py --kontrol
