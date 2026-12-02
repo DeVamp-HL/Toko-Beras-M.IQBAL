@@ -162,6 +162,16 @@ var PA1 = __fj.periksaToko({ kini: kini('11:00'), jaga: hari, perangkat: [dv('10
 var PA2 = __fj.periksaToko({ kini: kini('11:15'), jaga: hari, perangkat: [dv('11:13', { antrean: 3 })], sudah: {}, antreLalu: PA1.antre });
 ok('periksaToko: ditolak server = langsung dikabarkan; antrean baru dikabarkan bila masih menunggu di pemeriksaan berikutnya', PG.kabar[0].kunci === 'gagal-cpad~uTab' && PA1.kabar.length === 0 && PA2.kabar.map(function (x) { return x.kunci; }).join() === 'antre-cpad~uTab', J([PG, PA1, PA2]));
 ok('omzet hari: Σ baris tidak batal + nota unik', J(__fj.omzetHari([{ hargaTotal: 100, trxId: 1 }, { hargaTotal: 50, trxId: 1 }, { hargaTotal: 70, trxId: 2 }, { hargaTotal: 999, trxId: 3, dibatalkan: true }])) === J({ rp: 220, nota: 2 }));
+// 2 Des 2026: rumus kabar server = rumus aplikasi (penjualanMasihBerlaku + kunciNota). Karcis darurat K1 sudah dirinci jadi dua baris nota G1 → dihitung sekali;
+// baris tablet (grupNota G2) & baris ber-id saja masing-masing satu nota
+var OB = [{ hargaTotal: 100, trxId: 1 }, { hargaTotal: 50, trxId: 1 }, { hargaTotal: 70, trxId: 2 }, { hargaTotal: 999, trxId: 3, dibatalkan: true },
+  { hargaTotal: 300, trxId: 'K1', dikoreksiOleh: 'G1' }, { hargaTotal: 180, grupNota: 'G1' }, { hargaTotal: 120, grupNota: 'G1' }, { hargaTotal: 75, grupNota: 'G2', id: 't1' }, { hargaTotal: 40, id: 'x1' }];
+ok('omzet hari server: karcis darurat yang sudah dirinci tidak terhitung dua kali; nota = grupNota / trxId / id', J(__fj.omzetHari(OB)) === J({ rp: 635, nota: 5 }), J(__fj.omzetHari(OB)));
+var OBt = OB.map(function (p, i) { return Object.assign({ id: 'ob' + i, tanggal: '2026-09-19', jam: '10:00' }, p); });
+var simpanPJ = cacheMentah('penjualan').slice(); pasok('penjualan', JSON.parse(J(OBt)));
+var appOB = { rp: ambilPenjualan().filter(function (p) { return p.tanggal === '2026-09-19'; }).reduce(function (a, p) { return a + (Number(p.hargaTotal) || 0); }, 0), nota: jumlahNota(function (t) { return t === '2026-09-19'; }) };
+ok('uji silang: omzet kabar server = Σ hargaTotal ambilPenjualan + jumlahNota aplikasi untuk hari yang sama', J(__fj.omzetHari(OBt)) === J(appOB) && appOB.rp === 635, J([__fj.omzetHari(OBt), appOB]));
+pasok('penjualan', simpanPJ);
 var NL = __fp.pesanNotif({ tindakan: 'hitungLaci', status: 'menunggu', tanggal: '2026-09-19', hitung: 1500000, dari: 'Sore' }, 'x1', { rp: 4250000, nota: 37 });
 ok('kabar hitungan laci (tutup hari) menyebut omzet & jumlah nota; tanpa angka = seperti dulu', /omzet Rp4\.250\.000 dari 37 nota/.test(NL.isi) && !/omzet/.test(__fp.pesanNotif({ tindakan: 'hitungLaci', status: 'menunggu', tanggal: '2026-09-19', hitung: 1 }, 'x2').isi), J(NL));
 var NK = __fp.pesanNotif(KS[1].data, 'k1');
@@ -252,6 +262,8 @@ RUSAK = [
     ('server: kabar dobel sehari', FJ, "const tambah = (kunci, judul, isi) => { if (!sudah[kunci]) out.push(", "const tambah = (kunci, judul, isi) => { if (true) out.push("),
     ('server: perangkat owner dikira tablet', FJ, "String(p.id || '').indexOf('~') < 0 ||", ""),
     ('server: antrean sesaat langsung dikabarkan', FJ, "if (k.antreLalu && Number(k.antreLalu[p.id]) > 0) tambah(", "tambah("),
+    ('server: karcis darurat yang dirinci ikut terhitung lagi', FJ, "if (!p || p.dibatalkan || p.dikoreksiOleh) return;", "if (!p || p.dibatalkan) return;"),
+    ('server: nota dikunci trxId saja', FJ, "nota[String(p.grupNota || p.trxId || p.id)] = true;", "if (p.trxId !== undefined && p.trxId !== null) nota[String(p.trxId)] = true;"),
     ('server: omzet hilang dari kabar tutup', FP, "+ (tambah && Number(tambah.nota) > 0 ? ' · omzet '", "+ (false ? ' · omzet '"),
     ('server: tugas owner tidak sampai tablet', FP, "(d.tindakan !== 'pesanOwner' && d.tindakan !== 'tugasOwner')", "d.tindakan !== 'pesanOwner'"),
     ('tablet: absen tidak ditulis', APP, "setTimeout(() => catatJaga(op), 0);", ""),

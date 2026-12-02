@@ -73,10 +73,17 @@ function periksaToko(k) {
   return { kabar: out, pulih, antre };
 }
 
-/** Ringkas omzet satu hari dari baris penjualan (dokumen per baris nota): Σ hargaTotal baris yang tidak dibatalkan + jumlah nota (trxId unik). Penjualan kotor — retur belum dikurangi. */
+/**
+ * Ringkas omzet satu hari dari baris penjualan (dokumen per baris nota): Σ hargaTotal baris yang MASIH BERLAKU + jumlah nota. Rumusnya kembaran aplikasi —
+ * fungsi server tidak bisa mengimpor modul aplikasi, jadi kesamaannya dijaga uji silang (alat-uji/uji_tablet_pergi.py):
+ *  · baris berlaku = baru/js/mesin/pembantu.js penjualanMasihBerlaku: tidak dibatalkan DAN tidak dikoreksi (karcis darurat yang sudah dirinci tidak terhitung
+ *    lagi bersama baris rinciannya);
+ *  · satu nota = baru/js/data/toko.js kunciNota: grupNota, atau trxId, atau id (baris rinci & baris tablet memakai grupNota).
+ * Omzet KOTOR (retur belum dikurangi) = keputusan owner 28 Nov 2026 untuk kabar hitungan laci (functions/pesan.js) — BUKAN angka layar Jual, yang mengurangi retur.
+ */
 function omzetHari(baris) {
   let rp = 0; const nota = {};
-  (baris || []).forEach((p) => { if (!p || p.dibatalkan) return; rp += Number(p.hargaTotal) || 0; if (p.trxId !== undefined && p.trxId !== null) nota[String(p.trxId)] = true; });
+  (baris || []).forEach((p) => { if (!p || p.dibatalkan || p.dikoreksiOleh) return; rp += Number(p.hargaTotal) || 0; nota[String(p.grupNota || p.trxId || p.id)] = true; });
   return { rp: Math.round(rp), nota: Object.keys(nota).length };
 }
 
