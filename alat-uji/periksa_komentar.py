@@ -5,15 +5,17 @@ periksa_komentar.py — komentar `//` di TENGAH baris yang diikuti kode (kode it
 
 Kenapa: berkas /baru/ banyak menulis beberapa pernyataan dalam satu baris. Komentar `//` yang disisipkan di tengahnya menelan sisa baris.
 jsc & uji logika tetap lulus bila baris itu cuma di layar; di peramban tombolnya jatuh ReferenceError. Terjadi dua kali 30 Sep 2026
-(no. 4) dan sekali 1 Okt 2026 (tombol simpan Cocokkan: `const al` tertelan). Aturan: komentar di baris sendiri, atau di UJUNG baris.
+(no. 4), sekali 1 Okt 2026 (tombol simpan Cocokkan: `const al` tertelan) dan sekali lagi ketahuan 2 Des 2026 (kirim daftar belanja dari tablet:
+`const w = waktu();` tertelan tanpa titik koma di depannya, jadi pola lama diam). Aturan: komentar di baris sendiri, atau di UJUNG baris.
 
     python3 alat-uji/periksa_komentar.py            → 0 temuan = lulus (keluar 0), ada temuan = keluar 1
     python3 alat-uji/periksa_komentar.py --kontrol  → komentar penelan yang disisipkan wajib ketahuan (keluar 3 kalau diam)
 """
 import glob, os, re, sys
 AKAR = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
-# sisa sesudah // yang mirip kode: pernyataan baru sesudah titik koma, penutup panggilan, fungsi panah
-KODE = re.compile(r'(;\s*(const|let|var|if|return|for|await)\b|\}\);|\)\s*=>)')
+# sisa sesudah // yang mirip kode: pernyataan baru sesudah titik koma, penutup panggilan, fungsi panah,
+# atau deklarasi di mana pun (const/let/var + nama, {…} atau […], lalu '=' yang bukan '==') — bentuk 2 Des 2026
+KODE = re.compile(r'(;\s*(const|let|var|if|return|for|await)\b|\}\);|\)\s*=>|\b(const|let|var)\s+([A-Za-z_$][\w$]*|\{[^}]*\}|\[[^\]]*\])\s*=(?!=))')
 
 
 def potong(baris):
@@ -49,10 +51,13 @@ if __name__ == '__main__':
     B = berkas()
     if '--kontrol' in sys.argv:
         f, t = next((x for x in B if x[0].endswith('stok.js')), B[0])
-        rusak = t.replace('\n', '\n  hitung(1);   // catatan const b = f(); g.forEach((x) => h(x));\n', 1)   # bentuk kejadian 1 Okt
-        g = periksa([(f, rusak)])
-        print(('BERBUNYI ' if g else 'DIAM!!   ') + 'komentar penelan disisipkan di ' + f + ' → ' + (g[0][:140] if g else '-'))
-        sys.exit(0 if g else 3)
+        diam = 0
+        for kapan, sisip in (('1 Okt', '  hitung(1);   // catatan const b = f(); g.forEach((x) => h(x));'),   # titik koma + panggilan di belakang komentar
+                             ('2 Des', '  x = 1;   // catatan const w = waktu();')):                          # deklarasi tanpa titik koma di depannya
+            g = periksa([(f, t.replace('\n', '\n' + sisip + '\n', 1))])
+            if not g: diam += 1
+            print(('BERBUNYI ' if g else 'DIAM!!   ') + 'bentuk ' + kapan + ' disisipkan di ' + f + ' → ' + (g[0][:140] if g else '-'))
+        sys.exit(0 if not diam else 3)
     g = periksa(B)
     print('PERIKSA KOMENTAR /baru/: %d berkas · %d temuan' % (len(B), len(g)))
     for x in g: print('   ✗ ' + x)

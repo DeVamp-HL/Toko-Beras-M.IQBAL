@@ -115,7 +115,7 @@ export function pasangLayarHarga(akar, opsi) {
     const a = AKUN(); const P = st().pesanStaf || {}; if (!Object.keys(P).length) return { tolak: 'Daftar belanja masih kosong — tambah karung dulu' };
     let H; try { H = BL.hitungBelanja(P, kini()); } catch (e) { return { tolak: 'Daftar belanja tidak bisa dihitung di tablet ini: ' + (e && e.message ? e.message : e) }; }
     const per = H.perP.filter((p) => p.karung > 0); if (!per.length) return { tolak: 'Belum ada barang yang berpemasok di daftar' };
-    const teks = ('Daftar belanja: ' + per.map((p) => p.pemasok + ' ' + p.karung + ' karung (' + p.g.filter((g) => g.k > 0).map((g) => g.label + ' ' + g.k + ' krg').join(', ') + ')').join(' · ')).slice(0, 500);   // owner 28 Nov 2026: per harga, seperti daftar owner const w = waktu();
+    const teks = ('Daftar belanja: ' + per.map((p) => p.pemasok + ' ' + p.karung + ' karung (' + p.g.filter((g) => g.k > 0).map((g) => g.label + ' ' + g.k + ' krg').join(', ') + ')').join(' · ')).slice(0, 500); const w = waktu();   // owner 28 Nov 2026: per harga, seperti daftar owner
     return { dokumen: [{ koleksi: 'persetujuan', data: { id: w.idUnik(), tindakan: 'belanja', status: 'menunggu', mintaUid: String((a && a.uid) || ''), dari: namaPencatat(), teks, pesan: P,
       karung: H.totKarung, tanggal: w.tanggal, jam: w.jam } }], patch: { kabar: 'Daftar belanja terkirim ke owner (' + H.totKarung + ' karung) — owner yang memesan ke pemasok', kabarAwas: false } };
   }

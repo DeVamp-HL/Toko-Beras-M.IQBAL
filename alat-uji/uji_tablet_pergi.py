@@ -29,6 +29,7 @@ import os, sys, json, subprocess, tempfile
 SINI = os.path.dirname(os.path.abspath(__file__)); AKAR = os.path.abspath(os.path.join(SINI, '..'))
 sys.path.insert(0, SINI)
 import bundel_baru, uji_harga_baru as UH  # noqa: E402
+from periksa_komentar import potong  # noqa: E402
 JSC = '/System/Library/Frameworks/JavaScriptCore.framework/Versions/Current/Helpers/jsc'
 SL = 'baru/js/layar/sistem-logika.js'; KB = 'baru/js/layar/kabar-baru-logika.js'; AK = 'baru/js/data/akses.js'; HL = 'baru/js/layar/harga-logika.js'; JG = 'baru/js/layar/jaga-logika.js'
 FJ = 'functions/jaga.js'; FP = 'functions/pesan.js'; FI = 'functions/index.js'
@@ -210,6 +211,8 @@ def statis(t):
     ok('absen jaga ditulis tiap PIN / sidik jari berhasil (bukan owner, hanya Firestore)', 'setTimeout(() => catatJaga(op), 0);' in app and "if (!a || a.jenis === 'owner' || sumberData().jenis !== 'firestore' || !op) return;" in app and "tulisDokumen([{ koleksi: 'jagaLog', data }])" in app)
     ok('kabar toko hanya untuk nota BARU akun ini, saklar owner dihormati', "String(p.olehUid || '') === String(asli.uid || '')" in app and "if (!_ktSiap) { semua.forEach((p) => p && _ktLihat.add(String(p.id))); _ktSiap = true; return; }" in app and '.filter((x) => KT[x.data.jenis] !== false)' in app)
     ok('layar Harga staf: tampilan tablet sendiri, tidak ada yang langsung berubah', 'if (stafKini())' in hg and 'gambarStaf(' in hg)
+    ub = hg[hg.index('function usulBelanja() {'):]; ub = '\n'.join(potong(l)[0] for l in ub[:ub.index('\n  function ')].split('\n'))   # kode saja, komentar dibuang
+    ok('kirim daftar belanja dari tablet: const w = waktu() hidup (bukan tertelan komentar, 2 Des 2026) sebelum w.idUnik()', 0 <= ub.find('const w = waktu();') < ub.find('w.idUnik()'))
     ok('Menu tablet: kartu tugas owner + input foto (change), papan Persetujuan "lihat foto", setelan kabar', '${kartuTugasStaf(s, { akun: akunM, kini: kini() })}\n      ${kartuTugasOwner(s, { akun: akunM })}' in mn and "ev.target.closest('[data-to-foto]')" in mn and 'gambarFotoBukti(s, m.tugasId)' in mn and '${gambarKabarToko(s)}' in mn)
     ok('tugas: foto hanya untuk tugas wajib foto, tersimpan dulu baru jawabannya', "${t.wajibFoto ? h`<div class=\"tombol-baris\"" in to and 'const F = await foto.simpan(data); if (F && F.gagal) return' in to)
     ok('Uang: Minta foto di titipan menunggu + rekap absen di Upah', 'data-aksi="ukMintaFoto"' in ug and "kbSusunTugasOwner('Foto bukti titipan '" in ug and 'JG.jgRekapOrang(nama, iso(), 7)' in ug and ug.count('${absen}') == 3)
@@ -252,6 +255,7 @@ RUSAK = [
     ('server: omzet hilang dari kabar tutup', FP, "+ (tambah && Number(tambah.nota) > 0 ? ' · omzet '", "+ (false ? ' · omzet '"),
     ('server: tugas owner tidak sampai tablet', FP, "(d.tindakan !== 'pesanOwner' && d.tindakan !== 'tugasOwner')", "d.tindakan !== 'pesanOwner'"),
     ('tablet: absen tidak ditulis', APP, "setTimeout(() => catatJaga(op), 0);", ""),
+    ('usul belanja: const w tertelan komentar lagi', HG, ".slice(0, 500); const w = waktu();   // owner 28 Nov 2026: per harga, seperti daftar owner", ".slice(0, 500);   // owner 28 Nov 2026: per harga, seperti daftar owner const w = waktu();"),
     ('tablet: Harga tetap tertutup untuk staf ber-hak', APP, "(t === 'harga' && !!a && bisaBekerja(a) && a.jenis !== 'owner' && ssHakTablet(a.peran, 'harga'))", "false"),
     ('nav: petak Harga tampil juga di HP owner', APP, "|| (el.dataset.staf === '1' && (!a || a.jenis === 'owner'));", ";"),
     ('nav: petak Harga sesudah Menu', IDX, '<div data-tujuan="harga" data-staf="1" hidden>', '<div data-tujuan="hargaX" data-staf="1" hidden>'),
