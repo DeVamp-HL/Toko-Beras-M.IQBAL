@@ -205,6 +205,8 @@ var PO = posisiOwner(KINI); ok('posisi: modal 25.000.000 · toko berutang 150.00
 var HO = hitungOwner({ jenis: 'tarik', ketik: '30.000.000', tempat: 'brankas', ket: 'Lain-lain' }, KINI); ok('tarik modal > modal tertanam DITOLAK → diarahkan ke ambil pribadi', /Modal owner di toko cuma Rp25\.000\.000/.test(HO.tolak) && /Uang keluar/.test(HO.tolak));
 HO = hitungOwner({ jenis: 'setor', ketik: '5.000.000', tempat: 'brankas', ket: 'Tabungan pribadi' }, KINI); ok('setor 5.000.000 ke brankas: arti brankas bertambah, modal jadi 30.000.000, laba tidak berubah', !HO.tolak && /Brankas bertambah Rp5\.000\.000/.test(HO.arti[0]) && /jadi Rp30\.000\.000/.test(HO.arti[1]));
 ok('bayarPinjam > utang ditolak; kembaliKasbon > kasbon ditolak; keterangan wajib bila ada pilihannya; tempat wajib', /cuma Rp150\.000/.test(hitungOwner({ jenis: 'bayarPinjam', ketik: '200.000', tempat: 'laci' }, KINI).tolak) && /cuma Rp80\.000/.test(hitungOwner({ jenis: 'kembaliKasbon', ketik: '90.000', tempat: 'laci' }, KINI).tolak) && /keterangan/.test(hitungOwner({ jenis: 'setor', ketik: '1', tempat: 'laci' }, KINI).tolak) && /tempat/.test(hitungOwner({ jenis: 'setor', ketik: '1', tempat: '', ket: 'x' }, KINI).tolak));
+var RO13 = susunOwner({ jenis: 'pinjam', ketik: '2.000.000', tempat: 'brankas', ket: 'Menalangi bon pemasok' }, W);
+ok('UK-13 (paket A, 2 Des 2026): simpan Owner & toko MENUTUP lembarnya (patch aksiO null, tanpa kunci lembar lain "aksi") dan kartu bukti terisi', RO13.patch && RO13.patch.aksiO === null && !('aksi' in RO13.patch) && !!RO13.patch.bukti && !!RO13.urung, J(RO13.patch && Object.keys(RO13.patch)));
 var kasA = kasPada(); R = tulis(susunOwner({ jenis: 'pinjam', ketik: '2.000.000', tempat: 'brankas', ket: 'Menalangi bon pemasok' }, W));
 ok('owner meminjamkan 2.000.000: utangOwnerMutasi {saldoAwal, pinjaman} + modalOwner {setor, pinjaman, tempat brankas}; kas +2.000.000; utang toko 2.150.000; modal tertanam TETAP 25.000.000; laba tidak berubah', R.dokumen.length === 2 && R.dokumen[0].koleksi === 'utangOwnerMutasi' && R.dokumen[0].data.tipe === 'saldoAwal' && R.dokumen[0].data.pinjaman && R.dokumen[1].koleksi === 'modalOwner' && R.dokumen[1].data.pinjaman && kasPada() === kasA + 2000000 && hitungUtangOwner().sisa === 2150000 && modalTertanam() === 25000000, J(R.dokumen));
 S = identitas('sesudah pinjaman'); ok('brankas bertambah 2.000.000 (10.725.000 → 12.725.000)', S.brankas === 12725000, J(S));
@@ -612,6 +614,8 @@ if __name__ == '__main__':
     js = bundel_baru.bundel(MODUL)
     if '--kontrol' in sys.argv:
         rusak = {
+            # ---- paket A (UK-13, 2 Des 2026)
+            'UK-13: simpan Owner & toko menutup kunci lembar lain (lembarnya tetap terbuka, bukti tak tampil)': js.replace("kabarAwas: false, aksiO: null, bukti } };", "kabarAwas: false, aksi: null, bukti } };"),
             # ---- owner 24 Nov 2026: TRANSFER
             'transfer: uang masuk laci (bukan rekening)': js.replace("caraBayarKunci(x) === 'qris' || caraBayarKunci(x) === 'transfer' ? 'rekening' : 'laci'", "caraBayarKunci(x) === 'qris' ? 'rekening' : 'laci'"),
             'transfer: arus kas menghitungnya sebagai tunai': js.replace("caraBayarKunci(p) !== 'qris' && caraBayarKunci(p) !== 'transfer');\n", "caraBayarKunci(p) !== 'qris');\n"),
