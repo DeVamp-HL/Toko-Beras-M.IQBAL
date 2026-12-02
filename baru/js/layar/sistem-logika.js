@@ -10,7 +10,7 @@
 import { hitungUtangPemasok, hitungStokBahanKemasan } from '../mesin/beku.js';
 import { LABEL_BAHAN_KEMASAN, kunciPelanggan, uangKembaliRetur } from '../mesin/pembantu.js';
 import { KOLEKSI } from '../data/koleksi.js';
-import { ambilPenjualan, ambilRetur, ambilPenyesuaianStok, ambilPenyesuaianKemasan, ambilBahanKemasan, ambilBahanLiteran, ambilPetaJenisBeras, cacheMentah, eraBuku, ingatStokKarung } from '../data/toko.js';
+import { ambilPenjualan, ambilRetur, ambilPenyesuaianStok, ambilPenyesuaianKemasan, ambilBahanKemasan, ambilBahanLiteran, ambilPetaJenisBeras, cacheMentah, eraBuku, ingatStokKarung, susunBerantai } from '../data/toko.js';
 import { tempoPemasok, petaGulir, gulirBon } from './bon-pemasok-logika.js';
 import { kantongLama } from './wadah-jual-logika.js';
 import { RP, ANGKA, hariIniIso, jamKini, tanggalPendek } from '../inti/format.js';
@@ -407,7 +407,17 @@ export function susunSetujuiKecil(w) {
   if (!kecil.length) return { tolak: P.menunggu.length ? 'Semua permintaan di atas batas "sekaligus" (' + RP(P.batas) + ')' + (nSatu ? ' atau permintaan nego' : '') + ' — setujui satu per satu' : 'Tidak ada yang menunggu' };
   // owner 21 Nov 2026: SEMUA dokumen tiap putusan ikut (titipan uang = persetujuan + uangnya — dulu hanya dokumen pertama, uangnya hilang);
   // yang tidak bisa diputus (mis. bulan terkunci) dilewati dan disebut
-  const dokumen = []; const lewat = []; kecil.forEach((m) => { const r = susunPutusPersetujuan(m.id, true, '', w); if (r.dokumen) r.dokumen.forEach((x) => dokumen.push(x)); else lewat.push((m.dari || '?') + ': ' + (r.tolak || 'tidak bisa')); });
+  // paket C (SL-1, 2 Des 2026): putusan disusun BERURUTAN dari yang TERTUA (susunBerantai) — tiap putusan melihat dokumen putusan sebelumnya di kiriman yang
+  // sama, dan dokumen ber-id sama digabung ke versi terakhir (satukanDokumen). Upah bongkar + ongkos kirim untuk satu kedatangan menumpuk (dulu dua salinan
+  // kedatangan, yang pertama hilang); bayar bon kedua melihat sisa sesudah bayar pertama (melebihi sisa = dilewati). Hasilnya sama dengan menyetujui satu per
+  // satu dari yang tertua. Balapan dua perangkat (HP memutus satu, Mac menyetujui sekaligus dari cache yang belum menerimanya) tetap ada, sama dengan putusan
+  // satu per satu: kiriman ditulis tanpa transaksi.
+  const pada = {}; cacheMentah('persetujuan').forEach((m) => { if (m) pada[String(m.id)] = String(m.pada || ''); });
+  const kunciUrut = (m) => String(m.tanggal || '') + ' ' + String(m.jam || '') + '|' + (pada[m.id] || '');
+  const urut = kecil.slice().sort((a, b) => kunciUrut(a).localeCompare(kunciUrut(b)));
+  const B = susunBerantai(urut, (m) => susunPutusPersetujuan(m.id, true, '', w));
+  const lewat = []; urut.forEach((m, i) => { const r = B.hasil[i] || {}; if (!r.dokumen) lewat.push((m.dari || '?') + ': ' + (r.tolak || 'tidak bisa')); });
+  const dokumen = B.dokumen;
   if (!dokumen.length) return { tolak: 'Tidak ada yang bisa disetujui sekaligus — ' + lewat.join(' · ') };
   return { dokumen, patch: { kabar: (kecil.length - lewat.length) + ' permintaan kecil (≤ ' + RP(P.batas) + ') disetujui sekaligus' + (P.menunggu.length - kecil.length - nSatu ? '; ' + (P.menunggu.length - kecil.length - nSatu) + ' yang besar masih menunggu' : '') + (nSatu ? '; ' + nSatu + ' permintaan nego dilihat satu per satu (angkanya dihitung ulang dari harga katalog)' : '') + (lewat.length ? '; dilewati: ' + lewat.join(' · ') : ''), kabarAwas: !!lewat.length } };
 }

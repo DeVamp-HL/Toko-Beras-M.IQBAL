@@ -30,6 +30,7 @@ JSC = UB.JSC
 MT = 'baru/js/layar/masuk-tablet-logika.js'; TPL = 'baru/js/layar/titipan-logika.js'; AK = 'baru/js/data/akses.js'; TBL = 'baru/js/layar/terima-barang-logika.js'
 SC = 'baru/js/layar/stok-catat-logika.js'; STK = 'baru/js/layar/stok.js'; UG = 'baru/js/layar/uang.js'; SL = 'baru/js/layar/sistem-logika.js'; KB = 'baru/js/layar/kabar-baru-logika.js'
 TBP = 'baru/js/layar/terima-barang-panel.js'; TPP = 'baru/js/layar/titipan-panel.js'; IDX = 'baru/index.html'; FN = 'functions/pesan.js'; RULES = 'firestore.rules'
+TKO = 'baru/js/data/toko.js'
 # stok-hpp-logika SENGAJA tidak ikut (teksMargin bertabrakan dengan harga-logika di satu lingkup) — pola uji_ringkas_tablet.py
 import uji_stok_baru as SB  # noqa: E402   urutan modul Stok (varian-logika sebelum stok-catat: konstanta tingkat atas)
 MODUL = [m for m in dict.fromkeys(SB.MODUL + UB.MODUL + ['baru/js/data/hemat-baca.js', TPL, AK, 'baru/js/layar/sistem-logika.js', TBL, MT]) if not m.endswith('harga-logika.js') or m.endswith('stok-hpp-logika.js')]
@@ -249,6 +250,30 @@ cek('Tahap 6 tablet: kabar owner & kalimat layar menyebut "nota 1500 kg → dibu
 tulis(R7);
 cek('Tahap 6 tablet (tangan): bon pemasok naik TEPAT Rp20.250.000 (nota); hitungan tablet menandai baris belum ditimbang sebelum simpan', bonNama('PEMASOK TIMBANG') - bon7 === 20250000 && mtHitung(D7, W).ikutTimbang.belum.length === 1 && mtHitung(D7, W).ikutTimbang.belum[0].ke === 1, bonNama('PEMASOK TIMBANG') - bon7);
 _pakaiPas = true;
+// ==================== paket C (SL-1, 2 Des 2026): SETUJUI SEKALIGUS — putusan berurutan saling melihat dalam satu kiriman ====================
+// titipan uang yang masih menunggu dari kotak uang (p1) diputus dulu, supaya hitungan laci di bawah hanya memuat titipan kasus ini
+pasok('persetujuan', cacheMentah('persetujuan').map(function (m) { return m.tindakan === 'uangKeluar' && (m.status || 'menunggu') === 'menunggu' ? Object.assign({}, m, { status: 'ditolak', alasanTolak: 'kotak pasir: diputus sebelum uji setujui sekaligus' }) : m; }));
+var kembar = function (D) { var k = (D || []).map(function (x) { return x.koleksi + '|' + String(x.data.id); }); return k.filter(function (x, i) { return k.indexOf(x) !== i; }); };
+// (a) upah bongkar 50.000 + ongkos kirim 100.000 untuk SATU kedatangan tablet, disetujui sekaligus. Tangan: biayaBongkar 0 + 50.000 + 100.000 = 150.000; ongkosKirim 100.000
+var R9 = mtSusunSimpan({ pemasok: 'RODA CONTOH', bongkar: '50.000', ongkir: '100.000', bayarSupir: '', baris: [{ merk: 'Angsa', jumlahKarung: '24', beratKarung: 50, hargaPerKg: '13000' }] }, BEN, W, true);
+var tt9 = (R9.dokumen || []).filter(function (x) { return x.koleksi === 'persetujuan' && x.data.jenis === 'bongkar'; }).map(function (x) { return x.data.id; }); var id9 = R9.dokumen ? String(R9.dokumen[0].data.id) : '';
+tulis(R9); var laci9 = rumusLaci('2026-09-19');
+var SK9 = susunSetujuiKecil(W2); var bm9 = (SK9.dokumen || []).filter(function (x) { return x.koleksi === 'batchMasuk'; });
+cek('setujui sekaligus (SL-1): upah bongkar + ongkos kirim satu kedatangan → kiriman TANPA koleksi|id kembar, SATU kedatangan memuat keduanya (tangan: 150.000, ongkos kirim 100.000)', !SK9.tolak && tt9.length === 2 && kembar(SK9.dokumen).length === 0 && bm9.length === 1
+  && bm9[0].data.biayaBongkar === 150000 && bm9[0].data.ongkosKirim === 100000 && J(bm9[0].data.bongkarTitipan.slice().sort()) === J(tt9.slice().sort()), SK9.tolak || [kembar(SK9.dokumen), bm9.map(function (x) { return [x.data.biayaBongkar, x.data.ongkosKirim, x.data.bongkarTitipan]; })]);
+tulis(SK9); var B9 = cacheMentah('batch').find(function (b) { return String(b.id) === id9; });
+cek('setujui sekaligus (SL-1) sesudah tersimpan: kedatangan biayaBongkar 150.000, ongkosKirim 100.000, kedua titipan "disetujui"; laci tanggal DATANG turun tepat 150.000', B9 && B9.biayaBongkar === 150000 && B9.ongkosKirim === 100000 && B9.bongkarTitipan.length === 2
+  && tt9.every(function (id) { return (cacheMentah('persetujuan').find(function (m) { return m.id === id; }) || {}).status === 'disetujui'; }) && laci9.seharusnya - rumusLaci('2026-09-19').seharusnya === 150000, [B9 && B9.biayaBongkar, B9 && B9.ongkosKirim, laci9.seharusnya - rumusLaci('2026-09-19').seharusnya]);
+// (b) BAYAR BON GANDA: satu-satunya bon terbuka PEMASOK GANDA Rp250.000; titipan bayar supir 200.000 (lebih tua, 11:00) dan 150.000 (11:30) disetujui sekaligus.
+// Tangan: yang tertua dibayar → sisa 50.000; yang kedua melebihi sisa → dilewati (tetap menunggu); tekor 0
+tulis({ dokumen: [{ koleksi: 'batchMasuk', data: { id: 'bg1', tanggal: '2026-09-19', jam: '09:00', pemasok: 'PEMASOK GANDA', caraBayar: 'utang', biayaBongkar: 0, merkList: [{ id: '1', merk: 'Angsa', satuan: 'karung', jumlahKarung: 1, beratKarung: 50, totalKg: 50, hargaPerKg: 5000, subtotalHarga: 250000 }] } }] });
+var Wa = { tanggal: '2026-09-19', jam: '11:00', kini: '2026-09-19T04:00:00.000Z', idUnik: W.idUnik }; var Wb = { tanggal: '2026-09-19', jam: '11:30', kini: '2026-09-19T04:30:00.000Z', idUnik: W.idUnik };
+var ga = tulis(tpSusunMinta({ jenis: 'bayarBon', nominal: '200.000', pemasok: 'PEMASOK GANDA', teks: '' }, BEN, Wa)); var gb = tulis(tpSusunMinta({ jenis: 'bayarBon', nominal: '150.000', pemasok: 'PEMASOK GANDA', teks: '' }, BEN, Wb));
+var idA = ga.dokumen ? ga.dokumen[0].data.id : ''; var idB = gb.dokumen ? gb.dokumen[0].data.id : '';
+var SKg = susunSetujuiKecil(W2); var mg = (SKg.dokumen || []).filter(function (x) { return x.koleksi === 'utangPemasokMutasi'; });
+cek('setujui sekaligus (SL-1) bayar bon ganda: SATU pembayaran Rp200.000 untuk titipan yang TERTUA; yang 150.000 dilewati & disebut di kabar', !SKg.tolak && mg.length === 1 && mg[0].data.nominal === 200000 && mg[0].data.dariPersetujuan === idA && /dilewati/.test(SKg.patch.kabar) && /Melebihi sisa/.test(SKg.patch.kabar), SKg.tolak || [mg.map(function (x) { return [x.data.nominal, x.data.dariPersetujuan]; }), SKg.patch && SKg.patch.kabar]);
+tulis(SKg); var pg = hitungUtangPemasok().find(function (p) { return p.pemasok === 'PEMASOK GANDA'; });
+cek('setujui sekaligus (SL-1) bayar bon ganda sesudah tersimpan: tekor 0, sisa bon 50.000; titipan 150.000 masih menunggu', pg && pg.tekor === 0 && pg.totalUtang === 50000 && (cacheMentah('persetujuan').find(function (m) { return m.id === idB; }) || {}).status === 'menunggu', pg);
 print(J(hasil));
 """
 
@@ -369,6 +394,11 @@ def main():
             ('Tahap 6: tablet membukukan kg nota (bukan hasil timbang)', SC, t[SC].replace("const kgBuku = !ikut ? kgTagih : kgTerima !== null ? ckB2(kgTerima - kgRetur) : ckB2(kgTagih - kgRetur);", "const kgBuku = kgTagih;")),
             ('Tahap 6: kabar tablet tidak menyebut kg nota → dibukukan', MT, M.replace("const ikutT = h.ikutTimbang && h.ikutTimbang.baris ? ", "const ikutT = false ? ")),
             ('tanda terima melupakan uang ke supir', TBL, TB.replace("hasil.titipSupir = bon ? Math.max(0, Math.round(bil(B.titipSupir))) : 0;", "hasil.titipSupir = 0;")),
+            # paket C (SL-1, 2 Des 2026): setujui sekaligus berurutan
+            ('SL-1: setujui sekaligus kembali ke loop lama (semua putusan di atas cache yang sama)', SL, t[SL].replace("const B = susunBerantai(urut, (m) => susunPutusPersetujuan(m.id, true, '', w));", "const B = { hasil: urut.map((m) => susunPutusPersetujuan(m.id, true, '', w)) }; B.dokumen = [].concat.apply([], B.hasil.map((r) => r.dokumen || []));")),
+            ('SL-1: susunBerantai tanpa cache sementara (langkah tidak melihat langkah sebelumnya)', TKO, t[TKO].replace("const r = denganCacheSementara(sejauh, () => fn(x));", "const r = fn(x);")),
+            ('SL-1: satukanDokumen identitas (dokumen kembar ikut terkirim)', TKO, t[TKO].replace("export function satukanDokumen(daftar) {\n  const ke = {};", "export function satukanDokumen(daftar) {\n  return (daftar || []).slice(); const ke = {};")),
+            ('SL-1: setujui sekaligus dari yang TERBARU (bayar bon yang lebih baru menang)', SL, t[SL].replace("kunciUrut(a).localeCompare(kunciUrut(b))", "kunciUrut(b).localeCompare(kunciUrut(a))")),
         ]
         kode = 0
         for nama, berkas, isi in rusak:

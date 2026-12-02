@@ -31,8 +31,8 @@ FMT = 'baru/js/inti/format.js'; TPL = 'baru/js/layar/titipan-logika.js'; KBL = '
 PSN = 'functions/pesan.js'; SWN = 'baru/notif/sw-notif.js'; NHP = 'baru/js/data/notif-hp.js'
 SL = 'baru/js/layar/sistem-logika.js'; UG = 'baru/js/layar/uang-logika.js'; UJ = 'baru/js/layar/uang.js'; MN = 'baru/js/layar/menu.js'; TPP = 'baru/js/layar/titipan-panel.js'
 AK = 'baru/js/data/akses.js'; TH = 'baru/js/layar/tutup-hari-logika.js'; APP = 'baru/js/app.js'; IDX = 'baru/index.html'; RULES = 'firestore.rules'
-FJ = 'firebase.json'; FIX = 'functions/index.js'; PAS = 'functions/pasang.sh'; FB = 'baru/js/data/firebase.js'; KER = 'baru/css/kerangka.css'
-BERKAS = [FMT, TPL, KBL, PSN, SWN, NHP, SL, UG, UJ, MN, TPP, AK, TH, APP, IDX, RULES, FJ, FIX, PAS, FB, KER]
+FJ = 'firebase.json'; FIX = 'functions/index.js'; PAS = 'functions/pasang.sh'; FB = 'baru/js/data/firebase.js'; KER = 'baru/css/kerangka.css'; TKO = 'baru/js/data/toko.js'
+BERKAS = [FMT, TPL, KBL, PSN, SWN, NHP, SL, UG, UJ, MN, TPP, AK, TH, APP, IDX, RULES, FJ, FIX, PAS, FB, KER, TKO]
 
 # data/toko.js tiruan: koleksi di __DB, bulan terkunci di __KUNCI
 TIRUAN = r"""
@@ -251,7 +251,11 @@ def periksa_statis(t):
     ok('kisi uangKeluar "tidak boleh" → tombol mati di tablet', "const hak = hakAkun(a, 'uangKeluar');" in t[TPP] and "hak === 'tidak'" in t[TPP])
     ok('Uang memutus lewat titipan-logika (satu pintu)', "return tpSusunPutus(id, setuju ? 'setuju' : 'tolak', setuju ? (isi || {}) : { alasan }, w);" in t[UG])
     ok('papan Persetujuan memutus titipan & pesan lewat pintu yang SAMA', "if (m.tindakan === TP_TINDAKAN) return tpSusunPutus(id, setuju ? 'setuju' : 'tolak', setuju ? {} : { alasan }, w);" in t[SL] and "if (m.tindakan === TP_PESAN || m.tindakan === TP_KABAR) return tpSusunPutus(id, 'dibaca', { balasan: alasan }, w);" in t[SL])
-    ok('setujui sekaligus mengirim SEMUA dokumen tiap putusan (bukan hanya yang pertama)', 'if (r.dokumen) r.dokumen.forEach((x) => dokumen.push(x));' in t[SL] and 'dokumen.push(r.dokumen[0])' not in t[SL])
+    # paket C (SL-1, 2 Des 2026): putusan disusun berurutan (susunBerantai: tiap langkah melihat langkah sebelumnya, SEMUA dokumen tiap langkah ikut) dan dokumen
+    # ber-id sama digabung ke versi terakhir (satukanDokumen) — perilakunya diuji di uji_masuk_tablet.py (bongkar + ongkos kirim, bayar bon ganda)
+    ok('setujui sekaligus mengirim SEMUA dokumen tiap putusan, berurutan (susunBerantai) dan tanpa dokumen kembar (satukanDokumen)', "const B = susunBerantai(urut, (m) => susunPutusPersetujuan(m.id, true, '', w));" in t[SL] and 'const dokumen = B.dokumen;' in t[SL]
+       and 'dokumen.push(r.dokumen[0])' not in t[SL] and 'const r = denganCacheSementara(sejauh, () => fn(x)); hasil.push(r); if (r && Array.isArray(r.dokumen)) r.dokumen.forEach((d) => sejauh.push(d));' in t[TKO]
+       and 'return { dokumen: satukanDokumen(sejauh), hasil };' in t[TKO] and 'if (k in ke) out[ke[k]] = d; else { ke[k] = out.length; out.push(d); }' in t[TKO])
     ok('pesan & kabar barang masuk tidak ikut setujui sekaligus', "if (m.tindakan === TP_PESAN || m.tindakan === TP_KABAR) Object.assign(b, { n: 0, sekaligus: false });" in t[SL])
     ok('penjaga kiriman akses.js: bentuk titipan & pesan = rules v13 + v15 (jenis = JENIS_TITIPAN, bongkar wajib batchId, bayarBon wajib pemasok)', "JENIS_TITIPAN.indexOf(d.jenis) < 0" in t[AK] and 'd.teks.length > 500' in t[AK]
        and "(d.jenis === 'bongkar' && !(typeof d.batchId === 'string' && d.batchId.length > 0))" in t[AK] and "export const JENIS_TITIPAN = ['toko', 'karyawan', 'kasbon', 'bongkar', 'bayarBon'];" in t[AK])
@@ -322,7 +326,8 @@ MUTASI = [
     ('SW tidak membaca pesan data FCM', SWN, "p.data && typeof p.data === 'object') ? p.data :", "false) ? p.data :"),
     ('iPhone di tab Safari dianggap bisa', NHP, "  if (ios && !mandiri) return", "  if (false) return"),
     ('izin diminta sesudah menunggu hal lain', NHP, "  let izin; try { izin = await Notification.requestPermission(); }", "  await Promise.resolve(); let izin; try { izin = await Notification.requestPermission(); }"),
-    ('setujui sekaligus kembali hanya dokumen pertama', SL, 'if (r.dokumen) r.dokumen.forEach((x) => dokumen.push(x));', 'if (r.dokumen) dokumen.push(r.dokumen[0]);'),
+    ('setujui sekaligus kembali hanya dokumen pertama tiap putusan', TKO, 'if (r && Array.isArray(r.dokumen)) r.dokumen.forEach((d) => sejauh.push(d));', 'if (r && Array.isArray(r.dokumen)) sejauh.push(r.dokumen[0]);'),
+    ('setujui sekaligus dengan dokumen kembar (satukanDokumen identitas)', TKO, 'if (k in ke) out[ke[k]] = d; else { ke[k] = out.length; out.push(d); }', 'out.push(d);'),
     ('papan Persetujuan menandai titipan tanpa menulis uang', SL, "  if (m.tindakan === TP_TINDAKAN) return tpSusunPutus(id, setuju ? 'setuju' : 'tolak', setuju ? {} : { alasan }, w);\n", ''),
     ('tutup hari diam soal titipan', TH, "titipan: tpMenungguSampai(iso),", ''),
     ('rules: token notifikasi terbaca staf', RULES, "    match /notifOwner/{id} {\n      allow read, write: if owner();", "    match /notifOwner/{id} {\n      allow read, write: if owner() || staf(['ben', 'karyawan']);"),
