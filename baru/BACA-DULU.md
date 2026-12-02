@@ -5055,3 +5055,18 @@ dibayar dari laci 25 Nov 03:00 → satu baris "Biaya bulanan −250.000", 4 cata
 satu baris −600.000. Jumlah rupiah benar; hitungan catatan & daftar owner salah. Kini `tdHariBaru` memakai id tetap `wtIdGerak` sebagai kunci baris (sama dengan
 `tdSesudahHitung` K32; label hanya bila id tetap tidak dikenali) → 5 catatan, dua baris. `hariBaru.id` tetap hanya id dokumen (keputusan K31 tidak berubah).
 Asap cadangan 2 Des: 9 malam yang akan ditanya — jumlah catatannya sama dengan sebelum perbaikan. Uji: HB2, HB3 + kontrol.
+
+**K29 (tinjauan ulang) — hapus kedatangan ber-upah titipan.** Kotak pasir `uji_masuk_tablet` (RODA CONTOH 19 Sep):
+- *Temuan 4 — kalimat bagian titipan.* Titipan upah bongkar Rp70.000 disetujui, owner lalu menambah bongkar lewat koreksi jadi Rp120.000 → penolakan hapus berbunyi
+  "Rp120.000 dari titipan tablet yang sudah disetujui". Kini bagian titipan = Σ nominal persetujuan berstatus disetujui yang id-nya di `bongkarTitipan` (paling
+  banyak `biayaBongkar`): "Rp70.000 dari titipan tablet yang sudah disetujui (+ Rp50.000 diketik di kedatangan ini, bukan titipan)"; kabar & kalimat ketukan
+  pertama kedatangan berkemasan: "Rp70.000 (Rp50.000 titipan tablet + Rp20.000 diketik di kedatangan ini)". Uang keluar `hk-` tetap seluruh `biayaBongkar` (yang
+  dibaca mesin sebagai uang keluar). Persetujuan tidak terbaca → seluruhnya disebut titipan (seperti dulu). Data toko cadangan 2 Des: satu-satunya kedatangan
+  bertitipan (28 Nov, Rp235.000 = 170.000 ongkos kirim + 65.000 upah bongkar, keduanya titipan disetujui) — kalimatnya tidak berubah.
+- *Temuan 5 — jam uang keluar `hk-` tidak dijaga uji.* Kasus baru: kedatangan berkemasan 15 Sep 09:30 di HARI PATOKAN KAS (dipasang 21:00), dihapus 22:00 sesudah
+  tutup → `hk-bk15` berjam 09:30, laci seharusnya 19 Sep & catatan susulan laci SAMA sebelum dan sesudah. Kontrol "jam hk- = jam hapus" kini BERBUNYI (dulu
+  lolos: laci seharusnya −Rp70.000, tutup berikutnya LEBIH palsu Rp70.000). Kodenya sudah benar; yang ditambah penjaganya.
+- *Temuan 6 — konfirmasi dua ketukan.* `susunHapusKedatangan` mengembalikan `yakin`: kalimat ketukan pertama yang menyebut uang keluar `hk-` ("… akan dicatat
+  jadi uang keluar 19 Sep 2026 (biaya toko — laba hari itu turun Rp…)") dan titipan yang masih menunggu ("AWAS: 1 titipan … (Rp…)"). Lembar Stok `mHapus` memakainya
+  (dulu selalu "Ketuk sekali lagi … stok & modal dihitung ulang", akibatnya baru tampil sesudah tersimpan).
+- Uji: `uji_masuk_tablet.py` K29-4 (biasa & berkemasan campuran), K29-5, K29-6 + statis `stok.js`; kontrol +6.

@@ -177,6 +177,43 @@ cek('T1 uang keluar hk- sudah ada (tulisan ulang) → tidak ditulis dua kali; ti
   !HK.dua.tolak && !HK.dua.dokumen.some(function (x) { return x.koleksi === 'pengeluaranHarian'; }) && !HK.tunggu.tolak && /1 titipan upah bongkar \/ ongkos kirim yang menunggu menunjuk kedatangan ini/.test(HK.tunggu.patch.kabar) && HK.tunggu.patch.kabarAwas === true,
   [HK.dua.tolak || HK.dua.dokumen.map(function (x) { return x.koleksi; }), HK.tunggu.tolak || HK.tunggu.patch.kabar]);
 
+// ---------- tinjauan K29 (temuan 4, 5, 6): kalimat bagian titipan, jam uang keluar hk-, kalimat ketukan pertama ----------
+// (4) kedatangan biasa BM: titipan upah bongkar Rp70.000 sudah disetujui; owner lalu MENAMBAH bongkar lewat koreksi jadi Rp120.000 → kalimat penolakan
+//     menyebut Rp70.000 dari titipan + Rp50.000 diketik (dulu "Rp120.000 dari titipan tablet yang sudah disetujui")
+var dM = alasanK(drafDariKedatangan(BM.id), { bongkar: '120.000' }); var KM = _ssm(dM, W2, true); var BMm = KM.dokumen ? KM.dokumen[0].data : null;
+var HM = BMm ? denganCacheSementara([{ koleksi: 'batchMasuk', data: BMm }], function () { return susunHapusKedatangan(BM.id, 'dobel', W2); }) : {};
+var nomTitip = cacheMentah('persetujuan').filter(function (m) { return ((BMm && BMm.bongkarTitipan) || []).indexOf(String(m.id)) >= 0; }).map(function (m) { return [m.status, m.nominal]; });
+cek('K29-4 kedatangan biasa: titipan Rp70.000 disetujui + owner menambah bongkar Rp50.000 (biayaBongkar 120.000) → penolakan hapus menyebut "Rp70.000 dari titipan tablet yang sudah disetujui (+ Rp50.000 diketik di kedatangan ini, bukan titipan)", bukan Rp120.000 dari titipan',
+  !!BMm && BMm.biayaBongkar === 120000 && J(nomTitip) === J([['disetujui', 70000]]) && /memuat upah bongkar \/ ongkos kirim Rp70\.000 dari titipan tablet yang sudah disetujui \(\+ Rp50\.000 diketik di kedatangan ini, bukan titipan\) — uangnya sudah keluar dari laci/.test(HM.tolak || '')
+  && !/Rp120\.000 dari titipan/.test(HM.tolak || ''), [KM.tolak || (BMm && [BMm.biayaBongkar, BMm.bongkarTitipan]), nomTitip, HM.tolak]);
+// berkemasan campuran: titipan disetujui Rp50.000 (tp-k29a) dari bongkar+ongkir Rp70.000 → kabar & kalimat ketukan pertama memisahkan keduanya; hk- tetap Rp70.000
+var BKc = Object.assign({}, BK, { id: 'bk29c' }); var TPc = { id: 'tp-k29a', tindakan: TP_TINDAKAN, jenis: 'bongkar', status: 'disetujui', batchId: 'bk29c', nominal: 50000, tanggal: '2026-09-19', jam: '10:00' };
+// (tp-k29b ikut tercantum di bongkarTitipan tetapi persetujuannya tidak berstatus disetujui → bukan bagian titipan)
+var TPb = { id: 'tp-k29b', tindakan: TP_TINDAKAN, jenis: 'bongkar', status: 'ditolak', batchId: 'bk-lain', nominal: 20000, tanggal: '2026-09-19', jam: '10:05' };
+var HKc = denganCacheSementara([{ koleksi: 'batchMasuk', data: BKc }, { koleksi: 'persetujuan', data: TPc }, { koleksi: 'persetujuan', data: TPb }], function () { return susunHapusKedatangan('bk29c', 'dobel', W2); });
+var UHKc = (HKc.dokumen || []).filter(function (x) { return x.koleksi === 'pengeluaranHarian'; });
+cek('K29-4 kedatangan berkemasan campuran (titipan disetujui Rp50.000 dari Rp70.000; titipan lain yang tidak disetujui tidak dihitung): uang keluar hk- tetap Rp70.000; kabar & kalimat ketukan pertama menyebut "(Rp50.000 titipan tablet + Rp20.000 diketik di kedatangan ini)"',
+  !HKc.tolak && UHKc.length === 1 && UHKc[0].data.nominal === 70000 && /Upah bongkar \/ ongkos kirim Rp70\.000 \(Rp50\.000 titipan tablet \+ Rp20\.000 diketik di kedatangan ini\) yang sudah keluar dari laci dicatat jadi uang keluar/.test(HKc.patch.kabar)
+  && /Rp70\.000 \(Rp50\.000 titipan tablet \+ Rp20\.000 diketik di kedatangan ini\) yang sudah keluar dari laci akan dicatat jadi uang keluar/.test(HKc.yakin || ''), HKc.tolak || [UHKc, HKc.patch.kabar, HKc.yakin]);
+// (5) jam uang keluar hk- = jam DATANG. Kedatangan berkemasan di HARI PATOKAN KAS (titikKas 15 Sep dipasang 21:00 WIB) jam 09:30, upah bongkar titipan Rp70.000,
+//     dihapus malam itu juga 22:00 (sesudah tutup): uangnya sudah keluar SEBELUM laci dihitung → laci seharusnya & catatan susulan laci TIDAK berubah.
+//     (jam hk- = jam hapus → uang itu dihitung keluar sekali lagi: laci seharusnya −Rp70.000, tutup berikutnya LEBIH palsu Rp70.000)
+var BK15 = { id: 'bk15', tanggal: '2026-09-15', jam: '09:30', pemasok: 'PEMASOK K29 CONTOH', caraBayar: 'utang', biayaBongkar: 70000, bongkarTitipan: ['tp-k15'],
+  merkList: [{ merk: 'Kemasan K15 Contoh', bentuk: 'bal', satuan: 'bal', kemasanJadi: true, jumlahKarung: 4, totalKg: 20, subtotalHarga: 260000 }] };
+var W15 = { tanggal: '2026-09-15', jam: '22:00', kini: '2026-09-15T15:00:00.000Z', idUnik: function () { return 'p15' + (++_id); } };
+var R15 = denganCacheSementara([{ koleksi: 'batchMasuk', data: BK15 }], function () { return { h: susunHapusKedatangan('bk15', 'dobel', W15), laci: rumusLaci('2026-09-19').seharusnya, sus: ugSusulan(ambilTitikKas()).laci }; });
+var U15 = (R15.h.dokumen || []).filter(function (x) { return x.koleksi === 'pengeluaranHarian'; });
+var S15 = denganCacheSementara(U15, function () { return { laci: rumusLaci('2026-09-19').seharusnya, sus: ugSusulan(ambilTitikKas()).laci }; });
+cek('K29-5 hapus kedatangan berkemasan 15 Sep 09:30 di hari patokan kas, jam 22:00 (sesudah tutup): uang keluar hk-bk15 berjam 09:30 (jam datang, bukan jam hapus); laci seharusnya 19 Sep & catatan susulan laci SAMA sebelum dan sesudah',
+  !R15.h.tolak && U15.length === 1 && U15[0].data.id === 'hk-bk15' && U15[0].data.tanggal === '2026-09-15' && U15[0].data.jam === '09:30' && U15[0].data.nominal === 70000
+  && Math.round(S15.laci) === Math.round(R15.laci) && Math.round(S15.sus) === Math.round(R15.sus), [R15.h.tolak, U15.map(function (x) { return [x.data.id, x.data.tanggal, x.data.jam, x.data.nominal]; }), R15.laci, S15.laci, R15.sus, S15.sus]);
+// (6) kalimat ketukan PERTAMA (lembar Stok mHapus memakai r0.yakin) menyebut uang keluar hk- (biaya toko, laba hari itu turun) & titipan yang menunggu
+var H6b = denganCacheSementara([{ koleksi: 'batchMasuk', data: Object.assign({}, BK, { bongkarTitipan: [], biayaBongkar: 0, ongkosKirim: 0 }) }], function () { return susunHapusKedatangan('bk29', 'dobel', W2); });
+cek('K29-6 kalimat ketukan pertama: berkemasan ber-titipan → "… Rp70.000 yang sudah keluar dari laci akan dicatat jadi uang keluar 19 Sep 2026 (biaya toko — laba hari itu turun Rp70.000)"; titipan menunggu → "AWAS: 1 titipan … (Rp15.000)"; tanpa titipan → kalimat biasa saja',
+  /^Ketuk sekali lagi untuk menghapus kedatangan ini — stok & modal dihitung ulang tanpa kedatangan ini\. Upah bongkar \/ ongkos kirim Rp70\.000 yang sudah keluar dari laci akan dicatat jadi uang keluar 19 Sep 2026 \(biaya toko — laba hari itu turun Rp70\.000\)$/.test(HK.a.yakin || '')
+  && /\. AWAS: 1 titipan upah bongkar \/ ongkos kirim yang menunggu menunjuk kedatangan ini \(Rp15\.000\) — saat memutusnya: betulkan jadi Belanja toko, atau tolak$/.test(HK.tunggu.yakin || '')
+  && !/uang keluar/.test(HK.dua.yakin || 'x') && /^Ketuk sekali lagi untuk menghapus kedatangan ini — stok & modal dihitung ulang tanpa kedatangan ini$/.test(H6b.yakin || ''), [HK.a.yakin, HK.tunggu.yakin, HK.dua.yakin, H6b.tolak || H6b.yakin]);
+
 // ---------- owner menyetujui bayar supir ----------
 var PL = tpBonPilihan(TS.id, new Date(W2.kini));
 cek('pilihan bon: bon RODA CONTOH yang bersisa (20 Agu + kedatangan tablet), bawaan = kedatangan tablet', PL.bon.length === 2 && PL.bawaan === String(BM.id) && PL.bon[0].tanggal === '2026-08-20', PL);
@@ -381,6 +418,8 @@ def periksa_statis(t):
     gt = re.search(r'\n  function gambarTarifTanda\(d\) \{\n(.*?)\n  \}\n', S, re.S); gt = gt.group(1) if gt else ''
     ok('SCM-2 tampilan: koreksi kedatangan ber-titipan upah bongkar menunggu → pita kalimat titipan (tpBongkarMenunggu(d.id)) SEBELUM pbCekBongkar, tanpa tautan "pakai Rp…"',
        0 <= gt.find('tpBongkarMenunggu(d.id)') < gt.find('PB.pbCekBongkar(') and 'return h`<div class="pita-info awas" data-k="masuk-tarif">${TM.kalimat}</div>`;' in gt, gt[:200])
+    ok('K29-6 Stok: ketukan pertama hapus kedatangan memakai kalimat r0.yakin (uang keluar hk- & titipan menunggu disebut SEBELUM tersimpan)',
+       "return set({ yakinHapus: true, kabar: r0.yakin || 'Ketuk sekali lagi untuk menghapus kedatangan ini" in S)
     ok('Stok: draf kosong tablet = mtDrafKosong (selalu bon)', "bukanOwner(opsi.akun ? opsi.akun() : null) ? MT.mtDrafKosong(waktu()) : C.drafMasukKosong(waktu())" in S)
     U = t[UG]
     ok('Uang: owner memilih bon untuk bayar supir & melihat ke mana titipan barang masuk ditulis', 'ukTtBon: ({ b }) =>' in U and 'bonId: t.bonId || \'\'' in U and 'function tujuanTitip(t)' in U and '${tujuanTitip(t)}' in U)
@@ -491,6 +530,13 @@ def main():
             ('T1: kedatangan berkemasan dihapus tanpa menulis uang keluar upah bongkar', SC, t[SC].replace("alasan: String(alasan).trim(), pasangan: pasangan.length } }].concat(uangHk),", "alasan: String(alasan).trim(), pasangan: pasangan.length } }],")),
             ('T1: uang keluar hk- ditulis dua kali', SC, t[SC].replace("ckBongkarTitip && ckBerkemasan && !dokDiCache('pengeluaranHarian', hkId)", "ckBongkarTitip && ckBerkemasan")),
             ('T1: uang keluar hk- bertanggal hari hapus (bukan hari datang)', SC, t[SC].replace("dari: 'laci', tanggal: b.tanggal || w.tanggal,", "dari: 'laci', tanggal: w.tanggal,")),
+            # tinjauan K29 (temuan 4, 5, 6)
+            ('K29-4: seluruh upah bongkar disebut dari titipan (bagian diketik owner ikut)', SC, t[SC].replace("const ckRpTitip = ckRpTitip0 > 0 ? Math.min(ckRpTitip0, ckRpBongkar) : ckRpBongkar;", "const ckRpTitip = ckRpBongkar;")),
+            ('K29-4: persetujuan yang belum disetujui ikut dihitung titipan', SC, t[SC].replace("ckIdTitip.indexOf(String(m.id)) >= 0 && m.status === 'disetujui')", "ckIdTitip.indexOf(String(m.id)) >= 0)")),
+            ('K29-5: jam uang keluar hk- = jam hapus', SC, t[SC].replace("tanggal: b.tanggal || w.tanggal, jam: b.jam || '',", "tanggal: b.tanggal || w.tanggal, jam: w.jam,")),
+            ('K29-6: kalimat ketukan pertama tanpa uang keluar hk-', SC, t[SC].replace("      + (uangHk.length ? '. ' + ckKataHk + ' akan dicatat jadi uang keluar '", "      + (false ? '. ' + ckKataHk + ' akan dicatat jadi uang keluar '")),
+            ('K29-6: kalimat ketukan pertama tanpa titipan menunggu', SC, t[SC].replace("      + (menunggu.n ? '. AWAS: ' + ckKataTunggu", "      + (false ? '. AWAS: ' + ckKataTunggu")),
+            ('K29-6 Stok: ketukan pertama berkalimat tetap (r0.yakin diabaikan)', STK, t[STK].replace("kabar: r0.yakin || 'Ketuk sekali lagi untuk menghapus kedatangan ini", "kabar: 'Ketuk sekali lagi untuk menghapus kedatangan ini")),
             ('SCM-1: jalur owner menulis modal kemasan tanpa porsi bongkar', SC, t[SC].replace("b.hppPerUnit = tpModalPerKemasan(b.subtotalHarga, x.alokasiBongkar, b.jumlahKarung);", "b.hppPerUnit = tpModalPerKemasan(b.subtotalHarga, 0, b.jumlahKarung);")),
         ]
         kode = 0
