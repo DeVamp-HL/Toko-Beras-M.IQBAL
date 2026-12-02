@@ -63,17 +63,49 @@ function morfSimpul(lama, baru) {
   morfAnak(lama, baru);
 }
 
+// paket B (2 Des 2026): penahan ketukan ganda. Selama janji penangan sebuah KUNCI KETUKAN belum selesai, ketukan / Enter lain berkunci sama
+// tidak menjalankan penangannya lagi (dulu tombol simpan yang diketuk dua kali dalam jendela tulis ≤1,5 detik mencatat dua kali). Kunci = nama aksi
+// + data-* elemen, TANPA atribut penunjuk jalan (data-aksi / data-enter / data-ketik) — jadi Enter di kotak isian lalu ketuk tombolnya berbagi kunci,
+// sedangkan tombol sejenis untuk barang lain (data-merk berbeda) tetap jalan. Ketikan (data-ketik) tidak pernah ditahan.
+const RUTE_KETUKAN = ['aksi', 'enter', 'ketik'];
+export function kunciKetukan(nama, dataset) {
+  const d = dataset || {}; const isi = {};
+  Object.keys(d).filter((k) => RUTE_KETUKAN.indexOf(k) < 0).sort().forEach((k) => { isi[k] = d[k]; });
+  return String(nama) + '|' + JSON.stringify(isi);
+}
+// katup: janji yang tak pernah selesai tidak mematikan tombol selamanya (unggah foto ≤20 detik, tulis ≤1,5 detik — 60 detik jauh di atasnya)
+export const BATAS_TAHAN_MS = 60000;
+
 /**
  * Delegasi ketukan & ketikan: elemen ber-atribut data-aksi="nama" (+ data-* lain sebagai argumen).
  * penangan = { nama: (arg, el, ev) => … }. Dipasang SEKALI di akar; isi boleh diganti kapan saja.
+ * Penangan yang MENULIS wajib mengembalikan janjinya (async + await, atau `return tulis(…)`) — hanya janji itulah yang dilihat penahan ketukan ganda.
  */
 export function delegasi(akar, penangan) {
   // 30 Sep (isi ulang takar diam): penangan yang jatuh (galat / janji ditolak) TIDAK boleh diam — kabarkan lewat peristiwa 'galat-aksi'
   // (app.js menampilkan pita yang bertahan sampai diketuk); galat tetap ke konsol.
-  const jalankan = (nama, f, args) => {
+  // paket B (2 Des 2026): kunci yang janjinya masih berjalan → penangan TIDAK dijalankan; yang dikirim hanya 'aksi-ditahan' (app.js memberi kabar
+  // sebentar). Penahan dilepas saat janji selesai dengan hasil APA PUN (berhasil, antre, {gagal}, false) atau ditolak (lepas dulu, lalu galat
+  // dilaporkan), atau sesudah BATAS_TAHAN_MS. Tanda per penahanan: janji lama yang selesai belakangan tidak melepas penahan yang lebih baru.
+  // Galat sinkron dan penangan sinkron tidak pernah memasang penahan.
+  const jalan = new Map();
+  const jalankan = (nama, f, args, kunci) => {
     const lapor = (e) => { try { console.error(e); } catch (x) { /* abaikan */ }
       try { akar.dispatchEvent(new CustomEvent('galat-aksi', { bubbles: true, detail: { aksi: nama, pesan: String((e && e.message) || e) } })); } catch (x) { /* abaikan */ } };
-    try { const r = f.apply(null, args); if (r && typeof r.then === 'function') r.then(null, lapor); } catch (e) { lapor(e); }
+    if (kunci !== null && jalan.has(kunci)) {
+      try { akar.dispatchEvent(new CustomEvent('aksi-ditahan', { bubbles: true, detail: { aksi: nama } })); } catch (x) { /* abaikan */ }
+      return;
+    }
+    try {
+      const r = f.apply(null, args);
+      if (r && typeof r.then === 'function') {
+        if (kunci === null) { r.then(null, lapor); return; }
+        const tanda = {}; jalan.set(kunci, tanda);
+        const lepas = () => { if (jalan.get(kunci) === tanda) jalan.delete(kunci); };
+        r.then(lepas, (e) => { lepas(); lapor(e); });
+        setTimeout(lepas, BATAS_TAHAN_MS);
+      }
+    } catch (e) { lapor(e); }
   };
   akar.addEventListener('click', (ev) => {
     const el = ev.target.closest('[data-aksi]');
@@ -81,19 +113,19 @@ export function delegasi(akar, penangan) {
     const f = penangan[el.dataset.aksi];
     if (!f) return;
     ev.preventDefault();
-    jalankan(el.dataset.aksi, f, [Object.assign({}, el.dataset), el, ev]);
+    jalankan(el.dataset.aksi, f, [Object.assign({}, el.dataset), el, ev], kunciKetukan(el.dataset.aksi, el.dataset));
   });
   akar.addEventListener('input', (ev) => {
     const el = ev.target.closest('[data-ketik]');
     if (!el) return;
     const f = penangan[el.dataset.ketik];
-    if (f) jalankan(el.dataset.ketik, f, [el.value, el, ev]);
+    if (f) jalankan(el.dataset.ketik, f, [el.value, el, ev], null);
   });
   akar.addEventListener('keydown', (ev) => {
     if (ev.key !== 'Enter') return;
     const el = ev.target.closest('[data-enter]');
     if (!el) return;
     const f = penangan[el.dataset.enter];
-    if (f) { ev.preventDefault(); jalankan(el.dataset.enter, f, [el.value, el, ev]); }
+    if (f) { ev.preventDefault(); jalankan(el.dataset.enter, f, [el.value, el, ev], kunciKetukan(el.dataset.enter, el.dataset)); }
   });
 }
