@@ -43,6 +43,12 @@ function tolakKunciTanggal(t) { return __KUNCI && String(t || '').slice(0, 7) <=
 // v15 (barang masuk tablet): kedatangan, pembayaran bon pemasok, kunci kedatangan, kunci nama, buku bon tiruan (hitungBayar asli diuji di uji_masuk_tablet.py)
 function ambilSemuaBatch() { return __DB.batchMasuk || []; } function ambilUtangPemasokMutasi() { return __DB.utangPemasokMutasi || []; }
 function tolakKunci() { return ''; } function kunciPelanggan(n) { return String(n || '').trim().toLowerCase(); }
+// paket C (SCM-1): pasangan beli-jadi kemasan jadi (uji perilakunya di uji_masuk_tablet.py & uji_owner_tablet.py); kunciKemasan = bentuk pembantu.js;
+// hitungHppMerkDalamBatch = rumus mesin (porsi bongkar menurut kg)
+function ambilProduksi() { return __DB.produksiKemasan || []; }
+function kunciKemasan(nama, ukuran) { const u = Number(ukuran); return String(nama || '') + '|' + (isFinite(u) ? u : String(ukuran || '')); }
+function hitungHppMerkDalamBatch(daftarMerk, biayaBongkar) { const t = daftarMerk.reduce((a, m) => a + m.totalKg, 0);
+  return daftarMerk.map((m) => { const alokasiBongkar = t > 0 ? (m.totalKg / t) * biayaBongkar : 0; return Object.assign({}, m, { alokasiBongkar, hppPerKg: m.totalKg > 0 ? (m.subtotalHarga + alokasiBongkar) / m.totalKg : 0 }); }); }
 function hitungBayar(d) { const bon = (__DB.bon || []).find((b) => String(b.id) === String(d.bonId)) || null; const n = Number(d.ketik) || 0;
   return { B: { bon: __DB.bon || [] }, bon, n, lunas: !!bon && n === bon.sisa, tolak: !bon ? 'Pilih bon yang dibayar' : n > bon.sisa ? 'Melebihi sisa bon ini' : '' }; }
 """
@@ -244,9 +250,11 @@ def jalankan(t):
 def periksa_statis(t):
     h = []
     def ok(nama, benar, ket=''): h.append({'nama': 'statis: ' + nama, 'ok': bool(benar), 'ket': ket})
-    ok('titipan-logika hanya membaca data (impor data/toko + kunci nama + format + hitungan bayar bon), tanpa penulis', re.findall(r"^import\s[^;]*;", t[TPL], flags=re.M) == [
-        "import { cacheMentah, ambilPengeluaranHarian, ambilKasbonMutasi, ambilSemuaBatch, ambilUtangPemasokMutasi, tolakKunci, tolakKunciTanggal } from '../data/toko.js';",
-        "import { kunciPelanggan } from '../mesin/pembantu.js';", "import { RP, tanggalPendek } from '../inti/format.js';", "import { hitungBayar } from './bon-pemasok-logika.js';"])
+    # paket C (SCM-1, 2 Des 2026): + ambilProduksi & kunciKemasan (pasangan beli-jadi) dan dari mesin beku HANYA hitungHppMerkDalamBatch (rumus porsi bongkar) — tetap tanpa penulis
+    ok('titipan-logika hanya membaca data (impor data/toko + kunci nama & kemasan + format + hitungan bayar bon + porsi bongkar mesin), tanpa penulis', re.findall(r"^import\s[^;]*;", t[TPL], flags=re.M) == [
+        "import { cacheMentah, ambilPengeluaranHarian, ambilKasbonMutasi, ambilSemuaBatch, ambilUtangPemasokMutasi, ambilProduksi, tolakKunci, tolakKunciTanggal } from '../data/toko.js';",
+        "import { kunciPelanggan, kunciKemasan } from '../mesin/pembantu.js';", "import { RP, tanggalPendek } from '../inti/format.js';", "import { hitungBayar } from './bon-pemasok-logika.js';",
+        "import { hitungHppMerkDalamBatch } from '../mesin/beku.js';"] and not re.search(r'tulisDokumen|firebase', t[TPL]))
     ok('panel tablet tidak menulis dokumen uang (hanya lewat tpSusunMinta / tpSusunPesan)', not re.search(r"koleksi: '(pengeluaranHarian|kasbonMutasi)'", t[TPP]) and 'TP.tpSusunMinta(d, ak(), waktu())' in t[TPP] and 'TP.tpSusunPesan(d.pesan, ak(), waktu())' in t[TPP])
     ok('kisi uangKeluar "tidak boleh" → tombol mati di tablet', "const hak = hakAkun(a, 'uangKeluar');" in t[TPP] and "hak === 'tidak'" in t[TPP])
     ok('Uang memutus lewat titipan-logika (satu pintu)', "return tpSusunPutus(id, setuju ? 'setuju' : 'tolak', setuju ? (isi || {}) : { alasan }, w);" in t[UG])
@@ -304,7 +312,7 @@ def periksa(t, diam=False):
 MUTASI = [
     ('uang ditanggali hari disetujui', TPL, "const tgl = String(m.tanggal || w.tanggal); const jam = String(m.jam || w.jam);", "const tgl = String(w.tanggal); const jam = String(w.jam);"),
     ('kasbon ditulis sebagai biaya toko', TPL, "  } else if (jenis === 'kasbon') {\n    uang = {", "  } else if (false) {\n    uang = {"),   # v15: cabang kasbon sesudah bongkar & bayarBon
-    ('menyetujui tanpa menulis uangnya', TPL, "  return { dokumen: [{ koleksi: 'persetujuan', data: baru }, uang],", "  return { dokumen: [{ koleksi: 'persetujuan', data: baru }],"),
+    ('menyetujui tanpa menulis uangnya', TPL, "  return { dokumen: [{ koleksi: 'persetujuan', data: baru }, uang].concat(tambahan),", "  return { dokumen: [{ koleksi: 'persetujuan', data: baru }].concat(tambahan),"),
     ('penjaga dobel dicabut', TPL, "  if (sudahDitulis(m.id)) return", "  if (false) return"),
     ('bulan terkunci tidak diperiksa', TPL, "const kunci = tolakKunciTanggal(tgl, ''); if (kunci)", "const kunci = ''; if (kunci)"),
     ('betulan owner tidak mencatat angka asli', TPL, "  if (ubah) Object.assign(baru, { koreksiOwner: true, nominalAsli:", "  if (ubah) Object.assign(baru, { koreksiOwnerX: true, nominalAsliX:"),

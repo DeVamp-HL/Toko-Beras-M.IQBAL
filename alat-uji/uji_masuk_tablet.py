@@ -274,6 +274,37 @@ var SKg = susunSetujuiKecil(W2); var mg = (SKg.dokumen || []).filter(function (x
 cek('setujui sekaligus (SL-1) bayar bon ganda: SATU pembayaran Rp200.000 untuk titipan yang TERTUA; yang 150.000 dilewati & disebut di kabar', !SKg.tolak && mg.length === 1 && mg[0].data.nominal === 200000 && mg[0].data.dariPersetujuan === idA && /dilewati/.test(SKg.patch.kabar) && /Melebihi sisa/.test(SKg.patch.kabar), SKg.tolak || [mg.map(function (x) { return [x.data.nominal, x.data.dariPersetujuan]; }), SKg.patch && SKg.patch.kabar]);
 tulis(SKg); var pg = hitungUtangPemasok().find(function (p) { return p.pemasok === 'PEMASOK GANDA'; });
 cek('setujui sekaligus (SL-1) bayar bon ganda sesudah tersimpan: tekor 0, sisa bon 50.000; titipan 150.000 masih menunggu', pg && pg.tekor === 0 && pg.totalUtang === 50000 && (cacheMentah('persetujuan').find(function (m) { return m.id === idB; }) || {}).status === 'menunggu', pg);
+// ==================== paket C (SCM-1, 2 Des 2026): modal kemasan jadi ikut upah bongkar / ongkos kirim titipan tablet yang disetujui ====================
+// Tangan: Angsa 20 × 50 kg @ 13.000 = 1.000 kg Rp13.000.000 + Angsa Mini 20 kemasan × 5 kg @ 14.000 = 100 kg Rp1.400.000; upah bongkar Rp120.000 dibagi menurut kg
+// → porsi kemasan 120.000 × 100 / 1.100 = 10.909,09 → modal per kemasan (1.400.000 + 10.909,09) ÷ 20 = 70.545,45; betulan owner 90.000 → 8.181,82 → 70.409,09
+var nilaiStok = function () { var N = hitungNeraca(); return N.nilaiSack + N.nilaiBags; }; var nilaiKemasan = function () { return (hitungStokKemasan()[kunciKemasan('Angsa Mini', 5)] || {}).nilaiProduksiTotal || 0; };
+var DK = { pemasok: 'RODA CONTOH', bongkar: '120.000', bayarSupir: '', baris: [{ merk: 'Angsa', jumlahKarung: '20', beratKarung: 50, hargaPerKg: '13000' }, { masuk: 'kemasan', merk: 'Angsa Mini', jumlahKarung: '20', beratKarung: 5, hargaPerKg: '14000' }] };
+var stok0 = nilaiStok(); var kms0 = nilaiKemasan(); var RO = susunSimpanMasuk(Object.assign({}, DK, { tanggal: '2026-09-19', caraBayar: 'utang' }), W, true);
+var pkO = (RO.dokumen || []).filter(function (x) { return x.koleksi === 'produksiKemasan'; }); var naikO = RO.dokumen ? denganCacheSementara(RO.dokumen, nilaiStok) - stok0 : null;
+var RK = mtSusunSimpan(DK, BEN, W, true); var idK = RK.dokumen ? String(RK.dokumen[0].data.id) : '';
+var tbK = (RK.dokumen || []).filter(function (x) { return x.koleksi === 'persetujuan' && x.data.jenis === 'bongkar'; }).map(function (x) { return x.data.id; })[0];
+tulis5(RK); var pkT0 = cacheMentah('produksi').find(function (p) { return p.beliJadi && String(p.dariBatch) === idK; }) || {};
+cek('SCM-1 sebelum disetujui: pasangan beli-jadi tablet bermodal tanpa porsi bongkar (70.000); jalur owner dengan bongkar 120.000 = 70.545,45 (tangan)', !RK.tolak && pkT0.hppPerUnit === 70000 && !RO.tolak && pkO.length === 1 && pkO[0].data.hppPerUnit === 70545.45, RK.tolak || RO.tolak || [pkT0.hppPerUnit, pkO.map(function (x) { return x.data.hppPerUnit; })]);
+var PK = tpSusunPutus(tbK, 'setuju', {}, W2); var pkT = (PK.dokumen || []).filter(function (x) { return x.koleksi === 'produksiKemasan'; });
+cek('SCM-1 setujui upah bongkar tablet: kiriman = persetujuan + kedatangan + pasangan beli-jadi yang SAMA; modal per kemasan 70.545,45 = jalur owner (hppPerUnit & modalPerUnit), riwayat menyebut sebabnya',
+  !PK.tolak && PK.dokumen.length === 3 && pkT.length === 1 && pkT[0].data.id === pkT0.id && pkT[0].data.hppPerUnit === 70545.45 && pkT[0].data.modalPerUnit === 70545.45 && pkT[0].data.hppPerUnit === pkO[0].data.hppPerUnit
+  && /dihitung ulang: upah bongkar Rp120\.000 dari titipan tablet/.test(pkT[0].data.riwayat[pkT[0].data.riwayat.length - 1].teks), PK.tolak || pkT.map(function (x) { return [x.data.hppPerUnit, x.data.riwayat]; }));
+var PK90 = tpSusunPutus(tbK, 'setuju', { nominal: '90.000' }, W2); var pk90 = (PK90.dokumen || []).filter(function (x) { return x.koleksi === 'produksiKemasan'; });
+cek('SCM-1 betulan owner Rp90.000 → porsi dari 90.000 (tangan 70.409,09)', !PK90.tolak && pk90.length === 1 && pk90[0].data.hppPerUnit === 70409.09, PK90.tolak || pk90.map(function (x) { return x.data.hppPerUnit; }));
+cek('SCM-1 lewat papan Persetujuan = dokumen yang sama', J(susunPutusPersetujuan(tbK, true, '', W2).dokumen) === J(PK.dokumen));
+var prodAsli = cacheMentah('produksi').slice(); pasok('produksiKemasan', prodAsli.filter(function (p) { return p.id !== pkT0.id; })); var PX = tpSusunPutus(tbK, 'setuju', {}, W2); pasok('produksiKemasan', prodAsli);
+cek('SCM-1 pasangan beli-jadi tidak ketemu → DITOLAK dengan kalimat (tanpa dokumen); kedatangan tanpa kemasan tetap disetujui tanpa dokumen produksi', /catatan beli-jadinya tidak ketemu/.test(PX.tolak || '') && !PX.dokumen
+  && PB.dokumen.length === 2 && !(SK9.dokumen || []).some(function (x) { return x.koleksi === 'produksiKemasan'; }), PX.tolak || PX.dokumen);
+tulis5(PK);
+// (neraca menilai buku dengan rata-rata berpembulatan, jadi kenaikannya bukan persis nota — yang dibandingkan: jalur tablet = jalur owner, dan nilai masuk buku Kemasan)
+cek('SCM-1 sesudah tersimpan: kenaikan nilai stok karung + kemasan jalur tablet = jalur owner; nilai masuk buku Kemasan Angsa Mini 5 kg naik 1.410.909 (tangan: 1.400.000 + porsi 10.909)', nilaiStok() - stok0 === naikO && nilaiKemasan() - kms0 === 1410909, [nilaiStok() - stok0, naikO, nilaiKemasan() - kms0]);
+// gabungan SL-1: upah bongkar 50.000 + ongkos kirim 100.000 untuk SATU kedatangan berkemasan, disetujui sekaligus. Tangan: Angsa 10 × 50 = 500 kg Rp6.500.000 +
+// Angsa Mini 10 × 5 = 50 kg Rp700.000; biaya 150.000 → porsi kemasan 150.000 × 50 / 550 = 13.636,36 → (700.000 + 13.636,36) ÷ 10 = 71.363,64
+var DG = { pemasok: 'RODA CONTOH', bongkar: '50.000', ongkir: '100.000', bayarSupir: '', baris: [{ merk: 'Angsa', jumlahKarung: '10', beratKarung: 50, hargaPerKg: '13000' }, { masuk: 'kemasan', merk: 'Angsa Mini', jumlahKarung: '10', beratKarung: 5, hargaPerKg: '14000' }] };
+var ROg = susunSimpanMasuk(Object.assign({}, DG, { tanggal: '2026-09-19', caraBayar: 'utang' }), W, true); var pkOg = (ROg.dokumen || []).filter(function (x) { return x.koleksi === 'produksiKemasan'; });
+var RG = mtSusunSimpan(DG, BEN, W, true); tulis5(RG); var SKG = susunSetujuiKecil(W2); var pkG = (SKG.dokumen || []).filter(function (x) { return x.koleksi === 'produksiKemasan'; });
+cek('SCM-1 + SL-1 bongkar + ongkos kirim kedatangan berkemasan disetujui sekaligus: SATU dokumen pasangan beli-jadi bermodal 71.363,64 (porsi KEDUA titipan) = jalur owner bongkar + ongkir',
+  !RG.tolak && !SKG.tolak && kembar(SKG.dokumen).length === 0 && pkG.length === 1 && pkG[0].data.hppPerUnit === 71363.64 && pkOg.length === 1 && pkOg[0].data.hppPerUnit === 71363.64, RG.tolak || SKG.tolak || [kembar(SKG.dokumen), pkG.map(function (x) { return x.data.hppPerUnit; }), pkOg.map(function (x) { return x.data.hppPerUnit; })]);
 print(J(hasil));
 """
 
@@ -399,6 +430,10 @@ def main():
             ('SL-1: susunBerantai tanpa cache sementara (langkah tidak melihat langkah sebelumnya)', TKO, t[TKO].replace("const r = denganCacheSementara(sejauh, () => fn(x));", "const r = fn(x);")),
             ('SL-1: satukanDokumen identitas (dokumen kembar ikut terkirim)', TKO, t[TKO].replace("export function satukanDokumen(daftar) {\n  const ke = {};", "export function satukanDokumen(daftar) {\n  return (daftar || []).slice(); const ke = {};")),
             ('SL-1: setujui sekaligus dari yang TERBARU (bayar bon yang lebih baru menang)', SL, t[SL].replace("kunciUrut(a).localeCompare(kunciUrut(b))", "kunciUrut(b).localeCompare(kunciUrut(a))")),
+            # paket C (SCM-1, 2 Des 2026): modal kemasan jadi ikut upah bongkar / ongkos kirim titipan tablet
+            ('SCM-1: persetujuan upah bongkar tanpa menyelaraskan pasangan beli-jadi', TPL, T.replace("const SB = tpSelaraskanBeliJadi(uang.data, w, nmB + ' ' + RP(n) + ' dari titipan tablet (' + siapa + ') disetujui owner'); if (SB.tolak) return { tolak: SB.tolak }; tambahan = SB.dokumen;", "")),
+            ('SCM-1: pasangan beli-jadi tidak ketemu tetap disetujui', TPL, T.replace("    if (cocok.length !== 1) return TOLAK;\n", "    if (cocok.length !== 1) continue;\n")),
+            ('SCM-1: jalur owner menulis modal kemasan tanpa porsi bongkar', SC, t[SC].replace("b.hppPerUnit = tpModalPerKemasan(b.subtotalHarga, x.alokasiBongkar, b.jumlahKarung);", "b.hppPerUnit = tpModalPerKemasan(b.subtotalHarga, 0, b.jumlahKarung);")),
         ]
         kode = 0
         for nama, berkas, isi in rusak:

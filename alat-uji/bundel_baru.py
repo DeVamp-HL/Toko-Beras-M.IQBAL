@@ -96,7 +96,7 @@ PG_PEMAKAI = PG_PEMAKAI + ('halaman-pelanggan-logika.js',)   # paket P7 (27 Nov 
 # owner 21 Nov 2026: titipan uang keluar & pesan dari tablet — Uang (titipan menunggu), papan Persetujuan (sistem-logika) & tutup hari memakai
 # titipan-logika (modul daun: data + format). Ikut OTOMATIS (sekali, di belakang) bila pemakainya ada.
 TP_MODUL = 'baru/js/layar/titipan-logika.js'
-TP_PEMAKAI = ('uang-logika.js', 'sistem-logika.js', 'tutup-hari-logika.js')
+TP_PEMAKAI = ('uang-logika.js', 'sistem-logika.js', 'tutup-hari-logika.js', 'stok-catat-logika.js')   # paket C (SCM-1): hitungMasuk memakai tpModalPerKemasan
 
 
 # paket KPI laba (owner 24 Nov 2026): Dasbor memakai kpi-laba-logika (tiga margin, target harian, kas minimum, siklus uang, nota terbesar …) — modul itu ikut

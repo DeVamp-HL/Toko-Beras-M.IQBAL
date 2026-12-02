@@ -21,6 +21,8 @@ import { RP, hariIniIso, tanggalPendek } from '../inti/format.js';
 import { hppKeluarPerKg, nilaiSelisihKg } from '../mesin/modal-fifo.js';
 // paket A (UK-3): patokan kas yang dikoreksi membawa jam pasang aslinya (modul daun waktu-tutup-logika)
 import { wtTitikKoreksi } from './waktu-tutup-logika.js';
+// paket C (SCM-1): modal per kemasan beli-jadi satu rumus dengan persetujuan titipan upah bongkar / ongkos kirim
+import { tpModalPerKemasan } from './titipan-logika.js';
 // Tahap 6 (owner 25 Nov 2026): berat asli karung per kedatangan (Cocokkan tumpukan)
 import { baAda, baKgTumpukan } from './berat-asli-logika.js';
 import { hitunganFisik, tumpukanGudang, aturWadah, pindahNama, semuaKarungTerbuka, karungUntukWadah, karungBelakang, beratKarungBuka, ckCocokTerakhir, ckKalimatMundur, kolamDitutup } from './jual-logika.js';
@@ -453,7 +455,8 @@ export function hitungMasuk(draf) {
   const kms = baris.filter((b) => b.kemasanSah); const nilaiKemasan = kms.reduce((a, b) => a + b.subtotalHarga, 0);
   const hpp = hitungHppMerkDalamBatch(sah.map((b) => ({ merk: b.merkSimpan, totalKg: b.totalKg, subtotalHarga: b.subtotalHarga })).concat(kms.map((b) => ({ merk: b.merk, totalKg: b.totalKg, subtotalHarga: b.subtotalHarga }))).concat(bal.map((m) => ({ merk: m.merk, totalKg: Number(m.totalKg) || 0, subtotalHarga: Number(m.subtotalHarga) || 0 }))), bongkar + ongkir);
   sah.forEach((b, i) => { b.alokasiBongkar = Math.round(hpp[i].alokasiBongkar); b.hppPerKg = hpp[i].hppPerKg; });
-  kms.forEach((b, j) => { const x = hpp[sah.length + j]; b.alokasiBongkar = Math.round(x.alokasiBongkar); b.hppPerKg = x.hppPerKg; b.hppPerUnit = ckB2((b.subtotalHarga + x.alokasiBongkar) / b.jumlahKarung); });
+  // paket C (SCM-1): modal per kemasan = rumus yang SAMA dengan persetujuan titipan upah bongkar / ongkos kirim (tpModalPerKemasan, titipan-logika)
+  kms.forEach((b, j) => { const x = hpp[sah.length + j]; b.alokasiBongkar = Math.round(x.alokasiBongkar); b.hppPerKg = x.hppPerKg; b.hppPerUnit = tpModalPerKemasan(b.subtotalHarga, x.alokasiBongkar, b.jumlahKarung); });
   // potongan pemasok ini yang MENUNGGU pembelian berikutnya (lihat bagian "dipotong di pembelian berikutnya" di bawah) — ditawarkan di kedatangan baru
   const tunggu = !draf.id && pemasokDraf ? ptMenunggu(pemasokDraf) : []; const potongTunggu = tunggu.reduce((a, x) => a + x.rp, 0); const pakaiPotong = !!draf.pakaiPotong && potongTunggu > 0;
   // paket KPI laba (butir 12): HPP per kg baris ini dibanding batas owner — TANDA saja (tegas `>`), kedatangan tetap boleh dicatat
