@@ -445,6 +445,8 @@ export function jagaKunci(daftar, hapus, opsi) {
 // audit 39b no. 28: kabar sesudah kiriman — SATU kalimat untuk semua layar. Server belum mengaku dalam 1,5 detik ({ antre }) = catatan baru ada di perangkat:
 // kabarnya "Tersimpan di perangkat, menunggu server" (sama dengan pil kepala) dan kata Tercatat/Tersimpan di depan kabar susunan dibuang; simulasi cadangan → "SIMULASI — ".
 export const KABAR_ANTRE = 'Tersimpan di perangkat, menunggu server';
+// paket B (2 Des 2026): kabar SEJAK ketukan pertama sampai server/perangkat menjawab — sebelum ini layar diam ±1,5 detik, lalu orang mengetuk lagi
+export const KABAR_MENYIMPAN = 'Sedang menyimpan…';
 export function kabarKiriman(x, kabar) {
   const k = String(kabar || '');
   if (x && x.simulasi) return 'SIMULASI — ' + k;

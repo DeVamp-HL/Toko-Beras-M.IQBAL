@@ -19,7 +19,7 @@ import * as JN from './janji-logika.js';   // paket tanggal janji (owner 27 Nov 
 import * as PB from './pembelian-logika.js';
 import { waktuSekarang } from './jual-logika.js';
 import { gulirkan, sekali } from '../inti/gerak.js';
-import { sumberData, dengarkan, tulisDokumen, kabarKiriman, ingatStokKemasan, kunciLuarCache, cacheMentah } from '../data/toko.js';
+import { KABAR_MENYIMPAN, sumberData, dengarkan, tulisDokumen, kabarKiriman, ingatStokKemasan, kunciLuarCache, cacheMentah } from '../data/toko.js';
 import { mfMasaBerlaku } from '../mesin/modal-fifo.js';
 import { kkSertakanKiriman } from '../data/katalog-kasir.js';
 import * as JB from './jenis-beras-logika.js';
@@ -80,6 +80,7 @@ export function pasangLayarHarga(akar, opsi) {
   const namaPencatat = () => { const a = opsi.akun ? opsi.akun() : null; return (a && a.nama) || 'Owner'; };
   async function tulis(r) {
     if (r.tolak) { set({ kabar: r.tolak, kabarAwas: true }); return false; }
+    if ((r.dokumen && r.dokumen.length) || (r.hapus && r.hapus.length)) set({ kabar: KABAR_MENYIMPAN, kabarAwas: false });   // paket B (2 Des 2026): kabar sejak ketukan pertama
     try {
       // putaran 25: hapus + dokumen dalam SATU kiriman (atomik; dulu dua kiriman — hapus bisa masuk tanpa penggantinya)
       let x = null; if ((r.dokumen && r.dokumen.length) || (r.hapus && r.hapus.length)) { x = await tulisDokumen(r.dokumen || [], r.hapus, { jejakHapus: r.jejakHapus }); if (x && x.gagal) { set({ kabar: 'DITOLAK: ' + x.pesan, kabarAwas: true }); return false; } }

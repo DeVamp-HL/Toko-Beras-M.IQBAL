@@ -11,7 +11,7 @@ import * as PR from '../inti/printer.js';
 import { hasilTakDiketahui, masihMencetak, printerSibuk, KALIMAT_MASIH_MENCETAK, asliAda } from '../inti/perangkat.js';
 import { fbnKecilkan, fbnSrc, fbnKB } from './foto-bon-logika.js';
 import { tombolAkun, bukanOwner } from './akses-layar.js';
-import { tulisDokumen, kabarKiriman, ambilPenjualanSemua, ambilPesanan } from '../data/toko.js';
+import { KABAR_MENYIMPAN, tulisDokumen, kabarKiriman, ambilPenjualanSemua, ambilPesanan } from '../data/toko.js';
 
 const KABAR_PERMISI = 'Server belum membuka tempat surat jalan / bukti terima (rules v10 — diterbitkan owner di Firebase Console). Sesudah terbit, coba lagi.';
 const isiRingkas = (x) => (x.isi || []).map((b) => b.nama + ' ' + String(b.jumlah).replace('.', ',') + ' ' + b.satuan).join(' · ');
@@ -105,6 +105,7 @@ export function buatPanelAntar(ctx) {
   // ---------- tulis ----------
   async function tulis(r, sesudah) {
     if (!r || r.tolak) return set({ kabar: (r && r.tolak) || 'Tidak ada yang ditulis', kabarAwas: true });
+    if (r.dokumen && r.dokumen.length) set({ kabar: KABAR_MENYIMPAN, kabarAwas: false });   // paket B (2 Des 2026): kabar sejak ketukan pertama
     try {
       const x = await tulisDokumen(r.dokumen || []);
       if (x && x.gagal) return set({ kabar: 'DITOLAK: ' + (/permission/i.test(x.pesan || '') ? KABAR_PERMISI : x.pesan), kabarAwas: true });
@@ -270,6 +271,8 @@ export function buatPanelAntar(ctx) {
     </div>`;
   }
   /** Lembar daftar Antar & lembar Terima. kepala(judul, ket), L1 = tirai. */
+  // paket B (2 Des 2026): kabar menyimpan / DITOLAK di dalam lembar — di HP < 1100 px lembar menutupi kotak kabar atas layar
+  const pitaKabar = (s) => (s.kabar && (s.kabarAwas || s.kabar === KABAR_MENYIMPAN) ? h`<div class="pita-info ${s.kabarAwas ? 'awas' : ''}" data-k="kabar-aj">${s.kabar}</div>` : '');
   function gambarLembar(s, muncul, kepala, L1) {
     const a = akun(); const owner = !bukanOwner(a); const bolehTandai = tombolAkun(a, 'terimaAntar').boleh;
     if (s.lembar === 'antar') {
@@ -279,6 +282,7 @@ export function buatPanelAntar(ctx) {
       const selesai = D.selesaiHariIni.filter((x) => cod.indexOf(x) < 0 && gagal.indexOf(x) < 0);
       return h`${L1}<div class="lembar ${muncul}" data-k="lembar-antar">
         ${kepala('Antar', D.jalan.length + ' di jalan' + (D.codBelum.length ? ' · ' + D.codBelum.length + ' bayar di tempat belum setor' : '') + ' · surat jalan lahir bersama notanya (Bayar › Antar)')}
+        ${pitaKabar(s)}
         <input class="ketik-nama" type="text" value="${s.ajSaring || ''}" data-ketik="ajSaring" placeholder="saring nama pembeli / no. surat jalan / pengantar">
         ${AJ.ajKalimatCod(AJ.ajCodBelumSetor(hari(), true)) ? h`<div class="pita-info awas" data-k="aj-cod-merah">${AJ.ajKalimatCod(AJ.ajCodBelumSetor(hari(), true))}</div>` : ''}
         ${bagian('Di jalan', D.jalan, 'Tidak ada yang sedang diantar.')}
@@ -294,6 +298,7 @@ export function buatPanelAntar(ctx) {
       const cukup = kertas ? !!foto : AJ.ajTtdCukup(s.ajTtdN || 0);
       return h`${L1}<div class="lembar ${muncul}" data-k="lembar-antarTerima">
         ${kepala('Tanda terima · ' + sj.noSJ, (sj.namaPelanggan || 'tanpa nama') + (sj.alamat ? ' · ' + sj.alamat : ''))}
+        ${pitaKabar(s)}
         <div class="ket">${isiRingkas(sj)}</div>
         <input class="ketik-nama" type="text" value="${T.penerima}" data-ketik="ajTerimaKetik" data-kolom="penerima" placeholder="Nama yang menerima (boleh kosong)">
         <div class="label">Tanda tangan penerima</div>

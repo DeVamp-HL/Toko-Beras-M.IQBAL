@@ -25,7 +25,8 @@ MODUL = bundel_baru.MODUL_DATA + ['baru/js/inti/format.js', 'baru/js/layar/arsip
                                   'baru/js/layar/uang-logika.js']
 LAYAR = ['stok', 'uang', 'harga', 'pelanggan', 'menu', 'laporan', 'jual']
 DOM = 'baru/js/inti/dom.js'
-BERKAS = MODUL + ['baru/js/app.js', DOM] + ['baru/js/layar/%s.js' % n for n in LAYAR]
+PANEL = ['baru/js/layar/pesanan-panel.js', 'baru/js/layar/antar-panel.js']   # paket B (2 Des 2026): dibaca statis saja
+BERKAS = MODUL + ['baru/js/app.js', DOM] + ['baru/js/layar/%s.js' % n for n in LAYAR] + PANEL
 JAM = "var __KINI = new Date('2026-09-24T10:00:00+07:00').getTime(); Date.now = function () { return __KINI; };\n"
 
 
@@ -108,6 +109,28 @@ var U = susunKeluar({ untuk: 'toko', dari: 'dompet', perlu: 'Bensin antar', keti
 var pUang = PENOLONG.filter(function (p) { return p.nama === 'uang'; })[0];
 if (pUang && pUang.buat) { var UA = coba('uang-susunKeluar', pUang.buat, 'antre', U), UO = coba('uang-susunKeluar', pUang.buat, 'ok', U);
   ok('Uang › uang keluar (susunKeluar asli): kabar susunan "Tercatat · …"; selama antre layar berkata menunggu server', /^Tercatat · /.test(U.patch.kabar) && UA.kabar.indexOf(ANTRE + ' — ') === 0 && UA.kabar.indexOf('Tercatat') < 0 && UO.kabar === U.patch.kabar, J([U.patch.kabar, UA.kabar])); }
+
+// ---- 3b · paket B (2 Des 2026): "Sedang menyimpan…" SEJAK ketukan pertama — kabar SAAT penulis Firestore dipanggil
+var MENYIMPAN = typeof KABAR_MENYIMPAN === 'string' ? KABAR_MENYIMPAN : null;
+ok('toko.js: KABAR_MENYIMPAN = "Sedang menyimpan…"', MENYIMPAN === 'Sedang menyimpan…', MENYIMPAN);
+function saat(buat, r, tanpaKabar, awal) { var kabar = Object.assign({}, awal || {}); var pernah = false; var set = function (p) { if (p && p.kabar === MENYIMPAN) pernah = true; Object.assign(kabar, p); }; var dicatat = null;
+  setelPenulis({ tulis: function () { if (!dicatat) dicatat = { kabar: kabar.kabar, awas: kabar.kabarAwas, kp: kabar.kpPembalik }; return Promise.resolve({ ok: true }); } });
+  var f = buat(set); try { f(r, tanpaKabar).then(function () {}, function () {}); } catch (e) { /* susunan rusak */ } drainMicrotasks(); setelPenulis(null); return { dicatat: dicatat, akhir: kabar, pernah: pernah }; }
+PENOLONG.forEach(function (p) { if (!p.buat) return;
+  var X = saat(p.buat, R_CONTOH(), undefined, { kabar: 'kabar lama', kabarAwas: true, kpPembalik: 'cocok' });
+  ok(p.nama + ': SAAT penulis dipanggil kabar = "Sedang menyimpan…" (bukan merah)' + (p.nama === 'stok' ? ', tombol pembalik basi ikut hilang' : ''),
+    !!X.dicatat && X.dicatat.kabar === MENYIMPAN && !X.dicatat.awas && (p.nama !== 'stok' || X.dicatat.kp === null), J(X.dicatat));
+  if (p.nama !== 'jualUrung') { var T = saat(p.buat, { tolak: 'Contoh ditolak' });
+    ok(p.nama + ': susunan DITOLAK → tidak pernah "Sedang menyimpan…"', T.akhir.kabar === 'Contoh ditolak' && T.dicatat === null && !T.pernah, J(T)); }
+  if (p.bertahap) { var B = saat(p.buat, R_KELOMPOK());
+    ok(p.nama + ': jalur BERTAHAP juga berkata "Sedang menyimpan…" sejak awal', !!B.dicatat && B.dicatat.kabar === MENYIMPAN, J(B.dicatat)); }
+});
+var pH = PENOLONG.filter(function (p) { return p.nama === 'harga'; })[0];
+if (pH && pH.buat) { var K0 = saat(pH.buat, { dokumen: [], patch: { kabar: 'Tidak ada yang berubah' } });
+  ok('Harga: kiriman kosong → tidak memasang "Sedang menyimpan…"', K0.dicatat === null && !K0.pernah, J(K0)); }
+['uang', 'laporan'].forEach(function (n) { var p = PENOLONG.filter(function (q) { return q.nama === n; })[0]; if (!p || !p.buat) return;
+  var Q = saat(p.buat, R_CONTOH(), true, { kabar: 'kabar lama' });
+  ok(n + ': tulis(r, tanpaKabar) → kabar layar tidak disentuh (juga tidak "Sedang menyimpan…")', !!Q.dicatat && Q.dicatat.kabar === 'kabar lama' && Q.akhir.kabar === 'kabar lama', J(Q)); });
 
 // ---- 4 · Menu › lanjutkan kiriman bertahap
 if (LANJUT) {
@@ -278,6 +301,18 @@ def periksa(t):
               "kabar: kabarKiriman(h, 'Nota dibatalkan — '" in jl and "(h && h.simulasi ? 'SIMULASI — ' : '') + r.patch.kabar" not in jl, ''))
     app = t['baru/js/app.js']
     c.append(('app.js: layar Pelanggan ikut digambar ulang saat keadaan sambungan berubah (pilnya ikut berganti)', re.search(r'const GAMBAR_STATUS = \[[^\]]*\bpelanggan\.gambar\b', app) is not None, ''))
+    # paket B (2 Des 2026): handler Jual yang menulis langsung — kabar menyimpan dipasang SEBELUM await tulisDokumen
+    for nama, pola in (('catatReturTanpa', r'\n    catatReturTanpa: async \(\) => \{\n(.*?)\n    \},\n'), ('catatRetur', r'\n    catatRetur: async \(\) => \{\n(.*?)\n    \},\n'),
+                       ('batalkanNota', r'\n    batalkanNota: async \(\) => \{\n(.*?)\n    \},\n')):
+        b = potong(jl, pola); i = b.find('set({ kabar: KABAR_MENYIMPAN'); j = b.find('await tulisDokumen')
+        c.append(('Jual › ' + nama + ': "Sedang menyimpan…" dipasang SEBELUM await tulisDokumen', bool(b) and 0 <= i < j, 'menyimpan@%d await@%d' % (i, j)))
+    c.append(('Jual: pita di dalam lembar (pitaTolak) juga menggambar "Sedang menyimpan…" (tanpa merah); lembar retur & retur tanpa nota memakainya',
+              "s.kabar && (s.kabarAwas || s.kabar === KABAR_MENYIMPAN) ? h`<div class=\"pita-info ${s.kabarAwas ? 'awas' : ''}\" data-k=\"kabar-${k}\">" in jl and jl.count("${pitaTolak(s, 'retur')}") == 2, ''))
+    for pn in PANEL:
+        tp = t[pn]; tl = potong(tp, r'\n(  async function tulis\(r, sesudah\) \{\n.*?\n  \}\n)'); i = tl.find('set({ kabar: KABAR_MENYIMPAN'); j = tl.find('await tulisDokumen')
+        gl = potong(tp, r'\n(  function gambarLembar\(s, muncul, kepala, L1\) \{\n.*?\n  \}\n)')
+        c.append((pn.split('/')[-1] + ': tulis memasang "Sedang menyimpan…" sebelum await; lembar menggambar pita kabar (menyimpan + DITOLAK) di dalam lembar',
+                  0 <= i < j and "(s.kabar && (s.kabarAwas || s.kabar === KABAR_MENYIMPAN)" in tp and gl.count('${pitaKabar(s)}') == (2 if 'antar' in pn else 1), 'menyimpan@%d await@%d pita %d' % (i, j, gl.count('${pitaKabar(s)}'))))
     c += periksa_ketuk(t)
     return c, H.get('contoh')
 
@@ -311,6 +346,21 @@ KONTROL = [
     ('(g) katup tanpa tanda (janji lama melepas penahan baru)', {DOM: [('const lepas = () => { if (jalan.get(kunci) === tanda) jalan.delete(kunci); };', 'const lepas = () => { jalan.delete(kunci); };')]}),
     ('(h) penahan hanya lepas bila hasilnya benar', {DOM: [('r.then(lepas, (e) => { lepas(); lapor(e); });', 'r.then((v) => { if (v) lepas(); }, (e) => { lepas(); lapor(e); });')]}),
     ('(i) Enter memakai kunci kosong (tidak pernah ditahan)', {DOM: [('jalankan(el.dataset.enter, f, [el.value, el, ev], kunciKetukan(el.dataset.enter, el.dataset));', 'jalankan(el.dataset.enter, f, [el.value, el, ev], null);')]}),
+    # paket B (2 Des 2026) · "Sedang menyimpan…"
+    ('Stok tanpa kabar menyimpan', {'baru/js/layar/stok.js': [("set({ kabar: KABAR_MENYIMPAN, kabarAwas: false, kpPembalik: null });", "void 0;")]}),
+    ('Stok kabar menyimpan tanpa membuang tombol pembalik', {'baru/js/layar/stok.js': [("set({ kabar: KABAR_MENYIMPAN, kabarAwas: false, kpPembalik: null });", "set({ kabar: KABAR_MENYIMPAN, kabarAwas: false });")]}),
+    ('Uang tanpa kabar menyimpan', {'baru/js/layar/uang.js': [("if (!tanpaKabar && ((r.dokumen && r.dokumen.length) || (r.hapus && r.hapus.length))) set({ kabar: KABAR_MENYIMPAN, kabarAwas: false });", "")]}),
+    ('Uang memasang kabar menyimpan juga untuk tanpaKabar', {'baru/js/layar/uang.js': [("if (!tanpaKabar && ((r.dokumen", "if (((r.dokumen")]}),
+    ('Harga tanpa kabar menyimpan', {'baru/js/layar/harga.js': [("    if ((r.dokumen && r.dokumen.length) || (r.hapus && r.hapus.length)) set({ kabar: KABAR_MENYIMPAN, kabarAwas: false });", "")]}),
+    ('Harga memasang kabar menyimpan untuk kiriman kosong', {'baru/js/layar/harga.js': [("    if ((r.dokumen && r.dokumen.length) || (r.hapus && r.hapus.length)) set({ kabar: KABAR_MENYIMPAN, kabarAwas: false });", "    set({ kabar: KABAR_MENYIMPAN, kabarAwas: false });")]}),
+    ('Pelanggan tanpa kabar menyimpan', {'baru/js/layar/pelanggan.js': [("    if ((r.dokumen && r.dokumen.length) || (r.hapus && r.hapus.length)) set({ kabar: KABAR_MENYIMPAN, kabarAwas: false });", "")]}),
+    ('Menu tanpa kabar menyimpan', {'baru/js/layar/menu.js': [("    if ((r.dokumen && r.dokumen.length) || (r.hapus && r.hapus.length)) set({ kabar: KABAR_MENYIMPAN, kabarAwas: false });", "")]}),
+    ('Laporan tanpa kabar menyimpan', {'baru/js/layar/laporan.js': [("if (!tanpaKabar && ((r.dokumen && r.dokumen.length) || (r.hapus && r.hapus.length))) set({ kabar: KABAR_MENYIMPAN, kabarAwas: false });", "")]}),
+    ('Jual tulisPesanan tanpa kabar menyimpan', {'baru/js/layar/jual.js': [("    if (r.dokumen && r.dokumen.length) set({ kabar: KABAR_MENYIMPAN, kabarAwas: false });", "")]}),
+    ('Jual kirimUrung tanpa kabar menyimpan', {'baru/js/layar/jual.js': [("  async function kirimUrung(r, tambah) {\n    set({ kabar: KABAR_MENYIMPAN, kabarAwas: false });", "  async function kirimUrung(r, tambah) {\n    void 0;")]}),
+    ('Jual catatRetur: kabar menyimpan sesudah await (terlambat)', {'baru/js/layar/jual.js': [("      if (r.ikat) { const p = L.ikatTukar(S(), r.ikat); if (p.kabar) return set(p); return set(Object.assign({}, r.patch, p)); }\n      set({ kabar: KABAR_MENYIMPAN, kabarAwas: false });", "      if (r.ikat) { const p = L.ikatTukar(S(), r.ikat); if (p.kabar) return set(p); return set(Object.assign({}, r.patch, p)); }\n      void 0;")]}),
+    ('Jual pita lembar kembali hanya untuk DITOLAK', {'baru/js/layar/jual.js': [("(s.kabar && (s.kabarAwas || s.kabar === KABAR_MENYIMPAN) ? h`<div class=\"pita-info ${s.kabarAwas ? 'awas' : ''}\" data-k=\"kabar-${k}\">", "(s.kabar && s.kabarAwas ? h`<div class=\"pita-info ${s.kabarAwas ? 'awas' : ''}\" data-k=\"kabar-${k}\">")]}),
+    ('panel Antar tanpa pita kabar di lembar', {'baru/js/layar/antar-panel.js': [("' · surat jalan lahir bersama notanya (Bayar › Antar)')}\n        ${pitaKabar(s)}\n", "' · surat jalan lahir bersama notanya (Bayar › Antar)')}\n")]}),
     ('(j) app.js tidak mendengar aksi-ditahan', {'baru/js/app.js': [("document.addEventListener('aksi-ditahan', () => kabarSebentar(", "document.addEventListener('aksi-ditahan-x', () => kabarSebentar(")]}),
 ]
 

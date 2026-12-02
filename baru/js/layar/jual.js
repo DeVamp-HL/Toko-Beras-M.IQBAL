@@ -27,7 +27,7 @@ import { gambarStruk as gambarStrukKanvas, siapkanHuruf } from '../inti/struk-ka
 import * as KC from './karcis-logika.js';   // PUTARAN 20: rinci karcis kasir darurat lewat keranjang
 import { kunciPelanggan } from '../mesin/pembantu.js';
 import { hariIniIso, tanggalTutupAktif } from '../inti/format.js';
-import { sumberData, dengarkan, tulisDokumen, tulisBertahap, tolakKunciTanggal, kabarKiriman, ambilTandaKenal, versiIsi } from '../data/toko.js';
+import { KABAR_MENYIMPAN, sumberData, dengarkan, tulisDokumen, tulisBertahap, tolakKunciTanggal, kabarKiriman, ambilTandaKenal, versiIsi } from '../data/toko.js';
 import { tombolAkun, tombolLuarKisi, batasBarisNota, batasDokumenKirim, bukanOwner, hakAkun, bolehMintaOwner } from './akses-layar.js';
 // owner 7 Okt (JS2-C): batas nego per orang + Buku Nego; keputusan owner atas permintaan nego = penyusun papan persetujuan yang sama (Menu › Sistem › Peran)
 import * as NG from './nego-logika.js';
@@ -300,6 +300,7 @@ export function pasangLayarJual(akar, opsi) {
     catatReturTanpa: async () => {
       const r = RT.susunReturTanpaNota(S(), L.waktuSekarang(S().sekarang || undefined));
       if (r.tolak) return set({ kabar: r.tolak, kabarAwas: true, rtYakin: !!r.perluYakin });
+      set({ kabar: KABAR_MENYIMPAN, kabarAwas: false });   // paket B (2 Des 2026): kabar sejak ketukan pertama
       try { const h = await tulisDokumen(r.dokumen); if (h && h.gagal) return set({ kabar: 'DITOLAK, retur tidak tersimpan: ' + h.pesan, kabarAwas: true });
         set(Object.assign({}, r.patch, { kabar: kabarKiriman(h, r.patch.kabar) })); } catch (e) { set({ kabar: 'GAGAL mencatat retur: ' + (e && e.message ? e.message : e), kabarAwas: true }); }
     },
@@ -313,6 +314,7 @@ export function pasangLayarJual(akar, opsi) {
       const p = L.susunPembatalan(S().notaTerakhir, 'Diurungkan dari sistem baru');
       if (!p) return set({ notaTerakhir: null, kabar: 'Tidak ada nota yang bisa dibatalkan', kabarAwas: true });
       if (p.tolak) return set({ kabar: p.tolak, kabarAwas: true });
+      set({ kabar: KABAR_MENYIMPAN, kabarAwas: false });   // paket B (2 Des 2026): kabar sejak ketukan pertama
       try {
         // putaran 25: tandai-batal + cabut kantong/pelunasan/retur dalam SATU kiriman yang hasilnya diperiksa (dulu dua kiriman, hasil tidak diperiksa:
         // kalau yang pertama ditolak server, yang kedua tetap jalan dan layar tetap bilang "dibatalkan")
@@ -369,6 +371,7 @@ export function pasangLayarJual(akar, opsi) {
       const r = RT.susunRetur(S(), L.waktuSekarang(S().sekarang || undefined));
       if (r.tolak) return set({ kabar: r.tolak, kabarAwas: true });
       if (r.ikat) { const p = L.ikatTukar(S(), r.ikat); if (p.kabar) return set(p); return set(Object.assign({}, r.patch, p)); }
+      set({ kabar: KABAR_MENYIMPAN, kabarAwas: false });   // paket B (2 Des 2026): kabar sejak ketukan pertama
       try {
         const h = await tulisDokumen(r.dokumen);
         if (h && h.gagal) return set({ kabar: 'DITOLAK, retur tidak tersimpan: ' + h.pesan, kabarAwas: true });
@@ -495,6 +498,7 @@ export function pasangLayarJual(akar, opsi) {
   }
   // putaran 25: tarik balik rincian — satu kiriman yang diperiksa hasilnya; rincian besar dari bulan lalu dikirim BERTAHAP (karcis asli dipulihkan paling akhir)
   async function kirimUrung(r, tambah) {
+    set({ kabar: KABAR_MENYIMPAN, kabarAwas: false });   // paket B (2 Des 2026): kabar sejak ketukan pertama
     try {
       const h = r.kelompok ? await tulisBertahap('Tarik balik rincian karcis', r.kelompok) : await tulisDokumen(r.dokumen, r.hapus, { jejakHapus: 'kantong rincian yang ditarik balik' });
       if (h && h.gagal) return set({ kabar: 'DITOLAK, rincian tidak (seluruhnya) ditarik balik: ' + h.pesan, kabarAwas: true });
@@ -503,6 +507,7 @@ export function pasangLayarJual(akar, opsi) {
   }
   async function tulisUmum(r) {
     if (r.tolak) return set({ kabar: r.tolak, kabarAwas: true });
+    if ((r.dokumen && r.dokumen.length) || (r.hapus && r.hapus.length)) set({ kabar: KABAR_MENYIMPAN, kabarAwas: false });   // paket B (2 Des 2026): kabar sejak ketukan pertama
     try {
       const h = await tulisDokumen(r.dokumen || [], r.hapus);
       if (h && h.gagal) return set({ kabar: 'DITOLAK: ' + h.pesan, kabarAwas: true });
@@ -512,6 +517,7 @@ export function pasangLayarJual(akar, opsi) {
   // putaran 27: setelan (arsip / hapus nama) — sama dengan tulisUmum, tapi memberi tahu berhasil-tidaknya
   async function tulisSetelan(r) {
     if (r.tolak) { set({ kabar: r.tolak, kabarAwas: true }); return false; }
+    if ((r.dokumen && r.dokumen.length) || (r.hapus && r.hapus.length)) set({ kabar: KABAR_MENYIMPAN, kabarAwas: false });   // paket B (2 Des 2026): kabar sejak ketukan pertama
     try {
       const h = await tulisDokumen(r.dokumen || [], r.hapus);
       if (h && h.gagal) { set({ kabar: 'DITOLAK: ' + h.pesan, kabarAwas: true }); return false; }
@@ -669,6 +675,7 @@ export function pasangLayarJual(akar, opsi) {
   }
   async function tulisPesanan(r) {
     if (r.tolak) return set({ kabar: r.tolak, kabarAwas: true });
+    if (r.dokumen && r.dokumen.length) set({ kabar: KABAR_MENYIMPAN, kabarAwas: false });   // paket B (2 Des 2026): kabar sejak ketukan pertama
     try {
       const h = await tulisDokumen(r.dokumen);
       if (h && h.gagal) return set({ kabar: 'DITOLAK: ' + h.pesan, kabarAwas: true });
@@ -678,6 +685,7 @@ export function pasangLayarJual(akar, opsi) {
   // panel isi ulang wadah (takar demi takar) — penangan bersama dengan layar Stok
   async function tulisWadah(r) {
     if (r.tolak) { set({ kabar: r.tolak, kabarAwas: true }); return false; }
+    if ((r.dokumen && r.dokumen.length) || (r.hapus && r.hapus.length)) set({ kabar: KABAR_MENYIMPAN, kabarAwas: false });   // paket B (2 Des 2026): kabar sejak ketukan pertama
     // owner 7 Okt (karung bekas): kelahiran hari ini yang dicabut ikut dihapus di kiriman yang sama (r.hapus, owner) — pola tulis() layar Stok; tanpa ini kabarnya berbohong
     try { const x = await tulisDokumen(r.dokumen, r.hapus, { jejakHapus: r.jejakHapus }); if (x && x.gagal) { set({ kabar: 'DITOLAK: ' + x.pesan, kabarAwas: true }); return false; }
       set(Object.assign({}, r.patch, { kabar: kabarKiriman(x, r.patch.kabar) })); return true; }
@@ -1086,7 +1094,8 @@ export function pasangLayarJual(akar, opsi) {
 
   // 1 Okt (sapuan sesudah #84): ketukan di dalam lembar yang DITOLAK (kabarAwas) dulu cuma tergambar di kotak kabar atas layar — di HP tertutup lembar,
   // layar diam. Lembar yang tombolnya bisa menolak menggambar kalimatnya sendiri, dekat tombol itu (pola lembar retur).
-  const pitaTolak = (s, k) => (s.kabar && s.kabarAwas ? h`<div class="pita-info awas" data-k="kabar-${k}">${s.kabar}</div>` : '');
+  // paket B (2 Des 2026): + 'Sedang menyimpan…' (tanpa merah) — di HP lembar menutupi kotak kabar atas; ketukan di lembar harus terlihat berjalan
+  const pitaTolak = (s, k) => (s.kabar && (s.kabarAwas || s.kabar === KABAR_MENYIMPAN) ? h`<div class="pita-info ${s.kabarAwas ? 'awas' : ''}" data-k="kabar-${k}">${s.kabar}</div>` : '');
   // B2 (owner 17 Nov 2026): bukan-owner yang boleh bon → minta persetujuan owner; pita menyebut permintaan terakhir (menunggu / ditolak + alasannya)
   const pitaMintaKredit = (s, bonN) => {
     const a = opsi.akun ? opsi.akun() : null; const tb = tombolAkun(a, 'jualBon'); const mb = bolehMintaOwner(a) || {};
@@ -1197,7 +1206,7 @@ export function pasangLayarJual(akar, opsi) {
         ${d.bon ? '' : tukar ? h`<div class="pita-info">Tukar: nilai ${RP(n.nilai)} dipotong dari keranjang pengganti. Retur + penjualan penggantinya dicatat BERSAMA saat nota dicatat — tidak bisa bon, tidak bisa bayar sebagian.</div>`
           : h`<div class="ket" style="cursor: pointer; text-decoration: underline;" data-aksi="rtTimpa">${s.rtTimpa ? 'pakai hitungan sistem ' + RP(n.nilai) : 'kembalikan LEBIH KECIL dari hitungan sistem?'}</div>
             ${s.rtTimpa ? h`<input class="ketik-nama" id="rtNominal" type="text" inputmode="numeric" value="${s.rtNominal}" data-ketik="rtNominal" placeholder="uang yang dikembalikan (Rp), paling banyak ${RP(n.nilai)}"><input class="ketik-nama" id="rtAlasanTimpa" type="text" value="${s.rtAlasanTimpa}" data-ketik="rtAlasanTimpa" placeholder="kenapa lebih kecil (wajib, jejak permanen)">` : ''}`}
-        ${s.kabar && s.kabarAwas ? h`<div class="pita-info awas">${s.kabar}</div>` : ''}
+        ${pitaTolak(s, 'retur')}
         <div class="utama" data-aksi="catatRetur">${d.bon ? 'CATAT RETUR · bon dipotong ' + RP(n.nilai) : tukar ? 'IKAT KE KERANJANG · pilih penggantinya' : 'CATAT RETUR · uang keluar ' + RP(s.rtTimpa ? L.angkaRupiah(s.rtNominal) : n.nilai)}</div>
       </div>`;
     }
@@ -1220,7 +1229,7 @@ export function pasangLayarJual(akar, opsi) {
         <div class="tombol-baris"><div class="kaca-btn ${tukar ? '' : 'aktif'}" data-aksi="rtPenyelesaian" data-v="refund">Uang kembali</div><div class="kaca-btn ${tukar ? 'aktif' : ''}" data-aksi="rtPenyelesaian" data-v="tukar">Tukar barang</div></div>
         ${tukar ? h`<input class="ketik-nama" id="rtSelisih" type="text" value="${s.rtSelisih}" data-ketik="rtSelisih" placeholder="selisih tukar (Rp) — 0 kalau tidak ada; minus = pembeli menambah"><div class="pita-info">Penggantinya dijual seperti biasa dengan pil <b>pengganti retur</b> di baris keranjang (omzet Rp0, modal tetap keluar).</div>`
           : h`<input class="ketik-nama" id="rtNominal" type="text" inputmode="numeric" value="${s.rtNominal}" data-ketik="rtNominal" placeholder="uang yang dikembalikan (Rp) — wajib">`}
-        ${s.kabar && s.kabarAwas ? h`<div class="pita-info awas">${s.kabar}</div>` : ''}
+        ${pitaTolak(s, 'retur')}
         <div class="utama ${s.rtYakin ? 'pegas' : ''}" data-aksi="catatReturTanpa">${s.rtYakin ? 'YA, MEMANG BENAR — CATAT' : tukar ? 'CATAT RETUR TUKAR (tanpa nota)' : 'CATAT RETUR · uang keluar ' + RP(L.angkaRupiah(s.rtNominal))}</div>
       </div>`;
     }

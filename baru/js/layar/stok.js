@@ -26,7 +26,7 @@ import { kartuTerima, lembarTerima, aksiPanelTerima } from './terima-barang-pane
 import { kartuFotoNota, aksiPanelFotoNota } from './foto-nota-panel.js';   // paket P8 (owner 27 Nov 2026, A94 · rules v26): foto nota kedatangan tunai & bon — owner + tablet Penjaga laci
 import { adeganIsiUlang, adeganBukaKarung, adeganAdukan } from './adegan.js';
 import { gulirkan, sekali } from '../inti/gerak.js';
-import { sumberData, dengarkan, tulisDokumen, tulisBertahap, tolakKunciTanggal, kabarKiriman, kunciLuarCache } from '../data/toko.js';
+import { KABAR_MENYIMPAN, sumberData, dengarkan, tulisDokumen, tulisBertahap, tolakKunciTanggal, kabarKiriman, kunciLuarCache } from '../data/toko.js';
 import { kunciKemasan } from '../mesin/pembantu.js';
 import { jbKelompokStok } from './jenis-beras-logika.js';
 import * as VR from './varian-logika.js';
@@ -94,6 +94,7 @@ export function pasangLayarStok(akar, opsi) {
   // (r.kelompok: koreksi/hapus adukan) dikirim BERTAHAP; tolakan kunci membawa tombol pembalik (r.pembalik = 'cocok' → Cocokkan hari ini)
   async function tulis(r) {
     if (r.tolak) { set({ kabar: r.tolak, kabarAwas: true, kpPembalik: r.pembalik || null }); return false; }
+    if ((r.dokumen && r.dokumen.length) || (r.hapus && r.hapus.length) || r.kelompok) set({ kabar: KABAR_MENYIMPAN, kabarAwas: false, kpPembalik: null });   // paket B (2 Des 2026): kabar sejak ketukan pertama (tombol pembalik basi ikut hilang)
     try { const x = r.kelompok ? await tulisBertahap(r.judulBertahap || 'Koreksi stok bertahap', r.kelompok) : await tulisDokumen(r.dokumen || [], r.hapus, { jejakHapus: r.jejakHapus });
       if (x && x.gagal) { set({ kabar: 'DITOLAK: ' + x.pesan, kabarAwas: true }); return false; }
       set(Object.assign({}, r.patch, { kpPembalik: null, kabar: kabarKiriman(x, r.patch.kabar) + (x && x.potongan > 1 ? ' (dikirim ' + x.potongan + ' tahap)' : '') })); return true; }

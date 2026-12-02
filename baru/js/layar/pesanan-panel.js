@@ -6,7 +6,7 @@ import { h } from '../inti/dom.js';
 import { RP, tanggalPendek, hariIniIso } from '../inti/format.js';
 import * as PO from './pesanan-logika.js';
 import { tombolAkun, bukanOwner } from './akses-layar.js';
-import { tulisDokumen, kabarKiriman } from '../data/toko.js';
+import { KABAR_MENYIMPAN, tulisDokumen, kabarKiriman } from '../data/toko.js';
 import { daftarBarang } from './stok-logika.js';
 
 const KABAR_PERMISI = 'Server belum membuka pesanan & jadwal rutin untuk tablet (rules v11 — diterbitkan owner di Firebase Console). Sesudah terbit, coba lagi.';
@@ -25,6 +25,7 @@ export function buatPanelPesanan(ctx) {
   const tahan = () => { const tb = boleh(); if (!tb.boleh) { set({ kabar: tb.kalimat, kabarAwas: true }); return true; } return false; };
   async function tulis(r, sesudah) {
     if (!r || r.tolak) return set({ kabar: (r && r.tolak) || 'Tidak ada yang ditulis', kabarAwas: true });
+    if (r.dokumen && r.dokumen.length) set({ kabar: KABAR_MENYIMPAN, kabarAwas: false });   // paket B (2 Des 2026): kabar sejak ketukan pertama
     try {
       const x = await tulisDokumen(r.dokumen || []);
       if (x && x.gagal) return set({ kabar: 'DITOLAK: ' + (/permission/i.test(x.pesan || '') ? KABAR_PERMISI : x.pesan), kabarAwas: true });
@@ -149,12 +150,15 @@ export function buatPanelPesanan(ctx) {
       ${formBuka(s, o)}
     </div>`;
   }
+  // paket B (2 Des 2026): kabar menyimpan / DITOLAK di dalam lembar — di HP < 1100 px lembar menutupi kotak kabar atas layar
+  const pitaKabar = (s) => (s.kabar && (s.kabarAwas || s.kabar === KABAR_MENYIMPAN) ? h`<div class="pita-info ${s.kabarAwas ? 'awas' : ''}" data-k="kabar-ps">${s.kabar}</div>` : '');
   function gambarLembar(s, muncul, kepala, L1) {
     const tb = boleh(); const Hr = hari();
     const ingat = PO.poPengingat(Hr); let stok = []; try { stok = PO.poCekStok(Hr, daftarBarang()); } catch (e) { stok = []; }
     const awas = stok.filter((x) => x.awas || !x.dikenal); const daftar = PO.poDaftarAktif(s.psSaring); const jadiNota = ctx.jadiNota(s.psSaring, Hr); const jadwal = PO.poJadwalSemua();
     return h`${L1}<div class="lembar ${muncul}" data-k="lembar-pesanan">
       ${kepala('Pesanan', 'BUKAN uang & BUKAN stok sampai notanya dicatat · dipesan → diantar → jadi nota → lunas · uang muka memotong notanya')}
+        ${pitaKabar(s)}
       ${s.psDraf ? gambarForm(s) : h`<div class="kaca-btn aktif ${tb.boleh ? '' : 'redup'}" data-aksi="psBaru" data-k="ps-baru">+ pesanan baru (dari katalog)</div>`}
       ${ingat.length ? h`<div class="label" data-k="ps-ingat-label">Order rutin — perlu dibuat · ${ingat.length}</div>
         <div class="daftar-nama" data-k="ps-ingat">${ingat.map((x) => h`<div class="ps-kartu" data-k="psi-${x.jadwal.id}-${x.tanggal}">
