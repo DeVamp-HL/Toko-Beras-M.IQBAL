@@ -106,6 +106,10 @@ jobs:
         if: matrix.bagian == 1
         run: python3 alat-uji/periksa_ketuk_ganda.py && python3 alat-uji/periksa_ketuk_ganda.py --kontrol
 
+      - name: "Sistem baru — paket B (2 Des 2026): ketukan ganda ujung ke ujung (layar asli + delegasi asli: Stok owner & tablet, Pelanggan, Harga, Uang, Laporan, Jual + panel) + kontrol positif"
+        if: matrix.bagian == 3
+        run: python3 alat-uji/uji_ketuk_ganda.py && python3 alat-uji/uji_ketuk_ganda.py --kontrol
+
       - name: "Sistem baru — logika layar Jual (kotak pasir) + kontrol positif"
         if: matrix.bagian == 2
         run: python3 alat-uji/uji_jual_baru.py && python3 alat-uji/uji_jual_baru.py --kontrol
