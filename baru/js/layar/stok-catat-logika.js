@@ -21,8 +21,8 @@ import { RP, hariIniIso, tanggalPendek } from '../inti/format.js';
 import { hppKeluarPerKg, nilaiSelisihKg } from '../mesin/modal-fifo.js';
 // paket A (UK-3): patokan kas yang dikoreksi membawa jam pasang aslinya (modul daun waktu-tutup-logika)
 import { wtTitikKoreksi } from './waktu-tutup-logika.js';
-// paket C (SCM-1): modal per kemasan beli-jadi satu rumus dengan persetujuan titipan upah bongkar / ongkos kirim
-import { tpModalPerKemasan } from './titipan-logika.js';
+// paket C (SCM-1): modal per kemasan beli-jadi satu rumus dengan persetujuan titipan upah bongkar / ongkos kirim; SCM-2: titipan upah bongkar / ongkir yang masih menunggu
+import { tpModalPerKemasan, tpBongkarMenunggu } from './titipan-logika.js';
 // Tahap 6 (owner 25 Nov 2026): berat asli karung per kedatangan (Cocokkan tumpukan)
 import { baAda, baKgTumpukan } from './berat-asli-logika.js';
 import { hitunganFisik, tumpukanGudang, aturWadah, pindahNama, semuaKarungTerbuka, karungUntukWadah, karungBelakang, beratKarungBuka, ckCocokTerakhir, ckKalimatMundur, kolamDitutup } from './jual-logika.js';
@@ -553,6 +553,16 @@ export function susunSimpanMasuk(draf, w, yakin) {
   const mundur = lama ? '' : ckKalimatMundur(draf.tanggal, h.sah.map((b) => ({ nama: b.merkSimpan, cocok: ckCocokTerakhir(b.merkSimpan) })), 'datang');
   if (mundur && !yakin) return { tolak: mundur, perluYakin: true };
   if (lama && ckKosong(draf.alasan)) return { tolak: 'Koreksi kedatangan butuh alasan (mis. salah ketik harga)' };
+  // paket C (SCM-2, 2 Des 2026): upah bongkar / ongkos kirim kedatangan ini masih TITIPAN tablet yang menunggu → koreksi yang MENGUBAH bongkar / ongkir ditolak
+  // (diketik di sini + titipannya disetujui = terhitung dua kali). Koreksi lain (harga, nama, timbang, potong, koreksi HPP) membawa bongkar apa adanya → lolos.
+  if (lama) { const T = tpBongkarMenunggu(lama.id); const kini = Math.round(Number(lama.biayaBongkar) || 0);
+    if (T.n > 0 && (Math.round(h.bongkar + h.ongkir) !== kini || Math.round(h.ongkir) !== ckOngkir(lama))) return { tolak: T.kalimat };
+    // PENJAGA DRAF BASI: biaya bongkar kedatangan berubah sejak lembar koreksi dibuka (titipan tablet disetujui di perangkat ini atau perangkat lain) — draf
+    // lama akan menimpa upah bongkar yang sudah keluar dari laci (titipannya tidak bisa disetujui ulang). Draf lama tanpa biayaBongkarAwal (sebelum 2 Des
+    // 2026): ditolak bila kedatangan sudah bertitipan dan angkanya beda. Pemanggil lain membuat draf tepat sebelum menyimpan, jadi selalu lolos.
+    const awal = draf.biayaBongkarAwal;
+    const basi = awal !== undefined && awal !== null ? Math.round(Number(awal) || 0) !== kini : Array.isArray(lama.bongkarTitipan) && lama.bongkarTitipan.length > 0 && Math.round(h.bongkar + h.ongkir) !== kini;
+    if (basi) return { tolak: 'Upah bongkar / ongkos kirim kedatangan ini berubah sejak lembar koreksi dibuka (titipan tablet disetujui) — tutup lembar koreksi lalu buka lagi' }; }
   // putaran 25: kedatangan bulan terkunci tidak bisa dikoreksi (K2); kedatangan baru tidak boleh bertanggal bulan terkunci
   const kunci = (lama && tolakKunci('batchMasuk', lama, 'kedatangan ini tidak bisa dikoreksi. Jumlah kg yang salah: Stok › Cocokkan HARI INI. harga modal kedatangan bulan terkunci tidak bisa dikoreksi; selisihnya terbawa ke HPP penjualan sisa stoknya (keputusan owner K2)')) || tolakKunciTanggal(draf.tanggal, 'kedatangan tidak bisa dicatat di bulan itu; catat dengan tanggal hari ini dan sebut tanggal aslinya di alasan');
   if (kunci) return { tolak: kunci, pembalik: lama ? 'cocok' : '' };
@@ -751,7 +761,7 @@ export function drafDariKedatangan(id) {
   const b = ambilSemuaBatch().find((x) => String(x.id) === String(id)); if (!b) return null;
   return { id: b.id, tanggal: b.tanggal || '', pemasok: b.pemasok || '', caraBayar: b.caraBayar === 'utang' ? 'utang' : 'tunai', bongkar: String((Number(b.biayaBongkar) || 0) - ckOngkir(b)), ongkir: ckOngkir(b) ? String(ckOngkir(b)) : '',
     baris: (b.merkList || []).filter((m) => m.bentuk !== 'bal').map((m) => Object.assign({ merk: m.merk || '', merkAsal: m.merk || '', jumlahKarung: String(m.jumlahKarung || ''), beratKarung: Number(m.beratKarung) || 50, hargaPerKg: String(m.hargaPerKg || '') }, m.merkPemasok ? { merkPemasok: String(m.merkPemasok) } : {}, Number(m.kgPotong) > 0 ? { kgPotong: String(m.kgPotong).replace('.', ',') } : {}, Number(m.kgRetur) > 0 ? { kgRetur: String(m.kgRetur).replace('.', ',') } : {}, tmDraf(m))), catatanBebas: String(b.catatanBebas || ''), alasan: '', fondasi: ccFondasi(b), adaBal: (b.merkList || []).some((m) => m.bentuk === 'bal'),
-    ikutTimbang: kedatanganIkutTimbang(b) };   // merkAsal: hanya di draf, tidak ditulis; paket brief 9 Okt: isian timbang & mutu ikut (tmDraf); Tahap 6: kedatangan ikut timbang tetap ikut timbang saat dikoreksi
+    ikutTimbang: kedatanganIkutTimbang(b), biayaBongkarAwal: Math.round(Number(b.biayaBongkar) || 0) };   // paket C (SCM-2): biayaBongkarAwal = penjaga draf basi (hanya di draf); merkAsal: hanya di draf, tidak ditulis; paket brief 9 Okt: isian timbang & mutu ikut (tmDraf); Tahap 6: kedatangan ikut timbang tetap ikut timbang saat dikoreksi
 }
 /** Tahap 6: kedatangan ini membukukan stok dari hasil timbang (ada baris ber-kgTerima)? */
 export function kedatanganIkutTimbang(b) { return !!b && (b.merkList || []).some((m) => m && m.bentuk !== 'bal' && Number(m.kgTerima) > 0); }

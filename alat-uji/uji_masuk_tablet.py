@@ -128,6 +128,12 @@ cek('bon RODA CONTOH bertambah persis nilai nota kedatangan tablet (46.250.000)'
 var TT = tbmData(BM, { terbaca: false, titipSupir: 1000000 }); var GT = tbmGaris(TT, { nama: 'Toko Contoh' }, 'pemasok', { tanggal: W.tanggal, jam: W.jam, oleh: 'Penjaga A' });
 cek('tanda terima tablet: bon, angka buku tidak terbaca, uang ke supir 1.000.000 tertulis; sisa ditulis tangan', TT.bayar.keadaan === 'takTerbaca' && TT.bayar.titipSupir === 1000000 && GT.some(function (g) { return g.kiri === 'Dibayar ke supir' && g.kanan === 'Rp1.000.000'; }) && GT.some(function (g) { return g.kiri === 'Sisa: Rp'; }), GT.filter(function (g) { return !g.garis; }).map(function (g) { return g.kiri + ' | ' + g.kanan; }));
 
+// ---------- paket C (SCM-2, 2 Des 2026): koreksi kedatangan selagi upah bongkar masih TITIPAN tablet yang menunggu ----------
+var dK = drafDariKedatangan(BM.id); var alasanK = function (d, o) { return Object.assign(JSON.parse(J(d)), { alasan: 'salah ketik harga' }, o || {}); };
+var KA = _ssm(alasanK(dK, { bongkar: '70.000' }), W2, true); var dHarga = alasanK(dK); dHarga.baris[1].hargaPerKg = '14.400'; var KB0 = _ssm(dHarga, W2, true);
+cek('SCM-2 koreksi selagi titipan upah bongkar 70.000 MENUNGGU: mengetik bongkar 70.000 → DITOLAK (terhitung dua kali); koreksi harga saja (bongkar tetap 0) → lolos; titipan menunggu terbaca Rp70.000',
+  dK.bongkar === '0' && dK.biayaBongkarAwal === 0 && /masih TITIPAN dari tablet yang menunggu \(Rp70\.000\)/.test(KA.tolak || '') && !KB0.tolak && KB0.dokumen[0].koleksi === 'batchMasuk' && KB0.dokumen[0].data.biayaBongkar === 0
+  && tpBongkarMenunggu(BM.id).n === 1 && tpBongkarMenunggu(BM.id).rp === 70000, [KA.tolak, KB0.tolak, tpBongkarMenunggu(BM.id)]);
 // ---------- owner menyetujui upah bongkar ----------
 var PB = tpSusunPutus(TB.id, 'setuju', {}, W2);
 cek('setujui upah bongkar = kedatangan ditulis ulang dengan biayaBongkar 70.000 & bongkarTitipan; tanpa dokumen uang lain', PB.dokumen && PB.dokumen.length === 2 && PB.dokumen[1].koleksi === 'batchMasuk' && PB.dokumen[1].data.biayaBongkar === 70000 && J(PB.dokumen[1].data.bongkarTitipan) === J([TB.id]) && PB.dokumen[1].data.tanggal === '2026-09-19', PB.tolak || PB.dokumen[1].data);
@@ -135,6 +141,12 @@ tulis(PB);
 var laci2 = rumusLaci('2026-09-19');
 cek('sesudah disetujui: laci di buku tanggal DATANG berkurang tepat 70.000 (bongkar dari laci), titipannya keluar dari perkiraan', laci1.seharusnya - laci2.seharusnya === 70000 && tpMenungguSampai('2026-09-19').rp - titip0 === 1000000, [laci1.seharusnya, laci2.seharusnya]);
 cek('upah bongkar tidak bisa ditulis dua kali', (function () { var m = cacheMentah('persetujuan').find(function (x) { return x.id === TB.id; }); var lama = m.status; m.status = 'menunggu'; var x = tpSusunPutus(TB.id, 'setuju', {}, W2); m.status = lama; return /dua kali/.test(x.tolak || ''); })());
+// SCM-2 sesudah disetujui: lembar koreksi yang dibuka SEBELUM titipan disetujui (draf basi) → ditolak, juga draf lama tanpa penanda; lembar dibuka lagi → lolos
+var KBasi = _ssm(dHarga, W2, true); var dLama = JSON.parse(J(dHarga)); delete dLama.biayaBongkarAwal; var KLama = _ssm(dLama, W2, true);
+var dBaru = alasanK(drafDariKedatangan(BM.id)); var KBaru = _ssm(dBaru, W2, true);
+cek('SCM-2 draf basi: koreksi harga dari lembar yang dibuka SEBELUM titipan disetujui → DITOLAK (upah bongkar 70.000 tidak tertimpa 0), juga draf lama tanpa penanda; lembar dibuka lagi (bongkar 70.000) → lolos, titipan menunggu 0',
+  /berubah sejak lembar koreksi dibuka/.test(KBasi.tolak || '') && /berubah sejak lembar koreksi dibuka/.test(KLama.tolak || '') && dBaru.bongkar === '70000' && !KBaru.tolak && KBaru.dokumen[0].data.biayaBongkar === 70000 && tpBongkarMenunggu(BM.id).n === 0,
+  [KBasi.tolak || (KBasi.dokumen && KBasi.dokumen[0].data.biayaBongkar), KLama.tolak, KBaru.tolak, tpBongkarMenunggu(BM.id).n]);
 
 // ---------- owner menyetujui bayar supir ----------
 var PL = tpBonPilihan(TS.id, new Date(W2.kini));
@@ -164,6 +176,8 @@ cek('tablet ongkos kirim: TIDAK ditulis di kedatangan (bongkar 0, tanpa kolom on
 cek('tablet: kabar owner menyebut potongan, yang ditolak, dan ongkos kirim', /DIPOTONG 15 kg \(Rp195\.000\)/.test(K3.teks) && /DITOLAK: Pandan Contoh 5 karung/.test(K3.teks) && /ongkos kirim Rp150\.000/.test(K3.teks) && /Sudah dipotong 15 kg/.test(R3.patch.kabar), [K3.teks, R3.patch && R3.patch.kabar]);
 tulis(R3); var P3 = tpSusunPutus(T3.id, 'setuju', {}, W2); var B3 = P3.dokumen ? P3.dokumen.find(function (x) { return x.koleksi === 'batchMasuk'; }) : null;
 cek('owner menyetujui ongkos kirim: kedatangan ditulis ulang — biayaBongkar 150.000 (dibaca mesin) DAN ongkosKirim 150.000; riwayatnya menyebut ongkos kirim', !!B3 && B3.data.biayaBongkar === 150000 && B3.data.ongkosKirim === 150000 && ckOngkir(B3.data) === 150000 && /ongkos kirim Rp150\.000/.test(B3.data.riwayat[B3.data.riwayat.length - 1].teks) && B3.data.merkList[0].totalKg === 985 && B3.data.potongan.length === 1, P3.tolak || (B3 && B3.data));
+var K3o = _ssm(Object.assign(drafDariKedatangan(BM3.id), { ongkir: '150.000', alasan: 'ongkos kirim lupa' }), W2, true);
+cek('SCM-2 ongkos kirim kedatangan tablet masih TITIPAN 150.000 → mengetik ongkos kirim 150.000 di koreksi DITOLAK', /masih TITIPAN dari tablet yang menunggu \(Rp150\.000\)/.test(K3o.tolak || ''), K3o.tolak || '');
 tulis(P3);
 // upah bongkar 50.000 + ongkos kirim 100.000 di satu kedatangan: dua titipan (bukan kembar); keduanya disetujui → biayaBongkar 150.000, ongkos kirim 100.000
 var DRAF4 = { pemasok: 'RODA CONTOH', bongkar: '50.000', ongkir: '100.000', bayarSupir: '', baris: [{ merk: 'Angsa', jumlahKarung: '30', beratKarung: 50, hargaPerKg: '13000' }] };
@@ -433,6 +447,11 @@ def main():
             # paket C (SCM-1, 2 Des 2026): modal kemasan jadi ikut upah bongkar / ongkos kirim titipan tablet
             ('SCM-1: persetujuan upah bongkar tanpa menyelaraskan pasangan beli-jadi', TPL, T.replace("const SB = tpSelaraskanBeliJadi(uang.data, w, nmB + ' ' + RP(n) + ' dari titipan tablet (' + siapa + ') disetujui owner'); if (SB.tolak) return { tolak: SB.tolak }; tambahan = SB.dokumen;", "")),
             ('SCM-1: pasangan beli-jadi tidak ketemu tetap disetujui', TPL, T.replace("    if (cocok.length !== 1) return TOLAK;\n", "    if (cocok.length !== 1) continue;\n")),
+            # paket C (SCM-2, 2 Des 2026): koreksi kedatangan selagi upah bongkar / ongkir masih titipan; draf basi
+            ('SCM-2: koreksi boleh mengetik bongkar selagi titipannya menunggu', SC, t[SC].replace("    if (T.n > 0 && (Math.round(h.bongkar + h.ongkir) !== kini", "    if (false && (Math.round(h.bongkar + h.ongkir) !== kini")),
+            ('SCM-2: draf basi menimpa upah bongkar yang sudah disetujui', SC, t[SC].replace("    if (basi) return { tolak: 'Upah bongkar / ongkos kirim kedatangan ini berubah", "    if (false) return { tolak: 'Upah bongkar / ongkos kirim kedatangan ini berubah")),
+            ('SCM-2: draf lama tanpa penanda tidak dijaga', SC, t[SC].replace(": Array.isArray(lama.bongkarTitipan) && lama.bongkarTitipan.length > 0 && Math.round(h.bongkar + h.ongkir) !== kini;", ": false;")),
+            ('SCM-2: titipan yang sudah disetujui tetap dianggap menunggu', TPL, T.replace("tpJenis(m) === 'bongkar' && (m.status || 'menunggu') === 'menunggu' && String(m.batchId", "tpJenis(m) === 'bongkar' && String(m.batchId")),
             ('SCM-1: jalur owner menulis modal kemasan tanpa porsi bongkar', SC, t[SC].replace("b.hppPerUnit = tpModalPerKemasan(b.subtotalHarga, x.alokasiBongkar, b.jumlahKarung);", "b.hppPerUnit = tpModalPerKemasan(b.subtotalHarga, 0, b.jumlahKarung);")),
         ]
         kode = 0

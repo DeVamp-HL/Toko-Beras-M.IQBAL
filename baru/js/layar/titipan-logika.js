@@ -152,6 +152,17 @@ export function tpMenungguSampai(iso) {
   const x = cacheMentah('persetujuan').filter((m) => m.tindakan === TP_TINDAKAN && (m.status || 'menunggu') === 'menunggu' && (!iso || String(m.tanggal || '') <= iso));
   return { n: x.length, rp: x.reduce((a, m) => a + Math.round(Number(m.nominal) || 0), 0), kalimat: x.length ? x.length + ' titipan uang keluar dari tablet masih menunggu persetujuan (' + RP(x.reduce((a, m) => a + Math.round(Number(m.nominal) || 0), 0)) + ') — uangnya sudah keluar dari laci, buku belum. Putus dulu di Uang › Uang keluar supaya laci tidak tampak kurang.' : '' };
 }
+/**
+ * paket C (SCM-2, 2 Des 2026): titipan upah bongkar / ongkos kirim dari tablet yang MASIH MENUNGGU untuk satu kedatangan → { n, rp, ongkir, kalimat }.
+ * Penjaga koreksi kedatangan (susunSimpanMasuk): bongkar yang diketik owner di koreksi + titipannya disetujui = terhitung dua kali (penjaga dobel
+ * sudahDitulis hanya mengenali titipan yang tercatat di bongkarTitipan).
+ */
+export function tpBongkarMenunggu(batchId) {
+  const id = String(batchId === undefined || batchId === null ? '' : batchId);
+  const x = id ? cacheMentah('persetujuan').filter((m) => m && m.tindakan === TP_TINDAKAN && tpJenis(m) === 'bongkar' && (m.status || 'menunggu') === 'menunggu' && String(m.batchId || '') === id) : [];
+  const rp = x.reduce((a, m) => a + Math.round(Number(m.nominal) || 0), 0); const ongkir = x.filter((m) => m.ongkir === true).reduce((a, m) => a + Math.round(Number(m.nominal) || 0), 0);
+  return { n: x.length, rp, ongkir, kalimat: x.length ? 'Upah bongkar / ongkos kirim kedatangan ini masih TITIPAN dari tablet yang menunggu (' + RP(rp) + ') — putus dulu di Uang › Uang keluar atau Persetujuan; jangan diketik di sini (terhitung dua kali)' : '' };
+}
 /** Uang yang sudah ditulis untuk titipan ini (penjaga dobel): pengeluaranHarian / kasbonMutasi / bayar bon ber-dariPersetujuan = id, upah bongkar di kedatangan. */
 const sudahDitulis = (id) => ambilPengeluaranHarian().some((h) => String(h.dariPersetujuan || '') === String(id)) || ambilKasbonMutasi().some((k) => String(k.dariPersetujuan || '') === String(id))
   || ambilUtangPemasokMutasi().some((u) => String(u.dariPersetujuan || '') === String(id)) || ambilSemuaBatch().some((b) => Array.isArray(b.bongkarTitipan) && b.bongkarTitipan.indexOf(String(id)) >= 0);
