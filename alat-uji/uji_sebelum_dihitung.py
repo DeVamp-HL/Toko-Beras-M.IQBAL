@@ -25,7 +25,8 @@ Yang dipegang (kotak pasir 19 Sep, angka contoh):
   GJ · (sanggahan K32) sama untuk gaji (bonus lewat Uang › Upah, slip diketik 22:15): id TETAP = id slip; batal & pulih slip; id tetap label "(kotor …)" & tanpa slip
   HB · akur dengan K31: satu id di hariBaru.id malam D DAN di dikeluarkan malam D+1 → malam D tidak ditulis (K31), malam D+1 yang digeser (K32)
   L · LAYAR ASLI Uang › Tutup hari (jsc, pemuat modul ES uji_layar_mulus): owner melihat daftar & tombol, ketuk → PAS, ketuk lagi → LEBIH; akun tablet tidak melihat
-      tombol dan ketukannya ditolak; Tutup lewat ketukan asli → dokumen menyimpan jejak, lembar tertutup menyebutnya
+      tombol dan ketukannya ditolak; Tutup lewat ketukan asli → dokumen menyimpan jejak, lembar tertutup menyebutnya. Notanya berbentuk seperti data toko
+      (sanggahan K32): dua baris, id dokumen angka, tanpa trxId, grupNota = kunci baris ≠ id dokumen; id tombol DIBACA dari HTML yang digambar
 
     python3 alat-uji/uji_sebelum_dihitung.py              → 0 = lulus, 1 = gagal
     python3 alat-uji/uji_sebelum_dihitung.py --kontrol    → tiap kerusakan WAJIB ketahuan; 0 = semua tertangkap, 3 = ada yang lolos
@@ -268,30 +269,36 @@ function klik(akar, nama, ds) { var el = elDari(Object.assign({ aksi: nama }, ds
   (akar.__dengar.click || []).forEach(function (f) { f({ target: el, preventDefault: function () {}, stopPropagation: function () {} }); }); __kurasMikro(); __tuntas(); __sisa(); }
 function pasangLayar(f, nama) { var a = new __El('main'); var L = __E['baru/js/layar/' + f + '.js'][nama](a, opsi); L.tampilkan(true); __tuntas(); __sisa(); return { a: a, L: L, s: function () { return L.keadaan.baca(); }, setel: function (p) { L.keadaan.setel(p); __tuntas(); __sisa(); } }; }
 var jual = function (id, jam, harga) { return { koleksi: 'penjualan', data: { id: id, trxId: id, tanggal: '2026-11-24', jam: jam, caraBayar: 'Tunai', jenis: 'karung', merkSumber: 'Angsa', beratKarungAcuan: 50, jumlahKarung: harga / 14000 / 50, totalKg: harga / 14000, hargaTotal: harga, hppTotalSaatJual: Math.round(harga * 0.92) } }; };
+// sanggahan K32: baris nota berbentuk seperti data toko cadangan 2 Des (937 nota banyak baris: id dokumen angka, tanpa trxId, grupNota = kunci nota ≠ id dokumen)
+var jualGrup = function (id, grup, jam, harga) { var x = jual(id, jam, harga); delete x.data.trxId; x.data.grupNota = grup; return x; };
+var NOTA = 'g-k24t', ID1 = 1795430700001, ID2 = 1795430700002;
 // 24 Nov (ANGKA CONTOH): patokan 23 Nov laci 1.000.000 + jual tunai 2.000.000 − bensin 100.000 = seharusnya 2.900.000. Tablet menghitung 21:00 = 2.950.000 (nota 50.000
-// yang terjadi ±20:30 sudah di laci), notanya baru diketik 22:05.
+// yang terjadi ±20:30 sudah di laci), notanya baru diketik 22:05 — dua baris 30.000 + 20.000 satu nota.
 D.terapkanKeCache([jual('k24a', '10:00', 2000000),
   { koleksi: 'pengeluaranHarian', data: { id: 'k24h', kategori: 'toko', untuk: 'toko', tanggal: '2026-11-24', jam: '15:00', keterangan: 'Bensin antar', nominal: 100000, dari: 'laci' } },
-  jual('k24t', '22:05', 50000),
+  jualGrup(ID1, NOTA, '22:05', 30000), jualGrup(ID2, NOTA, '22:05', 20000),
   { koleksi: 'persetujuan', data: { id: 'hl-k32', tindakan: 'hitungLaci', status: 'menunggu', tanggal: '2026-11-24', jam: '21:00', tanggalTulis: '2026-11-24', hitung: 2950000, lembar: { 100000: 29 }, receh: 50000, amankan: 0, kembalian: 192500, timbang: [], cekWadah: { dicek: 0, aktif: 0 }, mintaUid: 'u-tab', dari: 'Penjaga A', peran: 'ben', pada: '2026-11-24T14:00:00.000Z' } }]);
 var X = pasangLayar('uang', 'pasangLayarUang');
 X.setel({ keluarga: 'tutup', draf: null }); klik(X.a, 'tdHlPakai', { id: 'hl-k32' }); var h1 = X.a.__html || '';
-ok('L1 owner Pakai hitungan tablet 21:00: kartu "Tercatat sesudah dihitung (21:00) · 1 catatan", baris 22:05 · Jual tunai +Rp50.000 dengan tombol "ini terjadi sebelum dihitung"; selisih LEBIH Rp50.000',
-  /data-k="hlt-sesudah"/.test(h1) && /Tercatat sesudah dihitung \(21:00\) · 1 catatan/.test(h1) && /data-k="hlt-ss-0"><span>22:05 · Jual tunai<\/span>.{0,120}<span class="n">\+Rp50\.000<\/span><span class="kaca-btn kecil " data-aksi="tdSesudahKeluar" data-id="k24t" data-k="hlt-ss-tombol-0">ini terjadi sebelum dihitung</.test(h1)
+// sanggahan K32: id tombol DIBACA dari HTML yang digambar (ketukan asli mengirim data-id itu), bukan dikodekan mati
+var mT = /data-aksi="tdSesudahKeluar" data-id="([^"]*)" data-k="hlt-ss-tombol-0"/.exec(h1); var IDT = mT ? mT[1] : '';
+ok('L1 owner Pakai hitungan tablet 21:00: kartu "Tercatat sesudah dihitung (21:00) · 1 catatan" (nota dua baris = satu baris), 22:05 · Jual tunai +Rp50.000 dengan tombol "ini terjadi sebelum dihitung"; selisih LEBIH Rp50.000',
+  /data-k="hlt-sesudah"/.test(h1) && /Tercatat sesudah dihitung \(21:00\) · 1 catatan/.test(h1) && /data-k="hlt-ss-0"><span>22:05 · Jual tunai<\/span>.{0,120}<span class="n">\+Rp50\.000<\/span><span class="kaca-btn kecil " data-aksi="tdSesudahKeluar" data-id="[^"]*" data-k="hlt-ss-tombol-0">ini terjadi sebelum dihitung</.test(h1)
   && /LEBIH Rp50\.000/.test(h1) && !/data-k="hlt-ss-hasil"/.test(h1), [X.s().kabar, h1.slice(Math.max(0, h1.indexOf('hlt-sesudah') - 100), h1.indexOf('hlt-sesudah') + 1400)]);
-klik(X.a, 'tdSesudahKeluar', { id: 'k24t' }); var h2 = X.a.__html || '';
-ok('L2 ketuk → tombol aktif "✓ terjadi sebelum dihitung", "1 catatan ditandai — +Rp50.000 tidak ditambahkan", selisih PAS; draf menyimpan tanda',
-  J(X.s().draf.sesudahKeluar) === J(['k24t']) && /kaca-btn kecil aktif" data-aksi="tdSesudahKeluar" data-id="k24t" data-k="hlt-ss-tombol-0">✓ terjadi sebelum dihitung</.test(h2)
+ok('L1b tombol mengirim KUNCI BARIS daftar (kunci nota ' + NOTA + '), bukan id dokumen baris nota (' + ID1 + ' / ' + ID2 + ')', IDT === NOTA, IDT);
+klik(X.a, 'tdSesudahKeluar', { id: IDT }); var h2 = X.a.__html || '';
+ok('L2 ketuk (id dari tombol) → tombol aktif "✓ terjadi sebelum dihitung", "1 catatan ditandai — +Rp50.000 tidak ditambahkan", selisih PAS; draf menyimpan tanda',
+  J(X.s().draf.sesudahKeluar) === J([NOTA]) && /kaca-btn kecil aktif" data-aksi="tdSesudahKeluar" data-id="g-k24t" data-k="hlt-ss-tombol-0">✓ terjadi sebelum dihitung</.test(h2)
   && /data-k="hlt-ss-hasil">1 catatan ditandai — \+Rp50\.000 tidak ditambahkan ke laci sekarang/.test(h2) && /PAS — tidak ada selisih/.test(h2), [X.s().draf.sesudahKeluar, h2.slice(Math.max(0, h2.indexOf('hlt-sesudah')), h2.indexOf('hlt-sesudah') + 1600)]);
-klik(X.a, 'tdSesudahKeluar', { id: 'k24t' }); var h3 = X.a.__html || '';
+klik(X.a, 'tdSesudahKeluar', { id: IDT }); var h3 = X.a.__html || '';
 ok('L3 ketuk lagi = dibatalkan → LEBIH Rp50.000 lagi, tombol tidak aktif', J(X.s().draf.sesudahKeluar) === J([]) && /LEBIH Rp50\.000/.test(h3) && /data-k="hlt-ss-tombol-0">ini terjadi sebelum dihitung</.test(h3), X.s().draf.sesudahKeluar);
-AKUN = TABLET; X.setel({ kabar: '' }); var h4 = X.a.__html || ''; klik(X.a, 'tdSesudahKeluar', { id: 'k24t' }); var s4 = X.s();
+AKUN = TABLET; X.setel({ kabar: '' }); var h4 = X.a.__html || ''; klik(X.a, 'tdSesudahKeluar', { id: NOTA }); var s4 = X.s();
 ok('L4 akun TABLET (bukan owner): daftar & tombol "ini terjadi sebelum dihitung" TIDAK tampil; ketukannya ditolak berkalimat, draf tidak berubah',
   !/data-k="hlt-sesudah"/.test(h4) && !/tdSesudahKeluar/.test(h4) && J(s4.draf.sesudahKeluar) === J([]) && /hanya untuk owner/.test(s4.kabar || '') && s4.kabarAwas === true, [s4.draf.sesudahKeluar, s4.kabar, /tdSesudahKeluar/.test(h4)]);
-AKUN = OWNER; X.setel({ kabar: '' }); klik(X.a, 'tdSesudahKeluar', { id: 'k24t' }); klik(X.a, 'tdTutup'); var h5 = X.a.__html || '';
+AKUN = OWNER; X.setel({ kabar: '' }); klik(X.a, 'tdSesudahKeluar', { id: IDT }); klik(X.a, 'tdTutup'); var h5 = X.a.__html || '';
 var dk = (D.ambilTutupHari() || []).find(function (t) { return t.tanggal === '2026-11-24'; }) || {};
-ok('L5 owner menandai lalu TUTUP lewat ketukan asli → dokumen: selisih 0, laci 2.950.000, dariTablet.dikeluarkan memuat k24t; lembar tertutup menyebut "Ditandai owner … 22:05 Jual tunai +Rp50.000"',
-  dk.selisih === 0 && dk.kasFisikLaci === 2950000 && dk.dariTablet && J(dk.dariTablet.dikeluarkan) === J([{ id: 'k24t', ids: ['k24t'], n: 50000, jam: '22:05', jenis: 'Jual tunai' }])
+ok('L5 owner menandai lalu TUTUP lewat ketukan asli → dokumen: selisih 0, laci 2.950.000, dariTablet.dikeluarkan { id kunci nota, ids kedua baris }; lembar tertutup menyebut "Ditandai owner … 22:05 Jual tunai +Rp50.000"',
+  dk.selisih === 0 && dk.kasFisikLaci === 2950000 && dk.dariTablet && J(dk.dariTablet.dikeluarkan) === J([{ id: NOTA, ids: [String(ID1), String(ID2)], n: 50000, jam: '22:05', jenis: 'Jual tunai' }])
   && /data-k="tertutup"/.test(h5) && /data-k="st-dikeluarkan">Ditandai owner "terjadi sebelum dihitung" \(tidak ditambahkan ke laci\): 22:05 Jual tunai \+Rp50\.000\./.test(h5),
   [X.s().kabar, dk.selisih, dk.kasFisikLaci, dk.dariTablet, h5.slice(Math.max(0, h5.indexOf('tertutup')), h5.indexOf('tertutup') + 1600)]);
 ok('L tidak ada galat tertangkap', __galat.length === 0, __galat.slice(0, 3));
@@ -417,6 +424,7 @@ def main():
             ('wtDikeluarkan tidak mencocokkan id (tanda apa pun = semua catatan jendela dianggap ditandai)', WT, W_.replace(
                 "  return dt.dikeluarkan.some((e) => e && typeof e === 'object' && ((Array.isArray(e.ids) && e.ids.some((x) => ids.indexOf(String(x)) >= 0)) || ids.indexOf(String(e.id)) >= 0));",
                 "  return dt.dikeluarkan.length > 0;")),
+            ('Uang: tombol mengirim id DOKUMEN, bukan kunci baris daftar', UG, U.replace('data-aksi="tdSesudahKeluar" data-id="${x.id}"', 'data-aksi="tdSesudahKeluar" data-id="${x.ids[0] || x.id}"')),
         ]
         kode = 0
         for nama, berkas, isi in rusak:
