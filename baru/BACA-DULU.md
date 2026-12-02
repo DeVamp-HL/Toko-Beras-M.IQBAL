@@ -4827,3 +4827,52 @@ selalu tampil (total rupiah tetap ikut hak harga beli).
 - **Tutup hari tablet rapi**: baris hitung per pecahan, timbang cepat & cek wadah (tiga tombol sebaris) di Menu tablet memakai gaya yang sama dengan Uang ›
   Tutup hari (`menu.css` `.layar-menu .th-*`, `.cw-*`); tiap bagian dipisah garis. Dulu gayanya hanya ada di layar Uang.
 - Alat uji: `uji_serah_laci.py` (27 lulus, kontrol 16/16).
+
+## Paket A + B + C · perburuan bug 2 Des 2026 (cabang perbaikan/paket-abc)
+Perburuan bug seluruh kode main 427387f menghasilkan paket A (tutup hari lewat tengah malam & koreksi selisih laci), B (ketukan ganda), C (titipan tablet,
+barang masuk, hak tablet). Keputusan owner ditanya di depan. Mesin beku tidak disentuh (sidik beku2 91/91). Pada cadangan data toko 2 Des, laba bersih tiap bulan
+Agu–Des, neraca, dan selisih laci per malam November SAMA dengan main — tambalan mengubah kejadian ke depan; data lama yang sudah salah dibetulkan terpisah.
+
+**Paket A — waktu tutup & koreksi selisih**
+- `layar/waktu-tutup-logika.js` = MODUL DAUN (impor hanya data/toko.js, inti/format.js, mesin/pembantu.js — dijaga `periksa_impor.py`; impor balik = impor
+  melingkar yang membuat aplikasi gagal terbuka). Satu jawaban untuk: kapan sebuah penutupan SEBENARNYA terjadi (`wtSaatTutup`: dari tanggal + jam dokumen — tutup
+  sebelum jam 12 siang menutup hari kemarin — BUKAN `diubahPada` yang dicap ulang tiap tulis); selisih satu malam (`wtSelisihMalam` = dokumen + riwayat tutup
+  ulang, dipakai laba, alarm, buku kas, jurnal, Pondasi); jam catatan kas dari dokumen asalnya (`wtJamGerak`); penutupan mana yang memuat sebuah catatan
+  (`wtPenutupanMemuat`, termasuk jendela hitungan tablet); satu penyusun koreksi (`wtSusunKoreksi`) untuk batal nota, karcis (batal / rinci / perbaiki / urungkan
+  sesudah tutup), batal & pulih catatan uang.
+- Dokumen tutup sistem lama sebelum `WT_AWAL` (21 Agu 2026) tidak dibetulkan. Penutupan yang ditulis sebelum paket ini memakai aturan susulan lama (penanda
+  `aturanSusulan` di dokumen baru).
+- Patokan kas (`pengaturan/titikKas`): `dipasangPada` (jam pasang asli, ikut saat dikoreksi — `wtTitikKoreksi`) & `dihitungPada`. Jejak koreksi patokan yang awet
+  di `aturanToko/koreksiPatokan` (owner saja; koreksi potongan pemasok belum ikut).
+- Serah laci: laci seharusnya pada jam serah tidak lagi bergantung patokan sekarang (`khLaciPada`). Jurnal ikut catatan susulan. Rekap WA & Cetak tutup hari disusun
+  dari dokumen tersimpan (`tdHitungDariDok`). Amankan dari tablet tidak bisa terbalik; tutup ulang tidak menghapus timbang.
+- BATAS: dua perangkat / antrean tanpa internet yang menutup hari yang sama bisa saling menimpa dokumen `tutupHari` (writeBatch set). Tutup lewat 00.00 dengan
+  catatan sesudah 00.00 = keputusan owner "tanya tiap kali" (menyusul).
+
+**Paket B — ketukan ganda**
+- Penahan di `inti/dom.js` `delegasi`: kunci = nama aksi + data-* (tanpa data-aksi / enter / ketik); selama janji penangan sebuah kunci belum selesai, ketukan /
+  Enter berkunci sama ditahan (peristiwa `aksi-ditahan` → kabar sebentar di `app.js`). Lepas pada hasil apa pun / galat; katup `BATAS_TAHAN_MS` 60 detik bertanda.
+  Ketikan & penangan sinkron tidak pernah ditahan.
+- ATURAN: penangan yang menulis WAJIB mengembalikan janjinya (`periksa_ketuk_ganda.py`; pengecualian chip / sering / pilihPelanggan / enterPelanggan).
+- `KABAR_MENYIMPAN` ("Sedang menyimpan…", data/toko.js) dipasang sebelum await di semua penolong tulis (Stok, Uang, Harga, Pelanggan, Menu, Laporan, Jual, panel
+  Pesanan & Antar) — hanya bila ada yang ditulis; pita di dalam lembar Jual / Antar / Pesanan ikut menggambarnya (di HP lembar menutupi kotak kabar atas).
+- Gaji: bonus / upah kedua di hari yang sama tidak menimpa baris pertama (`upKunciBaris`, kunci berakhiran " · HH:MM").
+- BATAS: hanya layar yang memakai delegasi; hanya satu perangkat; hilang bila dimuat ulang di dalam jendela ±1,5 detik (draf tersimpan bisa disimpan lagi). Jalur
+  di luar delegasi (lonceng.js, kasir-darurat-nominal.html, dasbor.js) belum dijaga. Tombol baca (lihat foto / bukti) ikut tertahan selama memuat. Owner & toko:
+  sesudah SIMPAN lembar tertutup, kartu bukti + batalkan 90 detik tampil (patch `aksiO`, dulu kunci lembar lain).
+
+**Paket C — titipan tablet, barang masuk, hak tablet**
+- "Setujui semua yang kecil" (`susunSetujuiKecil`) menyusun putusan BERURUTAN dari yang tertua lewat `susunBerantai` (data/toko.js): tiap langkah melihat dokumen
+  langkah sebelumnya (`denganCacheSementara`), `satukanDokumen` menyisakan satu dokumen per koleksi|id. Dulu upah bongkar + ongkos kirim satu kedatangan saling
+  menimpa, dua bayar bon pemasok sama-sama lolos melebihi sisa. Balapan dua perangkat (HP memutus satu, Mac menyetujui sekaligus) tetap ada.
+- Modal kemasan jadi = `tpModalPerKemasan` (dipakai Barang masuk & persetujuan titipan bongkar/ongkir). `tpBongkarMenunggu`: koreksi kedatangan menolak mengetik
+  upah bongkar yang masih titipan menunggu (+ pita di lembar koreksi) dan menolak draf basi (`biayaBongkarAwal`).
+- Hapus kedatangan yang upah bongkar titipannya SUDAH disetujui (keputusan owner "campuran"): kedatangan biasa ditolak (koreksi isi; dobel → nolkan upah dulu);
+  kedatangan berkemasan jadi boleh dihapus dan kiriman yang sama menulis uang keluar `hk-<id kedatangan>` bertanggal datang dari laci (biaya toko).
+- Hak tablet = SATU gerbang `hakTabletAkun` (akses-layar.js → `ssHakTabletAkun`). Foto nota: `fnBolehLihat` = owner atau `aksesAkun.hakFotoNota` (sama dengan
+  rules v27 & `bacaFotoBon`); hapus tetap owner. Hak 'Lihat harga beli & modal' (keputusan owner: SEMUA rupiah beli ditutup): tablet tanpa hak melihat '··' di
+  rupiah modal / harga beli layar Stok (opsi `lihatModal` di susunGudang, gudang-logika, daftarKarantina; `rpModal` di stok.js) dan daftar titipannya tanpa
+  "(lalu Rp…)" (`tpTanpaHargaLalu`). Ketikan tablet sendiri tetap tampil. Gembok tampilan — rules tetap membuka batchMasuk ke tablet.
+- Usul harga dari tablet ditolak bila harga sudah berubah sejak usul dibuat; kirim daftar belanja tablet & geser janji pesanan pemasok dari tablet tidak galat lagi;
+  kabar omzet fungsi server memakai rumus nota yang sama dengan aplikasi (berlaku sesudah owner memasang ulang fungsi: `functions/pasang.sh`).
+- Alat uji baru: `uji_modal_tablet.py` (layar Stok asli sebagai tablet, tangkap semua rupiah; kontrol 7/7). Uji ketukan ganda ujung ke ujung: `uji_ketuk_ganda.py`.
