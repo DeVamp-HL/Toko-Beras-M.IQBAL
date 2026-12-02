@@ -11,10 +11,14 @@ KOTAK PASIR = kotak uji_layar_mulus (nama & angka CONTOH, bukan data toko), jam 
     lain tidak ikut ditahan; kiriman ditolak → ketukan berikutnya jalan lagi; mode cadangan (tanpa penulis) → ketukan kedua bertemu draf kosong.
   · Stok › Barang masuk (owner & akun tablet Penjaga laci, termasuk kedatangan < 60 karung yang minta "ketuk sekali lagi"), Buka karung, Adukan;
     Pelanggan › bayar bon & hapus dari buku; Harga › bayar bon pemasok; Uang › uang keluar, pindah uang, kasbon, sel hari kerja; Laporan › aset tetap &
-    koreksi jurnal; Jual › batal karcis, batalkan nota, retur tanpa nota, catat pesanan, uang muka (Enter lalu ketuk), setor menyusul surat jalan.
+    koreksi jurnal; Jual › batal karcis, batalkan nota, retur tanpa nota, retur BERNOTA sebagian, MINTA OWNER nego (akun tablet), catat pesanan, uang muka
+    (Enter lalu ketuk), setor menyusul surat jalan, dan TANDA TERIMA antar (SIMPAN · DITERIMA): bukti tiruan (opsi.bukti seperti app.js) mengunggah
+    foto / tanda tangan selama 20.000 ms jam palsu (batas tunggu simpanBuktiTerima) baru pelunasan bayar di tempat ditulis — cara KERTAS (foto lembar toko
+    lewat pengecil foto, owner), cara LAYAR (goresan di kanvas tiruan, akun karyawan), dan bukti DITOLAK server → ketukan berikutnya mengunggah lagi.
 
     python3 alat-uji/uji_ketuk_ganda.py            → N lulus · 0 gagal
-    python3 alat-uji/uji_ketuk_ganda.py --kontrol  → kerusakan wajib ketahuan (keluar 3 kalau ada yang diam)
+    python3 alat-uji/uji_ketuk_ganda.py --kontrol  → kerusakan wajib ketahuan (keluar 3 kalau ada yang diam; kerusakan bertanda 'wajib' harus
+                                                       menjatuhkan kasus yang disebut, bukan sembarang kasus)
 """
 import os, sys, json, subprocess, tempfile
 SINI = os.path.dirname(os.path.abspath(__file__)); AKAR = os.path.abspath(os.path.join(SINI, '..'))
@@ -44,6 +48,7 @@ var J = JSON.stringify, H = { cek: [] };
 function ok(nama, syarat, ket) { H.cek.push({ nama: nama, ok: !!syarat, ket: syarat ? '' : String(ket === undefined ? '' : (typeof ket === 'string' ? ket : J(ket))).slice(0, 500) }); }
 var OWNER = { jenis: 'owner', peran: 'owner', nama: 'Owner', uid: 'u-owner', email: 'owner@contoh.invalid' };
 var TABLET = { jenis: 'aktif', peran: 'ben', nama: 'Tablet', uid: 'u-tab', operatorId: 'o1', email: 'tablet@contoh.invalid' };
+var KARYAWAN = { jenis: 'aktif', peran: 'karyawan', nama: 'Karyawan Contoh', uid: 'u-kry', operatorId: 'o2', email: 'karyawan@contoh.invalid' };
 var AKUN = OWNER;
 var __versi = 0; D.dengarkan(function () { __versi += 1; });
 var opsi = { akun: function () { return AKUN; }, gantiMode: function () {}, mode: function () { return 'gelap'; }, sekarang: function () { return null; }, statusRingkas: function () { return 'OWNER'; },
@@ -65,7 +70,7 @@ var PENULIS = { tulis: function (daftar, hapus) { TULISAN.push({ dok: (daftar ||
   hapus: function (daftar) { return PENULIS.tulis([], daftar); } };
 D.setelPenulis(PENULIS);
 function kiriman(kol) { return TULISAN.filter(function (x) { return x.dok.some(function (d) { return d.koleksi === kol; }) || x.hapus.some(function (d) { return d.koleksi === kol; }); }).length; }
-function dok(kol) { var t = 0; TULISAN.forEach(function (x) { x.dok.forEach(function (d) { if (d.koleksi === kol) t++; }); }); return t; }
+function dok(kol, f) { var t = 0; TULISAN.forEach(function (x) { x.dok.forEach(function (d) { if (d.koleksi === kol && (!f || f(d.data || {}))) t++; }); }); return t; }
 function baru() { TULISAN = []; }
 
 // ---- ketukan lewat pendengar delegasi yang sungguhan
@@ -196,6 +201,13 @@ function drafMasuk(X, karung, tambah) { klik(X.a, 'bukaMasuk'); __tuntas(); var 
 
 // ================= JUAL (+ panel Pesanan & Antar) =================
 var JL = __E['baru/js/layar/jual-logika.js'], AJL = __E['baru/js/layar/antar-logika.js'], PO = __E['baru/js/layar/pesanan-logika.js'], RT = __E['baru/js/layar/retur-logika.js'];
+// bukti terima tiruan (bentuk opsi.bukti app.js: ada/baca/simpan) — dipasang SEBELUM layar Jual dibuat (buatPanelAntar membaca opsi.bukti sekali).
+// simpan = simpanBuktiTerima: unggahan menggantung 20.000 ms jam palsu (batas tungguServer) lalu {antre}; BUKTI_TOLAK = server menolak seketika.
+var UNGGAH = [], BUKTI_TOLAK = false;
+opsi.bukti = { ada: function () { return true; }, baca: function () { return Promise.resolve([]); },
+  simpan: function (daftar) { UNGGAH.push((daftar || []).map(function (x) { return x.jenisBukti + ':' + x.isiBukti; }));
+    if (BUKTI_TOLAK) return Promise.resolve({ gagal: true, pesan: 'uji: bukti ditolak server' });
+    return new Promise(function (r) { setTimeout(function () { r({ antre: true }); }, 20000); }); } };
 var JX = pasangLayar('jual', 'pasangLayarJual');
 (function () {   // batal karcis kasir darurat
   var c = D.cacheMentah('penjualan').filter(function (p) { return !p.dibatalkan && !p.dikoreksiOleh && p.hargaTotal > 0; })[0];
@@ -218,6 +230,35 @@ var JX = pasangLayar('jual', 'pasangLayarJual');
   klik(JX.a, 'catatReturTanpa'); klik(JX.a, 'catatReturTanpa'); var n1 = kiriman('retur'); maju(1500);
   ok('Jual › retur TANPA nota diketuk dua kali → SATU retur', n1 === 1 && TULISAN.length === 1 && /Retur TANPA NOTA dicatat/.test(JX.s().kabar), [n1, TULISAN.length, JX.s().kabar]);
 })();
+(function () {   // JLC-2: retur BERNOTA sebagian — nota karung tunai, sebagian kecil isinya kembali (susunRetur cabang refund, bukan bon)
+  var pilih = null;
+  D.cacheMentah('penjualan').some(function (p) {
+    if (p.dibatalkan || p.dikoreksiOleh || p.jenis === 'kemasan') return false;
+    var n = RT.notaDitunjuk(Object.assign(RT.returAwal(), { rtNotaId: p.id, ketik: '10' }));
+    if (n && !n.hilang && n.d && n.d.ok && !n.bon && n.d.satuan !== 'unit' && n.d.sisa > 10) { pilih = { id: p.id, sisa: n.d.sisa }; return true; } return false; });
+  baru(); JX.setel(Object.assign(RT.returAwal(), { lembar: 'retur', rtNotaId: pilih ? pilih.id : null, ketik: '10', rtAlasan: 'Kelebihan beli', rtKondisi: 'utuh', rtPenyelesaian: 'refund' }));
+  var t0 = ditahan(JX.a);
+  klik(JX.a, 'catatRetur'); klik(JX.a, 'catatRetur'); var n1 = kiriman('retur'), t1 = ditahan(JX.a) - t0; maju(1500);
+  var r = TULISAN.length ? (TULISAN[0].dok.filter(function (d) { return d.koleksi === 'retur'; })[0] || { data: {} }).data : {};
+  ok('Jual › retur BERNOTA sebagian (10 kg dari satu nota karung) diketuk dua kali → SATU retur, ketukan kedua ditahan',
+    !!pilih && n1 === 1 && t1 === 1 && TULISAN.length === 1 && r.jumlahDikembalikan === 10 && String(r.notaAsalId) === String(pilih.id) && /Retur dicatat/.test(JX.s().kabar),
+    [pilih, n1, t1, TULISAN.length, r.jumlahDikembalikan, JX.s().kabar]);
+})();
+(function () {   // JLC-2: MINTA OWNER nego dari akun tablet — satu permintaan persetujuan, bukan dua
+  AKUN = TABLET; var AS = __E['baru/js/layar/akses-layar.js'];
+  var s0 = Object.assign({}, JX.s(), { keranjang: [], negoMinta: null });
+  var c = JL.susunRak(s0).karung.filter(function (x) { return x.kunci === 'Angsa'; })[0];
+  var pK = c ? JL.masukkan(Object.assign({}, s0, { pilih: c }), 2) : {}; JX.setel({ keranjang: pK.keranjang || [], negoMinta: null });
+  var b = JX.s().keranjang[0]; var harga = 0;
+  var sb = Object.assign({}, JX.s(), { negoAkun: TABLET, negoHak: AS.hakAkun(TABLET, 'nego'), negoBisaMinta: !!(AS.bolehMintaOwner(TABLET) || {}).boleh });
+  for (var hg = b ? b.trx.hargaSatuan - 500 : 0; hg > 0; hg -= 500) { var p = JL.putusNego(sb, b.id, hg); if (p && p.status === 'minta') { harga = hg; break; } }
+  JX.setel({ negoId: b ? b.id : null, lembar: 'nego', ketik: String(harga) }); klik(JX.a, 'terapkanNego'); var m = JX.s().negoMinta;
+  baru(); var t0 = ditahan(JX.a);
+  klik(JX.a, 'mintaOwnerNego'); klik(JX.a, 'mintaOwnerNego'); var n1 = kiriman('persetujuan'), t1 = ditahan(JX.a) - t0; maju(1500);
+  ok('Jual › MINTA OWNER nego (akun tablet) diketuk dua kali → SATU permintaan persetujuan, ketukan kedua ditahan',
+    !!m && n1 === 1 && t1 === 1 && TULISAN.length === 1 && dok('persetujuan') === 1 && JX.s().negoMinta === null, [harga, m, n1, t1, TULISAN.length, JX.s().kabar]);
+  JX.setel({ keranjang: [], negoId: null, negoMinta: null, lembar: null, ketik: '' }); AKUN = OWNER;
+})();
 var PS = null;
 (function () {   // panel Pesanan: CATAT PESANAN, lalu uang muka lewat Enter + ketuk
   var A = JX.a.__aksi; var c = JL.susunRak(JX.s()).karung.filter(function (x) { return x.kunci === 'Kumala'; })[0];
@@ -232,21 +273,82 @@ var PS = null;
   ok('Jual › panel Pesanan: Enter di kotak uang muka lalu ketuk SIMPAN UANG MUKA → SATU uang muka, total uang muka Rp50.000 (bukan Rp100.000)',
     n2 === 1 && t2 === 1 && um.total === 50000 && um.daftar.length === 1, [n2, t2, um]);
 })();
-(function () {   // panel Antar: setor menyusul SEBAGIAN untuk surat jalan bayar di tempat
+// surat jalan BAYAR DI TEMPAT baru (1 karung Kumala) langsung di tembolok — status 'berangkat'. Nama pengantar = nama contoh di luar daftar (kurir lepas boleh).
+var WA = { tanggal: '2026-09-21', jam: '10:00', kini: new Date().toISOString(), kodePerangkat: 'TES', idUnik: function () { return 'u' + Math.random(); } };
+function sjBaru(nama) {
   var s = JL.keadaanAwal(); s.sekarang = new Date();
   var terap = function (p) { s = Object.assign({}, s, p); JL.sinkronKeranjang(s); };
   var c = JL.susunRak(s).karung.filter(function (x) { return x.kunci === 'Kumala'; })[0];
   terap(JL.ketukChip(s, c)); terap({ ketik: '1' }); terap(JL.masukkan(s));
-  terap({ pelanggan: 'Pembeli Antar', antar: Object.assign(AJL.ajDrafBaru('Pembeli Antar'), { ongkir: '0', alamat: 'Gang Contoh 2', pengantar: 'Ben' }) }); terap(AJL.ajSetelCod(s, true));
-  var W = { tanggal: '2026-09-21', jam: '10:00', kini: new Date().toISOString(), kodePerangkat: 'TES', idUnik: function () { return 'u' + Math.random(); } };
-  var N = JL.susunNotaDokumen(s, W); var tolakN = N.tolak || JL.alasanTolak(s); if (N.dokumen) D.terapkanKeCache(N.dokumen);
-  var sj = N.dokumen ? N.dokumen.filter(function (x) { return x.koleksi === 'suratJalan'; })[0].data : null;
-  var R = sj ? AJL.ajSusunTerima(AJL.ajCari(sj.id), { ttdId: 'T1', fotoId: '', uang: '100000', caraUang: 'Tunai', penerima: 'Pembeli Antar', oleh: 'Owner' }, W) : { tolak: 'tanpa surat jalan' };
+  terap({ pelanggan: nama, antar: Object.assign(AJL.ajDrafBaru(nama), { ongkir: '0', alamat: 'Gang Contoh 2', pengantar: 'Pengantar Contoh' }) }); terap(AJL.ajSetelCod(s, true));
+  var N = JL.susunNotaDokumen(s, WA); if (N.dokumen) D.terapkanKeCache(N.dokumen);
+  return { sj: N.dokumen ? N.dokumen.filter(function (x) { return x.koleksi === 'suratJalan'; })[0].data : null, tolak: N.tolak || JL.alasanTolak(s) };
+}
+(function () {   // panel Antar: setor menyusul SEBAGIAN untuk surat jalan bayar di tempat
+  var B = sjBaru('Pembeli Antar'); var sj = B.sj;
+  var R = sj ? AJL.ajSusunTerima(AJL.ajCari(sj.id), { ttdId: 'T1', fotoId: '', uang: '100000', caraUang: 'Tunai', penerima: 'Pembeli Antar', oleh: 'Owner' }, WA) : { tolak: 'tanpa surat jalan' };
   if (R.dokumen) D.terapkanKeCache(R.dokumen);
   baru(); klik(JX.a, 'ajBukaDaftar'); klik(JX.a, 'ajSetorBuka', { id: sj ? String(sj.id) : '' }); JX.a.__aksi.ajSetorKetik('50000'); __tuntas();
   klik(JX.a, 'ajSetorSimpan'); klik(JX.a, 'ajSetorSimpan'); var n1 = kiriman('piutangMutasi'); maju(1500);
   ok('Jual › panel Antar: setor menyusul SEBAGIAN (Rp50.000) diketuk dua kali → SATU setoran',
-    !!sj && !R.tolak && n1 === 1 && TULISAN.length === 1 && JX.s().ajSetor === null, [tolakN, R.tolak, n1, TULISAN.length, JX.s().kabar]);
+    !!sj && !R.tolak && n1 === 1 && TULISAN.length === 1 && JX.s().ajSetor === null, [B.tolak, R.tolak, n1, TULISAN.length, JX.s().kabar]);
+})();
+
+// ---- PRM-2: SIMPAN · DITERIMA (ajTerimaSimpan). Jendela terpanjang: bukti diunggah dulu (sampai 20 dtk), baru pelunasan & surat jalan ditulis.
+// Kanvas tiruan: kotak tanda tangan (canvas[data-ttd]) & kanvas pengecil foto (document.createElement('canvas')) — getContext diam, toDataURL ±150 byte.
+function kanvasTiruan() { var c = new __El('canvas'); c.width = 600; c.height = 200; c.setPointerCapture = function () {};
+  c.getContext = function () { var f = function () {}; return { fillRect: f, beginPath: f, moveTo: f, lineTo: f, stroke: f, drawImage: f }; };
+  c.toDataURL = function (jenis) { return 'data:' + (jenis || 'image/png') + ';base64,' + 'QUJD'.repeat(50); };
+  c.closest = function (sel) { return sel === 'canvas[data-ttd]' ? c : null; }; return c; }
+var KANVAS = kanvasTiruan();
+var __buatAsli = document.createElement; document.createElement = function (t) { return t === 'canvas' ? kanvasTiruan() : __buatAsli.call(document, t); };
+var __qsAsli = document.querySelector; document.querySelector = function (sel) { return sel === 'canvas[data-ttd]' ? KANVAS : __qsAsli.call(document, sel); };
+var __qsAkar = JX.a.querySelector; JX.a.querySelector = function (sel) { return sel === 'canvas[data-ttd]' ? KANVAS : __qsAkar.call(JX.a, sel); };
+var createImageBitmap = function () { return Promise.resolve({ width: 1600, height: 1200 }); };
+// foto lembar toko: peristiwa 'change' pada input data-aj-foto (pendengar ASLI panel Antar) → pengecil foto bon → foto diingat panel
+function pilihFoto(akar) { var el = new __El('input'); el.files = [{ name: 'lembar-toko.jpg', type: 'image/jpeg', size: 2400000 }];
+  el.closest = function (sel) { return sel === '[data-aj-foto]' ? el : null; };
+  (akar.__dengar.change || []).forEach(function (f) { f({ target: el }); }); for (var i = 0; i < 6; i++) __kurasMikro(); __tuntas(); }
+// tanda tangan di layar: pointerdown + 20 pointermove + pointerup di kanvas (pendengar ASLI panel Antar) → 21 titik goresan (cukup ≥ 12)
+function goresTtd(akar) { var ev = function (x, y) { return { target: KANVAS, pointerId: 1, clientX: x, clientY: y, preventDefault: function () {} }; };
+  (akar.__dengar.pointerdown || []).forEach(function (f) { f(ev(10, 50)); });
+  for (var i = 1; i <= 20; i++) (akar.__dengar.pointermove || []).forEach(function (f) { f(ev(10 + i * 12, 50 + (i % 5) * 9)); });
+  (akar.__dengar.pointerup || []).forEach(function (f) { f(ev(250, 60)); }); __tuntas(); }
+function bukaTerima(sj) { klik(JX.a, 'ajBukaDaftar'); klik(JX.a, 'ajTerimaBuka', { id: sj ? String(sj.id) : '' }); __tuntas(); }
+var untukSJ = function (sj) { return function (d) { return !!sj && d.untukSJ === String(sj.noSJ); }; };
+var sjDiterima = function (sj) { return function (d) { return !!sj && String(d.id) === String(sj.id) && d.status === 'diterima'; }; };
+(function () {   // cara KERTAS (cara utama, owner): foto lembar toko yang ditandatangani
+  var B = sjBaru('Pembeli Kertas'); var sj = B.sj;
+  baru(); UNGGAH = []; bukaTerima(sj); pilihFoto(JX.a); var siap = /Foto siap/.test(JX.s().kabar); var t0 = ditahan(JX.a);
+  klik(JX.a, 'ajTerimaSimpan'); klik(JX.a, 'ajTerimaSimpan'); var u1 = UNGGAH.length, n1 = TULISAN.length, t1 = ditahan(JX.a) - t0;
+  maju(10000); klik(JX.a, 'ajTerimaSimpan'); var u2 = UNGGAH.length, t2 = ditahan(JX.a) - t0;   // detik ke-10: unggahan belum selesai → tetap ditahan
+  maju(10000); maju(1500);
+  ok('Jual › panel Antar: tanda terima cara KERTAS — SIMPAN · DITERIMA diketuk dua kali, lalu sekali lagi di detik ke-10 selama foto diunggah (20 dtk) → foto diunggah SEKALI, SATU pelunasan bayar di tempat, surat jalan diterima sekali',
+    !!sj && siap && u1 === 1 && n1 === 0 && t1 === 1 && u2 === 1 && t2 === 2 && UNGGAH.length === 1 && UNGGAH[0].join() === 'foto:kertas'
+      && dok('piutangMutasi', untukSJ(sj)) === 1 && dok('suratJalan', sjDiterima(sj)) === 1 && TULISAN.length === 1 && JX.s().lembar === 'antar',
+    [B.tolak, siap, u1, n1, t1, u2, t2, UNGGAH, dok('piutangMutasi', untukSJ(sj)), TULISAN.length, JX.s().kabar]);
+})();
+(function () {   // cara LAYAR dari akun karyawan (staf): tanda tangan di kotak putih, tanpa foto
+  AKUN = KARYAWAN; var B = sjBaru('Pembeli Layar'); var sj = B.sj;
+  baru(); UNGGAH = []; bukaTerima(sj); klik(JX.a, 'ajCaraTerima', { c: 'layar' }); goresTtd(JX.a); var titik = JX.s().ajTtdN; var t0 = ditahan(JX.a);
+  klik(JX.a, 'ajTerimaSimpan'); klik(JX.a, 'ajTerimaSimpan'); var u1 = UNGGAH.length, n1 = TULISAN.length, t1 = ditahan(JX.a) - t0;
+  maju(20000); maju(1500);
+  var d = TULISAN.length ? (TULISAN[0].dok.filter(function (x) { return x.koleksi === 'suratJalan'; })[0] || { data: {} }).data : {};
+  ok('Jual › panel Antar: tanda terima cara LAYAR dari akun KARYAWAN — diketuk dua kali selama tanda tangan diunggah → tanda tangan diunggah SEKALI, SATU kiriman (pelunasan + surat jalan), ditandai atas nama karyawan',
+    !!sj && titik >= 12 && u1 === 1 && n1 === 0 && t1 === 1 && UNGGAH.length === 1 && UNGGAH[0].join() === 'ttd:layar'
+      && TULISAN.length === 1 && dok('piutangMutasi', untukSJ(sj)) === 1 && dok('suratJalan', sjDiterima(sj)) === 1 && d.ditandaiOleh === KARYAWAN.nama,
+    [B.tolak, titik, u1, n1, t1, UNGGAH, TULISAN.length, d.ditandaiOleh, JX.s().kabar]);
+  AKUN = OWNER;
+})();
+(function () {   // bukti DITOLAK server → tidak ada yang ditulis, penahan lepas, foto tetap diingat, ketukan berikutnya mengunggah lagi
+  var B = sjBaru('Pembeli Tolak'); var sj = B.sj;
+  baru(); UNGGAH = []; bukaTerima(sj); pilihFoto(JX.a);
+  BUKTI_TOLAK = true; klik(JX.a, 'ajTerimaSimpan'); var k1 = JX.s().kabar, u1 = UNGGAH.length, n1 = TULISAN.length; BUKTI_TOLAK = false;
+  var t0 = ditahan(JX.a); klik(JX.a, 'ajTerimaSimpan'); var u2 = UNGGAH.length, t2 = ditahan(JX.a) - t0;
+  maju(20000); maju(1500);
+  ok('Jual › panel Antar: tanda terima — bukti DITOLAK server → kabar "TIDAK tersimpan", tidak ada yang ditulis; penahan lepas, ketukan berikutnya mengunggah lagi → SATU pelunasan',
+    !!sj && /TIDAK tersimpan/.test(k1) && u1 === 1 && n1 === 0 && u2 === 2 && t2 === 0 && dok('piutangMutasi', untukSJ(sj)) === 1 && TULISAN.length === 1,
+    [B.tolak, k1, u1, n1, u2, t2, TULISAN.length, JX.s().kabar]);
 })();
 ok('tidak ada galat tertangkap selama rangkaian', __galat.length === 0, __galat.slice(0, 3));
 print('@@HASIL@@' + J(H));
@@ -269,28 +371,40 @@ def jalankan(ganti=None):
     return json.loads(out[i + 9:].strip().split('\n')[0]), ''
 
 
+# (nama, ganti[, wajib]) — wajib = potongan nama kasus yang HARUS ikut jatuh (bukan cukup sembarang kasus): kerusakan itu wajib ketahuan di jalur itu juga
+TERIMA = ['tanda terima cara KERTAS', 'tanda terima cara LAYAR']
 RUSAK = [
-    ('penahan di dom.js dibuang (cek kunci yang masih berjalan)', {DOM: [('if (kunci !== null && jalan.has(kunci)) {', 'if (false) {')]}),
+    ('penahan di dom.js dibuang (cek kunci yang masih berjalan) — tanda terima Antar (unggah bukti 20 dtk), retur BERNOTA & MINTA OWNER nego wajib ikut jatuh',
+     {DOM: [('if (kunci !== null && jalan.has(kunci)) {', 'if (false) {')]}, TERIMA + ['retur BERNOTA', 'MINTA OWNER nego']),
     ('kunci ketukan = nama aksi saja (data-* tidak ikut)', {DOM: [("return String(nama) + '|' + JSON.stringify(isi);", 'return String(nama);')]}),
     ("'return' di kcBatalSimpan dicabut", {JUAL: [('const b = S().kcBatal; if (!b) return; return tulisUmum(KC.susunBatalKarcis(', 'const b = S().kcBatal; if (!b) return; tulisUmum(KC.susunBatalKarcis(')]}),
     ("'return' di psDpSimpan dicabut", {'baru/js/layar/pesanan-panel.js': [("if (!s.psBuka || tahan()) return; return tulis(PO.poSusunUangMuka(", "if (!s.psBuka || tahan()) return; tulis(PO.poSusunUangMuka(")]}),
     ("'return' di ajSetorSimpan dicabut", {'baru/js/layar/antar-panel.js': [('if (!X) return; return tulis(AJ.ajSusunSetor(', 'if (!X) return; tulis(AJ.ajSusunSetor(')]}),
     ('pembungkus retur tanpa nota yang membuang janji disisipkan sebelum delegasi(akar, aksi)', {JUAL: [('  delegasi(akar, aksi);\n', '  { const asal = aksi.catatReturTanpa; aksi.catatReturTanpa = (a, el, ev) => { asal(a, el, ev); }; }\n  delegasi(akar, aksi);\n')]}),
     ('Enter memakai kunci kosong (tidak pernah ditahan)', {DOM: [('jalankan(el.dataset.enter, f, [el.value, el, ev], kunciKetukan(el.dataset.enter, el.dataset));', 'jalankan(el.dataset.enter, f, [el.value, el, ev], null);')]}),
-    ('penahan hanya lepas bila kiriman berhasil', {DOM: [('r.then(lepas, (e) => { lepas(); lapor(e); });', 'r.then((v) => { if (v && !v.gagal) lepas(); }, (e) => { lepas(); lapor(e); });')]}),
+    ('penahan hanya lepas bila kiriman berhasil', {DOM: [('r.then(lepas, (e) => { lepas(); lapor(e); });', 'r.then((v) => { if (v && !v.gagal) lepas(); }, (e) => { lepas(); lapor(e); });')]},
+     ['bukti DITOLAK server']),
+    ('pembungkus tanda terima Antar yang membuang janji disisipkan sebelum delegasi(akar, aksi)',
+     {JUAL: [('  delegasi(akar, aksi);\n', '  { const asal = aksi.ajTerimaSimpan; aksi.ajTerimaSimpan = (a, el, ev) => { asal(a, el, ev); }; }\n  delegasi(akar, aksi);\n')]}, TERIMA),
+    ("'return' di mintaOwnerNego dicabut", {JUAL: [('return tulisUmum(L.susunMintaNego(', 'tulisUmum(L.susunMintaNego(')]}, ['MINTA OWNER nego']),
 ]
 
 
 def main():
     if '--kontrol' in sys.argv:
         diam = []
-        for nama, ganti in RUSAK:
+        for r in RUSAK:
+            nama, ganti, wajib = r[0], r[1], (r[2] if len(r) > 2 else [])
             try: H, galat = jalankan(ganti)
             except AssertionError as e: print('✗ KONTROL BASI · ' + nama + ' — ' + str(e)); diam.append(nama); continue
             jatuh = [c for c in (H['cek'] if H else []) if not c['ok']]
+            luput = [] if galat else [w for w in wajib if not any(w in c['nama'] for c in jatuh)]
+            bunyi = bool(jatuh or galat) and not luput
             ket = galat or (jatuh[0]['nama'][:120] if jatuh else '')
-            print(('BERBUNYI ' if (jatuh or galat) else 'DIAM!!   ') + nama + ('  → ' + ket if ket else ''))
-            if not (jatuh or galat): diam.append(nama)
+            if luput: ket = 'kasus wajib TIDAK jatuh: ' + ', '.join(luput)
+            elif wajib and not galat: ket = 'jatuh juga: ' + ', '.join(wajib) + ' · ' + ket
+            print(('BERBUNYI ' if bunyi else 'DIAM!!   ') + nama + ('  → ' + ket if ket else ''))
+            if not bunyi: diam.append(nama)
         print('kontrol: %d/%d berbunyi' % (len(RUSAK) - len(diam), len(RUSAK)))
         return 3 if diam else 0
     H, galat = jalankan()
