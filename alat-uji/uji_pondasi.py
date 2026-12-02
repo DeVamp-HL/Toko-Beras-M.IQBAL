@@ -252,6 +252,14 @@ var PO = rwPerOrang('2026-10-20', '2026-11-18'); var po = function (nm) { return
 ok('nota per orang (tangan): Orang A 1 nota berlaku 700 rb + 1 dibatalkan; Orang B 1 nota 675 rb (nota 1 Okt di luar rentang); nota tanpa nama pencatat dikumpulkan sendiri', po('Orang A').nota === 1 && po('Orang A').omzet === 700000 && po('Orang A').batal === 1 && po('Orang B').nota === 1 && po('Orang B').omzet === 675000 && po('Orang B').batal === 0 && po('').nota > 0 && po('').batal === 1, J(PO));
 var OG = pdOrganisasi(KINI); var og = function (nm) { return OG.orang.find(function (x) { return x.nama === nm; }); };
 ok('organisasi (tangan): Orang A 2 tutup hari, 1 malam berselisih −2 rb (tutup 1 Okt di luar 30 hari); Orang B 1 nego potongan Rp500; nota tanpa nama pencatat DISEBUT', og('Orang A').tutup === 2 && og('Orang A').nSelisih === 1 && og('Orang A').selisih === -2000 && og('Orang A').batal === 1 && og('Orang B').nego === 1 && og('Orang B').potongan === 500 && og('Orang B').tutup === 0 && OG.tanpaNama === po('').nota && /tanpa nama pencatat/.test(OG.kalimat) && og('').tampil === 'tanpa nama pencatat' && OG.nBatal === 2, J(OG));
+// UK-10 (paket A): selisih SATU MALAM = dokumen + riwayat tutup ulang (wtSelisihMalam) — aturan yang sama dengan laba (ugLebihKurangKas) & alarm selisih laci
+pasok('tutupHari', [{ id: 'to1', tanggal: '2026-11-12', jam: '21:00', oleh: 'Orang A', selisihLaci: -2000 }, { id: 'to3', tanggal: '2026-10-01', jam: '21:00', oleh: 'Orang A', selisihLaci: -9000 },
+  { id: 'to4', tanggal: '2026-11-14', jam: '21:30', oleh: 'Orang A', selisihLaci: 100000, riwayat: [{ jam: '21:00', oleh: 'Orang A', selisihLaci: -100000 }] },
+  { id: 'to5', tanggal: '2026-11-15', jam: '21:40', oleh: 'Orang B', selisihLaci: 0, riwayat: [{ jam: '21:00', oleh: 'Orang B', selisihLaci: -30000 }] }]);
+var OGu = pdOrganisasi(KINI); var ogu = function (nm) { return OGu.orang.find(function (x) { return x.nama === nm; }) || {}; }; var LKu = ugLebihKurangKas(OGu.dari, OGu.sampai);
+ok('organisasi (UK-10, tangan): 14 Nov kurang 100 rb lalu tutup ulang lebih 100 rb = malam itu bersih, TIDAK berselisih (Orang A tetap 1 malam −2 rb); 15 Nov kurang 30 rb lalu tutup ulang pas = 1 malam berselisih −30 rb (Orang B); Σ selisih per orang = lebih/kurang kas laba',
+  ogu('Orang A').tutup === 2 && ogu('Orang A').nSelisih === 1 && ogu('Orang A').selisih === -2000 && /2 tutup hari, 1 malam berselisih/.test(ogu('Orang A').kalimat) && ogu('Orang B').tutup === 1 && ogu('Orang B').nSelisih === 1 && ogu('Orang B').selisih === -30000
+  && LKu.n === -32000 && OGu.orang.reduce(function (a, x) { return a + x.selisih; }, 0) === LKu.n, J([ogu('Orang A'), ogu('Orang B'), LKu]));
 pasang();
 ok('mulus paket kedua: kekayaan, rantai pasok, risiko & organisasi diingat per versi data (ketukan tidak menghitung ulang)', pdKekayaan(KINI) === pdKekayaan(KINI) && pdRantai(KINI) === pdRantai(KINI) && pdRisiko(KINI) === pdRisiko(KINI) && pdOrganisasi(KINI) === pdOrganisasi(KINI));
 
@@ -641,7 +649,9 @@ RUSAK = [
     ('tinjauan: yang ditagih bulan berjalan, bukan bulan lalu', PD, "const lalu = daftar.find((x) => x.bulan === bulanLalu) || null, ini", "const lalu = daftar.find((x) => x.bulan === bulanIni) || null, ini"),
     ('pengingat tinjauan: ditagih selamanya', SLG, "Number(iso.slice(8, 10)) <= SS_TINJAUAN_SUSUL &&", ""),
     ('pengingat tinjauan: tetap ditagih sesudah ditulis', SLG, "if (!ssTinjauanBulan(blnLalu) && Number(iso.slice(8, 10))", "if (Number(iso.slice(8, 10))"),
-    ('organisasi: tutup hari di luar 30 hari ikut', PD, "riwayatTutup(PD_HARI + 5).forEach((t) => { if (!t.tanggal || t.tanggal < awal || t.tanggal > iso) return;", "riwayatTutup(999).forEach((t) => { if (!t.tanggal) return;"),
+    ('organisasi: tutup hari di luar 30 hari ikut', PD, "ambilTutupHari().forEach((t) => { if (!t || !t.tanggal || t.tanggal < awal || t.tanggal > iso) return;", "ambilTutupHari().forEach((t) => { if (!t || !t.tanggal) return;"),
+    ('organisasi (UK-10): selisih malam dibaca dari dokumen saja (tutup ulang diabaikan)', PD, "const x = orang(t.oleh); x.tutup += 1; const s = wtSelisihMalam(t) || 0;", "const x = orang(t.oleh); x.tutup += 1; const s = Number(t.selisihLaci !== undefined ? t.selisihLaci : t.selisih) || 0;"),
+    ('organisasi (UK-10): selisih malam hanya dari riwayat tutup ulang (dokumen terakhir diabaikan)', PD, "const x = orang(t.oleh); x.tutup += 1; const s = wtSelisihMalam(t) || 0;", "const x = orang(t.oleh); x.tutup += 1; const s = wtSelisihMalam({ riwayat: t.riwayat }) || 0;"),
     ('organisasi: nego naik ikut dihitung potongan', PD, "if (b.totalSelisih < 0) x.potongan += -b.totalSelisih;", "x.potongan += Math.abs(b.totalSelisih) + 1;"),
     ('target: belum tercapai selalu kuning (tanpa laju hari)', KW, "capai >= target ? 'hijau' : bagian < 1 && capai >= target * bagian ? 'amber' : 'merah');", "capai >= target ? 'hijau' : bagian < 1 ? 'amber' : 'merah');"),
     ('target: kuartal selesai masih boleh kuning', KW, "capai >= target ? 'hijau' : bagian < 1 && capai >= target * bagian ? 'amber' : 'merah');", "capai >= target ? 'hijau' : capai >= target * bagian * 0.5 ? 'amber' : 'merah');"),
