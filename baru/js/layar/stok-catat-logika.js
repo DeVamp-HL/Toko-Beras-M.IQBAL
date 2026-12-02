@@ -19,6 +19,8 @@ import { LABEL_BAHAN_KEMASAN, LABEL_BAHAN_LITERAN, MULAI_SUSUT_LABA, kunciKemasa
 import { potonganMenunggu, potonganTerpakai, ambilSemuaBatch, ambilUtangPemasokMutasi, ambilHargaKarung, ambilProduksi, ambilPenyesuaianStok, ambilPenyesuaianKemasan, ambilBahanKemasan, ambilBahanLiteran, ambilWadahLiteran, cacheMentah, tolakKunci, tolakKunciTanggal, stokMerekSaja, petaStokWadah, petaBukuWadah, ambilProduksiBerlaku, kunciUkuran, petaUkuran, indukTerpisah, ukuranDigabung, namaSistemPemasok, ingatStokKarung, ingatStokKemasan, ambilTitikKas } from '../data/toko.js';
 import { RP, hariIniIso, tanggalPendek } from '../inti/format.js';
 import { hppKeluarPerKg, nilaiSelisihKg } from '../mesin/modal-fifo.js';
+// paket A (UK-3): patokan kas yang dikoreksi membawa jam pasang aslinya (modul daun waktu-tutup-logika)
+import { wtTitikKoreksi } from './waktu-tutup-logika.js';
 // Tahap 6 (owner 25 Nov 2026): berat asli karung per kedatangan (Cocokkan tumpukan)
 import { baAda, baKgTumpukan } from './berat-asli-logika.js';
 import { hitunganFisik, tumpukanGudang, aturWadah, pindahNama, semuaKarungTerbuka, karungUntukWadah, karungBelakang, beratKarungBuka, ckCocokTerakhir, ckKalimatMundur, kolamDitutup } from './jual-logika.js';
@@ -1253,8 +1255,8 @@ export function hitungPotong(id, daftar, jenis, tempat) {
   return out;
 }
 // patokan kas dibaca dari dokumen HANYA bila diubahPada-nya lebih baru dari salinan perangkat (toko.js ambilTitikKas) — naik 1 milidetik: dokumen menang di
-// semua perangkat, jam patokan dipasang (menit) tidak bergeser. Pola yang sama dengan pembatalan catatan uang (riwayat-uang-logika ruMajuSedikit).
-const ptMajuSedikit = (iso) => { const t = Date.parse(String(iso || '')); return isFinite(t) ? new Date(t + 1).toISOString() : iso; };
+// semua perangkat. Jam patokan DIPASANG tidak boleh ikut bergeser (tiap tulis mencap ulang diubahPada): keempat penulis di bawah memakai wtTitikKoreksi, yang
+// menulis dipasangPada aslinya (paket A · UK-3) — aturan yang sama dengan pembatalan catatan uang.
 /** Bukukan pemotongan: kedatangan dikoreksi (kg baris turun) lewat susunSimpanMasuk + jejak di kolom `potongan`. Semua penolakan jalur koreksi berlaku. */
 export function susunPotong(id, daftar, jenis, alasan, w, tempat) {
   const H = hitungPotong(id, daftar, jenis, tempat); if (H.tolak) return { tolak: H.tolak };
@@ -1269,7 +1271,7 @@ export function susunPotong(id, daftar, jenis, alasan, w, tempat) {
   if (H.tunai) {
     const dokumen = R.dokumen.slice();
     const ubah = H.ubahPatokan; const nmT = H.tempat === 'rekening' ? 'REKENING' : 'LACI';
-    if (Object.keys(ubah).length) { const t = ambilTitikKas(); const baru = Object.assign({}, t, { id: 'titikKas', diubahPada: ptMajuSedikit(t.diubahPada) }); Object.keys(ubah).forEach((k) => { baru[k] = (Number(t[k]) || 0) + ubah[k]; }); dokumen.push({ koleksi: 'pengaturan', data: baru }); }
+    if (Object.keys(ubah).length) dokumen.push({ koleksi: 'pengaturan', data: wtTitikKoreksi(ambilTitikKas(), ubah) });
     if (jenis === 'klaim' && data.klaim) data.klaim = Object.assign({}, data.klaim, { status: 'selesai', dibukukan: { kg: H.kg, rp: H.rp, tanggal: w.tanggal } });
     if (H.tempat === 'berikut') return { dokumen, hitung: H, patch: { cpDraf: null, ptYakin: null, rtDraf: null, kabar: (jenis === 'klaim' ? 'Klaim kurang timbang dibukukan: ' : 'Dikembalikan ke pemasok: ') + H.pemasok + ' · ' + tmD(H.kg) + ' kg · ' + RP(H.rp)
       + ' DIPOTONG DI PEMBELIAN BERIKUTNYA — belanja tunai kedatangan itu ' + RP(H.bonLama) + ' → ' + RP(H.bonBaru) + '; uangnya belum kembali, jadi laci di buku tidak berubah'
@@ -1318,7 +1320,7 @@ function ptSusunPakai(h, data, draf, cara, pemasok, w) {
   if (!t) return { tolak: 'Patokan kas toko belum siap (belum pernah tutup hari) — potongan belum bisa dipakai; lepas centangnya dulu' };
   if (String(draf.tanggal) <= String(t.tanggal)) return { tolak: 'Kedatangan ini bertanggal ' + tanggalPendek(draf.tanggal) + ', hari yang sudah ditutup (patokan kas ' + tanggalPendek(t.tanggal) + ') — potongan hanya bisa dipakai di kedatangan bertanggal sesudahnya; lepas centangnya, atau betulkan tanggalnya' };
   data.potonganPakai = { rp: P, dari: h.tunggu.map((x) => ({ id: String(x.id), i: x.i, rp: x.rp, tanggal: x.tanggalDatang })) };
-  const dokumen = [{ koleksi: 'pengaturan', data: Object.assign({}, t, { id: 'titikKas', diubahPada: ptMajuSedikit(t.diubahPada), laci: (Number(t.laci) || 0) + P }) }];
+  const dokumen = [{ koleksi: 'pengaturan', data: wtTitikKoreksi(t, { laci: P }) }];
   if (cara === 'utang') dokumen.push({ koleksi: 'utangPemasokMutasi', data: { id: w.idUnik(), tanggal: draf.tanggal, jam: w.jam, tipe: 'bayar', pemasok, nominal: P, catatan: 'Dipotong dari klaim / retur sebelumnya — bukan uang baru', bonId: String(data.id), bonTanggal: draf.tanggal, dari: 'laci', dariPotongan: true } });
   return { dokumen, kabar: 'memakai potongan ' + pemasok + ' ' + RP(P) + ' dari klaim / retur sebelumnya: ' + (cara === 'utang' ? 'bonnya tinggal ' + RP(nilai - P) : 'yang dibayar dari laci untuk barangnya ' + RP(nilai - P)) };
 }
@@ -1352,7 +1354,7 @@ export function susunSetujuPakaiPotong(id, w) {
   const b = ambilSemuaBatch().find((x) => String(x.id) === String(id)); const t = ptTitikSiap();
   const data = Object.assign({}, b, { potonganPakai: { rp: H.rp, dari: H.dari.map((x) => ({ id: String(x.id), i: x.i, rp: x.rp, tanggal: x.tanggalDatang })), disetujui: { tanggal: w.tanggal, jam: w.jam } } }); delete data.usulPakaiPotong;
   const dokumen = [{ koleksi: 'batchMasuk', data }, { koleksi: 'utangPemasokMutasi', data: { id: w.idUnik(), tanggal: w.tanggal, jam: w.jam, tipe: 'bayar', pemasok: String(b.pemasok || '').trim(), nominal: H.rp, catatan: 'Dipotong dari klaim / retur sebelumnya — bukan uang baru', bonId: String(b.id), bonTanggal: String(b.tanggal), dari: 'laci', dariPotongan: true } }];
-  if (!H.dalamTitik) dokumen.push({ koleksi: 'pengaturan', data: Object.assign({}, t, { id: 'titikKas', diubahPada: ptMajuSedikit(t.diubahPada), laci: (Number(t.laci) || 0) + H.rp }) });
+  if (!H.dalamTitik) dokumen.push({ koleksi: 'pengaturan', data: wtTitikKoreksi(t, { laci: H.rp }) });
   return { dokumen, hitung: H, patch: { kabar: 'Potongan ' + H.pemasok + ' ' + RP(H.rp) + ' dipakai di kedatangan ' + tanggalPendek(b.tanggal) + ' (usul dari tablet disetujui): bonnya tinggal ' + RP(H.sisaBon - H.rp) + '; tidak ada uang yang bergerak, laci di buku tetap'
     + (H.dalamTitik ? ' (hari ini sudah ditutup — patokan kas tidak disentuh)' : ' (patokan laci ' + tanggalPendek(H.titik) + ' + ' + RP(H.rp) + ' mengimbangi bayar bon dari laci)') + '. Potongannya tidak lagi menunggu.', kabarAwas: false } };
 }
@@ -1370,7 +1372,7 @@ export function susunTerimaPotongan(id, i, tempat, w) {
   const tp = tempat === 'rekening' ? 'rekening' : 'laci'; const t = ptTitikSiap(); if (!t) return { tolak: 'Patokan kas toko belum siap (belum pernah tutup hari) — tutup hari sekali dulu' };
   const kunci = tolakKunci('batchMasuk', b, 'catatan potongan kedatangan ini tidak bisa diubah; pakai potongannya di pembelian berikutnya'); if (kunci) return { tolak: kunci };
   const data = Object.assign({}, b, { potongan: b.potongan.map((p, n) => (n === x.i ? Object.assign({}, p, { dipakai: { tanggal: w.tanggal, jam: w.jam, cara: tp } }) : p)) });
-  const titik = Object.assign({}, t, { id: 'titikKas', diubahPada: ptMajuSedikit(t.diubahPada) }); titik[tp] = (Number(t[tp]) || 0) + x.rp;
+  const titik = wtTitikKoreksi(t, { [tp]: x.rp });
   return { dokumen: [{ koleksi: 'batchMasuk', data }, { koleksi: 'pengaturan', data: titik }], hitung: x,
     patch: { ptTerima: null, kabar: 'Uang potongan ' + x.pemasok + ' ' + RP(x.rp) + ' diterima di ' + (tp === 'rekening' ? 'REKENING' : 'LACI') + ' — patokan ' + tp + ' ' + tanggalPendek(t.tanggal) + ' dinaikkan ' + RP(x.rp) + '; potongannya tidak lagi menunggu pembelian berikutnya.', kabarAwas: false } };
 }

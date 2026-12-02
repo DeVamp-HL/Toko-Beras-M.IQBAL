@@ -153,7 +153,7 @@ AS_PEMAKAI = ('uang-logika.js',)
 # paket A (2 Des 2026): waktu tutup hari & patokan kas — modul DAUN waktu-tutup-logika.js (data/toko.js, format & pembantu saja; tanpa panggilan impor di tingkat
 # atas). Ada di MODUL_DATA; alat uji yang menyusun daftarnya sendiri tanpa MODUL_DATA mendapatkannya OTOMATIS (sekali) DI DEPAN pemakai pertamanya.
 WT_MODUL = 'baru/js/layar/waktu-tutup-logika.js'
-WT_PEMAKAI = ('uang-logika.js', 'laci-logika.js', 'jurnal-logika.js', 'kas-rekening-logika.js')
+WT_PEMAKAI = ('uang-logika.js', 'laci-logika.js', 'jurnal-logika.js', 'kas-rekening-logika.js', 'riwayat-uang-logika.js', 'stok-catat-logika.js')
 # layar Laporan memakai aset-panel.js (Laporan › Aset tetap) — ikut OTOMATIS di belakang bila laporan.js ada.
 ASP_MODUL = 'baru/js/layar/aset-panel.js'
 ASP_PEMAKAI = ('laporan.js',)

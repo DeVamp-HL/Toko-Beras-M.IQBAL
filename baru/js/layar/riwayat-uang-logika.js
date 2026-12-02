@@ -27,6 +27,8 @@ import { cacheMentah, ambilPengeluaranHarian, ambilKasbonMutasi, ambilModalOwner
 import { RP, tanggalPendek } from '../inti/format.js';
 import { kantongGerakan, ugAmplopLawan, ugSesudahTitik, ugNamaTempat } from './uang-logika.js';
 import { kunciPelanggan, POS_BIAYA_BULANAN, namaBulanPanjang } from '../mesin/pembantu.js';
+// paket A (UK-3): patokan kas yang dikoreksi membawa jam pasang aslinya (modul daun waktu-tutup-logika)
+import { wtTitikKoreksi } from './waktu-tutup-logika.js';
 
 export const RU_ALASAN = [['salah', 'Salah catat'], ['dobel', 'Tercatat dua kali'], ['uji', 'Uji coba']];
 export const RU_TEMPAT = ['laci', 'brankas', 'rekening', 'amplop'];
@@ -35,8 +37,7 @@ const ruJam = (j) => String(j || '').slice(0, 5);
 const ruN = (x) => Math.round(Number(x) || 0);
 const ruKosong = () => ({ laci: 0, brankas: 0, rekening: 0, amplop: 0 });
 // titik kas dibaca dari dokumen HANYA bila diubahPada-nya lebih baru dari salinan perangkat (toko.js ambilTitikKas) — koreksi menaikkan 1 milidetik: dokumen menang
-// di semua perangkat, sedangkan jam titik dipasang (menit, ugSesudahTitik) tidak bergeser. Titik tanpa diubahPada (bentuk lama) dibiarkan.
-const ruMajuSedikit = (iso) => { const t = Date.parse(String(iso || '')); return isFinite(t) ? new Date(t + 1).toISOString() : iso; };
+// di semua perangkat. Jam titik DIPASANG tidak boleh ikut bergeser (tiap tulis mencap ulang diubahPada) — wtTitikKoreksi menulis dipasangPada aslinya (paket A · UK-3).
 
 // ---------- sumber: semua catatan uang yang bisa (atau tidak bisa) dibatalkan di sini ----------
 const RU_SUMBER = [
@@ -173,8 +174,7 @@ function ruKoreksiDari(kepala, e, arah, idBatal, kini) {
   if (ruDalamTitik(kepala)) {
     const t = ambilTitikKas(); const ubah = {}; ['brankas', 'rekening', 'amplop'].forEach((k) => { if (e[k]) ubah[k] = arah < 0 ? -e[k] : e[k]; });
     if (Object.keys(ubah).length) {
-      const baru = Object.assign({}, t, { id: 'titikKas' }, t.diubahPada ? { diubahPada: ruMajuSedikit(t.diubahPada) } : {}); Object.keys(ubah).forEach((k) => { baru[k] = (Number(t[k]) || 0) + ubah[k]; });
-      dokumen.push({ koleksi: 'pengaturan', data: baru }); titik = ubah;
+      dokumen.push({ koleksi: 'pengaturan', data: wtTitikKoreksi(t, ubah) }); titik = ubah;
       akibat.push('Patokan kas ' + tanggalPendek(t.tanggal) + ': ' + Object.keys(ubah).map((k) => ugNamaTempat(k) + ' ' + (ubah[k] > 0 ? '+' : '−') + RP(Math.abs(ubah[k]))).join(' · ') + ' (tempat yang tidak dihitung fisik)');
     }
   }
@@ -433,7 +433,7 @@ function ruKoreksiPulih(K, x, kini) {
   }
   if (ruDalamTitik(kepala)) {
     const t = ambilTitikKas(); const ubah = {}; ['brankas', 'rekening', 'amplop'].forEach((k) => { if (e[k]) ubah[k] = e[k]; });
-    if (Object.keys(ubah).length) { const baru = Object.assign({}, t, { id: 'titikKas' }, t.diubahPada ? { diubahPada: ruMajuSedikit(t.diubahPada) } : {}); Object.keys(ubah).forEach((k) => { baru[k] = (Number(t[k]) || 0) + ubah[k]; }); dokumen.push({ koleksi: 'pengaturan', data: baru });
+    if (Object.keys(ubah).length) { dokumen.push({ koleksi: 'pengaturan', data: wtTitikKoreksi(t, ubah) });
       akibat.push('Patokan kas ' + tanggalPendek(t.tanggal) + ': ' + Object.keys(ubah).map((k) => ugNamaTempat(k) + ' ' + (ubah[k] > 0 ? '+' : '−') + RP(Math.abs(ubah[k]))).join(' · ')); }
   }
   return { dokumen, akibat };

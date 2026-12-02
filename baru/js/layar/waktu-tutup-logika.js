@@ -58,6 +58,20 @@ export function wtJamPasang(t) {
   const p = wtPasangDari(t); const d = p ? new Date(p) : null;
   return d && isFinite(d.getTime()) && hariIniIso(d) === t.tanggal ? jamKini(d) : '';
 }
+const WT_TEMPAT = ['laci', 'brankas', 'rekening', 'amplop'];
+/**
+ * paket A (UK-3): patokan kas (pengaturan/titikKas) yang DIKOREKSI — batal / pulih catatan uang, uang kembali & potongan pemasok: salinan `t` ber-id titikKas
+ * yang MEMBAWA jam pasang aslinya, dipasangPada = t.dipasangPada || t.diubahPada, ditulis eksplisit. Tiap tulis mencap ulang diubahPada (akses.js
+ * beriAtribusiAkun); tanpa dipasangPada jam pasang ikut bergeser ke jam koreksi dan catatan susulan patokan itu hilang dari laci seharusnya. diubahPada tetap
+ * maju 1 milidetik supaya dokumen menang atas salinan perangkat (ambilTitikKas memilih yang terbaru). ubah = { laci, brankas, rekening, amplop } (tambahan).
+ * Patokan BARU (tutup hari, Catat isi) tidak lewat sini: jam pasangnya = saat ditulis.
+ */
+export function wtTitikKoreksi(t, ubah) {
+  const T = t || {}; const pasang = wtPasangDari(T); const ms = Date.parse(String(T.diubahPada || ''));
+  const baru = Object.assign({}, T, { id: 'titikKas' }, pasang ? { dipasangPada: pasang } : {}, T.diubahPada ? { diubahPada: isFinite(ms) ? new Date(ms + 1).toISOString() : T.diubahPada } : {});
+  WT_TEMPAT.forEach((k) => { const n = Number((ubah || {})[k]) || 0; if (n) baru[k] = (Number(T[k]) || 0) + n; });
+  return baru;
+}
 
 // ---------- jam baris gerakan kas (paket A · UK-4, UK-5, TH-2) ----------
 /** Peta sumber jam (diingat per versi cache): per id dokumen asal, per pos tagihan bulanan (bulan|pos & nama bulan|label), per slip upah (tanggal|kunci). */
