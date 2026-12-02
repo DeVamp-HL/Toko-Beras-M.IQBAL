@@ -1384,7 +1384,8 @@ print(JSON.stringify({ karung: rak.karung.length, kemasan: rak.kemasan.length, l
 
 def jalan(js):
     with tempfile.NamedTemporaryFile('w', suffix='.js', delete=False, encoding='utf-8') as f: f.write(js); p = f.name
-    r = subprocess.run([JSC, p], capture_output=True, text=True); os.unlink(p)
+    # jam HP toko = WIB: kasus jendela tablet K11 (JI-1 i) menulis jam pasang patokan dalam UTC untuk tutup 23:00 WIB — runner GitHub berjalan di UTC
+    r = subprocess.run([JSC, p], capture_output=True, text=True, env=dict(os.environ, TZ='Asia/Jakarta')); os.unlink(p)
     if r.returncode != 0 or not r.stdout.strip().startswith('{'): return None, (r.stderr or r.stdout)[:700]
     return json.loads(r.stdout.strip().split('\n')[-1]), ''
 
