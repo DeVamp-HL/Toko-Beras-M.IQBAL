@@ -23,6 +23,7 @@ Yang dipegang (kotak pasir, pola 24 Nov — angka contoh):
        03:35 → DITANYA "ditimbang SEKARANG / SEBELUM 00.00" (Tutup ditolak sampai dipilih, langkah laci tidak); SEKARANG = tanpa penyesuaian palsu (dulu −50 kg,
        karung terpotong dua kali), SEBELUM = −50 kg; Cocok ikut pilihan; "Pakai hitungan" mengosongkan Cocok, jam timbang & pilihan; tutup ulang = otomatis
   CL · (temuan 2) Cocok → Pakai hitungan tablet → Lepas → SEKARANG: timbang yang sudah dikosongkan tidak terisi lagi (dulu "semua cocok" padahal dilewati)
+  HB2 · (temuan 3) dua tagihan / dua upah pada menit yang sama = dua catatan uang hari baru (id tetap wtIdGerak), bukan satu
   D · batal nota hari baru yang IKUT dikurangkan — KEPUTUSAN OWNER "selisih malam 24 Nov tetap, hari berikutnya digeser": tutup 24 Nov tidak ditulis (kalimat
       akibat menyebutnya), laci seharusnya 25 Nov turun; bila 25 Nov sudah ditutup, tutup 25 Nov yang digeser. (Sanggahan K31: rancangan K31 lama membetulkan
       malam itu — benar untuk nota hantu, salah untuk batal + catat ulang (U), ditolak bulan terkunci (K), rantai tutup ulang (R), karcis dua langkah (KC).)
@@ -284,6 +285,22 @@ blok('CL', function () {
   cek('CL3 Pakai → Cocok & "Ditimbang SEKARANG" di lembar tablet → Lepas: tanda Cocok, jam timbang & pilihan ikut kosong; hitungan sendiri sesudahnya DITANYA lagi (uang hari baru Rp1.377.500), timbang kosong',
     E2.hariBaru === 'sekarang' && E3.timbangCocok === null && E3.timbangSaat === null && E3.hariBaru === null && J(E3.timbang) === '{}' && H3.hariBaru && H3.hariBaru.tanya === true && H3.hariBaru.net === 1377500
     && /pilih dulu: dihitung SEKARANG atau SEBELUM 00\.00/.test(H3.tolakTutup), [E2.hariBaru, E3.timbangCocok, E3.timbangSaat, E3.hariBaru, E3.timbang, H3.hariBaru && H3.hariBaru.tanya, H3.tolakTutup]);
+});
+
+// ==================== HB2 · dua tagihan / dua upah pada menit yang sama = dua catatan uang hari baru (tinjauan K31–K34, temuan 3) ====================
+blok('HB2', function () {
+  reset(DATA_A); terap(susunBayarTagihan('listrik', '150000', 'laci', w('2026-11-25', '03:00'))); terap(susunBayarTagihan('internet', '100000', 'laci', w('2026-11-25', '03:00')));
+  var HB = tdHariBaru('2026-11-24', '2026-11-25', '04:25'); var T = susunTutup(DRAF_A({ hariBaru: 'sekarang', alasan: ALASAN }), w('2026-11-25', '04:29'), false); var t = dok(T, 'tutupHari')[0] || {};
+  cek('HB2 tagihan listrik Rp150.000 + internet Rp100.000 dibayar dari laci 25 Nov 03:00: DUA catatan (5, dulu satu baris −250.000 & 4), rekap "(00.00–04:25, 5 catatan)"; jumlah tetap +1.127.500; hariBaru.id tanpa id tetap',
+    HB.n === 5 && HB.net === 1127500 && J(HB.daftar.filter(function (x) { return x.jam === '03:00'; }).map(function (x) { return [x.nama, x.n]; })) === J([['Biaya bulanan', -150000], ['Biaya bulanan', -100000]])
+    && !T.tolak && t.hariBaru.n === 5 && t.hariBaru.net === 1127500 && /\(00\.00–04:25, 5 catatan\)/.test(T.teks || '') && J(t.hariBaru.id.slice().sort()) === J(['k25a1', 'k25a2', 'k25b', 'k25c']), [HB.n, HB.daftar, T.tolak, t.hariBaru]);
+  reset(DATA_A); var hari = { '2026-11-20': 1, '2026-11-21': 1, '2026-11-22': 1, '2026-11-23': 1, '2026-11-24': 1 };
+  pasok('absenKaryawan', ambilAbsenKaryawan().concat([{ id: 'karyawan uji|2026-11', nama: 'Karyawan Uji', bulan: '2026-11', hari: hari }, { id: 'karyawan dua|2026-11', nama: 'Karyawan Dua', bulan: '2026-11', hari: hari }]));
+  var U1 = susunBayarUpah('Karyawan Uji', 'semua', w('2026-11-25', '02:00')); terap(U1); var U2 = susunBayarUpah('Karyawan Dua', 'semua', w('2026-11-25', '02:00')); terap(U2);
+  var HU = tdHariBaru('2026-11-24', '2026-11-25', '04:25'); var S = tdSesudahHitung('2026-11-25', '2026-11-25', '01:00');
+  cek('HB3 dua upah Rp300.000 dibayar bersamaan 02:00: dua baris "Upah" (5 catatan), sama dengan daftar K32 (tdSesudahHitung) untuk baris yang sama',
+    !U1.tolak && !U2.tolak && HU.n === 5 && J(HU.daftar.filter(function (x) { return x.jam === '02:00'; }).map(function (x) { return [x.nama, x.n]; })) === J([['Upah', -300000], ['Upah', -300000]])
+    && S.daftar.filter(function (x) { return x.jam === '02:00'; }).length === 2, [U1.tolak, U2.tolak, HU.n, HU.daftar, S.daftar]);
 });
 
 // ==================== D · batal nota hari baru yang ikut dikurangkan — KEPUTUSAN OWNER: selisih malam itu TETAP, hari berikutnya digeser ====================
@@ -732,6 +749,7 @@ def main():
             ('temuan 2: Lepas tidak mengosongkan tanda Cocok & jam timbang', HLL, L.replace("    timbangCocok: null, timbangSaat: null, hariBaru: null };\n}", "    hariBaru: null };\n}")),
             ('temuan 2: Lepas membawa pilihan SEKARANG / SEBELUM', HLL, L.replace("    timbangCocok: null, timbangSaat: null, hariBaru: null };\n}", "    timbangCocok: null, timbangSaat: null };\n}")),
             ('temuan 2: pilihan mengisi lagi timbang yang kosong (tanda Cocok tanpa angka)', TDL, T.replace(" || ugKosong(t[m.merk])) return;", ") return;")),
+            ('temuan 3: kunci uang hari baru = id dokumen (tagihan / gaji ber-id 0 semenit tergabung)', TDL, T.replace("const sid = idGerak(r); const kunci = nota[sid]", "const sid = r.id === undefined || r.id === null ? '' : String(r.id); const kunci = nota[sid]")),
             ('Uang: kartu beras lembar tablet dicabut dari blok Timbang', UG, U.replace('${blokKgTablet(d, H)}<div class="ket"', '<div class="ket"')),
             ('Uang: kartu uang "kapan laci dihitung" tampil di lembar tablet sebelum 00.00', UG, U.replace("if (!B || (H.tablet && !B.tablet)) return '';", "if (!B) return '';")),
         ]

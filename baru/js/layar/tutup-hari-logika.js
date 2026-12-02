@@ -214,9 +214,12 @@ export function tdHariBaru(iso, tglHitung, jamHitung) {
   const dorong = (t, j, kunci, nama, n, id) => { if (!(Math.abs(n) > 0)) return; const k = t + ' ' + j + '|' + kunci;
     if (!grup[k]) { grup[k] = { tanggal: t, jam: j, nama, n: 0, id: [] }; urut.push(k); } grup[k].n += n;
     if (id !== undefined && id !== null && id !== '' && id !== 0 && grup[k].id.indexOf(String(id)) < 0) grup[k].id.push(String(id)); if (n > 0) out.masuk += n; else out.keluar -= n; };
-  const tempatnya = kantongGerakan(); const jamGerak = ugJamGerak();
+  const tempatnya = kantongGerakan(); const jamGerak = ugJamGerak(); const idGerak = wtIdGerak();
+  // tinjauan K31–K34 (temuan 3): kunci baris = id TETAP (wtIdGerak, sama dengan tdSesudahHitung K32) — tagihan bulanan & gaji adalah baris mesin ber-id 0;
+  // dulu dua tagihan / dua upah pada menit yang sama tergabung jadi satu catatan (n kurang, daftar owner salah). Label hanya bila id tetap tidak dikenali.
+  // hariBaru.id tetap hanya id dokumen (r.id) — keputusan K31 tidak berubah.
   ingatGerakanKas().forEach((r) => { if (!hari(r.t) || tempatnya(r) !== 'laci') return; const j = jamGerak(r).jam; if (!j) { out.nTakBerjam++; return; } if (!sampai(r.t, j)) return;
-    const sid = r.id === undefined || r.id === null ? '' : String(r.id); const kunci = nota[sid] ? 'nota|' + nota[sid] : 'g|' + (sid || r.label);
+    const sid = idGerak(r); const kunci = nota[sid] ? 'nota|' + nota[sid] : 'g|' + (sid || r.label);
     if (r.masuk > 0) dorong(r.t, j, kunci + '|+', tdNamaGerak(r.label, 1), r.masuk, r.id); if (r.keluar > 0) dorong(r.t, j, kunci + '|-', tdNamaGerak(r.label, -1), -r.keluar, r.id); });
   ambilAmplopLaba().forEach((a) => { if (a.tutupBuku || String(a.id) === 'am-' + a.tanggal || !hari(a.tanggal) || !sampai(a.tanggal, a.jam) || ugAmplopLawan(a) !== 'laci') return; const n = Number(a.nominal) || 0;
     dorong(a.tanggal, String(a.jam).slice(0, 5), 'a|' + a.id, a.tipe === 'ambil' ? 'Diambil dari amplop laba' : 'Disisihkan ke amplop laba', a.tipe === 'ambil' ? n : -n, a.id); });

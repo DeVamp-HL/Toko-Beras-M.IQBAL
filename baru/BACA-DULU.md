@@ -5049,3 +5049,9 @@ angka yang tidak pernah diisi, rekap "Timbang cepat · semua cocok" padahal lang
 - Uji: `uji_tutup_lewat_malam.py` TB1–TB9, CL1–CL3, layar asli L7/L7b (hitungan tablet 29 Nov 21:00 dipakai 30 Nov 04:29, owner MENGETIK timbang lewat aksi asli),
   statis kartu; kontrol +14 (tiga kontrol lama diperbarui ke bentuk baru — kerusakan yang sama; juga dua kontrol `uji_tutup_tablet` TH-6 & dua
   `uji_sebelum_dihitung` yang menunjuk ujung patch `hlTerapkan` / `hlLepas`). Kelima belas pemeriksaan baru gagal pada kode sebelum perbaikan.
+
+**K31 temuan 3 (rendah) — dua tagihan / dua upah semenit tergabung di daftar uang hari baru.** Kotak pasir DATA_A: tagihan listrik Rp150.000 + internet Rp100.000
+dibayar dari laci 25 Nov 03:00 → satu baris "Biaya bulanan −250.000", 4 catatan (rekap "(00.00–04:25, 4 catatan)", `hariBaru.n` 4); dua upah Rp300.000 02:00 →
+satu baris −600.000. Jumlah rupiah benar; hitungan catatan & daftar owner salah. Kini `tdHariBaru` memakai id tetap `wtIdGerak` sebagai kunci baris (sama dengan
+`tdSesudahHitung` K32; label hanya bila id tetap tidak dikenali) → 5 catatan, dua baris. `hariBaru.id` tetap hanya id dokumen (keputusan K31 tidak berubah).
+Asap cadangan 2 Des: 9 malam yang akan ditanya — jumlah catatannya sama dengan sebelum perbaikan. Uji: HB2, HB3 + kontrol.
