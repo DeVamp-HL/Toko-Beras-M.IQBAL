@@ -16,7 +16,7 @@
 // Koleksi BARU milik sistem baru: aturanToko (angka kebijakan owner, id tetap) dan bukuHapus (jejak kedatangan yang dihapus, beralasan).
 import { hitungStokKarungPerMerk, hitungStokBahanKemasan, hitungStokBahanLiteran, hitungHppMerkDalamBatch, hitungUtangPemasok } from '../mesin/beku.js';
 import { LABEL_BAHAN_KEMASAN, LABEL_BAHAN_LITERAN, MULAI_SUSUT_LABA, kunciKemasan, merkPunyaKarungBerat, batchDiutang, kunciPelanggan } from '../mesin/pembantu.js';
-import { potonganMenunggu, potonganTerpakai, ambilSemuaBatch, ambilUtangPemasokMutasi, ambilHargaKarung, ambilProduksi, ambilPenyesuaianStok, ambilPenyesuaianKemasan, ambilBahanKemasan, ambilBahanLiteran, ambilWadahLiteran, cacheMentah, tolakKunci, tolakKunciTanggal, stokMerekSaja, petaStokWadah, petaBukuWadah, ambilProduksiBerlaku, kunciUkuran, petaUkuran, indukTerpisah, ukuranDigabung, namaSistemPemasok, ingatStokKarung, ingatStokKemasan, ambilTitikKas } from '../data/toko.js';
+import { dokDiCache, potonganMenunggu, potonganTerpakai, ambilSemuaBatch, ambilUtangPemasokMutasi, ambilHargaKarung, ambilProduksi, ambilPenyesuaianStok, ambilPenyesuaianKemasan, ambilBahanKemasan, ambilBahanLiteran, ambilWadahLiteran, cacheMentah, tolakKunci, tolakKunciTanggal, stokMerekSaja, petaStokWadah, petaBukuWadah, ambilProduksiBerlaku, kunciUkuran, petaUkuran, indukTerpisah, ukuranDigabung, namaSistemPemasok, ingatStokKarung, ingatStokKemasan, ambilTitikKas } from '../data/toko.js';
 import { RP, hariIniIso, tanggalPendek } from '../inti/format.js';
 import { hppKeluarPerKg, nilaiSelisihKg } from '../mesin/modal-fifo.js';
 // paket A (UK-3): patokan kas yang dikoreksi membawa jam pasang aslinya (modul daun waktu-tutup-logika)
@@ -822,6 +822,14 @@ export function susunHapusKedatangan(id, alasan, w) {
   if (ccFondasi(b)) return { tolak: 'Batch fondasi (' + (b.tutupBuku ? 'saldo pembuka tutup buku' : 'stok awal') + ') menopang seluruh stok & modal — tidak bisa dihapus dari sini' };
   const kunci = tolakKunci('batchMasuk', b, 'kedatangan ini tidak bisa dihapus. Barang yang tidak pernah ada: Stok › Cocokkan HARI INI (kg turun). Utang/uang yang terlanjur tercatat tidak punya pembetul (K2)'); if (kunci) return { tolak: kunci, pembalik: 'cocok' };   // putaran 25
   const bb = ckBayarBon(b); if (bb.dibayar > 0) return { tolak: ckKalimatBayar(bb) + ' — kedatangan ini tidak bisa dihapus: uangnya sudah keluar untuk bon ini. ' + CK_PINDAH + '.' + CK_BETUL_BAYAR };   // audit 39b no. 2
+  // paket C (stok-catat-masuk-T1, owner 2 Des 2026 "campuran"): upah bongkar / ongkos kirim dari titipan tablet yang SUDAH disetujui = uang yang sudah keluar
+  // dari laci (mesin membacanya dari biayaBongkar kedatangan). Menghapus kedatangan membuang uang keluar itu dari buku → laci buku naik tanpa uangnya.
+  // Kedatangan BIASA: ditolak (koreksi isinya; dobel yang uangnya tidak pernah keluar → nolkan upah & ongkos kirim dulu dengan alasan, baru hapus).
+  // Kedatangan BERKEMASAN JADI (bongkarnya tidak bisa dikoreksi — penjaga 30 Sep (e)): boleh dihapus; uangnya ditulis di kiriman yang SAMA sebagai uang
+  // keluar 'hk-<id kedatangan>' bertanggal datang dari laci (biaya toko), jadi laci tetap benar. Sudah ada (tulisan ulang) → tidak ditulis dua kali.
+  const ckBongkarTitip = Array.isArray(b.bongkarTitipan) && b.bongkarTitipan.length > 0 && Math.round(Number(b.biayaBongkar) || 0) > 0;
+  const ckBerkemasan = ckBarisBal(b).length > 0; const ckRpBongkar = Math.round(Number(b.biayaBongkar) || 0);
+  if (ckBongkarTitip && !ckBerkemasan) return { tolak: 'Kedatangan ini memuat upah bongkar / ongkos kirim ' + RP(ckRpBongkar) + ' dari titipan tablet yang sudah disetujui — uangnya sudah keluar dari laci; menghapus kedatangan membuat uang itu hilang dari buku. Koreksi isinya saja. Kalau kedatangan ini memang dobel dan uang bongkarnya tidak pernah keluar, koreksi upah bongkar & ongkos kirim jadi 0 (dengan alasan) dulu, baru hapus' };
   // tinjauan E1 (no. 3): nama yang HANYA ada di kedatangan ini dan bukunya sudah bergerak → menghapusnya membuat catatan itu lepas dari buku (stok hantu)
   const lepas = ckGeserKoreksi(b, []); if (lepas.tolak) return { tolak: lepas.tolak, pembalik: 'cocok' };
   if (ckKosong(alasan)) return { tolak: 'Hapus kedatangan butuh alasan — supaya jejaknya bisa dibaca nanti' };
@@ -832,9 +840,14 @@ export function susunHapusKedatangan(id, alasan, w) {
   if (b.potonganPakai && Number(b.potonganPakai.rp) > 0) return { tolak: 'Kedatangan ini dibayar dengan potongan pemasok ' + RP(Math.round(Number(b.potonganPakai.rp))) + ' — tidak bisa dihapus (potongannya sudah terpakai di sini). Koreksi saja isinya' };
   if ((Array.isArray(b.potongan) ? b.potongan : []).some((x) => x && x.tempat === 'berikut')) return { tolak: 'Kedatangan ini punya potongan yang dipindah ke pembelian berikutnya — tidak bisa dihapus, supaya potongannya tidak hilang dari buku' };
   const k = daftarKedatangan(1e9).find((x) => String(x.id) === String(id));
+  const hkId = 'hk-' + String(b.id); const uangHk = ckBongkarTitip && ckBerkemasan && !dokDiCache('pengeluaranHarian', hkId)
+    ? [{ koleksi: 'pengeluaranHarian', data: { id: hkId, kategori: 'toko', untuk: 'toko', dari: 'laci', tanggal: b.tanggal || w.tanggal, jam: b.jam || '', nominal: ckRpBongkar, keterangan: 'Upah bongkar / ongkos kirim kedatangan yang dihapus — ' + (b.pemasok || '') + ' ' + tanggalPendek(b.tanggal || '') } }] : [];
+  const menunggu = tpBongkarMenunggu(b.id);
   return { hapus: [{ koleksi: 'batchMasuk', id: b.id }].concat(pasangan.map((p) => ({ koleksi: 'produksiKemasan', id: p.id }))),
-    dokumen: [{ koleksi: 'bukuHapus', data: { id: w.idUnik(), tanggal: w.tanggal, jam: w.jam, koleksi: 'batchMasuk', idDok: String(b.id), tanggalDok: b.tanggal || '', pemasok: b.pemasok || '', ringkas: k ? k.ringkas + ' · ' + RP(k.nilai) : '', alasan: String(alasan).trim(), pasangan: pasangan.length } }],
-    patch: { kabar: 'Kedatangan ' + (b.pemasok || '') + ' ' + (b.tanggal || '') + ' dihapus (' + String(alasan).trim() + ')' + (pasangan.length ? ' bersama ' + pasangan.length + ' catatan beli-jadi pasangannya' : '') + ' — stok & modal dihitung ulang tanpa kedatangan ini; jejaknya tetap di buku hapus', kabarAwas: false } };
+    dokumen: [{ koleksi: 'bukuHapus', data: { id: w.idUnik(), tanggal: w.tanggal, jam: w.jam, koleksi: 'batchMasuk', idDok: String(b.id), tanggalDok: b.tanggal || '', pemasok: b.pemasok || '', ringkas: k ? k.ringkas + ' · ' + RP(k.nilai) : '', alasan: String(alasan).trim(), pasangan: pasangan.length } }].concat(uangHk),
+    patch: { kabar: 'Kedatangan ' + (b.pemasok || '') + ' ' + (b.tanggal || '') + ' dihapus (' + String(alasan).trim() + ')' + (pasangan.length ? ' bersama ' + pasangan.length + ' catatan beli-jadi pasangannya' : '') + ' — stok & modal dihitung ulang tanpa kedatangan ini; jejaknya tetap di buku hapus'
+      + (uangHk.length ? '. Upah bongkar / ongkos kirim ' + RP(ckRpBongkar) + ' yang sudah keluar dari laci dicatat jadi uang keluar ' + tanggalPendek(b.tanggal || '') + ' (biaya toko)' : '')
+      + (menunggu.n ? '. ' + menunggu.n + ' titipan upah bongkar / ongkos kirim yang menunggu menunjuk kedatangan ini — saat memutusnya: betulkan jadi Belanja toko, atau tolak' : ''), kabarAwas: !!menunggu.n } };
 }
 export function bukuHapus(n) { return cacheMentah('bukuHapus').slice().sort((a, b) => (Number(b.id) || 0) - (Number(a.id) || 0)).slice(0, n || 10); }
 

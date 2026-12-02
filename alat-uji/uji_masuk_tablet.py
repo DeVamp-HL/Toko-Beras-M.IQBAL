@@ -147,6 +147,30 @@ var dBaru = alasanK(drafDariKedatangan(BM.id)); var KBaru = _ssm(dBaru, W2, true
 cek('SCM-2 draf basi: koreksi harga dari lembar yang dibuka SEBELUM titipan disetujui → DITOLAK (upah bongkar 70.000 tidak tertimpa 0), juga draf lama tanpa penanda; lembar dibuka lagi (bongkar 70.000) → lolos, titipan menunggu 0',
   /berubah sejak lembar koreksi dibuka/.test(KBasi.tolak || '') && /berubah sejak lembar koreksi dibuka/.test(KLama.tolak || '') && dBaru.bongkar === '70000' && !KBaru.tolak && KBaru.dokumen[0].data.biayaBongkar === 70000 && tpBongkarMenunggu(BM.id).n === 0,
   [KBasi.tolak || (KBasi.dokumen && KBasi.dokumen[0].data.biayaBongkar), KLama.tolak, KBaru.tolak, tpBongkarMenunggu(BM.id).n]);
+// ---------- paket C (stok-catat-masuk-T1, owner 2 Des 2026 "campuran"): hapus kedatangan yang upah bongkar titipannya SUDAH disetujui ----------
+// Kedatangan biasa (BM: bongkar 70.000 dari titipan) → ditolak. Kedatangan berkemasan jadi (contoh, sementara di cache) → boleh dihapus, upah bongkar + ongkir
+// 70.000 ditulis jadi uang keluar 'hk-' bertanggal datang dari laci; laci di buku tanggal datang SAMA sebelum & sesudah; ditulis sekali; titipan menunggu disebut.
+var HB1 = susunHapusKedatangan(BM.id, 'dobel', W2);
+var HB0 = denganCacheSementara([{ koleksi: 'batchMasuk', data: Object.assign({}, cacheMentah('batch').find(function (x) { return String(x.id) === String(BM.id); }), { biayaBongkar: 0 }) }], function () { return susunHapusKedatangan(BM.id, 'dobel', W2); });
+cek('T1 kedatangan biasa ber-upah titipan disetujui (Rp70.000) → hapus DITOLAK dengan jalan keluar (koreksi isi / nolkan dulu); sesudah dinolkan → tidak ditolak karena upah',
+  /dari titipan tablet yang sudah disetujui/.test(HB1.tolak || '') && /Rp70\.000/.test(HB1.tolak || '') && /koreksi upah bongkar & ongkos kirim jadi 0/.test(HB1.tolak || '') && !/titipan tablet yang sudah disetujui/.test(HB0.tolak || ''), [HB1.tolak, HB0.tolak]);
+var BK = { id: 'bk29', tanggal: '2026-09-19', jam: '09:30', pemasok: 'PEMASOK K29 CONTOH', caraBayar: 'utang', biayaBongkar: 70000, ongkosKirim: 20000, bongkarTitipan: ['tp-k29a', 'tp-k29b'],
+  merkList: [{ merk: 'Kemasan K29 Contoh', bentuk: 'bal', satuan: 'bal', kemasanJadi: true, jumlahKarung: 4, totalKg: 20, subtotalHarga: 260000 }] };
+var HK = denganCacheSementara([{ koleksi: 'batchMasuk', data: BK }], function () {
+  return { a: susunHapusKedatangan('bk29', 'dobel', W2), laciAda: rumusLaci('2026-09-19').seharusnya,
+    dua: denganCacheSementara([{ koleksi: 'pengeluaranHarian', data: { id: 'hk-bk29', tanggal: '2026-09-19', jam: '09:30', kategori: 'toko', untuk: 'toko', dari: 'laci', nominal: 70000, keterangan: 'contoh' } }], function () { return susunHapusKedatangan('bk29', 'dobel', W2); }),
+    tunggu: denganCacheSementara([{ koleksi: 'persetujuan', data: { id: 'tp-k29c', tindakan: TP_TINDAKAN, jenis: 'bongkar', status: 'menunggu', batchId: 'bk29', nominal: 15000, tanggal: '2026-09-19', jam: '10:00' } }], function () { return susunHapusKedatangan('bk29', 'dobel', W2); }) }; });
+var UHK = HK.a.dokumen ? HK.a.dokumen.filter(function (x) { return x.koleksi === 'pengeluaranHarian'; }) : [];
+var laciSesudah = UHK.length ? denganCacheSementara(UHK, function () { return rumusLaci('2026-09-19').seharusnya; }) : null;
+cek('T1 kedatangan berkemasan jadi ber-upah titipan → boleh dihapus; kiriman yang sama menulis uang keluar hk-bk29 Rp70.000 dari laci bertanggal datang (biaya toko), disebut di kabar',
+  !HK.a.tolak && HK.a.hapus.some(function (x) { return x.koleksi === 'batchMasuk' && x.id === 'bk29'; }) && UHK.length === 1 && UHK[0].data.id === 'hk-bk29' && UHK[0].data.nominal === 70000 && UHK[0].data.dari === 'laci'
+  && UHK[0].data.tanggal === '2026-09-19' && UHK[0].data.kategori === 'toko' && UHK[0].data.untuk === 'toko' && /Rp70\.000 yang sudah keluar dari laci dicatat jadi uang keluar/.test(HK.a.patch.kabar), HK.a.tolak || [UHK, HK.a.patch.kabar]);
+var laciTanpa = rumusLaci('2026-09-19').seharusnya;   // tanpa kedatangan contoh & tanpa uang keluar = keadaan bila hapus TIDAK menulis uangnya
+cek('T1 laci di buku tanggal datang SAMA sebelum hapus (kedatangan ada) dan sesudah hapus (uang keluar hk-) — uang yang sudah keluar tidak hilang (tanpa uang keluar: laci buku naik Rp70.000)',
+  laciSesudah !== null && Math.round(laciSesudah) === Math.round(HK.laciAda) && Math.round(laciTanpa - HK.laciAda) === 70000, [HK.laciAda, laciSesudah, laciTanpa]);
+cek('T1 uang keluar hk- sudah ada (tulisan ulang) → tidak ditulis dua kali; titipan yang masih menunggu menunjuk kedatangan ini disebut di kabar',
+  !HK.dua.tolak && !HK.dua.dokumen.some(function (x) { return x.koleksi === 'pengeluaranHarian'; }) && !HK.tunggu.tolak && /1 titipan upah bongkar \/ ongkos kirim yang menunggu menunjuk kedatangan ini/.test(HK.tunggu.patch.kabar) && HK.tunggu.patch.kabarAwas === true,
+  [HK.dua.tolak || HK.dua.dokumen.map(function (x) { return x.koleksi; }), HK.tunggu.tolak || HK.tunggu.patch.kabar]);
 
 // ---------- owner menyetujui bayar supir ----------
 var PL = tpBonPilihan(TS.id, new Date(W2.kini));
@@ -452,6 +476,11 @@ def main():
             ('SCM-2: draf basi menimpa upah bongkar yang sudah disetujui', SC, t[SC].replace("    if (basi) return { tolak: 'Upah bongkar / ongkos kirim kedatangan ini berubah", "    if (false) return { tolak: 'Upah bongkar / ongkos kirim kedatangan ini berubah")),
             ('SCM-2: draf lama tanpa penanda tidak dijaga', SC, t[SC].replace(": Array.isArray(lama.bongkarTitipan) && lama.bongkarTitipan.length > 0 && Math.round(h.bongkar + h.ongkir) !== kini;", ": false;")),
             ('SCM-2: titipan yang sudah disetujui tetap dianggap menunggu', TPL, T.replace("tpJenis(m) === 'bongkar' && (m.status || 'menunggu') === 'menunggu' && String(m.batchId", "tpJenis(m) === 'bongkar' && String(m.batchId")),
+            # paket C (stok-catat-masuk-T1, owner 2 Des 2026 "campuran"): hapus kedatangan ber-upah titipan yang disetujui
+            ('T1: kedatangan biasa ber-upah titipan disetujui boleh dihapus (uangnya hilang dari buku)', SC, t[SC].replace("  if (ckBongkarTitip && !ckBerkemasan) return { tolak:", "  if (false) return { tolak:")),
+            ('T1: kedatangan berkemasan dihapus tanpa menulis uang keluar upah bongkar', SC, t[SC].replace("alasan: String(alasan).trim(), pasangan: pasangan.length } }].concat(uangHk),", "alasan: String(alasan).trim(), pasangan: pasangan.length } }],")),
+            ('T1: uang keluar hk- ditulis dua kali', SC, t[SC].replace("ckBongkarTitip && ckBerkemasan && !dokDiCache('pengeluaranHarian', hkId)", "ckBongkarTitip && ckBerkemasan")),
+            ('T1: uang keluar hk- bertanggal hari hapus (bukan hari datang)', SC, t[SC].replace("dari: 'laci', tanggal: b.tanggal || w.tanggal,", "dari: 'laci', tanggal: w.tanggal,")),
             ('SCM-1: jalur owner menulis modal kemasan tanpa porsi bongkar', SC, t[SC].replace("b.hppPerUnit = tpModalPerKemasan(b.subtotalHarga, x.alokasiBongkar, b.jumlahKarung);", "b.hppPerUnit = tpModalPerKemasan(b.subtotalHarga, 0, b.jumlahKarung);")),
         ]
         kode = 0
