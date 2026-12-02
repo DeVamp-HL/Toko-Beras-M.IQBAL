@@ -4890,6 +4890,10 @@ Timbang pagi sesudah ada jualan hari baru = penyesuaian stok palsu.
   pecahan terakhir diketik (`D.laciSaat`), selain itu saat tutup. Tutup sebelum 00.00: tidak ada yang ditanya maupun dikurangkan (byte-sama, `--banding 7a43e76`).
 - **Tablet:** hitungan laci bertanggal tulis sesudah hari yang ditutup (`hitungTgl` > hari itu) → otomatis seperti SEKARANG, batasnya jam hitungan, tanpa
   bertanya. Kiriman tablet tidak berubah; lembar tablet menyebut "X kg terjual sesudah 00.00" di timbang cepat.
+- **Tutup ulang** sesudah tutup yang terjadi lewat 00.00 (`hbUlang`: jam tutup terakhir malam itu < 12 siang): patokannya dipasang sesudah 00.00, jadi
+  hitungan laci sekarang pasti sesudah 00.00 dan hanya SEKARANG yang benar (SEBELUM = malam itu LEBIH, besok KURANG — juga membatalkan pemisahan tutup
+  pertama) → otomatis SEKARANG tanpa bertanya, pita "Tutup ulang: malam ini sudah ditutup jam …", jejak `hariBaru.otomatis = 'ulang'`. Tutup pertama sebelum
+  00.00 lalu tutup ulang lewat 00.00: tetap ditanya (hitungannya bisa sebelum 00.00). Sanggahan K31.
 - **Beras:** pilihan SEKARANG / tablet → kg merek itu yang terjual sesudah 00.00 sampai jam timbang (`D.timbangSaat[merk]` saat kg diketik / Cocok; tablet: jam
   hitungan) dikurangkan dari PEMBANDING timbang (`tdKgHariBaru`), bukan dari buku. Hanya jualan — barang masuk / adukan pagi itu tidak (batas).
 - **Jejak:** `tutupHari.hariBaru = { pilih: sekarang | sebelum | tablet, net, n, tanggal, jam, id[], kg? }` (SEBELUM: net 0, id [], yang tercatat di `diabaikan`);

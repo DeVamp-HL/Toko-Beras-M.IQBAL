@@ -22,6 +22,8 @@ Yang dipegang (kotak pasir, pola 24 Nov — angka contoh):
       malam itu — benar untuk nota hantu, salah untuk batal + catat ulang (U), ditolak bulan terkunci (K), rantai tutup ulang (R), karcis dua langkah (KC).)
   E · tutup SEBELUM tengah malam: isian K31 di draf tidak berpengaruh sama sekali (byte-sama), tanpa kolom hariBaru
   F · tutup ULANG malam yang sama (05:10) lalu batal nota hari baru: malam 24 Nov tidak ditulis, kalimat menyebut tutup pertama yang memisahkannya
+  UL · tutup ULANG sesudah tutup lewat 00.00 (tutup pertama SEKARANG atau SEBELUM): otomatis SEKARANG tanpa bertanya — satu-satunya jawaban yang benar karena
+       patokannya dipasang sesudah 00.00; tutup pertama SEBELUM 00.00 lalu tutup ulang lewat 00.00 tetap ditanya (sanggahan K31)
   G · batal & pulih kasbon hari baru lewat Riwayat uang: malam 24 Nov tidak ditulis
   U · nota hari baru SUNGGUHAN dibatalkan lalu dicatat ulang: 24 Nov tetap, 25 Nov pas · K · November dikunci, nota 1 Des dibatalkan: lolos (tutup 1 Des)
   R · rantai tutup → tutup ulang → tutup 25 Nov → batal: jumlah dua malam naik 100.000 · KC · perbaikan karcis sekali = dua langkah
@@ -212,6 +214,26 @@ blok('F', function () {
     !R.tolak && !dok(R, 'tutupHari').length && !dok(R, 'pengaturan').length && P.akibat.some(function (x) { return /^Tutup 24 Nov 2026 04:29 \(25 Nov dini hari\): nota ini .* tetap kurang Rp102\.500$/.test(x); }), R.tolak || [dokKoreksi(R), P.akibat]);
 });
 
+// ==================== UL · tutup ULANG sesudah tutup lewat 00.00: otomatis SEKARANG, tanpa bertanya (sanggahan K31) ====================
+blok('UL', function () {
+  var D2 = function (p) { return DRAF(Object.assign({ lembar: { 100000: 2 }, receh: 72500, laciSaat: '2026-11-25 05:05', alasan: ALASAN, status: ST_L }, p || {})); };
+  var jalan = function (pertama) {
+    reset(DATA_A); terap(susunTutup(DRAF_A({ hariBaru: pertama, alasan: ALASAN }), w('2026-11-25', '04:29'), false));
+    var H = hitungTutup(D2(), kini('2026-11-25', '05:10')); var T = susunTutup(D2({ hariBaru: 'sebelum' }), w('2026-11-25', '05:10'), true); var t = dok(T, 'tutupHari')[0] || {}; terap(T);
+    return { H: H, T: T, t: t, malam: wtSelisihMalam(TD_('2026-11-24')), titik: T.titik && T.titik.laci, s25: rumusLaci('2026-11-25').seharusnya }; };
+  var a = jalan('sekarang'); var B = a.H.hariBaru || {};
+  cek('UL1 tutup 04:29 SEKARANG, tutup ulang 05:10 (laci 272.500 dihitung 05:05): TIDAK ditanya, otomatis SEKARANG (pilihan "sebelum" di draf diabaikan) — 5 catatan 1.457.500 dikurangkan, selisih 0, malam 24 Nov −2.500, titik −1.185.000, laci seharusnya 25 Nov 272.500 = laci sebenarnya',
+    B.tanya === false && B.ulang === '04:29' && B.pilih === 'sekarang' && B.n === 5 && B.net === 1457500 && !a.H.tolakTutup && !a.H.tolakLaci && !a.T.tolak && a.t.selisih === 0 && a.malam === -2500 && a.titik === -1185000 && a.s25 === 272500
+    && a.t.hariBaru.pilih === 'sekarang' && a.t.hariBaru.otomatis === 'ulang', [B, a.H.tolakTutup, a.T.tolak, a.t.selisih, a.malam, a.titik, a.s25, a.t.hariBaru]);
+  var b = jalan('sebelum');
+  cek('UL2 tutup 04:29 SEBELUM 00.00, tutup ulang 05:10: otomatis SEKARANG → selisih tutup ulang −1.377.500, malam 24 Nov −2.500, laci seharusnya 25 Nov 272.500 (dulu SEBELUM: +1.455.000 / 1.730.000)',
+    !b.T.tolak && b.t.selisih === -1377500 && b.malam === -2500 && b.s25 === 272500, [b.T.tolak, b.t.selisih, b.malam, b.s25]);
+  // tutup pertama SEBELUM tengah malam (24 Nov 23:00, laci pas), tutup ulang 25 Nov 04:29: hitungan bisa saja sebelum 00.00 → tetap DITANYA
+  reset(DATA_A); terap(susunTutup(DRAF({ lembar: { 100000: 29 }, receh: 0, status: ST_L }), w('2026-11-24', '23:00'), false));
+  var Hc = hitungTutup(DRAF_A({ alasan: ALASAN }), kini('2026-11-25', '04:29')); var Bc = Hc.hariBaru || {};
+  cek('UL3 tutup pertama 23:00 (sebelum 00.00), tutup ulang 25 Nov 04:29: tetap DITANYA, Tutup ditolak sampai dipilih', Bc.tanya === true && !Bc.ulang && /pilih dulu/.test(Hc.tolakTutup), [Bc.tanya, Bc.ulang, Hc.tolakTutup]);
+});
+
 // ==================== G · batal & pulih kasbon hari baru lewat Riwayat uang ====================
 blok('G', function () {
   reset(DATA_A.concat([{ koleksi: 'kasbonMutasi', data: { id: 'k25g', tipe: 'ambil', namaPegawai: 'Karyawan Contoh', nominal: 50000, tanggal: '2026-11-25', jam: '04:10', catatan: 'salah catat' } }]));
@@ -363,6 +385,14 @@ klik(X.a, 'tdTutup'); var h3 = X.a.__html || ''; var dok = (D.ambilTutupHari() |
 ok('L3 TUTUP lewat ketukan asli → dokumen menyimpan hariBaru; lembar tertutup: Laci dihitung Rp4.277.500 · Uang hari baru dipisah (00.00–04:25, 3 catatan) −Rp1.377.500 · Tinggal di laci · tanpa uang hari baru',
   dok.hariBaru && dok.hariBaru.pilih === 'sekarang' && dok.kasFisikLaci === 2900000 && /data-k="tertutup"/.test(h3) && /data-k="st-0"><span>Laci dihitung<\/span><span class="n">Rp4\.277\.500/.test(h3)
   && /data-k="st-1"><span>Uang hari baru dipisah \(00\.00–04:25, 3 catatan\)<\/span><span class="n">−Rp1\.377\.500/.test(h3) && /<span>Tinggal di laci · tanpa uang hari baru<\/span>/.test(h3), [dok.hariBaru, dok.kasFisikLaci, X.s().kabar, h3.slice(Math.max(0, h3.indexOf('tertutup')), h3.indexOf('tertutup') + 1800)]);
+// sanggahan K31: tutup ULANG 05:10 sesudah tutup 04:29 (lewat 00.00) — pita otomatis, tanpa dua pilihan
+__KINI = new __DateAsli('2026-11-24T22:10:00.000Z').getTime();   // 25 Nov 2026 05:10 WIB
+X.setel({ koreksi: true, draf: { iso: '2026-11-24', lembar: { 100000: 2 }, receh: 72500, alasan: '', rekPilih: '', rekNyata: '', sisih: null, timbang: {}, status: { laci: 'beres', rekening: 'lewat', sisih: 'lewat', timbang: 'lewat', amankan: 'lewat' }, laciSaat: '2026-11-25 05:05' } });
+var h5 = X.a.__html || '';
+ok('L5 tutup ulang 05:10 sesudah tutup 04:29: pita "Tutup ulang … sudah ditutup jam 04:29 (sesudah 00.00) … dikurangkan otomatis", tanpa pilihan SEKARANG / SEBELUM, tanpa pita ditolak',
+  /data-k="k5-hari-baru-ulang">Tutup ulang: malam ini sudah ditutup jam 04:29 \(sesudah 00\.00\) — patokannya dipasang sesudah 00\.00, jadi laci yang dihitung sekarang pasti sesudah 00\.00\. Catatan sesudah 00\.00 sampai 05:05 \(3 catatan, Rp1\.377\.500\) dikurangkan otomatis dari laci 24 Nov 2026\./.test(h5)
+  && !/data-k="hb-sekarang"/.test(h5) && !/data-k="hb-belum"/.test(h5), h5.slice(Math.max(0, h5.indexOf('k5-hari-baru') - 100), h5.indexOf('k5-hari-baru') + 900));
+X.setel({ koreksi: false });
 // hitungan tablet 22 Nov 02:35 untuk hari 21 Nov — owner membuka lembar 22 Nov 04:00: pita otomatis, tanpa pilihan
 __KINI = new __DateAsli('2026-11-21T21:00:00.000Z').getTime();
 D.terapkanKeCache([jual('t21a', 't21a', '2026-11-21', '10:00', 'Tunai', 'Angsa', 28, 400000), jual('t22a', 't22a', '2026-11-22', '01:50', 'Tunai', 'Angsa', 14, 200000),
@@ -448,6 +478,7 @@ def periksa_statis(t):
        and "tdHariBaru: ({ p }) => ubahDraf({ hariBaru: p === 'sekarang' || p === 'sebelum' ? p : '' })," in U)
     ok('daftar catatan hari baru (jam · jenis · rupiah) & pita "tutup ditolak sampai dipilih"', 'data-k="hb-${i}"' in U and '${x.jam} · ${x.nama}</span><span class="n">${rp(x.n)}</span>' in U and 'Pilih salah satu — tutup hari ditolak sampai dipilih.' in U)
     ok('hitungan tablet sesudah 00.00: pita otomatis tanpa pilihan', 'data-k="k5-hari-baru-tablet"' in U)
+    ok('tutup ulang sesudah tutup lewat 00.00: pita otomatis tanpa pilihan (sanggahan K31)', 'data-k="k5-hari-baru-ulang"' in U and 'if (B.ulang) return h`' in U)
     ok('jam laci dihitung (laciSaat) dicatat di ketiga isian pecahan & receh', U.count("laciSaat: TD.tdSaat(kini())") == 3)
     ok('jam timbang (timbangSaat) dicatat saat kg diketik & tombol Cocok', U.count("j[el.dataset.merk] = TD.tdSaat(kini());") == 1 and U.count("j[merk] = TD.tdSaat(kini());") == 1 and U.count("timbangSaat: j") == 2)
     ok('baris timbang menyebut beras terjual sesudah 00.00 (dikurangkan / belum)', "' terjual sesudah 00.00 sudah dikurangkan'" in U and "' terjual sesudah 00.00 (belum dikurangkan)'" in U)
@@ -502,6 +533,8 @@ def main():
             ('id hariBaru diabaikan penyusun koreksi (batal nota hari baru menggeser hari berikutnya)', WT, W_.replace("const HB = U.laci ? wtHariBaruMemuat(K) : null;", "const HB = null;")),
             ('pertanyaan tidak wajib (Tutup tidak ditolak sebelum memilih)', TDL, T.replace("const tolakTutup = !beres('laci') ? 'Hitung uang di laci dulu — cuma itu yang tidak boleh dilewati' : tolakHariBaru;", "const tolakTutup = !beres('laci') ? 'Hitung uang di laci dulu — cuma itu yang tidak boleh dilewati' : '';")),
             ('langkah laci boleh ditandai sebelum memilih', TDL, T.replace("const tolakHBLaci = tolakHariBaru && HB.n > 0 ? tolakHariBaru : '';", "const tolakHBLaci = '';")),
+            ('tutup ulang sesudah tutup lewat 00.00 ditanya lagi (pilihan SEBELUM membatalkan pemisahan)', TDL, T.replace("const hbUlang = hbBoleh && !hbTablet && !!R.sudah && ", "const hbUlang = false && !!R.sudah && ")),
+            ('Uang: pita tutup ulang otomatis dicabut', UG, U.replace('if (B.ulang) return h`', 'if (false) return h`')),
             ('hitungan tablet sesudah 00.00 tidak otomatis', TDL, T.replace("const hbTablet = !!tablet && /^\\d{4}-\\d\\d-\\d\\d$/.test(String(D.hitungTgl || '')) && String(D.hitungTgl) > iso;", "const hbTablet = false;")),
             ('beras hari baru tidak dikurangkan dari pembanding timbang', TDL, T.replace("const kgPakai = terapHB ? kgAda : 0;", "const kgPakai = 0;")),
             ('jam laci dihitung diabaikan (catatan sesudah dihitung ikut dikurangkan)', TDL, T.replace("TD_SAAT.test(String(D.laciSaat || '')) && String(D.laciSaat) <= saatTutup ? String(D.laciSaat) : saatTutup;", "saatTutup;")),
