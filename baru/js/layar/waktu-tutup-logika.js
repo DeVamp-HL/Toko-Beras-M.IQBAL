@@ -14,8 +14,10 @@
 //  · jam berapa sebuah baris gerakan kas DICATAT (wtJamGerak) — baris mesin beku banyak yang tanpa jam (bongkar & belanja beras, uang keluar, biaya bulanan &
 //    gaji, beli kantong/bahan); jamnya dibaca dari dokumen asalnya, jadi catatan susulan, uang laci sesudah hitungan tablet dan serah laci memakai SATU jawaban;
 //  · penutupan mana yang MEMUAT sebuah catatan, dan bagaimana selisihnya dibetulkan bila catatan itu dibatalkan / dipulihkan — SATU penyusun (wtSusunKoreksi)
-//    untuk batal nota dan batal & pulih catatan uang; patokan kas yang dikoreksi membawa jam pasang aslinya (wtTitikKoreksi).
-import { ambilPengeluaranHarian, ambilSemuaBatch, ambilBahanKemasan, ambilBahanLiteran, ambilBiayaBulanan, ambilSlipUpah, ingatPerVersi, ambilTutupHari, ambilTitikKas, tolakBukuDitutup } from '../data/toko.js';
+//    untuk batal nota, karcis, dan batal & pulih catatan uang; patokan kas yang dikoreksi membawa jam pasang aslinya (wtTitikKoreksi);
+//  · patokan dari SALINAN tutup hari (tutupHari.titik) — jam pasangnya dari tanggal + jam tutup (bukan diubahPada yang dicap ulang tiap tulis), ditambah jejak
+//    koreksi patokan yang awet (aturanToko/koreksiPatokan) untuk tempat yang tidak dihitung fisik (wtPatokanDariTutup).
+import { ambilPengeluaranHarian, ambilSemuaBatch, ambilBahanKemasan, ambilBahanLiteran, ambilBiayaBulanan, ambilSlipUpah, ingatPerVersi, ambilTutupHari, ambilTitikKas, tolakBukuDitutup, cacheMentah } from '../data/toko.js';
 import { JAM_BATAS_TUTUP, hariIniIso, jamKini, RP, tanggalPendek } from '../inti/format.js';
 import { POS_BIAYA_BULANAN, namaBulanPanjang } from '../mesin/pembantu.js';
 
@@ -61,6 +63,7 @@ export function wtJamPasang(t) {
   return d && isFinite(d.getTime()) && hariIniIso(d) === t.tanggal ? jamKini(d) : '';
 }
 const WT_TEMPAT = ['laci', 'brankas', 'rekening', 'amplop'];
+const WT_LAIN = ['brankas', 'rekening', 'amplop'];   // tempat yang tidak dihitung fisik di tutup hari (laci = hitungan tiap malam)
 const WT_NAMA = { laci: 'Laci', brankas: 'Brankas', rekening: 'Rekening', amplop: 'Amplop laba' };
 /**
  * paket A (UK-3): patokan kas (pengaturan/titikKas) yang DIKOREKSI — batal / pulih catatan uang, uang kembali & potongan pemasok: salinan `t` ber-id titikKas
@@ -236,13 +239,65 @@ export function wtSusunKoreksi(kepala, ubah, jejak, kolom, kini) {
       else out.akibat.push((M.sebelum ? wtBesar(nama) + ' dicatat sesudah tutup ' + wtNamaTutup(M.sebelum) : 'Hari ' + tanggalPendek(tgl) + ' belum ditutup') + ' — belum ada tutup hari yang memuat ' + nama + '; tutup berikutnya menghitungnya sendiri');
     }
   }
-  if (['brankas', 'rekening', 'amplop'].some((k) => U[k]) && wtDalamPatokan(K)) ['brankas', 'rekening', 'amplop'].forEach((k) => { if (U[k]) patokan[k] = U[k]; });
+  // TEMPAT LAIN (paket A · uang-kas-T1): patokan kas sekarang dibetulkan, KECUALI tempat yang sudah dihitung fisik sesudah catatan ini (Catat isi brankas /
+  // rekening: hitungan itu sudah kebenarannya). Jejaknya (aturanToko/koreksiPatokan) membetulkan SALINAN patokan tutup hari yang dipasang sebelum koreksi ini.
+  const lain = WT_LAIN.filter((k) => U[k]); let jejakP = null;
+  if (lain.length && wtDalamPatokan(K)) {
+    const t = ambilTitikKas() || {}; const jamDok = wtJamSah(K.jam) || wtJamGerak()({ t: tgl, jam: '', id: K.id, label: K.label }).jam;
+    const dihitung = lain.filter((k) => wtDihitungSesudah(t, k, tgl, jamDok));
+    lain.forEach((k) => { if (dihitung.indexOf(k) < 0) patokan[k] = U[k]; });
+    dihitung.forEach((k) => out.akibat.push(WT_NAMA[k] + ' sudah dihitung ulang sesudah ' + nama + ' — patokannya tidak diubah'));
+    const J = jejak || {}; const ubahJ = {}; lain.forEach((k) => { ubahJ[k] = U[k]; });
+    jejakP = { id: String(J.batal || J.karcisId || J.trxId || ''), arah: String(J.arah || ''), tanggalDok: tgl, jamDok, ubah: ubahJ, pada };
+  }
   urutan.forEach((id) => out.dokumen.push({ koleksi: 'tutupHari', data: kerja[id] }));
   if (Object.keys(patokan).length) {
     const t = ambilTitikKas(); out.dokumen.push({ koleksi: 'pengaturan', data: wtTitikKoreksi(t, patokan) }); out.titik = patokan;
     out.akibat.push('Patokan kas ' + tanggalPendek(t.tanggal) + ': ' + WT_TEMPAT.filter((k) => patokan[k]).map((k) => WT_NAMA[k] + ' ' + (patokan[k] > 0 ? '+' : '−') + RP(Math.abs(patokan[k]))).join(' · ')
       + ' (' + (patokan.laci ? 'laci patokan ini hitungan, belum ada tutup hari yang memuat ' + nama + (Object.keys(patokan).length > 1 ? '; ' : '') : '') + (Object.keys(patokan).some((k) => k !== 'laci') ? 'tempat yang tidak dihitung fisik' : '') + ')');
   }
+  // jejak koreksi patokan: satu dokumen aturanToko (owner saja) — entri baru ditambahkan, entri lama dibawa
+  if (jejakP) { out.dokumen.push({ koleksi: 'aturanToko', data: Object.assign({}, wtDokJejak() || {}, { id: WT_JEJAK_ID, daftar: wtJejakPatokan().concat([jejakP]) }) }); out.jejakPatokan = jejakP; }
   for (const x of out.dokumen) { const k = tolakBukuDitutup(x.data, 'tutup hari & patokan kas ' + String(x.data.tanggal || '').slice(0, 4) + ' tidak diubah lagi'); if (k) { out.tolak = k; break; } }
   return out;
+}
+
+// ---------- patokan dari SALINAN tutup hari & jejak koreksi patokan (paket A · UK-11, uang-kas-T1) ----------
+// Salinan tutupHari.titik = isi tempat uang sesudah tutup malam itu. Dulu pembacanya (buku kas harian, kas akhir bulan, patokan 31 Des) memakai diubahPada
+// dokumen sebagai jam pasang — tiap tulis ulang (penjelasan selisih, koreksi batal) mencapnya ulang, jadi catatan susulan malam itu hilang dari buku. Jam pasang
+// sebenarnya = tanggal + jam tutup (wtSaatTutup: tutup sebelum jam 12 siang = dini hari berikutnya, tanpa catatan susulan).
+// Catatan brankas / rekening / amplop yang dibatalkan / dipulihkan sesudah salinan itu dipasang dulu hanya membetulkan patokan kas SEKARANG; salinan lama tetap
+// memuat catatannya (Buku kas harian: brankas "beda +7.200.000" sehari sesudah patokan terkoreksi). Menulis ulang puluhan dokumen tutup hari lama tiap
+// pembatalan berisiko (batas pemeriksaan kunci), dan bukuHapus bisa dihapus permanen — jadi jejaknya satu dokumen awet aturanToko/koreksiPatokan
+// { daftar: [{ id, arah: batal | pulih, tanggalDok, jamDok, ubah: { brankas | rekening | amplop: Δ }, pada }] } (ditulis wtSusunKoreksi), diterapkan di sini.
+export const WT_JEJAK_ID = 'koreksiPatokan';
+function wtDokJejak() { return (cacheMentah('aturan') || []).find((x) => x && String(x.id) === WT_JEJAK_ID) || null; }
+function wtJejakPatokan() { const d = wtDokJejak(); return d && Array.isArray(d.daftar) ? d.daftar : []; }
+/** Cap waktu ISO dari waktu kalender setempat 'YYYY-MM-DD HH:MM' ('' bila tidak sah). */
+function wtIsoSetempat(saat) { const m = String(saat || '').match(/^(\d{4}-\d\d-\d\d) (\d\d:\d\d)$/); if (!m) return ''; const d = new Date(m[1] + 'T' + m[2] + ':00'); return isFinite(d.getTime()) ? d.toISOString() : ''; }
+/** Tempat `k` patokan `t` sudah dihitung FISIK sesudah catatan (tanggal, jam)? — t.dihitungPada[k] (Catat isi brankas / rekening; laci = tutup hari). Jam kosong = awal hari. */
+function wtDihitungSesudah(t, k, tanggal, jam) {
+  const h = Date.parse(String(((t && t.dihitungPada) || {})[k] || '')); const c = Date.parse(wtIsoSetempat(String(tanggal || '') + ' ' + (wtJamSah(jam) || '00:00')));
+  return isFinite(h) && isFinite(c) && h > c;
+}
+/**
+ * Patokan dari salinan tutupHari.titik dokumen `dok` → { tanggal, jam, laci, brankas, rekening, amplop, dipasangPada, dihitungPada, sumber, koreksi } | null.
+ * dipasangPada = waktu sebenarnya penutupan (tanggal + jam), BUKAN diubahPada. Entri jejak koreksi patokan ditambahkan bila (a) catatannya termuat salinan ini
+ * (bertanggal sebelumnya, atau hari yang sama dan tidak dicatat sesudah tutup), (b) koreksinya terjadi SESUDAH salinan dipasang (yang sebelumnya sudah ikut
+ * hitungan malam itu), dan (c) tempat itu belum dihitung fisik sesudah catatannya. Patokan kas sekarang tidak lewat sini (dikoreksi langsung). Laci tidak
+ * pernah: salinan laci = hitungan fisik, pembetulannya di selisih tutup hari.
+ */
+export function wtPatokanDariTutup(dok) {
+  if (!dok || !dok.titik || typeof dok.titik !== 'object' || !wtIsoSah(dok.tanggal)) return null;
+  const T = dok.titik; const n = (v) => Number(v) || 0;
+  const P = { tanggal: dok.tanggal, jam: wtJamSah(dok.jam), laci: n(T.laci), brankas: n(T.brankas), rekening: n(T.rekening), amplop: n(T.amplop), dipasangPada: wtIsoSetempat(wtSaatTutup(dok.tanggal, dok.jam)),
+    dihitungPada: Object.assign({}, T.dihitungPada && typeof T.dihitungPada === 'object' ? T.dihitungPada : {}), sumber: 'hitungan tutup hari ' + tanggalPendek(dok.tanggal), koreksi: null };
+  const pasang = Date.parse(P.dipasangPada);
+  wtJejakPatokan().forEach((e) => {
+    if (!e || !e.ubah || typeof e.ubah !== 'object' || !(Date.parse(String(e.pada || '')) > pasang)) return;
+    if (!wtDalamPatokan({ tanggal: String(e.tanggalDok || ''), jam: String(e.jamDok || '') }, P)) return;
+    WT_LAIN.forEach((k) => { const d = Math.round(Number(e.ubah[k]) || 0); if (!d || wtDihitungSesudah(P, k, e.tanggalDok, e.jamDok)) return;
+      P[k] += d; P.koreksi = Object.assign({}, P.koreksi || {}); P.koreksi[k] = (P.koreksi[k] || 0) + d; });
+  });
+  return P;
 }

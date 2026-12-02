@@ -4318,6 +4318,18 @@ buku tempat itu begitu tutup berikutnya menulis titik baru. Laci sudah aman seja
   A9). Batalkan tutup buku mengembalikan titik lama dengan `diubahPada` baru (HP lain wajib mengambilnya — `ambilTitikKas` memilih yang terbaru) DAN jam pasang
   aslinya di `dipasangPada`; `ugPasangDari(t)` = dipasangPada || diubahPada dipakai `ugSesudahTitik` / `ugJamPasang`, jadi susulannya tidak hilang di
   percobaan berikutnya. Tanpa rules baru, ritual tidak berubah. Uji: blok TS `alat-uji/uji_tutup_buku_bertahap.py` (+ 5 jangkar kontrol).
+- **Salinan patokan tutup hari & jejak koreksi patokan** (paket A, 2 Des 2026 — UK-11, uang-kas-T1): semua pembaca salinan `tutupHari.titik` (buku kas harian
+  `khPatokan`, `lpKasAkhirBulan`, `lpKasPadaTanggal`, `titikTahun`, jurnal lewat `khPatokan`) memakai SATU pembantu `wtPatokanDariTutup(dok)` (waktu-tutup-logika):
+  jam pasang = tanggal + jam tutup (`wtSaatTutup`; tutup sebelum jam 12 siang = dini hari berikutnya), BUKAN `diubahPada` — dokumen yang ditulis ulang sesudahnya
+  (penjelasan selisih, koreksi batal) dicap ulang `diubahPada`-nya dan dulu menghapus catatan susulan malam itu. `khPatokan` mengurutkan (tanggal, jam pasang);
+  seri = patokan kas sekarang menang. Batal / pulih catatan BRANKAS · REKENING · AMPLOP lewat `wtSusunKoreksi` kini juga menulis jejak awet
+  `aturanToko/koreksiPatokan` `{ daftar: [{ id, arah, tanggalDok, jamDok, ubah, pada }] }` (owner saja; dilewati riwayat setelan) di kiriman yang sama;
+  `wtPatokanDariTutup` menambahkan Δ ke salinan yang memuat catatan itu DAN dipasang sebelum koreksinya — dulu Buku kas harian menyebut brankas "beda +n" sehari
+  sesudah patokan terkoreksi. Catat isi brankas / rekening menulis `titik.dihitungPada[tempat]` (tutup hari: `laci` = malam itu; dibawa ke titik & salinannya):
+  tempat yang dihitung fisik SESUDAH catatan itu tidak digeser (patokan sekarang tidak dikoreksi, disebut di kabar; salinan sesudah hitungan tetap). Batas:
+  `aturanToko` hanya terbaca owner, jadi di tablet buku uang membaca salinan lama apa adanya; koreksi patokan dari Barang masuk (uang kembali & potongan pemasok,
+  `stok-catat-logika`) BELUM menulis jejak ini (pola sama, di luar butir ini); jejak batal 27 Nov (sebelum paket ini) tidak ditulis mundur — pertanyaan owner.
+  Uji: `uji_kas_rekening` (UK-11 & T1), `uji_riwayat_uang` (T1), `uji_brankas_susulan` (penanda), `uji_laporan_baru` & `uji_tutup_buku_bertahap` (TS8).
 
 ## Paket sisa sensus — B94 · B68 · A74 · B35 · A47 · A121 (owner 27 Nov 2026, "Gua mau kelar semuanya"; cabang `claude/paket-kecil-sensus-23eb85`; tanpa rules baru, mesin beku tidak diubah)
 

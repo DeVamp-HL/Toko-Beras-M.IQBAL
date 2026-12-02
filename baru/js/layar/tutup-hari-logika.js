@@ -236,7 +236,9 @@ export function susunTutup(D, w, yakinUlang) {
   ambilPenyesuaianStok().forEach((x) => { if (x.dariTutup === iso) hapus.push({ koleksi: 'penyesuaianStok', id: x.id }); });
   if (D.status && D.status.timbang === 'beres') H.timbang.forEach((m) => { if (m.nyata === null || m.beda === 0) return; dokumen.push({ koleksi: 'penyesuaianStok', data: { id: w.idUnik(), tanggal: iso, jam: w.jam, merk: m.merk, kgSistem: m.sistem, kgFisik: m.nyata, selisihKg: m.beda, alasan: 'Timbang cepat tutup hari', nilaiRp: m.rp, hppPerKgSaatOpname: Math.round(m.hpp), dariTutup: iso } }); });
   // titik = isi SESUDAH tutup: S sudah memuat sisihan/amankan/MDR yang ditulis malam ini sebelumnya (bila tutup ulang); yang baru ditambahkan, MDR diganti
-  const titik = { id: 'titikKas', tanggal: iso, laci: H.laciAkhir, rekening: rekening + H.mdrLama - mdrBaru, amplop: amplop + H.sisihBaru, brankas: brankas + H.amankanBaru, diubahPada: w.kini };
+  // paket A (uang-kas-T1): dihitungPada = kapan tiap tempat terakhir DIHITUNG FISIK (laci = malam ini; brankas / rekening = Catat isi, dibawa dari patokan sekarang)
+  const tLama = ambilTitikKas(); const dihitungPada = Object.assign({}, tLama && tLama.dihitungPada && typeof tLama.dihitungPada === 'object' ? tLama.dihitungPada : {}, { laci: w.kini });
+  const titik = { id: 'titikKas', tanggal: iso, laci: H.laciAkhir, rekening: rekening + H.mdrLama - mdrBaru, amplop: amplop + H.sisihBaru, brankas: brankas + H.amankanBaru, diubahPada: w.kini, dihitungPada };
   dokumen.push({ koleksi: 'pengaturan', data: titik });
   // owner 22 Nov 2026: hitungan laci dari tablet hari ini yang masih menunggu — yang dipakai = disetujui, sisanya = dibaca (tidak dipakai); kabarnya terbaca di tablet
   const putus = { diputusTanggal: w.tanggal, diputusJam: w.jam, diputusPada: w.kini };
@@ -244,7 +246,7 @@ export function susunTutup(D, w, yakinUlang) {
     const dipakai = H.tablet && String(m.id) === H.tablet.id;
     dokumen.push({ koleksi: 'persetujuan', data: Object.assign({}, m, dipakai ? { status: 'disetujui', tutupJam: w.jam } : { status: 'dibaca', balasan: H.tablet ? 'Tidak dipakai — hari ditutup dengan hitungan ' + (H.tablet.oleh || 'tablet') + ' jam ' + H.tablet.jam : 'Tidak dipakai — owner menghitung laci sendiri' }, putus) }); });
   // tutup buku bertahap (d): salinan titik malam ini ikut di dokumen tutupHari-nya — hitungan tutup hari 31 Des tetap bisa jadi patokan kas tahun walau titik kas sudah maju
-  dokTutup.titik = { laci: titik.laci, rekening: titik.rekening, amplop: titik.amplop, brankas: titik.brankas };
+  dokTutup.titik = { laci: titik.laci, rekening: titik.rekening, amplop: titik.amplop, brankas: titik.brankas, dihitungPada };
   return { dokumen, hapus, titik, H, teks: teksRekap(H, iso, w.jam), patch: { kabar: 'Hari ' + tanggalPendek(iso) + ' ditutup. Laci ' + RP(H.hitung) + (H.selisih === null ? ' (selisih tidak bisa ditanya)' : H.selisih === 0 ? ' pas' : ' selisih ' + RP(H.selisih)) + (H.sisihJadi ? ' · amplop +' + RP(H.sisihJadi) : '') + (H.amankanJadi ? ' · brankas +' + RP(H.amankanJadi) : '') + (H.mdrDicatat && H.mdrJadi ? ' · potongan QRIS ' + RP(H.mdrJadi) + ' jadi biaya' : '') + (H.dilewati.length ? ' · tidak dikerjakan: ' + H.dilewati.join(', ') : '') + '. Patokan kas maju ke malam ini.' + (H.tablet ? ' Hitungan laci dari tablet (' + (H.tablet.oleh || 'tablet') + ' ' + H.tablet.jam + ') ditandai disetujui.' : ''), kabarAwas: false, tertutup: true, koreksi: false } };
 }
 /** Penutupan yang sudah ada untuk digambar sesudah tertutup (dari dokumen, bukan draf). */

@@ -745,6 +745,13 @@ coba('TS4', function () { tsKotak(TS_PASANG, { id: 'titikKas', tanggal: '2027-01
   var ti = R.tolak ? null : [].concat.apply([], R.kiriman.map(function (k) { return k.dokumen; })).find(function (x) { return x.koleksi === 'pengaturan' && x.data.id === 'titikKas'; });
   ok('TS4 titik kas sudah maju ke Januari: patokan = dokumen tutup hari 31 Des + jam pasangnya → 12 baris membawa catatan sesudah tutup; titik Januari dipertahankan (tidak ditulis)',
     T0 && T0.dari === 'tutupHari' && T0.diubahPada === TS_PASANG && J(tsKas(B)) === J(TS_HARAP) && !R.tolak && !ti, J([T0, tsKas(B), R.tolak, ti && ti.data])); });
+// paket A (UK-11): dokumen tutup hari 31 Des DITULIS ULANG sesudahnya (penjelasan selisih / koreksi batal → diubahPada dicap ulang 3 Jan) — jam pasang salinannya
+// tetap jam tutup (21.00), jadi patokan 31 Des & kas akhir Desember tetap memuat catatan sesudah tutup
+coba('TS8', function () { tsKotak(TS_PASANG, { id: 'titikKas', tanggal: '2027-01-02', laci: 1500000, brankas: 9000000, rekening: 3200000, amplop: 950000, diubahPada: '2027-01-02T14:00:00.000Z' });
+  var d31 = ambilTutupHari().find(function (d) { return d.id === '2026-12-31'; }); pasok('tutupHari', [Object.assign({}, d31, { diubahPada: '2027-01-03T02:00:00.000Z', penjelasan: { teks: 'uji tulis ulang', tanggal: '2027-01-03', jam: '09:00' } })]);
+  var T0 = titikTahun(2026); var B = barisTahun(2026); var KA = lpKasAkhirBulan('2026-12'); var jml = TS_HARAP.laci + TS_HARAP.brankas + TS_HARAP.rekening + TS_HARAP.amplop;
+  ok('TS8 (UK-11) tutup hari 31 Des ditulis ulang 3 Jan: patokan tahun = salinan 31 Des berjam pasang 21.00 (bukan 3 Jan) → 12 baris & kas akhir Desember tetap membawa catatan sesudah tutup',
+    T0 && T0.dari === 'tutupHari' && T0.diubahPada === TS_PASANG && J(tsKas(B)) === J(TS_HARAP) && KA.kas === jml, J([T0, tsKas(B), KA, jml])); });
 coba('TS6', function () { tsKotak(TS_PASANG); var R = susunKunci(2026, D, jam('2027-01-05T10:00:00+07:00')); R.kiriman.forEach(kirim);
   var Wb = jam('2027-01-06T09:00:00+07:00'); var Bt = susunBatal(2026, [], Wb); var tk = Bt.tolak ? null : Bt.titik;
   ok('TS6 Batalkan sesudah kunci: titik lama dikembalikan berjam BARU (HP lain mengambilnya) dan membawa jam pasang aslinya (dipasangPada)',
@@ -1387,6 +1394,9 @@ RUSAK = [
     ('Tambal 31 Des · patokan tutup buku tanpa jam pasang', 'baru/js/layar/tutup-buku-logika.js', "const pasang = (x) => (ugPasangDari(x) ? { diubahPada: ugPasangDari(x) } : {});", "const pasang = (x) => ({});"),
     ('Tambal 31 Des · Batalkan mengembalikan titik tanpa jam pasang aslinya (susulan hilang lagi)', 'baru/js/layar/tutup-buku-logika.js', ", ugPasangDari(acara.titikSebelum) ? { dipasangPada: ugPasangDari(acara.titikSebelum) } : {}); awal.push(", "); awal.push("),
     ('Tambal 31 Des · kas akhir bulan Laporan tanpa catatan susulan', 'baru/js/layar/laporan-logika.js', "const K = ugSaldoDenganSusulan(akhir, t);", "const K = saldoKantong(akhir, t);"),
+    # paket A (UK-11): salinan tutup hari — jam pasang dari tanggal + jam tutup, bukan diubahPada (dicap ulang tiap dokumennya ditulis lagi)
+    ('UK-11 · patokan 31 Des dari salinan tutup hari memakai diubahPada dokumen', 'baru/js/layar/tutup-buku-logika.js', "P.dipasangPada ? { diubahPada: P.dipasangPada } : {}", "th.diubahPada ? { diubahPada: th.diubahPada } : {}"),
+    ('UK-11 · kas akhir bulan memakai diubahPada dokumen tutup hari', 'baru/js/layar/laporan-logika.js', "  const t = wtPatokanDariTutup(d);\n  const K = ugSaldoDenganSusulan(akhir, t);", "  const t = Object.assign(wtPatokanDariTutup(d), { dipasangPada: String(d.diubahPada || '') });\n  const K = ugSaldoDenganSusulan(akhir, t);"),
     ('Tambal 31 Des · susulan juga untuk patokan yang dipasang hari lain (dihitung dua kali)', 'baru/js/layar/waktu-tutup-logika.js', "if (!d || !isFinite(d.getTime()) || hariIniIso(d) !== t.tanggal) return () => false;", "if (!d || !isFinite(d.getTime())) return () => false;"),
     # ---- Tahap 6 (owner 25 Nov 2026, "bawa berat asli"): saldo pembuka membawa berat asli karung sisa kedatangan ikut timbang
     ('Tahap 6 · saldo pembuka tanpa berat asli (karung sisa dianggap 50 kg lagi)', 'baru/js/layar/tutup-buku-logika.js', "baris(x.sisaKg, x.sisaKg * x.hppPerKg, 0), ba ? { beratAsli: ba } : {}));", "baris(x.sisaKg, x.sisaKg * x.hppPerKg, 0), {}));"),

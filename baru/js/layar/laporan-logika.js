@@ -17,6 +17,8 @@ import { RP, ANGKA, KG, hariIniIso, tanggalPendek, lebihBayarDari, LEBIH_AMBANG,
 import { ugAturDok, ugAngka, ugKosong, ugTambahHari, modalTertanam, aturKeluar, priveBulan, priveRentang, pilahHarian, adalahMdr, ugLabaBersih, ugBayaran, saldoKantong, ugLebihKurangKas, ugEfekAset, ugSaldoDenganSusulan } from './uang-logika.js';
 // owner 26 Nov 2026 (modul ERP no. 70): aset tetap & penyusutan — nilai buku per tanggal di Neraca, baris penyusutan di Laba
 import { astPada } from './aset-tetap-logika.js';
+// paket A (UK-11): patokan dari salinan tutup hari — jam pasang sebenarnya + jejak koreksi patokan (modul daun waktu-tutup-logika)
+import { wtPatokanDariTutup } from './waktu-tutup-logika.js';
 import { bkEra } from './tutup-buku-logika.js';
 import { notaDari, notaDariBaris, susunStruk, stAtur, namaBaris } from './struk-logika.js';
 import { riwayatUpah } from './upah-logika.js';
@@ -884,7 +886,8 @@ export function lpKasAkhirBulan(key) {
   const d = th.filter((x) => x.titik).sort((a, b) => String(b.tanggal).localeCompare(String(a.tanggal)))[0];
   if (!d) { const kenapa = th.length ? 'tutup hari ' + nama + ' belum menyimpan isi tempat uang sesudah tutup (tutup hari lama)' : 'tidak ada tutup hari di ' + nama; return { kas: null, kenapa, sumber: '', tolak: 'Kas akhir ' + nama + ' belum bisa dihitung — ' + kenapa + '. Bulan final memakai hitungan fisik tutup hari akhir bulan, bukan titik kas sekarang' }; }
   // owner 26 Nov 2026 ("tambal 31 Des"): + catatan susulan hitungan itu (dicatat sesudah tutup, bertanggal hari itu) — aturan ugSusulan, sama dengan tutup buku 31 Des
-  const t = { tanggal: d.tanggal, laci: Number(d.titik.laci) || 0, rekening: Number(d.titik.rekening) || 0, amplop: Number(d.titik.amplop) || 0, brankas: Number(d.titik.brankas) || 0, diubahPada: String(d.diubahPada || '') };
+  // paket A (UK-11): jam pasang = tanggal + jam tutup (wtPatokanDariTutup), bukan diubahPada — dokumen yang ditulis ulang sesudahnya tidak menghapus susulannya
+  const t = wtPatokanDariTutup(d);
   const K = ugSaldoDenganSusulan(akhir, t);
   return { kas: K.total, kenapa: '', sumber: 'hitungan fisik tutup hari ' + tanggalPendek(t.tanggal) + (t.tanggal < akhir || lpAdaSusulan(K) ? ' + catatan uang sesudahnya sampai ' + tanggalPendek(akhir) : ''), tolak: '' };
 }
@@ -898,7 +901,7 @@ export function lpKasPadaTanggal(iso) {
   if (lpTutup(iso)) return { kas: null, kenapa: 'catatan ' + String(iso).slice(0, 4) + ' sudah diarsip (tutup buku)', sumber: '' };
   const d = ambilTutupHari().filter((x) => x && x.titik && x.tanggal && x.tanggal <= iso).sort((a, b) => String(b.tanggal).localeCompare(String(a.tanggal)))[0];
   if (!d) return { kas: null, kenapa: 'tidak ada tutup hari yang menyimpan isi tempat uang pada atau sebelum ' + tanggalPendek(iso), sumber: '' };
-  const t = { tanggal: d.tanggal, laci: Number(d.titik.laci) || 0, rekening: Number(d.titik.rekening) || 0, amplop: Number(d.titik.amplop) || 0, brankas: Number(d.titik.brankas) || 0, diubahPada: String(d.diubahPada || '') };
+  const t = wtPatokanDariTutup(d);   // paket A (UK-11): aturan yang sama dengan lpKasAkhirBulan
   const K = ugSaldoDenganSusulan(iso, t);
   return { kas: K.total, kenapa: '', sumber: 'hitungan fisik tutup hari ' + tanggalPendek(t.tanggal) + (t.tanggal < iso || lpAdaSusulan(K) ? ' + catatan uang sesudahnya sampai ' + tanggalPendek(iso) : '') };
 }

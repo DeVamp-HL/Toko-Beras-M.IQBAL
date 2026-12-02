@@ -476,6 +476,13 @@ ok('UU36-2 layar Neraca 31 Des 2025 (bulan final): kas 7.500.000 dari hitungan t
     && C36t.tengah.N.kas === null && C36t.tengah.total === null && /^Kas per 15 Des 2025 belum bisa dihitung — bulan Desember 2025 sudah final dan titik kas sekarang lebih muda\. Neraca akhir Desember 2025 \(hitungan fisik tutup hari akhir bulan\) ada di Dokumen/.test(C36t.tengah.tolak)
     && !/belum disetel/.test(C36t.tengah.tolak + ' ' + C36t.tengah.harta[0].ket + ' ' + C36t.tengah.catatan) && J(NT('2026-09-19', KINI, false)) === J(neracaPada('2026-09-19', KINI)),
   J(NT ? [C36t.akhir.N.kas, C36t.akhir.tolak, C36t.tengah.tolak, C36t.tengah.harta[0], C36t.tengah.catatan] : 'neracaTanggal tidak ada'));
+// paket A (UK-11): uang keluar brankas 31 Des 2025 jam 22:00 (SESUDAH tutup 21:00) — dokumen tutup 31 Des lalu ditulis ulang 3 Jan (penjelasan, diubahPada dicap ulang).
+// Kas akhir Desember & kas pada 31 Des tetap memuat catatan sesudah tutup itu: jam pasang salinan = jam tutup (wtPatokanDariTutup), bukan diubahPada.
+var U11 = TH36.slice(0, 2).concat([{ koleksi: 'tutupHari', data: Object.assign({}, TH36[2].data, { diubahPada: '2026-01-03T02:00:00.000Z', penjelasan: { teks: 'uji tulis ulang', tanggal: '2026-01-03', jam: '09:00' } }) },
+  { koleksi: 'pengeluaranHarian', data: { id: 'h-u11', kategori: 'toko', untuk: 'toko', tanggal: '2025-12-31', jam: '22:00', keterangan: 'Bensin antar', nominal: 50000, dari: 'brankas' } }]);
+var K11 = denganCacheSementara(U11, function () { return { A: lpKasAkhirBulan('2025-12'), T: lpKasPadaTanggal('2025-12-31') }; });
+ok('UK-11 kas akhir Des 2025 & kas pada 31 Des: hitungan tutup 31 Des 21:00 (7.500.000) − uang keluar brankas 22:00 sesudah tutup = 7.450.000, walau dokumen tutupnya ditulis ulang 3 Jan',
+  K11.A.kas === 7450000 && K11.T.kas === 7450000 && /\+ catatan uang sesudahnya/.test(K11.A.sumber), J(K11));
 var G36 = [TH36[0], TH36[1], { koleksi: 'pengeluaranHarian', data: { id: 'h36', kategori: 'toko', tanggal: '2025-12-31', jam: '10:00', keterangan: 'Bensin antar', nominal: 50000 } }, { koleksi: 'tutupHari', data: { id: 'th-251215', tanggal: '2025-12-15', jam: '21:00', selisihLaci: 0 } }];
 var N36g = denganCacheSementara(G36, function () { return laporanBerkop('neraca', '2025-12', 1, KINI); }); var N36l = denganCacheSementara([{ koleksi: 'tutupHari', data: { id: 'th-251215', tanggal: '2025-12-15', jam: '21:00', selisihLaci: 0 } }], function () { return laporanBerkop('neraca', '2025-12', 1, KINI); });
 ok('39b-36 tutup hari terakhir 30 Des + uang keluar 31 Des 50.000: kas akhir = 7.300.000 − 50.000 (catatan sesudahnya ikut, disebut); bulan yang tutup harinya belum menyimpan isi tempat uang (tutup hari lama) ditolak dengan kalimatnya sendiri',
@@ -855,6 +862,8 @@ if __name__ == '__main__':
             # ---- laporan berkop / dokumen kecil
             'kas akhir arus kas dihitung dari kas awal + bersih (bukan mesin kas)': js.replace("const kasAkhir = KA ? KA.kas : ingatKasPada(sampai > iso ? null : sampai);", "const kasAkhir = (ingatKasPada(ugTambahHari(dari, -1)) || 0) + K.bersih;"),
             # ---- 39b no. 36 (owner 30 Sep): kas akhir bulan final = hitungan fisik tutup hari akhir bulan
+            'UK-11: kas akhir bulan memakai diubahPada dokumen tutup hari (ditulis ulang → susulan hilang)': js.replace("  const t = wtPatokanDariTutup(d);\n  const K = ugSaldoDenganSusulan(akhir, t);", "  const t = Object.assign(wtPatokanDariTutup(d), { dipasangPada: String(d.diubahPada || '') });\n  const K = ugSaldoDenganSusulan(akhir, t);"),
+            'UK-11: kas pada tanggal memakai diubahPada dokumen tutup hari': js.replace("  const t = wtPatokanDariTutup(d);   // paket A (UK-11): aturan yang sama dengan lpKasAkhirBulan", "  const t = Object.assign(wtPatokanDariTutup(d), { dipasangPada: String(d.diubahPada || '') });"),
             '39b-36: neraca bulan final memakai kasPada (titik kas sekarang) lagi': js.replace("neracaPada(sampai > iso ? iso : sampai, kini, final ? lpKasAkhirBulan(keKey) : null)", "neracaPada(sampai > iso ? iso : sampai, kini, null)"),
             '39b-36: arus kas bulan final memakai kasPada lagi': js.replace("const KA = final ? lpKasAkhirBulan(keKey) : null, KW = final ? lpKasAkhirBulan(lpGeserBulan(bulan[0], -1)) : null;", "const KA = null, KW = null;"),
             'UU36-2: akhir bulan final di layar Neraca tanpa kas tutup hari akhir bulan': js.replace("if (sampai === akhirBulanIso(key)) return neracaPada(sampai, kini, lpKasAkhirBulan(key));", ""),

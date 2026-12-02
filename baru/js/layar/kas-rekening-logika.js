@@ -17,7 +17,7 @@ import { caraBayarKunci } from '../mesin/pembantu.js';
 import { ambilTutupHari, ambilTitikKas, ambilAmplopLaba, ambilPindahUang, ambilPenjualan, ambilPiutangMutasi, ambilKasbonMutasi, ambilPengeluaranHarian, ingatGerakanKas, cacheMentah, kunciNota } from '../data/toko.js';
 import { RP, hariIniIso, jamKini, tanggalPendek } from '../inti/format.js';
 import { saldoKantong, ugTambahHari, ugHariKe, ugSesudahTitik, kantongGerakan, ugAmplopLawan, ugNamaTempat, ugAngka, ugKosong, ugAturDok, adalahMdr, ugSetor, ugSusulan } from './uang-logika.js';
-import { wtSelisihMalam } from './waktu-tutup-logika.js';
+import { wtSelisihMalam, wtPatokanDariTutup, wtPasangDari } from './waktu-tutup-logika.js';
 
 export const KH_TEMPAT = ['laci', 'brankas', 'rekening', 'amplop'];
 export const CR_NAMA = 'Rekening usaha';
@@ -27,14 +27,17 @@ const khNol = () => ({ laci: 0, brankas: 0, rekening: 0, amplop: 0 });
 
 // ==================== BUKU KAS HARIAN · SEMUA TEMPAT (A55) ====================
 /** Patokan terbaru pada/sebelum iso: isi tempat uang sesudah tutup hari (tutupHari.titik) atau titik kas sekarang — tanggal terbaru, lalu jam pasang terbaru. */
+// paket A (UK-11, uang-kas-T1): salinan tutup hari dibaca wtPatokanDariTutup — jam pasang = tanggal + jam tutup (dulu diubahPada, yang dicap ulang tiap dokumennya
+// ditulis lagi: penjelasan selisih, koreksi batal → catatan susulan malam itu hilang) + jejak koreksi patokan tempat yang tidak dihitung fisik. Urut menurut
+// (tanggal, jam pasang); bila seri, patokan kas sekarang menang (ia yang dikoreksi langsung).
 export function khPatokan(iso) {
   const ada = [];
-  ambilTutupHari().forEach((d) => { if (!d || !d.titik || !khIsoSah(d.tanggal) || d.tanggal > iso) return;
-    ada.push({ tanggal: d.tanggal, laci: khN(d.titik.laci), brankas: khN(d.titik.brankas), rekening: khN(d.titik.rekening), amplop: khN(d.titik.amplop), diubahPada: String(d.diubahPada || ''), sumber: 'hitungan tutup hari ' + tanggalPendek(d.tanggal) }); });
+  ambilTutupHari().forEach((d) => { if (!d || !khIsoSah(d.tanggal) || d.tanggal > iso) return; const P = wtPatokanDariTutup(d); if (P) ada.push({ P, urut: Date.parse(P.dipasangPada) || 0, kini: 0 }); });
   const t = ambilTitikKas();
-  if (t && khIsoSah(t.tanggal) && t.tanggal <= iso) ada.push({ tanggal: t.tanggal, laci: khN(t.laci), brankas: khN(t.brankas), rekening: khN(t.rekening), amplop: khN(t.amplop), diubahPada: String(t.diubahPada || ''), dipasangPada: String(t.dipasangPada || ''), sumber: 'patokan kas ' + tanggalPendek(t.tanggal) });
-  ada.sort((a, b) => a.tanggal.localeCompare(b.tanggal) || a.diubahPada.localeCompare(b.diubahPada));
-  return ada.length ? ada[ada.length - 1] : null;
+  if (t && khIsoSah(t.tanggal) && t.tanggal <= iso) ada.push({ P: { tanggal: t.tanggal, laci: khN(t.laci), brankas: khN(t.brankas), rekening: khN(t.rekening), amplop: khN(t.amplop), diubahPada: String(t.diubahPada || ''), dipasangPada: String(t.dipasangPada || ''),
+    dihitungPada: Object.assign({}, t.dihitungPada || {}), sumber: 'patokan kas ' + tanggalPendek(t.tanggal) }, urut: Date.parse(wtPasangDari(t)) || 0, kini: 1 });
+  ada.sort((a, b) => a.P.tanggal.localeCompare(b.P.tanggal) || a.urut - b.urut || a.kini - b.kini);
+  return ada.length ? ada[ada.length - 1].P : null;
 }
 /** Catatan bertanggal hari patokan yang dicatat SESUDAH patokan dipasang — per tempat (gerakan kas + amplop laba + pindah uang; sisihan & amankan tutup itu
  *  sendiri tidak). Satu aturan dengan tutup hari & Catat isi tempat: ugSusulan (uang-logika, owner 26 Nov 2026 — paket brankas & catatan susulan). */

@@ -80,6 +80,12 @@ ok('CI1 hitungan brankas sekarang = 13.100.000 − 1.000.000 (pindah sesudah tut
 ok('CI1 patokan baru bertanggal kemarin (19 Okt): brankas = 11.800.000 + 200.000 (gerakan hari ini) = 12.000.000; rekening MEMBAWA setoran sesudah tutup (1.450.000 + 1.000.000)', H.titik.tanggal === '2026-10-19' && H.titik.brankas === 12000000 && H.titik.rekening === 2450000 && H.titik.laci === 750000 && H.titik.amplop === 450000, J(H.titik));
 var Rb = susunTitikBrankas('11.800.000', W3); terapkanKeCache(Rb.dokumen); var S3 = saldoKantong('2026-10-20');
 ok('CI2 sesudah dicatat: brankas sekarang = 11.800.000 (angka diketik), rekening 2.450.000 tidak hilang; laba tidak berubah; satu dokumen titikKas saja', S3.brankas === 11800000 && S3.rekening === 2450000 && Rb.dokumen.length === 1 && Rb.dokumen[0].koleksi === 'pengaturan' && /Isi brankas dicatat Rp11\.800\.000/.test(Rb.patch.kabar), J([S3, Rb.patch.kabar]));
+// paket A (uang-kas-T1): Catat isi menandai tempat yang DIHITUNG FISIK (dihitungPada), tutup hari berikutnya membawanya ke titik & salinannya (laci = malam itu)
+var W4 = { tanggal: '2026-10-20', jam: '21:00', kini: '2026-10-20T14:00:00.000Z', idUnik: W.idUnik };
+var R4 = susunTutup(Object.assign({}, D, { alasan: 'uji penanda' }), W4); var ti4 = R4.tolak ? {} : R4.dokumen.find(function (x) { return x.koleksi === 'pengaturan'; }).data; var dt4 = R4.tolak ? {} : R4.dokumen.find(function (x) { return x.koleksi === 'tutupHari'; }).data;
+ok('T1 penanda dihitung fisik: Catat isi brankas → titik.dihitungPada.brankas = jam catat; tutup 20 Okt membawanya ke titik & salinan tutupHari.titik, laci = jam tutup',
+  Rb.dokumen[0].data.dihitungPada && Rb.dokumen[0].data.dihitungPada.brankas === W3.kini && !R4.tolak && ti4.dihitungPada && ti4.dihitungPada.brankas === W3.kini && ti4.dihitungPada.laci === W4.kini
+  && J(dt4.titik.dihitungPada) === J(ti4.dihitungPada), J([Rb.dokumen[0].data.dihitungPada, R4.tolak, ti4.dihitungPada, dt4.titik && dt4.titik.dihitungPada]));
 ok('CI3 ditolak tanpa angka / minus; tempat tak dikenal', /Hitung isi brankas/.test(hitungTitikTempat('brankas', '', W3).tolak) && /Hitung isi brankas/.test(hitungTitikTempat('brankas', '-5', W3).tolak) && /tidak dikenal/.test(hitungTitikTempat('laci', '5', W3).tolak));
 var Hr = hitungTitikRekening('2.500.000', W3); ok('CI4 Catat isi rekening tetap jalan (pembungkus): rekening naik 50.000, brankas tetap', !Hr.tolak && Hr.selisih === 50000 && Hr.titik.brankas === S3.brankas + 200000 - 0, J([Hr.selisih, Hr.titik]));
 // patokan bertanggal hari ini (sesudah tutup) → ditulis ulang dengan angka diketik
@@ -144,6 +150,9 @@ RUSAK = [
     ('tutup: laci seharusnya hanya gerakan susulan (pindah/amplop sesudah tutup jadi kurang kas palsu)', TH, "seharusnya: S1.laci + su.laci, baris, teks: 'seharusnya ' + RP(S1.laci + su.laci)", "seharusnya: S1.laci + nSusul, baris, teks: 'seharusnya ' + RP(S1.laci + nSusul)"),
     ('tutup: kas seharusnya total tanpa susulan tempat lain', TH, "kasTotal: S1.total + suTotal,", "kasTotal: S1.total + nSusul,"),
     ('tutup: baris kertas pindah sesudah tutup hilang', TH, "if (p.dari === 'laci') dorong('Dipindah ke ' + ugNamaTempat(p.ke).toLowerCase() + kataSusul, -1, Number(p.nominal) || 0);", ""),
+    ('T1: Catat isi tidak menandai tempat yang dihitung fisik', UG, "  titik.dihitungPada = Object.assign({}, T.dihitungPada && typeof T.dihitungPada === 'object' ? T.dihitungPada : {}, { [tempat]: w.kini });", ""),
+    ('T1: tutup hari tidak membawa penanda dihitung fisik', TH, "const dihitungPada = Object.assign({}, tLama && tLama.dihitungPada && typeof tLama.dihitungPada === 'object' ? tLama.dihitungPada : {}, { laci: w.kini });", "const dihitungPada = { laci: w.kini };"),
+    ('T1: salinan tutup hari tanpa penanda dihitung fisik', TH, "brankas: titik.brankas, dihitungPada };", "brankas: titik.brankas };"),
     ('catat isi: tempat lain tanpa catatan susulan', UG, "const lain = (k) => Math.round(dasar[k] + su[k]);", "const lain = (k) => Math.round(dasar[k]);"),
     ('catat isi: angka diketik tanpa gerakan hari ini', UG, "isi = n - (S[tempat] - dasar[tempat]);", "isi = n;"),
     ('catat isi: tanpa patokan tidak ditolak', UG, "if (!S.ada) return { n, tolak: 'Titik kas belum disetel — Tutup hari dulu malam ini, sesudahnya isi ' + C.nama + ' bisa dicatat', S, belumPernah: true };", ""),

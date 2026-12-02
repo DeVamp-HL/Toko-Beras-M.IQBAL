@@ -513,6 +513,8 @@ export function hitungTitikTempat(tempat, ketik, w) {
   if (kemarin >= T.tanggal) { dasar = saldoKantong(kemarin); tanggal = kemarin; isi = n - (S[tempat] - dasar[tempat]); } else { dasar = S; tanggal = T.tanggal; isi = n; }
   const lain = (k) => Math.round(dasar[k] + su[k]);   // tempat lain: hitungan + catatan susulan patokan lama (tidak hilang lagi)
   const titik = { id: 'titikKas', tanggal, laci: lain('laci'), brankas: lain('brankas'), rekening: lain('rekening'), amplop: lain('amplop'), diubahPada: w.kini }; titik[tempat] = Math.round(isi);
+  // paket A (uang-kas-T1): tempat ini DIHITUNG FISIK sekarang — koreksi catatan lama (batal / pulih) tidak menggeser patokan & salinan yang dihitung sesudahnya
+  titik.dihitungPada = Object.assign({}, T.dihitungPada && typeof T.dihitungPada === 'object' ? T.dihitungPada : {}, { [tempat]: w.kini });
   const hitungan = S[tempat] + su[tempat]; const selisih = n - hitungan; const nSu = ['laci', 'brankas', 'rekening', 'amplop'].filter((k) => k !== tempat && Math.abs(su[k]) >= 0.5);
   const sisa = ['laci', 'brankas', 'rekening', 'amplop'].filter((k) => k !== tempat).map((k) => ugNamaTempat(k).toLowerCase()).join(', ');
   return { n, tolak: '', S, titik, selisih, hitungan, susulan: su, belumPernah: !(Number(T[tempat]) > 0),

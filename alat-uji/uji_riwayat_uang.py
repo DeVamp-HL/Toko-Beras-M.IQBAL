@@ -270,6 +270,27 @@ pasok('aturanToko', cacheMentah('aturan').filter(function (a) { return a.id !== 
   cek('UK-3 pulihkan: brankas kembali 5.000.000, jam pasang tetap 22:42, susulan & laci seharusnya tetap', !P.tolak && tB.brankas === 5000000 && ugJamPasang(tB) === '22:42' && ugSusulan(tB).laci === -50000 && rumusLaci('2026-11-29').seharusnya === RL29, P.tolak || [tB, ugSusulan(tB)]);
   Object.keys(simpan).forEach(function (k) { pasok(k, simpan[k]); });
 })();
+// ---------- paket A (uang-kas-T1): jejak koreksi patokan yang AWET — aturanToko/koreksiPatokan ikut kiriman batal & pulih, hapus permanen tidak menyentuhnya ----------
+(function () {
+  var simpan = {}; ['pengaturan', 'pengeluaranHarian', 'tutupHari', 'bukuHapus', 'aturanToko'].forEach(function (k) { simpan[k] = cacheMentah(cacheDari(k)).slice(); });
+  var T28 = { id: 'titikKas', tanggal: '2026-11-28', laci: 1000000, brankas: 5000000, rekening: 1000000, amplop: 0, diubahPada: '2026-11-28T15:42:00.000Z' };
+  pasok('pengaturan', [T28]); pasok('aturanToko', simpan.aturanToko.filter(function (d) { return String(d.id) !== 'koreksiPatokan'; }));
+  pasok('pengeluaranHarian', simpan.pengeluaranHarian.concat([{ id: 'ut1-brk', kategori: 'toko', untuk: 'toko', tanggal: '2026-11-27', jam: '10:00', keterangan: 'uji jejak', nominal: 80000, dari: 'brankas', oleh: 'Owner' },
+    { id: 'ut1-laci', kategori: 'toko', untuk: 'toko', tanggal: '2026-11-27', jam: '11:00', keterangan: 'uji laci', nominal: 30000, dari: 'laci', oleh: 'Owner' }]));
+  var W29 = { tanggal: '2026-11-29', jam: '09:00', kini: '2026-11-29T02:00:00.000Z', idUnik: W.idUnik }; var W30 = { tanggal: '2026-11-30', jam: '09:00', kini: '2026-11-30T02:00:00.000Z', idUnik: W.idUnik };
+  var jejak = function (R) { return ((R.dokumen || []).filter(function (x) { return x.koleksi === 'aturanToko' && x.data.id === 'koreksiPatokan'; })[0] || {}).data; };
+  var R = ruSusunBatal('pengeluaranHarian', 'ut1-brk', 'Salah catat', W29); var J1 = jejak(R); var e1 = J1 && J1.daftar[J1.daftar.length - 1];
+  cek('T1 batal uang keluar BRANKAS 27 Nov 10:00: kiriman memuat aturanToko/koreksiPatokan SATU entri {id = id batal, arah batal, tanggalDok, jamDok, ubah brankas +80.000, pada}', !R.tolak && J1 && J1.daftar.length === 1
+    && e1.id === R.dokumen[0].data.id && e1.arah === 'batal' && e1.tanggalDok === '2026-11-27' && e1.jamDok === '10:00' && J(e1.ubah) === J({ brankas: 80000 }) && e1.pada === W29.kini
+    && J(R.dokumen.map(function (x) { return x.koleksi; })) === J(['bukuHapus', 'pengaturan', 'aturanToko']), R.tolak || R.dokumen);
+  var Rl = ruSusunBatal('pengeluaranHarian', 'ut1-laci', 'Salah catat', W29);
+  cek('T1 batal uang keluar LACI: tanpa jejak koreksi patokan (laci = hitungan fisik, pembetulannya di selisih / patokan laci)', !Rl.tolak && !jejak(Rl), Rl.tolak || Rl.dokumen);
+  terap(R); var P = ruSusunPulih(R.dokumen[0].data.id, W30); var J2 = jejak(P); var e2 = J2 && J2.daftar[J2.daftar.length - 1];
+  cek('T1 pulihkan: entri BALIK ditambahkan (arah pulih, ubah brankas −80.000), entri batal dibawa', !P.tolak && J2 && J2.daftar.length === 2 && J2.daftar[0].arah === 'batal' && e2.arah === 'pulih' && J(e2.ubah) === J({ brankas: -80000 }) && e2.pada === W30.kini, P.tolak || J2);
+  terap(P); var R2 = ruSusunBatal('pengeluaranHarian', 'ut1-brk', 'Salah catat lagi', W30); terap(R2); var H = ruSusunHapusPermanen(R2.dokumen[0].data.id);
+  cek('T1 hapus permanen tidak menyentuh jejak koreksi patokan (hanya baris bukuHapus)', !H.tolak && !(H.dokumen || []).length && J(H.hapus) === J([{ koleksi: 'bukuHapus', id: R2.dokumen[0].data.id }]), H);
+  Object.keys(simpan).forEach(function (k) { pasok(k, simpan[k]); });
+})();
 // ---------- paket A (UK-1, UK-2): batal & pulih uang memakai penyusun koreksi bersama — waktu SEBENARNYA penutupan, hari tanpa tutup, patokan hasil hitungan ----------
 (function () {
   var simpan = {}; ['pengaturan', 'pengeluaranHarian', 'tutupHari', 'bukuHapus'].forEach(function (k) { simpan[k] = cacheMentah(cacheDari(k)).slice(); });
@@ -482,7 +503,9 @@ def main():
         rusak = [
             ('hari tertutup: selisih malam itu tidak dibetulkan (laba kena dua kali)', WT, t[WT].replace("        if (lama === null) out.akibat.push(", "        if (true) out.akibat.push(")),
             ('selisih digeser ke arah yang salah', RUL, R.replace("const ubah = {}; RU_TEMPAT.forEach((k) => { ubah[k] = arah < 0 ? -(e[k] || 0) : (e[k] || 0); });", "const ubah = {}; RU_TEMPAT.forEach((k) => { ubah[k] = arah < 0 ? (e[k] || 0) : -(e[k] || 0); });")),
-            ('patokan rekening tidak dibetulkan', WT, t[WT].replace("  if (['brankas', 'rekening', 'amplop'].some((k) => U[k]) && wtDalamPatokan(K))", "  if (false)")),
+            ('patokan rekening tidak dibetulkan', WT, t[WT].replace("  if (lain.length && wtDalamPatokan(K)) {", "  if (false) {")),
+            ('T1: jejak koreksi patokan tidak ditulis', WT, t[WT].replace("  if (jejakP) { out.dokumen.push(", "  if (false) { out.dokumen.push(")),
+            ('T1: jejak koreksi patokan menimpa entri lama', WT, t[WT].replace("daftar: wtJejakPatokan().concat([jejakP])", "daftar: [jejakP]")),
             ('UK-3: patokan dikoreksi tanpa dipasangPada (jam pasang ikut cap ulang, catatan susulan hilang)', WT, t[WT].replace("pasang ? { dipasangPada: pasang } : {}, T.diubahPada ?", "{}, T.diubahPada ?")),
             ('patokan dibetulkan tanpa memajukan diubahPada (salinan perangkat lama menang)', WT, t[WT].replace("T.diubahPada ? { diubahPada: isFinite(ms) ? new Date(ms + 1).toISOString() : T.diubahPada } : {});", "{});")),
             ('biaya admin tertinggal saat pindah uang dibatalkan', RUL, R.replace("if (koleksi === 'pindahUang' && String(h.dariPindah || '') === sid) out.push", "if (false) out.push")),
