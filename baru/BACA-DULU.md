@@ -4942,6 +4942,8 @@ kejadiannya sebelum dihitung (uangnya sudah di laci saat dihitung) → lembar ow
   dihitung, laci dibawa, `dariTablet.sesudah` & patokan tetap, malam berikutnya PAS. (Dulu tercatat BATAS: tanda tidak cocok, dibaca seperti jendela tablet —
   `kasFisikLaci` tercatat berubah padahal hitungannya tetap, dan KURANG palsu pindah ke Penjaga laci malam berikutnya.) Id tetap ini TIDAK masuk `hariBaru.id`
   (K31 tidak berubah), jadi untuk tagihan & gaji hanya aturan K32 yang bisa berlaku.
+- **Dicocokkan per id:** `wtDikeluarkan` hanya mengenali catatan yang id-nya ditandai; catatan lain di jendela yang sama tetap dilewati (laci dibawa yang
+  dibetulkan).
 - Asap cadangan 2 Des: 2 malam ditutup dari hitungan tablet, keduanya tanpa catatan "tercatat sesudah dihitung" (tidak ada data lama yang berubah).
-  Uji: `alat-uji/uji_sebelum_dihitung.py` (+ `--kontrol`) — kotak pasir (termasuk TG tagihan, GJ gaji: batal & pulih sesudah tutup), layar Uang asli di jsc
-  (owner & akun tablet), statis.
+  Uji: `alat-uji/uji_sebelum_dihitung.py` (+ `--kontrol`) — kotak pasir (termasuk CM campuran ditandai / tidak, TG tagihan, GJ gaji: batal & pulih sesudah
+  tutup), layar Uang asli di jsc (owner & akun tablet), statis.
