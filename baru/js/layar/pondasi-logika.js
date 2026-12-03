@@ -227,7 +227,7 @@ function pdAmbil(X) {
   return { id, nama, keadaan: 'ada', lampu, nilai: !ada ? 'tidak ada ambil' : tinggal < 0 ? 'toko mengecil ' + RP(-tinggal) : 'tinggal ' + RP(tinggal),
     kalimat: PD_HARI_PANJANG + ' hari terakhir laba bersih toko ' + RP(laba) + (!ada ? '; owner tidak mengambil apa pun untuk pribadi.' : ' dan owner mengambil ' + RP(P90.total) + ' untuk pribadi — '
       + (tinggal >= 0 ? 'yang tinggal di toko ' + RP(tinggal) + '.' : laba < 0 ? 'toko sedang rugi dan tetap diambil: toko mengecil ' + RP(-tinggal) + '.' : 'yang diambil LEBIH BESAR ' + RP(-tinggal) + ' dari yang dihasilkan: toko mengecil.'))
-      + ' Bulan ini diambil ' + RP(P.total) + ' dari batas aman ' + RP(A.aman) + ' (' + (A.amanDariLaba ? 'laba bersih bulan berjalan' : 'setelan owner') + ')' + (lewatBulan ? ' — LEWAT ' + RP(P.total - A.aman) + '.' : '.'),
+      + ' Bulan ini diambil ' + RP(P.total) + ' dari batas aman ' + RP(A.aman) + ' (' + (A.amanDariLaba ? 'laba bersih bulan ini sampai hari ini' : 'setelan owner') + ')' + (lewatBulan ? ' — LEWAT ' + RP(P.total - A.aman) + '.' : '.'),
     rinci: [['Laba bersih ' + PD_HARI_PANJANG + ' hari', RP(laba)], ['Ambil pribadi ' + PD_HARI_PANJANG + ' hari', RP(P90.total)], ['Tinggal di toko', RP(tinggal)], ['Ambil pribadi bulan ini', RP(P.total)], ['Batas aman bulan ini', RP(A.aman)]],
     ambang: 'merah = ada ambil pribadi ' + PD_HARI_PANJANG + ' hari dan jumlahnya lebih besar dari laba bersihnya · kuning = bulan ini lewat batas aman (Uang › Uang keluar)', sumber, tujuan };
 }
