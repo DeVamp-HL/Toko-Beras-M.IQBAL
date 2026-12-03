@@ -60,7 +60,7 @@ CP_PEMAKAI = ('struk-logika.js',)
 AB_MODUL = 'baru/js/layar/ambil-logika.js'
 AB_PEMAKAI = ('jual-logika.js', 'struk-logika.js', 'pindai-logika.js')
 BA_MODUL = 'baru/js/layar/berat-asli-logika.js'
-BA_PEMAKAI = ('stok-catat-logika.js', 'jual-logika.js', 'retur-logika.js', 'tutup-buku-logika.js', 'harga-logika.js')   # HG-2: harga-logika memakai baKgKarung
+BA_PEMAKAI = ('stok-catat-logika.js', 'jual-logika.js', 'retur-logika.js', 'tutup-buku-logika.js', 'harga-logika.js', 'katalog-kasir.js')   # HG-2: harga-logika memakai baKgKarung · KD-4: katalog kasir menerbitkan banyak karung nominal
 
 
 # B2 (owner 17 Nov 2026): faktur bertempo & batas kredit — jual-logika (KR1, nomor faktur), bon-logika (alokasi bayar per faktur) memakai faktur-logika,

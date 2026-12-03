@@ -490,7 +490,7 @@ export const SS_KUNCI_LAMA = ['miqbal_amplop_laba_v1', 'miqbal_antrean_ditolak_v
   'miqbal_produksi_kemasan_v1', 'miqbal_qris_v1', 'miqbal_retur_v1', 'miqbal_ringkasan_terakhir', 'miqbal_ringkasan_terbit_v1', 'miqbal_roster_v1', 'miqbal_setoran_kas_v1',
   'miqbal_stok_bahan_kemasan_v1', 'miqbal_stok_bahan_literan_v1', 'miqbal_tema_v1', 'miqbal_tembusan_stok_v1', 'miqbal_tempat_simpan_v1', 'miqbal_thr_pelanggan_v1', 'miqbal_titipan_harian_v1',
   'miqbal_tukar_setengah_v1', 'miqbal_tutup_hari_v1', 'miqbal_uji_penjaga_v1', 'miqbal_utang_owner_v1', 'miqbal_utang_pemasok_v1',
-  'kasir_antrean_v1', 'kasir_bayar_bon_v1', 'kasir_ditolak_arsip_v1', 'kasir_gagal_v1', 'kasir_perangkat_v1', 'kasir_roster_v1'];
+  'kasir_antrean_v1', 'kasir_bayar_bon_v1', 'kasir_ditolak_arsip_v1', 'kasir_gagal_v1', 'kasir_operator_v1', 'kasir_perangkat_v1', 'kasir_roster_v1'];   // + kasir_operator_v1: KD-8 (3 Des) kasir darurat tidak membacanya lagi
 // antrean lama = catatan yang belum pernah sampai server (larik JSON). Yang masih berisi TIDAK dibersihkan sampai salinannya diunduh (kalau ragu, menutup).
 export const SS_KUNCI_LAMA_ANTREAN = ['miqbal_antrean_tunda_v1', 'miqbal_antrean_ditolak_v1', 'kasir_antrean_v1', 'kasir_gagal_v1', 'kasir_bayar_bon_v1', 'kasir_ditolak_arsip_v1'];
 // kunci sistem lama yang TIDAK ikut berkas "unduh salinannya" (owner 7 Okt, tinjauan): salinan PIN owner (garam + acak PIN 4–8 angka — mudah ditebak ulang

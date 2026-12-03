@@ -16,7 +16,7 @@ STATIS:
     berbeda; pendengar dokumen katalog hanya untuk owner; terbit tiap data berubah (dengarkan)
   · harga.js: terbit harga menyertakan katalog (kkSertakan) di kiriman yang SAMA
   · kasir darurat (izin owner 27 Sep): ambil katalog saat layar dinyalakan & tiap 5 menit; denyut membawa cap katalog; versi kasir darurat =
-    VERSI sw-kasir.js = KK_VERSI_KASIR_TERBARU (/baru/) = kasir-v33 (7 Okt, hemat baca: nota bercap jam server); lantai kunci bulan (KP_VERSI_KASIR_25B) tidak di atas versi yang disajikan
+    VERSI sw-kasir.js = KK_VERSI_KASIR_TERBARU (/baru/) = kasir-v34 (3 Des, paket D/F: tanda stok habis di tuts bernama; v33 = hemat baca: nota bercap jam server); lantai kunci bulan (KP_VERSI_KASIR_25B) tidak di atas versi yang disajikan
   · salinan uji peramban (dibangun TANPA peramban, owner 3 Okt, perkuat): script-src = hash halaman + hash skenario, tanpa 'unsafe-inline';
     tiap script sesudah meta ber-hash; penjaga pelanggaran CSP & palsu Firestore SEBELUM meta (uji_antrean_kasir.periksa_salinan)
 JSC (KOTAK PASIR — angka & nama contoh; + cadangan toko kalau ada di _privat/, lokal saja):
@@ -46,7 +46,7 @@ import uji_antrean_kasir as UA  # noqa: E402  (owner 3 Okt, perkuat: PENJAGA_CSP
 
 JSC = '/System/Library/Frameworks/JavaScriptCore.framework/Versions/Current/Helpers/jsc'
 MODUL = bundel_baru.MODUL_DATA + ['baru/js/inti/format.js', 'baru/js/layar/arsip-logika.js', 'baru/js/data/katalog-kasir.js', 'baru/js/layar/harga-logika.js', 'baru/js/layar/retur-logika.js', 'baru/js/layar/wadah-jual-logika.js', 'baru/js/layar/struk-logika.js', 'baru/js/layar/nego-logika.js', 'baru/js/layar/jual-logika.js', 'baru/js/layar/wadah-bernama-logika.js', 'baru/js/layar/stok-adukan-logika.js', 'baru/js/layar/setengah-logika.js']
-MODUL = MODUL + ['baru/js/layar/kg-liter-logika.js']
+MODUL = MODUL + ['baru/js/layar/kg-liter-logika.js', 'baru/js/layar/berat-asli-logika.js']   # HG-2 (3 Des): harga-logika memakai baKgKarung
 if any(m.endswith(('jual-logika.js', 'bon-logika.js')) for m in MODUL):   # B2 (owner 17 Nov 2026): faktur & batas kredit (memakai harga tingkat)
     MODUL = MODUL + [m for m in ('baru/js/layar/harga-tingkat-logika.js', 'baru/js/layar/faktur-logika.js', 'baru/js/layar/antar-logika.js', 'baru/js/layar/pesanan-logika.js') if m not in MODUL]   # owner 17 Nov 2026 (butir 5): penentu berat 1 liter (modul daun)
 BERKAS = ['baru/js/mesin/pembantu.js', 'baru/js/data/firebase.js', 'baru/js/layar/harga.js', 'baru/js/layar/ringkasan.js', 'kasir-darurat-nominal.html',
@@ -69,7 +69,7 @@ def baca(ganti=None):
 # Kunci & urutan dokumen ringkasanKasir/aktif yang ditulis terbitkanRingkasanKasir() sistem lama (setDoc). Dibekukan 3 Okt 2026 (sistem lama pensiun):
 # diekstrak dari `git show sistem-lama-terakhir:index.html` (commit 48a694d) dengan pola lama setDoc(doc(db, 'ringkasanKasir', 'aktif'), { … }).
 KUNCI_LAMA = ['id', 'diperbaruiPada', 'kemasan', 'merkKarung', 'bahanLiteran', 'piutang']
-VERSI_KASIR = 'kasir-v33'
+VERSI_KASIR = 'kasir-v34'
 
 
 # ---------- KOTAK PASIR: data uji harga (angka contoh) + bon pelanggan + kantong literan ----------
@@ -120,6 +120,8 @@ if (CADANGAN) {
     // merek bernama wadah AKTIF tidak menjual literan atas namanya sendiri (harga liter 0); induk 25 kg terpisah tidak menawarkan 25 kg lagi
     var boleh = pwK[x.merk] ? ['karung50', 'karung25', 'hargaKarung25', 'hargaKarung50', 'hargaPerKg', 'hargaPerLiter', 'rasio']
       : (ukB[x.merk] ? BOLEH_BUKU : ukI[x.merk] ? BOLEH_INDUK : []).concat(wadahAktif[x.merk] ? ['hargaPerLiter'] : []);
+    // KD-4 (penyanggah 3 Des 2026): buku ikut timbang membawa karungAda (banyak karung nominal 50/25) — kolom baru yang sengaja ditambahkan
+    boleh = boleh.concat(['karungAda']);
     if (!kol.every(function (k) { return boleh.indexOf(k) >= 0; })) bedaLain.push([x.merk, kol]); });
   ok('DATA TOKO: katalog HP kasir = penyusun sistem lama MINUS nama beras yang diarsipkan (' + hilang.length + ' nama), MINUS buku khusus wadah (' + hilangKhusus.length + ') dan MINUS kolom karung 25 kg yang pindah ke buku ukurannya (' + Object.keys(ukB).length + ' buku); kemasan, bahan literan, piutang sama; tidak ada beda lain',
     hilang.length === Object.keys(arP).filter(function (k) { return k.slice(0, 2) === 'K:'; }).length && hilang.every(function (m) { return arBeras(m, arP); }) && !tambah.length && !bedaLain.length
@@ -198,15 +200,15 @@ kkLupakanServer(); ok('gerbang: katalog server belum terbaca → TIDAK terbit', 
 // ---- 6 · Beranda
 var T0 = '2026-09-19T02:00:00.000Z'; kkSetelServer(kkDokumen(kkIsi(), T0), true);
 var hp = function (id, apl, v, pada, kat) { var x = { id: id, nama: id, aplikasi: apl, versi: v, pada: pada, antrean: 0, gagal: 0 }; if (kat !== undefined) x.katalog = kat; return x; };
-pasok('perangkatStatus', [hp('d-v26', 'darurat', 'kasir-v26', '2026-09-19T02:50:00.000Z', undefined), hp('d-segar', 'darurat', 'kasir-v33', '2026-09-19T02:50:00.000Z', T0),
-  hp('d-basi', 'darurat', 'kasir-v33', '2026-09-19T02:50:00.000Z', '2026-09-18T01:00:00.000Z'), hp('d-baru-saja', 'darurat', 'kasir-v33', '2026-09-19T02:03:00.000Z', '2026-09-18T01:00:00.000Z'),
+pasok('perangkatStatus', [hp('d-v26', 'darurat', 'kasir-v26', '2026-09-19T02:50:00.000Z', undefined), hp('d-segar', 'darurat', 'kasir-v34', '2026-09-19T02:50:00.000Z', T0),
+  hp('d-basi', 'darurat', 'kasir-v34', '2026-09-19T02:50:00.000Z', '2026-09-18T01:00:00.000Z'), hp('d-baru-saja', 'darurat', 'kasir-v34', '2026-09-19T02:03:00.000Z', '2026-09-18T01:00:00.000Z'),
   hp('k-kalk', 'kasir', 'kasir-v30', '2026-09-19T02:50:00.000Z', undefined), hp('d-v27', 'darurat', 'kasir-v27', '2026-09-19T02:50:00.000Z', T0), hp('d-v27-basi', 'darurat', 'kasir-v27', '2026-09-19T02:50:00.000Z', '2026-09-18T01:00:00.000Z'), hp('d-v24', 'darurat', 'kasir-v24', '2026-09-19T02:50:00.000Z', undefined), hp('d-jauh', 'darurat', 'kasir-v26', '2026-09-01T02:50:00.000Z', undefined)]);
 var B = kkBeranda(new Date(__KINI)); var tk = B.perhatian.map(function (x) { return x.teks; }).join(' | ');
 ok('Beranda: "Katalog kasir: diperbarui <tanggal jam WIB> · sama dengan data sekarang"', /^Katalog kasir: diperbarui .*09\.00 · sama dengan data sekarang$/.test(B.status) || /^Katalog kasir: diperbarui .* · sama dengan data sekarang$/.test(B.status), B.status);
 ok('Beranda: HP kasir versi 26 disebut (harga baru baru sampai saat dibuka ulang); HP v24 & yang tidak berdenyut 7 hari TIDAK disebut di sini', /HP d-v26 · kasir darurat: masih kasir-v26 — harga baru baru sampai saat aplikasinya dibuka ulang/.test(tk) && !/d-v24|d-jauh/.test(tk), tk);
 ok('Beranda: HP penjaga yang berdenyut > 6 menit sesudah katalog terbit tapi memegang katalog lama → disebut, awas', B.perhatian.some(function (x) { return /HP d-basi · kasir darurat: masih memegang katalog/.test(x.teks) && x.awas; }), tk);
 ok('Beranda: HP yang memegang katalog terbaru, yang baru saja berdenyut, dan kasir.html (pensiun 3 Okt; k-kalk masih kasir-v30, tanpa cap katalog) TIDAK disebut', !/d-segar|d-baru-saja|k-kalk/.test(tk), tk);
-ok('Beranda 39b no. 4: HP v27 (sudah ambil katalog sendiri, belum versi terbaru) disebut "versi kasir-v33 terpasang saat dibuka ulang" tanpa awas — BUKAN "harga baru baru sampai"', B.perhatian.some(function (x) { return /^HP d-v27 · kasir darurat: masih kasir-v27 — versi kasir-v33 terpasang saat aplikasinya dibuka ulang$/.test(x.teks) && !x.awas; }) && !/d-v27[^|]*harga baru baru sampai/.test(tk), tk);
+ok('Beranda 39b no. 4: HP v27 (sudah ambil katalog sendiri, belum versi terbaru) disebut "versi kasir-v34 terpasang saat dibuka ulang" tanpa awas — BUKAN "harga baru baru sampai"', B.perhatian.some(function (x) { return /^HP d-v27 · kasir darurat: masih kasir-v27 — versi kasir-v34 terpasang saat aplikasinya dibuka ulang$/.test(x.teks) && !x.awas; }) && !/d-v27[^|]*harga baru baru sampai/.test(tk), tk);
 ok('Beranda 39b no. 4: HP v27 yang memegang katalog lama TETAP disebut memegang katalog lama (awas) — pemeriksaannya tidak berhenti di versi', B.perhatian.some(function (x) { return /HP d-v27-basi · kasir darurat: masih memegang katalog/.test(x.teks) && x.awas; }) && !B.perhatian.some(function (x) { return /HP d-v27 · kasir darurat: masih memegang katalog/.test(x.teks); }), tk);
 terapkanKeCache([{ koleksi: 'katalogHargaLiteran', data: { id: 'Angsa', merk: 'Angsa', hargaPerLiter: 13500, diubahPada: '2026-09-19T03:00:00.000Z' } }]);
 B = kkBeranda(new Date(__KINI));
@@ -371,10 +373,39 @@ def periksa_peramban(t):
     ok('katalog berganti di server: tanpa pemicu harga tuts TETAP yang lama (bukti pemicunya layar dinyalakan, bukan kebetulan)', N['tanpaPemicu'] == [70000], N)
     ok('layar HP dinyalakan → harga baru 72.000 TANPA membuka ulang aplikasi', N['sesudahNyala'] == [72000] and N['getAkhir'] > N['getAwal'], N)
     ok('denyut HP penjaga membawa cap katalog yang baru dipegangnya', '2026-09-27T02:00:00.000Z' in N['denyutKatalog'], N['denyutKatalog'])
-    ok('bilah atas: "versi 7 Okt"', N.get('label') == 'versi 7 Okt', N.get('label'))
+    ok('bilah atas: "versi 3 Des"', N.get('label') == 'versi 3 Des', N.get('label'))
     if not B or B.get('galat'): return out + [('peramban · skenario berkala jalan', False, {'galat': (B or {}).get('galat', 'tidak ada hasil'), 'cspLain': (B or {}).get('cspLain')})]
     UA.periksa_csp(ok, 'berkala', B)
     ok('tanpa ketukan apa pun: katalog baru (74.000) diambil sendiri di jadwal berkala', B['awal'] == [73000] and B['sesudahJadwal'] == [74000], B)
+    return out
+
+
+def jalan_kd4(t):
+    """KD-4 (3 Des 2026): tuts bernama kasir darurat — barang yang stoknya habis di buku bertanda "stok habis" & butuh ketukan KEDUA (dulu terjual diam-diam).
+    KD-8: bacaan nama penjaga lama (kasir_operator_v1) sudah dibuang, karcis "(darurat tanpa nama)". Fungsi ASLI halaman di jsc, DOM tiruan (tanpa Chrome)."""
+    d = t[DARURAT]; out = []
+    out.append(('KD-8: kasir darurat tidak lagi membaca nama penjaga dari kasir_operator_v1 (penulisnya pensiun); karcis "(darurat tanpa nama)"',
+                'kasir_operator_v1' not in d and "trx.oleh = '(darurat tanpa nama)';" in d, ''))
+    src = '\n'.join(fungsi(d, n) for n in ('muatRingkasanD', 'gambarTutsCepat', 'tambahProdukD'))
+    m = re.search(r"var habisDiketukD = -?\d+;", d)
+    if not m or src.count('function ') < 3: return out + [('KD-4: fungsi tuts bernama tidak ketemu', False, '')]
+    kat = {'kemasan': [{'namaProduk': 'Angsa', 'ukuran': 50, 'hargaPerUnit': 760000, 'sisaUnit': 0}, {'namaProduk': 'Angsa', 'ukuran': 25, 'hargaPerUnit': 380000, 'sisaUnit': 3}],
+           'merkKarung': [{'merk': 'Angsa', 'karung50': True, 'hargaKarung50': 760000, 'sisaKg': 20},
+                          # penyanggah 3 Des: buku ikut timbang — karung terakhir 49,9 kg = 1 karung nominal (dari penerbit), BUKAN habis
+                          {'merk': 'Timbang', 'karung50': True, 'hargaKarung50': 700000, 'sisaKg': 49.9, 'karungAda': {'50': 1, '25': 2}}]}
+    js = ("var daftarProdukD = []; " + m.group(0) + " var K_RINGKASAN = 'r'; var simpan = { r: " + json.dumps(json.dumps(kat)) + " };"
+          " var localStorage = { getItem: function (k) { return simpan[k] || null; } }; var wadah = { className: '', innerHTML: '' }; function $(id) { return wadah; }"
+          " function esk(x) { return String(x); } var barisItems = [], nominalDiketik = '', ditolak = 0; function tolakEntri() { ditolak++; } function gambarLcd() {} function gambarBaris() {} function hargaSering() { return []; }\n"
+          + src + "\nmuatRingkasanD(); gambarTutsCepat(); var h = daftarProdukD.map(function (q) { return !!q.habis; }); var t0 = wadah.innerHTML;"
+          " tambahProdukD(0); var n1 = barisItems.length, d1 = ditolak, t1 = wadah.innerHTML; tambahProdukD(0); var n2 = barisItems.length; tambahProdukD(1); var n3 = barisItems.length;"
+          " print(JSON.stringify({ h: h, n1: n1, d1: d1, n2: n2, n3: n3, tanda0: /stok habis/.test(t0), tanya: /ketuk lagi bila barangnya ada/.test(t1), habis1: (t0.match(/stok habis/g) || []).length }));")
+    import tempfile, subprocess
+    with tempfile.NamedTemporaryFile('w', suffix='.js', delete=False, encoding='utf-8') as f: f.write(js); nama = f.name
+    r = subprocess.run([JSC, nama], capture_output=True, text=True, timeout=120); os.unlink(nama)
+    try: H = json.loads((r.stdout or '').strip().split('\n')[-1])
+    except Exception: return out + [('KD-4: jsc jatuh ' + (r.stderr or r.stdout)[-300:], False, '')]
+    out.append(('KD-4: tuts bernama barang habis (kemasan sisa 0, karung 50 kg dengan buku 20 kg) bertanda "stok habis"; buku ikut timbang 49,9 kg = 1 karung nominal TIDAK bertanda; ketukan pertama = tanya (tidak masuk), kedua = masuk; barang berstok langsung masuk',
+                H['h'] == [True, False, True, False] and H['tanda0'] and H['habis1'] == 2 and H['n1'] == 0 and H['d1'] == 1 and H['tanya'] and H['n2'] == 1 and H['n3'] == 2, H))
     return out
 
 
@@ -391,11 +422,15 @@ def _semua(ganti, bagian):
     if 'jsc' in bagian:
         l, g = jalan_jsc(t); out += [('jsc · ' + x, False, '') for x in g] + [('jsc · %d skenario' % l, l > 0 and not g, '')]
         out.append(('__jsc_lulus', True, l))
+        out += jalan_kd4(t)
     if 'peramban' in bagian: out += periksa_peramban(t)
     return out
 
 
 KONTROL = [
+    ('KD-4: tuts barang habis langsung masuk sekali ketuk', {DARURAT: [("if (q.habis && habisDiketukD !== i) { habisDiketukD = i; tolakEntri(); gambarTutsCepat(); return; }", "")]}, ('jsc',)),
+    ('KD-4 penyanggah: buku ikut timbang dibandingkan kg asli lagi (karung terakhir 49,9 kg = habis)', {DARURAT: [("habis: (m.karungAda && m.karungAda[berat] != null) ? !(m.karungAda[berat] >= 1) : !((Number(m.sisaKg) || 0) >= berat) });", "habis: !((Number(m.sisaKg) || 0) >= berat) });")]}, ('jsc',)),
+    ('KD-8: bacaan nama penjaga lama dipasang lagi', {DARURAT: [("trx.oleh = '(darurat tanpa nama)';", "trx.oleh = localStorage.getItem('kasir_operator_v1') || '(darurat tanpa nama)';")]}, ('jsc',)),
     ('penyusun /baru/ beda dari sistem lama (modal kemasan dinolkan; sidik pembantu)', {'baru/js/mesin/pembantu.js': [("hppPerUnit: s.hppRataRataPerUnit || 0, hargaPerUnit: h ? h.hargaPerUnit : 0 };", "hppPerUnit: 0, hargaPerUnit: h ? h.hargaPerUnit : 0 };")]}, ('statis', 'jsc')),
     ('dokumen katalog berurutan lain', {'baru/js/data/katalog-kasir.js': [("return { id: KK_ID, diperbaruiPada: kini, kemasan: isi.kemasan, merkKarung: isi.merkKarung,", "return { diperbaruiPada: kini, id: KK_ID, kemasan: isi.kemasan, merkKarung: isi.merkKarung,")]}, ('jsc',)),
     ('pembanding tertipu urutan kunci Firestore', {'baru/js/data/katalog-kasir.js': [("return JSON.stringify(kkUrut({ kemasan:", "return JSON.stringify(({ kemasan:")]}, ('jsc',)),
@@ -413,7 +448,7 @@ KONTROL = [
     ('kasir darurat tidak mengambil katalog saat layar dinyalakan', {DARURAT: [("document.addEventListener('visibilitychange', function () { if (!document.hidden) segarkanRingkasanD(); });\n", "")]}, ('statis', 'peramban')),
     ('kasir darurat tidak mengambil katalog berkala', {DARURAT: [("setInterval(function () { if (!document.hidden) segarkanRingkasanD(); }, 300000);\n", "")]}, ('statis', 'peramban')),
     ('denyut tanpa cap katalog', {DARURAT: [("    versi: VERSI_APLIKASI,\n    katalog: katalogDipegangD()", "    versi: VERSI_APLIKASI")]}, ('statis', 'peramban')),
-    ('sw-kasir.js naik tanpa /baru/ ikut', {'sw-kasir.js': [("const VERSI = 'kasir-v33';", "const VERSI = 'kasir-v34';")]}, ('statis',)),
+    ('sw-kasir.js naik tanpa /baru/ ikut', {'sw-kasir.js': [("const VERSI = 'kasir-v34';", "const VERSI = 'kasir-v35';")]}, ('statis',)),
     ('Beranda menyebut lagi perangkat kasir.html yang sudah pensiun', {'baru/js/data/katalog-kasir.js': [("    if (kpNamaAplikasiKasir(p) === 'kasir') return;\n", "")]}, ('jsc',)),
     ('dokumen katalog tanpa bagian piutang (bentuk sistem lama berubah)', {'baru/js/data/katalog-kasir.js': [(", piutang: isi.piutang", "")]}, ('jsc',)),
     ('persis: dokumen katalog tanpa daftar id', {'baru/js/data/katalog-kasir.js': [(", bayarBonTerhitung: isi.bayarBonTerhitung || [], bayarBonSejak:", ", bayarBonSejak:")]}, ('jsc',)),

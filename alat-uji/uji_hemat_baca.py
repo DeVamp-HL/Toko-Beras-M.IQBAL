@@ -1640,7 +1640,7 @@ def statis(t):
     vs = re.search(r"const VERSI = '([^']+)';", t['sw-kasir.js']); va = re.search(r"var VERSI_APLIKASI = '([^']+)';", d); kk = re.search(r"export const KK_VERSI_KASIR_TERBARU = '([^']+)';", t['baru/js/data/katalog-kasir.js'])
     hc = re.search(r"export const HB_VERSI_KASIR_CAP = '([^']+)';", t['baru/js/data/hemat-baca.js'])
     nilai = [x.group(1) if x else None for x in (vs, va, kk, hc)]
-    ok('rantai versi: sw-kasir VERSI = VERSI_APLIKASI = KK_VERSI_KASIR_TERBARU = HB_VERSI_KASIR_CAP = kasir-v33 (gerbang penulis mengenali HP yang sudah mengecap)', nilai == ['kasir-v33'] * 4, nilai)
+    ok('rantai versi: sw-kasir VERSI = VERSI_APLIKASI = KK_VERSI_KASIR_TERBARU = kasir-v34; HB_VERSI_KASIR_CAP tetap kasir-v33 (versi PERTAMA yang mengecap — gerbang penulis mengenali v33 ke atas)', nilai == ['kasir-v34'] * 3 + ['kasir-v33'], nilai)
     ap = t['baru/js/app.js']; mf = fungsi(ap, 'mulaiFirebase'); jk = fungsi(ap, 'jagaKunciTab')
     kunci_tab = re.search(r"export const HB_KUNCI_TAB = '([^']+)';", t['baru/js/data/hemat-baca.js'])
     ok('app.js: saklar MATI → Firebase dimulai persis seperti sebelumnya; NYALA → kunci tab diambil SEBELUM Firebase dimulai, tab kedua ditanya "Pakai di sini"',
