@@ -68,8 +68,6 @@ export function aturKendali() {
   const kata = {}; JENIS_BIAYA.forEach((j) => { const d = a.kata && Array.isArray(a.kata[j.id]) ? a.kata[j.id] : []; kata[j.id] = d.map(kbPolos).filter(Boolean); });
   return { anggaran, ambang: persen(a.ambang, ATUR_KENDALI_BAWAAN.ambang), ambangPemicu: persen(a.ambangPemicu, ATUR_KENDALI_BAWAAN.ambangPemicu), kata, dariOwner: !!ugAturDok('kendaliBiaya'), nAnggaran: ID_ANGGARAN.filter((id) => anggaran[id] > 0).length, tanggal: a.tanggal || '' };
 }
-/** Kata kunci satu jenis = kata owner (didahulukan) + kata bawaan. */
-export const kataJenis = (A, id) => (A.kata[id] || []).concat((JENIS_BIAYA.find((j) => j.id === id) || { kata: [] }).kata);
 /** Kata pertama dari `kata` yang cocok sebagai AWALAN KATA di batas kata ('roko' kena 'rokok', 'biaya admin' kena 'biaya admin bi-fast'); '' bila tidak ada. */
 const kbCocokKata = (polos, kata) => { const t = ' ' + polos; for (const k of kata) { if (k && t.indexOf(' ' + k) >= 0) return k; } return ''; };
 const kbAdaMdr = (h) => adalahMdr(h);   // 39b no. 24: satu pengenal dengan laporan & pilah harian (uang-logika.js)
