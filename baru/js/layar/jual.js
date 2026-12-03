@@ -1,10 +1,10 @@
 // LAYAR JUAL — GAMBAR & KETUKAN. Satu markup untuk tiga lebar; lebar diatur css/kerangka.css.
 // Logika (rak, tagihan, antrean, bayar) ada di jual-logika.js dan diuji tanpa peramban.
 import { nanti, segera } from '../inti/jadwal.js';   // owner 29 Sep: bunyi data/status digabung sekali per bingkai (lag & freeze)
-import { h, mentah, gabung, pasang, delegasi } from '../inti/dom.js';
+import { h, mentah, pasang, delegasi } from '../inti/dom.js';
 import { terkunci } from '../inti/kunci.js';
 import { buatKeadaan } from '../inti/keadaan.js';
-import { RP, ANGKA, DESIMAL, tanggalPendek, kalimatLebih, ringkasLebih } from '../inti/format.js';
+import { RP, DESIMAL, tanggalPendek, kalimatLebih, ringkasLebih } from '../inti/format.js';
 import * as L from './jual-logika.js';
 import * as RT from './retur-logika.js';
 import * as WJ from './wadah-jual-logika.js';
@@ -223,7 +223,7 @@ export function pasangLayarJual(akar, opsi) {
         if (lamaAdegan && tambahOmzet > 0 && !document.hidden && _tahanHari && _tahanHari.token === token) { _tahanHari.sampai = Date.now() + lamaAdegan + 2600; setTimeout(() => penutupOmzet(token), Math.max(0, lamaAdegan - 320)); }
         // tanpa adegan: rayakan KENAIKAN SUNGGUHAN angka Hari ini (39b no. 19: nota tukar membawa retur, omzet cuma naik sebesar selisihnya) — sesudah layar digambar ulang
         else { lepasBila(); setTimeout(() => rayakanOmzet(L.hariIni(S()).omzet - hariTadi.omzet), 80); }
-        set(Object.assign({}, r.patch, { kabar: (h && h.simulasi ? 'SIMULASI (cadangan, tidak ke Firestore) — ' : h && h.antre ? 'Tersimpan di perangkat, menunggu server — ' : 'Tersimpan — ') + r.ringkas + (r.tembus && r.tembus.some((t) => t.selisihKg > 0.004) ? ' · TEMBUS STOK, tandai dicocokkan: ' + r.tembus.filter((t) => t.selisihKg > 0.004).map((t) => t.nama + ' ' + String(Math.round(t.selisihKg * 10) / 10).replace('.', ',') + ' kg').join(', ') : '') + strukOtomatis(r) }));   // 39b no. 14 tinjauan T5
+        set(Object.assign({}, r.patch, { kabar: (h && h.simulasi ? 'SIMULASI (cadangan, tidak ke Firestore) — ' + r.ringkas : kabarKiriman(h, 'Tersimpan — ' + r.ringkas)) + (r.tembus && r.tembus.some((t) => t.selisihKg > 0.004) ? ' · TEMBUS STOK, tandai dicocokkan: ' + r.tembus.filter((t) => t.selisihKg > 0.004).map((t) => t.nama + ' ' + String(Math.round(t.selisihKg * 10) / 10).replace('.', ',') + ' kg').join(', ') : '') + strukOtomatis(r) }));   // 39b no. 14 tinjauan T5
       } catch (e) { lepasBila(); lepasRak(0); set({ kabar: 'GAGAL mencatat: ' + (e && e.message ? e.message : e), kabarAwas: true }); }
       finally { lepasSimpanan(); }
     },
@@ -287,7 +287,7 @@ export function pasangLayarJual(akar, opsi) {
       if (r.tolak) return set({ kabar: r.tolak, kabarAwas: true });
       set({ kabar: 'Menyimpan rincian…', kabarAwas: false });
       try { const h = await tulisDokumen(r.dokumen); if (h && h.gagal) return set({ kabar: 'DITOLAK, rincian tidak tersimpan: ' + h.pesan, kabarAwas: true });
-        set(Object.assign({}, r.patch, { kabar: (h && h.simulasi ? 'SIMULASI (cadangan, tidak ke Firestore) — ' : h && h.antre ? 'Tersimpan di perangkat, menunggu server — ' : 'Tersimpan — ') + r.ringkas }));
+        set(Object.assign({}, r.patch, { kabar: (h && h.simulasi ? 'SIMULASI (cadangan, tidak ke Firestore) — ' + r.ringkas : kabarKiriman(h, 'Tersimpan — ' + r.ringkas)) }));
       } catch (e) { set({ kabar: 'GAGAL menyimpan rincian: ' + (e && e.message ? e.message : e), kabarAwas: true }); }
     },
     // ---- PUTARAN 20: retur TANPA nota & tukar yatim (retur-logika.js) ----
@@ -338,14 +338,8 @@ export function pasangLayarJual(akar, opsi) {
     penggantiRetur: ({ id }) => { const tb = tombolLuarKisi(opsi.akun ? opsi.akun() : null); if (!tb.boleh) return set({ kabar: tb.kalimat, kabarAwas: true }); set(L.togglePenggantiRetur(SBN(), id)); },
     bukaPesanan: ({ saring }) => set({ lembar: 'pesanan', psSaring: saring || '' }),
     psSaring: (v) => set({ psSaring: String(v || '').slice(0, 40) }),
-    psNama: (v) => set({ psNama: String(v || '').slice(0, 40) }),
-    psIsi: (v) => set({ psIsi: String(v || '').slice(0, 200) }),
-    psAlamat: (v) => set({ psAlamat: String(v || '').slice(0, 120) }),
-    psNilai: (v) => set({ psNilai: String(v || '').slice(0, 15) }),
-    simpanPesanan: () => tulisPesanan(L.susunPesananBaru(S(), L.waktuSekarang(S().sekarang || undefined))),
     antarPesanan: ({ id }) => { const tb = tombolAkun(opsi.akun ? opsi.akun() : null, 'pesanan'); if (!tb.boleh) return set({ kabar: tb.kalimat, kabarAwas: true });   // B4: owner + Ben
       return tulisPesanan(L.susunPesananAntar(id, L.waktuSekarang(S().sekarang || undefined))); },
-    batalPesanan: ({ id }) => aksi.psBatalBuka({ id }),   // B4: batal lewat panel Pesanan (uang muka → jadi saldo / dikembalikan owner)
     ikatPesanan: ({ id }) => set(L.ikatPesanan(SBN(), id)),   // B1: nego dihitung ulang dengan akun yang masuk
     lepasPesanan: () => set(L.lepasPesanan(S())),
     // ---- putaran 4: retur menunjuk nota ----
@@ -375,7 +369,7 @@ export function pasangLayarJual(akar, opsi) {
       try {
         const h = await tulisDokumen(r.dokumen);
         if (h && h.gagal) return set({ kabar: 'DITOLAK, retur tidak tersimpan: ' + h.pesan, kabarAwas: true });
-        set(Object.assign({}, r.patch, { kabar: (h && h.simulasi ? 'SIMULASI — ' : h && h.antre ? 'Tersimpan di perangkat, menunggu server — ' : '') + r.patch.kabar }));
+        set(Object.assign({}, r.patch, { kabar: kabarKiriman(h, r.patch.kabar) }));
       } catch (e) { set({ kabar: 'GAGAL mencatat retur: ' + (e && e.message ? e.message : e), kabarAwas: true }); }
     },
     batalTukar: () => set(L.batalTukar(S())),
@@ -895,7 +889,6 @@ export function pasangLayarJual(akar, opsi) {
       <section class="jual-rak">
         <div class="jalur">
           ${L.JALUR.map(([id, nama]) => h`<div class="seg ${s.jalur === id ? 'aktif' : ''}" data-aksi="jalur" data-jalur="${id}">${nama}</div>`)}
-          ${L.JALUR_NANTI.map(([id, nama]) => h`<div class="seg nanti" title="putaran berikutnya">${nama}</div>`)}
         </div>
         ${s.antrean.length ? h`<div class="bilah-antre">
           ${s.antrean.map((a) => h`<div class="tab-antre ${a.beku.pelanggan ? 'bernama' : ''}"><span data-aksi="antrean" data-id="${a.id}">${a.beku.pelanggan || 'tanpa nama'} · ${a.beku.items.length} brg · ${RP(a.beku.items.reduce((x, b) => x + b.trx.hargaTotal, 0))}</span><span class="buang" data-aksi="buangAntrean" data-id="${a.id}" title="buang struk">${mentah(IKON.hapus)}</span></div>`)}
@@ -1342,6 +1335,7 @@ export function pasangLayarJual(akar, opsi) {
           return h`<div class="kaca-btn ${s.ambilNanti ? 'aktif' : ''}" data-aksi="ambilNantiSaklar" data-k="ambil-nanti">${s.ambilNanti ? 'DIAMBIL NANTI — karung & kemasan dititip di toko, struk = karcisnya · ketuk untuk batal' : 'Barang diambil nanti (titip di toko)'}</div>`; })()}
         ${AP.gambarBayar(s, t)}
         ${akunOwner() ? h`<div class="label">Dilayani</div><div class="bendera" data-k="dilayani">${[''].concat(daftarPelayan()).map((nm) => h`<span class="pil ${dilayaniSah() === nm ? 'nyala' : ''}" data-aksi="pilihDilayani" data-n="${nm}" data-k="dl-${nm || 'owner'}">${nm || namaOwner()}</span>`)}</div>${daftarPelayan().length ? '' : h`<div class="ket">Belum ada karyawan aktif — atur di Uang › Orang & upah.</div>`}` : ''}
+        ${L.perluYakinLebih(s) ? h`<div class="kaca-btn awas" data-aksi="tkYakinLebih" data-k="tk-yakin-lebih">nilainya memang berubah</div>` : ''}
         ${pitaTolak(s, 'bayar')}${s.tembusTanya && s.tembusTanya.length && s.keranjang.length ? h`<div class="kaca-btn awas" data-aksi="simpanTembus" data-k="tembus-bayar">JUAL DULU, TANDAI</div>` : ''}
         <div class="utama ${tolak ? 'redup' : ''}" data-aksi="simpan">${tolak || 'CATAT NOTA · ' + RP(t.total) + (t.muka > 0 ? ' (bayar sekarang ' + RP(t.perlu) + ')' : '')}</div>
         <div class="ket" style="text-align: center;">${sumber.jenis === 'cadangan' ? 'SIMULASI — tidak ke Firestore' : 'masuk ke koleksi penjualan yang sama dengan sistem lama; bisa dibatalkan ' + L.BATAS_URUNGKAN_DETIK + ' detik sesudahnya'}</div>

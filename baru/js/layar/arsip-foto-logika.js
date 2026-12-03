@@ -9,17 +9,16 @@
 // Nota kas kecil sudah menyimpan id fotonya sendiri (pengeluaranHarian.fotoNota) — hitungannya dari situ, bukan dari tanda.
 import { ambilSemuaBatch, ambilPengeluaranHarian, ambilUtangPemasokMutasi, cacheMentah } from '../data/toko.js';
 import { batchDiutang } from '../mesin/pembantu.js';
-import { hariIniIso, tanggalPendek, waktuSetempat } from '../inti/format.js';
+import { hariIniIso, tanggalPendek, waktuSetempat, geserBulan } from '../inti/format.js';
 
 export const AF_KOLEKSI = 'fotoTanda';
 export const AF_HARI = 30;              // jendela hitungan "belum berfoto" (Dasbor) — kedatangan & nota 30 hari terakhir
 export const AF_BULAN = 6;              // bulan yang tampil di panel arsip foto
 export const AF_TANDA_MAKS = 200;       // tanda foto lama yang ditulis sekali kirim (2 tulisan per tanda: tanda + baris jejak; batas Firestore 500)
 export const AF_KB_PERKIRAAN = 300;     // perkiraan ukuran satu foto (sasaran pengecil foto-bon-logika FBN_TARGET) — untuk kalimat sebelum unduh
-const AF_ID_KEDATANGAN = /^[0-9]{10,16}(\.[0-9]{1,6})?$/;   // = rules v26 stafFotoNota / stafTandaFoto (idBon kedatangan)
 const AF_TANDA_KOLOM = ['id', 'idBon', 'jenis', 'pemasok', 'tanggalBon', 'tanggal', 'jam', 'byte'];
 const afTambahHari = (iso, n) => { const d = new Date(String(iso) + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
-const afGeserBulan = (key, n) => { const y = Number(key.slice(0, 4)), m = Number(key.slice(5, 7)) - 1 + n; return new Date(Date.UTC(y + Math.floor(m / 12), ((m % 12) + 12) % 12, 1)).toISOString().slice(0, 7); };
+const afGeserBulan = geserBulan;   // DB-13: satu rumus (inti/format.js)
 const AF_NAMA_BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
 export const afNamaBulan = (key) => AF_NAMA_BULAN[Number(String(key).slice(5, 7)) - 1] + ' ' + String(key).slice(0, 4);
 export const afKB = (byte) => Math.round((Number(byte) || 0) / 1024);
@@ -41,8 +40,6 @@ export function afTandaDari(foto) {
   Object.keys(t).forEach((k) => { if (AF_TANDA_KOLOM.indexOf(k) < 0) delete t[k]; });
   return t;
 }
-/** Kedatangan ini boleh difoto dari tablet (rules v26): id berbentuk id kedatangan. */
-export const afIdKedatanganSah = (id) => AF_ID_KEDATANGAN.test(String(id || ''));
 /** Peta idBon → jumlah foto bertanda (koleksi fotoTanda, owner). */
 export function afBerfoto() {
   const m = {}; (cacheMentah(AF_KOLEKSI) || []).forEach((t) => { if (t && t.idBon) m[String(t.idBon)] = (m[String(t.idBon)] || 0) + 1; }); return m;

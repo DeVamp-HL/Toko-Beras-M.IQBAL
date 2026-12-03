@@ -38,7 +38,6 @@ export const HB_REM = 0.8;                         // baca penuh OTOMATIS ditund
 export const HB_SENTUH_MAKS = 400;                 // pendeteksi: lebih dari ini → semua perangkat baca penuh koleksi itu (gen), bukan disentuh satu-satu
 export const HB_TOTAL_HARI = 14;
 export const HB_TAB_SEGAR_MS = 12000;
-export const HB_TAB_DETAK_MS = 4000;
 export const HB_KLAIM_BASI_MS = 1800000;           // klaim baca penuh harian yang belum selesai 30 menit boleh diambil perangkat lain
 export const HB_ULANG_MAKS = 5;                    // temuan pendeteksi yang gagal dikirim dicoba lagi tiap menit, paling banyak 5 kali
 export const HB_KOLEKSI_REST = ['penjualan', 'stokBahanLiteran', 'piutangMutasi'];   // koleksi yang (pernah) ditulis HP kasir lewat REST

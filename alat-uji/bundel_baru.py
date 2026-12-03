@@ -51,7 +51,7 @@ KG_PEMAKAI = ('jual-logika.js', 'wadah-bernama-logika.js', 'harga-logika.js', 'h
 # QR satu pintu (owner 26 Nov 2026): struk-logika membakukan nomor WhatsApp toko (setelan struk) dengan tkWaNomor dari tanda-kenal-logika.js (modul daun tanpa
 # impor; semua namanya tk… / TK_… / tiga nama pribadi yang tidak dipakai modul lain). Ikut OTOMATIS di belakang bila pemakainya ada; fungsinya terangkat.
 TK_MODUL = 'baru/js/layar/tanda-kenal-logika.js'
-TK_PEMAKAI = ('struk-logika.js', 'pindai-logika.js')
+TK_PEMAKAI = ('struk-logika.js', 'pindai-logika.js', 'bon-logika.js', 'bon-pemasok-logika.js')   # PBP-11: nomor WA satu penormal
 # cap langganan (owner 26 Nov 2026): struk-logika menulis baris cap pembeli bernama (cap-logika.js — membaca data/toko.js & pembantu saja). Ikut otomatis.
 CP_MODUL = 'baru/js/layar/cap-logika.js'
 CP_PEMAKAI = ('struk-logika.js',)
@@ -60,7 +60,7 @@ CP_PEMAKAI = ('struk-logika.js',)
 AB_MODUL = 'baru/js/layar/ambil-logika.js'
 AB_PEMAKAI = ('jual-logika.js', 'struk-logika.js', 'pindai-logika.js')
 BA_MODUL = 'baru/js/layar/berat-asli-logika.js'
-BA_PEMAKAI = ('stok-catat-logika.js', 'jual-logika.js', 'retur-logika.js', 'tutup-buku-logika.js')
+BA_PEMAKAI = ('stok-catat-logika.js', 'jual-logika.js', 'retur-logika.js', 'tutup-buku-logika.js', 'harga-logika.js', 'katalog-kasir.js')   # HG-2: harga-logika memakai baKgKarung · KD-4: katalog kasir menerbitkan banyak karung nominal
 
 
 # B2 (owner 17 Nov 2026): faktur bertempo & batas kredit — jual-logika (KR1, nomor faktur), bon-logika (alokasi bayar per faktur) memakai faktur-logika,
@@ -325,6 +325,12 @@ def lengkapi(daftar):
         for m in PB_SUMBER:
             if not any(x.endswith(os.path.basename(m)) for x in d): d.append(m)
         d.append(PB_MODUL)
+    # LL-11 (3 Des 2026): Ringkasan menulis baris nota dengan teks Jual › Riwayat (rwTeksBaris)
+    if any(x.endswith('ringkasan-logika.js') for x in d) and not any(x.endswith('riwayat-logika.js') for x in d):
+        d.append(RW_MODUL)
+    # LL-9 (3 Des 2026): Beranda (ringkasan-logika susunPerhatian) memakai aturan bon bergulir Bon pemasok (petaGulir / gulirBon / bpHariKe)
+    if any(x.endswith('ringkasan-logika.js') for x in d) and not any(x.endswith('bon-pemasok-logika.js') for x in d):
+        d.append('baru/js/layar/bon-pemasok-logika.js')
     return d
 
 

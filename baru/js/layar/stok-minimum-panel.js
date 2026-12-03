@@ -6,12 +6,11 @@ import { DESIMAL } from '../inti/format.js';
 import * as SMN from './stok-minimum-logika.js';
 import { daftarBarang } from './stok-logika.js';
 
-const smpPetaDraf = (draf, bawaan) => { const P = {}; Object.keys(draf || {}).forEach((k) => { const x = draf[k] || {}; const n = Number(String(x.n || '').replace(/\./g, '').replace(',', '.'));
-  if (x.cara === 'hari' && isFinite(n) && n >= 0 && n <= SMN.SM_HARI_MAKS && String(x.n).trim() !== '') P[k] = { hari: Math.round(n) }; else if (x.cara === 'min' && isFinite(n) && n > 0) P[k] = { min: n }; }); return P; };
+const smpPetaDraf = (draf) => { const P = {}; Object.keys(draf || {}).forEach((k) => { const b = SMN.smBatasDraf(draf[k]); if (b) P[k] = b; }); return P; };   // SBW-6: satu aturan dengan simpan
 
 /** Lembar Stok minimum (s.smDraf = ketikan; null = setelan tersimpan). */
 export function kartuStokMinimum(s) {
-  const A = SMN.smAtur(); const draf = s.smDraf || SMN.smDraf(A.peta); const P = smpPetaDraf(draf, A.bawaan); const cari = String(s.smCari || '').trim().toLowerCase();
+  const A = SMN.smAtur(); const draf = s.smDraf || SMN.smDraf(A.peta); const P = smpPetaDraf(draf); const cari = String(s.smCari || '').trim().toLowerCase();
   const barang = daftarBarang().filter((b) => ((b.jenis === 'karung' && !b.wadahStok) || b.jenis === 'kemasan') && (Math.abs(b.sisa) > 0.004 || b.laju > 0 || draf[SMN.smKunci(b.jenis, b.kunci)]))
     .map((b) => { const kunci = SMN.smKunci(b.jenis, b.kunci); const C = SMN.smCek({ kunci, sisa: b.sisa, laju: b.laju }, P, A.bawaan); return { b, kunci, C, d: draf[kunci] || { cara: 'bawaan', n: '' } }; })
     .filter((x) => !cari || x.b.nama.toLowerCase().indexOf(cari) >= 0)

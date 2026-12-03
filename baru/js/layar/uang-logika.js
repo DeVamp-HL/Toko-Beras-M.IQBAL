@@ -10,10 +10,10 @@
 // Empat arti uang keluar (K1) ditulis sebelum disimpan: biaya toko (kas −, laba −) · toko berutang ke owner (kas tetap, laba −, utang +) · ambil
 // pribadi/prive (kas −, laba tetap) · bukan urusan toko (tidak ditulis). Semua dokumen = bentuk sistem lama (pengeluaranHarian kategori toko/owner/
 // tokoDompet) + kolom `dari`. Kasbon owner = kasbonMutasi a.n. "Owner" (mesin kasbon, neraca & tutup buku sudah menghitungnya) bertanda owner: true.
-import { hitungKasbon, hitungLabaBersihRentang, hitungUtangOwner , bayaranBiayaBulanan } from '../mesin/beku.js';
-import { daftarModalOwner, kunciPelanggan, POS_BIAYA_BULANAN, namaBulanPanjang, akhirBulanIso } from '../mesin/pembantu.js';
+import { hitungKasbon, hitungLabaBersihRentang, bayaranBiayaBulanan } from '../mesin/beku.js';
+import { daftarModalOwner, kunciPelanggan, POS_BIAYA_BULANAN, namaBulanPanjang } from '../mesin/pembantu.js';
 import { ambilTitikKas, ambilAmplopLaba, ambilPindahUang, ambilPengeluaranHarian, ambilKasbonMutasi, ambilModalOwner, ambilUtangOwnerMutasi, ambilUtangPemasokMutasi, ambilBiayaBulanan, ambilPiutangMutasi, ambilBahanKemasan, ambilBahanLiteran, cacheMentah, ambilTutupHari, ingatGerakanKas, ingatKasPada , ingatPerVersi } from '../data/toko.js';
-import { RP, ANGKA, hariIniIso, tanggalPendek, jamKini } from '../inti/format.js';
+import { RP, hariIniIso, tanggalPendek } from '../inti/format.js';
 import { TEMPAT_UANG, aturBon } from './bon-pemasok-logika.js';
 // owner 21 Nov 2026: titipan uang keluar & pesan dari tablet — satu pintu memutus (bundel uji jsc: impor bernama, bukan namespace)
 import { tpMenunggu, tpSusunPutus } from './titipan-logika.js';
@@ -310,7 +310,7 @@ export function susunAturKeluar(isi, w) {
   // owner 26 Nov 2026: aturan kas kecil tinggal di dokumen yang sama — dibawa, tidak ikut terhapus saat aturan uang keluar disimpan
   const ksLama = (ugAturDok('uangKeluar') || {}).kasKecil;
   return { dokumen: [{ koleksi: 'aturanToko', data: Object.assign({ id: 'uangKeluar', tanggal: w.tanggal, jam: w.jam, perluToko: t.out, perluKaryawan: ky.out, perluPribadi: p.out, bulanan: b.out, aman: Math.round(aman), alasan: alasan.length ? alasan : ATUR_KELUAR_BAWAAN.alasan }, ksLama ? { kasKecil: ksLama } : {}) }],
-    patch: { aturK: null, kabar: 'Aturan uang keluar disimpan — ' + t.out.length + ' keperluan toko · ' + ky.out.length + ' karyawan · ' + p.out.length + ' pribadi · ' + b.out.length + ' tagihan tambahan · batas aman ' + (aman > 0 ? RP(aman) : 'ikut laba bulan berjalan'), kabarAwas: false } };
+    patch: { aturK: null, kabar: 'Aturan uang keluar disimpan — ' + t.out.length + ' keperluan toko · ' + ky.out.length + ' karyawan · ' + p.out.length + ' pribadi · ' + b.out.length + ' tagihan tambahan · batas aman ' + (aman > 0 ? RP(aman) : 'ikut laba bersih bulan ini sampai hari ini'), kabarAwas: false } };
 }
 /** Empat arti — satu tempat, dibaca layar dan buktinya. untuk = toko | karyawan | pribadi (karyawan = biaya toko yang dipilah untuk karyawan; laba turun sama besar). */
 export function artiKeluar(untuk, dari, n, sbgKasbon) {
@@ -341,7 +341,7 @@ export function hitungKeluar(D, kini) {
   }
   return { n, arti: A4, perlu, tolak, lewatAman, sisaAman, aman: A.aman, amanDariLaba: A.amanDariLaba, priveTerpakai: P.total, takTerperiksa: !!cukup.takTerperiksa, catatanCukup: cukup.takTerperiksa ? cukup.teks : '', S, atur: A, ks, notaPilih,
     priveTeks: A.amanDariLaba && A.labaBulan <= 0 ? 'Ambil pribadi bulan ini ' + RP(P.total) + ' — bulan ini belum ada laba bersih (' + RP(A.labaBulan) + '), jadi setiap ambil pribadi berjalan dari modal; batas aman bisa disetel di Atur'
-      : sisaAman >= 0 ? 'Ambil pribadi bulan ini ' + RP(P.total) + ' · batas aman ' + RP(A.aman) + (A.amanDariLaba ? ' (= laba bersih bulan berjalan)' : '') + ' · sisa ' + RP(sisaAman) : 'Ambil pribadi bulan ini ' + RP(P.total) + ' — sudah LEWAT ' + RP(-sisaAman) + ' dari batas aman ' + RP(A.aman) + (A.amanDariLaba ? ' (= laba bersih bulan berjalan)' : ''),
+      : sisaAman >= 0 ? 'Ambil pribadi bulan ini ' + RP(P.total) + ' · batas aman ' + RP(A.aman) + (A.amanDariLaba ? ' (= laba bersih bulan ini sampai hari ini)' : '') + ' · sisa ' + RP(sisaAman) : 'Ambil pribadi bulan ini ' + RP(P.total) + ' — sudah LEWAT ' + RP(-sisaAman) + ' dari batas aman ' + RP(A.aman) + (A.amanDariLaba ? ' (= laba bersih bulan ini sampai hari ini)' : ''),
     lewatTeks: lewatAman ? 'Ambil pribadi ' + RP(n) + ' ini membuat bulan ini lewat ' + RP(n - Math.max(0, sisaAman)) + ' dari batas aman ' + RP(A.aman) + '.' : '', kasbonTeks: (function () { const K = artiKeluar(D.untuk, D.dari, n, true); return K.a + ' · ' + K.b + ' · ' + K.c; })() };
 }
 /** Susun dokumennya. pilihan = { jadiKasbon: true } | { alasan: '…' } | null. */

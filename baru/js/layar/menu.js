@@ -188,6 +188,7 @@ export function pasangLayarMenu(akar, opsi) {
     hariC: ({ iso }) => set({ hariC: iso }),
     // ---- hemat baca (owner 7 Okt 2026, siap 2027): saklar PER PERANGKAT dua ketukan (lalu aplikasi dimuat ulang), baca penuh, Console, semua perangkat
     hematSaklar: ({ ke }) => {
+      if (ke !== 'mati') return set({ yakinHemat: null, kabar: 'Hemat baca dimatikan selamanya (owner 9 Okt 2026) — tidak bisa dinyalakan lagi', kabarAwas: true });   // KDM-3: hanya boleh dimatikan
       if (st().yakinHemat !== ke) return set({ yakinHemat: ke, kabar: ke === 'nyala' ? 'Ketuk sekali lagi: hemat baca menyala di perangkat ini, aplikasi dimuat ulang (perangkat ini membaca penuh sekali)' : 'Ketuk sekali lagi: hemat baca mati di perangkat ini, aplikasi dimuat ulang (kembali baca semua tiap buka)', kabarAwas: true });
       if (!opsi.setelSaklarHemat || !opsi.setelSaklarHemat(ke === 'nyala')) return set({ yakinHemat: null, kabar: 'Saklar tidak bisa disimpan di peramban ini (penyimpanan diblokir) — hemat baca tetap mati', kabarAwas: true });
       set({ yakinHemat: null, kabar: 'Memuat ulang…', kabarAwas: false }); if (opsi.muatUlang) opsi.muatUlang();
@@ -531,9 +532,9 @@ export function pasangLayarMenu(akar, opsi) {
         ${HB.nyala ? h`<div class="k2" data-k="hb-terakhir">Baca penuh terakhir di perangkat ini: ${HB.terbaru ? jamMs(HB.terbaru) : 'belum pernah'}${HB.tertua && HB.tertua !== HB.terbaru ? ' (koleksi paling lama: ' + jamMs(HB.tertua) + ')' : ''} · ${HB.harian}${HB.klaimKabar ? ' · ' + HB.klaimKabar : ''}</div>
           <div class="k2" data-k="hb-baca">Perkiraan baca hari ini: perangkat ini ±${ANGKA(HB.baca ? HB.baca.perangkat : 0)} · toko ±${ANGKA(HB.baca ? HB.baca.toko : 0)} dari kuota 50.000</div>` : ''}
         ${HB.saklar ? h`<div class="kaca-btn ${s.yakinHemat === 'mati' ? 'aktif' : ''}" data-k="hb-mati" data-aksi="hematSaklar" data-ke="mati">${s.yakinHemat === 'mati' ? 'ketuk lagi: matikan & muat ulang' : 'matikan hemat baca di perangkat ini'}</div>`
-          : HB.bolehNyala ? h`<div class="kaca-btn ${s.yakinHemat === 'nyala' ? 'aktif' : ''}" data-k="hb-nyala" data-aksi="hematSaklar" data-ke="nyala">${s.yakinHemat === 'nyala' ? 'ketuk lagi: nyalakan & muat ulang' : 'nyalakan hemat baca di perangkat ini'}</div>` : h`<div class="ket" data-k="hb-tidak">${HB.alasanTidak}</div>`}</div>
-      <div class="kartu ${HB.siapOk ? '' : 'awas'}" data-k="hemat-siap" style="gap: 4px;"><div class="label">Daftar siap-nyala — hijau 3 hari berturut-turut sebelum menyalakan</div>
-        ${HB.siap.map((x) => h`<div class="hb-baris" data-k="hb-siap-${x.id}"><span>${x.teks}</span><span class="k2">${x.ket}</span><span class="pr-cap ${x.ok ? 'ok' : 'awas'}">${x.ok ? 'siap' : 'belum'}</span></div>`)}</div>
+          : h`<div class="ket" data-k="hb-tidak">${HB.alasanTidak}</div>`}</div>
+      ${HB.saklar ? h`<div class="kartu ${HB.siapOk ? '' : 'awas'}" data-k="hemat-siap" style="gap: 4px;"><div class="label">Daftar siap-nyala (perangkat ini masih menyala — matikan saja)</div>
+        ${HB.siap.map((x) => h`<div class="hb-baris" data-k="hb-siap-${x.id}"><span>${x.teks}</span><span class="k2">${x.ket}</span><span class="pr-cap ${x.ok ? 'ok' : 'awas'}">${x.ok ? 'siap' : 'belum'}</span></div>`)}</div>` : ''}
       ${HB.nyala ? h`<div class="kartu" data-k="hemat-koleksi" style="gap: 2px;"><div class="label">${HB.nBelum ? HB.nBelum + ' koleksi belum terperiksa dengan server' : 'Semua koleksi cocok dengan server'}</div>
           ${HB.harianBelum ? h`<div class="pita-info emas" data-k="hb-harian">${HB.harianBelum}</div>` : ''}
           ${HB.koleksi.map((x) => h`<div class="hb-baris" data-k="hb-k-${x.k}"><span>${x.nama}<div class="k2">${x.mode}</div></span><span class="k2">${x.ket}<div>dibaca penuh ${jamMs(x.totalPada)}</div></span><span class="pr-cap ${x.ok ? 'ok' : 'awas'}">${x.ok ? 'cocok' : 'belum'}</span></div>`)}

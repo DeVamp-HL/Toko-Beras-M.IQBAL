@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <!-- CSP (3 Okt 2026, kasir-v32): script HANYA yang hash-nya tercantum (tanpa 'unsafe-inline' — tombol memakai data-aksi), koneksi HANYA Firestore &
      Auth Firebase (REST), service worker dari situs sendiri. Ubah isi script sebaris → python3 alat-uji/uji_csp.py --pasang (hash baru). -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-BcGBFTw+Mwv4n7CxGW/qRFOQ53Z7ym6w546Z8tT5UlI='; style-src 'self' 'unsafe-inline'; img-src 'self'; connect-src 'self' https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-gkebEkCDbypg9NZFO6wi7F/X8Ebo5M/XqGH4+yOyE9k='; style-src 'self' 'unsafe-inline'; img-src 'self'; connect-src 'self' https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Kasir Darurat — Toko Beras M.IQBAL</title>
 <meta name="description" content="Catat nominal uang masuk saat darurat. Cuma omzet — tanpa produk, tanpa stok.">
@@ -158,6 +158,7 @@
      (sisanya tetap tergapai lewat gulir) supaya layarnya cukup untuk daftar barang. */
   #tutsHargaCepat.produk.ringkas { max-height: 52px; }
   #tutsHargaCepat.produk button { min-height: 50px; font-size: .92rem; line-height: 1.25; padding: 5px 8px; text-align: left; }
+  #tutsHargaCepat.produk button i.habis { color: #e07a5f; font-style: normal; }   /* KD-4: stok di buku habis — ketuk dua kali */
   #tutsHargaCepat.produk button small { display: block; font-weight: 700; color: #cfd6dc; font-size: .78rem; }
   #umurHargaD { flex: 0 0 auto; padding: 0 12px 6px; font-size: .78rem; color: #e4b93c; display: none; }
   #umurHargaD.tampil { display: block; }
@@ -356,10 +357,9 @@ var K_DITOLAK_ARSIP = 'darurat_ditolak_arsip_v1';   // ditolak yang sudah dicata
 // VERSI yang BENAR-BENAR berjalan: SAMA dengan VERSI di sw-kasir.js (uji_antrean_kasir.py
 // memeriksanya). Dikirim di denyut dan tampil di bilah atas. Sampai 25b denyut berkata
 // 'kasir-v24' padahal cache sudah v25 — owner membaca versi yang salah tanpa tahu.
-var VERSI_APLIKASI = 'kasir-v33';
-var LABEL_VERSI = 'versi 7 Okt';
+var VERSI_APLIKASI = 'kasir-v34';
+var LABEL_VERSI = 'versi 3 Des';
 var K_LOG = 'darurat_log_v1';           // catatan lokal per HP untuk daftar "hari ini"
-var K_OPERATOR = 'kasir_operator_v1';   // ikut kasir: kalau ada nama penjaga, ikut tercatat
 var K_RINGKASAN = 'kasir_ringkasan_v1';  // BERSAMA kasir.html — katalog beku untuk tuts bernama barang
 var K_SEGAR = 'kasir_ringkasan_disegarkan';
 
@@ -512,7 +512,7 @@ function kirimDenyutD() {
   denyutTerakhirD = sekarang;
   var isi = {
     id: idPerangkatD(),
-    nama: localStorage.getItem(K_OPERATOR) || '',
+    nama: '',   // KD-8: nama penjaga tidak dipilih di halaman ini (kasir.html yang dulu menulisnya sudah pensiun)
     akun: EMAIL_TOKO,
     aplikasi: 'darurat',
     pada: new Date().toISOString(),
@@ -820,15 +820,18 @@ function gambarBaris() {
 // kantongnya berpasangan dengan stok bahan; itu urusan kasir biasa, bukan katup darurat.
 // Barang TANPA HARGA tidak jadi tombol: sekali ketuk Rp0 itu bukan penjualan.
 var daftarProdukD = [];
+// KD-4 (3 Des 2026): tuts bernama yang stoknya HABIS di buku (kemasan sisa 0 / karung kurang dari beratnya) tetap ada (bisa saja barangnya ada & bukunya
+// belum dicocokkan), tapi diberi tanda "stok habis" dan butuh ketukan KEDUA — dulu terjual diam-diam dari buku nol.
+var habisDiketukD = -1;
 function muatRingkasanD() {
-  var r = null;
+  var r = null; habisDiketukD = -1;
   try { r = JSON.parse(localStorage.getItem(K_RINGKASAN) || 'null'); } catch (e) { r = null; }
   daftarProdukD = [];
   if (!r) return;
   (r.kemasan || []).forEach(function (q) {
     if (!q || !q.namaProduk || !(q.hargaPerUnit > 0)) return;
     daftarProdukD.push({ t: 'kemasan', label: q.namaProduk + ' ' + q.ukuran + 'kg', harga: q.hargaPerUnit,
-      namaProduk: q.namaProduk, ukuran: q.ukuran, hppPerUnit: q.hppPerUnit || 0 });
+      namaProduk: q.namaProduk, ukuran: q.ukuran, hppPerUnit: q.hppPerUnit || 0, habis: !(Number(q.sisaUnit) > 0) });
   });
   (r.merkKarung || []).forEach(function (m) {
     if (!m || !m.merk) return;
@@ -840,7 +843,9 @@ function muatRingkasanD() {
       var hargaKrg = u[2] || ((m.hargaPerKg || 0) * berat);
       if (!(hargaKrg > 0)) return;
       daftarProdukD.push({ t: 'karung', label: 'SACK' + berat + ' ' + m.merk, harga: hargaKrg,
-        merk: m.merk, berat: berat, hppPerKg: m.hppPerKg || 0 });
+        merk: m.merk, berat: berat, hppPerKg: m.hppPerKg || 0,
+        // buku ikut timbang: banyak karung nominal dari penerbit (sisaKg = kg asli, karung terakhir bisa 49,9 kg); buku lain: kg buku vs berat karung
+        habis: (m.karungAda && m.karungAda[berat] != null) ? !(m.karungAda[berat] >= 1) : !((Number(m.sisaKg) || 0) >= berat) });
     });
   });
 }
@@ -908,7 +913,7 @@ function gambarTutsCepat() {
     wadah.className = 'produk';
     wadah.innerHTML = daftarProdukD.map(function (q, i) {
       return '<button type="button" data-aksi="produk" data-nilai="' + i + '">' + esk(q.label) +
-        '<small>' + Math.round(q.harga).toLocaleString('id-ID') + '</small></button>';
+        '<small>' + Math.round(q.harga).toLocaleString('id-ID') + (q.habis ? '<i class="habis">' + (habisDiketukD === i ? ' · stok habis — ketuk lagi bila barangnya ada' : ' · stok habis') + '</i>' : '') + '</small></button>';
     }).join('');
     return;
   }
@@ -921,12 +926,14 @@ function gambarTutsCepat() {
 function tambahProdukD(i) {
   var q = daftarProdukD[i];
   if (!q) return;
+  if (q.habis && habisDiketukD !== i) { habisDiketukD = i; tolakEntri(); gambarTutsCepat(); return; }   // KD-4: ketukan pertama pada barang habis = tanya
+  var tadi = habisDiketukD; habisDiketukD = -1;
   // Angka yang terlanjur diketik jangan hilang gara-gara menekan tuts.
   var sisa = parseInt(nominalDiketik || '0', 10);
   if (sisa > 0) barisItems.push({ h: sisa, p: null });
   barisItems.push({ h: q.harga, p: q });
   nominalDiketik = '';
-  gambarLcd(); gambarBaris();
+  gambarLcd(); gambarBaris(); if (tadi >= 0) gambarTutsCepat();
 }
 function tambahHargaCepat(h) {
   // Angka yang terlanjur diketik jangan hilang gara-gara menekan tuts cepat.
@@ -1063,7 +1070,6 @@ function simpanNominal() {
   var grup = idUnik();
   var jam = new Date().toTimeString().slice(0, 5);
   var tanggal = tanggalLokalIso();
-  var op = localStorage.getItem(K_OPERATOR);
   var a = ambilAntrean();
   daftar.forEach(function (it) {
     var trx;
@@ -1087,10 +1093,9 @@ function simpanNominal() {
       if (ket) trx.keteranganDarurat = ket;
     }
     if (it.bulat) trx.pembulatan = it.bulat;
-    if (op) trx.operator = op;
     // Fase 1: tiap catatan bernama pelaku & perangkat — kalau nama operator tidak
     // pernah dipilih, jujur ditulis begitu, bukan dibiarkan kosong.
-    trx.oleh = op || '(darurat tanpa nama)';
+    trx.oleh = '(darurat tanpa nama)';   // KD-8: nama penjaga tidak dipilih di halaman ini
     trx.perangkat = idPerangkatD();
     a.push({ koleksi: 'penjualan', docId: String(trx.id), data: trx });
   });
@@ -1102,7 +1107,7 @@ function simpanNominal() {
     hargaTotal: daftar.reduce(function (x, y) { return x + y.h; }, 0),
     harga: daftar.filter(function (x) { return !x.p; }).map(function (x) { return x.h; }) });
   barisItems = [];
-  nominalDiketik = '';
+  nominalDiketik = ''; habisDiketukD = -1;
   gambarBaris();
   // Nama & cara bayar ikut direset: pembeli berikutnya orang lain, dan nama yang
   // tertinggal di kolom akan menempel diam-diam ke transaksi berikutnya.

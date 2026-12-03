@@ -8,12 +8,12 @@
 // aturanToko/peran.operator = orang di tablet, PIN-nya tersimpan sebagai PBKDF2 bergaram (tablet-logika.js) — bukan PIN-nya sendiri.
 // Nama pembantu diprefiks `ss` karena bundel uji jsc satu lingkup.
 import { hitungUtangPemasok, hitungStokBahanKemasan } from '../mesin/beku.js';
-import { LABEL_BAHAN_KEMASAN, kunciPelanggan, uangKembaliRetur } from '../mesin/pembantu.js';
+import { LABEL_BAHAN_KEMASAN, uangKembaliRetur } from '../mesin/pembantu.js';
 import { KOLEKSI } from '../data/koleksi.js';
 import { ambilPenjualan, ambilRetur, ambilPenyesuaianStok, ambilPenyesuaianKemasan, ambilBahanKemasan, ambilBahanLiteran, ambilPetaJenisBeras, cacheMentah, eraBuku, ingatStokKarung, susunBerantai } from '../data/toko.js';
 import { tempoPemasok, petaGulir, gulirBon } from './bon-pemasok-logika.js';
 import { kantongLama } from './wadah-jual-logika.js';
-import { RP, ANGKA, hariIniIso, jamKini, tanggalPendek } from '../inti/format.js';
+import { RP, ANGKA, hariIniIso, jamKini, tanggalPendek, geserBulan } from '../inti/format.js';
 import { semuaBon, pesanTagih, pnHariTagih } from './bon-logika.js';
 import { SERVER_BUKA, PERAN_BUKAN_OWNER, BUAT_STAF } from '../data/akses.js';
 import { HB_TEMPAT } from '../data/hemat-baca.js';
@@ -236,6 +236,7 @@ const SS_MODE_HEMAT = { delta: 'dengar ubahan', total: 'baca penuh', penuh: 'den
  * Panel Menu › Toko ini › Perangkat & antrean › Hemat baca (HB_TEMPAT). K = keadaan hemat perangkat ini (firebase.js hematKeadaan), siap = daftar siap-nyala (hbSiapNyala).
  * Angka baca = PERKIRAAN (catatan yang datang dari server ke perangkat), bukan tagihan — tagihan dibaca di tab Usage Console. Kalimat toko.
  */
+export const HB_PENSIUN = 'Hemat baca dipensiunkan sejak toko memakai Blaze (9 Okt 2026) — perangkat ini membaca semua catatan dari server tiap dibuka.';
 export function ssHemat(K, siap) {
   const H = K || {};
   const daftar = (H.koleksi || []).map((x) => ({ k: x.k, nama: ssNamaKoleksi(x.k), mode: x.bacaJalan ? 'sedang dibaca penuh' : SS_MODE_HEMAT[x.mode] || 'menunggu', ok: !!x.terperiksa,
@@ -254,11 +255,11 @@ export function ssHemat(K, siap) {
     harianBelum: H.nyala && Object.keys(grupH).length ? Object.keys(grupH).map((s) => grupH[s] + ' jenis catatan ' + s).join('; ') + '. Kartu pemeriksaan sesudah tutup buku, kunci bulan, Laporan › Pajak & dokumen Laporan menunggu sampai lengkap.' : '',
     judul: 'Hemat baca: ' + status + ' di perangkat ini',
     ket: H.nyala ? 'Perangkat ini memakai simpanannya sendiri dan hanya menarik catatan yang berubah (bercap jam server). Sekali sehari satu perangkat owner membaca penuh untuk toko, sesudah kuota baca Firebase direset (' + (H.jamReset || '14.00/15.00') + ' WIB); tiap perangkat membaca penuh paling lambat 14 hari sekali.'
-      : 'Mati = tiap kali aplikasi dibuka, semua catatan toko dibaca dari server (±7 rb baca; kuota gratis 50 rb sehari). Nyalakan HANYA sesudah daftar siap-nyala hijau 3 hari berturut-turut.',
+      : 'Mati = tiap kali aplikasi dibuka, semua catatan toko dibaca dari server (±7 rb baca). Toko memakai Blaze sejak 9 Okt 2026 — hemat baca dimatikan selamanya (keputusan owner).',
     koleksi: daftar, nBelum: daftar.filter((x) => !x.ok).length, tertua: kapan.length ? Math.min.apply(null, kapan) : null, terbaru: kapan.length ? Math.max.apply(null, kapan) : null,
     harian: !kl ? 'belum ada baca penuh harian toko' : kl.selesai ? 'baca penuh harian ' + kl.hari + ' selesai oleh ' + (kl.nama || kl.perangkat || 'perangkat owner') + (tundaToko ? ' · ' + tundaToko + ' ubahan tanpa cap belum bisa sampai ke perangkat lain (perangkat lain diminta baca penuh sendiri)' : '') : 'baca penuh harian ' + kl.hari + ' sedang dikerjakan ' + (kl.nama || kl.perangkat || 'perangkat owner'),
     klaimKabar: H.klaimKabar || '', baca: H.baca || null, siap: S, siapOk: S.length > 0 && S.every((x) => x.ok),
-    bolehNyala: !H.saklar && !!H.owner && !!H.nisanSah, alasanTidak: !H.owner ? 'hanya owner yang bisa menyalakan' : !H.nisanSah ? 'aturan server v7 belum terbukti di perangkat ini (owner menerbitkan rules v7 lewat Console dulu)' : '',
+    bolehNyala: false, alasanTidak: HB_PENSIUN,   // KDM-3 / DL-6: hemat baca pensiun (owner 9 Okt 2026) — hanya boleh DIMATIKAN
     kabar: [H.kabarMati, H.kabar, H.nisanKabar, H.ayunan, H.jalurPenuh, H.berhenti].filter((x) => !!x) };
 }
 
@@ -436,14 +437,18 @@ export function ssBerkasCadangan(kini, hemat) {
   const isi = { versi: 5, diunduhPada: kini.toISOString(), sumber: 'sistem baru', eraTutupBuku: ssEraTutupBuku() }; let dokumen = 0, koleksi = 0;
   KOLEKSI.forEach((k) => { if (SS_TAK_DICADANGKAN[k.nama]) return; isi[k.nama] = cacheMentah(k.cache).slice(); dokumen += isi[k.nama].length; koleksi += 1; });
   isi.petaJenisBeras = ambilPetaJenisBeras();
+  // KDM-11 (3 Des 2026): titipanHarian tidak didengar lagi (koleksinya kosong, tanpa pembaca & penulis) — kuncinya tetap ada di berkas supaya bentuk cadangan sama
+  if (!isi.titipanHarian) { isi.titipanHarian = []; koleksi += 1; }
   // owner 7 Okt (hemat baca nyala): koleksi yang belum terperiksa dengan server DISEBUT di nama berkas & isinya (kalau ragu, berkas mengaku). Mati = sama persis.
   const belum = hemat && hemat.nyala ? (hemat.belum || []) : [];
   if (belum.length) isi.keadaanData = { belum: belum.slice(), kalimat: belum.length + ' koleksi belum terperiksa dengan server saat diunduh (hemat baca)' };
   return { isi, dokumen, koleksi, nama: 'backup-batch-miqbal-' + hariIniIso(kini) + (belum.length ? '-BELUM-TERPERIKSA' : '') + '.json' };
 }
 export function susunCatatCadangan(b, ukuranBytes, w, perangkat) {
+  // LL-1: cadangan berkas owner membawa log 30 hari (jcSertakanLog) — kalau lognya gagal terbaca atau terpotong, kabar menyebutnya (dulu selalu "diunduh" hijau)
+  const LR = (b.isi && b.isi.logRentang) || null; const logGagal = b.log === null && !!(LR && LR.gagal); const logPotong = !!(LR && LR.terpotong);
   return { dokumen: [{ koleksi: 'cadanganCatatan', data: { id: w.idUnik(), tanggal: w.tanggal, jam: w.jam, perangkat: perangkat || '', nama: b.nama, ukuranKb: Math.round((ukuranBytes || 0) / 1024), dokumen: b.dokumen, koleksi: b.koleksi, jenis: 'manual', ok: true, versi: 5, era: b.isi.eraTutupBuku } }],
-    patch: { kabar: 'Berkas ' + b.nama + ' diunduh (' + ANGKA(Math.round((ukuranBytes || 0) / 1024)) + ' KB · ' + ANGKA(b.dokumen) + ' catatan) — simpan juga di tempat lain (Drive / komputer)', kabarAwas: false } };
+    patch: { kabar: 'Berkas ' + b.nama + ' diunduh (' + ANGKA(Math.round((ukuranBytes || 0) / 1024)) + ' KB · ' + ANGKA(b.dokumen) + ' catatan) — simpan juga di tempat lain (Drive / komputer)' + (logGagal ? ' — log 30 hari TIDAK ikut (' + LR.gagal + ')' : logPotong ? ' — log 30 hari TERPOTONG di ' + ANGKA(LR.n) + ' tulisan' : ''), kabarAwas: logGagal || logPotong } };
 }
 export const SS_LS_BATAS_KB = 5120;   // localStorage peramban ±5 MB (perkiraan umum, bukan angka pasti)
 export const SS_LAJU_LS_KB = 62;      // ±62 KB/hari pertumbuhan cadangan lokal SISTEM LAMA (pengukuran 15 Sep 2026) — PERKIRAAN
@@ -488,7 +493,7 @@ export const SS_KUNCI_LAMA = ['miqbal_amplop_laba_v1', 'miqbal_antrean_ditolak_v
   'miqbal_produksi_kemasan_v1', 'miqbal_qris_v1', 'miqbal_retur_v1', 'miqbal_ringkasan_terakhir', 'miqbal_ringkasan_terbit_v1', 'miqbal_roster_v1', 'miqbal_setoran_kas_v1',
   'miqbal_stok_bahan_kemasan_v1', 'miqbal_stok_bahan_literan_v1', 'miqbal_tema_v1', 'miqbal_tembusan_stok_v1', 'miqbal_tempat_simpan_v1', 'miqbal_thr_pelanggan_v1', 'miqbal_titipan_harian_v1',
   'miqbal_tukar_setengah_v1', 'miqbal_tutup_hari_v1', 'miqbal_uji_penjaga_v1', 'miqbal_utang_owner_v1', 'miqbal_utang_pemasok_v1',
-  'kasir_antrean_v1', 'kasir_bayar_bon_v1', 'kasir_ditolak_arsip_v1', 'kasir_gagal_v1', 'kasir_perangkat_v1', 'kasir_roster_v1'];
+  'kasir_antrean_v1', 'kasir_bayar_bon_v1', 'kasir_ditolak_arsip_v1', 'kasir_gagal_v1', 'kasir_operator_v1', 'kasir_perangkat_v1', 'kasir_roster_v1'];   // + kasir_operator_v1: KD-8 (3 Des) kasir darurat tidak membacanya lagi
 // antrean lama = catatan yang belum pernah sampai server (larik JSON). Yang masih berisi TIDAK dibersihkan sampai salinannya diunduh (kalau ragu, menutup).
 export const SS_KUNCI_LAMA_ANTREAN = ['miqbal_antrean_tunda_v1', 'miqbal_antrean_ditolak_v1', 'kasir_antrean_v1', 'kasir_gagal_v1', 'kasir_bayar_bon_v1', 'kasir_ditolak_arsip_v1'];
 // kunci sistem lama yang TIDAK ikut berkas "unduh salinannya" (owner 7 Okt, tinjauan): salinan PIN owner (garam + acak PIN 4–8 angka — mudah ditebak ulang
@@ -713,7 +718,6 @@ export function susunKePengingat(jenis, nama, w) {
   const A = ssAtur('pengingat'); const j = SS_JENIS_PENGINGAT.find((x) => x.id === jenis); if (!j) return { tolak: 'Jenis tidak dikenal' }; const ada = (A.ke[jenis] || []).slice(); const i = ada.indexOf(nama); if (i >= 0) ada.splice(i, 1); else ada.push(nama);
   if (!ada.length) return { tolak: 'Minimal satu orang yang diingatkan' }; const ke = {}; ke[jenis] = ada; const r = susunAturSistem('pengingat', { ke }, w); if (r.dokumen) r.patch = { kabar: j.nama + ' → ' + ada.join(' & '), kabarAwas: false }; return r;
 }
-export const ssKunciOrang = kunciPelanggan;
 
 // ==================== BUKU PEGANGAN (Pondasi paket kedua C, owner 24 Nov 2026; rules v20: aturanToko/bukuPegangan terbaca ben & karyawan, tulis owner) ====================
 // Aturan kerja tertulis toko: owner menulis bab (judul · isi · untuk siapa) di Menu › Toko ini › Buku pegangan; staf MEMBACANYA di tablet. Satu dokumen,
@@ -893,7 +897,7 @@ export const SS_TINJAUAN_MAKS = { n: 36, teks: 800 };
 export const SS_TINJAUAN_SUSUL = 14;
 export const SS_WARNA_LAMPU = ['merah', 'amber', 'hijau', 'tanpa'];
 /** Geser bulan 'YYYY-MM' n bulan (negatif = mundur). */
-export const ssBulanGeser = (key, n) => { const i = Number(String(key).slice(0, 4)) * 12 + (Number(String(key).slice(5, 7)) - 1) + n; return Math.floor(i / 12) + '-' + String((i % 12 + 12) % 12 + 1).padStart(2, '0'); };
+export const ssBulanGeser = geserBulan;   // DB-13: satu rumus (inti/format.js)
 const ssBulanSah = (k) => /^\d{4}-(0[1-9]|1[0-2])$/.test(String(k || ''));
 const ssAngkaAtauNull = (n) => (typeof n === 'number' && isFinite(n) ? Math.round(n) : null);
 /** Potret yang boleh disimpan: warna tiap lampu + jumlah per warna + tiga angka hari itu (kekayaan bersih, uang toko, laba bersih 30 hari; null = belum bisa dihitung). */

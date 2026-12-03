@@ -917,7 +917,7 @@ function potretBerat() { var o = {}; MEREK6.forEach(function (x) { var m = x[0],
   for (var n = 0.5; n <= N + 0.001; n += 0.5) seq.push(baKgKarung(m, b, n, 0));
   // tumpukan gudang DALAM sisa buku (karung yang dihitung melebihi buku = karung asal tak dikenal: sesudah tutup buku berfaktor potongan pertama — catatan BACA-DULU)
   var S = (hitungStokKarungPerMerk()[m] || {}).sisaKg || 0; var nom = N * b;
-  o[m] = J({ ada: baAda(m), maks: mx, seq: seq, kembali: baKgKembali(m, b, 1), tumpukan: [baKarungTumpukan(m, S, b), baKarungTumpukan(m, S / 2, b)], kgTumpukan: [baKgTumpukan(m, nom), baKgTumpukan(m, Math.floor(N / 2) * b)], berikut: baBeratBerikut(m, b, 0) }); }); return o; }
+  o[m] = J({ ada: baAda(m), maks: mx, seq: seq, kembali: baKgKembali(m, b, 1), tumpukan: [baKarungTumpukan(m, S, b), baKarungTumpukan(m, S / 2, b)], kgTumpukan: [baKgTumpukan(m, nom), baKgTumpukan(m, Math.floor(N / 2) * b)], berikut: baKgKarung(m, b, 1, 0) }); }); return o; }
 // paket E (penyanggah TB-1, 3 Des 2026): gajian Januari yang menutup hari Desember, dibayar SEBELUM ritual dan slipnya DIBIARKAN — hari Desember dibukukan ke
 // Januari (bulan bayar), jadi arsip Desember tidak membawa uang keluar Januari: laci sesudah ritual = sebelum, periksa ulang sama semua (dulu laci naik, kartu BEDA)
 coba('S-UPAH-JAN', function () { kotak(3); terapkanKeCache(isiRitual()); putusSemua(); W = jam('2027-01-05T10:00:00+07:00');
@@ -927,6 +927,15 @@ coba('S-UPAH-JAN', function () { kotak(3); terapkanKeCache(isiRitual()); putusSe
   var R = ritualPenuh(2026, W, HPA); var laci1 = saldoKantong().laci; var PU = periksaUlangBuku(2026);
   ok('TB-1b gajian 5 Jan (1 Des – 5 Jan) dibayar sebelum ritual, slip dibiarkan: hanya biaya Januari yang ditulis (hari Desember ikut bulan bayar), laci sesudah ritual = sebelum, periksa ulang SAMA semua',
     t && J(bb) === J(['2027-01']) && !R.tolak && Math.round(laci1) === Math.round(laci0) && !!PU && PU.semuaSama, J([UB.tolak, bb, R.tolak, laci0, laci1, PU && PU.beda]));
+});
+coba('S-UPAH-HAPUS', function () { kotak(3); terapkanKeCache(isiRitual()); putusSemua(); W = jam('2027-01-05T10:00:00+07:00');
+  var u0 = upahPada('2026-12-31').jumlah; var UB = susunBayarUpah('Gama', 'semua', jam('2027-01-05T15:00:00+07:00')); var t = !UB.tolak && kirim({ dokumen: UB.dokumen });
+  W = jam('2027-01-05T16:00:00+07:00'); var tanpa = function () { return aturUpah().orang.filter(function (o) { return o.nama !== 'Gama'; }); };
+  var H1 = susunKaryawan(tanpa(), W); var u1 = upahPada('2026-12-31').jumlah;
+  var B = susunKaryawan(aturUpah().orang.map(function (o) { return o.nama === 'Gama' ? Object.assign({}, o, { status: 'berhenti', berhenti: '2027-01-05' }) : o; }), W); var tb = !B.tolak && kirim({ dokumen: B.dokumen }); var u2 = upahPada('2026-12-31').jumlah;
+  var R = ritualPenuh(2026, W, HPA); var H2 = susunKaryawan(tanpa(), W); var PU = periksaUlangBuku(2026);
+  ok('E-R2 karyawan dengan upah belum dibayar per 31 Des TIDAK boleh dihapus sebelum tutup buku (tutup buku membacanya dari daftar) — tandai berhenti boleh, angka 31 Des tetap; sesudah tutup buku boleh dihapus',
+    t && u0 > 0 && /belum dibayar per 31 Des 2026/.test(H1.tolak || '') && u1 === u0 && tb && u2 === u0 && !R.tolak && !H2.tolak && !!PU && PU.semuaSama, J([UB.tolak, u0, H1.tolak, u1, B.tolak, u2, R.tolak, H2.tolak, PU && PU.beda]));
 });
 coba('S-BERAT', function () { kotak(3);
   terapkanKeCache([BT6('bt6-0', '2026-11-01', [RB6('Timbang Contoh', 4, 50, 200, 0, 12000), RB6('Campur Contoh', 2, 50, 100, 0, 11000), RB6('Batas Contoh', 2, 50, 100, 0, 11500)]),
@@ -1478,6 +1487,7 @@ RUSAK = [
     ('A6 · upah Desember menulis biaya 2026 sesudah tutup buku', 'baru/js/layar/upah-logika.js', "!(tolakKunciTanggal(b + '-01', '') || upTahunDitutup(b) || b.slice(0, 4) < bulanBayar.slice(0, 4))", "!tolakKunciTanggal(b + '-01', '')"),   # paket E: kedua aturan tahun (tutup buku & beda tahun) dicabut bersama
     ('TB-1 · upah 31 Des membaca slip yang dibayar sesudahnya', 'baru/js/layar/tutup-buku-logika.js', "hitungUpah(o.nama, kini, 'tidak', null, { sampaiBayar: sampai }); const M = mulaiUpah(o.nama, sampai, sampai);", "hitungUpah(o.nama, kini, 'tidak'); const M = mulaiUpah(o.nama, sampai);"),
     ('TB-1 · mulaiUpah mengabaikan batas tanggal bayar', 'baru/js/layar/upah-logika.js', "if (batas && String(s.tanggal || '') > batas) return;", ""),
+    ('E-R2 · orang dengan upah belum dibayar per 31 Des boleh dihapus sebelum tutup buku', 'baru/js/layar/upah-logika.js', 'if (H31.upah > 0) return { tolak:', 'if (false) return { tolak:'),
     ('TB-1b · hari Desember yang dibayar Januari tetap ditulis ke biaya Desember (ikut arsip, uang keluar hilang)', 'baru/js/layar/upah-logika.js', "upTahunDitutup(b) || b.slice(0, 4) < bulanBayar.slice(0, 4)", "upTahunDitutup(b)"),
     ('A6 · baris upah belum dibayar tidak dibandingkan', 'baru/js/layar/tutup-buku-logika.js', "{ id: 'upah', nama: 'Upah karyawan yang belum dibayar · '", "{ id: 'upahX', nama: 'Upah karyawan yang belum dibayar · '"),
     ('A7 · ringkasan tahun tidak ditulis di batch penanda', 'baru/js/layar/tutup-buku-logika.js', "  tanda.data.ringkasTahun = ringkasTahun(tahun);", ""),

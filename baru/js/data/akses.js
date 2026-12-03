@@ -98,7 +98,6 @@ export const SERVER_BUKA = { jualTunai: ['ben', 'karyawan'], jualBon: ['ben'], t
   antar: ['ben'], terimaAntar: ['ben', 'karyawan'], pesanan: ['ben'], kedatangan: ['ben'] };   // rules v15 (owner 22 Nov 2026): barang masuk dari tablet = Penjaga laci (stafCatatMasuk)   // rules v11 (B4): pesanan, PO, jadwal rutin & uang muka = ben   // rules v10 (B3): bikin surat jalan = ben (stafBuatSJ) · tandai diterima / gagal = ben & karyawan (stafTandaiSJ)   // isiUlang: rules v5 (putaran 39)
 export const KALIMAT_MINTA_OWNER = 'Perlu persetujuan owner — alurnya menyusul';
 
-const aKosong = (v) => v === undefined || v === null || String(v).trim() === '';
 const namaPeran = (p) => NAMA_PERAN[p] || p;
 
 /** Keadaan akun sesudah Firebase Auth menjawab. dok = isi aksesAkun/{uid} (null = belum ada). Owner HANYA lewat email. */

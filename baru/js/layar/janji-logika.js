@@ -33,7 +33,6 @@ export const JN_ATUR_BAWAAN = { tolPemasok: 0, tolAntar: 0 };      // owner 27 N
 export const JN_TOL_MAKS = 14;
 export const JN_HARI_BAWAAN = 90;
 export const JN_HARI_PILIHAN = [30, 90, 180];
-export const JN_KEADAAN = { tepat: 'tepat janji', telat: 'telat', gagal: 'gagal antar', lewat: 'lewat janji', menunggu: 'menunggu', tanpaJanji: 'belum ada tanggal janji', batal: 'batal' };
 
 // ---------- tanggal ----------
 const jnHariKe = (iso) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || '')); return m ? Math.round(Date.UTC(+m[1], +m[2] - 1, +m[3]) / 86400000) : null; };

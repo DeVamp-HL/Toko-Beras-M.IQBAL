@@ -13,7 +13,7 @@
 //  - refund: uang keluar sebesar hitungan; boleh DITIMPA hanya ke BAWAH dengan alasan (nominalSistem + alasanTimpaNominal);
 //  - tukar: TIDAK ditulis di sini — disusun lengkap lalu DIIKAT ke keranjang Jual (tukarModel 'kreditBarangGabung');
 //    retur + penjualan penggantinya lahir dalam SATU tulisan saat nota dicatat (jual-logika.js susunNotaDokumen).
-import { rtDasarNota, rtKalimatLebih, rtKunciNota, kunciPelanggan, bakuCaraBayar, formatTanggal, merkPunyaKarungBerat, kunciKemasan, namaSingkatTrx, tkApakahYatim, tkSetTertaut, tkTargetPengganti, tkPenjualanHidup, caraBayarKunci } from '../mesin/pembantu.js';
+import { rtDasarNota, rtKalimatLebih, rtKunciNota, kunciPelanggan, bakuCaraBayar, formatTanggal, merkPunyaKarungBerat, namaSingkatTrx, tkApakahYatim, tkSetTertaut, tkTargetPengganti, tkPenjualanHidup, caraBayarKunci } from '../mesin/pembantu.js';
 import { hitungPiutang } from '../mesin/beku.js';
 import { ambilPenjualan, ambilRetur, tolakKunci, stokMerekSaja, petaUkuran, indukTerpisah, ingatStokKarung, ingatStokKemasan , ingatPerVersi } from '../data/toko.js';
 import { hariIniIso, RP, DESIMAL, LEBIH_AMBANG } from '../inti/format.js';
@@ -252,7 +252,6 @@ export function cekDrafTukar(draf) {
   if ((draf.jumlahDikembalikan || 0) > d.sisa) return rtKalimatLebih(d, draf.jumlahDikembalikan);
   return null;
 }
-export const kunciNama = kunciPelanggan;
 
 // ==================== PUTARAN 20 · RETUR TANPA NOTA (ketik tangan) ====================
 // Cabang simpanRetur() index.html TANPA _rtNota (15905–15943): barang dipilih (karung merek+berat / kemasan), jumlah diketik, nominal uang kembali DIKETIK (tidak ada nota

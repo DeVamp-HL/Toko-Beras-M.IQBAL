@@ -23,7 +23,7 @@
 import { hitungUtangPemasok, hitungLajuPakai } from '../mesin/beku.js';
 import { kunciPelanggan, akhirBulanIso, JENDELA_LAJU_HARI } from '../mesin/pembantu.js';
 import { ambilSemuaBatch, cacheMentah, ingatPerVersi, ingatStokKarung, stokMerekSaja, lajuLintas, ambilPesananPemasok } from '../data/toko.js';
-import { RP, KG, DESIMAL, hariIniIso, tanggalPendek } from '../inti/format.js';
+import { RP, KG, DESIMAL, hariIniIso, tanggalPendek, angkaTokoKetik, geserBulan } from '../inti/format.js';
 // bon-logika juga punya susunBon (piutang) — yang pemasok diimpor bernama bpSusunBon (pola dasbor-logika & pondasi-logika; bundel jsc memisahkan namanya)
 import { susunBon as bpSusunBon } from './bon-pemasok-logika.js';
 import { shNilaiKedatangan, shPembelian } from './susut-harga-logika.js';
@@ -38,15 +38,14 @@ const pbTambah = (iso, n) => pbIso(pbHariKe(iso) + n);
 const pbTglSah = (iso) => { const n = pbHariKe(iso); return n !== null && pbIso(n) === String(iso); };
 const pbTgl = (iso) => (iso ? tanggalPendek(iso).replace(/ \d{4}$/, '') : 'tanpa tanggal');
 const pbKosong = (v) => v === undefined || v === null || String(v).trim() === '';
-const pbAngka = (v) => { const t = String(v === undefined || v === null ? '' : v).trim(); if (!t) return NaN;
-  const n = Number(t.indexOf(',') >= 0 ? t.replace(/\./g, '').replace(',', '.') : /^-?\d{1,3}(\.\d{3})+$/.test(t) ? t.replace(/\./g, '') : t); return isFinite(n) ? n : NaN; };
+const pbAngka = angkaTokoKetik;   // SCM-11: kosong / rusak = NaN
 const pbBulat = (n) => Math.round((Number(n) || 0) * 100) / 100;
 const pbKini = (kini) => (kini instanceof Date ? kini : new Date(kini || Date.now()));
 const pbNama = (nm) => String(nm || '').trim() || '(tanpa nama pemasok)';
 const pbPct = (a, b) => (b > 0 ? (a / b - 1) * 100 : null);
 const PB_HARI = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
 const pbHariNama = (iso) => PB_HARI[((((pbHariKe(iso) + 4) % 7) + 7) % 7)];
-const pbBulanGeser = (key, n) => { const t = Number(key.slice(0, 4)), m = Number(key.slice(5, 7)) - 1 + n; const y = t + Math.floor(m / 12), mm = ((m % 12) + 12) % 12; return y + '-' + String(mm + 1).padStart(2, '0'); };
+const pbBulanGeser = geserBulan;   // DB-13: satu rumus (inti/format.js)
 const PB_NAMA_BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
 const pbNamaBulan = (key) => PB_NAMA_BULAN[Number(key.slice(5, 7)) - 1] + ' ' + key.slice(0, 4);
 const pbAturDok = (id) => cacheMentah('aturan').find((d) => String(d.id) === id) || null;

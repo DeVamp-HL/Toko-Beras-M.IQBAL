@@ -24,7 +24,7 @@ import { geRingkas, geBaris } from './grosir-ecer-logika.js';
 import { thDorongRiwayat } from '../mesin/beku.js';
 import { caraBayarKunci } from '../mesin/pembantu.js';
 import { cacheMentah, ambilPenjualan, ambilPenjualanSemua, ambilPiutangMutasi, ambilKasbonMutasi, ambilPengeluaranHarian, ambilTutupHari, ambilPenyesuaianStok, ambilAmplopLaba, ambilPindahUang, ambilTitikKas, petaBukuWadah, kunciNota, returUangPerHari, ingatStokKarung, ingatGerakanKas } from '../data/toko.js';
-import { RP, ANGKA, KG, hariIniIso, jamKini, tanggalPendek, tanggalTutupAktif } from '../inti/format.js';
+import { RP, KG, hariIniIso, jamKini, tanggalPendek, tanggalTutupAktif } from '../inti/format.js';
 // B3 (owner 18 Nov 2026): bayar di tempat hari ini yang uangnya belum disetor = peringatan MERAH di tutup hari, atas nama pengantarnya
 import { ajCodBelumSetor, ajKalimatCod } from './antar-logika.js';
 // owner 21 Nov 2026: titipan uang keluar dari tablet yang masih menunggu = uangnya sudah keluar dari laci, buku belum — disebut supaya selisih terbaca sebabnya
@@ -528,4 +528,3 @@ export function bacaTutup(dok) {
 }
 /** Malam-malam terakhir (riwayat tutup hari). */
 export function riwayatTutup(n) { return ambilTutupHari().slice().sort((a, b) => String(b.tanggal).localeCompare(String(a.tanggal))).slice(0, n || 7).map((d) => Object.assign({ tanggal: d.tanggal }, bacaTutup(d))); }
-export { ANGKA as tdAngka };

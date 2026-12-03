@@ -28,9 +28,9 @@ import { ugBayaran, ugTambahHari } from './uang-logika.js';
 import { hitungPiutang, hitungArusKasInti } from '../mesin/beku.js';
 import { akhirBulanIso } from '../mesin/pembantu.js';
 import { ingatPerVersi, tahunDiarsip, potretBulan } from '../data/toko.js';
-import { RP, ANGKA, DESIMAL, hariIniIso, tanggalPendek } from '../inti/format.js';
+import { RP, ANGKA, DESIMAL, hariIniIso, tanggalPendek, geserBulan } from '../inti/format.js';
 
-const rbGeser = (key, n) => { const y = Number(key.slice(0, 4)), m = Number(key.slice(5, 7)) - 1 + n; const d = new Date(Date.UTC(y + Math.floor(m / 12), ((m % 12) + 12) % 12, 1)); return d.toISOString().slice(0, 7); };
+const rbGeser = geserBulan;   // DB-13: satu rumus (inti/format.js)
 const rbBagi = (a, b) => (a !== null && a !== undefined && isFinite(a) && b > 0 ? a / b : null);
 const rbPct = (a, b) => (a !== null && a !== undefined && isFinite(a) && b > 0 ? a / b * 100 : null);
 /** Perubahan % ini vs lalu (null bila lalu tidak ada / 0). Penyebut |lalu| supaya laba minus → membaik terbaca naik. */
@@ -84,7 +84,7 @@ const RB_BARIS = [
   { id: 'hppKg', nama: 'HPP rata-rata per kg', satuan: 'rpkg', baik: 'turun', tg: 'hppKg', ambil: (X) => X.hppKg, ket: 'HPP mesin ÷ kg nota ber-HPP' },
   { id: 'labaKotor', nama: 'Laba kotor', satuan: 'rp', arus: true, baik: 'naik', tg: 'labaKotor', ambil: (X) => X.labaKotor, ket: 'omzet ber-HPP − HPP' },
   { id: 'marginKotor', nama: 'Margin laba kotor', satuan: 'pct', baik: 'naik', tg: 'marginKotor', ambil: (X) => X.marginKotor, ket: 'laba kotor ÷ omzet ber-HPP' },
-  { id: 'labaBersih', nama: 'Laba bersih', satuan: 'rp', arus: true, baik: 'naik', tg: 'labaBersih', ambil: (X) => X.labaBersih, sampai: (X) => X.labaSampai, ket: 'mesin laba · bulan berjalan: target dibanding laba bersih sampai hari ini' },
+  { id: 'labaBersih', nama: 'Laba bersih', satuan: 'rp', arus: true, baik: 'naik', tg: 'labaBersih', ambil: (X) => X.labaBersih, sampai: (X) => X.labaSampai, kira: (X) => X.labaSampai, ket: 'mesin laba · bulan berjalan: target dibanding laba bersih sampai hari ini' },
   { id: 'marginBersih', nama: 'Margin laba bersih', satuan: 'pct', baik: 'naik', ambil: (X) => X.marginBersih, ket: 'laba bersih ÷ omzet ber-HPP' },
   { id: 'susutPct', nama: 'Susut beras', satuan: 'pct', baik: 'turun', ambil: (X) => X.susutPct, ket: 'kg hilang ÷ beras keluar (Per merek) · target = target susut owner' },
   { id: 'piutangAkhir', nama: 'Piutang akhir bulan', satuan: 'rp', baik: 'turun', tg: 'piutangAkhir', ambil: (X) => X.piutang, ket: 'sisa bon pelanggan (bulan berjalan: hari ini)' },
@@ -98,12 +98,12 @@ const RB_BARIS_KAS = [
   { id: 'keluar', nama: 'Uang keluar', satuan: 'rp', arus: true, baik: 'turun', ambil: (X) => X.keluar, ket: 'belanja beras, bayar pemasok, biaya, tagihan, ambil pribadi (arus kas mesin)' },
   { id: 'kasBersih', nama: 'Kas bersih', satuan: 'rp', arus: true, baik: 'naik', ambil: (X) => X.kasBersih, ket: 'uang masuk − uang keluar' },
   { id: 'bon', nama: 'Jual bon (belum jadi uang)', satuan: 'rp', arus: true, baik: 'turun', ambil: (X) => X.bon, ket: 'ikut omzet & laba, belum masuk laci' },
-  { id: 'labaBersihKas', nama: 'Laba bersih (pembanding)', satuan: 'rp', arus: true, baik: 'naik', ambil: (X) => X.labaBersih, ket: 'beda dengan kas bersih = bon baru, bayar bon lama, belanja stok, ambil pribadi' },
+  { id: 'labaBersihKas', nama: 'Laba bersih (pembanding)', satuan: 'rp', arus: true, baik: 'naik', ambil: (X) => X.labaBersih, kira: (X) => X.labaSampai, ket: 'beda dengan kas bersih = bon baru, bayar bon lama, belanja stok, ambil pribadi' },
 ];
 function rbSusunBaris(daftar, X, XL, TB, ambang, catatan, ST) {
   const ctx = { berjalan: X.berjalan, hariJalan: X.hariJalan, nHari: X.nHari };
   return daftar.map((b) => {
-    const ini = b.ambil(X), lalu = b.ambil(XL); const pembanding = b.arus && X.berjalan ? rbSebulan(X, ini) : ini; const ubah = rbUbah(pembanding, lalu);
+    const ini = b.ambil(X), lalu = b.ambil(XL); const pembanding = b.arus && X.berjalan ? rbSebulan(X, b.kira ? b.kira(X) : ini) : ini;   /* LBH-4: laba bersih diperkirakan sebulan dari laba SAMPAI HARI INI — dulu dari laba yang sudah memotong gaji & tagihan sebulan penuh, lalu dikali lagi */ const ubah = rbUbah(pembanding, lalu);
     const t = b.tg ? AB_TARGET.find((x) => x.id === b.tg) : null; const tb = b.tg && TB[b.tg] ? TB[b.tg] : null;
     let L = { lampu: 'tanpa', dasar: null, selisih: null, pct: null }, target = null, targetTeks = ''; const aktual = b.sampai && X.berjalan ? b.sampai(X) : ini;   // laba bersih bulan berjalan: yang dibanding = sampai hari ini
     if (t && tb && tb.nilai > 0) { L = kbLampuTarget(t, tb.nilai, aktual, ctx, ambang); target = tb.nilai;

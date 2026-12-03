@@ -119,6 +119,21 @@ cek('kalimat habis menyebut jendela laju, jumlah, nama, dan tanda masih ada lagi
 var Ts = rtTeksCetak(Rs, null, { tanggal: '2026-09-19', jam: '10:30', oleh: 'Owner' });
 cek('cetak: stok tipis dengan sisa + hari, lalu kalimat barang habis', /Cepat  300 kg ±0,6 hari/.test(Ts) && /Kemasan 5 kg  2 unit ±2 hari/.test(Ts) && /Minus  MINUS /.test(Ts) && Ts.indexOf(rtTeksHabis(Rs.habis)) > 0, Ts);
 
+// ---------- LBH-2: transfer = rekening, bukan tunai (sama dengan Tutup hari) ----------
+pasok('penjualan', KOTAK.penjualan.concat([{ id: 'tf2', trxId: 'TF2', tanggal: '2026-09-19', jam: '10:10', caraBayar: 'Transfer', jenis: 'karung', merkSumber: 'Angsa', totalKg: 20, hargaTotal: 300000, hppTotalSaatJual: 260000, namaPelanggan: '' }]));
+pasok('piutangMutasi', (KOTAK.piutangMutasi || []).concat([{ id: 'tb2', tipe: 'bayar', caraBayar: 'Transfer', nominal: 100000, tanggal: '2026-09-19', jam: '10:15', namaPelanggan: 'Pelanggan Contoh' }])); setelIngatan({});
+var R2 = rtHitung(KINI, OWNER_JAGA, SIAP); var T2 = rtTeksCetak(R2, null, { tanggal: '2026-09-19', jam: '10:30', oleh: 'Owner' });
+pasok('penjualan', KOTAK.penjualan); pasok('piutangMutasi', KOTAK.piutangMutasi || []); setelIngatan({});
+cek('LBH-2 penjualan & bayar bon lewat TRANSFER tidak dihitung tunai (masuk rekening, sama dengan Tutup hari): tunai tetap 250.000, transfer 300.000, bon dibayar transfer 100.000; cetak menyebutnya',
+  R2.tunai === 250000 && R2.transfer === 300000 && R2.bonTransfer === 100000 && R2.bonTunai === R.bonTunai && R2.laci.masuk === R.laci.masuk && /  transfer  Rp300\.000/.test(T2) && /Bon dibayar transfer  Rp100\.000/.test(T2), { tunai: R2.tunai, transfer: R2.transfer, bonTransfer: R2.bonTransfer, bonTunai: R2.bonTunai });
+
+// ---------- LBH-1: omzet kartu = penjualan − retur (sama dengan Jual / Laporan / Tutup hari) ----------
+pasok('retur', [{ id: 'rt1', tanggal: '2026-09-19', jam: '10:20', nominalRefund: 100000 }]); setelIngatan({});
+var R3 = rtHitung(KINI, OWNER_JAGA, SIAP); var T3 = rtTeksCetak(R3, null, { tanggal: '2026-09-19', jam: '10:30', oleh: 'Owner' });
+pasok('retur', KOTAK.retur || []); setelIngatan({});
+cek('LBH-1 retur Rp100.000: omzet kartu 1.050.000 = penjualan 1.150.000 − retur (sama dengan Jual), cetak menyebut penjualan, retur & omzet sesudah retur',
+  R3.penjualan === 1150000 && R3.retur === 100000 && R3.omzet === 1050000 && /Penjualan · 3 nota  Rp1\.150\.000/.test(T3) && /Omzet \(sudah dikurangi retur\)  Rp1\.050\.000/.test(T3), { penjualan: R3.penjualan, retur: R3.retur, omzet: R3.omzet });
+
 // ---------- cetak ----------
 var T = rtTeksCetak(R, { nama: 'Toko Contoh' }, { tanggal: '2026-09-19', jam: '10:30', oleh: 'Owner' });
 cek('cetak: omzet, perkiraan isi laci, uang keluar, per orang, pencetak', /Omzet · 3 nota  Rp1\.150\.000/.test(T) && /PERKIRAAN ISI LACI  Rp2\.385\.000/.test(T) && /Uang keluar hari ini Rp80\.000/.test(T) && /Owner · 1 nota  Rp600\.000/.test(T) && /Dicetak .* 10:30, Owner/.test(T), T);
@@ -229,7 +244,7 @@ try { R = rtHitung(KINI, AK, SIAP); cek('data toko: ringkas terhitung tanpa gala
 if (R) {
   var RL = rumusLaci(iso); var RH = ringkasHari(iso);
   cek('data toko: laci seharusnya kartu = rumus laci Tutup hari', R.laci && (RL.ada ? R.laci.ada && R.laci.seharusnya === RL.seharusnya : !R.laci.ada));
-  cek('data toko: omzet, nota, tunai, QRIS, bon kartu = ringkasHari Tutup hari', R.omzet === RH.omzet && R.nota === RH.nota && R.tunai === RH.tunai && R.qris === RH.qrisJual && R.bon === RH.kredit);
+  cek('data toko: omzet (sesudah retur), penjualan, nota, tunai, QRIS, bon kartu = ringkasHari Tutup hari', R.penjualan === RH.omzet && R.omzet === RH.omzet - RH.retur && R.nota === RH.nota && R.tunai === RH.tunai && R.qris === RH.qrisJual && R.bon === RH.kredit);
   cek('data toko: titipan menunggu = Tutup hari', R.titipan.rp === tpMenungguSampai(iso).rp);
   var html = ''; try { html = kartuRingkas({ rtRinci: true }, { akun: AK, uang: SIAP, kini: KINI }).html; } catch (e) { html = 'GALAT ' + String(e && e.stack || e); }
   cek('data toko: kartu dirakit jadi HTML (rincian laci terbuka) tanpa galat, tanpa "undefined" / "NaN"', html && html.indexOf('GALAT') !== 0 && !/undefined|NaN/.test(html), html.slice(0, 200));
@@ -276,6 +291,9 @@ def main():
     if '--kontrol' in sys.argv:
         R = t[RTL]; A = t[AK]; S = t[SL]; F = t[FB]; AP = t[APP]; M = t[MN]; RU = t[RULES]
         rusak = [
+            ('LBH-1: omzet kartu sebelum retur', RTL, R.replace('omzet: penjualan - retur,', 'omzet: penjualan,')),
+            ('LBH-2: transfer penjualan dihitung tunai', RTL, R.replace("caraBayarKunci(p) !== 'kredit' && caraBayarKunci(p) !== 'transfer'", "caraBayarKunci(p) !== 'kredit'")),
+            ('LBH-2: bayar bon transfer dihitung tunai', RTL, R.replace("caraBayarKunci(m) !== 'qris' && caraBayarKunci(m) !== 'transfer').reduce", "caraBayarKunci(m) !== 'qris').reduce")),
             ('kartu tampil untuk siapa pun yang jaga', RTL, R.replace('String(akun.operatorId) === o;', 'true;')),
             ('data uang dimuat tanpa tanda akun', RTL, R.replace('rtTampil(akun, orang) && akun.bacaUang === true;', 'rtTampil(akun, orang);')),
             ('laci dihitung walau data uang belum siap (Rp0 / angka karangan)', RTL, R.replace("if (K.st === 'siap') {", "if (true) {")),

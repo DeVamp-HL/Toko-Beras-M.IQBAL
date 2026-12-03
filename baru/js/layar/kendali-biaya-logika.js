@@ -24,7 +24,7 @@
 import { hitungArusKasInti, bayaranBiayaBulanan } from '../mesin/beku.js';
 import { akhirBulanIso, bulanDari, POS_BIAYA_BULANAN, hppTercatat, caraBayarKunci } from '../mesin/pembantu.js';
 import { ambilPenjualan, ambilPengeluaranHarian, ambilSemuaBatch, ambilBahanKemasan, ambilBahanLiteran, ambilBiayaBulanan, ambilPiutangMutasi, ambilKasbonMutasi, potretBulan } from '../data/toko.js';
-import { RP, ANGKA, DESIMAL, hariIniIso, tanggalPendek } from '../inti/format.js';
+import { RP, ANGKA, DESIMAL, hariIniIso, tanggalPendek, geserBulan } from '../inti/format.js';
 import { ugAturDok, ugAngka, ugKosong, ugUntukDok, adalahMdr, ugLabaBersih, ugBayaran, ugEfekAset } from './uang-logika.js';
 import { lpFinal, lpNamaBulan, lpBulanPendek, daftarBulan, lpAwalBuku, lpKetSebelumBuku } from './laporan-logika.js';
 import { semuaUpah } from './upah-logika.js';
@@ -53,9 +53,8 @@ export const ATUR_KENDALI_BAWAAN = { anggaran: {}, ambang: 10, ambangPemicu: 10,
 const KB_POS_TETAP = POS_BIAYA_BULANAN.map((p) => p.kunci);
 
 const kbPolos = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
-const kbBulat = (n) => Math.round(Number(n) || 0);
 const kbKey = (iso) => String(iso).slice(0, 7);
-const kbGeser = (key, n) => { const y = Number(key.slice(0, 4)), m = Number(key.slice(5, 7)) - 1 + n; const d = new Date(Date.UTC(y + Math.floor(m / 12), ((m % 12) + 12) % 12, 1)); return d.toISOString().slice(0, 7); };
+const kbGeser = geserBulan;   // DB-13: satu rumus (inti/format.js)
 const kbPct = (a, b) => (b > 0 ? Math.round(a / b * 1000) / 10 : null);
 export const kbPctTeks = (p) => (p === null || p === undefined || !isFinite(p) ? '—' : (p < 0 ? '−' : '') + DESIMAL(Math.abs(Math.round(p * 10) / 10)) + '%');
 const kbMedian = (arr) => { const s = arr.slice().sort((a, b) => a - b); return s.length ? (s.length % 2 ? s[(s.length - 1) / 2] : Math.round((s[s.length / 2 - 1] + s[s.length / 2]) / 2)) : null; };
@@ -68,8 +67,6 @@ export function aturKendali() {
   const kata = {}; JENIS_BIAYA.forEach((j) => { const d = a.kata && Array.isArray(a.kata[j.id]) ? a.kata[j.id] : []; kata[j.id] = d.map(kbPolos).filter(Boolean); });
   return { anggaran, ambang: persen(a.ambang, ATUR_KENDALI_BAWAAN.ambang), ambangPemicu: persen(a.ambangPemicu, ATUR_KENDALI_BAWAAN.ambangPemicu), kata, dariOwner: !!ugAturDok('kendaliBiaya'), nAnggaran: ID_ANGGARAN.filter((id) => anggaran[id] > 0).length, tanggal: a.tanggal || '' };
 }
-/** Kata kunci satu jenis = kata owner (didahulukan) + kata bawaan. */
-export const kataJenis = (A, id) => (A.kata[id] || []).concat((JENIS_BIAYA.find((j) => j.id === id) || { kata: [] }).kata);
 /** Kata pertama dari `kata` yang cocok sebagai AWALAN KATA di batas kata ('roko' kena 'rokok', 'biaya admin' kena 'biaya admin bi-fast'); '' bila tidak ada. */
 const kbCocokKata = (polos, kata) => { const t = ' ' + polos; for (const k of kata) { if (k && t.indexOf(' ' + k) >= 0) return k; } return ''; };
 const kbAdaMdr = (h) => adalahMdr(h);   // 39b no. 24: satu pengenal dengan laporan & pilah harian (uang-logika.js)

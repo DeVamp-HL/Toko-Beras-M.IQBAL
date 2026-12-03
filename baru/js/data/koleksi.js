@@ -23,7 +23,6 @@ export const KOLEKSI = [
   { nama: 'tutupHari',           urut: 'id',    cache: 'tutup' },
   { nama: 'pelangganCatatan',    urut: 'id',    cache: 'pelangganCat' },
   { nama: 'pesanan',             urut: 'id',    cache: 'pesanan', kelas: 'tetap' },
-  { nama: 'titipanHarian',       urut: 'id',    cache: 'titipan' },
   { nama: 'setoranKas',          urut: 'id',    cache: 'setoran' },
   { nama: 'penyesuaianKemasan',  urut: 'id',    cache: 'penyKemasan' },
   { nama: 'amplopLaba',          urut: 'id',    cache: 'amplop' },

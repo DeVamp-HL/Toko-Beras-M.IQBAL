@@ -8,18 +8,18 @@
 // RUGI hanya bila modal > harga (tegas `>`); harga = modal = "untung nol", keadaan yang boleh dipilih sadar (memori harga-karung-ir64-elevate-ditunda).
 // Target untung bawaan = rata-rata untung yang SEDANG berlaku, bukan angka karangan — layar yang menyalakan alarm di semua baris akan diabaikan.
 // Modal per kg = modal rata-rata di buku (mesin yang sama dengan laba & neraca; sama dengan layar HPP), harga beli terbaru dibawa sebagai pembanding.
-import { RASIO_DEFAULT, RASIO_KONVERSI, kunciKemasan } from '../mesin/pembantu.js';
-import { ambilHargaKarung, ambilHargaKemasan, ambilHargaLiteran, ambilSemuaBatch, ambilPenjualan, ambilHargaPasar, ambilHargaTerbit, cacheMentah, stokMerekSaja, petaUkuran, ingatStokKarung, ingatStokKemasan } from '../data/toko.js';
+import { kunciKemasan, hargaKarungUtuh, merkPunyaKarungBerat } from '../mesin/pembantu.js';
+import { ambilHargaKarung, ambilHargaKemasan, ambilHargaLiteran, ambilSemuaBatch, ambilPenjualan, ambilHargaPasar, ambilHargaTerbit, cacheMentah, stokMerekSaja, petaUkuran, ingatStokKarung, ingatStokKemasan, indukTerpisah } from '../data/toko.js';
 import { RP, hariIniIso } from '../inti/format.js';
 import { arPeta, arSembunyiHarga, arBeras } from './arsip-logika.js';
 import { aturWadah } from './jual-logika.js';
 import { wbLiteranLangsung, wbModalPerKg, wbBeliPerKg, wbKomposisi, wbRasio } from './wadah-bernama-logika.js';
 import { hppKeluar, hppKeluarPerKg } from '../mesin/modal-fifo.js';
+import { baAda, baKgKarung } from './berat-asli-logika.js';
 
 export const ATUR_HARGA_BAWAAN = { targetPerKg: 0, bulatLiter: 500, bulatKemasan: 1000, bulatKarung: 100, langkahRp: 50, ambangDampak: 50000, bongkarKg: 0, mdrPersen: 30, mdrBatas: 500000 };
 export const TAB_HARGA = [['papan', 'Papan'], ['literan', 'Literan'], ['kalimat', 'Kalimat'], ['dampak', 'Dampak'], ['pasar', 'Pasar'], ['belah', 'Belah'], ['label', 'Label']];
 export const HG_PERLU = ['lubang', 'rugi', 'dimakan', 'bawah'];
-export const HG_JUDUL = { lubang: 'Belum ada harganya', rugi: 'Dijual di bawah modal', dimakan: 'Modal naik sesudah harga disetel', bawah: 'Untungnya di bawah target', nol: 'Untung nol — harga sama dengan modal', tanpaModal: 'Modalnya belum tercatat', aman: 'Aman' };
 export const HG_CAP = { lubang: 'belum ada harga', rugi: 'rugi', dimakan: 'modal naik', bawah: 'di bawah target', nol: 'untung nol', tanpaModal: 'tanpa modal', aman: '' };
 const HG_HARI_LAKU = 30;
 const hgAngka = (v) => { const t = String(v === undefined || v === null ? '' : v).trim(); if (!t) return 0;
@@ -38,9 +38,11 @@ export function satuanHarga(id, merk) {
 }
 const hgUrutSatuan = (a, b) => { const r = (s) => (s === 'L' ? 0 : s === 'S' ? 1000 : Number(s.slice(1))); return r(a) - r(b); };
 
-/** Ongkos bongkar per kg yang TERUKUR dari kedatangan nyata (Σ upah bongkar ÷ Σ kg kedatangan yang berupah) — bukan angka karangan. */
+/** Ongkos bongkar per kg yang TERUKUR dari kedatangan nyata (Σ upah bongkar ÷ Σ kg kedatangan yang berupah) — bukan angka karangan.
+ *  HG-8: upah bongkar = biayaBongkar − ongkos kirim (sejak Tahap 1 biayaBongkar memuat ongkir) — sama dengan ckOngkir / bdRataBongkar. */
 export function bongkarTerukur() {
-  let rp = 0, kg = 0; ambilSemuaBatch().forEach((b) => { if (b.stokAwal || !(Number(b.biayaBongkar) > 0)) return; const k = (b.merkList || []).reduce((a, m) => a + (Number(m.totalKg) || 0), 0); if (k > 0) { rp += Number(b.biayaBongkar); kg += k; } });
+  let rp = 0, kg = 0; ambilSemuaBatch().forEach((b) => { if (b.stokAwal) return; const semua = Math.round(Number(b.biayaBongkar) || 0); const upah = semua - Math.max(0, Math.min(Math.round(Number(b.ongkosKirim) || 0), semua));
+    if (!(upah > 0)) return; const k = (b.merkList || []).reduce((a, m) => a + (Number(m.totalKg) || 0), 0); if (k > 0) { rp += upah; kg += k; } });
   return kg > 0 ? Math.round(rp / kg) : 0;
 }
 /** Target untung bawaan = rata-rata untung per kg katalog KARUNG yang sedang berlaku (dibulatkan ke Rp50). Tanpa katalog bermodal → 0. */
@@ -58,12 +60,12 @@ export function aturHarga() {
 }
 export function susunAturHarga(isi, w) {
   const kini = aturHarga(); const data = { id: 'harga', tanggal: w.tanggal, jam: w.jam };
-  const baca = (k, syarat, teks) => { if (hgKosong(isi[k])) { data[k] = kini[k]; return ''; } const n = hgAngka(isi[k]); if (!syarat(n)) return teks; data[k] = n; return ''; };
+  const baca = (k, syarat, teks) => { if (hgKosong(isi[k])) { if (k !== 'bongkarKg') data[k] = kini[k]; return ''; } const n = hgAngka(isi[k]); if (!syarat(n)) return teks; data[k] = n; return ''; };
   const salah = baca('targetPerKg', (n) => n >= 0 && n <= 100000, 'Target untung per kg harus 0–100.000') || baca('bulatLiter', (n) => n >= 0 && n <= 10000, 'Pembulatan literan harus 0–10.000') || baca('bulatKemasan', (n) => n >= 0 && n <= 50000, 'Pembulatan kemasan harus 0–50.000')
     || baca('bulatKarung', (n) => n >= 0 && n <= 10000, 'Pembulatan per kg harus 0–10.000') || baca('langkahRp', (n) => n > 0 && n <= 10000, 'Langkah naik-turun per kg harus 1–10.000 (tidak boleh nol)') || baca('ambangDampak', (n) => n >= 0, 'Batas "tidak seberapa" tidak boleh minus')
     || baca('bongkarKg', (n) => n >= 0 && n <= 5000, 'Ongkos bongkar per kg harus 0–5.000') || baca('mdrPersen', (n) => n >= 0 && n <= 1000, 'Potongan QRIS: ketik angkanya saja, 30 = 0,30 % (0–1000)') || baca('mdrBatas', (n) => n >= 0, 'Batas bebas potongan tidak boleh minus');
   if (salah) return { tolak: salah };
-  return { dokumen: [{ koleksi: 'aturanToko', data }], patch: { aturH: null, kabar: 'Aturan harga disimpan — target untung ' + RP(data.targetPerKg) + '/kg · langkah ' + RP(data.langkahRp) + ' · ongkos bongkar ' + RP(data.bongkarKg) + '/kg · potongan QRIS ' + hgPct(data.mdrPersen) + ' di atas ' + RP(data.mdrBatas), kabarAwas: false } };
+  return { dokumen: [{ koleksi: 'aturanToko', data }], patch: { aturH: null, kabar: 'Aturan harga disimpan — target untung ' + RP(data.targetPerKg) + '/kg · langkah ' + RP(data.langkahRp) + ' · ongkos bongkar ' + (data.bongkarKg !== undefined ? RP(data.bongkarKg) + '/kg' : 'terukur ' + RP(bongkarTerukur()) + '/kg') + ' · potongan QRIS ' + hgPct(data.mdrPersen) + ' di atas ' + RP(data.mdrBatas), kabarAwas: false } };
 }
 export const hgPct = (n) => (n / 100).toFixed(2).replace('.', ',') + ' %';
 
@@ -76,10 +78,14 @@ const hgDokDraf = (draf, w) => ({ koleksi: 'aturanToko', data: { id: 'hargaDraf'
 
 /** Terjual 30 hari terakhir per kunci harga, dalam SATUAN barisnya (liter · kantong · kg). */
 export function lakuHarga(kini) {
-  const mulai = hariIniIso(new Date((kini ? kini.getTime() : Date.now()) - HG_HARI_LAKU * 86400000)); const o = {};
+  const mulai = hariIniIso(new Date((kini ? kini.getTime() : Date.now()) - HG_HARI_LAKU * 86400000)); const o = {}; const uk = petaUkuran(); const tambah = (k, n) => { o[k] = (o[k] || 0) + n; };
   ambilPenjualan().forEach((p) => { if ((p.tanggal || '') < mulai) return;
     if (p.jenis === 'literan' && (p.dariWadah || p.merkSumber)) { const nm = p.dariWadah || p.merkSumber; o[kunciHarga(nm, 'L')] = (o[kunciHarga(nm, 'L')] || 0) + (Number(p.jumlahLiter) || 0); }   // putaran 27: literan wadah dihitung di wadahnya
-    else if ((p.jenis === 'karung' || p.jenis === 'repacking') && p.merkSumber) o[kunciHarga(p.merkSumber, 'S')] = (o[kunciHarga(p.merkSumber, 'S')] || 0) + (Number(p.totalKg) || 0);
+    // HG-3: karung utuh dihitung di baris yang MEMBERI harganya (mesin jual: harga karung kemasan dulu, kalau tidak ada per kg × berat) — dulu semuanya ke baris per kg,
+    // dan karung merek-ukuran ('Angsa 25 kg') ke kunci yatim yang tidak punya baris. Penjualan lama mengikuti katalog HARI INI (harga K yang baru disetel ikut menarik jualan sebelumnya).
+    else if (p.jenis === 'karung' && p.merkSumber) { const u = uk[p.merkSumber]; const induk = u ? u.induk : p.merkSumber; const berat = Number(p.beratKarungAcuan) || (u ? u.berat : 50); const hk = hargaKarungUtuh(induk, berat);
+      if (hk && hk.sumber === 'kemasan') tambah(kunciHarga(induk, 'K' + berat), Number(p.jumlahKarung) || 0); else tambah(kunciHarga(induk, 'S'), (Number(p.jumlahKarung) || 0) * berat || Number(p.totalKg) || 0); }
+    else if (p.jenis === 'repacking' && p.merkSumber) tambah(kunciHarga(p.merkSumber, 'S'), Number(p.totalKg) || 0);
     else if (p.jenis === 'kemasan' && p.namaProduk) { const u = Number(p.ukuranKemasan); if (isFinite(u) && u > 0) o[kunciHarga(p.namaProduk, 'K' + u)] = (o[kunciHarga(p.namaProduk, 'K' + u)] || 0) + (Number(p.jumlahUnit) || 0); } });
   return o;
 }
@@ -113,6 +119,9 @@ export function hgSemua(kini) {
   const wadahInfo = {}; wadahD.forEach((W) => { wadahInfo[W] = { modal: wbModalPerKg(W), beli: wbBeliPerKg(W) }; });
   // putaran 28: buku stok wadah tidak punya harga karung sendiri; buku per ukuran ('Merek 25 kg') memakai harga merek induk ukuran itu
   const ukuranBuku = petaUkuran();
+  // HG-2: karung UTUH dijual dari buku karung (rak Jual: buku 'Merek 25 kg' bila terpisah, kalau tidak buku induknya) — modalnya dari buku itu, bukan dari
+  // buku kemasan/adukan yang sudah habis. Buku karung kosong = tidak dipakai (aturan lama).
+  const terpisah = indukTerpisah(); const bukuKarung = (m, u) => { const b = terpisah[m] && terpisah[m][u] ? terpisah[m][u] : m; return stokK[b] && (stokK[b].sisaKg || 0) > 0.004 && merkPunyaKarungBerat(b, u) ? b : ''; };
   Object.keys(stokMerekSaja(stokK)).filter((m) => !ukuranBuku[m]).forEach((m) => { if (bolehL(m)) tambah(m, 'L'); tambah(m, 'S'); }); kK.forEach((h) => tambah(h.merk, 'S')); kL.forEach((h) => { if (bolehL(h.merk)) tambah(h.merk, 'L'); });
   wadahD.forEach((W) => tambah(W, 'L')); langsung.forEach((m) => tambah(m, 'L'));
   kM.forEach((h) => { const u = Number(h.ukuran); if (isFinite(u) && u > 0) tambah(h.merk, 'K' + u); });
@@ -125,17 +134,19 @@ export function hgSemua(kini) {
     const st = satuanHarga(sid, m); const k = kunciHarga(m, sid);
     const dok = sid === 'L' ? kL.find((h) => h.merk === m) : sid === 'S' ? kK.find((h) => h.merk === m) : kM.find((h) => h.merk === m && Number(h.ukuran) === st.kg);
     const lamaN = dok ? Math.round(Number(sid === 'L' ? dok.hargaPerLiter : sid === 'S' ? dok.hargaPerKg : dok.hargaPerUnit) || 0) : 0;
-    let modalUnit = 0, modalDari = '';
+    let modalUnit = 0, modalDari = '', kgModal = st.kg; const xK = sid.charAt(0) === 'K' ? stokM[kunciKemasan(m, st.kg)] : null;
+    const bkK = sid.charAt(0) === 'K' && st.kg >= 25 && !(xK && (xK.sisaUnit || 0) > 0) ? bukuKarung(m, st.kg) : '';   // kemasan jadi yang MASIH ada = dijual dari kemasan itu
     // putaran 27: liter WADAH → modal = rata-rata tertimbang isi wadah (kg × modal merek asal), beli terbaru = rata-rata tertimbang harga beli terakhirnya
-    const wd = sid === 'L' ? wadahInfo[m] || null : null; const mKg = wd ? wd.modal : modalKg(m); const bT = wd ? wd.beli : beliTerbaru(m);
+    const wd = sid === 'L' ? wadahInfo[m] || null : null; const mKg = wd ? wd.modal : modalKg(bkK || m); const bT = wd ? wd.beli : beliTerbaru(bkK || m);
     if (sid === 'L' || sid === 'S') { modalUnit = mKg * st.kg; modalDari = modalUnit > 0 ? 'beras' : ''; }
+    else if (bkK && mKg > 0) { kgModal = baAda(bkK) ? baKgKarung(bkK, st.kg, 1, 0) : st.kg; modalUnit = stokK[bkK].metode === 'fifo' ? hppKeluar(stokK[bkK], kgModal) : mKg * kgModal; modalDari = 'beras'; }
     else { const x = stokM[kunciKemasan(m, st.kg)]; if (x && x.hppRataRataPerUnit > 0) { modalUnit = x.hppRataRataPerUnit; modalDari = 'adukan'; } else if (modalKg(m) > 0) { modalUnit = stokK[m] && stokK[m].metode === 'fifo' ? hppKeluar(stokK[m], st.kg) : modalKg(m) * st.kg; modalDari = 'beras'; } }   // FIFO (tinjauan 9 Okt): karung utuh bisa menyeberang lapisan
-    const setel = hgModalSetel(dok, m); const naik = setel > 0 && bT > setel + 0.5; const naikRp = naik ? bT - setel : 0;
+    const setel = hgModalSetel(dok, bkK || m); const naik = setel > 0 && bT > setel + 0.5; const naikRp = naik ? bT - setel : 0;
     const n = draf[k] !== undefined ? draf[k] : lamaN; const N = nilaiHarga(n, modalUnit, st.kg, target, naik);
     const usul = modalUnit > 0 ? hgBulatAtas(modalUnit + target * st.kg, atur[st.bulat]) : 0;
     const sj = sengaja[k]; const sengajaAktif = !!sj && draf[k] === undefined && Number(sj.modal) === Math.round(modalUnit) && Number(sj.n) === lamaN && HG_PERLU.indexOf(N.status) >= 0;
     const NT = modalDari === 'beras' && bT > 0 && n > 0 ? nilaiHarga(n, bT * st.kg, st.kg, target, false) : null;
-    baris.push({ k, merk: m, st, judul: m + ' · ' + (wd ? 'Literan wadah' : st.nama), n, lamaN, adaDraf: draf[k] !== undefined, status: N.status, perKg: N.perKg, margin: N.margin, marginTerbaru: NT ? NT.margin : null, modalUnit, modalDari, modalKg: sid === 'L' || sid === 'S' ? mKg : modalKg(m), beliTerbaru: sid === 'L' || sid === 'S' ? bT : beliTerbaru(m), wadah: !!wd,
+    baris.push({ k, merk: m, st, judul: m + ' · ' + (wd ? 'Literan wadah' : st.nama), n, lamaN, adaDraf: draf[k] !== undefined, status: N.status, perKg: N.perKg, margin: N.margin, marginTerbaru: NT ? NT.margin : null, modalUnit, modalDari, modalKg: sid === 'L' || sid === 'S' ? mKg : bkK && modalDari === 'beras' ? modalUnit / kgModal : modalKg(m), beliTerbaru: sid === 'L' || sid === 'S' || bkK ? bT : beliTerbaru(m), kgModal, bukuKarung: bkK, wadah: !!wd,
       usul, setelTanggal: dok ? String(dok.diubahPada || '').slice(0, 10) : '', naik, naikRp, naikTeks: naik ? 'harga beli naik ' + RP(naikRp) + '/kg sejak harga ini disetel' + (dok && dok.diubahPada ? ' ' + String(dok.diubahPada).slice(0, 10) : '') : '',
       sengaja: sengajaAktif, dok: dok || null, koleksi: st.koleksi, laku: Math.round((laku[k] || 0) * 100) / 100, pasar: pasar[k] || null, labelBasi: labelBasi.find((x) => x.k === k) || null, cap: HG_CAP[N.status] });
   }));
@@ -176,7 +187,6 @@ export function hgLiteran(S) {
   const calon = Object.keys(stokK).filter((m) => !pakai[m] && !arBeras(m, arsip)).sort((a, b) => a.localeCompare(b));
   return { wadah, langsung, tidakDipakai, calon, dariOwner: L.dariOwner };
 }
-export const teksMargin = (b) => (b.status === 'lubang' ? 'belum ada harga' : b.status === 'tanpaModal' ? RP(b.perKg) + '/kg · modal belum tercatat' : RP(b.perKg) + '/kg · ' + (b.margin < -0.5 ? 'RUGI ' + RP(-b.margin) : 'untung ' + RP(b.margin)) + '/kg' + (b.marginTerbaru !== null && Math.round(b.marginTerbaru) !== Math.round(b.margin) ? ' (vs beli terbaru ' + (b.marginTerbaru < -0.5 ? 'rugi ' : 'untung ') + RP(Math.abs(b.marginTerbaru)) + ')' : ''));
 
 // ---- LEMBAR UBAH satu harga → DRAF (atau catatan harga pasar)
 export function hitungUbah(S, k, ketik, mode) {
@@ -187,7 +197,7 @@ export function hitungUbah(S, k, ketik, mode) {
   const arti = !(n > 0) ? '' : modeP ? (b.modalUnit > 0 ? RP(n / b.st.kg) + '/kg · pasar ' + (n < b.modalUnit - 0.5 ? 'DI BAWAH modal lu ' + RP((b.modalUnit - n) / b.st.kg) : RP((n - b.modalUnit) / b.st.kg) + ' di atas modal lu') + '/kg' : RP(n / b.st.kg) + '/kg (modal belum tercatat)')
     : N.status === 'tanpaModal' ? RP(N.perKg) + '/kg · modal belum tercatat, untungnya belum bisa disebut' : RP(N.perKg) + '/kg · ' + (N.status === 'rugi' ? 'RUGI ' + RP(-N.margin) + '/kg — dijual di bawah modal' : N.status === 'nol' ? 'untung nol — sama dengan modal' : 'untung ' + RP(N.margin) + '/kg' + (N.margin < S.target ? ' · masih di bawah target ' + RP(S.target) : ''));
   return { b, n, tolak, arti, awas: !!N && N.status === 'rugi' || (modeP && b.modalUnit > 0 && n > 0 && n < b.modalUnit - 0.5), N, pasar,
-    modalTeks: b.modalUnit > 0 ? (b.modalDari === 'adukan' ? 'modal kemasan ' + RP(b.modalUnit) + ' per ' + b.st.per + ' (beras + kantong + upah kemas, dari adukan)' : RP(b.modalKg) + '/kg' + (b.st.kg !== 1 ? ' × ' + String(b.st.kg).replace('.', ',') + ' kg = ' + RP(b.modalUnit) + ' per ' + b.st.per : '')) + (b.beliTerbaru > 0 && b.modalDari === 'beras' && Math.round(b.beliTerbaru) !== Math.round(b.modalKg) ? ' · beli terbaru ' + RP(b.beliTerbaru) + '/kg' : '') : 'modal belum tercatat (belum ada kedatangan / adukan)',
+    modalTeks: b.modalUnit > 0 ? (b.modalDari === 'adukan' ? 'modal kemasan ' + RP(b.modalUnit) + ' per ' + b.st.per + ' (beras + kantong + upah kemas, dari adukan)' : RP(b.modalKg) + '/kg' + (b.st.kg !== 1 ? ' × ' + String(b.kgModal || b.st.kg).replace('.', ',') + ' kg = ' + RP(b.modalUnit) + ' per ' + b.st.per : '')) + (b.beliTerbaru > 0 && b.modalDari === 'beras' && Math.round(b.beliTerbaru) !== Math.round(b.modalKg) ? ' · beli terbaru ' + RP(b.beliTerbaru) + '/kg' : '') : 'modal belum tercatat (belum ada kedatangan / adukan)',
     usulTeks: b.usul > 0 ? 'modal + ' + RP(S.target) + '/kg, dibulatkan ke atas ke ' + RP(S.atur[b.st.bulat]) : 'belum bisa diusulkan — modalnya belum tercatat',
     label: tolak || (modeP ? 'SIMPAN HARGA PASAR · cuma catatan' : 'SIMPAN SEBAGAI DRAF · belum sampai ke kasir') };
 }
@@ -317,16 +327,16 @@ export function susunBelah(S, bedah) {
   const ada = b.status !== 'lubang'; const harga = ada ? b.n : 0; const kg = b.st.kg;
   const beras = b.modalDari === 'adukan' ? (b.modalKg > 0 ? Math.min(Math.round(b.modalUnit), Math.round(b.modalKg * kg)) : Math.round(b.modalUnit)) : Math.round(b.modalUnit);
   const wadah = b.modalDari === 'adukan' ? Math.round(b.modalUnit) - beras : 0; const kemasanUtuh = b.modalDari === 'adukan' && !(b.modalKg > 0);
-  const bongkar = Math.round(S.atur.bongkarKg * kg); const kenaMdr = B.bayar === 'qris' && harga > S.atur.mdrBatas; const mdr = kenaMdr ? Math.round(harga * S.atur.mdrPersen / 10000) : 0;
-  const makan = bongkar + wadah + mdr; const modal = beras + wadah; const kotor = harga - modal; const sisa = harga - modal - bongkar - mdr; const persen = (x) => (harga > 0 ? (x / harga * 100).toFixed(1).replace('.', ',') + ' %' : '');
-  const rinci = [{ nama: kemasanUtuh ? 'modal kemasan (beras + kantong + upah, dari adukan)' : 'ke pemasok (beras)', n: beras, jenis: 'pemasok', ket: kemasanUtuh ? 'dari adukan' : b.modalKg > 0 ? 'modal ' + RP(b.modalKg) + '/kg' : 'modal belum tercatat' },
+  // HG-4 (owner 3 Des: boleh): modal per kg SUDAH termasuk bongkar & ongkir kedatangan (mesin beku: (subtotal + alokasi bongkar) ÷ kg) — Belah tidak memotongnya lagi
+  const kenaMdr = B.bayar === 'qris' && harga > S.atur.mdrBatas; const mdr = kenaMdr ? Math.round(harga * S.atur.mdrPersen / 10000) : 0;
+  const makan = mdr; const modal = beras + wadah; const kotor = harga - modal; const sisa = harga - modal - mdr; const persen = (x) => (harga > 0 ? (x / harga * 100).toFixed(1).replace('.', ',') + ' %' : '');
+  const rinci = [{ nama: kemasanUtuh ? 'modal kemasan (beras + kantong + upah, dari adukan)' : 'modal sampai toko (beras + bongkar & ongkir)', n: beras, jenis: 'pemasok', ket: kemasanUtuh ? 'dari adukan' : b.modalKg > 0 ? 'modal ' + RP(b.modalKg) + '/kg, bongkar & ongkir kedatangan sudah di dalamnya' : 'modal belum tercatat' },
     { nama: 'kantong + upah kemas', n: wadah, jenis: 'makan', ket: wadah ? 'ikut modal kemasan (adukan)' : b.st.id.charAt(0) === 'K' ? 'belum terpisah dari modal' : 'ukuran ini tidak pakai' },
-    { nama: 'ongkos bongkar', n: bongkar, jenis: 'makan', ket: RP(S.atur.bongkarKg) + '/kg' + (S.atur.bongkarTerukur ? ' (terukur dari kedatangan)' : ' (setelan owner)') },
     { nama: 'potongan QRIS', n: mdr, jenis: 'makan', ket: B.bayar !== 'qris' ? 'tunai — tidak dipotong' : kenaMdr ? hgPct(S.atur.mdrPersen) + ' dari harganya' : 'bebas sampai ' + RP(S.atur.mdrBatas) }].map((r) => Object.assign(r, { persen: r.n ? persen(r.n) : '' }));
-  return { ada, b, harga, sisa, modal, kotor, makan, beras, wadah, bongkar, mdr, rinci, persen: persen(sisa), perKg: sisa / kg, bayar: B.bayar, kaleng: b.st.id === 'L', skala: b.st.id === 'S' || b.st.kg >= 50 ? 1 : b.st.kg >= 25 ? 0.86 : 0.7,
+  return { ada, b, harga, sisa, modal, kotor, makan, beras, wadah, mdr, rinci, persen: persen(sisa), perKg: sisa / kg, bayar: B.bayar, kaleng: b.st.id === 'L', skala: b.st.id === 'S' || b.st.kg >= 50 ? 1 : b.st.kg >= 25 ? 0.86 : 0.7,
     judul: ada ? 'Dari tiap ' + b.st.per + ' ' + RP(harga) + (b.adaDraf ? ' (draf)' : '') + ', yang tinggal di toko' : '', sisaTeks: ada ? (sisa >= 0 ? RP(sisa / kg) + ' per kg · ' + persen(sisa) + ' dari harganya' : 'toko NOMBOK ' + RP(-sisa) + ' tiap ' + b.st.per) : '',
-    kosongTeks: ada ? '' : b.judul + ' belum punya harga — belum ada yang bisa dibelah.' + (b.usul ? ' Usulnya ' + RP(b.usul) + '.' : ''), awas: ada && sisa < 0, awasTeks: kotor <= 0 ? 'Harga ini tidak menutup harga belinya — tidak ada yang bisa dibagi.' : 'Selisihnya ' + RP(kotor) + ' habis dimakan ongkos ' + RP(makan) + '.',
-    fPemasok: Math.max(0, Math.min(modal, harga)), fMakan: kotor > 0 ? Math.min(bongkar + mdr, kotor) : 0, fSisa: Math.max(0, sisa), satuan: S.baris.filter((x) => x.merk === b.merk).map((x) => ({ id: x.st.id, nama: x.st.pendek, aktif: x.k === b.k })), tanpaModal: !(modal > 0) };
+    kosongTeks: ada ? '' : b.judul + ' belum punya harga — belum ada yang bisa dibelah.' + (b.usul ? ' Usulnya ' + RP(b.usul) + '.' : ''), awas: ada && sisa < 0, awasTeks: kotor <= 0 ? 'Harga ini tidak menutup modalnya — tidak ada yang bisa dibagi.' : 'Selisihnya ' + RP(kotor) + ' habis dimakan potongan QRIS ' + RP(makan) + '.',
+    fPemasok: Math.max(0, Math.min(modal, harga)), fMakan: kotor > 0 ? Math.min(mdr, kotor) : 0, fSisa: Math.max(0, sisa), satuan: S.baris.filter((x) => x.merk === b.merk).map((x) => ({ id: x.st.id, nama: x.st.pendek, aktif: x.k === b.k })), tanpaModal: !(modal > 0) };
 }
 
 // ---- TERBITKAN: semua atau tidak sama sekali (satu writeBatch); rugi → dua ketukan; label rak dicatat; riwayat ke hargaTerbit

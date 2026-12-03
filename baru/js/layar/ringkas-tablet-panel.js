@@ -24,8 +24,8 @@ export function kartuRingkas(s, opsi) {
       <div class="kaca-btn kecil" data-aksi="rtCetak" data-k="rt-cetak">Cetak</div></div>
     <div class="rt-dua" data-k="rt-dua">
       <div class="rt-kolom" data-k="rt-omzet"><div class="k2">Omzet · ${ANGKA(R.nota)} nota</div><div class="serif rt-besar" data-gulir="${Math.round(R.omzet)}">${RP(R.omzet)}</div>
-        <div class="k2">tunai ${RP(R.tunai)} · QRIS ${RP(R.qris)} · bon baru ${RP(R.bon)}${R.retur ? ' · retur −' + RP(R.retur) : ''}</div>
-        <div class="k2">bon dibayar tunai ${RP(R.bonTunai)}${R.bonQris ? ' · QRIS ' + RP(R.bonQris) : ''}</div></div>
+        <div class="k2">tunai ${RP(R.tunai)} · QRIS ${RP(R.qris)}${R.transfer ? ' · transfer ' + RP(R.transfer) : ''} · bon baru ${RP(R.bon)}${R.retur ? ' · retur −' + RP(R.retur) : ''}</div>
+        <div class="k2">bon dibayar tunai ${RP(R.bonTunai)}${R.bonQris ? ' · QRIS ' + RP(R.bonQris) : ''}${R.bonTransfer ? ' · transfer ' + RP(R.bonTransfer) : ''}</div></div>
       <div class="rt-kolom" data-k="rt-laci">${laci}</div>
     </div>
     ${s.rtRinci && L && L.ada ? h`<div class="rt-rinci" data-k="rt-rinci">${L.baris.map((b, i) => baris('rl-' + i, b.nama, (b.arah > 0 ? '+ ' : '− ') + RP(b.n)))}</div>` : ''}

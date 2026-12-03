@@ -6,7 +6,7 @@ import { h, mentah, pasang, delegasi } from '../inti/dom.js';
 import { terkunci } from '../inti/kunci.js';
 import { buatKeadaan } from '../inti/keadaan.js';
 import { pasangIsian } from '../inti/isian.js';
-import { RP, DESIMAL, tanggalPendek, hariIniIso, jamKini, kalimatLebih, ringkasLebih } from '../inti/format.js';
+import { RP, tanggalPendek, hariIniIso, jamKini, kalimatLebih, ringkasLebih } from '../inti/format.js';
 import * as P from './pelanggan-logika.js';
 import * as B from './bon-logika.js';
 import { gulirkan, sekali } from '../inti/gerak.js';
@@ -25,6 +25,7 @@ import * as FK from './faktur-logika.js';   // B2 (owner 17 Nov 2026): faktur be
 // paket P7 (owner 27 Nov 2026, A108 · B18): usul batas bon bulanan (owner) + halaman per pelanggan (staf tanpa laba)
 import { UL_NAMA, ulAtur, ulDaftar, ulSusunAtur, ulSusunBuka, ulSusunPakai } from './usul-bon-logika.js';
 import { hnHalaman, hnRingkas } from './halaman-pelanggan-logika.js';
+import { tkWaNomor } from './tanda-kenal-logika.js';
 
 const IKON = {
   gelap: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>',
@@ -218,8 +219,7 @@ export function pasangLayarPelanggan(akar, opsi) {
     cekBonCabutTanya: ({ kunci }) => set({ cekBonCabut: kunci }),
     cekBonCabut: async ({ kunci }) => { const O = B.lembarBon(kini(), kunci); if (O && await tulis(BP.bpSusunCabut(O.nama))) set({ cekBonCabut: null }); },
     cekBonWa: ({ kunci }) => { const O = B.lembarBon(kini(), kunci); const D = O ? BP.bpUntuk(O.nama) : null; if (!D) return;
-      const url = BP.bpTautan(D.id, dasarTautan(), opsi.proyekId ? opsi.proyekId() : ''); const digit = String(O.kontak || '').replace(/\D/g, '');
-      const nomor = !digit ? '' : digit.indexOf('0') === 0 ? '62' + digit.slice(1) : digit.indexOf('62') === 0 ? digit : digit.indexOf('8') === 0 ? '62' + digit : digit;
+      const url = BP.bpTautan(D.id, dasarTautan(), opsi.proyekId ? opsi.proyekId() : ''); const nomor = tkWaNomor(String(O.kontak || '').replace(/\D/g, ''));   // PBP-11
       try { window.open('https://wa.me/' + nomor + '?text=' + encodeURIComponent(BP.bpPesanWa(O.nama, url)), '_blank'); } catch (e) { set({ kabar: 'WhatsApp tidak bisa dibuka — salin tautannya', kabarAwas: true }); } },
     capKetik: (v, el) => { const A = CG.capAtur(); const c = Object.assign({ minRp: String(A.minRp), penuh: String(A.penuh), hadiah: A.hadiah }, st().capIsi || {}); c[el.dataset.kolom] = String(v || '').slice(0, el.dataset.kolom === 'hadiah' ? 80 : 12); set({ capIsi: c }); },
     capSimpan: async () => { const A = CG.capAtur(); const w = waktu(); if (await tulis(CG.susunAturCap(Object.assign({}, st().capIsi || {}, { mulai: A.mulai || w.tanggal }), w))) set({ capIsi: null }); },

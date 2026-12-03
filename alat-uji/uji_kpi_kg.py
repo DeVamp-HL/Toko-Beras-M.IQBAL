@@ -123,8 +123,6 @@ aturDengan([{ id: 'stokUmur', targetHariMin: 8, targetHariMaks: 20 }]); var SR3 
 ok('4: setelan owner dibaca: target 3–5 → "diam" (modal kebanyakan diam) · target 8–20 → "tipis"', SR2.status === 'diam' && SR2.target.dariOwner && SR3.status === 'tipis' && /TIPIS/.test(SR3.kalimat), J([SR2.status, SR3.status]));
 aturDengan([]);
 ok('4: rentang tanpa modal terjual = belum bisa dihitung (null), bukan 0', klStokRp(KINI, '2026-09-20', '2026-09-25').hari === null && /belum bisa/.test(klStokRp(KINI, '2026-09-20', '2026-09-25').kalimat));
-var SB = klStokRpBulan(KINI, 4); var sbOkt = SB.find(function (b) { return b.key === '2026-10'; });
-ok('4: deret bulanan 4 bulan: Agu = sebelum catatan; Okt nilai stok Rp480 jt ÷ 31 hari, modal terjual Rp4.700.000 → disetahunkan', SB.length === 4 && SB[0].key === '2026-08' && SB[0].sebelum && dekat(sbOkt.rata, 480000000 / 31, 0.5) && sbOkt.hpp === 4700000 && dekat(sbOkt.putaranTahun, 4700000 / (480000000 / 31) * 365 / 31) && sbOkt.status === 'diam' && SB[3].berjalan, J(SB.map(function (b) { return [b.key, b.rata, b.hpp, b.status]; })));
 var SM = klStokRpMinggu(KINI, 8);
 ok('4: deret mingguan 8 minggu Senin–Minggu; minggu ini = klStokRp minggu ini', SM.length === 8 && SM[7].awal === '2026-11-16' && SM[7].berjalan && dekat(SM[7].hari, 7.5) && SM[0].awal === '2026-09-28', J(SM.map(function (b) { return [b.awal, b.hari]; })));
 ok('4: setelan target: bawaan 7–14; bawah > atas DITOLAK; pecahan / 0 ditolak; kosong = angka sekarang', umAtur().targetHariMin === 7 && umAtur().targetHariMaks === 14
@@ -139,6 +137,9 @@ ok('5: akhir minggu lalu (Minggu 15 Nov): Rp210.000 ÷ (Rp480.000 ÷ 30) = 13,13
 ok('5: deret 8 titik: 7 akhir minggu (Minggu 4 Okt … 15 Nov) + hari ini; titik tanpa penjualan bon = belum bisa (null), bukan 0; 25 Okt = Rp360.000 ÷ (Rp360.000 ÷ 30) = 30 hari', DS.deret.length === 8 && DS.deret[7].hariIni && DS.deret[0].t === '2026-10-04' && DS.deret[0].dso === null && dekat(DS.deret[3].dso, 30), J(DS.deret.map(function (d) { return [d.t, d.dso, d.hari]; })));
 var DP = pnDsoPada('2026-09-20');
 ok('5: jendela dipendekkan bila catatan toko baru mulai (1 Sep → 20 hari) dan disebut', DP.mulai === '2026-09-01' && DP.hari === 20 && /catatan toko mulai/.test(DP.pendek) && DP.dso === null, J(DP));
+var DX0 = pnDsoPada('2026-11-18'); var DX1 = denganCacheSementara([{ koleksi: 'penjualan', data: { id: 'dso5', trxId: 'T-dso5', tanggal: '2026-11-10', jam: '09:00', caraBayar: 'Kredit', namaPelanggan: 'Pelanggan Contoh', jenis: 'karung', merkSumber: 'Angsa', totalKg: 25, hargaTotal: 300000, hppTotalSaatJual: 270000 } },
+  { koleksi: 'piutangMutasi', data: { id: 'dso5b', tanggal: '2026-11-10', jam: '09:00', namaPelanggan: 'Pelanggan Contoh', tipe: 'bayar', nominal: 200000, caraBayar: 'Tunai', notaTrxId: 'T-dso5', catatan: 'Dibayar langsung saat beli' } }], function () { return pnDsoPada('2026-11-18'); });
+ok('PBP-5 lama piutang (DSO): nota bon Rp300.000 yang Rp200.000-nya dibayar di meja saat beli hanya menambah penjualan bon Rp100.000 (sama dengan tagihan bon)', DX1.jual === DX0.jual + 100000 && DX1.meja === DX0.meja + 200000 && /tanpa uang yang dibayar di meja/.test(PN_RUMUS_DSO), J([DX0.jual, DX1.jual, DX1.meja]));
 ok('5: rata-rata hari bon tertagih (bon lunas) tetap disebut berdampingan', DS.tertagih && typeof DS.tertagih.rataTeks === 'string' && /piutang berjalan/.test(DS.rumus), J(DS.tertagih));
 
 // ==================== 6 · DERET BULANAN (A113 · A112 · A130) ====================
@@ -191,6 +192,7 @@ STATIS = [
     ('BACA-DULU menyebut paket ini', 'baca', ['Paket P1', 'tepatJanji', 'lpMerekMinggu', 'lpTerlaris', 'klStokRp', 'klDeretBulan', 'pnDso', 'targetHariMin', 'kgHitung']),
 ]
 RUSAK = [
+    ('PBP-5: uang yang dibayar di meja ikut penjualan bon (DSO)', BL, "  jual = Math.max(0, jual - meja);", ""),
     ('kg tanpa modal ikut pembagi per kg (rentang)', LPL, "  if (tercatat) { g.adaHitung = true; g.omzetHitung += harga; g.hppHitung += p.hppTotalSaatJual || 0; g.kgHitung += Number(p.totalKg) || 0; } else { g.nTanpaHpp += 1; g.omzetTanpaHpp += harga; }\n  if (!ongkos) return;",
      "  g.kgHitung += Number(p.totalKg) || 0; if (tercatat) { g.adaHitung = true; g.omzetHitung += harga; g.hppHitung += p.hppTotalSaatJual || 0; } else { g.nTanpaHpp += 1; g.omzetTanpaHpp += harga; }\n  if (!ongkos) return;"),
     ('kg tanpa modal ikut pembagi per kg (bulan)', LPL, "    if (tercatat) { g.adaHitung = true; g.omzetHitung += harga; g.hppHitung += p.hppTotalSaatJual || 0; g.kgHitung += Number(p.totalKg) || 0; } else { g.nTanpaHpp += 1; g.omzetTanpaHpp += harga; }\n    if (ong)",
@@ -249,7 +251,6 @@ out.bulan = bulan.map(function (k) { var a = k + '-01', b = akhirBulanIso(k) < i
     kgSamaBiaya: KG && mk ? (KG.marginKg === null ? mk.n === null : Math.abs(Math.round(KG.marginKg * 10) / 10 - mk.n) < 0.05) : null, nBawah: KG ? KG.nBawah : null }; });
 var D8 = aman('minggu', function () { return daftarMinggu(kini, 8); }) || [];
 out.minggu = D8.map(function (m) { var M = aman('minggu ' + m.awal, function () { return lpMerekMinggu(m.awal, kini, 8); }); return M ? (M.diarsip ? 'arsip' : M.menutup) : null; });
-var SB = aman('stok bulan', function () { return klStokRpBulan(kini, 6); }); out.stokBulan = SB ? SB.map(function (b) { return b.sebelum ? 'sebelum' : b.hari === null ? null : Math.round(b.hari * 10) / 10; }) : null;
 var SM = aman('stok minggu', function () { return klStokRpMinggu(kini, 8); }); out.stokMinggu = SM ? SM.map(function (b) { return b.sebelum ? 'sebelum' : b.hari === null ? null : Math.round(b.hari * 10) / 10; }) : null;
 var DS = aman('dso', function () { return pnDso(kini, 8); }); out.dso = DS ? DS.deret.map(function (x) { return x.dso === null ? null : Math.round(x.dso * 10) / 10; }) : null;
 var DB = aman('deret', function () { return klDeretBulan(kini, 6, 8); }); out.deret = DB ? { bulan: DB.bulan.length, merek: DB.merek.length, kotorSama: DB.bulan.every(function (b) { if (b.sebelum || b.galat) return true; var M = klMarginBulan(b.key, kini); return b.kotor === M.tangga[0].pct; }) } : null;
@@ -328,7 +329,7 @@ if __name__ == '__main__':
         else:
             h = json.loads(out)
             beres = (not h['galat'] and all(b['menutup'] and b['urut'] and b['kgSamaBiaya'] for b in h['bulan']) and all(m is True or m == 'arsip' for m in h['minggu'])
-                     and h['stokBulan'] is not None and h['stokMinggu'] is not None and h['dso'] is not None and h['deret'] and h['deret']['kotorSama']
+                     and h['stokMinggu'] is not None and h['dso'] is not None and h['deret'] and h['deret']['kotorSama']
                      and all(isinstance(v, dict) and not v['galat'] and not v['wgGalat'] for v in h['saring'].values()))
             # angka RUPIAH toko TIDAK dicetak (repo publik) — hanya keadaan, jumlah, dan hari
             print('ASAP DATA TOKO (%s, hari terakhir %s): %s — %s' % (os.path.basename(cad[-1]), h['akhir'], 'MENUTUP' if beres else 'GAGAL', json.dumps(h, ensure_ascii=False)))

@@ -3,7 +3,7 @@
 // dijaga alat-uji/uji_ringkas_tablet.py (jsc + kontrol).
 //
 // Keputusan owner 21 Nov 2026: data uang DIBUKA untuk akun tablet yang ditandai owner (rules v14 stafBacaUang; aksesAkun.bacaUang), tampil pakai PIN orang
-// pilihan owner; isi = omzet, tunai / QRIS / bon, titipan, laci seharusnya & uang keluar PERSIS seperti di HP (rumus laci Tutup hari yang sama), per orang
+// pilihan owner; isi = omzet (penjualan − retur, sama dengan Jual / Laporan / Tutup hari — LBH-1), tunai / QRIS / bon, titipan, laci seharusnya & uang keluar PERSIS seperti di HP (rumus laci Tutup hari yang sama), per orang
 // yang jaga, terlaris & stok tipis, pesanan & antar; bisa dicetak. Data uang dimuat firebase.js (setelDataUang) hanya selama orang itu jaga.
 import { ambilPenjualan, ambilPiutangMutasi, ambilPesanan, ambilSuratJalan, kunciNota, returUangPerHari, ingatGerakanKas, ingatPerVersi } from '../data/toko.js';
 import { caraBayarKunci, AMBANG_HARI_KRITIS, JENDELA_LAJU_HARI } from '../mesin/pembantu.js';
@@ -57,12 +57,15 @@ export function rtHitung(kini, akun, u) {
 function rtHitungIsi(iso, K) {
   const jual = ambilPenjualan().filter((p) => p.tanggal === iso);
   const jumlah = (xs) => xs.reduce((a, p) => a + (Number(p.hargaTotal) || 0), 0);
-  const tunai = jumlah(jual.filter((p) => caraBayarKunci(p) !== 'qris' && caraBayarKunci(p) !== 'kredit'));
+  // LBH-2: transfer = rekening, bukan tunai (sama dengan Tutup hari)
+  const tunai = jumlah(jual.filter((p) => caraBayarKunci(p) !== 'qris' && caraBayarKunci(p) !== 'kredit' && caraBayarKunci(p) !== 'transfer'));
   const qris = jumlah(jual.filter((p) => caraBayarKunci(p) === 'qris')); const bon = jumlah(jual.filter((p) => caraBayarKunci(p) === 'kredit'));
+  const transfer = jumlah(jual.filter((p) => caraBayarKunci(p) === 'transfer'));
   const retur = Math.round(((returUangPerHari()[iso] || {}).uang) || 0);
   const bayar = ambilPiutangMutasi().filter((m) => m && m.tipe === 'bayar' && m.tanggal === iso && Number(m.nominal) > 0);
-  const bonTunai = bayar.filter((m) => caraBayarKunci(m) !== 'qris').reduce((a, m) => a + (Number(m.nominal) || 0), 0);
+  const bonTunai = bayar.filter((m) => caraBayarKunci(m) !== 'qris' && caraBayarKunci(m) !== 'transfer').reduce((a, m) => a + (Number(m.nominal) || 0), 0);
   const bonQris = bayar.filter((m) => caraBayarKunci(m) === 'qris').reduce((a, m) => a + (Number(m.nominal) || 0), 0);
+  const bonTransfer = bayar.filter((m) => caraBayarKunci(m) === 'transfer').reduce((a, m) => a + (Number(m.nominal) || 0), 0);
   // per orang yang jaga (nama tertulis di nota) · terlaris per barang (kg)
   const orang = {}; const barang = {};
   jual.forEach((p) => {
@@ -106,7 +109,9 @@ function rtHitungIsi(iso, K) {
     const daftar = Object.keys(grup).map((k) => grup[k]).sort((a, b) => b.rp - a.rp);
     keluar = { daftar, total: daftar.reduce((a, g) => a + g.rp, 0) };
   }
-  return { iso, uang: K, omzet: tunai + qris + bon, nota: new Set(jual.map(kunciNota)).size, tunai, qris, bon, retur, bonTunai, bonQris, titipan: T, laci, keluar,
+  // LBH-1: omzet = penjualan − retur & refund hari itu (sama dengan Jual / Laporan / Tutup hari); penjualan = jumlah nota
+  const penjualan = tunai + qris + transfer + bon;
+  return { iso, uang: K, penjualan, omzet: penjualan - retur, nota: new Set(jual.map(kunciNota)).size, tunai, qris, transfer, bon, retur, bonTunai, bonQris, bonTransfer, titipan: T, laci, keluar,
     perOrang, terlaris, tipis, habis, pesanan, jalan, cod: cod.map((x) => ({ pengantar: x.pengantar || 'pengantar', rp: Math.round(Number(x.sisa) || 0) })) };
 }
 
@@ -114,9 +119,9 @@ function rtHitungIsi(iso, K) {
 export function rtTeksCetak(R, kop, dicetak) {
   const C = dicetak || {}; const g = []; const baris = (a, b) => g.push(a + '  ' + b);
   g.push('RINGKAS HARI INI ' + tanggalPendek(R.iso).toUpperCase() + (C.jam ? ' ' + C.jam : '')); if (kop && kop.nama) g.push(String(kop.nama).toUpperCase()); g.push('');
-  baris('Omzet · ' + R.nota + ' nota', RP(R.omzet)); baris('  tunai', RP(R.tunai)); baris('  QRIS', RP(R.qris)); baris('  bon baru', RP(R.bon));
-  if (R.retur) baris('Retur & refund', '-' + RP(R.retur));
-  if (R.bonTunai || R.bonQris) { baris('Bon dibayar tunai', RP(R.bonTunai)); if (R.bonQris) baris('Bon dibayar QRIS', RP(R.bonQris)); }
+  baris((R.retur ? 'Penjualan · ' : 'Omzet · ') + R.nota + ' nota', RP(R.penjualan)); baris('  tunai', RP(R.tunai)); baris('  QRIS', RP(R.qris)); if (R.transfer) baris('  transfer', RP(R.transfer)); baris('  bon baru', RP(R.bon));
+  if (R.retur) { baris('Retur & refund', '-' + RP(R.retur)); baris('Omzet (sudah dikurangi retur)', RP(R.omzet)); }
+  if (R.bonTunai || R.bonQris || R.bonTransfer) { baris('Bon dibayar tunai', RP(R.bonTunai)); if (R.bonQris) baris('Bon dibayar QRIS', RP(R.bonQris)); if (R.bonTransfer) baris('Bon dibayar transfer', RP(R.bonTransfer)); }
   g.push('');
   if (R.laci && R.laci.ada) {
     baris('Laci semalam', RP(R.laci.awal)); baris('  + masuk laci', RP(R.laci.masuk)); baris('  - keluar laci', RP(R.laci.keluar)); baris('Seharusnya di laci', RP(R.laci.seharusnya));

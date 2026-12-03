@@ -274,7 +274,6 @@ export function ambilSuratJalan() { return _cache.suratJalan || []; }   // B3 (o
 export function ambilOrderRutin() { return _cache.orderRutin || []; }   // B4 (owner 18 Nov 2026): jadwal pesanan rutin pelanggan
 export function ambilTandaKenal() { return _cache.tandaKenal || []; }   // paket S2b (owner 19 Nov 2026): barcode kemasan → barang, kartu NFC → pembeli
 export function ambilWadahLiteran() { return _cache.wadah || []; }
-export function ambilTitipanHarian() { return _cache.titipan; }
 export function ambilSetoranKas() { return _cache.setoran; }
 export function ambilAmplopLaba() { return bkSaring(_cache.amplop); }
 export function ambilModalOwner() { return bkSaring(_cache.modal); }   // siap 2027: modal owner punya saldo pembuka tutup buku (bertahap)
@@ -285,7 +284,6 @@ export function ambilThrPelanggan() { return _cache.thr; }
 export function ambilPemasokCatatan() { return _cache.pemasokCat; }
 export function ambilHargaWadah() { return _cache.hargaWadah || []; }     // putaran 15: harga jual wadah per lembar (id = jenis)
 export function ambilStrukKeluar() { return _cache.strukKeluar || []; }   // putaran 15: struk yang sudah dikirim/dicetak
-export function ambilPengaturan() { return _cache.pengaturan || []; }     // koleksi pengaturan sistem lama (tempatSimpan)
 export function ambilHargaPasar() { return _cache.hargaPasar || []; }       // putaran 17: catatan harga pasar per harga (id = kunci)
 export function ambilHargaTerbit() { return _cache.hargaTerbit || []; }     // putaran 17: riwayat terbit katalog
 export function ambilPesananPemasok() { return _cache.pesananPemasok || []; } // putaran 17: pesanan belanja ke pemasok
@@ -380,9 +378,8 @@ export function wzDiKeranjangParkir(jalur, kunci) {
 export { bacaCadanganLokal, urutkanTerbaru };
 
 // ---- MENULIS (putaran 2) — satu pintu untuk layar; penulisnya Firestore, atau SIMULASI ke cache saat memakai cadangan ----
-let _penulis = null;   // { tulis(daftar) → Promise<{ok|antre|gagal}>, hapus(daftar) → Promise }
+let _penulis = null;   // { tulis(daftar, hapus, opsi) → Promise<{ok|antre|gagal}>, arsipkan, bacaArsip, pulihkan, perbarui } — hapus lewat tulis(…, hapus) (DL-5)
 export function setelPenulis(p) { _penulis = p; }
-export function adaPenulis() { return !!_penulis; }
 /** Terapkan dokumen ke cache lokal (upsert per id) — dipakai simulasi cadangan; Firestore melakukannya sendiri lewat onSnapshot. */
 export function terapkanKeCache(daftar) {
   const kena = {};
@@ -459,13 +456,6 @@ export async function tulisDokumen(daftar, hapus, opsi) {
   const j = jagaKunci(daftar, hapus, opsi); if (j) return j;
   if (_penulis) return _penulis.tulis(daftar, hapus, opsi);
   terapkanKeCache(daftar.concat((hapus || []).map((x) => ({ koleksi: x.koleksi, hapus: x.id }))));
-  return { simulasi: true };
-}
-/** daftar = [{ koleksi, id }] */
-export async function hapusDokumen(daftar, opsi) {
-  const j = jagaKunci([], daftar, opsi); if (j) return j;
-  if (_penulis) return _penulis.hapus(daftar);
-  terapkanKeCache(daftar.map((x) => ({ koleksi: x.koleksi, hapus: x.id })));
   return { simulasi: true };
 }
 

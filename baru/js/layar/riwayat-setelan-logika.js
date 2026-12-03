@@ -6,7 +6,7 @@
 //    (nilai karung bekas, identitas, kunci bulan). Setelan tanpa catatan: satu baris "terakhir disimpan" (kapan & oleh siapa) — isi sebelumnya memang tidak
 //    pernah tersimpan, dan itu dikatakan apa adanya.
 import { cacheMentah, ambilHargaTerbit } from '../data/toko.js';
-import { RSD_LEWAT } from '../data/riwayat-setelan.js';
+import { rsdDicatat } from '../data/riwayat-setelan.js';
 import { RP, ANGKA, tanggalPendek, hariIniIso, jamSetempat } from '../inti/format.js';
 
 export const RS_MULAI = '2026-11-22';   // pencatatan setelan dari → ke mulai hari ini
@@ -52,7 +52,7 @@ export function rsSemua() {
     if (!R.some((e) => rsWaktu(e.pada, e.tanggal, e.jam).tanggal === String(h.tanggal || '') && rsWaktu(e.pada, e.tanggal, e.jam).jam === rsJam(h.jam)))
       out.push({ id: 'wadah|' + h.id, tanggal: String(h.tanggal || ''), jam: rsJam(h.jam), oleh: String(h.diubahOleh || h.oleh || ''), golong: 'harga', judul, rinci: ['harga: ' + rsRp(h.hargaSebelum) + ' → ' + rsRp(h.harga)] }); });
   // setelan (aturanToko)
-  (cacheMentah('aturan') || []).forEach((a) => { const id = String(a.id || ''); if (!id || RS_SISTEM[id] || (RSD_LEWAT['aturanToko/' + id] && id !== 'kunciPeriode')) return;
+  (cacheMentah('aturan') || []).forEach((a) => { const id = String(a.id || ''); if (!id || RS_SISTEM[id] || (id !== 'kunciPeriode' && !rsdDicatat('aturanToko', id, true))) return;
     const judul = RS_JUDUL[id] || rsKolom(id); const golong = RS_GOLONG_HARGA[id] ? 'harga' : 'setelan';
     const R = Array.isArray(a.riwayatUbah) ? a.riwayatUbah : [];
     R.forEach((e, i) => { const w = rsWaktu(e.pada, e.tanggal, e.jam); out.push({ id: 'atur|' + id + '|' + i, tanggal: w.tanggal, jam: w.jam, oleh: String(e.oleh || ''), golong, judul: judul + (e.baru ? ' · pertama kali disetel' : ''),

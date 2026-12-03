@@ -147,6 +147,8 @@ ok('⛔ (sanggahan #121) satu-satunya perangkat diam masih berantrean: ket TIDAK
 ok('⛔ (sanggahan #121) butir perangkat yang masih menyimpan antrean juga menunjuk jalan perangkat hilang; tolakan "sudah tidak dipakai" (pintu masuk) memakai kalimat yang sama',
   butir(D1, 'perangkatAntre').ket.indexOf('nyalakan & sambungkan perangkat itu sampai antreannya terkirim; ' + KP_KALIMAT_HILANG) >= 0 && /akan ditolak sesudah dikunci/.test(butir(D1, 'perangkatAntre').ket)
   && /^HP hilang terakhir melaporkan 3 antrean \/ 1 ditolak — nyalakan & kirim dulu, tidak bisa dilupakan dari sini; /.test(tolakH) && tolakH.indexOf(KP_KALIMAT_HILANG) >= 0, J([butir(D1, 'perangkatAntre').ket, tolakH]));
+var D7 = denganCacheSementara([{ koleksi: 'penjualan', data: { id: 'a2b', tanggal: '2026-08-12', jam: '10:05', caraBayar: 'Kredit', namaPelanggan: 'Bu Sari', jenis: 'karung', merkSumber: 'Angsa', totalKg: 50, beratKarungAcuan: 50, jumlahKarung: 1, hargaTotal: 50000, hppTotalSaatJual: 47500, trxId: 't-a2' } }], function () { return kpDaftarPeriksa('2026-08', kini(), K()); });
+ok('TB-7 hari tanpa tutup menghitung NOTA (kunciNota), bukan baris — 12 Agu 2 baris satu nota = "1 nota"', D7.hari.some(function (h) { return h.iso === '2026-08-12' && h.nNota === 1; }) && butir(D7, 'hari').rincian.some(function (r) { return /12 Agu.* · 1 nota$/.test(r); }), J([D7.hari, butir(D7, 'hari').rincian]));
 ok('hari tanpa tutup: hari BERNOTA hanya bisa "diterima apa adanya" (bukan libur); hari tanpa nota boleh libur; tutup hari tidak dibuat mundur',
   D1.hari.some(function (h) { return h.iso === '2026-08-12' && h.adaJual && J(h.pilihan) === '["diterima"]'; }) && D1.hari.some(function (h) { return h.iso === '2026-08-14' && !h.adaJual && h.pilihan.indexOf('libur') >= 0; })
   && /TIDAK dibuat mundur/.test(butir(D1, 'hari').ket) && !butir(D1, 'hari').ok, J(D1.hari.slice(0, 6)));
@@ -426,6 +428,7 @@ if __name__ == '__main__':
     js = satu_lingkup(bundel_baru.bundel(MODUL))
     if '--kontrol' in sys.argv:
         rusak = {
+            'TB-7: hari tanpa tutup menghitung baris nota': js.replace("(jual[p.tanggal] = jual[p.tanggal] || new Set()).add(kunciNota(p));", "(jual[p.tanggal] = jual[p.tanggal] || new Set()).add(String(p.id));"),
             'K1: bulan 2026 boleh dikunci lagi (penjaga keputusan owner 1 Okt dicabut)': js.replace("const bolehTahun = bulan >= mulai;", "const bolehTahun = true;"),
             'K1: Beranda kembali menyuruh mengunci bulan 2026': js.replace("if (c < (uji && uji.kunciMulai !== undefined ? uji.kunciMulai : KP_KUNCI_MULAI)) return [];", ""),
             'K1: pajak kembali menyuruh mengunci bulan 2026': js.replace("return pjTerkunci(key) ? '' : key < KP_KUNCI_MULAI ?", "return pjTerkunci(key) ? '' : false ?"),

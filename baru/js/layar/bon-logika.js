@@ -16,6 +16,7 @@ import { aturPelanggan, kartuTersimpan, hariKe, hariMingguKe, HARI_PANJANG } fro
 import { fkRincian, fkAdaAlamat, fkTerbukaOrang, fkKartu, fkHariSah, fkSemua } from './faktur-logika.js';
 // P1 (owner 27 Nov 2026, A116): lama piutang (DSO) — penjualan bon dihitung sejak catatan pertama toko
 import { catatanPertama } from '../data/toko.js';
+import { tkWaNomor } from './tanda-kenal-logika.js';
 
 const bnAngka = (v) => { const t = String(v === undefined || v === null ? '' : v).trim(); if (!t) return 0;
   const n = Number(t.indexOf(',') >= 0 ? t.replace(/\./g, '').replace(',', '.') : /^-?\d{1,3}(\.\d{3})+$/.test(t) ? t.replace(/\./g, '') : t); return isFinite(n) ? n : 0; };
@@ -79,7 +80,7 @@ const tglSahBon = (t) => /^\d{4}-\d{2}-\d{2}$/.test(String(t || ''));
 /** Uang yang dibayar DI MEJA saat beli (uang kurang: semua baris nota jadi Kredit + satu pembayaran sebesar uang yang diterima — jual-logika susunNotaDokumen,
  *  index.html sama). Dikenali seperti struk-logika bayarSaatBeli: notaTrxId (sejak 30 Sep) atau catatan ST_CATATAN_BAYAR_BELI (teks yang SAMA, dijaga uji). */
 const BN_BAYAR_SAAT_BELI = 'Dibayar langsung saat beli';
-const bnSaatBeli = () => new Set(ambilPiutangMutasi().filter((m) => m && m.tipe === 'bayar' && ((m.notaTrxId !== undefined && m.notaTrxId !== null && String(m.notaTrxId) !== '')
+export const bnSaatBeli = () => new Set(ambilPiutangMutasi().filter((m) => m && m.tipe === 'bayar' && ((m.notaTrxId !== undefined && m.notaTrxId !== null && String(m.notaTrxId) !== '')
   || String(m.catatan || '').indexOf(BN_BAYAR_SAAT_BELI) === 0)).map((m) => String(m.id)));
 /**
  * JALAN TUTUP satu buku bon (baris hitungPiutang): bon mana ditutup catatan apa, dan kapan. Bagian yang tertutup per bon = PERSIS mesin hitungPiutang /
@@ -222,8 +223,8 @@ export function pesanTagih(kini, kunci) {
   const baris = ['*TOKO BERAS M.IQBAL*', 'Catatan belanja a.n. ' + b.nama, '', 'Belum lunas:'];
   b.buka.forEach((r) => baris.push('- ' + formatTanggal(r.tanggal) + ' · ' + (r.ket || 'Belanja') + ' — ' + RP(r.nominal) + (r.sisa < r.nominal ? ' (sisa ' + RP(r.sisa) + ')' : '')));
   baris.push(''); baris.push('*Total sisa: ' + RP(b.sisa) + '*'); if (b.umur !== null && b.umur > 0) baris.push('(tertunggak ' + umurKata(b.umur) + ')'); baris.push(''); baris.push(aturPelanggan().salamTagih);
-  const digit = String(b.kontak || '').replace(/\D/g, ''); const nomor = !digit ? '' : digit.indexOf('0') === 0 ? '62' + digit.slice(1) : digit.indexOf('62') === 0 ? digit : digit.indexOf('8') === 0 ? '62' + digit : digit;
-  return { baris, teks: baris.join('\n'), nomor, url: 'https://wa.me/' + nomor + '?text=' + encodeURIComponent(baris.join('\n')), tujuan: nomor ? 'Dikirim ke ' + b.kontak + ' (dari kartu pelanggan).' : 'Nomornya belum ada di kartu pelanggan — WhatsApp akan menanyakan tujuannya.', janjiPilihan: JANJI_PILIHAN.map((j) => ({ hari: j[0], nama: j[1] + (j[0] ? ' (' + formatTanggal(tambahHari(hariIniIso(kini), j[0])) + ')' : '') })) };
+  const nomor = tkWaNomor(String(b.kontak || '').replace(/\D/g, ''));   // PBP-11: satu penormal nomor WA
+  return { baris, teks: baris.join('\n'), nomor, url: 'https://wa.me/' + nomor + '?text=' + encodeURIComponent(baris.join('\n')), tujuan: nomor ? 'Dikirim ke ' + b.kontak + ' (dari kartu pelanggan).' : b.kontak && String(b.kontak).replace(/\D/g, '') ? 'Nomor di kartu pelanggan (' + b.kontak + ') bukan nomor WhatsApp yang sah' : 'Nomornya belum ada di kartu pelanggan — WhatsApp akan menanyakan tujuannya.', janjiPilihan: JANJI_PILIHAN.map((j) => ({ hari: j[0], nama: j[1] + (j[0] ? ' (' + formatTanggal(tambahHari(hariIniIso(kini), j[0])) + ')' : '') })) };
 }
 export function susunTagih(kini, kunci, janjiHari, w) {
   const b = semuaBon(kini).find((x) => x.kunci === kunci); if (!b || b.sisa <= 0) return { tolak: 'Tidak ada yang perlu ditagih' }; const janji = Number(janjiHari) > 0 ? tambahHari(w.tanggal, Number(janjiHari)) : null;
@@ -395,19 +396,20 @@ export function pnPerkiraanTelat(kini, semua) {
 
 // ==================== P1 · LAMA PIUTANG (DSO) dalam hari penjualan bon (owner 27 Nov 2026, sensus ulang 27 Nov A116) ====================
 // Beda dengan tertagihBon (rata-rata hari bon yang SUDAH lunas): DSO memasukkan bon yang BELUM lunas. Piutang berjalan = Σ sisa bon > 0 buku bon mesin (hitungPiutang
-// per tanggal — angka yang sama dengan Neraca); penjualan bon = baris nota Kredit di buku bon yang sama (jenis 'jual'), 30 hari sampai tanggal itu (dipendekkan bila
+// per tanggal — angka yang sama dengan Neraca); penjualan bon = baris nota Kredit di buku bon yang sama (jenis 'jual') DIKURANGI uang yang dibayar di meja saat beli (PBP-5), 30 hari sampai tanggal itu (dipendekkan bila
 // catatan toko / tahun buku baru mulai sesudahnya — disebut). Saldo awal & saldo pembuka bukan penjualan bon. Tanpa penjualan bon = belum bisa dihitung, bukan 0.
 export const PN_DSO_HARI = 30;
-export const PN_RUMUS_DSO = 'Lama piutang (DSO) = piutang berjalan (semua bon yang belum lunas, buku bon) ÷ rata-rata penjualan bon per hari, ' + PN_DSO_HARI + ' hari terakhir';
+export const PN_RUMUS_DSO = 'Lama piutang (DSO) = piutang berjalan (semua bon yang belum lunas, buku bon) ÷ rata-rata penjualan bon per hari (tanpa uang yang dibayar di meja saat beli), ' + PN_DSO_HARI + ' hari terakhir';
 /** DSO pada satu tanggal (akhir hari itu). */
 export function pnDsoPada(t) {
-  const P = hitungPiutang(t); let piutang = 0, nOrang = 0, jual = 0, nJual = 0;
+  const P = hitungPiutang(t); let piutang = 0, nOrang = 0, jual = 0, nJual = 0, meja = 0, nMeja = 0; const beli = bnSaatBeli();
   let mulai = tambahHari(t, -(PN_DSO_HARI - 1)); let sebab = ''; const p = catatanPertama(); const era = eraBuku();
   if (p && p > mulai) { mulai = p; sebab = 'catatan toko mulai ' + formatTanggal(p); }
   if (era !== null && (era + 1) + '-01-01' > mulai) { mulai = (era + 1) + '-01-01'; sebab = 'tahun ' + era + ' sudah tutup buku'; }
-  P.forEach((d) => { if (d.sisa > 0) { piutang += d.sisa; nOrang += 1; } d.mutasi.forEach((m) => { if (m.jenis === 'jual' && String(m.tanggal || '') >= mulai && String(m.tanggal || '') <= t) { jual += Number(m.nominal) || 0; nJual += 1; } }); });
+  P.forEach((d) => { if (d.sisa > 0) { piutang += d.sisa; nOrang += 1; } d.mutasi.forEach((m) => { if (m.jenis === 'jual' && String(m.tanggal || '') >= mulai && String(m.tanggal || '') <= t) { jual += Number(m.nominal) || 0; nJual += 1; } else if (m.jenis === 'bayar' && beli.has(String(m.idMutasi)) && String(m.tanggal || '') >= mulai && String(m.tanggal || '') <= t) { meja += Number(m.nominal) || 0; nMeja += 1; } }); });
+  jual = Math.max(0, jual - meja);   // PBP-5: uang yang dibayar di meja saat beli bukan penjualan bon (sama dengan tertagihBon & usul batas bon)
   const hari = mulai <= t ? hariKe(t) - hariKe(mulai) + 1 : 0; const perHari = hari > 0 ? jual / hari : 0;
-  return { t, piutang, nOrang, jual, nJual, mulai, hari, perHari, dso: perHari > 0 ? piutang / perHari : null, pendek: hari < PN_DSO_HARI ? sebab : '' };
+  return { t, piutang, nOrang, jual, nJual, meja, nMeja, mulai, hari, perHari, dso: perHari > 0 ? piutang / perHari : null, pendek: hari < PN_DSO_HARI ? sebab : '' };
 }
 /** DSO hari ini + tren per minggu: akhir tiap minggu toko (Minggu) n − 1 minggu terakhir, lalu hari ini. Bersama rata-rata hari bon tertagih (bon yang sudah lunas). */
 export function pnDso(kini, n) {

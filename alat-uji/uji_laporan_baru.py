@@ -369,7 +369,7 @@ ok('sesudah tutup buku 2025: Des 2025 final, Jan 2026 draf; rekap punya bulan fi
 var TL = susunTandaLapor('2025-12', W); ok('tandai Des 2025: dokumen rekapOmzet.lapor["2025-12"] bertanggal hari ini, tarif/batas tetap', !TL.tolak && TL.dokumen[0].data.lapor['2025-12'].tgl === '2026-09-19' && TL.dokumen[0].data.tarifPerMil === 5 && TL.dokumen[0].data.batasOmzet === 1000000); tulis(TL);
 ok('batalkan tanda butuh ketukan kedua (perluYakin); dengan yakin → tanda hilang', susunTandaLapor('2025-12', W).perluYakin === true && !susunTandaLapor('2025-12', W, true).dokumen[0].data.lapor['2025-12']);
 // Paket B (siap 2027, H2 langkah 3): bulan final yang TIDAK punya angka di sistem (sebelum catatan pertama 20 Agu 2026) tidak dicetak "Rp0 final" — ditolak dengan sebabnya
-var BO = buktiOmzet({ '2025-11': true, '2025-12': true }, KINI); ok('bukti dari dua bulan final SEBELUM catatan pertama: DITOLAK ("tidak punya angka omzet di sistem … sebelum catatan pertama"), bukan Rp0 "final"; baris & Σ tetap tersusun (penjaga identitas)', !!BO.tolak && /November 2025, Desember 2025 tidak punya angka omzet di sistem \(sebelum catatan pertama\)/.test(BO.tolak) && /bukan|tidak dicetak Rp0/.test(BO.tolak) && BO.n === 2 && BO.total === 0 && BO.cocok && BO.baris.every(function (b) { return b.tanda === 'final'; }), BO.tolak);
+var BO = buktiOmzet({ '2025-11': true, '2025-12': true }, KINI); ok('bukti dari dua bulan final SEBELUM catatan pertama: DITOLAK ("tidak punya angka omzet di sistem … sebelum catatan pertama"), bukan Rp0 "final"; baris & Σ tetap tersusun (penjaga identitas)', !!BO.tolak && /November 2025, Desember 2025 tidak punya angka omzet di sistem \(sebelum catatan pertama\)/.test(BO.tolak) && /bukan|tidak dicetak Rp0/.test(BO.tolak) && BO.n === 2 && BO.total === 0 && BO.baris.every(function (b) { return b.tanda === 'final'; }), BO.tolak);
 
 // ==================== NERACA ====================
 var NP = neracaPada(null, KINI); var NM = hitungNeraca();
@@ -383,9 +383,13 @@ ok('K9 Neraca berkop: kalimat tetap ("Modal awal toko saat sistem mulai mencatat
   Math.abs(NK9.selisihBuku) > 0.5 && /belum terjelaskan buku/.test(NK9.catatan) && NK9.catatan.indexOf(LP_KALIMAT_MODAL_AWAL) < 0 && DK9.catatan === NK9.catatan + ' ' + LP_KALIMAT_MODAL_AWAL && DK9.catatan.split(LP_KALIMAT_MODAL_AWAL).length === 2
   && /^Modal awal toko saat sistem mulai mencatat 8 Agu 2026 tidak pernah dicatat: .*"belum terjelaskan buku"\. Angka pastinya diserahkan ke konsultan\.$/.test(LP_KALIMAT_MODAL_AWAL)
   && catatanNeracaBerkop({ catatan: 'X', selisihBuku: 0.4 }) === 'X' && catatanNeracaBerkop({ catatan: 'X', selisihBuku: null }) === 'X' && catatanNeracaBerkop({ catatan: 'X', selisihBuku: -1 }) === 'X ' + LP_KALIMAT_MODAL_AWAL, J([NK9.selisihBuku, DK9.catatan]));
-tulis(susunAturLaporan({ asetTetap: '5.000.000', asetKet: 'timbangan' }, W)); var NP2 = neracaPada(null, KINI);
+terapkanKeCache([{ koleksi: 'aturanToko', data: { id: 'laporan', tanggal: W.tanggal, jam: W.jam, asetTetap: 5000000, asetKet: 'timbangan' } }]); var NP2 = neracaPada(null, KINI);
 ok('aset tetap 5.000.000 (isian owner): aset & laba ditahan naik 5.000.000, baris harta bertambah menyebut "isian owner"', NP2.aset === NP.aset + 5000000 && NP2.labaDitahan === NP.labaDitahan + 5000000 && NP2.harta.some(function (r) { return /isian owner: timbangan/.test(r.nama) && r.n === 5000000; }));
 ok('neraca per 17 Sep: kas = kasPada("2026-09-17"); per 14 Sep (mundur dari titik) → kas null, DITOLAK dicetak', neracaPada('2026-09-17', KINI).N.kas === kasPada('2026-09-17') && neracaPada('2026-09-14', KINI).N.kas === null && /titik kas/.test(neracaPada('2026-09-14', KINI).tolak));
+var km8 = { koleksi: 'kasbonMutasi', data: { id: 'km8a', tipe: 'ambil', namaPegawai: 'Owner', nominal: 300000, tanggal: '2026-09-16', jam: '10:00', catatan: 'uji LH-8', dari: 'laci' } };
+var NP8a = denganCacheSementara([km8], function () { return neracaPada(null, KINI); });
+var NP8b = denganCacheSementara([km8, { koleksi: 'kasbonMutasi', data: { id: 'km8b', tipe: 'bayar', namaPegawai: 'Owner', nominal: 300000, tanggal: '2026-09-17', jam: '10:00', caraBayar: 'Potong gaji', alih: 'prive', catatan: 'uji LH-8' } }], function () { return neracaPada(null, KINI); });
+ok('LH-8 Neraca: kasbon owner yang dijadikan ambil pribadi ikut ambil pribadi — laba ditahan turun, selisih buku tetap', NP8b.prive === NP8a.prive + 300000 && Math.abs(NP8b.labaDitahan - (NP8a.labaDitahan - 300000)) < 0.5 && Math.abs(NP8b.selisihBuku - NP8a.selisihBuku) < 0.5);
 var BK = bandingKekayaan(KINI); ok('banding dengan saat titik kas 15 Sep: ada, selisih = kini − awal', BK.ada && BK.selisih === BK.kini - BK.awal && /Saat titik kas 15 Sep/.test(BK.teks));
 localStorage.removeItem('miqbal_titik_kas_v1'); ok('tanpa titik kas: neraca total null, tolak menyebut titik kas, aset null', neracaPada(null, KINI).total === null && /titik kas/.test(neracaPada(null, KINI).tolak) && neracaPada(null, KINI).aset === null);
 localStorage.setItem('miqbal_titik_kas_v1', JSON.stringify({ tanggal: '2026-09-15', laci: 2000000, brankas: 10000000, rekening: 3000000, amplop: 1000000 }));
@@ -403,6 +407,10 @@ var dokIdLama = JSON.parse(JSON.stringify(ugAturDok('identitas'))), dokStrukLama
 var RN = tulis(susunIdentitas({ npwpDiKop: true }, W));
 ok('owner menyalakan "cetak di kop penuh" = versi kop baru; kop penuh menyebut NPWP, kop ringkas TETAP tidak; kabarnya membawa peringatan NIK (16 angka)', identitasUsaha().npwpDiKop === true && /NPWP 1234567890123456/.test(kopUntuk('penuh').resmi) && kopUntuk('ringkas').resmi === '' && /membuka NIK/.test(RN.patch.kabar) && RN.patch.kabarAwas === true && identitasUsaha().versi === 2, J([RN.patch.kabar]));
 terapkanKeCache([{ koleksi: 'aturanToko', data: dokIdLama }, { koleksi: 'aturanToko', data: dokStrukLama }]); ID = identitasUsaha();
+var dokStruk1 = JSON.parse(JSON.stringify(ugAturDok('struk'))); terapkanKeCache([{ koleksi: 'aturanToko', data: Object.assign({}, dokStruk1, { kop: Object.assign({}, dokStruk1.kop, { telp: '', wa: '6281200000000' }) }) }]);
+var RW1 = susunIdentitas({ slogan: 'Beras pulen' }, W), RW2 = susunIdentitas({ telepon: '0812-1111-2222' }, W);
+ok('LH-1 simpan kop: nomor WhatsApp struk tetap; telepon yang dikosongkan owner di nota tidak dipasang lagi kalau telepon tidak diubah; telepon yang DIUBAH ikut ke nota', !RW1.tolak && RW1.dokumen[1].data.kop.wa === '6281200000000' && RW1.dokumen[1].data.kop.telp === '' && RW1.dokumen[1].data.kop.alamat === dokStruk1.kop.alamat && !RW2.tolak && RW2.dokumen[1].data.kop.telp === '0812-1111-2222' && RW2.dokumen[1].data.kop.wa === '6281200000000');
+terapkanKeCache([{ koleksi: 'aturanToko', data: dokStruk1 }]);
 var PK = pakaiKop(); ok('ragam bawaan: nota/kartu/slip/harian ringkas, laporan/omzet/bon/setor penuh; nomor awal 1', PK.pakai.nota === 'ringkas' && PK.pakai.laporan === 'penuh' && PK.pakai.setor === 'penuh' && PK.nomorAwal === 1 && !PK.dariOwner);
 tulis(susunAturDokumen({ pakai: { nota: 'penuh' }, nomorAwal: '100' }, W)); ok('putar nota → penuh; nomor awal 100 → nomor berikutnya 100', pakaiKop().pakai.nota === 'penuh' && pakaiKop().pakai.kartu === 'ringkas' && nomorBerikut() === 100);
 
@@ -410,6 +418,8 @@ tulis(susunAturDokumen({ pakai: { nota: 'penuh' }, nomorAwal: '100' }, W)); ok('
 var C1 = tulis(susunCetakan({ jenis: 'labarugi', judul: 'Laporan Laba-Rugi', periode: 'September 2026', draf: true }, 'cetak', W));
 ok('cetakan pertama No. 100: dokumenCetak {nomor 100, jenis, judul, cara cetak, kopVersi 1, draf}; berikutnya 101; riwayat menyebutnya', C1.nomor === 100 && C1.dokumen[0].koleksi === 'dokumenCetak' && C1.dokumen[0].data.kopVersi === 1 && C1.dokumen[0].data.draf === true && nomorBerikut() === 101 && riwayatCetakan(3)[0].nomor === 100 && /DRAF/.test(riwayatCetakan(3)[0].teks), J(C1));
 ok('cara keluar asing ditolak; nomor awal ≤ nomor terpakai ditolak', /tidak dikenal/.test(susunCetakan({ jenis: 'x', judul: 'x' }, 'fax', W).tolak) && /sudah terpakai/.test(susunAturDokumen({ nomorAwal: '50' }, W).tolak));
+var RP2 = susunAturDokumen({ pakai: { laporan: 'ringkas' } }, W), RP3 = susunAturDokumen({ nomorAwal: '100' }, W);
+ok('LH-2 tukar kop penuh/ringkas tanpa mengetik nomor TIDAK ditolak walau No. 100 sudah tercetak; simpan ulang nomor yang sama juga tidak; nomor berikutnya tetap 101', !RP2.tolak && RP2.dokumen[0].data.pakai.laporan === 'ringkas' && RP2.dokumen[0].data.nomorAwal === 100 && /nomor berikutnya No\. 101/.test(RP2.patch.kabar) && !RP3.tolak);
 
 // ==================== DK2 · LAPORAN BERKOP ====================
 var LR = laporanBerkop('labarugi', '2026-09', 1, KINI);
@@ -449,6 +459,9 @@ var kas36 = function (D) { return D.baris.find(function (r) { return /^Kas \(lac
 var C36 = denganCacheSementara(TH36, function () { return { P: paketBank(PALL, KINI), N: laporanBerkop('neraca', '2025-12', 1, KINI), A: laporanBerkop('aruskas', '2025-12', 3, KINI), kp: kasPada('2025-12-31'), ND: neracaPada('2025-12-31', KINI), NK: neracaPada('2025-12-31', KINI, lpKasAkhirBulan('2025-12')) }; });
 var PB = C36.P; var akA36 = C36.A.baris[C36.A.baris.length - 1], pyA36 = C36.A.baris.find(function (r) { return /Penyesuaian/.test(r.nama); });
 ok('paket bank (tutup hari akhir bulan ada): bulan final terakhir Des 2025 → 4 dokumen semua final, tidak ditolak; laba-rugi 3 bulan Okt–Des 2025; neraca per akhir Des 2025', !PB.tolak && PB.daftar.length === 4 && PB.daftar[0].periode === 'Okt 25 – Des 25' && PB.daftar[0].final && PB.daftar[1].jenis === 'neraca' && /31 Des/.test(PB.daftar[1].sub) && PB.daftar[3].jenis === 'omzet' && PB.daftar.every(function (d) { return !d.tolak; }), J(PB.daftar.map(function (d) { return [d.jenis, d.periode, d.final, d.tolak]; })));
+var PBo = PB.daftar.find(function (d) { return d.jenis === 'omzet'; });
+ok('LL-4 paket bank: rekap omzet 12 bulan BERAKHIR di bulan final terakhir (Des 2025) — semua bulannya final / sebelum ada catatan, tidak ada bulan berjalan / belum tutup buku', !!PBo && PBo.R.daftar[11].key === '2025-12' && PBo.R.daftar.every(function (b) { return b.final || b.absen || b.tanpaPotret; }) && /12 bulan sampai Desember 2025/.test(PBo.periode)
+  && /Rekap omzet 12 bulan sampai Desember 2025/.test(PB.isi.find(function (x) { return x.id === 'omzet'; }).nama), J(PBo && [PBo.periode, PBo.R.daftar.map(function (b) { return [b.key, b.final, b.absen]; })]));
 ok('39b-36 neraca Des 2025 (final): kas = hitungan tutup hari TERAKHIR bulan itu (31 Des, 7.500.000 — bukan 30 Des 7.300.000), jumlah harta = kewajiban & modal, catatan menyebut sumbernya (aset = kas + aset tetap 5.000.000 isian owner di atas); kekayaan (total) dari kas yang sama, bentuk objek neraca tetap; mesin tidak diubah (kasPada 31 Des tetap null, neraca per tanggal bawaan tetap memakai mesin)',
   kas36(C36.N) === 7500000 && !C36.N.tolak && C36.N.baris.find(function (r) { return r.nama === 'Jumlah harta'; }).n === C36.N.baris.find(function (r) { return r.nama === 'Jumlah kewajiban & modal'; }).n && /^Kas Rp7\.500\.000 = hitungan fisik tutup hari 31 Des 2025\. Aset Rp12\.500\.000 = /.test(C36.N.catatan)
     && C36.kp === null && C36.ND.N.kas === null && /titik kas belum disetel/.test(C36.ND.tolak)
@@ -476,6 +489,15 @@ ok('UU36-2 layar Neraca 31 Des 2025 (bulan final): kas 7.500.000 dari hitungan t
     && C36t.tengah.N.kas === null && C36t.tengah.total === null && /^Kas per 15 Des 2025 belum bisa dihitung — bulan Desember 2025 sudah final dan titik kas sekarang lebih muda\. Neraca akhir Desember 2025 \(hitungan fisik tutup hari akhir bulan\) ada di Dokumen/.test(C36t.tengah.tolak)
     && !/belum disetel/.test(C36t.tengah.tolak + ' ' + C36t.tengah.harta[0].ket + ' ' + C36t.tengah.catatan) && J(NT('2026-09-19', KINI, false)) === J(neracaPada('2026-09-19', KINI)),
   J(NT ? [C36t.akhir.N.kas, C36t.akhir.tolak, C36t.tengah.tolak, C36t.tengah.harta[0], C36t.tengah.catatan] : 'neracaTanggal tidak ada'));
+var C3 = denganCacheSementara([tt36('th-260831', '2026-08-31', 1000000, 300000, 4000000)], function () { return { N: laporanBerkop('neraca', '2026-08', 1, KINI), A: laporanBerkop('aruskas', '2026-08', 1, KINI), T: neracaTanggal('2026-08-31', KINI, false), T2: neracaTanggal('2026-08-28', KINI, false), K: lpKasAkhirBulan('2026-08'), A9: laporanBerkop('aruskas', '2026-09', 1, KINI) }; });
+ok('LH-3 bulan DRAF yang lebih tua dari titik kas (Agu 2026, titik 15 Sep): neraca & arus kas berkop memakai hitungan tutup hari 31 Agu (sama dengan kas awal Sep), tidak ditolak "titik kas belum disetel"; tanggal lain di bulan itu ditolak dengan sebab yang benar',
+  C3.K.kas === 7300000 && !C3.N.final && kas36(C3.N) === 7300000 && !C3.N.tolak && C3.A.baris[C3.A.baris.length - 1].n === 7300000 && !C3.A.tolak && C3.A9.baris[0].n === 7300000 && C3.T.N.kas === 7300000 && !C3.T.tolak && C3.T2.N.kas === null
+    && /titik kas sekarang \(15 Sep 2026\) lebih muda dari tanggal itu/.test(C3.T2.tolak) && !/belum disetel/.test(C3.N.tolak + C3.A.tolak + C3.T2.tolak), J([C3.K, kas36(C3.N), C3.N.tolak, C3.A.tolak, C3.A9.baris[0], C3.T.tolak, C3.T2.tolak]));
+// penyanggah paket D+F (3 Des 2026): bulan DRAF tanpa hitungan tutup hari akhir bulan ditolak dengan sebabnya, tanpa kalimat "Bulan final …" (dokumennya bercap DRAF)
+var C3b = { N: laporanBerkop('neraca', '2026-08', 1, KINI), A: laporanBerkop('aruskas', '2026-08', 1, KINI), T: neracaTanggal('2026-08-31', KINI, false), F: lpKasAkhirBulan('2026-08') };
+ok('LH-3 bulan DRAF tanpa hitungan tutup hari 31 Agu: ditolak "lebih tua dari titik kas", BUKAN "Bulan final …" (neraca & arus kas berkop, layar Neraca); kalimat bulan final tetap untuk bulan final',
+  !!C3b.N.tolak && !!C3b.A.tolak && !!C3b.T.tolak && !/Bulan final/.test(C3b.N.tolak + ' ' + C3b.A.tolak + ' ' + C3b.T.tolak) && /lebih tua dari titik kas/.test(C3b.N.tolak) && /lebih tua dari titik kas/.test(C3b.T.tolak) && /Bulan final memakai/.test(C3b.F.tolak),
+  J([C3b.N.tolak, C3b.A.tolak, C3b.T.tolak]));
 // paket A (UK-11): uang keluar brankas 31 Des 2025 jam 22:00 (SESUDAH tutup 21:00) — dokumen tutup 31 Des lalu ditulis ulang 3 Jan (penjelasan, diubahPada dicap ulang).
 // Kas akhir Desember & kas pada 31 Des tetap memuat catatan sesudah tutup itu: jam pasang salinan = jam tutup (wtPatokanDariTutup), bukan diubahPada.
 var U11 = TH36.slice(0, 2).concat([{ koleksi: 'tutupHari', data: Object.assign({}, TH36[2].data, { diubahPada: '2026-01-03T02:00:00.000Z', penjelasan: { teks: 'uji tulis ulang', tanggal: '2026-01-03', jam: '09:00' } }) },
@@ -729,9 +751,11 @@ def neraca_layar(t):
     hitungan tutup hari akhir bulan / kalimat tolak yang benar), bukan neracaPada tanpa kas bulan final; hero bulan final memakai kalimat tolak itu."""
     out = []
     if t.count('LP.neracaTanggal(') != 2 or 'LP.neracaPada(' in t: out.append('layar Neraca masih memakai neracaPada tanpa kas bulan final (gambar / keluarkan)')
-    if "(sampai && D.final ? NP.tolak + '.' :" not in t: out.append('hero Neraca bulan final masih menyebut "titik kas belum disetel"')
+    if "(sampai && NP.tolak ? NP.tolak + '.' :" not in t: out.append('hero Neraca bulan final masih menyebut "titik kas belum disetel"')
     # keputusan owner 8 Okt (K9): kertas Neraca untuk tanggal yang dipilih (gambar & keluarkan) memuat kalimat modal awal yang sama dengan Neraca berkop
     if t.count('D.catatan = LP.catatanNeracaBerkop(NP);') != 2 or 'D.catatan = NP.catatan' in t: out.append('kertas Neraca tanggal pilihan tanpa kalimat modal awal (K9)')
+    # LL-4: kertas Rekap Omzet paket bank (pratinjau & keluarkan) berakhir di bulan final terakhir, bukan bulan berjalan
+    if t.count('dokRekap(D.kiniOmzet, D.periode)') != 2: out.append('paket bank: kertas Rekap Omzet kembali sampai bulan berjalan (LL-4)')
     return out
 
 
@@ -779,7 +803,8 @@ if __name__ == '__main__':
                           ('39b-37 U37-U4 laporan.js: kartu rekap harian tanpa baris retur nota bon', lap.replace("{ nama: 'Retur nota bon (bon dipotong)', teks: RP(LP.lpReturBonHari(R)) }, ", '', 1)),
                           ('UU36-2 laporan.js: kertas Neraca yang dikeluarkan memakai neracaPada lagi', lap.replace('const NP = LP.neracaTanggal(st().sampaiN, kini(), D.final);', 'const NP = LP.neracaPada(st().sampaiN, kini());', 1)),
                           ('K9 laporan.js: kertas Neraca tanggal pilihan memakai catatan neraca saja (tanpa kalimat modal awal)', lap.replace('D.catatan = LP.catatanNeracaBerkop(NP);', 'D.catatan = NP.catatan;', 1)),
-                          ('UU36-2 laporan.js: hero Neraca bulan final kembali "titik kas belum disetel"', lap.replace("(sampai && D.final ? NP.tolak + '.' :", "(false ? NP.tolak + '.' :", 1)),
+                          ('LL-4 laporan.js: kertas Rekap Omzet paket bank sampai bulan berjalan', lap.replace('dokRekap(D.kiniOmzet, D.periode)', 'dokRekap()')),
+                          ('UU36-2 laporan.js: hero Neraca bulan final kembali "titik kas belum disetel"', lap.replace("(sampai && NP.tolak ? NP.tolak + '.' :", "(false ? NP.tolak + '.' :", 1)),
                           # ---- paket brief 9 Okt (butir 3·4·5): kartu Per merek
                           ('paket brief laporan.js: kartu Per merek tidak dipasang di Laba tablet/Mac', lap.replace('h`${panel}${deret}${keMana}${merek}`', 'h`${panel}${deret}${keMana}`', 1)),   # P1 (27 Nov 2026): kartu Deret bulanan disisipkan di kolom yang sama — jangkar diperbarui
                           ('paket brief laporan.js: penjaga Per merek yang meleset digambar sebagai teks biasa (diam)', lap.replace('h`<div class="pita-info awas" data-k="mr-jaga">', 'h`<div class="k2" data-k="mr-jaga">', 1)),
@@ -855,7 +880,11 @@ if __name__ == '__main__':
             'sakelar NPWP di kop tidak tersimpan': js.replace("d.npwpDiKop = draf.npwpDiKop === undefined ? !!I.npwpDiKop : draf.npwpDiKop === true;", "d.npwpDiKop = false;"),
             'NPWP tidak diperiksa panjangnya': js.replace("if (d.npwp && [15, 16].indexOf(lpDigit(d.npwp).length) < 0) return 'NPWP harus 15 atau 16 angka", "if (false) return 'NPWP harus 15 atau 16 angka"),
             'simpan identitas tidak menaikkan versi kop': js.replace("const versi = I.versi + 1; const riwayat =", "const versi = I.versi; const riwayat ="),
-            'kop ringkas tidak ikut ke setelan struk (nota memakai kop lain)': js.replace("{ koleksi: 'aturanToko', data: { id: 'struk', tanggal: w.tanggal, jam: w.jam, kop: { nama: d.nama.slice(0, 40), alamat: d.alamat.slice(0, 80), telp: d.telepon.slice(0, 30) },", "{ koleksi: 'aturanToko', data: { id: 'struk', tanggal: w.tanggal, jam: w.jam, kop: S.kop,"),
+            'kop ringkas tidak ikut ke setelan struk (nota memakai kop lain)': js.replace("{ koleksi: 'aturanToko', data: { id: 'struk', tanggal: w.tanggal, jam: w.jam, kop: { nama: d.nama !== (I.nama || '') ? d.nama.slice(0, 40) : S.kop.nama, alamat: d.alamat !== (I.alamat || '') ? d.alamat.slice(0, 80) : S.kop.alamat, telp: d.telepon !== (I.telepon || '') ? d.telepon.slice(0, 30) : S.kop.telp, wa: S.kop.wa },", "{ koleksi: 'aturanToko', data: { id: 'struk', tanggal: w.tanggal, jam: w.jam, kop: S.kop,"),
+            'LH-8: neraca tidak menghitung kasbon owner yang dijadikan ambil pribadi': js.replace("prive += priveRentang('', s || '9999-12-31').alih; ", ""),
+            'LH-2: tukar kop ditolak "nomor sudah terpakai"': js.replace("if (ubahNomor && n <= terpakai) return", "if (n <= terpakai) return"),
+            'LH-1: simpan kop menghapus nomor WhatsApp toko dari setelan struk': js.replace("d.telepon.slice(0, 30) : S.kop.telp, wa: S.kop.wa },", "d.telepon.slice(0, 30) : S.kop.telp },"),
+            'LH-1: simpan slogan memasang lagi telepon yang dikosongkan owner di nota': js.replace("telp: d.telepon !== (I.telepon || '') ? d.telepon.slice(0, 30) : S.kop.telp,", "telp: d.telepon.slice(0, 30),"),
             'nomor awal setelan owner diabaikan': js.replace("function nomorBerikut() { return Math.max(nomorTerakhir() + 1, pakaiKop().nomorAwal); }", "function nomorBerikut() { return nomorTerakhir() + 1; }"),
             'salinan nota selalu ke-1 (cetak ulang tidak berjejak)': js.replace("function salinanKe(trxId) { return ambilDokumenCetak().filter((d) => d.jenis === 'nota' && String(d.trxId) === String(trxId)).length + 1; }", "function salinanKe(trxId) { return 1; }"),
             'dokumen dicetak dengan kop belum lengkap': js.replace("if (!tolak && !I.lengkap) tolak = 'Kop belum lengkap: nama & alamat wajib (Setelan → Kop & identitas)';\n  return { jenis: J[0], namaJenis: J[1]", "\n  return { jenis: J[0], namaJenis: J[1]"),
@@ -864,9 +893,14 @@ if __name__ == '__main__':
             # ---- 39b no. 36 (owner 30 Sep): kas akhir bulan final = hitungan fisik tutup hari akhir bulan
             'UK-11: kas akhir bulan memakai diubahPada dokumen tutup hari (ditulis ulang → susulan hilang)': js.replace("  const t = wtPatokanDariTutup(d);\n  const K = ugSaldoDenganSusulan(akhir, t);", "  const t = Object.assign(wtPatokanDariTutup(d), { dipasangPada: String(d.diubahPada || '') });\n  const K = ugSaldoDenganSusulan(akhir, t);"),
             'UK-11: kas pada tanggal memakai diubahPada dokumen tutup hari': js.replace("  const t = wtPatokanDariTutup(d);   // paket A (UK-11): aturan yang sama dengan lpKasAkhirBulan", "  const t = Object.assign(wtPatokanDariTutup(d), { dipasangPada: String(d.diubahPada || '') });"),
-            '39b-36: neraca bulan final memakai kasPada (titik kas sekarang) lagi': js.replace("neracaPada(sampai > iso ? iso : sampai, kini, final ? lpKasAkhirBulan(keKey) : null)", "neracaPada(sampai > iso ? iso : sampai, kini, null)"),
-            '39b-36: arus kas bulan final memakai kasPada lagi': js.replace("const KA = final ? lpKasAkhirBulan(keKey) : null, KW = final ? lpKasAkhirBulan(lpGeserBulan(bulan[0], -1)) : null;", "const KA = null, KW = null;"),
-            'UU36-2: akhir bulan final di layar Neraca tanpa kas tutup hari akhir bulan': js.replace("if (sampai === akhirBulanIso(key)) return neracaPada(sampai, kini, lpKasAkhirBulan(key));", ""),
+            'LL-4: rekap omzet paket bank sampai bulan berjalan': js.replace("R: rekapOmzet(kiniF), kiniOmzet: kiniF }", "R, kiniOmzet: null }"),
+            '39b-36: neraca bulan final memakai kasPada (titik kas sekarang) lagi': js.replace("neracaPada(sampai > iso ? iso : sampai, kini, final ? lpKasAkhirBulan(keKey) : lpKasLampau(sampai, iso))", "neracaPada(sampai > iso ? iso : sampai, kini, final ? null : lpKasLampau(sampai, iso))"),
+            'LH-3: neraca berkop bulan draf lampau ditolak "titik kas belum disetel"': js.replace("neracaPada(sampai > iso ? iso : sampai, kini, final ? lpKasAkhirBulan(keKey) : lpKasLampau(sampai, iso))", "neracaPada(sampai > iso ? iso : sampai, kini, final ? lpKasAkhirBulan(keKey) : null)"),
+            '39b-36: arus kas bulan final memakai kasPada lagi': js.replace("const KA = final ? lpKasAkhirBulan(keKey) : lpKasLampau(sampai, iso), KW = final ? lpKasAkhirBulan(lpGeserBulan(bulan[0], -1)) : null;", "const KA = final ? null : lpKasLampau(sampai, iso), KW = null;"),
+            'LH-3: arus kas berkop bulan draf lampau ditolak "titik kas belum disetel"': js.replace(": lpKasLampau(sampai, iso), KW", ": null, KW"),
+            'LH-3 penyanggah: bulan draf lampau ditolak dengan kalimat bulan final': js.replace("ingatKasPada(sampai) === null ? lpKasAkhirBulan(lpKey(sampai), true) : null; }", "ingatKasPada(sampai) === null ? lpKasAkhirBulan(lpKey(sampai)) : null; }"),
+            'LH-3: layar Neraca tanggal draf lampau ditolak "titik kas belum disetel"': js.replace("if (NP0.N.kas !== null || !ambilTitikKas()) return NP0;", "return NP0;"),
+            'UU36-2: akhir bulan final di layar Neraca tanpa kas tutup hari akhir bulan': js.replace("if (sampai === akhirBulanIso(key)) return neracaPada(sampai, kini, lpKasAkhirBulan(key, !final));", ""),
             'UU36-2: tanggal lain di bulan final ditolak "titik kas belum disetel"': js.replace("const NP = neracaPada(sampai, kini); if (NP.N.kas !== null) return NP;", "return neracaPada(sampai, kini);"),
             'UU36-1: selisih laci tutup hari di arus kas berkop kembali disebut "penyesuaian titik kas … bukan uang yang bergerak"': js.replace("const lk = selisih === null ? 0 : LKK.n;", "const lk = 0;"),
             'UU36-1: baris lebih/kurang kas arus kas bernama lain dari laba-rugi': js.replace("[{ nama: lpNamaLebihKurang({ nLebihKurang: LKK.malam }), n: lk }]", "[{ nama: 'Penyesuaian titik kas (disetel ulang dalam periode)', n: lk }]"),

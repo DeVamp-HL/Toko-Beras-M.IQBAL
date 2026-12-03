@@ -8,7 +8,7 @@
 export const JC_MAKS_HARI = 3000;        // paling banyak tulisan satu hari yang dibaca (hari tersibuk cadangan 25 Nov ± 300) — lebih = disebut "terpotong"
 export const JC_MAKS_CATATAN = 300;      // riwayat satu catatan
 export const JC_HARI_CADANGAN = 30;      // log yang ikut cadangan berkas (keputusan owner 27 Nov 2026)
-export const JC_MAKS_CADANGAN = 20000;   // batas aman baca log cadangan (30 hari × ± 190 = ± 5.700)
+export const JC_MAKS_CADANGAN = 10000;   // LL-1: Firestore menolak limit() di atas 10.000 (cadangan 29 Nov tanpa log karena 20.000) — 30 hari × ± 190 = ± 5.700
 export const JC_TAMPIL = 300;            // baris yang digambar sekali (sisanya disebut)
 const jcDua = (n) => (n < 10 ? '0' : '') + n;
 const jcIsoLokal = (d) => d.getFullYear() + '-' + jcDua(d.getMonth() + 1) + '-' + jcDua(d.getDate());

@@ -74,6 +74,10 @@ ok('menit: pembanding = kemarin jendela yang sama (13:30 → 80.000, 1 nota, +27
 R = susunRingkasan('langsung', ix, KINI);
 ok('langsung: nota ke-6 hari ini · kemarin jam segini nota ke-2; lapis luar = 15 menit terakhir (13:55 + 14:05 → 100.000, 2 nota)', /Nota ke-6 hari ini · kemarin jam segini nota ke-2/.test(R.banding) && /15 menit terakhir/.test(R.lapisan[0].nama) && R.lapisan[0].nilai === 'Rp100.000' && R.lapisan[0].ket === '2 nota', R.banding + ' | ' + JSON.stringify(R.lapisan[0]));
 ok('langsung: umpan = nota hari ini terbaru dulu, nota dua baris digabung (+1), QRIS disebut', R.umpan.length === 6 && R.umpan[0].jam === '15:30' && R.umpan.some(function (u) { return /\+1/.test(u.isi) && u.rp === 75000; }) && R.umpan.some(function (u) { return /QRIS/.test(u.isi); }), JSON.stringify(R.umpan));
+var rowL = { id: 'll11', tanggal: '2026-09-19', jam: '14:06', caraBayar: 'Tunai', jenis: 'literan', merkSumber: 'Wadah Contoh', dariWadah: 'Contoh', jumlahLiter: 2.5, totalKg: 2.1, hargaTotal: 30000, hppTotalSaatJual: 27000 };
+var RL = denganCacheSementara([{ koleksi: 'penjualan', data: rowL }], function () { return susunRingkasan('langsung', bangunIndeks(), KINI); });
+var uL = RL.umpan.find(function (u) { return u.jam === '14:06'; });
+ok('LL-11 umpan "Nota hari ini" menulis baris nota seperti Jual › Riwayat (nama wadah, bukan nama buku dalam "Wadah …")', !!uL && uL.isi.indexOf(rwTeksBaris(rowL)) === 0 && !/Wadah Contoh/.test(uL.isi), JSON.stringify([uL, rwTeksBaris(rowL)]));
 ok('langsung: sejak nota terakhir = 2 menit (14:05), nota berjam 15:30 tidak membuatnya negatif', R.sejakNotaMenit === 2, String(R.sejakNotaMenit));
 R = susunRingkasan('hari', ix, KINI);
 ok('hari: angka = MINGGU INI berjalan (Sen 14 → Sab 19) = 1.000.000 + 880.000 + 1.474.000 = 3.354.000', R.angka === 3354000 && R.judul === 'Minggu ini · per hari · berjalan', String(R.angka));
@@ -95,13 +99,16 @@ pasok('piutangMutasi', piu0.concat([{ id: 'm11', tanggal: '2026-09-10', namaPela
 var P5 = susunPerhatian(); var h5 = P5.find(function (x) { return /Hapus buku yang ternyata dibayar/.test(x.teks); });
 ok('perhatian 39b-4 B1: bon 100.000 dihapus buku lalu dibayar 100.000 (katalog kasir basi) → "Hapus buku yang ternyata dibayar · 1 nama (Yoga)" Rp100.000, AWAS — BUKAN "Kelebihan bayar pelanggan"', h5 && h5.teks === 'Hapus buku yang ternyata dibayar · 1 nama (Yoga) — hapus bukunya perlu dibalik, bukan uang pelanggan' && h5.nilai === 'Rp100.000' && h5.awas && !P5.some(function (x) { return /Kelebihan bayar pelanggan/.test(x.teks); }), JSON.stringify(P5));
 pasok('piutangMutasi', piu0);
-// Paket F1 (owner 8 Okt 2026): bon lama pemasok yang BERGULIR (kartu "bon lama ikut kedatangan terakhir") tidak punya umur tetap → tidak ikut "bon tertua"
+// Paket F1 (owner 8 Okt 2026) + LL-9: bon lama pemasok yang BERGULIR (kartu "bon lama ikut kedatangan terakhir") berumur sejak kedatangan terakhir pemasoknya — sama dengan Bon pemasok
 var up0 = cacheMentah('utangPemasok').slice(), pc0 = cacheMentah('pemasokCat').slice();
 pasok('utangPemasokMutasi', up0.concat([{ id: 9801, tipe: 'saldoAwal', pemasok: 'PEMASOK LAMA', nominal: 5000000, tanggal: '2026-08-25', jam: '23:02', bonTanggal: '2026-07-01', catatan: 'contoh' }]));
 var PF0 = susunPerhatian().find(function (x) { return /Utang ke pemasok/.test(x.teks); });
 pasok('pemasokCatatan', pc0.concat([{ id: 'pemasok lama', nama: 'PEMASOK LAMA', bonLamaBergulir: true }])); var PF1 = susunPerhatian().find(function (x) { return /Utang ke pemasok/.test(x.teks); });
-pasok('utangPemasokMutasi', up0); pasok('pemasokCatatan', pc0);
-ok('perhatian F1: bon lama 1 Jul → "bon tertua N hari"; kartu pemasoknya bergulir → baris utang tetap Rp5.000.000 tanpa "bon tertua"', PF0 && /bon tertua \d+ hari/.test(PF0.teks) && PF0.nilai === 'Rp5.000.000' && PF1 && !/bon tertua/.test(PF1.teks) && PF1.nilai === 'Rp5.000.000', JSON.stringify([PF0, PF1]));
+var bt0 = cacheMentah('batch').slice(); pasok('batchMasuk', bt0.concat([{ id: 'b98', tanggal: '2026-09-10', jam: '08:00', pemasok: 'PEMASOK LAMA', caraBayar: 'tunai', biayaBongkar: 0, merkList: [{ id: 'b980', merk: 'Anggrek', satuan: 'karung', beratKarung: 25, jumlahKarung: 2, totalKg: 50, hargaPerKg: 15000, subtotalHarga: 750000 }] }]));
+var PF2 = susunPerhatian().find(function (x) { return /Utang ke pemasok/.test(x.teks); }); var SB2 = susunBon(new Date());   /* susunPerhatian & umur bon mesin memakai tanggal perangkat */ var tua2 = Math.max.apply(null, [0].concat(SB2.bon.map(function (b) { return b.umur || 0; })));
+pasok('batchMasuk', bt0); pasok('utangPemasokMutasi', up0); pasok('pemasokCatatan', pc0);
+var nTua = function (P) { var m = P && /bon tertua (\d+) hari/.exec(P.teks); return m ? Number(m[1]) : null; };
+ok('perhatian F1 + LL-9: bon lama 1 Jul → "bon tertua N hari"; kartu bergulir tanpa kedatangan baru → umur tetap sama; sesudah kedatangan 10 Sep → "bon tertua" = umur terbesar di Bon pemasok (satu aturan)', PF0 && nTua(PF0) > 0 && PF0.nilai === 'Rp5.000.000' && nTua(PF1) === nTua(PF0) && PF2 && nTua(PF2) === tua2 && nTua(PF2) < nTua(PF0), JSON.stringify([PF0 && PF0.teks, PF1 && PF1.teks, PF2 && PF2.teks, tua2]));
 var K = susunKas(KINI);
 ok('kas: tanpa titik kas di perangkat → MENOLAK menyebut saldo; arus hari ini tetap dari buku kas: laci 1.274.000 · rekening 200.000', K.adaTitik === false && K.total === null && K.masukLaci === 1274000 && K.masukRek === 200000 && K.keluar === 0, JSON.stringify(K));
 localStorage.setItem('miqbal_titik_kas_v1', JSON.stringify({ tanggal: '2026-09-18', laci: 1000000, rekening: 500000, amplop: 0, brankas: 0 }));
@@ -290,7 +297,7 @@ var SN = denganCacheSementara([{ koleksi: 'penyesuaianStok', data: { id: 'snF3',
 ok('kartu Biaya: susut & selisih stok MINUS (stok bertambah) tetap jadi baris (angka bertanda minus) dan baris-baris menjumlah ke "Semua biaya"', SN.susut && SN.susut.n < 0 && Math.abs(SN.jumlah - SN.semua) < 0.5, J(SN));
 ok('pemicu (ambang owner 1%): yang naik = pemicuBiaya().naik, tiap baris punya tujuan layar (dari peringatan Kendali biaya)', LM.pemicu.length > 0 && J(LM.pemicu.map(function (r) { return r.id; })) === J(LM.naik) && LM.pemicu.every(function (r) { return r.tujuan && r.tujuan.ke; }), J([LM.pemicu, LM.naik]));
 // ---- STOK & WADAH
-var DBr = daftarBarang(); var harap = DBr.filter(function (b) { return b.jenis === 'karung' && !b.wadahStok && Math.abs(b.sisa) > 0.004; });
+var DBr = daftarBarang(); var harap = DBr.filter(function (b) { return b.jenis === 'karung' && !b.wadahStok && (Math.abs(b.sisa) > 0.004 || b.laju > 0); });   /* DB-1 */
 ok('stok per merek = Stok › Gudang (daftarBarang): sisa kg & perkiraan hari sama, buku wadah tidak ikut, urut kg terbesar (Angsa sebelum Anggrek — abjad terbalik)', D.stok.merek.length === harap.length && harap.length >= 2 && D.stok.merek[0].nama === 'Angsa' && D.stok.merek[1].nama === 'Anggrek' && D.stok.merek.every(function (m, i) { var b = harap.find(function (x) { return x.nama === m.nama; }); return b && b.sisa === m.kg && b.hariHabis === m.hari && (i === 0 || D.stok.merek[i - 1].kg >= m.kg); }), J([D.stok.merek, harap.map(function (b) { return [b.nama, b.sisa]; })]));
 var SW = susunWadah(null);
 ok('wadah = Stok › Wadah literan (susunWadah): jumlah, nama, isi & terakhir diisi sama', D.stok.wadah.length === SW.daftar.length && D.stok.wadah.every(function (w, i) { var s = SW.daftar[i]; return w.nama === s.nama && w.no === s.no && w.isiKg === (s.diketahui ? s.sisaKg : null) && w.terakhirTanggal === (s.isiTerakhirTanggal || ''); }), J([D.stok.wadah.length, SW.daftar.length]));
@@ -322,7 +329,7 @@ ok('tren hari sebelum catatan pertama (25 Jun): 7 batang ABSEN (bukan nol), sisa
 var asliDB = daftarBarang; daftarBarang = function () { throw new Error('rusak uji'); };
 var DG; try { DG = susunDasbor(KINI, 'hari'); } catch (e) { DG = { lempar: String(e) }; } daftarBarang = asliDB;
 // ---- paket brief 9 Okt: MUTU USAHA = fungsi sumber layarnya apa adanya
-var Q = D.mutu, Tq = tertagihBon(KINI), Uq = umRingkas(KINI), Hq = hetHargaKasir(KINI), Rq = rekapTimbangMutu({}), Mq = merekBulan(hariIniIso(KINI).slice(0, 7), KINI), TTq = merekTeratas(Mq, 'margin', 3);
+var Q = D.mutu, Tq = tertagihBon(KINI), Uq = umRingkas(KINI), Hq = hetHargaKasir(KINI), Rq = rekapTimbangMutu({ dari: hariIniIso(KINI).slice(0, 7) + '-01', sampai: akhirBulanIso(hariIniIso(KINI).slice(0, 7)) }),   /* DB-10: per bulan kartu */ Mq = merekBulan(hariIniIso(KINI).slice(0, 7), KINI), TTq = merekTeratas(Mq, 'margin', 3);
 ok('mutu usaha: tertagih · lambat laku · merek teratas · susut % · HET · timbang & mutu = fungsi sumber layarnya (satu sumber)', !!Q && !Q.galat && !Q.tertagih.galat && Q.tertagih.rataTeks === Tq.rataTeks
   && Q.umur.lambat === Uq.lambat.length && Q.het.nAtas === Hq.nAtas && Q.het.keadaan === Hq.keadaan && Q.mutu.kedatangan === Rq.total.kedatangan && Q.mutu.awas === Rq.total.kedatanganAwas
   && Q.merek.teratas.length === TTq.daftar.length && (!TTq.daftar.length || (Q.merek.teratas[0].merek === TTq.daftar[0].merek && Q.merek.teratas[0].margin === TTq.daftar[0].margin)) && Q.merek.susutPct === (Mq.susut ? Mq.susut.pct : null) && typeof Q.merek.susutTinggi === 'number' && Q.merek.susutTinggi === (Mq.susut && Array.isArray(Mq.susut.tinggi) ? Mq.susut.tinggi.length : 0),
@@ -407,7 +414,8 @@ if __name__ == '__main__':
     js = bundel_baru.bundel(MODUL)
     if '--kontrol' in sys.argv:
         rusak = {
-            'F1 Beranda: bon lama bergulir ikut "bon tertua"': js.replace("const gulir = {}; ambilPemasokCatatan().forEach((c) => { if (c && c.bonLamaBergulir === true) gulir[String(c.id)] = true; });", "const gulir = {};"),
+            'LL-11: umpan Ringkasan menulis nama buku dalam': js.replace("o.isi.push(rwTeksBaris(p))", "o.isi.push((p.merkSumber || '') + ' ' + String(p.jumlahLiter || 0) + ' L')"),
+            'F1 / LL-9 Beranda: bon lama bergulir berumur dari tanggal bon asli': js.replace("const umurBon = (px, b) => { const g = gulirBon(G, px.pemasok, b);", "const umurBon = (px, b) => { const g = '';"),
             '39b-19: sel per jam tidak mengurangi retur': js.replace("rkReturMenit(ix, hari).forEach((x) => { if (x.m === null) return; const j = Math.floor(x.m / 60); isi[j] = (isi[j] || 0) - x.uang; });", ""),
             '39b-19: angka minus tanpa titik ribuan': js.replace("if (n < 0) g[0] = '−' + g[0]; return g; };", "return RP(n).replace(/^Rp\\s?/, 'Rp ').split(/[ .]/).map((t, i) => (i >= 2 ? '.' + t : t)); };"),
             '39b-19: sel minus lebar NaN': js.replace("const v = typeof c.v === 'number' ? Math.max(0, c.v) : 0;", "const v = typeof c.v === 'number' ? c.v : 0;"),

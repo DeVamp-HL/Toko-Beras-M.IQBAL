@@ -150,7 +150,7 @@ export function mulai(saatAkun) {
     const tadi = status.akun; status.akun = akun; status.masuk = bisaBekerja(akun); status.email = akun.email || '';
     if (status.masuk) {
       if (!tadi || tadi.uid !== akun.uid || tadi.peran !== akun.peran) { cabutPendengar(); pasangPendengar(akun); }
-      setelSumber('firestore', 'Firestore toko'); setelPenulis({ tulis: tulisBerkas, hapus: hapusBerkas, arsipkan: arsipkanBerkas, bacaArsip: bacaArsipBerkas, pulihkan: pulihkanBerkas, perbarui: perbaruiBerkas });
+      setelSumber('firestore', 'Firestore toko'); setelPenulis({ tulis: tulisBerkas, arsipkan: arsipkanBerkas, bacaArsip: bacaArsipBerkas, pulihkan: pulihkanBerkas, perbarui: perbaruiBerkas });
       pasangDenyut(); pasangPenerbitKatalog();
       if (akun.jenis === 'owner') periksaNisanSah();
     } else { cabutPendengar(); }   // nonaktif / belum terdaftar / keluar: NOL pendengar koleksi toko, dan angka di memori dikosongkan
@@ -560,7 +560,7 @@ export async function tulisBerkas(daftar, hapus, opsi) {
   });
   // owner 7 Okt: tiap hapus koleksi hemat + BATU NISAN di batch yang SAMA (kabar hapus untuk perangkat yang hemat baca) — hanya sesudah aturan v7 terbukti,
   // dan hanya kalau batch tetap muat (≤ 490 tulisan; batas Firestore 500): tidak muat = hapus seperti dulu, nisannya ditulis pendeteksi harian
-  const pakaiNisan = _nisanSah && isi.length * 2 + H.length * 2 + 1 + H.filter((x) => hbHemat(x.koleksi)).length <= 490;
+  const pakaiNisan = _hematNyala && _nisanSah && isi.length * 2 + H.length * 2 + 1 + H.filter((x) => hbHemat(x.koleksi)).length <= 490;
   H.forEach((x) => {   // hanya owner sampai di sini (periksaKiriman menolak hapus bukan-owner)
     b.delete(doc(db, x.koleksi, String(x.id)));
     if (pakaiNisan && hbHemat(x.koleksi)) b.set(doc(db, HB_KOLEKSI_NISAN, nisanId(x.koleksi, x.id)), nisanDok(x.koleksi, x.id, akun.uid));
@@ -583,15 +583,6 @@ export async function tulisBerkas(daftar, hapus, opsi) {
   if (opsi && opsi.tunggu) return Promise.race([janji, new Promise((r) => setTimeout(() => r({ antre: true, pesan: 'server belum mengaku dalam 30 detik' }), 30000))]);
   // tunggu sebentar: kalau server mengaku dalam 1,5 detik → ok; kalau tidak → antre (offline / lambat), bukan gagal
   return Promise.race([janji, new Promise((r) => setTimeout(() => r({ antre: true }), 1500))]);
-}
-export async function hapusBerkas(daftar) {
-  if (!db) throw new Error('belum tersambung');
-  if (!status.akun || status.akun.jenis !== 'owner') { const p = periksaKiriman(status.akun, [], daftar, _sumberHak()); return { gagal: true, pesan: p.tolak || 'Hanya owner yang boleh menghapus' }; }   // bukan-owner tidak pernah DELETE (peta §5)
-  const tolakHemat = jagaTulisHemat(); if (tolakHemat) return { gagal: true, pesan: tolakHemat };
-  const b = writeBatch(db);
-  // owner 7 Okt: batu nisan ikut batch yang sama (lihat tulisBerkas)
-  daftar.forEach(({ koleksi, id }) => { b.delete(doc(db, koleksi, String(id))); if (_nisanSah && hbHemat(koleksi) && daftar.length <= 240) b.set(doc(db, HB_KOLEKSI_NISAN, nisanId(koleksi, id)), nisanDok(koleksi, id, status.akun.uid)); if (_hemat) _hemat.catatHapus(koleksi, id); });
-  return Promise.race([b.commit().then(() => ({ ok: true })), new Promise((r) => setTimeout(() => r({ antre: true }), 1500))]);
 }
 // ---- hemat baca: cap jam server, batu nisan, penjaga tulis (owner 7 Okt 2026, siap 2027) ----
 // CAP: hanya koleksi HEMAT (koleksi.js tanpa `kelas`). Koleksi tetap TIDAK dicap: tutupBukuAcara (kirim ulang identik SDK wajib lolos tulisUlangSama v6),
@@ -773,7 +764,6 @@ const tungguServer = (janji, ms) => Promise.race([janji.then((x) => ({ x })), ne
 // antrean / cache data toko / jejak (bukan catatan toko). Dibaca fungsi server (functions/index.js) lewat Admin SDK.
 export const KOLEKSI_NOTIF = 'notifOwner';
 export const appFirebase = () => app;
-export const idPerangkatIni = () => idPerangkat();
 const ownerSaja = () => (!status.akun || status.akun.jenis !== 'owner' ? 'Notifikasi HP hanya untuk akun owner' : '');
 export async function simpanTokenNotif(token) {
   if (!db) throw new Error('belum tersambung'); const tolak = ownerSaja(); if (tolak) return { gagal: true, pesan: tolak };
@@ -929,7 +919,7 @@ export async function bacaFotoBulan(key) {
 export async function bacaLog(saring, batas) {
   if (!db) throw new Error('belum tersambung');
   if (pemilikSaja()) throw new Error(pemilikSaja());
-  const S = saring || {}; const n = Math.max(1, Math.min(20000, Number(batas) || 3000));
+  const S = saring || {}; const n = Math.max(1, Math.min(10000, Number(batas) || 3000));   // LL-1: maksimum limit() Firestore = 10.000
   const q = S.idDok ? query(collection(db, KOLEKSI_LOG), where('idDok', '==', String(S.idDok)), limit(n))
     : query(collection(db, KOLEKSI_LOG), where('pada', '>=', String(S.dari || '')), where('pada', '<', String(S.sampai || '')), orderBy('pada', 'desc'), limit(n));
   const h = await tungguServer(getDocs(q), 60000);

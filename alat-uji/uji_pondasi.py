@@ -141,17 +141,18 @@ pasok('batchMasuk', K1.batchMasuk.filter(function (b) { return b.id !== 'b1'; })
 var PM2 = lam(pdPondasi(KINI), 'pemasok'); ok('7: satu pemasok saja = 100 % dan disebut "SATU pemasok"', Math.abs(PM2.pct - 100) < 1e-9 && /SATU pemasok/.test(PM2.kalimat), J(PM2)); pasang();
 
 // 8 · prakiraan 30 hari
-var DP = lam(P, 'depan'); var KDx = pdKasDepan(S0.total, S1.total, 2000000, 9500000, 4800000);
-ok('8: prakiraan = uang kini + gerak toko − bon jatuh tempo; setor modal 2 jt DIKELUARKAN, bayar pemasok 30 hari 5 + 3 + 1 + 0,5 = 9,5 jt DITAMBAH KEMBALI (tangan)', DP.perkiraan === true && DP.kasDepan === KDx.kasDepan && rinci(DP, '— setor / tarik modal owner (dikeluarkan)') === 'Rp2.000.000' && rinci(DP, '— sudah dibayar ke pemasok (ditambah kembali)') === 'Rp9.500.000' && rinci(DP, 'Bon jatuh tempo ≤ 30 hari') === 'Rp4.800.000 · 1 bon' && rinci(DP, '— uang toko berubah') === RP(S0.total - S1.total) && /^\[PERKIRAAN\]/.test(DP.kalimat), J([DP, KDx, S0.total, S1.total]));
-ok('8: perkiraan uang di atas nol & kas minimum mati = aman', DP.kasDepan > 0 && DP.lampu === 'hijau', J(DP.kasDepan));
-aturDengan([{ id: 'kpiLaba', kasMinimum: DP.kasDepan + 1 }]); ok('8: perkiraan di bawah kas minimum owner (Target & ambang) = kuning', lam(pdPondasi(KINI), 'depan').lampu === 'amber'); aturDengan([]);
+var DP = lam(P, 'depan'); var KDx = pdKasDepan(S0.total, S1.total, 2000000, 1500000, 4800000);
+ok('8 + SL-2: prakiraan = uang kini + gerak toko − bon jatuh tempo; setor modal 2 jt DIKELUARKAN, bayar pemasok 30 hari 9,5 jt — yang ditambah kembali hanya bon LAMA 1,5 jt (bon b2 lahir 2 Nov dibayar 5 + 3 jt = belanja baru, dianggap terulang) (tangan)', DP.perkiraan === true && DP.kasDepan === KDx.kasDepan && rinci(DP, '— setor / tarik modal owner (dikeluarkan)') === 'Rp2.000.000' && rinci(DP, '— sudah dibayar ke pemasok (ditambah kembali)') === 'Rp9.500.000' && rinci(DP, '— di antaranya bon yang lahir dalam 30 hari ini (belanja baru, dianggap terulang — tidak ditambah kembali)') === 'Rp8.000.000 · 2 pembayaran' && rinci(DP, 'Bon jatuh tempo ≤ 30 hari') === 'Rp4.800.000 · 1 bon' && rinci(DP, '— uang toko berubah') === RP(S0.total - S1.total) && /^\[PERKIRAAN\]/.test(DP.kalimat), J([DP, KDx, S0.total, S1.total]));
+ok('SL-2: belanja berbon 8 jt yang langsung dibayar tidak ditambah kembali → perkiraan di bawah nol = MERAH, "TIDAK CUKUP" (dulu hijau)', DP.kasDepan < 0 && DP.lampu === 'merah' && /TIDAK CUKUP/.test(DP.kalimat) && /belanja berbon yang langsung dibayar ±Rp8\.000\.000/.test(DP.kalimat), J([DP.kasDepan, DP.kalimat]));
 pasok('pengaturan', [Object.assign({}, TITIK, { tanggal: '2026-11-01' })]);
 var DP2 = lam(pdPondasi(KINI), 'depan'); ok('8: titik kas disetel sesudah 30 hari lalu & tidak ada hitungan tutup hari → BELUM bisa dihitung, sebabnya disebut (tidak ditebak)', DP2.keadaan === 'belum' && DP2.lampu === 'tanpa' && /30 hari lalu belum bisa dihitung \(tidak ada tutup hari yang menyimpan isi tempat uang/.test(DP2.kalimat), J(DP2));
 // titik kas sudah maju (keadaan toko sehari-hari): uang 30 hari lalu = hitungan fisik tutup hari terakhir pada/sebelum 19 Okt + catatan uang sesudahnya
 pasok('tutupHari', [{ id: 'tl0', tanggal: '2026-10-08', jam: '21:00', titik: { laci: 1, rekening: 1, amplop: 1, brankas: 1 } }, { id: 'tl1', tanggal: '2026-10-11', jam: '21:00', titik: { laci: 9000000, rekening: 500000, amplop: 250000, brankas: 250000 } }, { id: 'tl2', tanggal: '2026-10-25', jam: '21:00', titik: { laci: 7, rekening: 7, amplop: 7, brankas: 7 } }]);
 var KT = lpKasPadaTanggal('2026-10-19'); var P3 = pdPondasi(KINI); var DP3 = lam(P3, 'depan'); var S0b = saldoKantong();
 ok('8: uang 30 hari lalu dari tutup hari TERAKHIR pada/sebelum tanggalnya: 11 Okt 10 jt + nota 12 Okt 300 rb = 10,3 jt (tangan); tutup hari sesudahnya tidak dipakai', KT.kas === 10300000 && /tutup hari 11 Okt/.test(KT.sumber), J(KT));
-ok('8: titik kas sudah maju → prakiraan TETAP terhitung dari hitungan tutup hari; laju tumbuh ikut memakainya', DP3.keadaan === 'ada' && DP3.kasDepan === pdKasDepan(S0b.total, 10300000, 2000000, 9500000, 4800000).kasDepan && /^Rp10\.300\.000 · hitungan fisik tutup hari 11 Okt/.test(rinci(DP3, 'Uang toko 30 hari lalu')) && rinci(lam(P3, 'tumbuh'), 'Uang toko') === (S0b.total < 10300000 ? 'turun ' : 'naik ') + RP(Math.abs(S0b.total - 10300000)), J([DP3, S0b.total]));
+ok('8: titik kas sudah maju → prakiraan TETAP terhitung dari hitungan tutup hari; laju tumbuh ikut memakainya', DP3.keadaan === 'ada' && DP3.kasDepan === pdKasDepan(S0b.total, 10300000, 2000000, 1500000, 4800000).kasDepan && /^Rp10\.300\.000 · hitungan fisik tutup hari 11 Okt/.test(rinci(DP3, 'Uang toko 30 hari lalu')) && rinci(lam(P3, 'tumbuh'), 'Uang toko') === (S0b.total < 10300000 ? 'turun ' : 'naik ') + RP(Math.abs(S0b.total - 10300000)), J([DP3, S0b.total]));
+ok('8: perkiraan uang di atas nol & kas minimum mati = aman', DP3.kasDepan > 0 && DP3.lampu === 'hijau', J(DP3.kasDepan));
+aturDengan([{ id: 'kpiLaba', kasMinimum: DP3.kasDepan + 1 }]); ok('8: perkiraan di bawah kas minimum owner (Target & ambang) = kuning', lam(pdPondasi(KINI), 'depan').lampu === 'amber'); aturDengan([]);
 pasang();
 
 // ---- belum bisa dihitung & galat satu lampu
@@ -481,6 +482,10 @@ ok('rapor kuartal: bentuk dokumen berkop (judul, sub, baris, catatan, kop) denga
 ok('rapor kuartal: syarat kop sama dengan laporan berkop lain (kop belum lengkap → ditolak dengan kalimat yang sama); teks WA-nya memuat judul & nomor', RP4.tolak === laporanBerkop('labarugi', '2026-11', 1, KINI).tolak && /RAPOR KUARTAL K4 2026 — DRAF/.test(teksDokumen(RP4, 7, '2026-11-18')) && /No\. 7/.test(teksDokumen(RP4, 7, '2026-11-18')), J([RP4.tolak, teksDokumen(RP4, 7, '2026-11-18').slice(0, 200)]));
 aturDengan([{ id: 'pondasi', targetKuartal: { '2026-K4': { utangMaks: 4000000 } } }]);
 ok('rapor kuartal: target yang diisi ikut tercetak dengan warnanya', (function () { var D = kwRapor('2026-K4', KINI); return D.baris.some(function (r) { return r.nama === 'Target owner'; }) && /Rp4\.800\.000 · merah$/.test(rb(D, 'Utang hari ini — target Rp4.000.000')); })(), J(kwRapor('2026-K4', KINI).baris.slice(-9)));
+var jem = function (D) { var i0 = D.baris.findIndex(function (r) { return r.nama === 'Laba kotor'; }), i1 = D.baris.findIndex(function (r) { return r.nama === 'Laba bersih'; }); return D.baris.slice(i0, i1).reduce(function (a, r) { return a + (r.n || 0); }, 0) - D.baris[i1].n; };
+var RP3 = kwRapor('2026-K3', KINI), RP5 = denganCacheSementara([{ koleksi: 'tutupHari', data: { id: 'th-lh5', tanggal: '2026-09-10', jam: '21:00', selisihLaci: 50000 } }], function () { return kwRapor('2026-K3', KINI); });
+ok('LH-5 rapor kuartal MENUTUP: laba kotor − biaya toko ± susut / hapus buku / lebih-kurang kas / aset tetap = laba bersih (pos yang tidak nol ditulis sebaris; tanpa pos = tanpa baris)', Math.abs(jem(RP4)) < 0.5 && Math.abs(jem(RP3)) < 0.5 && Math.abs(jem(RP5)) < 0.5
+  && RP5.baris.some(function (r) { return /^Lebih\/kurang kas/.test(r.nama) && r.n === 50000; }) && !RP3.baris.some(function (r) { return /^Lebih\/kurang kas/.test(r.nama); }), J([jem(RP4), jem(RP3), jem(RP5), RP5.baris.slice(0, 8).map(function (r) { return [r.nama, r.n]; })]));
 aturDengan([]);
 
 // ---- pengingat target kuartal
@@ -536,6 +541,8 @@ STATIS = [
     ('Menu: owner menulis pembagian tugas, staf membacanya di tablet', 'menu', ['data-k="tgs-daftar"', 'tgsSimpan: () => tulis(S.susunTugas(st().tgsDraf || {}, waktu()))', 'function kartuTugas()', 'data-k="staf-tugas"', '${lembar}${daftar}${lembarT}${tugas}', '</div>${kartuTugas()}`;']),
     ('percobaan tidak masuk daftar baca staf (owner saja)', 'rules', ["'produkArsip', 'bukuPegangan', 'rutin'] && staf(['ben', 'karyawan'])"]),   # v25 (paket P6): + rutin
     ('Pondasi memasang kartu Upah & antar + Harta pribadi (paket kelima), dibungkus sendiri', 'laporan', ['data-k="pd-upah-antar"', 'data-k="pd-upah"', 'data-k="pd-antar"', 'data-k="pd-pribadi"', "aman('upah', () => PD.pdUpah(kini()))", "aman('antar', () => PD.pdAntar(kini()))", "aman('pribadi', () => PD.pdPribadi(kini()))", 'data-aksi="pdPribadiSimpan"', '${rantai}${janji}${upahAntar}${luar}']),
+    ('LH-5: layar Kuartal menulis jembatan laba kotor − biaya toko → laba bersih', 'laporan', ['data-k="kw-jembatan"', 'KW.kwJembatan(Q)']),
+    ('LL-6: SIMPAN harta pribadi tanpa mengetik tidak menghapus angka tersimpan', 'laporan', ["pdPribadiSimpan: ({ kunci }) => { const dp = st().drafPribadi; if (!dp || dp.key !== kunci) { set({ kabar: 'Tidak ada yang diubah', kabarAwas: true }); return; }"]),
     ('Pondasi memasang kartu Nilai tambah + skenario harga beli naik (paket keenam)', 'laporan', ['data-k="pd-nilai"', 'data-k="pdn-tambah"', 'data-k="pdn-r-${x.id}"', 'data-k="pdn-kemas"', "aman('nilai tambah', () => PD.pdNilaiTambah(kini()))", 'data-k="pd-beli"', 'data-k="pdh-${x.naikPct}"']),
     ('laporan-logika mengimpor geJenis yang dipakai jenisRentang (bundel uji tidak melihat impor yang hilang)', 'laporanL', ["import { geRingkas, geBaris, geJenis } from './grosir-ecer-logika.js';", 'lpNotaKeMerek(p, g[geJenis(p)], luar)']),
     ('Pondasi memasang kartu Pihak + Tinjauan bulanan (paket ketujuh), dibungkus sendiri', 'laporan', ['data-k="pd-pihak"', 'data-k="pd-tinjauan"', "aman('pihak', () => PD.pdPihak(kini()))", "aman('tinjauan', () => PD.pdTinjauan(kini()))", 'tjSimpan: () => tulis(PD.pdSusunTinjauan(st().tjDraf || {}, waktu(), kini()))', 'phSimpan: () => tulis(PD.pdSusunPihak(st().phDraf || {}, waktu()))', "'drafPribadi', 'phDraf', 'tjDraf'], []);", '${organisasi}${lembarPh}${pihak}${rantai}${janji}${upahAntar}${luar}', '${hero}${lembarTj}${tinjauan}${atur}']),
@@ -561,6 +568,9 @@ STATIS = [
 TERLARANG = ['document.', 'tulisDokumen', "from '../mesin/", 'ambilPenjualan', 'ambilPengeluaranHarian', 'ambilUtangPemasokMutasi', 'ambilSemuaBatch', 'ambilPiutangMutasi', 'hitungLaba', 'hitungArusKas', 'cacheMentah']
 
 RUSAK = [
+    ('SL-2: prakiraan menambah kembali belanja baru yang langsung dibayar', 'baru/js/layar/pondasi-logika.js', "pdKasDepan(kas0, kas1, dModal, bayar - baru, J.rp)", "pdKasDepan(kas0, kas1, dModal, bayar, J.rp)"),
+    ('SL-2: hari bayar tidak memisah bon yang lahir dalam jendela', BP, "if (b.tanggal && String(b.tanggal) >= awal) { bonBaru.n += 1; bonBaru.rp += n; }", ""),
+    ('LH-5: rapor kuartal tanpa jembatan laba kotor → laba bersih', KW, ".concat(kwJembatan(Q).map((b) => rp(b[0], b[1])))", ""),
     ('ambang atas: sama dengan ambang dianggap merah (≥)', PD, "(!(batas > 0) ? 'tanpa' : nilai > batas ? 'merah' : nilai > batas * (1 - PD_DEKAT / 100) ? 'amber' : 'hijau');", "(!(batas > 0) ? 'tanpa' : nilai >= batas ? 'merah' : nilai > batas * (1 - PD_DEKAT / 100) ? 'amber' : 'hijau');"),
     ('ambang bawah: tidak pernah kuning', PD, "nilai < batas ? 'merah' : nilai < batas * (1 + PD_DEKAT / 100) ? 'amber' : 'hijau');", "nilai < batas ? 'merah' : 'hijau');"),
     ('ambang mati tetap diberi warna', PD, "export const pdLampuAtas = (nilai, batas) => (!(batas > 0) ? 'tanpa' : ", "export const pdLampuAtas = (nilai, batas) => (false ? 'tanpa' : "),
@@ -682,6 +692,7 @@ RUSAK = [
     ('Dasbor: pondasi dihitung ulang tiap ganti rentang', DL, "pondasi: lama.pondasi, tren: k('tren') };", "pondasi: k('pondasi'), tren: k('tren') };"),
 ]
 RUSAK_STATIS = [
+    ('LL-6: SIMPAN tanpa mengetik menghapus harta pribadi', 'laporan', "const dp = st().drafPribadi; if (!dp || dp.key !== kunci) { set({ kabar: 'Tidak ada yang diubah', kabarAwas: true }); return; } return tulis(PD.susunPribadi(kunci, dp.n, waktu())); },", "return tulis(PD.susunPribadi(kunci, st().drafPribadi && st().drafPribadi.key === kunci ? st().drafPribadi.n : '', waktu())); },"),
     ('Laporan tanpa kartu Pelanggan di layar lebar', 'laporan', 'h`${daftar}${risiko}${pelanggan}${nilaiTambah}`', 'h`${daftar}${risiko}${nilaiTambah}`'),
     ('Laporan tanpa tab Pondasi', 'laporan', "s.keluarga === 'pondasi' ? gambarPondasi(s, L) : ", ''),
     ('Dasbor tanpa kartu Pondasi', 'dasbor', 'kartuPondasi(D.pondasi)', "''"),

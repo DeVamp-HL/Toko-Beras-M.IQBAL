@@ -27,14 +27,14 @@ import { umRingkas, umNilaiRata, umAtur, umBarang } from './stok-logika.js';
 // P1 (owner 27 Nov 2026): per kg & per merek per rentang (merekRentang — pengumpul Per merek), target untung per kg (setelan Harga), minggu Senin–Minggu
 import { merekRentang, lpTargetKg, lpStatusKg, lpSenin, lpBulanPendek } from './laporan-logika.js';
 import { tertagihBon } from './bon-logika.js';
-import { bpHariBayar, bpHariTeks } from './bon-pemasok-logika.js';
+import { bpHariBayar } from './bon-pemasok-logika.js';
 import { poLamaPenuhi } from './pesanan-logika.js';
 import { rwTerbesar } from './riwayat-logika.js';
 import { ckHppLewat } from './stok-catat-logika.js';
 import { aturHarga } from './harga-logika.js';
 import { JAM_BUKA, JAM_TUTUP } from './ringkasan-logika.js';
-import { ambilPengeluaranHarian, cacheMentah, ingatStokKarung, ingatStokKemasan, ingatPerVersi, catatanPertama } from '../data/toko.js';
-import { RP, ANGKA, hariIniIso, tanggalPendek } from '../inti/format.js';
+import { ambilPengeluaranHarian, ingatStokKarung, ingatStokKemasan, ingatPerVersi, catatanPertama } from '../data/toko.js';
+import { RP, ANGKA, hariIniIso, tanggalPendek, geserBulan } from '../inti/format.js';
 import { akhirBulanIso } from '../mesin/pembantu.js';
 
 // ---------- pembanding BPS (butir 5): konteks, BUKAN target ----------
@@ -138,7 +138,7 @@ export function klMarginBulan(key, kini) {
 }
 
 // ---------- 4 · target margin per jenis & saran harga di katalog ----------
-const klGeserBulan = (key, n) => { const y = Number(key.slice(0, 4)), m = Number(key.slice(5, 7)) - 1 + n; const d = new Date(Date.UTC(y + Math.floor(m / 12), ((m % 12) + 12) % 12, 1)); return d.toISOString().slice(0, 7); };
+const klGeserBulan = geserBulan;   // DB-13: satu rumus (inti/format.js)
 /** Target margin per jenis: owner (aturanToko/kpiLaba) atau BAWAAN = margin terwujud 3 bulan terakhir (awal bulan ke-2 sebelum ini → hari ini) dari mesin. */
 export function klTargetMargin(kini) { const iso = hariIniIso(kini); return ingatPerVersi('klTargetMargin|' + iso, () => klTargetMarginHitung(iso)); }
 function klTargetMarginHitung(iso) {
@@ -194,8 +194,10 @@ export function klSiklusUang(kini) {
   const kurang = bagian.filter((x) => x.hari === null); const hari = kurang.length ? null : bagian.reduce((a, x) => a + x.tanda * x.hari, 0);
   return { hari, bagian, keadaan: kurang.length ? 'belum' : 'ada', kurang: kurang.map((x) => x.nama),
     kalimat: hari === null ? 'Siklus uang belum bisa dihitung — ' + kurang.map((x) => x.nama.toLowerCase() + ': ' + x.ket).join(' · ')
-      : 'Uang toko berputar ±' + String(Math.round(hari * 10) / 10).replace('.', ',') + ' hari: beras ' + klHari(hariStok) + ' di rak + bon ' + klHari(T.rataHari) + ' baru tertagih − pemasok dibayar ' + klHari(B.rataHari) + ' sesudah datang' };
+      : 'Uang toko berputar ' + klSiklusTeks(hari) + ': beras ' + klHari(hariStok) + ' di rak + bon ' + klHari(T.rataHari) + ' baru tertagih − pemasok dibayar ' + klHari(B.rataHari) + ' sesudah datang' + (hari < 0 ? ' — pemasok membiayai stok ±' + klHari(-hari) : '') };
 }
+/** LH-11: siklus uang bisa negatif (pemasok dibayar lebih lama dari beras + bon berputar) — tulis "−4,9 hari", bukan "±-4,9 hari". */
+export const klSiklusTeks = (hari) => (hari < 0 ? '−' : '±') + String(Math.round(Math.abs(hari) * 10) / 10).replace('.', ',') + ' hari';
 const klHari = (h) => (h === null || !isFinite(h) ? '—' : String(Math.round(h * 10) / 10).replace('.', ',') + ' hari');
 
 // ---------- P1 · KPI per kg, stok dalam RUPIAH & deret bulanan (owner 27 Nov 2026, sensus ulang 27 Nov: A112 · A113 · A114 · A115 · A130) ----------
@@ -218,13 +220,6 @@ export function klStokRp(kini, dari, sampai) {
     rumus: 'Hari stok = rata-rata nilai modal stok ' + RP(Math.round(rata)) + ' ÷ modal barang terjual per hari ' + (hppHari === null ? '—' : RP(Math.round(hppHari))) + ' · perputaran = modal terjual ÷ nilai stok rata-rata, disetahunkan × 365 ÷ ' + n + ' hari' + (MT.sampel ? ' · nilai stok dari ' + MT.nTitik + ' titik hari' : ''),
     kalimat: hari === null ? (hpp > 0 ? 'Belum ada stok bernilai di ' + rentang + ' — hari stok belum bisa dihitung.' : 'Belum ada barang bermodal yang terjual di ' + rentang + ' — hari stok belum bisa dihitung.')
       : 'Stok ' + rentang + ' rata-rata cukup untuk ' + klHari(hari) + ' jualan (target ' + T.teks + ')' + (status === 'tipis' ? ' — STOK TIPIS' : status === 'diam' ? ' — modal kebanyakan diam di gudang' : ' — pas') + '; berputar ' + String(Math.round(tahun * 10) / 10).replace('.', ',') + '× setahun.' });
-}
-/** Deret per bulan (A114): klStokRp tiap bulan, n bulan terakhir (bulan berjalan sampai hari ini); bulan sebelum catatan pertama = sebelum (tidak dihitung). */
-export function klStokRpBulan(kini, n) {
-  const iso = hariIniIso(kini); const p = catatanPertama() || iso; const out = [];
-  for (let i = (n || 6) - 1; i >= 0; i--) { const key = klGeserBulan(iso.slice(0, 7), -i); const akhir = akhirBulanIso(key);
-    out.push(akhir < p ? { key, pendek: lpBulanPendek(key), sebelum: true } : Object.assign({ key, pendek: lpBulanPendek(key), berjalan: key === iso.slice(0, 7) }, klStokRp(kini, key + '-01', akhir))); }
-  return out;
 }
 /** Deret per minggu Senin–Minggu (A115 tren mingguan): klStokRp tiap minggu, n minggu terakhir (minggu ini sampai hari ini). */
 export function klStokRpMinggu(kini, n) {
@@ -328,9 +323,6 @@ export function klNotaTerbesar(rentang, kini, n) {
 
 // ---------- 15 · lama pemenuhan pesanan (ringkas untuk Dasbor) ----------
 export const klLamaPesanan = (kini) => poLamaPenuhi(kini, 90);
-export { bpHariTeks };
-/** Setelan owner tersimpan apa adanya (untuk lembar Atur). */
-export const klDokAtur = () => cacheMentah('aturan').find((d) => String(d.id) === KL_ID) || null;
 
 // ---------- A121 · modal tertahan di stok dalam rupiah (owner 27 Nov 2026, paket sisa sensus) ----------
 const KL_TITIK_MAKS = 62;   // rentang panjang (mis. Tahun ini) dirata-rata dari paling banyak 62 hari berjarak sama — disebut di kalimat, bukan diam-diam
@@ -392,7 +384,9 @@ function klModalDiamHitung(kini, iso) {
   const lain = N.karungRp - karung;   // nilai buku karung yang tidak terbagi ke lapisan (buku tanpa baris umur / sisa beda) — biasanya 0
   const lapisan = L.map((b) => ({ id: b.id, nama: b.nama, kg: b.kg, rp: b.rp, buku: Object.keys(b.buku).map((nm) => ({ nama: nm, rp: b.buku[nm] })).filter((x) => x.rp > 0.5).sort((x, y) => y.rp - x.rp || x.nama.localeCompare(y.nama)).slice(0, 5) }))
     .concat([{ id: 'kemasan', nama: 'kemasan jadi (umur tidak dilacak)', kg: null, rp: N.rp - N.karungRp, buku: [] }]).concat(Math.abs(lain) > 0.5 ? [{ id: 'lain', nama: 'buku lain tanpa baris umur', kg: null, rp: lain, buku: [] }] : []);
-  const jumlah = lapisan.reduce((a, b) => a + b.rp, 0); const menutup = Math.abs(jumlah - N.rp) < 1;
+  // LH-10: penjaga sungguhan — nilai buku karung yang TIDAK terbagi ke lapisan umur (lapisan 'lain') = tanda pembagian umur salah. Dulu Σ lapisan vs
+  // nilai stok, yang selalu sama karena lapisan 'lain' sendiri menutup selisihnya.
+  const menutup = Math.abs(lain) < 1;
   const lambat = R.filter((r) => r.lambat && r.ada).map((r) => ({ kunci: r.kunci, nama: r.nama, kg: r.sisa, rp: nilai(r.kunci).rp, alasan: r.alasan.slice(), umur: r.umurAcuan, hariStok: r.hariStok })).sort((x, y) => y.rp - x.rp || x.nama.localeCompare(y.nama));
   const rp = lambat.reduce((a, x) => a + x.rp, 0); const tuaRp = lapisan.filter((b) => b.id === 'tua').reduce((a, b) => a + b.rp, 0);
   return { iso, n: lambat.length, rp, daftar: lambat, lapisan, total: N.rp, menutup, atur: { muda, tua, dariOwner: A.dariOwner }, tuaRp, tujuan: { ke: 'stok', tab: 'umur' },

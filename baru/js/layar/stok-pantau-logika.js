@@ -15,7 +15,7 @@ import { ambilSemuaBatch, ambilPenjualan, ambilProduksiBerlaku, ambilRetur, ambi
   stokMerekSaja, petaBukuWadah, catatanPertama, ingatPerVersi, tahunDiarsip } from '../data/toko.js';
 import { hitungHppMerkDalamBatch, hitungStokBahanKemasan } from '../mesin/beku.js';
 import { pesananBelumTuntas, kunciKemasan, LABEL_BAHAN_KEMASAN } from '../mesin/pembantu.js';
-import { RP, KG, ANGKA, hariIniIso, tanggalPendek } from '../inti/format.js';
+import { RP, KG, ANGKA, hariIniIso, tanggalPendek, geserBulan } from '../inti/format.js';
 import { aturCatat, tmKedatangan, rekapTimbangMutu } from './stok-catat-logika.js';
 import { hitunganFisik } from './jual-logika.js';
 import { umAtur, daftarBarang, HARI_TARGET } from './stok-logika.js';
@@ -29,7 +29,7 @@ const sgHariKe = (iso) => Math.round(new Date(String(iso) + 'T00:00:00Z').getTim
 const sgIso = (n) => new Date(n * 86400000).toISOString().slice(0, 10);
 const sgGeser = (iso, n) => sgIso(sgHariKe(iso) + n);
 const sgAkhirBulan = (key) => { const [y, m] = String(key).split('-').map(Number); return key + '-' + String(new Date(Date.UTC(y, m, 0)).getUTCDate()).padStart(2, '0'); };
-const sgGeserBulan = (key, n) => { const [y, m] = String(key).split('-').map(Number); const t = y * 12 + (m - 1) + n; return Math.floor(t / 12) + '-' + String((t % 12) + 1).padStart(2, '0'); };
+const sgGeserBulan = geserBulan;   // DB-13: satu rumus (inti/format.js)
 const sgTgl = (iso) => tanggalPendek(iso).replace(/ \d{4}$/, '');
 const sgUrut = (a, b) => String(a.tanggal).localeCompare(String(b.tanggal)) || String(a.jam || '').localeCompare(String(b.jam || '')) || (Number(a.id) || 0) - (Number(b.id) || 0) || String(a.id).localeCompare(String(b.id));
 export const SG_NAMA_BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];

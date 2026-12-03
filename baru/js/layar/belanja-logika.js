@@ -13,7 +13,7 @@
 import { hitungLajuPakai } from '../mesin/beku.js';
 import { merkPunyaKarungBerat, JENDELA_LAJU_HARI, jenisUntukMerk } from '../mesin/pembantu.js';
 import { ambilSemuaBatch, ambilPesananPemasok, cacheMentah, stokMerekSaja, lajuLintas, petaUkuran, ingatStokKarung, ingatKasPada, ringkasArsip } from '../data/toko.js';
-import { RP, ANGKA, hariIniIso, tanggalPendek } from '../inti/format.js';
+import { RP, ANGKA, hariIniIso, tanggalPendek, angkaTokoKetik } from '../inti/format.js';
 import { daftarPemasok, tempoPemasok, nomorWa, bpTambahHari, pemasokSungguhan, bpPesananDatang, BP_AKHIR } from './bon-pemasok-logika.js';
 import { arPeta, arBeras } from './arsip-logika.js';
 import { wbNamaKelas } from './wadah-bernama-logika.js';
@@ -24,8 +24,7 @@ import { smAturKelompok, smHariMerek, smPeta } from './stok-minimum-logika.js';
 
 export const ATUR_BELANJA_BAWAAN = { ambangHari: 7, targetHari: 14, muatanKg: 0 };
 export const TAB_BELANJA = [['truk', 'Isi truk'], ['hari', 'Kapan habis'], ['kertas', 'Daftar']];
-const blAngka = (v) => { const t = String(v === undefined || v === null ? '' : v).trim(); if (!t) return 0;
-  const n = Number(t.indexOf(',') >= 0 ? t.replace(/\./g, '').replace(',', '.') : /^-?\d{1,3}(\.\d{3})+$/.test(t) ? t.replace(/\./g, '') : t); return isFinite(n) ? n : 0; };
+const blAngka = (v) => { const n = angkaTokoKetik(v); return isFinite(n) ? n : 0; };   // SCM-11: kosong / rusak = 0
 const blKosong = (v) => v === undefined || v === null || String(v).trim() === '';
 export const blKG = (n) => ANGKA(n) + ' kg';
 

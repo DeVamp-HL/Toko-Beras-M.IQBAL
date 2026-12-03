@@ -96,9 +96,10 @@ export const WG_KATALOG = [
       rinci: [[M.nama, RP(M.ini.omzet) + ' · ' + M.ini.nota + ' nota']].concat(M.lalu.ada ? [[M.namaLalu + ' s.d. tanggal ' + Number(M.sampaiLalu.slice(8, 10)), RP(M.lalu.omzet) + ' · ' + M.lalu.nota + ' nota']] : []), tujuan: M.tujuan }; } },
   { id: 'labaBersihBulan', nama: 'Laba bersih bulan ini', ukuran: 'lebar', kel: 'bulan', isi: (D) => { const B = D.bulan; if (!ada(B)) return wgGalat('bulan', B);
     if (B.tanpaCatatan) return { nilai: 'belum ada catatan', ket: B.nama, awas: false, rinci: [], tujuan: B.labaTujuan }; const I = B.impas;
-    return { nilai: RP(I.labaSampai), ket: 'sampai hari ini · ' + (I.menutup ? 'biaya sudah tertutup margin kotor' : 'biaya masih ' + wgRpPendek(I.kurang) + ' lebih besar dari margin kotor (belum impas)') + ' · sebulan ' + wgRpPendek(B.labaBersih), awas: !I.menutup,
+    // DB-8: bulan yang sudah lewat (saringan Bulan lalu / pilih bulan) disebut namanya, bukan "sampai hari ini"
+    return { nilai: RP(I.labaSampai), ket: (B.berjalan ? 'sampai hari ini · ' : B.nama + ' · ') + (I.menutup ? 'biaya sudah tertutup margin kotor' : 'biaya masih ' + wgRpPendek(I.kurang) + ' lebih besar dari margin kotor (belum impas)') + (B.berjalan ? ' · sebulan ' + wgRpPendek(B.labaBersih) : ''), awas: !I.menutup,
       bilah: I.omzetImpas ? Math.max(0, Math.min(1, B.omzetHitung / I.omzetImpas)) : null,
-      rinci: [['Laba bersih sampai hari ini', RP(I.labaSampai)], ['Laba bersih ' + B.nama + ' (tagihan sebulan penuh)', RP(B.labaBersih)], ['Omzet titik impas sebulan', I.omzetImpas === null ? '—' : RP(I.omzetImpas)]], tujuan: B.labaTujuan }; } },
+      rinci: (B.berjalan ? [['Laba bersih sampai hari ini', RP(I.labaSampai)], ['Laba bersih ' + B.nama + ' (tagihan sebulan penuh)', RP(B.labaBersih)]] : [['Laba bersih ' + B.nama, RP(B.labaBersih)]]).concat([['Omzet titik impas sebulan', I.omzetImpas === null ? '—' : RP(I.omzetImpas)]]), tujuan: B.labaTujuan }; } },
   { id: 'biayaBulan', nama: 'Biaya bulan ini', ukuran: 'kecil', kel: 'bulan', isi: (D) => { const B = D.bulan; if (!ada(B)) return wgGalat('bulan', B);
     return { nilai: RP(B.semuaBiaya), ket: B.nLampu ? [B.merah ? B.merah + ' lewat' : '', B.amber ? B.amber + ' mendekati' : '', B.hijau ? B.hijau + ' aman' : ''].filter(Boolean).join(' · ') : 'anggaran belum diatur', awas: B.merah > 0,
       rinci: B.biaya.slice(0, 6).map((r) => [r.nama, RP(r.n)]), tujuan: B.tujuan }; } },
@@ -124,9 +125,10 @@ export const WG_KATALOG = [
   { id: 'bukuMinus', nama: 'Buku stok minus', ukuran: 'kecil', kel: 'stok', isi: (D) => { const S = D.stok; const G = ada(S) ? S.gudang : S; if (!ada(G)) return wgGalat('stok', G); const M = G.minus;
     return { nilai: M.n ? M.n + ' buku' : 'tidak ada', ket: M.n ? RP(M.rp) + ' · ' + M.kalimat : 'semua buku stok ≥ 0', awas: M.n > 0, rinci: M.top.slice(0, 6).map((x) => [x.nama, x.teks]), tujuan: G.tujuan }; } },
   { id: 'susut', nama: 'Susut beras bulan ini', ukuran: 'kecil', kel: 'mutu', isi: (D) => { const Q = D.mutu; if (!ada(Q)) return wgGalat('mutu', Q); const S = Q.susut;
-    if (!S) return { nilai: '—', ket: 'bulan ini sudah ditutup buku', awas: false, rinci: [], tujuan: Q.tujuan }; if (S.galat) return wgGalat('susut', S);
+    const nm = D.saring && !D.saring.bawaan && Q.merek && !Q.merek.galat && Q.merek.nama ? Q.merek.nama : 'bulan ini';   // DB-8: saringan bulan lain menyebut bulannya
+    if (!S) return { nilai: '—', ket: nm + ' sudah ditutup buku', awas: false, rinci: [], tujuan: Q.tujuan }; if (S.galat) return wgGalat('susut', S);
     return { nilai: wgPctPolos(S.pct), ket: 'target ' + wgPctPolos(S.target) + (S.merah.length ? ' · ' + S.merah.length + ' merek merah' : '') + (S.kuning.length ? ' · ' + S.kuning.length + ' kuning' : ''), awas: S.status === 'diAtas' || S.merah.length > 0,
-      rinci: [['Susut bulan ini', wgPctPolos(S.pct)], ['Target', wgPctPolos(S.target)]], tujuan: S.tujuan }; } },
+      rinci: [['Susut ' + nm, wgPctPolos(S.pct)], ['Target', wgPctPolos(S.target)]], tujuan: S.tujuan }; } },
   { id: 'kasMinimum', nama: 'Kas vs ambang minimum', ukuran: 'kecil', kel: 'kpi', isi: (D) => { const Q = D.kpi; if (!ada(Q) || !ada(Q.kas)) return wgGalat('kpi', ada(Q) ? Q.kas : Q); const K = Q.kas;
     if (!K.nyala) return { nilai: 'mati', ket: 'ambang kas minimum belum diatur', awas: false, rinci: [], tujuan: Q.tujuan };
     return { nilai: K.kas === null ? 'belum bisa' : K.bawah ? 'KURANG ' + wgRpPendek(K.kurang) : 'aman', ket: 'kas ' + (K.kas === null ? '—' : RP(K.kas)) + ' · ambang ' + RP(K.batas), awas: !!K.bawah, rinci: [], tujuan: Q.tujuan }; } },

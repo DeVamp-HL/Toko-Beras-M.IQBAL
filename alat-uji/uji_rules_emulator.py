@@ -673,7 +673,7 @@ def jalur_kasir(v33, v32, aturan):
         return L, c
     jalur = 'penjualan/' + item['docId']; d1 = ambil_admin(jalur); t1 = tulisan_nota(h1)
     c.append(('c1', 'kasir-v33 nota baru: SATU :commit bercap (transform capServer = REQUEST_TIME, tanpa updateMask) DITERIMA; isi server = karcis + capServer jam server',
-              h1.get('versi') == 'kasir-v33' and t1 == [{'cara': 'commit', 'status': 200, 'cap': ['capServer=REQUEST_TIME'], 'mask': False, 'kunci': True}] and not h1['antrean'] and not h1['ditolak']
+              h1.get('versi') == 'kasir-v34' and t1 == [{'cara': 'commit', 'status': 200, 'cap': ['capServer=REQUEST_TIME'], 'mask': False, 'kunci': True}] and not h1['antrean'] and not h1['ditolak']
               and bool(d1) and isi_sama(d1, item) and detik(cap(d1)) is not None and abs(detik(cap(d1)) - kini0) < 600,
               {'versi': h1.get('versi'), 'tulisan': t1, 'antrean': len(h1['antrean']), 'ditolak': len(h1['ditolak']), 'cap': cap(d1)}))
     # c2 · kirim ulang IDENTIK (jawaban kiriman pertama hilang di jalan): karcis yang sama kembali ke antrean, halaman dibuka lagi
@@ -1572,7 +1572,7 @@ def periksa(rules=None, dok=None, html=None):
     H = html if html is not None else baca('kasir-darurat-nominal.html')
     try: s33 = skrip_halaman(H)
     except Exception as e: return c + [('skrip kasir darurat terbaca', False, str(e))]
-    c.append(('kasir darurat cabang ini = kasir-v33', "var VERSI_APLIKASI = 'kasir-v33';" in s33, re.findall(r"var VERSI_APLIKASI = '([^']+)'", s33)))
+    c.append(('kasir darurat cabang ini = kasir-v34', "var VERSI_APLIKASI = 'kasir-v34';" in s33, re.findall(r"var VERSI_APLIKASI = '([^']+)'", s33)))
     h32 = html_v32()
     if h32 is None: c.append(('kasir-v32 di %s terbaca dari git' % KASIR_V32_COMMIT[:10], None, 'commit tidak terbaca di mesin ini (riwayat dangkal, fetch gagal) — diukur di job emulator (riwayat penuh)'))
     else: c.append(('kasir-v32 di %s terbaca dari git dan ber-VERSI kasir-v32' % KASIR_V32_COMMIT[:10], "var VERSI_APLIKASI = 'kasir-v32';" in skrip_halaman(h32), ''))
@@ -1580,7 +1580,7 @@ def periksa(rules=None, dok=None, html=None):
     if h is None: c.append(('kode kasir darurat di server palsu (jsc / node)', None, 'tanpa jsc & node di mesin ini — diukur di job emulator')); return c
     t = tulisan_nota(h)
     c.append(('server palsu: kasir-v33 mencatat nota (simpanNominal) lalu mengirim SATU :commit bercap (capServer REQUEST_TIME, tanpa updateMask, berkunci)',
-              not h.get('galat') and h.get('versi') == 'kasir-v33' and len(h.get('antreanSesudahCatat') or []) == 1 and t == [{'cara': 'commit', 'status': 200, 'cap': ['capServer=REQUEST_TIME'], 'mask': False, 'kunci': True}]
+              not h.get('galat') and h.get('versi') == 'kasir-v34' and len(h.get('antreanSesudahCatat') or []) == 1 and t == [{'cara': 'commit', 'status': 200, 'cap': ['capServer=REQUEST_TIME'], 'mask': False, 'kunci': True}]
               and not h.get('antrean') and not h.get('ditolak'), {'galat': (h.get('galat') or '')[:300], 'tulisan': t}))
     h = jalan_kasir_palsu(s33, True); t = tulisan_nota(h)
     c.append(('server palsu menolak: kasir-v33 :commit ditolak → cara lama PATCH updateMask ditolak → karcis di daftar "ditolak"',

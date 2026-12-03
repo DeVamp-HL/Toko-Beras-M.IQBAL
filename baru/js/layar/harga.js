@@ -100,7 +100,6 @@ export function pasangLayarHarga(akar, opsi) {
   const stafKini = () => bukanOwner(AKUN());
   const hakStaf = (id) => hakTabletAkun(AKUN(), id);   // paket C (2 Des 2026): satu gerbang hak tablet (akses-layar.js), perilaku sama
   const ubahPesanStaf = (p) => { simpanLokal(KUNCI_DRAF_STAF, Object.keys(p).length ? p : null); set({ pesanStaf: p }); };
-  const rpStaf = (n) => (hakStaf('hargaBeli') ? RP(Math.round(n)) : '··');
   function usulHargaJual() {
     const s = st(); const a = AKUN(); const b = S1().baris.find((x) => x.k === s.hjPilih); if (!b) return { tolak: 'Pilih barangnya dulu' };
     const n = Math.round(Number(String(s.hjKetik || '').replace(/\./g, '').replace(',', '.')) || 0); if (!(n >= 100)) return { tolak: 'Ketik harga baru dalam rupiah (mis. 15.500)' };
@@ -241,7 +240,6 @@ export function pasangLayarHarga(akar, opsi) {
     hjPilih: ({ kunci }) => set({ hjPilih: st().hjPilih === kunci ? null : kunci, hjKetik: '', hjAlasan: '' }), hjKetik: (v) => set({ hjKetik: v }), hjAlasanKetik: (v) => set({ hjAlasan: v }),
     hjKirim: async () => { if (!hakStaf('hargaJual')) return set({ kabar: 'Usul harga jual belum dibuka owner untuk peran lu', kabarAwas: true }); await tulis(usulHargaJual()); },
     notaPilih: ({ id }) => { const sama = String(st().notaPilih) === String(id); set({ notaPilih: sama ? null : String(id), foto: null }); if (!sama && hakStaf('fotoNota')) muatFoto({ id: String(id) }); },
-    blStaf: ({ merk, p, d }) => { const P = Object.assign({}, st().pesanStaf || {}); const o = P[merk] || { p, k: 0 }; const k = Math.max(0, (Number(o.k) || 0) + Number(d)); if (k) P[merk] = { p: o.p || p, k }; else delete P[merk]; ubahPesanStaf(P); },
     blStafSaran: ({ merk, p, k2 }) => { const P = Object.assign({}, st().pesanStaf || {}); P[merk] = { p, k: Math.max(1, Number(k2) || 1) }; ubahPesanStaf(P); },
     blStafKosong: () => ubahPesanStaf({}),
     // owner 28 Nov 2026: baris HARGA (kelompok merek seharga) — sama dengan blUbahG / blKetukG owner, memakai daftar tablet
@@ -294,7 +292,7 @@ export function pasangLayarHarga(akar, opsi) {
     // owner 7 Okt: kertas berkop & bernomor untuk pelanggan (daftar harga · harga yang naik) tinggal di Laporan › Dokumen › Dokumen kecil
     hgKertas: ({ jenis }) => { set({ wa: false }); if (opsi.keTujuan) opsi.keTujuan({ ke: 'laporan', keluarga: 'dokumen', jenis: jenis === 'naik' ? 'naik' : 'harga' }); },
     bdPilih: ({ kolom, v }) => set({ bedah: Object.assign({}, st().bedah, { [kolom]: v }) }),
-    bukaAturH: () => { const a = HG.aturHarga(); set({ aturH: st().aturH ? null : { targetPerKg: String(a.targetPerKg), bulatLiter: String(a.bulatLiter), bulatKemasan: String(a.bulatKemasan), bulatKarung: String(a.bulatKarung), langkahRp: String(a.langkahRp), ambangDampak: String(a.ambangDampak), bongkarKg: String(a.bongkarKg), mdrPersen: String(a.mdrPersen), mdrBatas: String(a.mdrBatas) } }); },
+    bukaAturH: () => { const a = HG.aturHarga(); set({ aturH: st().aturH ? null : { targetPerKg: String(a.targetPerKg), bulatLiter: String(a.bulatLiter), bulatKemasan: String(a.bulatKemasan), bulatKarung: String(a.bulatKarung), langkahRp: String(a.langkahRp), ambangDampak: String(a.ambangDampak), bongkarKg: a.bongkarTerukur ? '' : String(a.bongkarKg), mdrPersen: String(a.mdrPersen), mdrBatas: String(a.mdrBatas) } }); },
     hgKetikAtur: (v, el) => { const a = Object.assign({}, st().aturH || {}); a[el.dataset.kolom] = String(v).slice(0, 10); set({ aturH: a }); },
     simpanAturH: async () => { const a = st().aturH; if (a) await tulis(HG.susunAturHarga(a, waktu())); },
     // ---- JENIS BERAS (25c): satu nama beras → satu jenis; dokumen pengaturan/jenisBeras sama dengan sistem lama
@@ -466,7 +464,6 @@ export function pasangLayarHarga(akar, opsi) {
   }
   const tabBaris = (daftar, aktif, aksi, kls) => h`<div class="hg-tab ${kls || ''}" data-k="tab-${aksi}">${daftar.map(([id, nm]) => h`<div class="seg ${aktif === id ? 'aktif' : ''}" data-aksi="${aksi}" data-t="${id}" data-k="t-${id}">${nm}</div>`)}</div>`;
   const cap = (teks, kelas) => (teks ? h`<span class="hg-cap ${kelas || ''}">${teks}</span>` : '');
-  const kapKelas = (b) => (b.adaDraf ? 'draf' : b.sengaja ? '' : b.status);
 
   // ---------- H1 KATALOG ----------
   function gambarKatalog(s, L) {
@@ -579,12 +576,12 @@ export function pasangLayarHarga(akar, opsi) {
       ${B.ada ? h`<div data-k="bd-isi"><div class="ket">${B.judul}</div><div class="hg-besar ${B.sisa < 0 ? 'awas-teks' : ''}" data-gulir="${B.sisa}">${RP(B.sisa)}</div><div class="ket">${B.sisaTeks}</div></div>
         <div class="kr-dua"><div class="kr-kotak"><div class="kr-benda" style="transform: scale(${B.skala});"><div class="kr-isi ${B.kaleng ? 'kaleng' : 'karung'}"><div class="sisa" style="flex: ${B.fSisa} 0 0px; min-height: ${B.sisa > 0 ? 2 : 0}px;"></div><div class="makan" style="flex: ${B.fMakan} 0 0px;"></div><div class="pemasok" style="flex: ${B.fPemasok} 0 0px;"></div></div>${mentah(B.kaleng ? IKON.kaleng : IKON.karung)}<div class="kr-tulis">${b.merk.toUpperCase()}<small>${b.st.id === 'L' ? '1 liter' : b.st.id === 'S' ? '1 kg' : DESIMAL(b.st.kg) + ' kg'}</small></div></div></div>
           <div class="kr-rinci">${B.rinci.map((r, i) => h`<span class="kr-titik ${r.jenis}" data-k="rt-${i}"></span><span data-k="rn-${i}">${r.nama}</span><span class="n" data-k="rr-${i}">${r.n ? '−' + RP(r.n) : RP(0)}</span><span class="kt" data-k="rk-${i}">${r.persen ? r.persen + ' · ' : ''}${r.ket}</span>`)}<span class="kr-titik sisa"></span><span style="font-weight: 600;">tinggal di toko</span><span class="n" style="font-weight: 600;">${RP(B.sisa)}</span><span class="kt">${B.persen}</span></div></div>
-        ${B.kotor > 0 ? h`<div><div class="ket" style="padding-bottom: 3px;">Selisih harga jual dan harga beli berasnya ${RP(B.kotor)}, dibesarkan: bergaris = ongkos · emas = tinggal di toko</div><div class="kr-kaca"><div class="makan" style="flex: ${B.bongkar} 0 0px;"></div><div class="makan" style="flex: ${B.wadah} 0 0px;"></div><div class="makan" style="flex: ${B.mdr} 0 0px;"></div><div class="sisa" style="flex: ${Math.max(0, B.sisa)} 0 0px;"></div></div></div>` : ''}
-        ${B.awas ? h`<div class="pita-info awas">${B.awasTeks}</div>` : ''}${B.tanpaModal ? h`<div class="pita-info awas">Modal ${b.judul} belum tercatat — bagian "ke pemasok" belum bisa dibelah.</div>` : ''}
+        ${B.kotor > 0 ? h`<div><div class="ket" style="padding-bottom: 3px;">Selisih harga jual dan modalnya ${RP(B.kotor)}, dibesarkan: bergaris = potongan QRIS · emas = tinggal di toko</div><div class="kr-kaca"><div class="makan" style="flex: ${B.mdr} 0 0px;"></div><div class="sisa" style="flex: ${Math.max(0, B.sisa)} 0 0px;"></div></div></div>` : ''}
+        ${B.awas ? h`<div class="pita-info awas">${B.awasTeks}</div>` : ''}${B.tanpaModal ? h`<div class="pita-info awas">Modal ${b.judul} belum tercatat — bagian "modal" belum bisa dibelah.</div>` : ''}
         <div class="jalur rapat" data-k="bd-bayar"><div class="seg ${B.bayar === 'tunai' ? 'aktif' : ''}" data-aksi="bdPilih" data-kolom="bayar" data-v="tunai">Dibayar tunai</div><div class="seg ${B.bayar === 'qris' ? 'aktif' : ''}" data-aksi="bdPilih" data-kolom="bayar" data-v="qris">Dibayar QRIS</div></div>`
         : h`<div class="pita-info" style="border-style: dashed;">${B.kosongTeks}</div>`}
       <div class="kaca-btn aktif" data-aksi="hgUbah" data-kunci="${b.k}">${B.ada ? 'Ubah harga ini' : 'Isi harganya'}</div>
-      <div class="ket" style="font-size: 10.5px;">Gambar karungnya sesuai ukuran: tebal pita emas = bagian harga yang benar-benar tinggal. Gaji dan biaya toko lain belum dipotong di sini. Ongkos bongkar per kg & potongan QRIS diatur di Atur.</div></div>`;
+      <div class="ket" style="font-size: 10.5px;">Gambar karungnya sesuai ukuran: tebal pita emas = bagian harga yang benar-benar tinggal. Gaji dan biaya toko lain belum dipotong di sini. Bongkar & ongkir sudah ikut di modal per kg; potongan QRIS diatur di Atur.</div></div>`;
   }
   function gambarLabel(S, lbl) {
     return h`<div class="hg-kolom" data-k="label">${lbl.ada ? h`<div class="kartu" style="gap: 6px; border-color: var(--awas);"><div style="font-weight: 600;">${lbl.judul}</div>
@@ -753,8 +750,8 @@ export function pasangLayarHarga(akar, opsi) {
   }
   function gambarAturH(s, S) {
     const A = S.atur; const isian = [['targetPerKg', 'Target untung per kg (Rp)'], ['bulatLiter', 'Bulatkan usul literan ke (Rp)'], ['bulatKemasan', 'Bulatkan usul kemasan ke (Rp)'], ['bulatKarung', 'Bulatkan usul per kg ke (Rp)'], ['langkahRp', 'Langkah naik-turun per kg (Rp)'], ['ambangDampak', 'Batas "tidak seberapa" sebulan (Rp)'], ['bongkarKg', 'Ongkos bongkar per kg (Rp)'], ['mdrPersen', 'Potongan QRIS (30 = 0,30 %)'], ['mdrBatas', 'Bebas potongan QRIS sampai (Rp)']];
-    return s.aturH ? h`<div class="kartu" data-k="atur-h" style="gap: 8px;"><div class="label">Aturan harga · angka owner</div><div class="ps-form tiga">${isian.map(([k, nm]) => h`<div data-k="ah-${k}"><div class="ket">${nm}</div><input class="ketik-nama" type="text" inputmode="numeric" value="${s.aturH[k]}" data-ketik="hgKetikAtur" data-kolom="${k}"></div>`)}</div>
-        <div class="ket">Target untung dipakai untuk usulan & tanda "di bawah target" — mulai dari untung rata-rata yang sekarang berlaku supaya layar tidak menyalakan alarm di semua baris. Ongkos bongkar bawaan = terukur dari kedatangan (Σ upah bongkar ÷ Σ kg). Potongan QRIS: samakan dengan rincian aplikasi QRIS toko.</div>
+    return s.aturH ? h`<div class="kartu" data-k="atur-h" style="gap: 8px;"><div class="label">Aturan harga · angka owner</div><div class="ps-form tiga">${isian.map(([k, nm]) => h`<div data-k="ah-${k}"><div class="ket">${nm}</div><input class="ketik-nama" type="text" inputmode="numeric" value="${s.aturH[k]}" placeholder="${k === 'bongkarKg' ? 'terukur ' + RP(HG.bongkarTerukur()) : ''}" data-ketik="hgKetikAtur" data-kolom="${k}"></div>`)}</div>
+        <div class="ket">Target untung dipakai untuk usulan & tanda "di bawah target" — mulai dari untung rata-rata yang sekarang berlaku supaya layar tidak menyalakan alarm di semua baris. Ongkos bongkar kosong = terukur dari kedatangan (Σ upah bongkar tanpa ongkos kirim ÷ Σ kg). Potongan QRIS: samakan dengan rincian aplikasi QRIS toko.</div>
         <div class="tombol-baris"><div class="kaca-btn" data-aksi="bukaAturH">batal</div><div class="kaca-btn aktif emas" data-aksi="simpanAturH">SIMPAN ATURAN</div></div></div>`
       : h`<div class="kaca-btn kecil" data-aksi="bukaAturH" style="align-self: flex-start;">Atur target untung, pembulatan, langkah, ongkos bongkar & potongan QRIS · ${A.dariOwner ? 'diatur owner' : 'bawaan'} ›</div>`;
   }

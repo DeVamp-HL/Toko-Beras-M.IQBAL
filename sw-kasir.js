@@ -121,7 +121,10 @@
 // perangkat owner yang hemat baca mendengar ubahan bercap jam server. Isi karcis, antrean, golongan jawaban, denyut (tetap PATCH) tidak berubah.
 // Kirim ulang karcis yang sama (beda capServer saja) diterima rules v7 (ulangKasirBercap); kalau :commit DITOLAK (rules v6 / aturan darurat v3) nota dikirim
 // sekali lagi dengan cara lama — PATCH tanpa cap, updateMask = kolom karcis — sebelum dinyatakan ditolak (tinjauan 7 Okt). LABEL 'versi 7 Okt'. FILES tidak berubah.
-const VERSI = 'kasir-v33';
+// v34 (3 Desember 2026, paket D/F): kasir darurat — tuts bernama yang stoknya habis di buku diberi tanda "stok habis" & butuh ketukan kedua (KD-4); bacaan nama
+// penjaga lama (kasir_operator_v1, penulisnya sudah pensiun) dibuang — karcis tetap "(darurat tanpa nama)" (KD-8). LABEL 'versi 3 Des'. FILES tidak berubah.
+// WAJIB naik: tanpa itu HP penjaga terus menyajikan berkas v33 dari cache.
+const VERSI = 'kasir-v34';
 const FILES = ['kasir-darurat-nominal.html', 'icon-kasir-180.png', 'icon-kasir-32.png'];
 const HTML_SWR = ['kasir-darurat-nominal.html'];
 

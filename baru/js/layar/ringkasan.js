@@ -127,9 +127,8 @@ export function pasangLayarRingkasan(akar, opsi) {
   $('rkMode').addEventListener('click', () => opsi.gantiMode());
   $('rkSaklar').addEventListener('click', (ev) => { const el = ev.target.closest('[data-tampil]'); if (el) gantiTampilan(el.dataset.tampil); });
   dasbor = pasangDasbor($('rkDasbor'), { keTujuan: (t) => (opsi.keTujuan ? opsi.keTujuan(t) : opsi.pindah(t.ke)), mintaRentang: () => gambarDasbor(true),   // B94: ganti saringan memakai jalur yang sama (gambarDasbor membaca dasbor.saring())
-    // desain ulang (owner 26 Nov 2026): kisi widget menyimpan susunannya sendiri, memakai ingatan dasbor & tahu jalan ke Perlu perhatian
-    kini, ingat: (kunci, f) => ingatDb(kini())(kunci, f), simpanWidget,
-    kePerhatian: () => { const el = $('rkPerhatian'); if (!el || !el.offsetParent) return; try { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) { el.scrollIntoView(); } sekali(el, 'rk-sorot', 1400); } });
+    // desain ulang (owner 26 Nov 2026): kisi widget menyimpan susunannya sendiri, memakai ingatan dasbor
+    kini, ingat: (kunci, f) => ingatDb(kini())(kunci, f), simpanWidget });
   dbHasil = null;
   $('rkKeJual').addEventListener('click', () => opsi.pindah('jual'));
   $('rkCincin').addEventListener('click', (ev) => {
@@ -256,8 +255,9 @@ export function pasangLayarRingkasan(akar, opsi) {
     if (dsb) {
       menitLama = k.getHours() * 60 + k.getMinutes();
       // tiap menit: digambar ulang hanya kalau kunci dasbor basi (hari, jam 12 siang, titik kas perangkat); data baru & buka layar selalu
+      // tiap 5 menit: "jam segini" & target omzet hari ini bergeser — DB-2: hasil utama dibuang supaya kpi/rapor (berkunci 5 menit) dihitung ulang; kelompok lain kena ingatan
+      if (sebab === 'menit' && dbKunciJam !== dbKunciTambahan('banding', k) && !dasbor.sedangAtur()) dbHasil = null;
       if (sebab !== 'menit' || !dbHasil || dbKunci !== kunciLuarCache(k) || dbRentang !== dasbor.rentang()) gambarDasbor(sebab === 'tampil');
-      else if (dbKunciJam !== dbKunciTambahan('banding', k) && !dasbor.sedangAtur()) lukisDasbor(k, false);   // tiap 5 menit: "jam segini" bergeser
       else dasbor.cap(capKini(k));   // tiap menit: cap "data per HH.MM" saja, tanpa menggambar ulang
       detak(true); return;
     }

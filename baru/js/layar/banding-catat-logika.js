@@ -15,7 +15,7 @@
 // entri tawaran & acuan + tanda "sudah dibanding" bulan itu — CATATAN, dilewati riwayat setelan seperti cocokRek-). Bulan = bulan TANGGAL harganya.
 import { cacheMentah, ambilSemuaBatch, namaSistemPemasok } from '../data/toko.js';
 import { kunciPelanggan } from '../mesin/pembantu.js';
-import { RP, hariIniIso, tanggalPendek } from '../inti/format.js';
+import { RP, tanggalPendek, geserBulan } from '../inti/format.js';
 
 export const BC_ATUR_ID = 'bandingPemasok';
 export const BC_AWALAN = 'banding-';
@@ -44,7 +44,7 @@ const bcIsoSah = (t) => /^\d{4}-\d{2}-\d{2}$/.test(String(t || '')) && bcTambahH
 export const bcHariMinggu = (iso) => new Date(String(iso) + 'T00:00:00Z').getUTCDay();
 /** Senin minggu itu (minggu = Senin–Minggu). */
 export const bcSenin = (iso) => bcTambahHari(iso, -((bcHariMinggu(iso) + 6) % 7));
-export const bcBulanGeser = (key, n) => { const i = Number(String(key).slice(0, 4)) * 12 + Number(String(key).slice(5, 7)) - 1 + n; return Math.floor(i / 12) + '-' + String(i % 12 + 1).padStart(2, '0'); };
+export const bcBulanGeser = geserBulan;   // DB-13: satu rumus (inti/format.js)
 /**
  * Rupiah bulat dari ketikan: "14500", "14.500", "Rp 14.500" → 14500. Pecahan ("14,5"), huruf, minus → NaN (DITOLAK, bukan dibulatkan diam-diam).
  * Kosong → null.
@@ -261,6 +261,5 @@ export function bcStatusMinggu(iso) {
   return { senin, n, min: A.minPemasok, cukup: n >= A.minPemasok, nama: Object.keys(P).map((k) => P[k]).sort((a, b) => a.localeCompare(b)),
     kalimat: n >= A.minPemasok ? n + ' pemasok punya harga minggu ini — cukup (minimal ' + A.minPemasok + ')' : 'Minggu ini baru ' + n + ' dari ' + A.minPemasok + ' pemasok yang punya harga — tanya & catat harga tawaran' };
 }
-export const bcHariIni = (kini) => hariIniIso(kini || new Date());
 /** Jumlah usul banding dari tablet yang masih menunggu owner (diputus di Menu › Toko ini › Peran & persetujuan › Persetujuan). */
 export const bcUsulMenunggu = () => cacheMentah('persetujuan').filter((m) => m && m.tindakan === BC_TINDAKAN && (m.status || 'menunggu') === 'menunggu').length;

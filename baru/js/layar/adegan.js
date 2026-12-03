@@ -6,7 +6,6 @@
 //   · nota dicatat → (owner 23 Sep) SELALU dimulai dengan TERIMA UANG: tangan pembeli menyerahkan uang ke tangan toko (QRIS = ponsel
 //     bercentang, BON = kertas bon — bukan uang), BARU disusul adegan barangnya:
 //   · nota dicatat (literan/kemasan) → SERAH TERIMA: dua tangan toko (atas & bawah kemasan) → dua tangan pembeli
-//   · nota dicatat (karung)    → karung DIANGKUT, tangan pembeli memberi uang ke tangan toko (jalur lama, kini tak dipakai adeganNota)
 //   · adukan dicatat (Stok, 23 Sep) → karung 50 kg DITUANG, kemasan hasilnya muncul satu per satu
 //   · (owner 22 Sep) karung 50 kg / kemasan ≥ 10 kg masuk keranjang → ORANG MEMANGGUL karung ke pundaknya;
 //     nota dicatat → orang yang tadi memanggul menaruhnya ke MOTOR MATIC (skuter, owner 23 Sep; banyak → MOBIL bak terbuka), kendaraan pergi → jadi alat bayar;
@@ -259,18 +258,6 @@ export function adeganSerahTerima({ jenis, ukuran, namaTeks }) {
     </g>
   </svg>`;
   return mainkan(svg, '<b>Serah terima</b> · ' + esc(namaTeks || '') + ' · diserahkan ke pembeli', 2300);
-}
-/** Nota dicatat (karung) — karung diangkut, tangan pembeli memberi alat bayar ke tangan toko. */
-export function adeganKarung({ berat, cara, jumlahRp, ket, banyak }) {
-  const svg = `<svg class="adegan angkut" viewBox="0 0 320 170">
-    <g transform="translate(160 92)">
-      <g class="grup-angkut"><g class="ayun">${karung(berat)}<g transform="translate(-6 50) scale(1 -1)">${tangan('toko')}</g><g transform="translate(6 50) scale(-1 -1)">${tangan('toko')}</g></g></g>
-      <g class="grup-terima"><g transform="translate(-4 22) scale(1 -1)">${tangan('toko')}</g></g>
-      <g class="grup-beri"><g transform="translate(4 -6) scale(-1 1)">${tangan('pembeli')}</g><g class="bawaan" transform="translate(-34 8) scale(0.55)">${alatBayar(cara)}</g></g>
-      <g transform="translate(44 -4)"><g class="grup-bayar">${alatBayar(cara)}</g></g>
-    </g>
-  </svg>`;
-  return mainkan(svg, (banyak ? '<b>' + esc(banyak) + '</b> diangkut · ' : '') + keteranganBayar(cara, jumlahRp, ket), 3100);
 }
 function keteranganBayar(cara, jumlahRp, ket) {
   const kepala = cara === 'QRIS' ? 'QRIS masuk' : cara === 'Kredit' ? 'Dicatat BON — belum ada uang' : 'Uang diterima';

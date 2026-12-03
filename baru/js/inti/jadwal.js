@@ -43,4 +43,3 @@ export function setelMuat(ya) {
   const tadi = _muat; _muat = !!ya;
   if (tadi && !_muat && _menunggu) jalankan(_token);
 }
-export const sedangMuat = () => _muat;

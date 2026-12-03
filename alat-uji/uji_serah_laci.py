@@ -129,7 +129,6 @@ var PU = susunPutusPersetujuan(M1.id, true, 'oke', W);
 ok('owner menandai dibaca (+ balasan), bukan disetujui', PU.dokumen && PU.dokumen[0].data.status === 'dibaca' && PU.dokumen[0].data.balasan === 'oke', PU);
 var N = __fp.pesanNotif(M1, M1.id);
 ok('push HP owner: "Serah terima laci · Jaga Sore"', N && N.judul === 'Serah terima laci · Jaga Sore' && /dihitung Rp607\.500/.test(N.isi), N);
-ok('daftar serah terima per akun tablet', slDaftar('uid-tablet').length === 1 && slDaftar('uid-lain').length === 0);
 print(J({ lulus: lulus, gagal: gagal }));
 """
 

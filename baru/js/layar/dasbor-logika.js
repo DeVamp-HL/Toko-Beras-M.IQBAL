@@ -11,8 +11,8 @@
 // Yang dihitung di sini cuma pengelompokan (jumlah per status dari baris yang sama, urutan, label) — dan uji_ringkasan_baru memeriksa tiap
 // kelompok MENUTUP ke angka sumbernya. Tiap kelompok membawa { periode, sumber, tujuan }; tujuan berbentuk sama dengan baris Menu
 // ({ ke, keluarga, tab, lembar, … }) untuk keTujuan() di app.js. Satu kelompok yang galat tidak mematikan kelompok lain. BACA SAJA.
-import { AMBANG_HARI_KRITIS, JENDELA_LAJU_HARI, akhirBulanIso, kunciPelanggan } from '../mesin/pembantu.js';
-import { hariIniIso, tanggalPendek, tanggalTutupAktif } from '../inti/format.js';
+import { JENDELA_LAJU_HARI, akhirBulanIso, kunciPelanggan } from '../mesin/pembantu.js';
+import { hariIniIso, tanggalPendek, tanggalTutupAktif, geserBulan } from '../inti/format.js';
 // paket Dasbor sensus: kalimat headline
 import { RP } from '../inti/format.js';
 import { rekapHari, hariTerakhir, daftarMinggu, daftarBulan, lpPertama, lpHariRentang, merekBulan, merekTeratas } from './laporan-logika.js';
@@ -59,7 +59,7 @@ import { rkIndeks, rkJamSegini } from './ringkasan-logika.js';
 import { lpRataNota, LP_RUMUS_RATA_NOTA, lpNamaBulan } from './laporan-logika.js';
 import { trenBiaya } from './kendali-biaya-logika.js';
 import { pdPosisiBulan } from './pondasi-logika.js';
-import { smBawahDari, smCek, smKunci, smPeta, smHariBawaan, smBatas } from './stok-minimum-logika.js';
+import { smBawahDari, smCek, smKunci, smPeta, smHariBawaan } from './stok-minimum-logika.js';
 // paket sisa sensus (owner 27 Nov 2026: B94 B68 B35 A47 A121) — APA ADANYA dari fungsi sumber: rekap rentang (laporan-logika), pembelian (susut-harga-logika),
 // perkiraan telat bayar (bon-logika), PPh final sebagai pos anggaran & modal tertahan di stok (kpi-laba-logika), nota terbesar (riwayat), HPP lewat (barang masuk)
 import { lpRekapRentang } from './laporan-logika.js';
@@ -150,7 +150,8 @@ export function dbBulanIni(kini, SR) {
 /** STOK: kg per merek & perkiraan hari tersisa (Stok › Gudang), wadah literan (Stok › Wadah literan) + cek wadah hari tutup aktif (Tutup hari). */
 export function dbStok(kini) {
   const SMP = smPeta(); const SMB = smHariBawaan();
-  const merek = daftarBarang().filter((b) => b.jenis === 'karung' && !b.wadahStok && Math.abs(b.sisa) > 0.004)
+  // DB-1: merek yang habis (0 kg) tapi masih laku TETAP ikut — aturan buang baris yang sama dengan Perlu perhatian (smBawahDari)
+  const merek = daftarBarang().filter((b) => b.jenis === 'karung' && !b.wadahStok && (Math.abs(b.sisa) > 0.004 || b.laju > 0))
     .map((b) => { const C = smCek({ kunci: smKunci('karung', b.kunci), sisa: b.sisa, laju: b.laju }, SMP, SMB);   // owner 26 Nov 2026 (B127): batas = stok minimum per barang
       return { nama: b.nama, kg: b.sisa, laju: b.laju, hari: b.hariHabis, minus: b.sisa < 0, awas: C.bawah, batasTeks: C.batas.teks, urut: C.minus ? -1 : C.kenapa === 'hari' ? C.hari : C.kenapa === 'jumlah' ? 0.5 : 1e6 }; })
     .sort((a, b) => b.kg - a.kg || a.nama.localeCompare(b.nama));
@@ -159,7 +160,7 @@ export function dbStok(kini) {
     return { no: w.no, nama: w.nama, merek: w.stokSendiri ? w.karungAsal : w.karungNama, banding: w.resep.length > 1 ? w.resep.map((r) => r.takar).join(' : ') + ' — ' + w.resep.map((r) => r.merk).join(' : ') : '',
       diketahui: !!w.diketahui, isiKg: w.diketahui ? w.sisaKg : null, penuhKg: w.penuhKg, bagian: w.diketahui ? w.bagian : 0, perluIsi: !!(w.diketahui && w.perluIsi), lewat: w.lewat || 0,
       terakhirTanggal: w.isiTerakhirTanggal || '', terakhirJam: w.isiTerakhirJam || '', aktif: !!c.aktif, dicek: !!c.dicek, hasilTeks: c.hasilTeks || '', jamCek: c.jam || '' }; });
-  return { periode: 'Sekarang · laju jual ' + JENDELA_LAJU_HARI + ' hari terakhir', sumber: 'Stok › Gudang', tujuan: { ke: 'stok', tab: 'gudang' }, merek, ambangHari: SMB, batasTeks: 'stok minimum · bawaan ≤ ' + SMB + ' hari' + (Object.keys(SMP).length ? ' · ' + Object.keys(SMP).length + ' barang punya angka sendiri' : ''), smTujuan: { ke: 'stok', tab: 'gudang', lembar: 'stokMin' },
+  return { periode: 'Sekarang · laju jual ' + JENDELA_LAJU_HARI + ' hari terakhir', sumber: 'Stok › Gudang', tujuan: { ke: 'stok', tab: 'gudang' }, merek, ambangHari: SMB, batasTeks: 'stok minimum · bawaan ≤ ' + SMB + ' hari' + (Object.keys(SMP).length ? ' · ' + Object.keys(SMP).length + ' barang punya angka sendiri' : '') + ' · sisa hari dibandingkan setelah dibulatkan ke bawah (±7,9 hari = 7)', smTujuan: { ke: 'stok', tab: 'gudang', lembar: 'stokMin' },
     wadah, wadahSumber: 'Stok › Wadah literan', wadahTujuan: { ke: 'stok', tab: 'wadah' }, hariCek, nAktif: C.nAktif, nDicek: C.nDicek, belumDicek: C.belum, perluIsi: SW.perluIsi, belumDitandai: SW.belumDitandai,
     // owner 26 Nov 2026 (B49 B50 B53 B54 A62): satu yang galat tidak mematikan kartu stok
     gudang: dbCoba(() => gdDasbor(kini)) };
@@ -238,7 +239,8 @@ export function dbMutu(kini, SR) {
   const key = SR && !SR.bawaan ? SR.bulan : hariIniIso(kini).slice(0, 7);
   const aman = (f) => { try { return f(); } catch (e) { if (typeof console !== 'undefined') console.error('dasbor mutu', e); return { galat: String((e && e.message) || e) }; } };
   const T = aman(() => tertagihBon(kini)); const U = aman(() => umRingkas(kini)); const M = aman(() => merekBulan(key, kini)); const H = aman(() => hetHargaKasir(kini));
-  const R = aman(() => rekapTimbangMutu({})); const TT = M.galat ? null : aman(() => merekTeratas(M, 'margin', 3));
+  // DB-10: timbang & mutu kedatangan per BULAN kartu (ikut saringan), bukan sejak awal catatan
+  const R = aman(() => rekapTimbangMutu({ dari: key + '-01', sampai: akhirBulanIso(key) })); const TT = M.galat ? null : aman(() => merekTeratas(M, 'margin', 3));
   const SS = M.galat || M.diarsip ? null : aman(() => shDasborSusut(M, kini)); const HM = aman(() => shRingkasHarga(kini));
   return {
     periode: 'Sekarang · merek & susut ' + (M.galat ? key : M.nama), sumber: 'Laporan › Laba › Per merek', tujuan: { ke: 'laporan', keluarga: 'laba', bulan: key },
@@ -249,7 +251,7 @@ export function dbMutu(kini, SR) {
     merek: M.galat ? M : TT.galat ? TT : { nama: M.nama, arsip: !!M.diarsip, menutup: M.menutup, teratas: TT.daftar.map((g) => ({ merek: g.merek, margin: g.margin, pct: g.pct, keadaanMargin: g.keadaanMargin })),
       susutPct: M.susut ? M.susut.pct : null, susutTinggi: M.susut ? (Array.isArray(M.susut.tinggi) ? M.susut.tinggi.length : Number(M.susut.tinggi) || 0) : 0, tujuan: { ke: 'laporan', keluarga: 'laba', bulan: key } },
     het: H.galat ? H : { keadaan: H.keadaan, judul: H.judul, nAtas: H.nAtas, tujuan: { ke: 'harga', keluarga: 'katalog' } },
-    mutu: R.galat ? R : { kedatangan: R.total.kedatangan, ditimbang: R.total.ditimbang, awas: R.total.kedatanganAwas, kgKurang: R.total.kgKurang, tujuan: { ke: 'stok', lembar: 'masuk' } },
+    mutu: R.galat ? R : { kedatangan: R.total.kedatangan, ditimbang: R.total.ditimbang, awas: R.total.kedatanganAwas, kgKurang: R.total.kgKurang, bulan: lpNamaBulan(key), tujuan: { ke: 'stok', lembar: 'masuk' } },
     // paket Susut + HPP & harga minimum (owner 26 Nov 2026)
     susut: SS === null ? null : SS.galat ? SS : Object.assign({}, SS, { tujuan: { ke: 'laporan', keluarga: 'laba', bulan: key }, opnameTujuan: { ke: 'stok', lembar: 'cocok' } }),
     harga: HM.galat ? HM : Object.assign({}, HM, { tujuan: { ke: 'harga', keluarga: 'katalog' } }),
@@ -310,7 +312,7 @@ export function dbKelompok(kel, kini, rentang, ingat, SR) {
   const aman = (nama, f) => { try { return f(); } catch (e) { if (typeof console !== 'undefined') console.error('dasbor ' + nama, e); return { galat: String((e && e.message) || e) }; } };
   const ikut = DB_IKUT_SARING.indexOf(kel) >= 0; const S = ikut && SR && !SR.bawaan ? SR : null;
   const hitung = kel === 'tren' ? () => aman('tren', () => dbTren(rentang, kini)) : () => aman(DB_KELOMPOK[kel][0], () => DB_KELOMPOK[kel][1](kini, S));
-  return ingat ? ingat(kel === 'tren' ? 'tren|' + rentang : S ? kel + '|saring|' + S.kunci : dbKunciTambahan(kel, kini), hitung) : hitung();   // paket Dasbor sensus: banding berkunci 5 menit
+  return ingat ? ingat(kel === 'tren' ? 'tren|' + rentang : S ? kel + '|saring|' + S.kunci + (kel === 'kpi' ? '|' + dbJam5(kini) : '') : dbKunciTambahan(kel, kini), hitung) : hitung();   // paket Dasbor sensus: banding berkunci 5 menit; DB-2: kpi & rapor juga (target omzet hari ini tetap "hari ini" walau disaring)
 }
 // mulus Android paket 3 (owner 23 Nov 2026): ingat(kunci, f) dari layar (Ringkasan: ingatan per versi + kunci luar) — tiap kelompok diingat sendiri, jadi
 // pemanasan di latar bisa menghitungnya SATU PER SATU dan Dasbor yang dibuka sesudahnya tinggal menggambar. Tanpa ingat = hitung langsung seperti dulu.
@@ -383,7 +385,7 @@ const dbJamTeks = (d) => dbP2(d.getHours()) + '.' + dbP2(d.getMinutes());
 const DB_NAMA_HARI = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
 const dbHariMinggu = (iso) => DB_NAMA_HARI[new Date(iso + 'T12:00:00').getDay()];
 const dbPct = (a, b) => (b > 0 ? (a / b - 1) * 100 : null);
-const dbBulanGeser = (key, n) => { const t = Number(key.slice(0, 4)), m = Number(key.slice(5, 7)) - 1 + n; const y = t + Math.floor(m / 12), mm = ((m % 12) + 12) % 12; return y + '-' + dbP2(mm + 1); };
+const dbBulanGeser = geserBulan;   // DB-13: satu rumus (inti/format.js)
 /** "13 Nov" dari ISO (tanpa tahun). */
 const dbTglPendek = (iso) => tanggalPendek(iso).replace(/ \d{4}$/, '');
 
@@ -531,8 +533,12 @@ const DESIMAL_1 = (x) => String(Math.round(x * 10) / 10).replace('.', ',');
 Object.assign(DB_KELOMPOK, { banding: ['banding jam segini', dbBanding], stokMin: ['stok minimum', dbStokMin], enam: ['enam bulan', dbEnam] });
 DB_PANAS.push('banding', 'stokMin', 'enam');
 export const DB_TAMBAHAN = ['banding', 'stokMin', 'enam'];
-/** Kunci ingatan kelompok tambahan: "jam segini" bergeser tiap 5 menit walau tidak ada catatan baru (dulu: angka pembanding pagi dipakai sampai sore). */
-export const dbKunciTambahan = (n, kini) => (n === 'banding' ? 'banding|' + Math.floor((kini.getHours() * 60 + kini.getMinutes()) / 5) : n);
+/** Kelompok yang membaca JAM: banding (jam segini) · kpi (target omzet "seharusnya sampai jam ini", klTargetHari) · rapor (lampu laba kotor hari ini, klBagianHari).
+ *  DB-2: dulu hanya banding — kpi & rapor beku di jam catatan terakhir sampai ada catatan baru. */
+const DB_BERJAM = ['banding', 'kpi', 'rapor'];
+export const dbJam5 = (kini) => Math.floor((kini.getHours() * 60 + kini.getMinutes()) / 5);
+/** Kunci ingatan kelompok berjam: bergeser tiap 5 menit walau tidak ada catatan baru (dulu: angka pembanding pagi dipakai sampai sore). */
+export const dbKunciTambahan = (n, kini) => (DB_BERJAM.indexOf(n) >= 0 ? n + '|' + dbJam5(kini) : n);
 /** Hasil susunDasbor + kelompok paket sensus (banding · stokMin · enam), diambil dari ingatan yang sama — dipanggil sesudah tiap susunDasbor (ganti rentang:
  *  susunDasbor membuat objek baru dari hasil lama; kelompok tambahan diingat, jadi tidak dihitung ulang). */
 export function dbTambahan(hasil, kini, ingat) { const H = hasil || {}; DB_TAMBAHAN.forEach((n) => { H[n] = dbKelompok(n, kini, null, ingat, H.saring || null); }); return H; }   // P1: saringan ikut (hanya kelompok DB_IKUT_SARING yang membacanya)

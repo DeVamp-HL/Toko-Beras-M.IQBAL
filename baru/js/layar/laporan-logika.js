@@ -11,9 +11,9 @@
 import { geRingkas, geBaris, geJenis } from './grosir-ecer-logika.js';
 import { hitungLabaRentang, hitungArusKasInti, barisSusutStok, bayaranBiayaBulanan, hitungNeraca, kasPada, hitungPiutang, hitungUtangPemasok } from '../mesin/beku.js';
 import { akhirBulanIso, bulanDari, namaBulanPanjang, caraBayarKunci, hppTercatat, namaSingkatTrx, kunciPelanggan, formatTanggal, hppTaksiranRetur, uangKembaliRetur, MULAI_SUSUT_LABA } from '../mesin/pembantu.js';
-import { ambilPenjualan, ambilPenjualanSemua, ambilPengeluaranHarian, ambilPiutangMutasi, ambilSemuaBatch, ambilTutupHari, ambilTitikKas, ambilDokumenCetak, cacheMentah, kunciSampai, kunciNota, jumlahNota, returUangPerHari, ambilHargaTerbit, eraBuku, tahunDiarsip, potretTahun, potretBulan, potretHari, catatanPertama, ingatGerakanKas, ingatKasPada, ingatNeraca,
+import { ambilPenjualan, ambilPenjualanSemua, ambilPengeluaranHarian, ambilPiutangMutasi, ambilTutupHari, ambilTitikKas, ambilDokumenCetak, cacheMentah, kunciSampai, kunciNota, jumlahNota, returUangPerHari, ambilHargaTerbit, eraBuku, tahunDiarsip, potretTahun, potretBulan, potretHari, catatanPertama, ingatGerakanKas, ingatKasPada, ingatNeraca,
   ambilRetur, ambilPenyesuaianStok, ambilPenyesuaianKemasan, ambilBahanKemasan, ambilBahanLiteran, petaBukuWadah, merkAsalKunci, petaUkuran, ukuranDigabung, ingatStokKarung, ingatStokKemasan, ambilProduksiBerlaku , ingatPerVersi , kunciLuarCache } from '../data/toko.js';
-import { RP, ANGKA, KG, hariIniIso, tanggalPendek, lebihBayarDari, LEBIH_AMBANG, pecahLebih, ringkasLebih } from '../inti/format.js';
+import { RP, ANGKA, KG, hariIniIso, tanggalPendek, lebihBayarDari, LEBIH_AMBANG, pecahLebih, ringkasLebih, geserBulan } from '../inti/format.js';
 import { ugAturDok, ugAngka, ugKosong, ugTambahHari, modalTertanam, aturKeluar, priveBulan, priveRentang, pilahHarian, adalahMdr, ugLabaBersih, ugBayaran, saldoKantong, ugLebihKurangKas, ugEfekAset, ugSaldoDenganSusulan } from './uang-logika.js';
 // owner 26 Nov 2026 (modul ERP no. 70): aset tetap & penyusutan — nilai buku per tanggal di Neraca, baris penyusutan di Laba
 import { astPada } from './aset-tetap-logika.js';
@@ -56,11 +56,10 @@ export const ATUR_LAIN = [
 
 const LP_BLN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
 const lpKey = (iso) => String(iso).slice(0, 7);
-const lpGeserBulan = (key, n) => { const y = Number(key.slice(0, 4)), m = Number(key.slice(5, 7)) - 1 + n; const d = new Date(Date.UTC(y + Math.floor(m / 12), ((m % 12) + 12) % 12, 1)); return d.toISOString().slice(0, 7); };
+const lpGeserBulan = geserBulan;   // DB-13: satu rumus (inti/format.js)
 export const lpNamaBulan = (key) => namaBulanPanjang(key + '-01');
 export const lpBulanPendek = (key, tahun) => LP_BLN[Number(key.slice(5, 7)) - 1] + (tahun ? ' ' + key.slice(2, 4) : '');
 const lpDigit = (x) => String(x || '').replace(/\D/g, '');
-const lpBulat = (n) => Math.round(Number(n) || 0);
 /** Tanggal catatan pertama toko (nota atau kedatangan sungguhan) — awal buku. Paket B: catatan tahun yang sudah ditutup buku sudah diarsip → dari potretnya. */
 export function lpPertama() { return catatanPertama(); }   // satu sumber dengan Menu: toko.js catatanPertama (sanggahan Paket B)
 /** 39b no. 40 (owner 30 Sep): bulan awal buku ('' = belum ada catatan). Bulan SEBELUMNYA tetap tampil dengan keterangan, tetapi tidak dijumlah sebagai laba/rugi. */
@@ -665,7 +664,8 @@ export const lpJenisBaris = (p) => LP_JENIS_DARI[String((p && p.jenis) || '')] |
 /** Jenis satu retur: jenis nota asalnya (peta id → baris) · tanpa nota asal: satuan nota (liter · unit · karung · kg) · kemasan / karung dari jenisAsal. */
 export function lpJenisRetur(r, peta) {
   const a = r && r.notaAsalId !== undefined && r.notaAsalId !== null ? peta[String(r.notaAsalId)] : null; if (a) return lpJenisBaris(a);
-  const s = String((r && r.satuanNota) || ''); if (s === 'liter') return 'literan'; if (s === 'unit') return 'kemasan'; if (s === 'kg') return 'repack'; if (s === 'karung') return 'karung';
+  // LH-15: retur karung bernota menyimpan satuanNota 'kg' (rtDasarNota) → karung, sama dengan jenisRentang; 'kg' tanpa jenisAsal karung = repack
+  const s = String((r && r.satuanNota) || ''); if (s === 'liter') return 'literan'; if (s === 'unit') return 'kemasan'; if (s === 'kg') return r.jenisAsal === 'karung' ? 'karung' : 'repack'; if (s === 'karung') return 'karung';
   return r && r.jenisAsal === 'kemasan' ? 'kemasan' : 'karung';
 }
 const lpJenisKosong = (id, nama) => ({ id, nama, nBaris: 0, kg: 0, omzetHitung: 0, hppHitung: 0, adaHitung: false, nTanpaHpp: 0, omzetTanpaHpp: 0, nRetur: 0, returUang: 0, returHpp: 0 });
@@ -769,7 +769,7 @@ export function intiBulan(key, kini, bayaran) {
   return { key, nama: lpNamaBulan(key), berjalan, final: lpFinal(key), hariJalan, omzet: L.omzetPenuh, rataHari: hariJalan ? Math.round(L.omzetPenuh / hariJalan) : 0, hpp: L.hpp, omzetTanpaHpp: L.omzetTanpaHpp, jumlahTanpaHpp: L.jumlahTanpaHpp, margin: L.margin, biayaToko: L.biayaToko, labaBersih: L.labaBersih, keluar: K.totalKeluar, masuk: K.totalMasuk, bersih: K.bersih, kredit: K.kreditBulanIni, belumBayar: belum.map((x) => ({ label: x.label, n: x.nominal })), belumBayarTotal: belum.reduce((a, x) => a + x.nominal, 0) };
 }
 export const ATUR_REKAP_BAWAAN = { tarifPerMil: 0, batasOmzet: 0, tanggalLapor: 15 };
-export function aturRekap() { const a = ugAturDok('rekapOmzet') || {}; const ang = (v, b) => (isFinite(Number(v)) && Number(v) >= 0 ? Math.round(Number(v)) : b); return { tarifPerMil: ang(a.tarifPerMil, 0), batasOmzet: ang(a.batasOmzet, 0), tanggalLapor: isFinite(Number(a.tanggalLapor)) && Number(a.tanggalLapor) >= 1 && Number(a.tanggalLapor) <= 28 ? Math.round(Number(a.tanggalLapor)) : 15, lapor: a.lapor && typeof a.lapor === 'object' ? a.lapor : {}, dariOwner: !!ugAturDok('rekapOmzet') }; }
+export function aturRekap() { const a = ugAturDok('rekapOmzet') || {}; const ang = (v, b) => (isFinite(Number(v)) && Number(v) >= 0 ? Math.round(Number(v)) : b); const B = ATUR_REKAP_BAWAAN; return { tarifPerMil: ang(a.tarifPerMil, B.tarifPerMil), batasOmzet: ang(a.batasOmzet, B.batasOmzet), tanggalLapor: isFinite(Number(a.tanggalLapor)) && Number(a.tanggalLapor) >= 1 && Number(a.tanggalLapor) <= 28 ? Math.round(Number(a.tanggalLapor)) : B.tanggalLapor, lapor: a.lapor && typeof a.lapor === 'object' ? a.lapor : {}, dariOwner: !!ugAturDok('rekapOmzet') }; }
 export const tarifTeks = (n) => (n / 10).toFixed(1).replace('.', ',') + '%';
 export function susunAturRekap(isi, w) {
   const A = aturRekap(); const tarif = ugKosong(isi.tarifPerMil) ? 0 : ugAngka(isi.tarifPerMil); const batas = ugKosong(isi.batasOmzet) ? 0 : ugAngka(isi.batasOmzet); const tgl = ugKosong(isi.tanggalLapor) ? 15 : ugAngka(isi.tanggalLapor);
@@ -799,19 +799,18 @@ export function susunTandaLapor(key, w, yakin) {
   else lapor[key] = { tgl: w.tanggal, jam: w.jam };
   return { dokumen: [{ koleksi: 'aturanToko', data: pjGabungRekap({ lapor }, w) }], patch: { yakinBatal: false, kabar: sudah ? 'Tanda dilaporkan ' + lpNamaBulan(key) + ' dibatalkan' : lpNamaBulan(key) + ' ditandai sudah dilaporkan ' + tanggalPendek(w.tanggal), kabarAwas: false } };
 }
-/** Bukti omzet dari bulan yang dipilih: Σ baris = jumlah (penjaga identitas tergambar); hanya bulan final. */
+/** Bukti omzet dari bulan yang dipilih (jumlah = Σ bulan yang dipilih); hanya bulan final. */
 export function buktiOmzet(pilih, kini) {
   const R = rekapOmzet(kini); const terpilih = R.daftar.filter((b) => pilih && pilih[b.key]); const total = terpilih.reduce((a, b) => a + b.omzet, 0);
   // Paket B (H2): bulan final yang angkanya TIDAK ada di sistem (sebelum catatan pertama, atau tahun yang ditutup tanpa potret) ditolak — dulu tercetak Rp0 "final"
   const tanpaAngka = terpilih.filter((b) => b.absen || b.tanpaPotret);
   const tolak = !terpilih.length ? 'Pilih bulannya dulu' : terpilih.some((b) => !b.final) ? 'Ada bulan yang belum tutup buku (DRAF) — bukti untuk pajak/bank hanya dari bulan final'
     : tanpaAngka.length ? tanpaAngka.map((b) => b.nama).join(', ') + ' tidak punya angka omzet di sistem (' + (tanpaAngka.some((b) => b.tanpaPotret) ? 'tahunnya ditutup tanpa potret — angkanya hanya di berkas arsip' : 'sebelum catatan pertama') + ') — bukti tidak dicetak Rp0' : '';
-  return { baris: terpilih.map((b) => ({ nama: b.nama, tanda: b.final ? 'final' : 'DRAF', n: b.omzet })), total, n: terpilih.length, tolak, judul: terpilih.length ? terpilih.length + ' bulan · ' + RP(total) : 'Pilih bulannya', cocok: terpilih.reduce((a, b) => a + b.omzet, 0) === total };
+  return { baris: terpilih.map((b) => ({ nama: b.nama, tanda: b.final ? 'final' : 'DRAF', n: b.omzet })), total, n: terpilih.length, tolak, judul: terpilih.length ? terpilih.length + ' bulan · ' + RP(total) : 'Pilih bulannya' };
 }
 
 // ==================== NERACA · dua sisi ====================
 export function aturLaporan() { const a = ugAturDok('laporan') || {}; return { asetTetap: isFinite(Number(a.asetTetap)) && Number(a.asetTetap) >= 0 ? Math.round(Number(a.asetTetap)) : 0, asetKet: String(a.asetKet || ''), dariOwner: !!ugAturDok('laporan') }; }
-export function susunAturLaporan(isi, w) { const n = ugKosong(isi.asetTetap) ? 0 : ugAngka(isi.asetTetap); if (n < 0) return { tolak: 'Aset tetap tidak boleh minus' }; return { dokumen: [{ koleksi: 'aturanToko', data: { id: 'laporan', tanggal: w.tanggal, jam: w.jam, asetTetap: Math.round(n), asetKet: String(isi.asetKet || '').trim().slice(0, 120) } }], patch: { aturN: null, kabar: 'Aset tetap ' + RP(n) + ' dicatat sebagai isian owner — ikut di neraca sampai modul aset tetap ada', kabarAwas: false } }; }
 /**
  * Neraca per tanggal `sampai` (bawaan: sekarang) — hitungNeraca mesin lama (kas · stok · piutang · kasbon · utang pemasok · utang ke owner) + modal owner tertanam
  * (Owner & toko) + aset tetap (isian owner). Laba ditahan = sisa aset sesudah kewajiban & modal (DIHITUNG, disebut begitu); pembandingnya laba bersih kumulatif mesin
@@ -850,10 +849,11 @@ export function catatanNeracaBerkop(NP) {
 /** Paket B (sintesis d): laba bersih kumulatif mesin & ambil pribadi dari catatan pertama s.d. `s` (null = semua; laba s.d. hari ini) — pembanding laba ditahan.
  *  Sesudah tutup buku, bagian s.d. 31 Des tahun yang ditutup = angka neraca 31 Des di potretnya (dihitung fungsi ini juga, saat kunci) + catatan hidup sesudahnya.
  *  Tanpa ini bagian itu hilang bersama arsip dan neraca Januari menulis seluruh laba ditahan tahun lalu sebagai "belum terjelaskan buku". */
+// LH-8: ambil pribadi = Uang keluar kategori owner + kasbon owner yang DIALIHKAN jadi ambil pribadi (sama dengan priveRentang); tarikan modal tidak, sudah dipotong modalTertanam.
 function lpLabaKum(pertama, s, iso) {
   const era = eraBuku(); const PtN = era !== null && (s || iso) > era + '-12-31' ? ((potretBulan(era + '-12') || {}).neraca || null) : null;
-  if (PtN && PtN.labaKum !== null && PtN.labaKum !== undefined) { const c1 = (era + 1) + '-01-01'; let prive = Number(PtN.prive) || 0; ambilPengeluaranHarian().forEach((h) => { if (h.kategori === 'owner' && h.tanggal && h.tanggal >= c1 && (!s || h.tanggal <= s)) prive += Number(h.nominal) || 0; }); return { laba: PtN.labaKum + ugLabaBersih(c1, s || iso).labaBersih, prive }; }
-  let prive = 0; ambilPengeluaranHarian().forEach((h) => { if (h.kategori === 'owner' && h.tanggal && (!s || h.tanggal <= s)) prive += Number(h.nominal) || 0; }); return { laba: ugLabaBersih(pertama, s || iso).labaBersih, prive };
+  if (PtN && PtN.labaKum !== null && PtN.labaKum !== undefined) { const c1 = (era + 1) + '-01-01'; let prive = Number(PtN.prive) || 0; ambilPengeluaranHarian().forEach((h) => { if (h.kategori === 'owner' && h.tanggal && h.tanggal >= c1 && (!s || h.tanggal <= s)) prive += Number(h.nominal) || 0; }); prive += priveRentang(c1, s || '9999-12-31').alih; return { laba: PtN.labaKum + ugLabaBersih(c1, s || iso).labaBersih, prive }; }
+  let prive = 0; ambilPengeluaranHarian().forEach((h) => { if (h.kategori === 'owner' && h.tanggal && (!s || h.tanggal <= s)) prive += Number(h.nominal) || 0; }); prive += priveRentang('', s || '9999-12-31').alih; return { laba: ugLabaBersih(pertama, s || iso).labaBersih, prive };
 }
 /** Paket B: neraca per tanggal di tahun yang sudah ditutup buku. Akhir bulan = neraca dari potret (dihitung saat kunci, kas akhir bulan dari hitungan tutup hari —
  *  sama dengan Dokumen → Neraca bulan final waktu itu); tanggal lain tidak bisa dihitung (catatannya diarsip, mesin tidak menghitung mundur) → ditolak dengan sebabnya. */
@@ -882,18 +882,21 @@ export function lebihNeraca(sampai, asetAda) {
  * dokumen tutupHari (isi tempat uang sesudah tutup malam itu; pola titikTahun tutup buku); catatan uang sesudahnya sampai akhir bulan ikut (saldoKantong). Bukan
  * kasPada: titik kas sekarang selalu lebih muda dari bulan final dan mesin tidak menghitung mundur. Bulan tanpa hitungan itu → kas null + kalimat tolak yang benar.
  */
-export function lpKasAkhirBulan(key) {
+export function lpKasAkhirBulan(key, draf) {
   // Paket B: bulan di tahun yang sudah ditutup buku — tutup harinya ikut arsip; kas akhir bulan itu dihitung fungsi ini juga saat kunci dan disimpan di potret
   if (lpTutup(key)) { const Pt = potretBulan(key); if (Pt && Pt.kas) return Object.assign({}, Pt.kas); const kenapa = 'catatan ' + String(key).slice(0, 4) + ' sudah diarsip (tutup buku) tanpa potret'; return { kas: null, kenapa, sumber: '', tolak: 'Kas akhir ' + lpNamaBulan(key) + ' belum bisa dihitung — ' + kenapa }; }
   const awal = key + '-01', akhir = akhirBulanIso(key); const nama = lpNamaBulan(key); const th = ambilTutupHari().filter((d) => d && d.tanggal && d.tanggal >= awal && d.tanggal <= akhir);
   const d = th.filter((x) => x.titik).sort((a, b) => String(b.tanggal).localeCompare(String(a.tanggal)))[0];
-  if (!d) { const kenapa = th.length ? 'tutup hari ' + nama + ' belum menyimpan isi tempat uang sesudah tutup (tutup hari lama)' : 'tidak ada tutup hari di ' + nama; return { kas: null, kenapa, sumber: '', tolak: 'Kas akhir ' + nama + ' belum bisa dihitung — ' + kenapa + '. Bulan final memakai hitungan fisik tutup hari akhir bulan, bukan titik kas sekarang' }; }
+  if (!d) { const kenapa = th.length ? 'tutup hari ' + nama + ' belum menyimpan isi tempat uang sesudah tutup (tutup hari lama)' : 'tidak ada tutup hari di ' + nama; return { kas: null, kenapa, sumber: '', tolak: 'Kas akhir ' + nama + ' belum bisa dihitung — ' + kenapa + (draf ? '. Bulan yang lebih tua dari titik kas memakai hitungan fisik tutup hari akhir bulan, bukan titik kas sekarang' : '. Bulan final memakai hitungan fisik tutup hari akhir bulan, bukan titik kas sekarang') }; }
   // owner 26 Nov 2026 ("tambal 31 Des"): + catatan susulan hitungan itu (dicatat sesudah tutup, bertanggal hari itu) — aturan ugSusulan, sama dengan tutup buku 31 Des
   // paket A (UK-11): jam pasang = tanggal + jam tutup (wtPatokanDariTutup), bukan diubahPada — dokumen yang ditulis ulang sesudahnya tidak menghapus susulannya
   const t = wtPatokanDariTutup(d);
   const K = ugSaldoDenganSusulan(akhir, t);
   return { kas: K.total, kenapa: '', sumber: 'hitungan fisik tutup hari ' + tanggalPendek(t.tanggal) + (t.tanggal < akhir || lpAdaSusulan(K) ? ' + catatan uang sesudahnya sampai ' + tanggalPendek(akhir) : ''), tolak: '' };
 }
+/** LH-3: kas akhir bulan DRAF yang sudah lewat dan lebih tua dari titik kas (mesin tidak bisa menghitung mundur) = hitungan fisik tutup hari akhir bulan itu —
+ *  angka yang sama dengan kas awal bulan berikutnya (lpKasPadaLintas). null = bukan akhir bulan / kasnya masih terhitung mesin / titik kas belum disetel. */
+function lpKasLampau(sampai, iso) { return sampai && sampai <= iso && sampai === akhirBulanIso(lpKey(sampai)) && ambilTitikKas() && ingatKasPada(sampai) === null ? lpKasAkhirBulan(lpKey(sampai), true) : null; }
 const lpAdaSusulan = (K) => !!(K && K.susulan) && ['laci', 'brankas', 'rekening', 'amplop'].some((k) => Math.abs(K.susulan[k]) >= 0.5);
 /**
  * Pondasi (owner 24 Nov 2026): uang toko pada SATU tanggal lampau. Titik kas sekarang maju tiap tutup hari, jadi mesin (kasPada) tidak menghitung mundur; yang
@@ -914,10 +917,13 @@ export function lpKasPadaTanggal(iso) {
  * benar, bukan "titik kas belum disetel". Hari ini / bulan draf = neracaPada apa adanya.
  */
 export function neracaTanggal(sampai, kini, final) {
-  if (!sampai || !final || lpTutup(sampai)) return neracaPada(sampai, kini);   // Paket B: tahun yang ditutup → neracaPada membaca potret / menolak dengan sebabnya
-  const key = String(sampai).slice(0, 7); if (sampai === akhirBulanIso(key)) return neracaPada(sampai, kini, lpKasAkhirBulan(key));
+  if (!sampai || lpTutup(sampai)) return neracaPada(sampai, kini);   // Paket B: tahun yang ditutup → neracaPada membaca potret / menolak dengan sebabnya
+  // LH-3: bulan DRAF — kalau mesin menghitung kasnya (atau titik kas belum disetel) apa adanya; kalau tanggal itu lebih tua dari titik kas, akhir bulan memakai
+  // hitungan fisik tutup hari (seperti bulan final) dan tanggal lain ditolak dengan sebab yang benar — dulu "titik kas belum disetel" padahal sudah
+  if (!final) { const NP0 = neracaPada(sampai, kini); if (NP0.N.kas !== null || !ambilTitikKas()) return NP0; }
+  const key = String(sampai).slice(0, 7); if (sampai === akhirBulanIso(key)) return neracaPada(sampai, kini, lpKasAkhirBulan(key, !final));
   const NP = neracaPada(sampai, kini); if (NP.N.kas !== null) return NP;
-  const nama = lpNamaBulan(key); const kenapa = 'bulan ' + nama + ' sudah final dan titik kas sekarang lebih muda';
+  const nama = lpNamaBulan(key); const kenapa = final ? 'bulan ' + nama + ' sudah final dan titik kas sekarang lebih muda' : 'titik kas sekarang (' + tanggalPendek(ambilTitikKas().tanggal) + ') lebih muda dari tanggal itu';
   return neracaPada(sampai, kini, { kas: null, kenapa, sumber: '', tolak: 'Kas per ' + tanggalPendek(sampai) + ' belum bisa dihitung — ' + kenapa + '. Neraca akhir ' + nama + ' (hitungan fisik tutup hari akhir bulan) ada di Dokumen → Laporan berkop' });
 }
 /** Catatan neraca untuk LAYAR: tanpa kalimat kelebihan bayar (layar memajangnya sebagai pita tersendiri, tetap tampil walau neraca ditolak). */
@@ -934,13 +940,13 @@ export function identitasUsaha() {
   return Object.assign(I, { versi: a ? Number(a.versi) || 1 : 0, riwayat: a && Array.isArray(a.riwayat) ? a.riwayat : [], dariOwner: !!a, dariStruk: !a && !!(st.alamat || st.telp), lengkap: !!(I.nama.trim() && I.alamat.trim()) });
 }
 export function periksaIdentitas(d) { if (!String(d.nama || '').trim()) return 'Nama usaha wajib diisi'; if (!String(d.alamat || '').trim()) return 'Alamat wajib diisi — dokumen untuk bank/pajak butuh alamat'; if (d.npwp && [15, 16].indexOf(lpDigit(d.npwp).length) < 0) return 'NPWP harus 15 atau 16 angka (' + lpDigit(d.npwp).length + ' angka) — atau kosongkan kalau belum ada'; if (d.nib && lpDigit(d.nib).length !== 13) return 'NIB harus 13 angka (' + lpDigit(d.nib).length + ') — atau kosongkan'; if (d.telepon && lpDigit(d.telepon).length < 8) return 'Nomor telepon terlalu pendek'; return ''; }
-/** Simpan identitas = versi kop baru, berjejak; kop ringkas (nama · alamat · telepon) ikut ke setelan struk supaya nota memakai kop yang sama. */
+/** Simpan identitas = versi kop baru, berjejak; nama · alamat · telepon yang DIUBAH di simpanan ini ikut ke setelan struk supaya nota memakai kop yang sama. Nomor WhatsApp struk & kolom yang tidak diubah tetap seperti di setelan struk (owner bisa sengaja mengosongkan telepon di nota). */
 export function susunIdentitas(draf, w) {
   const I = identitasUsaha(); const d = {}; KOLOM_IDENTITAS.forEach((k) => { d[k.id] = String(draf[k.id] === undefined ? I[k.id] : draf[k.id] || '').trim().slice(0, 120); }); d.gaya = draf.gaya === undefined ? I.gaya : draf.gaya === 'tengah' ? 'tengah' : 'kiri';
   d.npwpDiKop = draf.npwpDiKop === undefined ? !!I.npwpDiKop : draf.npwpDiKop === true;
   const tolak = periksaIdentitas(d); if (tolak) return { tolak }; const ubah = KOLOM_IDENTITAS.filter((k) => d[k.id] !== (I[k.id] || '')).map((k) => k.nama); if (d.gaya !== I.gaya) ubah.push('gaya kop'); if (d.npwpDiKop !== !!I.npwpDiKop) ubah.push(d.npwpDiKop ? 'NPWP dicetak di kop penuh' : 'NPWP tidak dicetak'); if (!ubah.length) return { tolak: 'Tidak ada yang berubah' };
   const versi = I.versi + 1; const riwayat = [{ versi, tanggal: w.tanggal, jam: w.jam, ubah }].concat(I.riwayat).slice(0, 30); const S = stAtur();
-  return { dokumen: [{ koleksi: 'aturanToko', data: Object.assign({ id: 'identitas', tanggal: w.tanggal, jam: w.jam, versi, riwayat }, d) }, { koleksi: 'aturanToko', data: { id: 'struk', tanggal: w.tanggal, jam: w.jam, kop: { nama: d.nama.slice(0, 40), alamat: d.alamat.slice(0, 80), telp: d.telepon.slice(0, 30) }, kaki: S.kaki, kertas: S.kertas, sertakan: S.sertakan, oto: S.oto, perOrang: S.perOrang } }],
+  return { dokumen: [{ koleksi: 'aturanToko', data: Object.assign({ id: 'identitas', tanggal: w.tanggal, jam: w.jam, versi, riwayat }, d) }, { koleksi: 'aturanToko', data: { id: 'struk', tanggal: w.tanggal, jam: w.jam, kop: { nama: d.nama !== (I.nama || '') ? d.nama.slice(0, 40) : S.kop.nama, alamat: d.alamat !== (I.alamat || '') ? d.alamat.slice(0, 80) : S.kop.alamat, telp: d.telepon !== (I.telepon || '') ? d.telepon.slice(0, 30) : S.kop.telp, wa: S.kop.wa }, kaki: S.kaki, kertas: S.kertas, sertakan: S.sertakan, oto: S.oto, perOrang: S.perOrang } }],
     versi, patch: { drafI: null, isiI: null, kabar: 'Tersimpan sebagai kop v' + versi + ' (' + ubah.join(', ') + ') — dokumen yang sudah dicetak tetap menyebut versi lamanya; kop nota di Jual ikut' + (d.npwpDiKop && peringatanNpwp(d.npwp) ? '. ' + PERINGATAN_NPWP_NIK : ''), kabarAwas: !!(d.npwpDiKop && peringatanNpwp(d.npwp)) } };
 }
 /** Kop untuk satu ragam: penuh (NIB kalau ada; NPWP HANYA kalau owner menyalakan npwpDiKop) atau ringkas (tanpa keduanya). */
@@ -948,7 +954,7 @@ export function kopUntuk(ragam, I) { const i = I || identitasUsaha(); return { n
 export function pakaiKop() { const a = ugAturDok('dokumen') || {}; const pakai = {}; DOKUMEN_KOP.forEach((d) => { pakai[d.id] = a.pakai && (a.pakai[d.id] === 'penuh' || a.pakai[d.id] === 'ringkas') ? a.pakai[d.id] : d.awal; }); return { pakai, nomorAwal: isFinite(Number(a.nomorAwal)) && Number(a.nomorAwal) >= 1 ? Math.round(Number(a.nomorAwal)) : 1, dariOwner: !!ugAturDok('dokumen') }; }
 export function susunAturDokumen(isi, w) {
   const P = pakaiKop(); const pakai = Object.assign({}, P.pakai); if (isi.pakai) Object.keys(isi.pakai).forEach((k) => { if (pakai[k] !== undefined && (isi.pakai[k] === 'penuh' || isi.pakai[k] === 'ringkas')) pakai[k] = isi.pakai[k]; });
-  const n = ugKosong(isi.nomorAwal) ? P.nomorAwal : ugAngka(isi.nomorAwal); if (!(n >= 1 && n <= 999999)) return { tolak: 'Nomor dokumen mulai 1–999.999' }; const terpakai = nomorTerakhir(); if (n <= terpakai) return { tolak: 'Nomor ' + ANGKA(n) + ' sudah terpakai — cetakan terakhir No. ' + ANGKA(terpakai) };
+  const ubahNomor = !ugKosong(isi.nomorAwal) && ugAngka(isi.nomorAwal) !== P.nomorAwal; const n = ubahNomor ? ugAngka(isi.nomorAwal) : P.nomorAwal; if (!(n >= 1 && n <= 999999)) return { tolak: 'Nomor dokumen mulai 1–999.999' }; const terpakai = nomorTerakhir(); if (ubahNomor && n <= terpakai) return { tolak: 'Nomor ' + ANGKA(n) + ' sudah terpakai — cetakan terakhir No. ' + ANGKA(terpakai) };
   return { dokumen: [{ koleksi: 'aturanToko', data: { id: 'dokumen', tanggal: w.tanggal, jam: w.jam, pakai, nomorAwal: Math.round(n) } }], patch: { aturD: null, kabar: 'Setelan dokumen tersimpan — nomor berikutnya No. ' + ANGKA(Math.max(n, terpakai + 1)), kabarAwas: false } };
 }
 
@@ -989,12 +995,12 @@ export function laporanBerkop(jenis, keKey, rentang, kini, bayaran) {
     catatan = 'Laba bersih ' + RP(L.labaBersih) + ' = laba kotor − biaya (upah kotor, termasuk potongan QRIS ' + RP(mdr) + ') − hapus buku ± susut' + (L.lebihKurangKas ? ' ± lebih/kurang kas (selisih laci tutup hari)' : '') + (L.penyusutan || L.asetDariBiaya ? ' − penyusutan aset tetap' + (L.asetDariBiaya ? ' + uang keluar yang dipindah jadi aset tetap' : '') : '') + '.' + (L.jumlahTanpaHpp ? ' ' + L.jumlahTanpaHpp + ' baris tanpa modal (' + RP(L.omzetTanpaHpp) + ') tidak ikut.' : '');
     if (pra.length) { const lbl = lpBulanPendek(pra[0], true) + (pra.length > 1 ? ' – ' + lpBulanPendek(pra[pra.length - 1], true) : ''); baris.unshift({ nama: lbl + ' · sebelum awal buku — tidak dijumlah', n: null }); catatan += ' ' + lpKetSebelumBuku(lbl, lpLabaRentang(dari, akhirBulanIso(pra[pra.length - 1]), B).labaBersih); }
   } else if (J[0] === 'neraca') {
-    const NP = neracaPada(sampai > iso ? iso : sampai, kini, final ? lpKasAkhirBulan(keKey) : null); sub = 'per ' + tanggalPendek(NP.sampai) + (bulan.length > 1 ? ' (akhir ' + periode + ')' : '');
+    const NP = neracaPada(sampai > iso ? iso : sampai, kini, final ? lpKasAkhirBulan(keKey) : lpKasLampau(sampai, iso)); sub = 'per ' + tanggalPendek(NP.sampai) + (bulan.length > 1 ? ' (akhir ' + periode + ')' : '');
     baris = [{ nama: 'Harta', kelas: 'kel' }].concat(NP.harta.map((r) => ({ nama: r.nama, n: r.n }))).concat([{ nama: 'Jumlah harta', n: NP.aset, kelas: 'jumlah' }, { nama: 'Kewajiban & modal', kelas: 'kel' }]).concat(NP.pasiva.map((r) => ({ nama: r.nama, n: r.n }))).concat([{ nama: 'Jumlah kewajiban & modal', n: NP.aset === null ? null : NP.kewajiban + NP.modal + NP.labaDitahan, kelas: 'jumlah' }]);
     catatan = catatanNeracaBerkop(NP); tolak = NP.tolak;
   } else {
     // 39b no. 36: bulan FINAL — kas awal & akhir dari hitungan fisik tutup hari akhir bulan (lpKasAkhirBulan), sama dengan kas neraca bulan itu
-    const KA = final ? lpKasAkhirBulan(keKey) : null, KW = final ? lpKasAkhirBulan(lpGeserBulan(bulan[0], -1)) : null;
+    const KA = final ? lpKasAkhirBulan(keKey) : lpKasLampau(sampai, iso), KW = final ? lpKasAkhirBulan(lpGeserBulan(bulan[0], -1)) : null;
     const K = lpArusRentang(dari, sampai, B); const sebelumIso = ugTambahHari(dari, -1); const kasAwal = KW ? KW.kas : lpKasPadaLintas(sebelumIso); const kasAkhir = KA ? KA.kas : ingatKasPada(sampai > iso ? null : sampai); const selisih = kasAwal === null || kasAkhir === null ? null : kasAkhir - (kasAwal + K.bersih);
     // tinjauan 39b UU36-1: bagian penyesuaian yang = selisih laci tutup hari di dalam periode bernama seperti di laba-rugi (Lebih/kurang kas, no. 38), bukan
     // "bukan uang yang bergerak"; sisanya (titik kas disetel ulang, mis. catat isi rekening) tetap penyesuaian titik kas. Angka kas tidak berubah.
@@ -1019,18 +1025,20 @@ function lpKasPadaLintas(iso) {
 }
 /** Paket bank: beberapa laporan jadi satu, hanya dari bulan yang sudah tutup buku; kop butuh nama & alamat. */
 export function paketBank(pilih, kini) {
-  const R = rekapOmzet(kini); const F = R.finalTerakhir; const isi = [['labarugi', 'Laba-rugi 3 bulan terakhir (final)'], ['neraca', 'Neraca per akhir bulan final terakhir'], ['aruskas', 'Arus kas 3 bulan terakhir'], ['omzet', 'Rekap omzet 12 bulan']].map((p) => ({ id: p[0], nama: p[1] + (F && p[0] === 'neraca' ? ' — ' + F.nama : ''), dipilih: !!(pilih && pilih[p[0]]) }));
+  const R = rekapOmzet(kini); const F = R.finalTerakhir; const isi = [['labarugi', 'Laba-rugi 3 bulan terakhir (final)'], ['neraca', 'Neraca per akhir bulan final terakhir'], ['aruskas', 'Arus kas 3 bulan terakhir'], ['omzet', 'Rekap omzet 12 bulan']].map((p) => ({ id: p[0], nama: p[1] + (F && (p[0] === 'neraca' || p[0] === 'omzet') ? (p[0] === 'omzet' ? ' sampai ' : ' — ') + F.nama : ''), dipilih: !!(pilih && pilih[p[0]]) }));
+  // LL-4: rekap omzet paket bank BERAKHIR di bulan final terakhir (12 bulan sampai F, semuanya final / sebelum ada catatan) — dulu sampai bulan berjalan, padahal ket bilang "semua dari bulan FINAL"
+  const kiniF = F ? new Date(Number(F.key.slice(0, 4)), Number(F.key.slice(5, 7)), 0, 12, 0, 0) : null;
   const nPilih = isi.filter((x) => x.dipilih).length; const I = identitasUsaha();
   const tolak = !F ? 'Belum ada bulan yang tutup buku — bank butuh angka FINAL; sampai tutup buku pertama, cetak laporan biasa bercap DRAF' : !nPilih ? 'Pilih isi paketnya' : !I.lengkap ? 'Kop belum lengkap: nama & alamat wajib' : '';
-  const daftar = !tolak ? isi.filter((x) => x.dipilih).map((x) => (x.id === 'omzet' ? { jenis: 'omzet', judul: 'Rekap Omzet Bulanan', periode: '12 bulan', R } : laporanBerkop(x.id, F.key, x.id === 'neraca' ? 1 : 3, kini))) : [];
+  const daftar = !tolak ? isi.filter((x) => x.dipilih).map((x) => (x.id === 'omzet' ? { jenis: 'omzet', judul: 'Rekap Omzet Bulanan', periode: '12 bulan sampai ' + F.nama, R: rekapOmzet(kiniF), kiniOmzet: kiniF } : laporanBerkop(x.id, F.key, x.id === 'neraca' ? 1 : 3, kini))) : [];
   // 39b no. 36: dokumen yang menolak dirinya (kas akhir bulan final tanpa tutup hari, stok minus) menahan paket — dulu ikut dicetak dengan kas "—"
   const tolakDok = daftar.filter((d) => d.tolak).map((d) => d.judul + ': ' + d.tolak)[0] || '';
   return { isi, nPilih, F, tolak: tolak || tolakDok, daftar, ket: F ? 'Semua dari bulan FINAL (sampai ' + F.nama + '). Bulan berjalan tidak ikut — bank butuh angka yang sudah tutup buku.' + (!I.npwp ? ' NPWP belum ada: paket tetap bisa disusun, barisnya kosong.' : '') : 'Belum pernah tutup buku — belum ada bulan final.' };
 }
 /** Banding laba-rugi dua bulan. */
 export function bandingLabaRugi(a, b, kini, bayaran) {
-  const B = bayaran || ugBayaran(); const satu = (k) => { const L = lpLabaRentang(k + '-01', akhirBulanIso(k), B);   /* Paket B: bulan yang ditutup = potret */ return { omzet: L.omzetHitung, hpp: L.hpp, kotor: L.margin, biaya: L.biayaToko + L.hapusBuku - L.susutStok, kas: L.lebihKurangKas, bersih: L.labaBersih }; }; const A1 = satu(a), A2 = satu(b);
-  return { judul: lpNamaBulan(a) + ' vs ' + lpNamaBulan(b), baris: [['Omzet terhitung', 'omzet'], ['HPP', 'hpp'], ['Laba kotor', 'kotor'], ['Biaya, hapus buku & susut', 'biaya']].concat(A1.kas || A2.kas ? [['Lebih/kurang kas', 'kas']] : []).concat([['Laba bersih', 'bersih']]).map((r) => { const d = A1[r[1]] - A2[r[1]]; const pct = A2[r[1]] ? Math.round(d / Math.abs(A2[r[1]]) * 100) : null; return { nama: r[0], a: A1[r[1]], b: A2[r[1]], d, pct, arah: d > 0 ? 'naik' : d < 0 ? 'turun' : '', teksD: (d >= 0 ? '+' : '−') + RP(Math.abs(d)).replace('Rp', '') + (pct === null ? '' : ' (' + (pct >= 0 ? '+' : '') + pct + '%)') }; }) };
+  const B = bayaran || ugBayaran(); const satu = (k) => { const L = lpLabaRentang(k + '-01', akhirBulanIso(k), B);   /* Paket B: bulan yang ditutup = potret */ return { omzet: L.omzetHitung, hpp: L.hpp, kotor: L.margin, biaya: L.biayaToko + L.hapusBuku - L.susutStok, kas: L.lebihKurangKas, aset: ugEfekAset(L), bersih: L.labaBersih }; }; const A1 = satu(a), A2 = satu(b);   // LH-7: + aset tetap supaya banding menutup
+  return { judul: lpNamaBulan(a) + ' vs ' + lpNamaBulan(b), baris: [['Omzet terhitung', 'omzet'], ['HPP', 'hpp'], ['Laba kotor', 'kotor'], ['Biaya, hapus buku & susut', 'biaya']].concat(A1.kas || A2.kas ? [['Lebih/kurang kas', 'kas']] : []).concat(A1.aset || A2.aset ? [['Aset tetap · uang keluar jadi aset − penyusutan', 'aset']] : []).concat([['Laba bersih', 'bersih']]).map((r) => { const d = A1[r[1]] - A2[r[1]]; const pct = A2[r[1]] ? Math.round(d / Math.abs(A2[r[1]]) * 100) : null; return { nama: r[0], a: A1[r[1]], b: A2[r[1]], d, pct, arah: d > 0 ? 'naik' : d < 0 ? 'turun' : '', teksD: (d >= 0 ? '+' : '−') + RP(Math.abs(d)).replace('Rp', '') + (pct === null ? '' : ' (' + (pct >= 0 ? '+' : '') + pct + '%)') }; }) };
 }
 
 // ==================== DK4 · DAFTAR HARGA & HARGA YANG NAIK (owner 7 Okt) ====================
@@ -1137,7 +1145,6 @@ export function teksDokumen(D, nomor, iso) {
   (D.baris || []).forEach((b) => { if (b.kelas === 'kel') L.push(b.nama.toUpperCase()); else L.push((b.kelas === 'jumlah' ? '' : '  ') + b.nama + (b.teks ? '  ' + b.teks : '') + (b.teksSaldo ? (D.saldoPolos ? '  (' + b.teksSaldo + ')' : '  (saldo ' + b.teksSaldo + ')') : '')); });
   if (D.identitas || D.catatan) L.push('', D.identitas || D.catatan); L.push('', (k.slogan ? k.slogan + ' · ' : '') + 'No. ' + ANGKA(nomor) + ' · kop v' + k.versi + ' · ' + tanggalPendek(iso)); return L.join('\n');
 }
-export const lpKunciOrang = kunciPelanggan;
 
 // ==================== MINGGUAN · Senin–Minggu (owner 23 Sep) ====================
 const LP_HARI = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
@@ -1191,7 +1198,7 @@ function rekapTahunHitung(tahun, kini, bayaran) {
     // Paket B: bulan di tahun yang sudah ditutup buku = potret (L = ugLabaBersih bulan itu, omzet & nota = pjOmzetSistem saat kunci); tanpa potret = '—', bukan Rp0
     const Pt = potretBulan(key); if (!Pt && lpTutup(key)) { bulan.push({ key, nama: lpNamaBulan(key), pendek: lpBulanPendek(key), depan: false, berjalan: false, final: lpFinal(key), omzet: null, n: 0, margin: null, biaya: null, labaBersih: null, susut: null, kas: null, hpp: null, sebelumBuku: key < ab, tanpaPotret: true }); continue; }
     const L = Pt ? Pt.L : ugLabaBersih(key + '-01', akhirBulanIso(key), B); const Lr = Pt ? { omzetPenuh: Pt.omzet } : hitungLabaRentang((t) => !!t && bulanDari(t) === key);
-    bulan.push(Object.assign({ key, nama: lpNamaBulan(key), pendek: lpBulanPendek(key), depan: false, berjalan: key === kiniKey, final: lpFinal(key), omzet: Lr.omzetPenuh, n: Pt ? Pt.n : jumlahNota((t) => !!t && bulanDari(t) === key), margin: L.margin, biaya: L.biayaToko, labaBersih: L.labaBersih, susut: L.susutStok, kas: L.lebihKurangKas, hpp: L.hpp, sebelumBuku: key < ab }, Pt ? { diarsip: true } : {})); }
+    bulan.push(Object.assign({ key, nama: lpNamaBulan(key), pendek: lpBulanPendek(key), depan: false, berjalan: key === kiniKey, final: lpFinal(key), omzet: Lr.omzetPenuh, n: Pt ? Pt.n : jumlahNota((t) => !!t && bulanDari(t) === key), margin: L.margin, biaya: L.biayaToko, labaBersih: L.labaBersih, susut: L.susutStok, kas: L.lebihKurangKas, hapus: Number(L.hapusBuku) || 0, aset: ugEfekAset(L), hpp: L.hpp, sebelumBuku: key < ab }, Pt ? { diarsip: true } : {})); }
   // 39b no. 40: bulan sebelum awal buku tetap di daftar (dengan keterangan), tidak ikut Σ tahun
   const ada = bulan.filter((b) => !b.depan); const jml = (k) => ada.reduce((a, b) => a + (b.sebelumBuku ? 0 : b[k] || 0), 0); const omzet = jml('omzet'); const n = jml('n');
   const pra = ada.filter((b) => b.sebelumBuku); const sebelumBuku = pra.length ? lpKetSebelumBuku(lpBulanPendek(pra[0].key) + (pra.length > 1 ? ' – ' + lpBulanPendek(pra[pra.length - 1].key) : ''), pra.reduce((a, b) => a + b.labaBersih, 0)) : '';

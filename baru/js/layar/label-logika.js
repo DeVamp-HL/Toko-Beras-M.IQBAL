@@ -4,7 +4,7 @@
 //   · label tanggal masuk tumpukan karung = sesudah Barang masuk (per merek: merek, tanggal masuk, berat asli per karung) + cetak ulang dari Jual › Label.
 // Setelan (umur simpan, ambang "dekat", kelas mutu per kemasan, cetak "baik dipakai sebelum") = aturanToko/catatStok.label — dokumen yang SUDAH dibaca tablet
 // (rules v7+, DOK_STAF), jadi tablet yang mencetak label memakai setelan owner tanpa rules baru. Penulis catatStok lain menyalin dokumen utuh (Object.assign lama).
-// Alamat toko di label = kop struk (aturanToko/struk, dibaca tablet; susunIdentitas menyalinnya dari Identitas usaha).
+// Alamat toko di label = kop struk (aturanToko/struk, dibaca tablet; susunIdentitas menyalin kolom Identitas usaha yang diubah ke sana).
 // KEDALUWARSA: tidak ada kolom baru di dokumen adukan — "baik dipakai sebelum" = tanggal kemas (tanggal adukan) + umur simpan setelan owner (bawaan 6 bulan).
 // Mengubah umur simpan menggeser tanggal semua kemasan yang belum laku (disebut di Atur). Kemasan stok awal (beli jadi 8 Agu) = tanggal kemas TIDAK diketahui.
 // UMUR KEMASAN (FEFO): sisa unit tiap kemasan = mesin beku (ingatStokKemasan, sumber yang sama dengan Gudang); sisa diisikan ke adukan dari yang TERBARU mundur

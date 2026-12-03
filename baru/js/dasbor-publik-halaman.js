@@ -5,6 +5,7 @@
 (function () {
   'use strict';
   var PROYEK_TOKO = 'toko-beras-m-iqbal';
+  var PROYEK_SAH = [PROYEK_TOKO, 'contoh-toko-beras'];   // DB-6: hanya proyek ini yang boleh dibaca — tautan &p=<proyek lain> tidak bisa memajang angka orang lain di alamat toko
   var KUNCI_API = 'AIzaSyAQ0DL-RnOa4gwSpvaNf1FMVlSNWla3RzA';   // kunci web publik proyek toko (sama dengan baru/js/data/firebase.js) — bukan rahasia
   var isi = document.getElementById('isi');
   function el(tag, kelas, teks) { var e = document.createElement(tag); if (kelas) e.className = kelas; if (teks !== undefined) e.textContent = teks; return e; }
@@ -29,28 +30,32 @@
   function bacaHash() {
     var h = String(location.hash || '').replace(/^#/, ''); var o = {};
     h.split('&').forEach(function (p) { var i = p.indexOf('='); if (i > 0) o[p.slice(0, i)] = decodeURIComponent(p.slice(i + 1)); });
-    return { kode: /^[A-Za-z0-9]{20,64}$/.test(o.k || '') ? o.k : '', proyek: /^[a-z0-9-]{4,40}$/.test(o.p || '') ? o.p : PROYEK_TOKO };
+    return { kode: /^[A-Za-z0-9]{20,64}$/.test(o.k || '') ? o.k : '', proyek: !o.p ? PROYEK_TOKO : PROYEK_SAH.indexOf(o.p) >= 0 ? o.p : '' };
   }
   function baris(kartu, kiri, kanan, kelas) { var b = el('div', 'baris'); b.appendChild(el('div', '', kiri)); b.appendChild(el('div', 'kanan' + (kelas ? ' ' + kelas : ''), kanan)); kartu.appendChild(b); }
+  // DB-6: nama toko di kartu TIDAK dibaca dari dokumen (tautan dari proyek lain tidak bisa memajang nama lain); proyek contoh diberi label
+  // DB-5 / LBH-8: kg & Rp beras karung dari daftar yang sama; nilai semua stok (neraca) baris sendiri
+  // DB-3: rincian kas = laci + brankas + rekening + amplop laba (tautan lama tanpa kolom amplop: sisanya dari total)
   function tampil(d) {
     kosongkan(); var bagian = Array.isArray(d.bagian) ? d.bagian : []; var ada = function (id) { return bagian.indexOf(id) >= 0; };
-    var k = el('div', 'kartu'); k.appendChild(el('div', 'toko', String(d.toko || 'Toko Beras M.IQBAL'))); k.appendChild(el('h1', '', 'Ringkasan toko' + (d.untuk ? ' · untuk ' + String(d.untuk) : '')));
+    var k = el('div', 'kartu'); k.appendChild(el('div', 'toko', 'Toko Beras M.IQBAL' + (H.proyek !== PROYEK_TOKO ? ' · PROYEK CONTOH (bukan angka toko)' : ''))); k.appendChild(el('h1', '', 'Ringkasan toko' + (d.untuk ? ' · untuk ' + String(d.untuk) : '')));
     k.appendChild(el('p', 'redup', 'Angka DIBEKUKAN ' + jam(d.dibuat) + ' — tidak ikut berubah sesudahnya. Tautan berlaku sampai ' + jam(d.sampai) + '.'));
     isi.appendChild(k);
     (Array.isArray(d.bulan) ? d.bulan : []).forEach(function (b) {
-      if (!b) return; var c = el('div', 'kartu'); c.appendChild(el('h2', '', String(b.nama || '') + (b.berjalan ? ' · sampai ' + tgl(b.sampaiTanggal) : '')));
+      if (!b) return; var c = el('div', 'kartu'); c.appendChild(el('h2', '', String(b.nama || '') + (b.berjalan ? ' · sampai ' + tgl(b.sampaiTanggal) : '') + (b.arsip ? ' · dari arsip tutup buku' : '')));
       if (ada('omzet')) { if (b.omzetGalat) baris(c, 'Omzet', 'belum bisa dihitung', 'awas'); else { baris(c, 'Omzet', rp(b.omzet)); baris(c, 'Jumlah nota', angka(b.nota)); } }
       if (ada('kg')) baris(c, 'Beras terjual', b.kgGalat ? 'belum bisa dihitung' : angka(b.kg, ' kg'), b.kgGalat ? 'awas' : '');
       if (ada('laba')) { if (b.labaGalat) baris(c, 'Laba kotor', 'belum bisa dihitung', 'awas'); else { baris(c, 'Laba kotor', rp(b.labaKotor)); baris(c, 'Margin laba kotor', b.marginPct === null || b.marginPct === undefined ? '—' : angka(b.marginPct, ' %')); } }
-      if (ada('bersih')) baris(c, 'Laba bersih', b.bersihGalat ? 'belum bisa dihitung' : rp(b.labaBersih), b.bersihGalat ? 'awas' : '');
+      // DB-4: bulan berjalan = laba bersih SAMPAI tanggal itu; tautan lama (tanpa bersihSampai) jujur menyebut tagihan bulanan sebulan penuh
+      if (ada('bersih')) baris(c, b.berjalan ? (b.bersihSampai ? 'Laba bersih sampai ' + tgl(b.sampaiTanggal) : 'Laba bersih (tagihan bulanan sebulan penuh)') : 'Laba bersih', b.bersihGalat ? 'belum bisa dihitung' : rp(b.labaBersih), b.bersihGalat ? 'awas' : '');
       isi.appendChild(c);
     });
     if (ada('stok') || ada('piutang') || ada('utang') || ada('kas')) {
       var s = el('div', 'kartu'); s.appendChild(el('h2', '', 'Posisi saat dibekukan'));
-      if (ada('stok') && d.stok) { baris(s, 'Stok beras', angka(d.stok.kg, ' kg')); baris(s, 'Nilai modal stok', rp(d.stok.nilai)); }
+      if (ada('stok') && d.stok) { baris(s, 'Stok beras karung', angka(d.stok.kg, ' kg')); if (d.stok.nilaiBeras !== undefined && d.stok.nilaiBeras !== null) baris(s, 'Nilai modal beras karung', rp(d.stok.nilaiBeras)); baris(s, 'Nilai modal semua stok (beras, wadah literan, kemasan, kantong)', rp(d.stok.nilai)); }
       if (ada('piutang')) baris(s, 'Total piutang pelanggan', rp(d.piutang));
       if (ada('utang')) baris(s, 'Total utang ke pemasok', rp(d.utangPemasok));
-      if (ada('kas') && d.kas) { if (d.kas.ada) { baris(s, 'Kas & rekening', rp(d.kas.total)); baris(s, '· laci', rp(d.kas.laci)); baris(s, '· brankas', rp(d.kas.brankas)); baris(s, '· rekening', rp(d.kas.rekening)); } else baris(s, 'Kas & rekening', 'belum ada hitungan kas', 'awas'); }
+      if (ada('kas') && d.kas) { if (d.kas.ada) { baris(s, 'Kas & rekening', rp(d.kas.total)); baris(s, '· laci', rp(d.kas.laci)); baris(s, '· brankas', rp(d.kas.brankas)); baris(s, '· rekening', rp(d.kas.rekening)); if (d.kas.amplop !== null && d.kas.amplop !== undefined) baris(s, '· amplop laba', rp(d.kas.amplop)); else { var lain = Number(d.kas.total) - Number(d.kas.laci) - Number(d.kas.brankas) - Number(d.kas.rekening); if (isFinite(lain) && Math.abs(lain) > 2) baris(s, '· amplop laba', rp(lain)); } } else baris(s, 'Kas & rekening', 'belum ada hitungan kas', 'awas'); }
       isi.appendChild(s);
     }
     isi.appendChild(el('p', 'redup', 'Ringkasan ini dibagikan Toko Beras M.IQBAL untuk dibaca pemegang tautan saja. Angka bisa berbeda dengan laporan resmi sesudah tutup buku.'));
@@ -58,6 +63,7 @@
   window.addEventListener('hashchange', function () { location.reload(); });
   var H = bacaHash();
   if (!H.kode) { pesan('Tautan tidak lengkap', 'Buka lagi tautan dari Toko Beras M.IQBAL. Kodenya ada di ujung tautan.'); return; }
+  if (!H.proyek) { pesan('Tautan tidak berlaku', 'Tautan ini tidak dibuat oleh Toko Beras M.IQBAL.'); return; }
   var url = 'https://firestore.googleapis.com/v1/projects/' + H.proyek + '/databases/(default)/documents/dasborPublik/' + encodeURIComponent(H.kode) + (H.proyek === PROYEK_TOKO ? '?key=' + KUNCI_API : '');
   fetch(url, { method: 'GET', credentials: 'omit', cache: 'no-store', referrerPolicy: 'no-referrer' }).then(function (r) {
     if (r.status === 403 || r.status === 404) { pesan('Tautan tidak berlaku', 'Tautan ini sudah lewat masa berlakunya atau dicabut toko. Minta tautan baru ke Toko Beras M.IQBAL.'); return null; }

@@ -139,7 +139,7 @@ Siapa pun yang memegang sandi toko HP kasir bisa membaca PIN ketiga operator.
 | Berkas | Membaca? | Memakai? |
 |---|---|---|
 | `kasir.html` | ya — tiap penyegaran ke localStorage `kasir_roster_v1` (700–713) | **tidak**: layar "Siapa yang jaga kasir?" (`pilihOperatorIdx` 768) tidak punya pintu sejak 9 Agu — chip nama di bilah atas (288) tidak bisa diketuk; semua nota atas nama Owner (755) |
-| `kasir-darurat-nominal.html` | **tidak** | nama operator diambil dari localStorage `kasir_operator_v1` (353) yang hanya diisi layar pilih operator `kasir.html` tadi |
+| `kasir-darurat-nominal.html` | **tidak** | nama operator dulu diambil dari localStorage `kasir_operator_v1` yang hanya diisi layar pilih operator `kasir.html` tadi — **bacaan itu dibuang 3 Des 2026 (KD-8, kasir-v34)**: karcis ditulis "(darurat tanpa nama)" |
 
 Di cadangan: HP penjaga mencatat **786** karcis dalam 30 hari, **semuanya** `oleh: "(darurat tanpa nama)"`, tanpa field `operator`. 9 karcis
 bernama operator berasal dari HP uji. Jadi daftar operator dan PIN-nya **tidak dipakai kasir mana pun** saat ini; yang tersisa hanya PIN yang ikut

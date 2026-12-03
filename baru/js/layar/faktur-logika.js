@@ -25,7 +25,6 @@ export const FK_TEMPO_BAWAAN = 14;          // bawaan sampai owner mengaturnya (
 export const FK_TEMPO_MAKS = 365;
 export const FK_BATAS_MAKS = 10000000000;   // Rp10 miliar — penjaga salah ketik, bukan kebijakan
 export const FK_DEKAT_HARI = 3;             // pengingat Dasbor: jatuh tempo dalam 3 hari
-export const FK_KOLOM_NOTA = ['noFaktur', 'jatuhTempo', 'tempoHari'];
 export const FK_LABEL = { lunas: 'lunas', belum: 'belum jatuh tempo', dekat: 'segera jatuh tempo', hariIni: 'jatuh tempo hari ini', lewat: 'lewat jatuh tempo', batal: 'dibatalkan', tunai: 'dibayar' };
 
 // ---------- tempo ----------

@@ -10,7 +10,7 @@ import { penjualanMasihBerlaku, bakuCaraBayar, hargaKarungUtuh, namaSingkatTrx, 
 import { ambilPenjualan, ambilPenjualanSemua, ambilHargaLiteran, ambilHargaKemasan, ambilPiutangMutasi, tolakKunci, butuhGet, ingatStokKarung , ingatPerVersi, ingatGerakanKas } from '../data/toko.js';
 import { KP_BATAS_GET } from '../data/kunci-periode.js';
 import { RP, hariIniIso, tanggalPendek, jamSetempat } from '../inti/format.js';
-import { susunRak, masukkan, terapkanNego, periksaStokKeranjang, pecahItemsWadah, aturWadah, angkaRupiah } from './jual-logika.js';
+import { susunRak, masukkan, terapkanNego, periksaStokKeranjang, pecahItemsWadah, aturWadah, angkaRupiah, KOLOM_LAYAR_BARIS } from './jual-logika.js';
 import { wbLiteranLangsung } from './wadah-bernama-logika.js';
 import { koleksiWadah } from './wadah-jual-logika.js';
 import { skPecah, skHapusPemecah } from './setengah-logika.js';
@@ -207,7 +207,7 @@ export function hitungKarcis(s) {
 /** Pasang / lepas pilihan "sisa jadi bon" pada karcis yang diikat → { karcis }. */
 export function pilihSisaBon(s, nyala) { const k = s.karcis; if (!k) return {}; const b = Object.assign({}, k); if (nyala) b.sisaBon = true; else delete b.sisaBon; return { karcis: b }; }
 
-const kcBersih = (t) => { const d = Object.assign({}, t); ['label', 'satuan', 'jumlah', 'hargaSatuan', 'hargaAsli', 'nego', 'pecahan', '_takaran', 'setengahDari', 'setengahHargaBaru'].forEach((k) => { delete d[k]; }); return d; };
+const kcBersih = (t) => { const d = Object.assign({}, t); KOLOM_LAYAR_BARIS.forEach((k) => { delete d[k]; }); return d; };   // JI-12: daftar yang sama dengan nota
 const kcPasangan = (d, w, dokumen) => {
   if (d.kemasanLiteran && d.jumlahKemasanLiteranDipakai > 0) dokumen.push({ koleksi: 'stokBahanLiteran', data: { id: d.id + 1, tipe: 'pakai', jenis: d.kemasanLiteran, jumlah: d.jumlahKemasanLiteranDipakai, hargaTotal: 0, tanggal: d.tanggal, catatan: 'Otomatis dari rincian darurat id ' + d.id } });
   if (d.jenis === 'wadah' && d.jenisWadah && d.jumlahUnit > 0) dokumen.push({ koleksi: koleksiWadah(d.jenisWadah), data: { id: d.id + 1, tipe: 'pakai', jenis: d.jenisWadah, jumlah: d.jumlahUnit, hargaTotal: 0, tanggal: d.tanggal, catatan: 'Dijual sebagai barang di rincian id ' + d.id } });

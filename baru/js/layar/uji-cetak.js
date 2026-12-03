@@ -9,7 +9,7 @@ import { usbAda, usbMinta, usbDiingat, usbKirim, usbRingkas } from '../inti/usb-
 import { siapkanLogo, logoKeTeks, teksKeLogo, siapkanHuruf, gambarStruk } from '../inti/struk-kanvas.js';
 import { PR_GAYA, PR_JALUR, PR_LABEL_CARA, prAtur, prSimpan, asliAda, asliDaftar, susunCetak, kirimCetak, namaJalur, susunLabel, cetakLabel } from '../inti/printer.js';
 import { kemampuan, printerStatus, padaPindai, padaTempel, lampuPadam, lewatJalur, lewatSdk, namaLewat, printerBt, printerMode, printerSetelMode, MODE_KERTAS, kalimatModeKertas,
-  LAMPU_KEJADIAN, LAMPU_WARNA, LAMPU_MATI, lampuAtur, lampuSimpan, lampuKejadian, sidikJariInfo, sidikJariUji, sidikJariTolak, sidikJariKelas, penandaPasang, penandaCek, penandaHapus, sidikJariKunci, penandaTolak, hasilTakDiketahui, masihMencetak, printerJaringanStatus,
+  LAMPU_KEJADIAN, LAMPU_WARNA, LAMPU_MATI, lampuAtur, lampuSimpan, lampuKejadian, sidikJariUji, sidikJariTolak, sidikJariKelas, penandaPasang, penandaCek, penandaHapus, sidikJariKunci, penandaTolak, hasilTakDiketahui, masihMencetak, printerJaringanStatus,
   kesimpulanUkuran, setelanTerkunciJari, penandaTakTerpakai } from '../inti/perangkat.js';
 
 const $ = (id) => document.getElementById(id);

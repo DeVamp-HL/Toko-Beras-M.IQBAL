@@ -23,12 +23,13 @@ import { cacheMentah, denganCacheSementara, ambilPiutangMutasi, ingatStokKarung 
 import { kpPerangkatKasir, kpNomorVersiKasir, kpVersiKasirCukup, kpNamaAplikasiKasir, KP_VERSI_HARI } from './kunci-periode.js';
 import { waktuSetempat } from '../inti/format.js';
 import { hppKeluarPerKg } from '../mesin/modal-fifo.js';
+import { baAda, baMaksKarung } from '../layar/berat-asli-logika.js';
 
 export const KK_KOLEKSI = 'ringkasanKasir';
 export const KK_ID = 'aktif';
 export const KK_JEDA_MS = 4000;
 // Versi kasir TERBARU yang disajikan = VERSI sw-kasir.js (uji_katalog_kasir.py & uji_antrean_kasir.py membandingkannya; naik bersama).
-export const KK_VERSI_KASIR_TERBARU = 'kasir-v33';
+export const KK_VERSI_KASIR_TERBARU = 'kasir-v34';
 // Versi PERTAMA yang mengambil katalog sendiri tiap layar HP dinyalakan & tiap 5 menit (25c). Di bawahnya = harga baru baru sampai saat dibuka ulang;
 // di antara ini dan versi terbaru (39b no. 4: v27 belum punya buku kecil bayar bon) = cukup diberi tahu, pemeriksaan katalog lamanya tetap jalan.
 export const KK_VERSI_AMBIL_SENDIRI = 'kasir-v27';
@@ -39,7 +40,6 @@ let _kkServer = { ada: null, dok: null, dariServer: false };   // ada: null = be
 let _kkTerbit = { pada: '', galat: '' };
 export function kkSetelServer(dok, dariServer) { _kkServer = { ada: !!dok, dok: dok || null, dariServer: !!dariServer }; }
 export function kkLupakanServer() { _kkServer = { ada: null, dok: null, dariServer: false }; }
-export function kkServer() { return Object.assign({}, _kkServer); }
 export function kkCatatTerbit(pada, galat) { _kkTerbit = { pada: pada || _kkTerbit.pada, galat: galat || '' }; }
 
 /** Isi katalog dari data sekarang — penyusun VERBATIM index.html. null = gagal disusun (tidak ada yang diterbitkan).
@@ -51,7 +51,10 @@ export function kkCatatTerbit(pada, galat) { _kkTerbit = { pada: pada || _kkTerb
 function kkSaringFifo(isi) {
   if (!isi || !Array.isArray(isi.merkKarung)) return isi;
   const stok = ingatStokKarung();
-  isi.merkKarung.forEach((m) => { const st = stok[m.merk]; if (st && st.metode === 'fifo') m.hppPerKg = hppKeluarPerKg(st); });
+  isi.merkKarung.forEach((m) => { const st = stok[m.merk]; if (st && st.metode === 'fifo') m.hppPerKg = hppKeluarPerKg(st);
+    // KD-4 (penyanggah 3 Des 2026): buku ikut timbang — sisaKg = kg ASLI (karung terakhir 49,9 kg), jadi kasir darurat tidak boleh membandingkannya dengan 50/25.
+    // Banyak karung NOMINAL dihitung di sini, sama dengan langit-langit Jual (baMaksKarung). Buku tanpa timbang: tidak ada kolom baru (dokumennya tetap sama).
+    if (baAda(m.merk)) m.karungAda = { 50: baMaksKarung(m.merk, 50, 0), 25: baMaksKarung(m.merk, 25, 0) }; });
   return isi;
 }
 export function kkIsi() { const isi = kkSaringFifo(wbSaringKatalogKasir(arSaringKatalogKasir(susunIsiKatalogKasir()))); return isi ? Object.assign(isi, { bayarBonTerhitung: kkBayarTerhitung(), bayarBonSejak: kkBayarSejak() }) : isi; }

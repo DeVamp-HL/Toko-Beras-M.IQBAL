@@ -18,7 +18,7 @@
 // Potongan per satuan = potongan per kg × kg satuannya (karung = beratnya, kemasan = ukurannya, literan = kg per liter, repack = 1), dibulatkan ke Rp50
 // terdekat. Mesin uang tidak disentuh: harga tingkat masuk nota sebagai harga satuan (hargaAsliSatuan), eceran ikut tercatat (hargaEceranSatuan).
 import { cacheMentah } from '../data/toko.js';
-import { kunciPelanggan, kunciKemasan, RASIO_KONVERSI, RASIO_DEFAULT } from '../mesin/pembantu.js';
+import { kunciPelanggan, kunciKemasan } from '../mesin/pembantu.js';
 import { ngNamaBarang } from './nego-logika.js';
 import { kgPerLiter } from './kg-liter-logika.js';
 import { RP, hariIniIso, tanggalPendek } from '../inti/format.js';
@@ -46,7 +46,6 @@ export function htAngka(v) {
   const n = Number(t.indexOf(',') >= 0 ? t.replace(/\./g, '').replace(',', '.') : /^-?\d{1,3}(\.\d{3})+$/.test(t) ? t.replace(/\./g, '') : t);
   return isFinite(n) ? n : NaN;
 }
-const htBulatRp = (n) => Math.round(n);
 /** Kunci barang yang boleh diberi harga tingkat / khusus (beras saja — wadah & kantong tidak). */
 export const htBarangSah = (k) => { const s = String(k || ''); const i = s.indexOf('|'); return i > 0 && HT_JENIS.indexOf(s.slice(0, i)) >= 0 && s.length > i + 1 && s.length <= 160; };
 export const htNamaBarang = (k) => ngNamaBarang(k);

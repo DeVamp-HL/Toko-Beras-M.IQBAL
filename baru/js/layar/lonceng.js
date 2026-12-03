@@ -18,8 +18,6 @@ const _lcBalas = {}; let _lcTulis = ''; let _lcJenis = 'pesan';   // owner 28 No
 let _lcTab = 'obrolan'; let _lcKeBawah = false; const _lcMenandai = new Set();   // tab yang tampil · gulir ke pesan terbaru · id yang sedang ditandai dibaca
 let _lcOpsi = { pindah: () => {}, sekarang: () => null, berbunyi: () => {} };
 
-/** Angka di lonceng sekarang (kabar belum dibuka di perangkat ini). */
-export const loncengAngka = () => _lcN;
 const lcTeksAngka = (n) => (n > 99 ? '99+' : n ? String(n) : '');
 /** Ikon lonceng untuk kepala layar (HTML mentah). Satu bentuk di semua layar; angkanya diperbarui app.js tanpa menggambar ulang layarnya. */
 export function pintuLonceng() {
@@ -27,7 +25,6 @@ export function pintuLonceng() {
     + '<svg viewBox="0 0 24 24" aria-hidden="true"><path class="lc-badan" d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.6 2.1H4.4z"/><path class="lc-anting" d="M10 20.6a2.1 2.1 0 0 0 4 0"/></svg>'
     + '<span class="lonceng-n" data-lonceng-n>' + lcTeksAngka(_lcN) + '</span></button>';
 }
-export const loncengMentah = () => mentah(pintuLonceng());
 
 const lcUid = () => String((_lcAkun && _lcAkun.uid) || '');
 const lcWaktu = () => waktuSekarang(_lcOpsi.sekarang() || undefined);

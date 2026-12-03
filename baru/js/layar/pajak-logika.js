@@ -17,7 +17,7 @@ import { hitungLabaRentang } from '../mesin/beku.js';
 import { bulanDari, namaBulanPanjang } from '../mesin/pembantu.js';
 import { ambilPenjualan, ambilPenjualanSemua, cacheMentah, kunciSampai, jumlahNota, potretBulan, potretTahun, tahunDitutup, tahunDiarsip, awalPotret, eraBerAcara, ingatPerVersi } from '../data/toko.js';
 import { lpHariRentang } from './laporan-logika.js';
-import { RP, hariIniIso, tanggalPendek } from '../inti/format.js';
+import { RP, hariIniIso, tanggalPendek, geserBulan } from '../inti/format.js';
 import { ugAturDok, ugAngka, ugKosong } from './uang-logika.js';
 import { KP_KUNCI_MULAI } from '../data/kunci-periode.js';
 
@@ -66,7 +66,7 @@ export const PJ_SUMBER = [
 
 const PJ_BLN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
 const pjKey = (iso) => String(iso).slice(0, 7);
-const pjGeser = (key, n) => { const y = Number(key.slice(0, 4)), m = Number(key.slice(5, 7)) - 1 + n; return new Date(Date.UTC(y + Math.floor(m / 12), ((m % 12) + 12) % 12, 1)).toISOString().slice(0, 7); };
+const pjGeser = geserBulan;   // DB-13: satu rumus (inti/format.js)
 const pjHariKe = (iso) => Math.round(new Date(iso + 'T00:00:00Z').getTime() / 86400000);
 const pjTambahHari = (iso, n) => new Date((pjHariKe(iso) + n) * 86400000).toISOString().slice(0, 10);
 const pjPendek = (key) => PJ_BLN[Number(key.slice(5, 7)) - 1];
