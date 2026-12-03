@@ -344,7 +344,7 @@ main.layar-ringkasan.mode-dasbor > .rk-samping { display: none; }
 .layar-ringkasan .db-enam-piu { fill: var(--aktif); fill-opacity: 0.8; } .layar-ringkasan i.db-enam-piu { background: var(--aktif); }
 .layar-ringkasan .db-enam-stk { fill: var(--platina2, var(--redup)); } .layar-ringkasan i.db-enam-stk { background: var(--platina2, var(--redup)); }
 @media (prefers-reduced-motion: reduce) {
-  .layar-ringkasan .rk-dasbor.masuk .pn, .layar-ringkasan .rk-dasbor.masuk .wg-bilah i, .layar-ringkasan .pn.wg-angkat, .layar-ringkasan .wg-katalog-isi, .layar-ringkasan .db-cap.hidup i, .layar-ringkasan .rk-sorot { animation: none; transition: none; }
+  .layar-ringkasan .rk-dasbor.masuk .pn, .layar-ringkasan .rk-dasbor.masuk .wg-bilah i, .layar-ringkasan .pn.wg-angkat, .layar-ringkasan .wg-katalog-isi, .layar-ringkasan .db-cap.hidup i { animation: none; transition: none; }
 }
 
 /* ---------- paket sisa sensus (owner 27 Nov 2026) ----------

@@ -254,5 +254,5 @@ export function pasangKisi(akar, opsi) {
   };
   akar.addEventListener('pointerup', lepas); akar.addEventListener('pointercancel', lepas);
 
-  return { html, sesudah, klik, pil: () => Object.assign({}, pil), sedangAtur: () => !!atur || !!seret || !!tarik, menyeret: () => !!seret || !!tarik, adaWidget: (id) => daftarAktif().some((w) => w.id === id) };
+  return { html, sesudah, klik, pil: () => Object.assign({}, pil), sedangAtur: () => !!atur || !!seret || !!tarik, menyeret: () => !!seret || !!tarik };
 }

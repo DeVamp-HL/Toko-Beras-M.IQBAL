@@ -724,6 +724,6 @@ export function pasangDasbor(akar, opsi) {
     setTimeout(lepas, 4000); return { ok: true };
   }
   const kisi = pasangKisi(akar, { cetak: cetakDasbor, kini: () => (opsi.kini ? opsi.kini() : new Date()), ingat: opsi.ingat, gantiSaring: () => { tutupTip(); if (opsi.mintaRentang) opsi.mintaRentang(rentang); else gambar(null, false); }, /* B94: Ringkasan menyusun ulang dengan saringan baru */ simpanWidget: opsi.simpanWidget || (async () => ({ ok: false, kabar: 'Tidak bisa menyimpan dari sini' })),
-    keTujuan: (t) => opsi.keTujuan(t), kePerhatian: () => (opsi.kePerhatian ? opsi.kePerhatian() : null), daftar, kartuPenuh, gambarUlang: () => gambar(null, false) });
-  return { gambar, rentang: () => rentangKini(), saring: () => kisi.pil(), tutupTip, sedangAtur: () => kisi.sedangAtur(), adaWidget: (id) => kisi.adaWidget(id), cap: (c) => { const ada = !!capKini; capKini = c; if (!ada) pasangCap(); else setelCap(c); } };
+    keTujuan: (t) => opsi.keTujuan(t), daftar, kartuPenuh, gambarUlang: () => gambar(null, false) });
+  return { gambar, rentang: () => rentangKini(), saring: () => kisi.pil(), sedangAtur: () => kisi.sedangAtur(), cap: (c) => { const ada = !!capKini; capKini = c; if (!ada) pasangCap(); else setelCap(c); } };
 }
