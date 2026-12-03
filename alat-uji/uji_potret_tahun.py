@@ -362,6 +362,25 @@ coba('P11', function () {
     && S1.H.diarsip === true && !/menutup persis/.test(S1.H.kalimat) && S0.H.diarsip === false && merekRentang('2025-12-01', '2027-01-05').arsip === true && lpBulanDitutup('0000-01-01', '2027-01-05').length === 12,
     J([R0.tolak, S0.r, S1.r, S0.M.arsip, S1.M.arsip, B6.M.arsip, S1.H && [S1.H.diarsip, S1.H.kalimat], merekRentang('2025-12-01', '2027-01-05').arsip, lpBulanDitutup('0000-01-01', '2027-01-05').length]));
 });
+// ==================== P12 · SBW-2 umur stok & batas simpan sesudah ritual = tanpa ritual ====================
+coba('P12', function () {
+  var w = persiapkan(jam('2027-01-05T10:00:00+07:00'));
+  var um = function (iso) { jam(iso); var k = new Date(__KINI); var G = umRingkas(k); var P = umPapan(k, 'simpan');
+    return { buku: umBarang(k).filter(function (r) { return r.ada; }).map(function (r) { return [r.kunci, r.umurAcuan, r.lewatSimpan, r.kgLewat, r.umur.bertanggalKg, r.umur.tanpaTanggalKg, r.umur.tanggalTertua].join('|'); }),
+      lewat: G.lewatSimpan.map(function (r) { return r.nama + ' ' + r.umurAcuan; }), tanpa: G.tanpaTanggalKg, kartu: P.kartu.filter(function (x) { return x.id === 'simpan' || x.id === 'umur' || x.id === 'tanpa'; }).map(function (x) { return x.id + '=' + x.a; }) }; };
+  var T20 = '2027-01-20T10:00:00+07:00', T31 = '2027-03-31T10:00:00+07:00';
+  var B20 = um(T20), B31 = um(T31); w = jam('2027-01-05T10:00:00+07:00');
+  ok('P12 sebelum ritual (bunyi karena sebab yang benar): Angsa kedatangan 4 Jun lewat batas simpan 120 hari pada 20 Jan, semua sisa bertanggal', B20.lewat.length >= 1 && /^Angsa \d+$/.test(B20.lewat[0]) && B20.tanpa === 0, J(B20));
+  // jendela: berita acara sudah terkunci (saldo pembuka terlihat) tapi catatan 2026 BELUM diarsip — lapisan 4 Jun asli diganti tanggalAsal, tidak dua kali
+  // (sisa buku di jendela ini urusan mesin & arsip, bukan lapisan umur — yang diuji di sini hanya lapisannya)
+  putusSemua(w); var RK = susunKunci(2026, D, w, LA); RK.kiriman.forEach(kirim); var LJ = ulLapisan('Angsa', '').map(function (x) { return x.tanggal + ':' + x.kg + ':' + (x.dariSaldo || 0); });
+  arsipkanDokumen(2026, arsipBuku(2026).daftar); var A20 = um(T20), A31 = um(T31); w = jam('2027-01-05T10:00:00+07:00');
+  var SB = ambilSemuaBatch().filter(function (b) { return b.tutupBuku && b.tahunDari === 2026; }); var asal = []; SB.forEach(function (b) { (b.merkList || []).forEach(function (r) { if (r.tanggalAsal) asal.push(r.merk + ':' + J(r.tanggalAsal)); }); });
+  ok('P12 SBW-2 saldo pembuka membawa tanggalAsal (tanggal & kg kedatangan asli per 31 Des) di baris pertama tiap merek bersisa, bentuk diterima Firestore', !RK.tolak && asal.length >= 2 && asal.some(function (x) { return /^Angsa:\[\{"tanggal":"2026-06-04"/.test(x); }) && !bentukFirestore(SB).length, J([RK.tolak, asal, bentukFirestore(SB).slice(0, 3)]));
+  ok('P12 SBW-2 umur stok, lewat batas simpan & kartu Stok › Umur sesudah ritual (20 Jan & 31 Mar) = tanpa ritual', J(A20) === J(B20) && J(A31) === J(B31), J([B20, A20, B31, A31]));
+  ok('P12 SBW-2 jendela sebelum arsip: lapisan Angsa = satu lapisan dari saldo pembuka (kedatangan 4 Jun asli tidak ikut dihitung lagi)', LJ.length === 1 && /^2026-06-04:\d+(\.\d+)?:2026$/.test(LJ[0]), J(LJ));
+});
+
 // ==================== P13 · stok-buku-wadah-T1 rencana beli tidak menghitung bulan yang sudah diarsip ====================
 coba('P13', function () {
   var w = persiapkan(jam('2027-01-05T10:00:00+07:00')); var R0 = ritual(w);
@@ -509,6 +528,9 @@ def asap(js, berkas):
 
 
 RUSAK = [
+    ('SBW-2: saldo pembuka tidak membawa tanggalAsal', 'baru/js/layar/tutup-buku-logika.js', "const tAsal = (i) => (i === 0 && asal ? { tanggalAsal: asal } : {});", "const tAsal = (i) => ({});"),
+    ('SBW-2: lapisan umur mengabaikan tanggalAsal saldo pembuka', 'baru/js/layar/umur-lapisan-logika.js', "const tb = ulSaldoAsal(kunci); if (!tb) return L;", "const tb = ulSaldoAsal(kunci); if (tb || !tb) return L;"),
+    ('SBW-2: catatan <= 31 Des tetap dihitung di samping saldo pembuka', 'baru/js/layar/umur-lapisan-logika.js', "return L.filter((x) => String(x.tanggal) > c).concat(", "return L.concat("),
     ('T1: rencana beli menghitung bulan yang sudah diarsip', 'baru/js/layar/stok-pantau-logika.js', "if (tahunDiarsip(k)) { diarsip.push(k); continue; }", ""),
     ('T1: kalimat "stok cukup" walau bulan diarsip', 'baru/js/layar/stok-pantau-logika.js', "kalimat: !nHari ? (diarsip.length ? arsipTeks + ' — rencana beli belum bisa dihitung sampai ' + sgNamaBulan(key) + ' selesai' : ", "kalimat: !nHari ? (0 ? '' : "),
     ('LH-6: Harga beli "Semua" mulai 0000-01-01 lagi', 'baru/js/layar/laporan-logika.js', "if (p === 'semua') return { pilih: p, dari: lpPertama() || iso, sampai: iso, nama };", "if (p === 'semua') return { pilih: p, dari: '0000-01-01', sampai: iso, nama };"),

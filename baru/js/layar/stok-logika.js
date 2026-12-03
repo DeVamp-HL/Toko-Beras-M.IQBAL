@@ -20,6 +20,7 @@ import { tinggiWadah, aturWadah, resepWadah, karungBelakang, karungUntukWadah, w
 import { wbBagianMerk, wbKomposisi, wbMerkAsal, wbWadahBerisi, WB_CEK } from './wadah-bernama-logika.js';
 // paket brief 9 Okt (butir 2): tab Umur & putaran — kedatangan per merek dari riwayat modal Stok › HPP (satu sumber), laju harian & buku per tanggal dari toko.js
 import { riwayatModal } from './stok-hpp-logika.js';
+import { ulPindahMasuk, ulLapisan, umFifo } from './umur-lapisan-logika.js';
 import { lajuHarian, catatanPertama, tahunDiarsip, cacheMentah, ingatPerVersi } from '../data/toko.js';
 import { KG, tanggalPendek } from '../inti/format.js';
 
@@ -277,33 +278,7 @@ export function susunAturUmur(isi, w) {
     patch: { aturUm: null, kabar: 'Ambang disimpan — lambat laku: umur stok > ' + o.ambangUmurHari + ' hari atau hari stok > ' + o.ambangHariStok + ' hari · perputaran ' + o.periodeHari + ' hari · target hari stok toko ' + o.targetHariMin + '–' + o.targetHariMaks + ' hari · stok lama > ' + o.umurTuaHari + ' hari · batas simpan ' + o.batasSimpanHari + ' hari', kabarAwas: false } };
 }
 
-/** Pindah buku MASUK ke satu buku khusus (produksi berlaku jadiKarungUtuh → merkTujuan; kg = ukuran × unit, rumus mesin). Pindahan awal / ganti nama = isinya
- *  sudah ada sebelum buku ini → tanpa tanggal. */
-function umPindahMasuk(kunci) {
-  return ambilProduksiBerlaku().filter((p) => p.jadiKarungUtuh && p.merkTujuan === kunci).map((p) => ({ tanggal: p.tanggal || '', jam: p.jam || '', id: p.id, kg: (Number(p.ukuranKemasan) || 0) * (Number(p.jumlahUnit) || 0),
-    asal: p.bukaKarung || p.bukaKemasan ? 'dibuka' : p.sisihWadah || p.bongkarWadah ? 'disisihkan' : p.kembaliTumpukan !== undefined && p.kembaliTumpukan !== null ? 'dikembalikan' : 'dituang',
-    tanpaTanggal: !p.tanggal || !!p.pindahAwalWadah || !!p.gantiNamaWadah })).filter((x) => umSen(x.kg) > 0);
-}
-/** Lapisan FIFO satu buku: merek = kedatangan sungguhan (riwayatModal Stok › HPP, bukan fondasi); karung belakang / adukan dibuka = tiap karung yang masuk. */
-function umLapisan(kunci, jenis) {
-  if (!jenis) return riwayatModal(kunci).filter((r) => r.jenis === 'kedatangan' && !r.fondasi).map((r) => ({ tanggal: r.tanggal, jam: r.jam, id: r.batchId, kg: r.totalKg, asal: 'kedatangan', pemasok: r.pemasok }));
-  return umPindahMasuk(kunci).filter((x) => !x.tanpaTanggal);
-}
-
-/**
- * FIFO murni (diekspor untuk uji & dasbor): sisaKg diisikan ke lapisan dari yang TERBARU mundur (tanggal, jam, id). Hasil MENUTUP persis (seperseratus kg):
- * Σ kg lapisan tersisa + tanpaTanggalKg = sisaKg. umurTertua = umur lapisan tertua yang masih tersisa; umurRata = rata-rata ditimbang kg bagian bertanggal.
- */
-export function umFifo(lapisan, sisaKg, hari) {
-  const urut = (lapisan || []).filter((x) => x && x.tanggal && umSen(x.kg) > 0).slice()
-    .sort((a, b) => String(b.tanggal).localeCompare(String(a.tanggal)) || String(b.jam || '').localeCompare(String(a.jam || '')) || String(b.id).localeCompare(String(a.id), undefined, { numeric: true }));
-  const total = umSen(sisaKg); let sisa = total; const tersisa = [];
-  urut.forEach((x) => { if (sisa <= 0) return; const m = umSen(x.kg); const ambil = sisa < m ? sisa : m; sisa -= ambil;
-    tersisa.push(Object.assign({}, x, { kgMasuk: m / 100, kg: ambil / 100, utuh: ambil === m, umur: skSelisihHari(x.tanggal, hari) })); });
-  const bertanggal = tersisa.reduce((a, x) => a + umSen(x.kg), 0); const tua = tersisa.length ? tersisa[tersisa.length - 1] : null;
-  return { cara: 'fifo', lapisan: tersisa, bertanggalKg: bertanggal / 100, tanpaTanggalKg: total > 0 ? (total - bertanggal) / 100 : 0, umurTertua: tua ? tua.umur : null, tanggalTertua: tua ? tua.tanggal : '',
-    umurRata: bertanggal > 0 ? tersisa.reduce((a, x) => a + umSen(x.kg) * x.umur, 0) / bertanggal : null };
-}
+// Lapisan umur bertanggal (ulPindahMasuk, ulLapisan) & FIFO murni (umFifo) pindah ke umur-lapisan-logika.js — dipakai juga saldo pembuka tutup buku (SBW-2).
 
 /**
  * Isi wadah CAMPURAN — rata-rata (owner 9 Okt), diekspor untuk uji & dasbor. masuk = pindah buku masuk ({ tanggal, kg, tanpaTanggal }); sisaKini = sisa buku sekarang
@@ -354,7 +329,7 @@ function umBarangHitung(hari) {
     const k = b.kunci; const jb = bw[k] ? bw[k].jenis : ''; const cara = jb === 'wadah' || jb === 'karung' ? 'rata' : 'fifo';
     const kelompok = !jb ? 'merek' : cara === 'rata' ? 'wadah' : 'belakang';
     const ada = umSen(b.sisa) > 0; const minus = umSen(b.sisa) < 0;
-    const U = !ada ? null : cara === 'rata' ? umRataCampuran(umPindahMasuk(k), b.sisa, hari, (iso) => { const x = bukuPada(iso)[k]; return x ? x.sisaKg : 0; }) : umFifo(umLapisan(k, jb), b.sisa, hari);
+    const U = !ada ? null : cara === 'rata' ? umRataCampuran(ulPindahMasuk(k), b.sisa, hari, (iso) => { const x = bukuPada(iso)[k]; return x ? x.sisaKg : 0; }) : umFifo(ulLapisan(k, jb), b.sisa, hari);
     const umurAcuan = !U ? null : cara === 'rata' ? U.umurRata : U.umurTertua;
     const hariStok = ada && b.laju > 0 ? b.sisa / b.laju : null;
     const keluarKg = keluar[k] || 0; const terjualKg = terjual[k] || 0;

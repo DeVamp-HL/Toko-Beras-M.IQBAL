@@ -189,6 +189,9 @@ KH_PEMAKAI = ('stok-adukan-logika.js',)
 # paket P5 (owner 27 Nov 2026): stok-pantau-logika.js (kartu stok, barang masuk hari itu, hitung mingguan, opname kejutan, rencana beli, stok dipesan, produksi)
 # dibaca gudang-logika (Tugas gudang), Dasbor, Laporan, Stok, Harga & Sistem. Sumbernya (stok-catat, stok-adukan, pesanan, laporan-logika) sudah ada di bundel Dasbor;
 # ikut OTOMATIS (sekali, di belakang) bila pemakainya ada. Fungsi terangkat, konstantanya hanya dipakai di dalam fungsi — urutan tidak menentukan.
+# paket E (SBW-2, 3 Des 2026): lapisan umur stok (stok-logika) & tanggal masuk asal saldo pembuka (tutup-buku-logika) — modul daun
+UMR_MODUL = 'baru/js/layar/umur-lapisan-logika.js'
+UMR_PEMAKAI = ('stok-logika.js', 'tutup-buku-logika.js')
 SG_MODUL = 'baru/js/layar/stok-pantau-logika.js'
 SG_PEMAKAI = ('gudang-logika.js', 'dasbor-logika.js', 'laporan.js', 'stok.js', 'harga.js', 'app.js')
 
@@ -237,6 +240,8 @@ def lengkapi(daftar):
             if not any(x.endswith(os.path.basename(m)) for x in d): d.append(m)
     if any(os.path.basename(x) in SG_PEMAKAI for x in d) and not any(x.endswith('stok-pantau-logika.js') for x in d):
         d.append(SG_MODUL)
+    if any(os.path.basename(x) in UMR_PEMAKAI for x in d) and not any(x.endswith('umur-lapisan-logika.js') for x in d):
+        d.append(UMR_MODUL)
     if any(os.path.basename(x) in KH_PEMAKAI for x in d) and not any(x.endswith('kelas-het-logika.js') for x in d):
         d.append(KH_MODUL)
     if any(os.path.basename(x) in LH_PEMAKAI for x in d) and not any(x.endswith('laci-logika.js') for x in d):
