@@ -9,10 +9,11 @@
 // laba kotor / margin / laba bersih = klMarginBulan (Laporan › Laba), stok nilai · piutang · utang pemasok = neracaPada (Laporan › Neraca), stok kg = daftarBarang (Stok ›
 // Gudang), kas = saldoKantong (Uang › Pindah uang). Satu bagian yang galat tidak menggagalkan yang lain (disebut "belum bisa dihitung").
 import { cacheMentah } from '../data/toko.js';
-import { hariIniIso, RP } from '../inti/format.js';
+import { hariIniIso, RP, tanggalPendek } from '../inti/format.js';
 import { akhirBulanIso } from '../mesin/pembantu.js';
 import { lpRekapRentang, neracaPada } from './laporan-logika.js';
 import { klKgBulan, klMarginBulan } from './kpi-laba-logika.js';
+import { kendaliBulan, titikImpas } from './kendali-biaya-logika.js';
 import { saldoKantong } from './uang-logika.js';
 import { daftarBarang } from './stok-logika.js';
 import { bpKodeBaru, bpKodeSah } from './bon-publik-logika.js';
@@ -62,7 +63,8 @@ export function dpbIsi(bagian, kini) {
       if (pakai('kg')) { const K = dpbCoba(() => klKgBulan(key, kini)); if (K.galat || K.diarsip) x.kgGalat = true; else x.kg = dpbSatuDesimal(K.kg); }
       if (pakai('laba') || pakai('bersih')) { const M = dpbCoba(() => klMarginBulan(key, kini)); const ok = !M.galat && !M.diarsip && !M.tanpaCatatan;
         if (pakai('laba')) { if (!ok) x.labaGalat = true; else { x.labaKotor = dpbBulat(M.labaKotor); x.marginPct = dpbSatuDesimal(((M.tangga || []).find((t) => t.id === 'kotor') || {}).pct); } }
-        if (pakai('bersih')) { if (!ok) x.bersihGalat = true; else x.labaBersih = dpbBulat(M.labaBersih); } }
+        // DB-4: bulan BERJALAN = laba bersih SAMPAI hari ini (tagihan bulanan dibagi rata per hari — sama dengan Dasbor owner, titikImpas); bulan lalu = sebulan penuh
+        if (pakai('bersih')) { if (!ok) x.bersihGalat = true; else if (x.berjalan) { const T = dpbCoba(() => titikImpas(kendaliBulan(key, kini), kini)); if (T.galat) x.bersihGalat = true; else { x.labaBersih = dpbBulat(T.labaSampai); x.bersihSampai = true; } } else x.labaBersih = dpbBulat(M.labaBersih); } }
       out.bulan.push(x); }
   }
   if (pakai('stok') || pakai('piutang') || pakai('utang')) {
@@ -119,7 +121,7 @@ export function dpbPratinjau(bagian, kini) {
   return { isi: I, baris: [].concat(b0 && b0.omzet !== undefined ? [['Omzet ' + b0.nama, RP(b0.omzet) + ' · ' + b0.nota + ' nota']] : [])
     .concat(b0 && b0.kg !== undefined && b0.kg !== null ? [['Kg terjual ' + b0.nama, dpbKgTeks(b0.kg)]] : [])
     .concat(b0 && b0.labaKotor !== undefined ? [['Laba kotor ' + b0.nama, RP(b0.labaKotor) + (b0.marginPct !== null && b0.marginPct !== undefined ? ' · margin ' + String(b0.marginPct).replace('.', ',') + ' %' : '')]] : [])
-    .concat(b0 && b0.labaBersih !== undefined ? [['Laba bersih ' + b0.nama, RP(b0.labaBersih)]] : [])
+    .concat(b0 && b0.labaBersih !== undefined ? [['Laba bersih ' + b0.nama + (b0.bersihSampai ? ' sampai ' + tanggalPendek(b0.sampaiTanggal) : ''), RP(b0.labaBersih)]] : [])
     .concat(I.stok ? [['Stok', dpbKgTeks(I.stok.kg) + ' · ' + (I.stok.nilai === null ? '—' : RP(I.stok.nilai))]] : [])
     .concat(I.piutang !== undefined ? [['Total piutang', I.piutang === null ? '—' : RP(I.piutang)]] : []).concat(I.utangPemasok !== undefined ? [['Total utang ke pemasok', I.utangPemasok === null ? '—' : RP(I.utangPemasok)]] : [])
     .concat(I.kas ? [['Kas & rekening', I.kas.ada ? RP(I.kas.total) : 'belum ada titik kas']] : []) };

@@ -45,7 +45,8 @@
       if (ada('omzet')) { if (b.omzetGalat) baris(c, 'Omzet', 'belum bisa dihitung', 'awas'); else { baris(c, 'Omzet', rp(b.omzet)); baris(c, 'Jumlah nota', angka(b.nota)); } }
       if (ada('kg')) baris(c, 'Beras terjual', b.kgGalat ? 'belum bisa dihitung' : angka(b.kg, ' kg'), b.kgGalat ? 'awas' : '');
       if (ada('laba')) { if (b.labaGalat) baris(c, 'Laba kotor', 'belum bisa dihitung', 'awas'); else { baris(c, 'Laba kotor', rp(b.labaKotor)); baris(c, 'Margin laba kotor', b.marginPct === null || b.marginPct === undefined ? '—' : angka(b.marginPct, ' %')); } }
-      if (ada('bersih')) baris(c, 'Laba bersih', b.bersihGalat ? 'belum bisa dihitung' : rp(b.labaBersih), b.bersihGalat ? 'awas' : '');
+      // DB-4: bulan berjalan = laba bersih SAMPAI tanggal itu; tautan lama (tanpa bersihSampai) jujur menyebut tagihan bulanan sebulan penuh
+      if (ada('bersih')) baris(c, b.berjalan ? (b.bersihSampai ? 'Laba bersih sampai ' + tgl(b.sampaiTanggal) : 'Laba bersih (tagihan bulanan sebulan penuh)') : 'Laba bersih', b.bersihGalat ? 'belum bisa dihitung' : rp(b.labaBersih), b.bersihGalat ? 'awas' : '');
       isi.appendChild(c);
     });
     if (ada('stok') || ada('piutang') || ada('utang') || ada('kas')) {

@@ -191,7 +191,12 @@ ok('DPB: angka bulan ini = fungsi sumber (lpRekapRentang · klKgBulan · klMargi
   && b0.kg === Math.round(K0b.kg * 10) / 10 && b0.labaKotor === Math.round(M0.labaKotor) && b0.marginPct === Math.round(M0.tangga[0].pct * 10) / 10, J([b0, R0.omzet, R0.n, K0b.kg, M0.labaKotor]));
 var IS = dpbIsi(['bersih', 'stok', 'piutang', 'utang', 'kas'], KINI); var N0 = neracaPada(null, KINI).N; var SK = saldoKantong();
 ok('DPB: posisi = neraca (stok nilai · piutang · utang pemasok), kas = saldoKantong; laba bersih = klMarginBulan', IS.stok && IS.stok.nilai === Math.round(N0.stok) && IS.piutang === Math.round(N0.piutang) && IS.utangPemasok === Math.round(N0.utangPemasok)
-  && IS.kas && IS.kas.ada === !!SK.ada && IS.bulan[0].labaBersih === Math.round(M0.labaBersih) && !('omzet' in IS.bulan[0]), J(IS).slice(0, 400));
+  && IS.kas && IS.kas.ada === !!SK.ada && IS.bulan[0].labaBersih === Math.round(titikImpas(kendaliBulan('2026-12', KINI), KINI).labaSampai) && IS.bulan[0].bersihSampai === true && !('omzet' in IS.bulan[0]), J(IS).slice(0, 400));
+var IB = denganCacheSementara([{ koleksi: 'biayaBulanan', data: { id: '2026-12', bulan: '2026-12', listrik: 3100000, internet: 0, akses: 0, keamanan: 0, tanggalBayarPos: { listrik: '2026-12-01' }, rincianGaji: [], gaji: 0, gajiHariOrang: 0 } }], function () {
+  return { I: dpbIsi(['bersih'], KINI), T: titikImpas(kendaliBulan('2026-12', KINI), KINI), M: klMarginBulan('2026-12', KINI), M11: klMarginBulan('2026-11', KINI), P: dpbPratinjau(['bersih'], KINI) }; });
+ok('DB-4 tautan beku: laba bersih bulan BERJALAN = sampai hari ini (tagihan bulanan dibagi per hari, sama dengan Dasbor owner) — bukan dipotong tagihan sebulan penuh; bulan lalu sebulan penuh; pratinjau menyebut "sampai 2 Des"',
+  IB.I.bulan[0].labaBersih === Math.round(IB.T.labaSampai) && IB.I.bulan[0].labaBersih !== Math.round(IB.M.labaBersih) && IB.I.bulan[0].bersihSampai === true && IB.I.bulan[1].labaBersih === Math.round(IB.M11.labaBersih) && !IB.I.bulan[1].bersihSampai
+  && IB.P.baris.some(function (r) { return /^Laba bersih Desember 2026 sampai 2 Des/.test(r[0]); }), J([IB.I.bulan.slice(0, 2), IB.T.labaSampai, IB.M.labaBersih, IB.P.baris]));
 var ISk = denganCacheSementara([{ koleksi: 'pengaturan', data: { id: 'titikKas', tanggal: '2026-12-01', laci: 1000000, brankas: 200000, rekening: 300000, amplop: 450000, diubahPada: '2026-12-01T14:00:00.000Z' } }], function () { return { I: dpbIsi(['kas'], KINI), S: saldoKantong() }; });
 ok('DB-3 tautan beku: rincian Kas & rekening = laci + brankas + rekening + AMPLOP LABA (menutup ke totalnya)', ISk.I.kas.ada && ISk.I.kas.amplop === Math.round(ISk.S.amplop) && ISk.S.amplop > 0 && Math.abs(ISk.I.kas.total - (ISk.I.kas.laci + ISk.I.kas.brankas + ISk.I.kas.rekening + ISk.I.kas.amplop)) <= 2, J(ISk));
 ok('DPB: jam sampai terbaca dari Timestamp / {seconds} / ISO / Date', dpbMs({ toMillis: function () { return 5; } }) === 5 && dpbMs({ seconds: 2, nanoseconds: 5e6 }) === 2005 && dpbMs('2026-12-09T07:00:00.000Z') === Date.parse('2026-12-09T07:00:00.000Z')
@@ -248,6 +253,7 @@ RUSAK = [
     ('foto: berkas arsip tanpa escape nama', AF, ".replace(/&/g, '&amp;').replace(/</g, '&lt;')", ".replace(/&/g, '&amp;').replace(/@@@/g, '&lt;')"),
     ('LH-4: karcis darurat yang dirinci dihitung ke perangkat perinci', ORP, "const L = orpLabel(p, semua);", "const L = orpLabel(p);"),
     ('LH-4: kartu tidak membawa karcis asli ke label', ORP, "const J = orpJumlah(nota, semua);", "const J = orpJumlah(nota);"),
+    ('DB-4: laba bersih bulan berjalan dipotong tagihan sebulan penuh', DPB, "else if (x.berjalan) { const T = dpbCoba(", "else if (false) { const T = dpbCoba("),
     ('DB-3: tautan beku tanpa amplop laba (rincian kas tidak menutup)', DPB, ", amplop: dpbBulat(S.amplop) }; }", " }; }"),
     ('omzet: nota batal ikut dijumlah', ORP, "const nota = ambilPenjualan().filter(", "const nota = ambilPenjualanSemua().filter("),
     ('omzet: dua baris satu nota dihitung dua nota', ORP, "const orpKunciNota = (p) => String(p.grupNota || p.trxId || p.id);", "const orpKunciNota = (p) => String(p.id);"),
@@ -279,6 +285,7 @@ STATIS = [
     ('halaman tamu: kode dari # (tidak ke server), satu GET tanpa kredensial, 403/404 = tidak berlaku, dokumen dasborPublik', 'hal',
      ["String(location.hash || '')", "credentials: 'omit'", "if (r.status === 403 || r.status === 404) { pesan('Tautan tidak berlaku'", "/documents/dasborPublik/' + encodeURIComponent(H.kode)", "'timestampValue' in v"]),
     ('penulis pusat: dasborPublik ditulis APA ADANYA (tanpa nama / uid / perangkat penulis)', 'fb', ["if (x.koleksi === 'dasborPublik') { b.set(doc(db, x.koleksi, String(x.data.id)), x.data);"]),
+    ('DB-4: halaman tamu menyebut laba bersih bulan berjalan SAMPAI tanggalnya', 'hal', ["'Laba bersih sampai ' + tgl(b.sampaiTanggal)", "'Laba bersih (tagihan bulanan sebulan penuh)'"]),
     ('DB-3: halaman tamu menulis amplop laba di rincian kas', 'hal', ["baris(s, '· amplop laba', rp(d.kas.amplop));"]),
     ('LL-1: baca log dijepit ke maksimum Firestore (10.000)', 'fb', ['const n = Math.max(1, Math.min(10000, Number(batas) || 3000));']),
     ('penulis pusat: foto + tanda SATU kiriman; Penjaga laci dijaga bentuknya & satu baris jejak kiriman; tanda ikut terhapus; baca log & foto bulan owner saja', 'fb',
