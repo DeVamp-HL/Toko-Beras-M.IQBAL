@@ -361,6 +361,8 @@ coba('P11', function () {
     !R0.tolak && S0.r.dari === lpPertama() && S0.r.dari >= '2026-01-01' && S1.r.dari === S0.r.dari && !S0.M.arsip && S1.M.arsip === true && B6.M.arsip === true
     && S1.H.diarsip === true && !/menutup persis/.test(S1.H.kalimat) && S0.H.diarsip === false && merekRentang('2025-12-01', '2027-01-05').arsip === true && lpBulanDitutup('0000-01-01', '2027-01-05').length === 12,
     J([R0.tolak, S0.r, S1.r, S0.M.arsip, S1.M.arsip, B6.M.arsip, S1.H && [S1.H.diarsip, S1.H.kalimat], merekRentang('2025-12-01', '2027-01-05').arsip, lpBulanDitutup('0000-01-01', '2027-01-05').length]));
+  // paket E (penyanggah LH-6): kedatangan 2026 ikut arsip → kalimat tidak lagi bilang "harga beli tetap tampil" (dulu bohong: daftar kosong)
+  ok('P11b LH-6 sesudah ritual: kalimat menyebut kedatangan ikut arsip, bukan "harga beli tetap tampil"', S1.H.diarsip && !/harga beli tetap tampil/.test(S1.H.kalimat) && /kedatangan tahun itu ikut arsip/.test(S1.H.kalimat), S1.H.kalimat);
 });
 // ==================== P12 · SBW-2 umur stok & batas simpan sesudah ritual = tanpa ritual ====================
 coba('P12', function () {
@@ -541,6 +543,7 @@ RUSAK = [
     ('T1: rencana beli menghitung bulan yang sudah diarsip', 'baru/js/layar/stok-pantau-logika.js', "if (tahunDiarsip(k)) { diarsip.push(k); continue; }", ""),
     ('T1: kalimat "stok cukup" walau bulan diarsip', 'baru/js/layar/stok-pantau-logika.js', "kalimat: !nHari ? (diarsip.length ? arsipTeks + ' — rencana beli belum bisa dihitung sampai ' + sgNamaBulan(key) + ' selesai' : ", "kalimat: !nHari ? (0 ? '' : "),
     ('LH-6: Harga beli "Semua" mulai 0000-01-01 lagi', 'baru/js/layar/laporan-logika.js', "if (p === 'semua') return { pilih: p, dari: lpPertama() || iso, sampai: iso, nama };", "if (p === 'semua') return { pilih: p, dari: '0000-01-01', sampai: iso, nama };"),
+    ('LH-6b: kalimat arsip Harga beli kembali bilang "harga beli tetap tampil"', 'baru/js/layar/laporan-logika.js', "nota DAN kedatangan tahun itu ikut arsip: jualan per varian tidak bisa disusun, harga beli & naik/turunnya hanya dihitung dari kedatangan sesudah tutup buku.", "notanya ikut arsip, jualan per varian tidak bisa disusun (harga beli tetap tampil)."),
     ('LH-6: merekRentang mengecek arsip di dua ujung saja', 'baru/js/layar/laporan-logika.js', "arsip: lpBulanDitutup(awal, akhir).length > 0, merek, semua };", "arsip: lpTutup(awal.slice(0, 7)) || lpTutup(akhir.slice(0, 7)), merek, semua };"),
     ('LH-6: lpBulanDari berhenti di 600 bulan dari tahun 0000', 'baru/js/layar/laporan-logika.js', "if (k < '2000-01') k = '2000-01';", ""),
     ('ritual tidak menulis potret di berita acara', 'baru/js/layar/tutup-buku-logika.js', "  try { acara.potret = susunPotret(tahun, ugKiniDari(w)); } catch (e) {", "  try { susunPotret(tahun, ugKiniDari(w)); } catch (e) {"),

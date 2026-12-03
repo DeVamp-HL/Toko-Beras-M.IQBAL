@@ -610,7 +610,8 @@ export function lpHargaBeli(dari, sampai, urut) {
       const row = per[k] = per[k] || { kunci: k, nama: I.nama, kelas: I.kelas, varian: I.varian, beli: null, jual: null, anggota: [] };
       row.jual = lpBarisKg(G, T, total); row.anggota = I.daftar.map((x) => x.merek).sort((x, y) => x.localeCompare(y)); });
     luar = total - sum; const J = lpJagaRentang(R, a, b); menutup = J.menutup; kalimat = J.kalimat;
-  } else kalimat = 'Rentang ini menyentuh tahun yang sudah ditutup buku — notanya ikut arsip, jualan per varian tidak bisa disusun (harga beli tetap tampil).';
+  // paket E (penyanggah LH-6, 3 Des 2026): kedatangan tahun yang ditutup juga ikut arsip — dulu kalimatnya bilang "harga beli tetap tampil" padahal kosong
+  } else kalimat = 'Rentang ini menyentuh tahun yang sudah ditutup buku — nota DAN kedatangan tahun itu ikut arsip: jualan per varian tidak bisa disusun, harga beli & naik/turunnya hanya dihitung dari kedatangan sesudah tutup buku.';
   const u = LP_HB_URUT.some((x) => x[0] === urut) ? urut : 'laris';
   const om = (r) => (r.jual ? r.jual.omzet : 0); const naikRp = (r) => (r.beli && r.beli.ubah.arah ? r.beli.ubah.selisih : -Infinity);
   const baris = Object.keys(per).map((k) => per[k]).filter((r) => (r.beli && r.beli.semua.length) || (r.jual && (r.jual.omzet || r.jual.kg)))
