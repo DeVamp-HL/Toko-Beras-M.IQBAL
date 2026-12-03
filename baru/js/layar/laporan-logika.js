@@ -580,7 +580,8 @@ export function lpTerlaris(dari, sampai, n) {
 // (kmKunciVarian, kelas-merek-logika). Harga beli = kmHargaVarian (riwayatModal). Jualan = merekRentang (nota & retur rentang itu, jualan literan / wadah sudah
 // dipetakan ke merek asal lewat lpMerekBuku) digulung ke kelompok yang sama dengan lpGabungMerek — TANPA rumus uang baru; penjaga Σ = omzet & laba kotor mesin.
 export const LP_HB_RENTANG = [['bulan', 'Bulan ini'], ['lalu', 'Bulan lalu'], ['3', '3 bulan'], ['6', '6 bulan'], ['semua', 'Semua']];
-export const LP_HB_URUT = [['laris', 'Terlaris'], ['naik', 'Naik terbesar'], ['nama', 'Nama']];
+// paket varian (owner 3 Des 2026: patokan belanja = HARGA, bukan merek): urut menurut harga beli terakhir, termurah dulu
+export const LP_HB_URUT = [['laris', 'Terlaris'], ['harga', 'Harga beli'], ['naik', 'Naik terbesar'], ['nama', 'Nama']];
 /** Rentang tanggal pilihan Harga beli: { pilih, dari, sampai, nama }. 'semua' = dari awal catatan. */
 export function lpRentangHargaBeli(pilih, kini) {
   const iso = hariIniIso(kini); const y = Number(iso.slice(0, 4)), m = Number(iso.slice(5, 7)); const p = LP_HB_RENTANG.some((x) => x[0] === pilih) ? pilih : 'bulan';
@@ -612,9 +613,10 @@ export function lpHargaBeli(dari, sampai, urut) {
   // paket E (penyanggah LH-6, 3 Des 2026): kedatangan tahun yang ditutup juga ikut arsip — dulu kalimatnya bilang "harga beli tetap tampil" padahal kosong
   } else kalimat = 'Rentang ini menyentuh tahun yang sudah ditutup buku — nota DAN kedatangan tahun itu ikut arsip: jualan per varian tidak bisa disusun, harga beli & naik/turunnya hanya dihitung dari kedatangan sesudah tutup buku.';
   const u = LP_HB_URUT.some((x) => x[0] === urut) ? urut : 'laris';
+  const hbHarga = (r) => (r.beli && r.beli.terakhir && r.beli.terakhir.harga > 0 ? r.beli.terakhir.harga : Infinity);   // tanpa harga beli = paling bawah
   const om = (r) => (r.jual ? r.jual.omzet : 0); const naikRp = (r) => (r.beli && r.beli.ubah.arah ? r.beli.ubah.selisih : -Infinity);
   const baris = Object.keys(per).map((k) => per[k]).filter((r) => (r.beli && r.beli.semua.length) || (r.jual && (r.jual.omzet || r.jual.kg)))
-    .sort((x, y) => (u === 'naik' ? naikRp(y) - naikRp(x) : u === 'laris' ? om(y) - om(x) || (y.jual ? y.jual.kg : 0) - (x.jual ? x.jual.kg : 0) : 0) || x.nama.localeCompare(y.nama));
+    .sort((x, y) => (u === 'harga' ? hbHarga(x) - hbHarga(y) : u === 'naik' ? naikRp(y) - naikRp(x) : u === 'laris' ? om(y) - om(x) || (y.jual ? y.jual.kg : 0) - (x.jual ? x.jual.kg : 0) : 0) || x.nama.localeCompare(y.nama));
   return { dari: a, sampai: b, urut: u, diarsip: !!R.arsip, baris, naik: H.naik, nKedatangan: H.nKedatangan, nNaik: baris.filter((r) => r.beli && r.beli.ubah.arah === 'naik').length,
     nTurun: baris.filter((r) => r.beli && r.beli.ubah.arah === 'turun').length, total, luar, menutup, kalimat, target: T, tanpaKelas: H.tanpaKelas };
 }
