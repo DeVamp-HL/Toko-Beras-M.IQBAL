@@ -24,7 +24,7 @@
 import { hitungArusKasInti, bayaranBiayaBulanan } from '../mesin/beku.js';
 import { akhirBulanIso, bulanDari, POS_BIAYA_BULANAN, hppTercatat, caraBayarKunci } from '../mesin/pembantu.js';
 import { ambilPenjualan, ambilPengeluaranHarian, ambilSemuaBatch, ambilBahanKemasan, ambilBahanLiteran, ambilBiayaBulanan, ambilPiutangMutasi, ambilKasbonMutasi, potretBulan } from '../data/toko.js';
-import { RP, ANGKA, DESIMAL, hariIniIso, tanggalPendek } from '../inti/format.js';
+import { RP, ANGKA, DESIMAL, hariIniIso, tanggalPendek, geserBulan } from '../inti/format.js';
 import { ugAturDok, ugAngka, ugKosong, ugUntukDok, adalahMdr, ugLabaBersih, ugBayaran, ugEfekAset } from './uang-logika.js';
 import { lpFinal, lpNamaBulan, lpBulanPendek, daftarBulan, lpAwalBuku, lpKetSebelumBuku } from './laporan-logika.js';
 import { semuaUpah } from './upah-logika.js';
@@ -54,7 +54,7 @@ const KB_POS_TETAP = POS_BIAYA_BULANAN.map((p) => p.kunci);
 
 const kbPolos = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
 const kbKey = (iso) => String(iso).slice(0, 7);
-const kbGeser = (key, n) => { const y = Number(key.slice(0, 4)), m = Number(key.slice(5, 7)) - 1 + n; const d = new Date(Date.UTC(y + Math.floor(m / 12), ((m % 12) + 12) % 12, 1)); return d.toISOString().slice(0, 7); };
+const kbGeser = geserBulan;   // DB-13: satu rumus (inti/format.js)
 const kbPct = (a, b) => (b > 0 ? Math.round(a / b * 1000) / 10 : null);
 export const kbPctTeks = (p) => (p === null || p === undefined || !isFinite(p) ? '—' : (p < 0 ? '−' : '') + DESIMAL(Math.abs(Math.round(p * 10) / 10)) + '%');
 const kbMedian = (arr) => { const s = arr.slice().sort((a, b) => a - b); return s.length ? (s.length % 2 ? s[(s.length - 1) / 2] : Math.round((s[s.length / 2 - 1] + s[s.length / 2]) / 2)) : null; };

@@ -21,7 +21,7 @@
 import { hitungPiutang } from '../mesin/beku.js';
 import { akhirBulanIso, hppTercatat, kunciPelanggan, hppTaksiranRetur, uangKembaliRetur } from '../mesin/pembantu.js';
 import { ambilPenjualan, ambilPenjualanSemua, ambilRetur, ingatStokKarung, ingatStokKemasan, tahunDiarsip, kunciNota, ingatPerVersi } from '../data/toko.js';
-import { RP, KG, hariIniIso } from '../inti/format.js';
+import { RP, KG, hariIniIso, geserBulan } from '../inti/format.js';
 import { ugLabaBersih, ugBayaran } from './uang-logika.js';
 import { lpFinal, lpNamaBulan, lpBulanPendek, lpPersenTeks } from './laporan-logika.js';
 import { fkSemua, fkPeta, fkTujuanBayar } from './faktur-logika.js';
@@ -33,7 +33,7 @@ export const PG_TERATAS = 10;   // pelanggan usaha yang dirinci di kartu; sisany
 export const PG_KALIMAT_DILEPAS = '"Dibanding eceran" = harga eceran katalog dibanding harga yang benar-benar dibayar: potongan tingkat, nego (turun atau naik), dan potongan nota. Sudah ada di dalam laba kotor (bukan pengurang kedua).';
 export const PG_KALIMAT_TEMPO = 'Rata-rata hari dibayar = nota bon periode ini yang sudah lunas, dihitung dari tanggal nota sampai lunas, ditimbang rupiah. Urutan bayar sama dengan buku bon: bayar yang ditujukan ke faktur / pesanan dulu, sisanya bon tertua dulu. Dibayar saat beli = 0 hari.';
 const pgKey = (iso) => String(iso || '').slice(0, 7);
-const pgGeser = (key, n) => { const y = Number(key.slice(0, 4)), m = Number(key.slice(5, 7)) - 1 + n; return new Date(Date.UTC(y + Math.floor(m / 12), ((m % 12) + 12) % 12, 1)).toISOString().slice(0, 7); };
+const pgGeser = geserBulan;   // DB-13: satu rumus (inti/format.js)
 export const pgHariKe = (iso) => Math.round(Date.parse(String(iso || '').slice(0, 10) + 'T00:00:00Z') / 86400000);
 export const pgPersen = lpPersenTeks;
 

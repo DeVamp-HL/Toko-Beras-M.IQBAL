@@ -9,9 +9,9 @@
 // laba kotor / margin / laba bersih = klMarginBulan (Laporan › Laba), stok nilai · piutang · utang pemasok = neracaPada (Laporan › Neraca), stok kg = daftarBarang (Stok ›
 // Gudang), kas = saldoKantong (Uang › Pindah uang). Satu bagian yang galat tidak menggagalkan yang lain (disebut "belum bisa dihitung").
 import { cacheMentah, tahunDiarsip } from '../data/toko.js';
-import { hariIniIso, RP, tanggalPendek } from '../inti/format.js';
+import { hariIniIso, RP, tanggalPendek, geserBulan } from '../inti/format.js';
 import { akhirBulanIso } from '../mesin/pembantu.js';
-import { lpRekapRentang, neracaPada } from './laporan-logika.js';
+import { lpRekapRentang, neracaPada, lpNamaBulan } from './laporan-logika.js';
 import { klMarginBulan } from './kpi-laba-logika.js';
 import { kendaliBulan, titikImpas, kbBiayaKgBulan } from './kendali-biaya-logika.js';
 import { saldoKantong } from './uang-logika.js';
@@ -30,9 +30,8 @@ export const DPB_BULAN = 4;               // bulan ini + 3 bulan sebelumnya
 export const DPB_UNTUK_MAKS = 40;
 export const dpbBagianBawaan = () => DPB_BAGIAN.filter((b) => b[2]).map((b) => b[0]);
 export const dpbNamaBagian = (id) => (DPB_BAGIAN.find((b) => b[0] === id) || [id, id])[1];
-const dpbGeserBulan = (key, n) => { const y = Number(key.slice(0, 4)), m = Number(key.slice(5, 7)) - 1 + n; return new Date(Date.UTC(y + Math.floor(m / 12), ((m % 12) + 12) % 12, 1)).toISOString().slice(0, 7); };
-const DPB_NAMA_BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
-const dpbNamaBulan = (key) => DPB_NAMA_BULAN[Number(key.slice(5, 7)) - 1] + ' ' + key.slice(0, 4);
+const dpbGeserBulan = geserBulan;   // DB-13: satu rumus (inti/format.js)
+const dpbNamaBulan = lpNamaBulan;   // DB-13: nama bulan satu sumber (namaBulanPanjang lewat laporan-logika)
 const dpbBulat = (n) => (n === null || n === undefined || !isFinite(Number(n)) ? null : Math.round(Number(n)));
 const dpbSatuDesimal = (n) => (n === null || n === undefined || !isFinite(Number(n)) ? null : Math.round(Number(n) * 10) / 10);
 /** Kg ringkas berpemisah ribuan & satu desimal ("18.198,3 kg"). */

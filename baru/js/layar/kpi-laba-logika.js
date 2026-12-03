@@ -34,7 +34,7 @@ import { ckHppLewat } from './stok-catat-logika.js';
 import { aturHarga } from './harga-logika.js';
 import { JAM_BUKA, JAM_TUTUP } from './ringkasan-logika.js';
 import { ambilPengeluaranHarian, ingatStokKarung, ingatStokKemasan, ingatPerVersi, catatanPertama } from '../data/toko.js';
-import { RP, ANGKA, hariIniIso, tanggalPendek } from '../inti/format.js';
+import { RP, ANGKA, hariIniIso, tanggalPendek, geserBulan } from '../inti/format.js';
 import { akhirBulanIso } from '../mesin/pembantu.js';
 
 // ---------- pembanding BPS (butir 5): konteks, BUKAN target ----------
@@ -138,7 +138,7 @@ export function klMarginBulan(key, kini) {
 }
 
 // ---------- 4 · target margin per jenis & saran harga di katalog ----------
-const klGeserBulan = (key, n) => { const y = Number(key.slice(0, 4)), m = Number(key.slice(5, 7)) - 1 + n; const d = new Date(Date.UTC(y + Math.floor(m / 12), ((m % 12) + 12) % 12, 1)); return d.toISOString().slice(0, 7); };
+const klGeserBulan = geserBulan;   // DB-13: satu rumus (inti/format.js)
 /** Target margin per jenis: owner (aturanToko/kpiLaba) atau BAWAAN = margin terwujud 3 bulan terakhir (awal bulan ke-2 sebelum ini → hari ini) dari mesin. */
 export function klTargetMargin(kini) { const iso = hariIniIso(kini); return ingatPerVersi('klTargetMargin|' + iso, () => klTargetMarginHitung(iso)); }
 function klTargetMarginHitung(iso) {

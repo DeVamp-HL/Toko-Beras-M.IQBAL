@@ -23,7 +23,7 @@
 import { hitungUtangPemasok, hitungLajuPakai } from '../mesin/beku.js';
 import { kunciPelanggan, akhirBulanIso, JENDELA_LAJU_HARI } from '../mesin/pembantu.js';
 import { ambilSemuaBatch, cacheMentah, ingatPerVersi, ingatStokKarung, stokMerekSaja, lajuLintas, ambilPesananPemasok } from '../data/toko.js';
-import { RP, KG, DESIMAL, hariIniIso, tanggalPendek, angkaTokoKetik } from '../inti/format.js';
+import { RP, KG, DESIMAL, hariIniIso, tanggalPendek, angkaTokoKetik, geserBulan } from '../inti/format.js';
 // bon-logika juga punya susunBon (piutang) — yang pemasok diimpor bernama bpSusunBon (pola dasbor-logika & pondasi-logika; bundel jsc memisahkan namanya)
 import { susunBon as bpSusunBon } from './bon-pemasok-logika.js';
 import { shNilaiKedatangan, shPembelian } from './susut-harga-logika.js';
@@ -45,7 +45,7 @@ const pbNama = (nm) => String(nm || '').trim() || '(tanpa nama pemasok)';
 const pbPct = (a, b) => (b > 0 ? (a / b - 1) * 100 : null);
 const PB_HARI = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
 const pbHariNama = (iso) => PB_HARI[((((pbHariKe(iso) + 4) % 7) + 7) % 7)];
-const pbBulanGeser = (key, n) => { const t = Number(key.slice(0, 4)), m = Number(key.slice(5, 7)) - 1 + n; const y = t + Math.floor(m / 12), mm = ((m % 12) + 12) % 12; return y + '-' + String(mm + 1).padStart(2, '0'); };
+const pbBulanGeser = geserBulan;   // DB-13: satu rumus (inti/format.js)
 const PB_NAMA_BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
 const pbNamaBulan = (key) => PB_NAMA_BULAN[Number(key.slice(5, 7)) - 1] + ' ' + key.slice(0, 4);
 const pbAturDok = (id) => cacheMentah('aturan').find((d) => String(d.id) === id) || null;

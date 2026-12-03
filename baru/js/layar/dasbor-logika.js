@@ -12,7 +12,7 @@
 // kelompok MENUTUP ke angka sumbernya. Tiap kelompok membawa { periode, sumber, tujuan }; tujuan berbentuk sama dengan baris Menu
 // ({ ke, keluarga, tab, lembar, … }) untuk keTujuan() di app.js. Satu kelompok yang galat tidak mematikan kelompok lain. BACA SAJA.
 import { JENDELA_LAJU_HARI, akhirBulanIso, kunciPelanggan } from '../mesin/pembantu.js';
-import { hariIniIso, tanggalPendek, tanggalTutupAktif } from '../inti/format.js';
+import { hariIniIso, tanggalPendek, tanggalTutupAktif, geserBulan } from '../inti/format.js';
 // paket Dasbor sensus: kalimat headline
 import { RP } from '../inti/format.js';
 import { rekapHari, hariTerakhir, daftarMinggu, daftarBulan, lpPertama, lpHariRentang, merekBulan, merekTeratas } from './laporan-logika.js';
@@ -385,7 +385,7 @@ const dbJamTeks = (d) => dbP2(d.getHours()) + '.' + dbP2(d.getMinutes());
 const DB_NAMA_HARI = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
 const dbHariMinggu = (iso) => DB_NAMA_HARI[new Date(iso + 'T12:00:00').getDay()];
 const dbPct = (a, b) => (b > 0 ? (a / b - 1) * 100 : null);
-const dbBulanGeser = (key, n) => { const t = Number(key.slice(0, 4)), m = Number(key.slice(5, 7)) - 1 + n; const y = t + Math.floor(m / 12), mm = ((m % 12) + 12) % 12; return y + '-' + dbP2(mm + 1); };
+const dbBulanGeser = geserBulan;   // DB-13: satu rumus (inti/format.js)
 /** "13 Nov" dari ISO (tanpa tahun). */
 const dbTglPendek = (iso) => tanggalPendek(iso).replace(/ \d{4}$/, '');
 

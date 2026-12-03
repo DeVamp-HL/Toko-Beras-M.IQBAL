@@ -6,6 +6,9 @@ export const KG = (n) => (Math.round((n || 0) * 100) / 100).toString().replace('
  *  SCM-11: satu pembaca untuk Barang masuk, Pembelian, HPP, Adukan & Belanja. Deklarasi fungsi (bukan const) supaya terangkat di bundel uji jsc. */
 export function angkaTokoKetik(v) { const t = String(v === undefined || v === null ? '' : v).trim(); if (!t) return NaN;
   const n = Number(t.indexOf(',') >= 0 ? t.replace(/\./g, '').replace(',', '.') : /^-?\d{1,3}(\.\d{3})+$/.test(t) ? t.replace(/\./g, '') : t); return isFinite(n) ? n : NaN; }
+/** Geser kunci bulan 'YYYY-MM' sebanyak n bulan (boleh negatif). DB-13: satu rumus untuk 14 modul (dulu tiap modul punya salinan sendiri).
+ *  Deklarasi fungsi supaya terangkat di bundel uji jsc. */
+export function geserBulan(key, n) { const i = Number(String(key).slice(0, 4)) * 12 + Number(String(key).slice(5, 7)) - 1 + n; return Math.floor(i / 12) + '-' + String(((i % 12) + 12) % 12 + 1).padStart(2, '0'); }
 export const DESIMAL = (n) => (Math.round((n || 0) * 100) / 100).toString().replace('.', ',');
 /** KELEBIHAN BAYAR PELANGGAN (audit 39b no. 4) — sisa mesin beku hitungPiutang boleh NEGATIF (pembayaran melebihi sisa, mis. HP kasir yang katalognya
  * basi). Dulu semua pembaca menyaring sisa > 0 / menjepit 0: nama bercap "lunas", hilang dari papan/katalog/Perlu perhatian, neraca turun hanya sebesar

@@ -6,12 +6,12 @@
 // nama perangkat dikelompokkan sendiri ("tidak tercatat"), nota kasir darurat (asalDarurat / id d-…) dikenali walau tanpa nama.
 // JENIS (Mac/komputer · tablet · HP · kasir darurat · HP kasir lama) = TEBAKAN dari nama perangkat & aplikasinya di denyut (perangkatStatus) — disebut tebakan di layar.
 import { ambilPenjualan, ambilPenjualanSemua, cacheMentah } from '../data/toko.js';
-import { hariIniIso } from '../inti/format.js';
+import { hariIniIso, geserBulan } from '../inti/format.js';
 
 export const ORP_TANPA = 'tidak tercatat';
 export const ORP_JENIS = [['komputer', 'Mac / komputer'], ['tablet', 'Tablet'], ['hp', 'HP'], ['darurat', 'Kasir darurat'], ['kasirLama', 'HP kasir (sistem lama)'], ['lain', 'Belum dikenali']];
 const orpNamaJenis = (j) => (ORP_JENIS.find((x) => x[0] === j) || ORP_JENIS[ORP_JENIS.length - 1])[1];
-const orpGeserBulan = (key, n) => { const y = Number(key.slice(0, 4)), m = Number(key.slice(5, 7)) - 1 + n; return new Date(Date.UTC(y + Math.floor(m / 12), ((m % 12) + 12) % 12, 1)).toISOString().slice(0, 7); };
+const orpGeserBulan = geserBulan;   // DB-13: satu rumus (inti/format.js)
 /** Label perangkat satu nota: nama/id perangkat pencatat; kasir darurat tanpa nama = 'kasir darurat'; tanpa keterangan = ORP_TANPA.
  *  LH-4: baris hasil merinci karcis kasir darurat (asalDarurat + rinciDari) dihitung ke HP darurat yang MENCATAT karcisnya (`semua` = peta id → nota termasuk
  *  karcis asli), bukan ke perangkat yang merinci; karcis aslinya tidak ketemu = 'kasir darurat'. */

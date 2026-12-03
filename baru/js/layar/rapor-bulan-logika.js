@@ -28,9 +28,9 @@ import { ugBayaran, ugTambahHari } from './uang-logika.js';
 import { hitungPiutang, hitungArusKasInti } from '../mesin/beku.js';
 import { akhirBulanIso } from '../mesin/pembantu.js';
 import { ingatPerVersi, tahunDiarsip, potretBulan } from '../data/toko.js';
-import { RP, ANGKA, DESIMAL, hariIniIso, tanggalPendek } from '../inti/format.js';
+import { RP, ANGKA, DESIMAL, hariIniIso, tanggalPendek, geserBulan } from '../inti/format.js';
 
-const rbGeser = (key, n) => { const y = Number(key.slice(0, 4)), m = Number(key.slice(5, 7)) - 1 + n; const d = new Date(Date.UTC(y + Math.floor(m / 12), ((m % 12) + 12) % 12, 1)); return d.toISOString().slice(0, 7); };
+const rbGeser = geserBulan;   // DB-13: satu rumus (inti/format.js)
 const rbBagi = (a, b) => (a !== null && a !== undefined && isFinite(a) && b > 0 ? a / b : null);
 const rbPct = (a, b) => (a !== null && a !== undefined && isFinite(a) && b > 0 ? a / b * 100 : null);
 /** Perubahan % ini vs lalu (null bila lalu tidak ada / 0). Penyebut |lalu| supaya laba minus → membaik terbaca naik. */

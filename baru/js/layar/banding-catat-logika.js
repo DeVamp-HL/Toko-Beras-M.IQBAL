@@ -15,7 +15,7 @@
 // entri tawaran & acuan + tanda "sudah dibanding" bulan itu — CATATAN, dilewati riwayat setelan seperti cocokRek-). Bulan = bulan TANGGAL harganya.
 import { cacheMentah, ambilSemuaBatch, namaSistemPemasok } from '../data/toko.js';
 import { kunciPelanggan } from '../mesin/pembantu.js';
-import { RP, tanggalPendek } from '../inti/format.js';
+import { RP, tanggalPendek, geserBulan } from '../inti/format.js';
 
 export const BC_ATUR_ID = 'bandingPemasok';
 export const BC_AWALAN = 'banding-';
@@ -44,7 +44,7 @@ const bcIsoSah = (t) => /^\d{4}-\d{2}-\d{2}$/.test(String(t || '')) && bcTambahH
 export const bcHariMinggu = (iso) => new Date(String(iso) + 'T00:00:00Z').getUTCDay();
 /** Senin minggu itu (minggu = Senin–Minggu). */
 export const bcSenin = (iso) => bcTambahHari(iso, -((bcHariMinggu(iso) + 6) % 7));
-export const bcBulanGeser = (key, n) => { const i = Number(String(key).slice(0, 4)) * 12 + Number(String(key).slice(5, 7)) - 1 + n; return Math.floor(i / 12) + '-' + String(i % 12 + 1).padStart(2, '0'); };
+export const bcBulanGeser = geserBulan;   // DB-13: satu rumus (inti/format.js)
 /**
  * Rupiah bulat dari ketikan: "14500", "14.500", "Rp 14.500" → 14500. Pecahan ("14,5"), huruf, minus → NaN (DITOLAK, bukan dibulatkan diam-diam).
  * Kosong → null.

@@ -13,7 +13,7 @@ import { KOLEKSI } from '../data/koleksi.js';
 import { ambilPenjualan, ambilRetur, ambilPenyesuaianStok, ambilPenyesuaianKemasan, ambilBahanKemasan, ambilBahanLiteran, ambilPetaJenisBeras, cacheMentah, eraBuku, ingatStokKarung, susunBerantai } from '../data/toko.js';
 import { tempoPemasok, petaGulir, gulirBon } from './bon-pemasok-logika.js';
 import { kantongLama } from './wadah-jual-logika.js';
-import { RP, ANGKA, hariIniIso, jamKini, tanggalPendek } from '../inti/format.js';
+import { RP, ANGKA, hariIniIso, jamKini, tanggalPendek, geserBulan } from '../inti/format.js';
 import { semuaBon, pesanTagih, pnHariTagih } from './bon-logika.js';
 import { SERVER_BUKA, PERAN_BUKAN_OWNER, BUAT_STAF } from '../data/akses.js';
 import { HB_TEMPAT } from '../data/hemat-baca.js';
@@ -897,7 +897,7 @@ export const SS_TINJAUAN_MAKS = { n: 36, teks: 800 };
 export const SS_TINJAUAN_SUSUL = 14;
 export const SS_WARNA_LAMPU = ['merah', 'amber', 'hijau', 'tanpa'];
 /** Geser bulan 'YYYY-MM' n bulan (negatif = mundur). */
-export const ssBulanGeser = (key, n) => { const i = Number(String(key).slice(0, 4)) * 12 + (Number(String(key).slice(5, 7)) - 1) + n; return Math.floor(i / 12) + '-' + String((i % 12 + 12) % 12 + 1).padStart(2, '0'); };
+export const ssBulanGeser = geserBulan;   // DB-13: satu rumus (inti/format.js)
 const ssBulanSah = (k) => /^\d{4}-(0[1-9]|1[0-2])$/.test(String(k || ''));
 const ssAngkaAtauNull = (n) => (typeof n === 'number' && isFinite(n) ? Math.round(n) : null);
 /** Potret yang boleh disimpan: warna tiap lampu + jumlah per warna + tiga angka hari itu (kekayaan bersih, uang toko, laba bersih 30 hari; null = belum bisa dihitung). */
