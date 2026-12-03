@@ -129,7 +129,7 @@ function rwSusunHitung(S, kini) {
   return { hari, n: cocok.length, nTampil: tampil.length, lebih: cocok.length > tampil.length, omzet: Math.round(hidup.reduce((a, o) => a + o.total, 0)), nBerlaku: hidup.length, perCara, periode, rentang: R,
     retur: bersihBisa ? Math.round(returTotal) : null, bersih: bersihBisa ? Math.round(hidup.reduce((a, o) => a + o.total, 0) - returTotal) : null,
     ringkas: cocok.length + ' nota' + (hidup.length !== cocok.length ? ' (' + hidup.length + ' berlaku)' : '') + ' · total nota ' + RP(Math.round(hidup.reduce((a, o) => a + o.total, 0)))
-      + (bersihBisa && returTotal ? ' − retur ' + RP(Math.round(returTotal)) + ' = omzet ' + RP(Math.round(hidup.reduce((a, o) => a + o.total, 0) - returTotal)) : '') + (Object.keys(perCara).length ? ' · ' + ['Tunai', 'QRIS', 'Kredit'].filter((c) => perCara[c]).map((c) => (c === 'Kredit' ? 'Bon' : c) + ' ' + RP(Math.round(perCara[c]))).join(' · ') : ''),
+      + (bersihBisa && returTotal ? ' − retur ' + RP(Math.round(returTotal)) + ' = omzet ' + RP(Math.round(hidup.reduce((a, o) => a + o.total, 0) - returTotal)) : '') + (Object.keys(perCara).length ? ' · ' + RW_CARA.filter((x) => x[0] && perCara[x[0]]).map((x) => x[1] + ' ' + RP(Math.round(perCara[x[0]]))).join(' · ') : ''),
     saringTeks: saring.length ? 'Saringan: ' + saring.join(' · ') : 'Semua nota sejak ' + (awal ? rwTanggalPanjang(awal) : 'awal'), kosong: !cocok.length ? (semua.length ? 'Tidak ada nota yang cocok dengan saringan ini.' : 'Belum ada penjualan tercatat.') : '' };
 }
 
