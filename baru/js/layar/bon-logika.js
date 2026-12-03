@@ -395,19 +395,20 @@ export function pnPerkiraanTelat(kini, semua) {
 
 // ==================== P1 · LAMA PIUTANG (DSO) dalam hari penjualan bon (owner 27 Nov 2026, sensus ulang 27 Nov A116) ====================
 // Beda dengan tertagihBon (rata-rata hari bon yang SUDAH lunas): DSO memasukkan bon yang BELUM lunas. Piutang berjalan = Σ sisa bon > 0 buku bon mesin (hitungPiutang
-// per tanggal — angka yang sama dengan Neraca); penjualan bon = baris nota Kredit di buku bon yang sama (jenis 'jual'), 30 hari sampai tanggal itu (dipendekkan bila
+// per tanggal — angka yang sama dengan Neraca); penjualan bon = baris nota Kredit di buku bon yang sama (jenis 'jual') DIKURANGI uang yang dibayar di meja saat beli (PBP-5), 30 hari sampai tanggal itu (dipendekkan bila
 // catatan toko / tahun buku baru mulai sesudahnya — disebut). Saldo awal & saldo pembuka bukan penjualan bon. Tanpa penjualan bon = belum bisa dihitung, bukan 0.
 export const PN_DSO_HARI = 30;
-export const PN_RUMUS_DSO = 'Lama piutang (DSO) = piutang berjalan (semua bon yang belum lunas, buku bon) ÷ rata-rata penjualan bon per hari, ' + PN_DSO_HARI + ' hari terakhir';
+export const PN_RUMUS_DSO = 'Lama piutang (DSO) = piutang berjalan (semua bon yang belum lunas, buku bon) ÷ rata-rata penjualan bon per hari (tanpa uang yang dibayar di meja saat beli), ' + PN_DSO_HARI + ' hari terakhir';
 /** DSO pada satu tanggal (akhir hari itu). */
 export function pnDsoPada(t) {
-  const P = hitungPiutang(t); let piutang = 0, nOrang = 0, jual = 0, nJual = 0;
+  const P = hitungPiutang(t); let piutang = 0, nOrang = 0, jual = 0, nJual = 0, meja = 0, nMeja = 0; const beli = bnSaatBeli();
   let mulai = tambahHari(t, -(PN_DSO_HARI - 1)); let sebab = ''; const p = catatanPertama(); const era = eraBuku();
   if (p && p > mulai) { mulai = p; sebab = 'catatan toko mulai ' + formatTanggal(p); }
   if (era !== null && (era + 1) + '-01-01' > mulai) { mulai = (era + 1) + '-01-01'; sebab = 'tahun ' + era + ' sudah tutup buku'; }
-  P.forEach((d) => { if (d.sisa > 0) { piutang += d.sisa; nOrang += 1; } d.mutasi.forEach((m) => { if (m.jenis === 'jual' && String(m.tanggal || '') >= mulai && String(m.tanggal || '') <= t) { jual += Number(m.nominal) || 0; nJual += 1; } }); });
+  P.forEach((d) => { if (d.sisa > 0) { piutang += d.sisa; nOrang += 1; } d.mutasi.forEach((m) => { if (m.jenis === 'jual' && String(m.tanggal || '') >= mulai && String(m.tanggal || '') <= t) { jual += Number(m.nominal) || 0; nJual += 1; } else if (m.jenis === 'bayar' && beli.has(String(m.idMutasi)) && String(m.tanggal || '') >= mulai && String(m.tanggal || '') <= t) { meja += Number(m.nominal) || 0; nMeja += 1; } }); });
+  jual = Math.max(0, jual - meja);   // PBP-5: uang yang dibayar di meja saat beli bukan penjualan bon (sama dengan tertagihBon & usul batas bon)
   const hari = mulai <= t ? hariKe(t) - hariKe(mulai) + 1 : 0; const perHari = hari > 0 ? jual / hari : 0;
-  return { t, piutang, nOrang, jual, nJual, mulai, hari, perHari, dso: perHari > 0 ? piutang / perHari : null, pendek: hari < PN_DSO_HARI ? sebab : '' };
+  return { t, piutang, nOrang, jual, nJual, meja, nMeja, mulai, hari, perHari, dso: perHari > 0 ? piutang / perHari : null, pendek: hari < PN_DSO_HARI ? sebab : '' };
 }
 /** DSO hari ini + tren per minggu: akhir tiap minggu toko (Minggu) n − 1 minggu terakhir, lalu hari ini. Bersama rata-rata hari bon tertagih (bon yang sudah lunas). */
 export function pnDso(kini, n) {

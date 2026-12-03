@@ -139,6 +139,9 @@ ok('5: akhir minggu lalu (Minggu 15 Nov): Rp210.000 ÷ (Rp480.000 ÷ 30) = 13,13
 ok('5: deret 8 titik: 7 akhir minggu (Minggu 4 Okt … 15 Nov) + hari ini; titik tanpa penjualan bon = belum bisa (null), bukan 0; 25 Okt = Rp360.000 ÷ (Rp360.000 ÷ 30) = 30 hari', DS.deret.length === 8 && DS.deret[7].hariIni && DS.deret[0].t === '2026-10-04' && DS.deret[0].dso === null && dekat(DS.deret[3].dso, 30), J(DS.deret.map(function (d) { return [d.t, d.dso, d.hari]; })));
 var DP = pnDsoPada('2026-09-20');
 ok('5: jendela dipendekkan bila catatan toko baru mulai (1 Sep → 20 hari) dan disebut', DP.mulai === '2026-09-01' && DP.hari === 20 && /catatan toko mulai/.test(DP.pendek) && DP.dso === null, J(DP));
+var DX0 = pnDsoPada('2026-11-18'); var DX1 = denganCacheSementara([{ koleksi: 'penjualan', data: { id: 'dso5', trxId: 'T-dso5', tanggal: '2026-11-10', jam: '09:00', caraBayar: 'Kredit', namaPelanggan: 'Pelanggan Contoh', jenis: 'karung', merkSumber: 'Angsa', totalKg: 25, hargaTotal: 300000, hppTotalSaatJual: 270000 } },
+  { koleksi: 'piutangMutasi', data: { id: 'dso5b', tanggal: '2026-11-10', jam: '09:00', namaPelanggan: 'Pelanggan Contoh', tipe: 'bayar', nominal: 200000, caraBayar: 'Tunai', notaTrxId: 'T-dso5', catatan: 'Dibayar langsung saat beli' } }], function () { return pnDsoPada('2026-11-18'); });
+ok('PBP-5 lama piutang (DSO): nota bon Rp300.000 yang Rp200.000-nya dibayar di meja saat beli hanya menambah penjualan bon Rp100.000 (sama dengan tagihan bon)', DX1.jual === DX0.jual + 100000 && DX1.meja === DX0.meja + 200000 && /tanpa uang yang dibayar di meja/.test(PN_RUMUS_DSO), J([DX0.jual, DX1.jual, DX1.meja]));
 ok('5: rata-rata hari bon tertagih (bon lunas) tetap disebut berdampingan', DS.tertagih && typeof DS.tertagih.rataTeks === 'string' && /piutang berjalan/.test(DS.rumus), J(DS.tertagih));
 
 // ==================== 6 · DERET BULANAN (A113 · A112 · A130) ====================
@@ -191,6 +194,7 @@ STATIS = [
     ('BACA-DULU menyebut paket ini', 'baca', ['Paket P1', 'tepatJanji', 'lpMerekMinggu', 'lpTerlaris', 'klStokRp', 'klDeretBulan', 'pnDso', 'targetHariMin', 'kgHitung']),
 ]
 RUSAK = [
+    ('PBP-5: uang yang dibayar di meja ikut penjualan bon (DSO)', BL, "  jual = Math.max(0, jual - meja);", ""),
     ('kg tanpa modal ikut pembagi per kg (rentang)', LPL, "  if (tercatat) { g.adaHitung = true; g.omzetHitung += harga; g.hppHitung += p.hppTotalSaatJual || 0; g.kgHitung += Number(p.totalKg) || 0; } else { g.nTanpaHpp += 1; g.omzetTanpaHpp += harga; }\n  if (!ongkos) return;",
      "  g.kgHitung += Number(p.totalKg) || 0; if (tercatat) { g.adaHitung = true; g.omzetHitung += harga; g.hppHitung += p.hppTotalSaatJual || 0; } else { g.nTanpaHpp += 1; g.omzetTanpaHpp += harga; }\n  if (!ongkos) return;"),
     ('kg tanpa modal ikut pembagi per kg (bulan)', LPL, "    if (tercatat) { g.adaHitung = true; g.omzetHitung += harga; g.hppHitung += p.hppTotalSaatJual || 0; g.kgHitung += Number(p.totalKg) || 0; } else { g.nTanpaHpp += 1; g.omzetTanpaHpp += harga; }\n    if (ong)",

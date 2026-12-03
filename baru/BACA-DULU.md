@@ -4469,7 +4469,7 @@ toko; angka rupiah toko tidak dicetak). Tidak ada pintu tulis baru: target hari 
   & hari stok, + untung per kg per merek per bulan (kg bermodal terbanyak). Laporan › Laba kartu **Deret 6 bulan** (ketuk bulan = buka bulannya). Angka Dasbor `marginKg`
   dari `klKgBulan(key)` (bulan saringan; baris tetap di kartu Margin & target via `dbKpi` `kg`).
 - **Lama piutang (A116)** `bon-logika` `pnDso(kini, n)` / `pnDsoPada(t)`: piutang berjalan (Σ sisa > 0 buku bon mesin `hitungPiutang(t)` — lebih bayar tidak mengurangi) ÷
-  penjualan bon per hari `PN_DSO_HARI` 30 hari (baris nota Kredit di buku bon; saldo awal bukan penjualan; jendela dipendekkan bila catatan toko / tahun buku baru mulai — disebut);
+  penjualan bon per hari `PN_DSO_HARI` 30 hari (baris nota Kredit di buku bon dikurangi uang yang dibayar di meja saat beli — PBP-5; saldo awal bukan penjualan; jendela dipendekkan bila catatan toko / tahun buku baru mulai — disebut);
   tren akhir tiap Minggu + hari ini, berdampingan dengan rata-rata hari bon tertagih (`tertagihBon`). Laporan › Mingguan + angka Dasbor `dso`.
 - **Dasbor:** kelompok tambahan `kg` (`dbKg`, ikut `DB_IKUT_SARING`, `DB_TAMBAHAN`, `DB_PANAS`); `dbTambahan` kini meneruskan saringan (`H.saring`) — kelompok yang tidak
   ikut saringan tetap mengabaikannya. Saringan Hari ini = Dasbor lama persis (uji).
