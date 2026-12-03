@@ -13,7 +13,7 @@ import { hitungStokKarungPerMerk, hitungStokKemasan, hitungStokBahanKemasan, bag
 import { LABEL_BAHAN_KEMASAN, JENIS_BAHAN_KEMASAN, kunciKemasan } from '../mesin/pembantu.js';
 import { ambilProduksi, ambilHargaKemasan, tolakKunci, tolakKunciTanggal, butuhGet, petaStokWadah, ingatStokKarung, ingatStokKemasan } from '../data/toko.js';
 import { KP_BATAS_GET } from '../data/kunci-periode.js';
-import { RP, waktuSetempat } from '../inti/format.js';
+import { RP, waktuSetempat, angkaTokoKetik } from '../inti/format.js';
 import { hppKeluar, hppKeluarPerKg } from '../mesin/modal-fifo.js';
 import { arPeta, arKunciKemasan, arDokPulihBanyak } from './arsip-logika.js';
 import { ckCocokTerakhir, ckCocokTerakhirKemasan, ckKalimatMundur } from './jual-logika.js';
@@ -29,8 +29,7 @@ export const BATAS_SUSUT_ADUKAN = 0.15;                 // selisih kg masuk vs j
 export const SAMPEL_ISI_TOLERANSI_KG = 0.005;
 export const SAMPEL_ISI_RASIO = [0.5, 1.5];
 export const OPLOS_ALASAN_MIN = 5;
-const adAngka = (v) => { const t = String(v === undefined || v === null ? '' : v).trim(); if (!t) return 0;
-  const n = Number(t.indexOf(',') >= 0 ? t.replace(/\./g, '').replace(',', '.') : /^-?\d{1,3}(\.\d{3})+$/.test(t) ? t.replace(/\./g, '') : t); return isFinite(n) ? n : 0; };
+const adAngka = (v) => { const n = angkaTokoKetik(v); return isFinite(n) ? n : 0; };   // SCM-11: kosong / rusak = 0
 const adB3 = (n) => Math.round(n * 1000) / 1000;      // tiga desimal di satu pintu masuk (bacaSumberProduksi) — penjumlahan pecahan tidak berekor
 const adKG = (n) => String(Math.round(n * 10) / 10).replace('.', ',') + ' kg';
 const adKosong = (v) => v === undefined || v === null || String(v).trim() === '';

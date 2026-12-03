@@ -23,7 +23,7 @@
 import { hitungUtangPemasok, hitungLajuPakai } from '../mesin/beku.js';
 import { kunciPelanggan, akhirBulanIso, JENDELA_LAJU_HARI } from '../mesin/pembantu.js';
 import { ambilSemuaBatch, cacheMentah, ingatPerVersi, ingatStokKarung, stokMerekSaja, lajuLintas, ambilPesananPemasok } from '../data/toko.js';
-import { RP, KG, DESIMAL, hariIniIso, tanggalPendek } from '../inti/format.js';
+import { RP, KG, DESIMAL, hariIniIso, tanggalPendek, angkaTokoKetik } from '../inti/format.js';
 // bon-logika juga punya susunBon (piutang) — yang pemasok diimpor bernama bpSusunBon (pola dasbor-logika & pondasi-logika; bundel jsc memisahkan namanya)
 import { susunBon as bpSusunBon } from './bon-pemasok-logika.js';
 import { shNilaiKedatangan, shPembelian } from './susut-harga-logika.js';
@@ -38,8 +38,7 @@ const pbTambah = (iso, n) => pbIso(pbHariKe(iso) + n);
 const pbTglSah = (iso) => { const n = pbHariKe(iso); return n !== null && pbIso(n) === String(iso); };
 const pbTgl = (iso) => (iso ? tanggalPendek(iso).replace(/ \d{4}$/, '') : 'tanpa tanggal');
 const pbKosong = (v) => v === undefined || v === null || String(v).trim() === '';
-const pbAngka = (v) => { const t = String(v === undefined || v === null ? '' : v).trim(); if (!t) return NaN;
-  const n = Number(t.indexOf(',') >= 0 ? t.replace(/\./g, '').replace(',', '.') : /^-?\d{1,3}(\.\d{3})+$/.test(t) ? t.replace(/\./g, '') : t); return isFinite(n) ? n : NaN; };
+const pbAngka = angkaTokoKetik;   // SCM-11: kosong / rusak = NaN
 const pbBulat = (n) => Math.round((Number(n) || 0) * 100) / 100;
 const pbKini = (kini) => (kini instanceof Date ? kini : new Date(kini || Date.now()));
 const pbNama = (nm) => String(nm || '').trim() || '(tanpa nama pemasok)';
