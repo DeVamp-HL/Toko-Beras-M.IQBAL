@@ -347,7 +347,7 @@ RUSAK = [
     ('rekening: hasil cocok tanpa bawaan sebelumnya', KR, "const bawaan = prev ? Number(prev.sisa) || 0 : 0;", "const bawaan = 0;"),
     ('rekening: hasil lama di bulan yang sama hilang', KR, "const riwayatHasil = (lama.hasil ? [lama.hasil] : []).concat(", "const riwayatHasil = [].concat("),
     ('rekening: desimal koma ditebak titik', KR, "d = /^\\d{1,3}(\\.\\d{3})+(,\\d{1,2})?$/.test(s) || /^\\d+,\\d{1,2}$/.test(s) ? ',' :", "d = false ? ',' :"),
-    ('rekening: tanggal dd/mm dibaca mm/dd', KR, "jadi(th(m[3]), m[2], m[1]);\n", "jadi(th(m[3]), m[1], m[2]);\n"),
+    ('rekening: tanggal dd/mm dibaca mm/dd', KR, "jadi(th(m[3]), m[2], m[1], m[3]);\n", "jadi(th(m[3]), m[1], m[2], m[3]);\n"),   # UK-8: jadi() kini membawa tahun asli (m[3])
     ('rekening: bentuk tersimpan tidak dikenali', KR, "const ingat = !bentuk && tanda ? A.bentuk.find((b) => b.tanda === tanda) || null : null;", "const ingat = null;"),
     ('rekening: pengingat bulan lalu hilang', KR, "  if (!sudah(lalu.slice(0, 7))) out.push(", "  if (false) out.push("),
     ('T1: riwayat setelan mencatat jejak koreksi patokan', RS, "'aturanToko/acuanTarik', 'aturanToko/koreksiPatokan'];", "'aturanToko/acuanTarik'];"),
