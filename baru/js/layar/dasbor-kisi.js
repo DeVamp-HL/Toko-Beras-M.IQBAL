@@ -107,11 +107,11 @@ export function pasangKisi(akar, opsi) {
         return '<span class="db-hl-bag db-ketuk' + (b.awas ? ' awas-teks' : '') + '" data-da-ke="hl:' + esc(b.id) + '">' + esc(t) + '</span>'; }).join('<span class="db-hl-titik"> · </span>') + '.</div></div>';
   }
   function htmlPeriode() {
-    const k = opsi.kini(); const iso = hariIniIso(k);
+    const k = opsi.kini();
     const kunci = 'periode|' + pil.id + '|' + (pil.dari || '') + '|' + (pil.sampai || '') + (pil.id === 'hari' ? '|' + Math.floor((k.getHours() * 60 + k.getMinutes()) / 5) : '');
     let P; try { P = opsi.ingat ? opsi.ingat(kunci, () => dbPeriode(pil, k)) : dbPeriode(pil, k); } catch (e) { P = { galat: String((e && e.message) || e) }; }
     // B94 (owner 27 Nov 2026): pita & tanggal pindah ke saringan di atas kisi (htmlSaring) — kartu ini membaca pilihan yang sama
-    const pita = '<div class="ket" data-k="db-periode-pita">ikut saringan di atas Dasbor</div>'; const tgl = ''; void iso;
+    const pita = '<div class="ket" data-k="db-periode-pita">ikut saringan di atas Dasbor</div>';
     let isi;
     if (P.galat) isi = '<div class="menolak awas-teks">Periode gagal dihitung (' + esc(P.galat) + ').</div>';
     else if (P.tolak) isi = '<div class="menolak">' + esc(P.tolak) + '</div>';
@@ -129,7 +129,7 @@ export function pasangKisi(akar, opsi) {
     }
     if (P && P.tujuan) ujung['pr:sumber'] = { tujuan: P.tujuan };
     const sumber = P && !P.galat && !P.tolak ? '<span class="db-sumber" data-da-ke="pr:sumber" title="Buka ' + esc(P.sumber) + '">' + esc(P.sumber) + ' ›</span>' : '';
-    return '<div class="kartu db-kartu db-periode-kartu" data-k="db-periode"><div class="db-kepala"><div class="label">Periode</div><div class="db-periode">' + esc(P && P.nama ? P.nama + (P.dari && P.sampai && P.dari !== P.sampai ? ' · ' + tanggalPendek(P.dari) + ' – ' + tanggalPendek(P.sampai) : '') : '') + '</div>' + sumber + '</div>' + pita + tgl + isi + '</div>';
+    return '<div class="kartu db-kartu db-periode-kartu" data-k="db-periode"><div class="db-kepala"><div class="label">Periode</div><div class="db-periode">' + esc(P && P.nama ? P.nama + (P.dari && P.sampai && P.dari !== P.sampai ? ' · ' + tanggalPendek(P.dari) + ' – ' + tanggalPendek(P.sampai) : '') : '') + '</div>' + sumber + '</div>' + pita + isi + '</div>';
   }
 
   // ---------- seluruh kisi ----------
