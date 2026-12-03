@@ -769,7 +769,7 @@ export function intiBulan(key, kini, bayaran) {
   return { key, nama: lpNamaBulan(key), berjalan, final: lpFinal(key), hariJalan, omzet: L.omzetPenuh, rataHari: hariJalan ? Math.round(L.omzetPenuh / hariJalan) : 0, hpp: L.hpp, omzetTanpaHpp: L.omzetTanpaHpp, jumlahTanpaHpp: L.jumlahTanpaHpp, margin: L.margin, biayaToko: L.biayaToko, labaBersih: L.labaBersih, keluar: K.totalKeluar, masuk: K.totalMasuk, bersih: K.bersih, kredit: K.kreditBulanIni, belumBayar: belum.map((x) => ({ label: x.label, n: x.nominal })), belumBayarTotal: belum.reduce((a, x) => a + x.nominal, 0) };
 }
 export const ATUR_REKAP_BAWAAN = { tarifPerMil: 0, batasOmzet: 0, tanggalLapor: 15 };
-export function aturRekap() { const a = ugAturDok('rekapOmzet') || {}; const ang = (v, b) => (isFinite(Number(v)) && Number(v) >= 0 ? Math.round(Number(v)) : b); return { tarifPerMil: ang(a.tarifPerMil, 0), batasOmzet: ang(a.batasOmzet, 0), tanggalLapor: isFinite(Number(a.tanggalLapor)) && Number(a.tanggalLapor) >= 1 && Number(a.tanggalLapor) <= 28 ? Math.round(Number(a.tanggalLapor)) : 15, lapor: a.lapor && typeof a.lapor === 'object' ? a.lapor : {}, dariOwner: !!ugAturDok('rekapOmzet') }; }
+export function aturRekap() { const a = ugAturDok('rekapOmzet') || {}; const ang = (v, b) => (isFinite(Number(v)) && Number(v) >= 0 ? Math.round(Number(v)) : b); const B = ATUR_REKAP_BAWAAN; return { tarifPerMil: ang(a.tarifPerMil, B.tarifPerMil), batasOmzet: ang(a.batasOmzet, B.batasOmzet), tanggalLapor: isFinite(Number(a.tanggalLapor)) && Number(a.tanggalLapor) >= 1 && Number(a.tanggalLapor) <= 28 ? Math.round(Number(a.tanggalLapor)) : B.tanggalLapor, lapor: a.lapor && typeof a.lapor === 'object' ? a.lapor : {}, dariOwner: !!ugAturDok('rekapOmzet') }; }
 export const tarifTeks = (n) => (n / 10).toFixed(1).replace('.', ',') + '%';
 export function susunAturRekap(isi, w) {
   const A = aturRekap(); const tarif = ugKosong(isi.tarifPerMil) ? 0 : ugAngka(isi.tarifPerMil); const batas = ugKosong(isi.batasOmzet) ? 0 : ugAngka(isi.batasOmzet); const tgl = ugKosong(isi.tanggalLapor) ? 15 : ugAngka(isi.tanggalLapor);
@@ -1146,7 +1146,6 @@ export function teksDokumen(D, nomor, iso) {
   (D.baris || []).forEach((b) => { if (b.kelas === 'kel') L.push(b.nama.toUpperCase()); else L.push((b.kelas === 'jumlah' ? '' : '  ') + b.nama + (b.teks ? '  ' + b.teks : '') + (b.teksSaldo ? (D.saldoPolos ? '  (' + b.teksSaldo + ')' : '  (saldo ' + b.teksSaldo + ')') : '')); });
   if (D.identitas || D.catatan) L.push('', D.identitas || D.catatan); L.push('', (k.slogan ? k.slogan + ' · ' : '') + 'No. ' + ANGKA(nomor) + ' · kop v' + k.versi + ' · ' + tanggalPendek(iso)); return L.join('\n');
 }
-export const lpKunciOrang = kunciPelanggan;
 
 // ==================== MINGGUAN · Senin–Minggu (owner 23 Sep) ====================
 const LP_HARI = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
