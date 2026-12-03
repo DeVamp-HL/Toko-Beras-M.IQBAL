@@ -850,10 +850,11 @@ export function catatanNeracaBerkop(NP) {
 /** Paket B (sintesis d): laba bersih kumulatif mesin & ambil pribadi dari catatan pertama s.d. `s` (null = semua; laba s.d. hari ini) — pembanding laba ditahan.
  *  Sesudah tutup buku, bagian s.d. 31 Des tahun yang ditutup = angka neraca 31 Des di potretnya (dihitung fungsi ini juga, saat kunci) + catatan hidup sesudahnya.
  *  Tanpa ini bagian itu hilang bersama arsip dan neraca Januari menulis seluruh laba ditahan tahun lalu sebagai "belum terjelaskan buku". */
+// LH-8: ambil pribadi = Uang keluar kategori owner + kasbon owner yang DIALIHKAN jadi ambil pribadi (sama dengan priveRentang); tarikan modal tidak, sudah dipotong modalTertanam.
 function lpLabaKum(pertama, s, iso) {
   const era = eraBuku(); const PtN = era !== null && (s || iso) > era + '-12-31' ? ((potretBulan(era + '-12') || {}).neraca || null) : null;
-  if (PtN && PtN.labaKum !== null && PtN.labaKum !== undefined) { const c1 = (era + 1) + '-01-01'; let prive = Number(PtN.prive) || 0; ambilPengeluaranHarian().forEach((h) => { if (h.kategori === 'owner' && h.tanggal && h.tanggal >= c1 && (!s || h.tanggal <= s)) prive += Number(h.nominal) || 0; }); return { laba: PtN.labaKum + ugLabaBersih(c1, s || iso).labaBersih, prive }; }
-  let prive = 0; ambilPengeluaranHarian().forEach((h) => { if (h.kategori === 'owner' && h.tanggal && (!s || h.tanggal <= s)) prive += Number(h.nominal) || 0; }); return { laba: ugLabaBersih(pertama, s || iso).labaBersih, prive };
+  if (PtN && PtN.labaKum !== null && PtN.labaKum !== undefined) { const c1 = (era + 1) + '-01-01'; let prive = Number(PtN.prive) || 0; ambilPengeluaranHarian().forEach((h) => { if (h.kategori === 'owner' && h.tanggal && h.tanggal >= c1 && (!s || h.tanggal <= s)) prive += Number(h.nominal) || 0; }); prive += priveRentang(c1, s || '9999-12-31').alih; return { laba: PtN.labaKum + ugLabaBersih(c1, s || iso).labaBersih, prive }; }
+  let prive = 0; ambilPengeluaranHarian().forEach((h) => { if (h.kategori === 'owner' && h.tanggal && (!s || h.tanggal <= s)) prive += Number(h.nominal) || 0; }); prive += priveRentang('', s || '9999-12-31').alih; return { laba: ugLabaBersih(pertama, s || iso).labaBersih, prive };
 }
 /** Paket B: neraca per tanggal di tahun yang sudah ditutup buku. Akhir bulan = neraca dari potret (dihitung saat kunci, kas akhir bulan dari hitungan tutup hari —
  *  sama dengan Dokumen → Neraca bulan final waktu itu); tanggal lain tidak bisa dihitung (catatannya diarsip, mesin tidak menghitung mundur) → ditolak dengan sebabnya. */
