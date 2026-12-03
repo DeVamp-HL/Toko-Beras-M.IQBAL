@@ -124,6 +124,8 @@ ok('5: bawaan 7 hari: Angsa ' + hA + ' hari & Kembang ' + hK + ' hari menurut la
 aturDengan([{ id: 'stokMinimum', barang: { 'karung|Angsa': { min: Math.ceil(ang.sisa) + 1 }, 'karung|Kembang': { hari: hK }, 'karung|Rusak': { hari: 999 }, 'karung|X': { min: -1 } } }]);
 var SM1 = dbStokMin(KINI); var PE = smPeta();
 ok('5: per barang: Angsa minimum kg (sisa < minimum → di bawah) · Kembang hari = hari tersisanya (≤ → di bawah); isian rusak dibuang', SM1.daftar.some(function (x) { return x.nama === 'Angsa' && x.cek.kenapa === 'jumlah'; }) && SM1.daftar.some(function (x) { return x.nama === 'Kembang' && x.cek.kenapa === 'hari'; }) && !PE['karung|Rusak'] && !PE['karung|X'] && SM1.nSendiri === 2, J([SM1.daftar, PE]));
+var bd = ['12.5', '1.250', '0.5'].map(function (n) { return smBatasDraf({ cara: 'min', n: n }); });
+ok('SBW-6 pratinjau Stok minimum = yang disimpan: "12.5" → 12,5 (bukan 125); hari pecahan & minimum > 100.000 ikut bawaan (ditolak saat simpan)', J(bd) === J([{ min: 12.5 }, { min: 1250 }, { min: 0.5 }]) && smBatasDraf({ cara: 'hari', n: '2,5' }) === null && smBatasDraf({ cara: 'min', n: '150000' }) === null && smBatasDraf({ cara: 'hari', n: '5' }).hari === 5, J(bd));
 var DS1 = dbStok(KINI);
 ok('5: kartu Stok per merek memakai batas yang sama (awas = di bawah stok minimum)', DS1.merek.filter(function (m) { return m.awas; }).map(function (m) { return m.nama; }).sort().join() === SM1.daftar.filter(function (x) { return x.jenis === 'karung'; }).map(function (x) { return x.nama; }).sort().join(), J(DS1.merek));
 var DS0k = denganCacheSementara([{ koleksi: 'penyesuaianStok', data: { id: 'db1k', tanggal: '2026-11-18', jam: '10:00', merk: 'Kembang', selisihKg: -39.4, alasan: 'uji DB-1' } }], function () { return { S: dbStok(KINI), P: smBawahDari(daftarBarang()).daftar.filter(function (x) { return x.jenis === 'karung'; }).map(function (x) { return x.nama; }) }; });
@@ -205,6 +207,7 @@ STATIS = [
     ('kisi panel berpegangan (mode atur: tekan lama, seret = pindah, tarik kanan/bawah/sudut = ukuran, tinggi otomatis diukur, hapus, tambah, simpan)', 'kisi', ['wgSusun(', 'wgPindah(', 'wgHapus(', 'wgUkur(', 'wgTinggiOtomatis(', 'wgTambah(', 'simpanWidget(', 'TEKAN_LAMA', 'setPointerCapture', 'data-pn-tarik="w"', 'data-pn-tarik="h"', 'data-pn-tarik="wh"', 'ResizeObserver', 'opsi.kartuPenuh(']),
     ('headline & saringan tanggal sebagai widget khusus + cap data', 'kisi', ['dbHeadline(', 'dbPeriode(', 'DB_PERIODE', 'db-cap']),
     ('Ringkasan menulis susunan widget & memberi cap tiap menit', 'ringkasan', ['dbTambahan(', 'susunAturDasbor(', 'tulisDokumen(', 'dbCapData(']),
+    ('SBW-6: lembar Stok minimum memakai aturan simpan untuk pratinjau', 'smp', ['SMN.smBatasDraf(']),
     ('DB-2: tiap 5 menit Dasbor dihitung ulang (kpi/rapor berjam), bukan cuma dilukis', 'ringkasan', ["if (sebab === 'menit' && dbKunciJam !== dbKunciTambahan('banding', k) && !dasbor.sedangAtur()) dbHasil = null;"]),
     ('headline: bagian Perlu perhatian menggulir ke panelnya, atau menyebut bahwa ia disembunyikan', 'kisi', ["akar.querySelector('.pn[data-pn=\"kPerhatian\"]')", "Perlu perhatian disembunyikan dari Dasbor"]),
     ('Dasbor = kartu lama UTUH sebagai panel (kartuPenuh) di kisi · cap per kartu · Enam bulan · stok minimum', 'dasbor', ['pasangKisi(', 'akar.innerHTML = kisi.html(D, perhatianKini, capKini)', 'kHari: () => kartuHari(D.hari)', 'kartuPenuh(', 'db-cap', 'kartuEnam(', 'smTujuan']),
@@ -251,6 +254,7 @@ RUSAK = [
     ('Perlu perhatian: yang merah tidak didahulukan', WG, "baris: P.slice().sort((a, b) => (b.awas ? 1 : 0) - (a.awas ? 1 : 0)).slice(0, 4)", "baris: P.slice(0, 4)"),
     ('headline turun ditulis naik', DL, "(K.pct > 0 ? 'naik ' : 'turun ')", "('naik ')"),
     ('DB-9: batas stok minimum diam soal pembulatan hari', DL, " + ' · sisa hari dibandingkan setelah dibulatkan ke bawah (±7,9 hari = 7)',", ","),
+    ('SBW-6: pratinjau stok minimum membaca titik sebagai ribuan', SM, "export function smBatasDraf(x) { const d = x || {}; const n = smBil(d.n);", "export function smBatasDraf(x) { const d = x || {}; const n = Number(String(d.n || '').replace(/\\./g, '').replace(',', '.'));"),
     ('DB-10: kartu Mutu menghitung kedatangan sejak awal catatan', DL, "rekapTimbangMutu({ dari: key + '-01', sampai: akhirBulanIso(key) })", "rekapTimbangMutu({})"),
     ('DB-1: merek 0 kg yang masih laku hilang dari kartu Stok', DL, "(Math.abs(b.sisa) > 0.004 || b.laju > 0))", "Math.abs(b.sisa) > 0.004)"),
     ('DB-2: target omzet hari ini beku di jam catatan terakhir', DL, "const DB_BERJAM = ['banding', 'kpi', 'rapor'];", "const DB_BERJAM = ['banding'];"),
@@ -263,6 +267,7 @@ RUSAK_STATIS = [
     ('HP memakai ukuran tarikan Mac', 'css', 'grid-column: auto !important; grid-row-end: auto !important;', ''),
     ('tanpa pegangan sudut', 'kisi', 'data-pn-tarik="wh"', 'data-pn-x="wh"'),
     ('Ringkasan tanpa dbTambahan', 'ringkasan', 'dbTambahan(', 'dbTambahanX('),
+    ('SBW-6: panel kembali ke pembaca sendiri', 'smp', 'SMN.smBatasDraf(', 'smpBaca('),
     ('DB-2: tiap 5 menit cuma melukis ulang', 'ringkasan', "!dasbor.sedangAtur()) dbHasil = null;", "!dasbor.sedangAtur()) lukisDasbor(k, false);"),
     ('firebase tanpa jam tersambung', 'fb', 'miqbal_baru_terakhir_tersambung', 'miqbal_baru_x'),
     ('Perlu perhatian tampil lagi di samping mode Dasbor', 'css', 'main.layar-ringkasan.mode-dasbor > .rk-samping { display: none; }', ''),

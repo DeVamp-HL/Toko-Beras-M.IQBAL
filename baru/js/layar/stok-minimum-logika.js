@@ -20,6 +20,12 @@ export const SM_CARA = [['bawaan', 'ikut bawaan'], ['hari', 'hari'], ['min', 'mi
 const smDok = (id) => cacheMentah('aturan').find((d) => String(d.id) === id) || null;
 const smBil = (v) => { const t = String(v === undefined || v === null ? '' : v).trim().replace(/\s/g, ''); if (!t) return NaN;
   const n = Number(t.indexOf(',') >= 0 ? t.replace(/\./g, '').replace(',', '.') : /^-?\d{1,3}(\.\d{3})+$/.test(t) ? t.replace(/\./g, '') : t); return isFinite(n) ? n : NaN; };
+/** SBW-6: batas yang AKAN disimpan untuk satu baris draf ({ hari } | { min }) atau null (ikut bawaan / isian yang akan ditolak) — aturan sama dengan susunAturStokMinimum,
+ *  supaya pratinjau lembar Stok minimum = yang tersimpan (dulu "12.5" terbaca 125). */
+export function smBatasDraf(x) { const d = x || {}; const n = smBil(d.n);
+  if (d.cara === 'hari') return isFinite(n) && n >= 0 && n <= SM_HARI_MAKS && Math.round(n) === n ? { hari: n } : null;
+  if (d.cara === 'min') return isFinite(n) && n > 0 && n <= SM_JUMLAH_MAKS ? { min: Math.round(n * 100) / 100 } : null;
+  return null; }
 
 /** Bawaan semua barang (hari): aturanToko/belanja.ambangHari 0–60, selain itu 7 — bentuk baca yang sama dengan aturBelanja (Number(null) = 0 ikut). */
 export function smHariBawaan() { const a = smDok('belanja'); const v = a ? Number(a.ambangHari) : NaN; return a && isFinite(v) && v >= 0 && v <= SM_HARI_MAKS ? v : SM_HARI_BAWAAN; }
