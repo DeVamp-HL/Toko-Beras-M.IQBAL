@@ -917,7 +917,7 @@ function potretBerat() { var o = {}; MEREK6.forEach(function (x) { var m = x[0],
   for (var n = 0.5; n <= N + 0.001; n += 0.5) seq.push(baKgKarung(m, b, n, 0));
   // tumpukan gudang DALAM sisa buku (karung yang dihitung melebihi buku = karung asal tak dikenal: sesudah tutup buku berfaktor potongan pertama — catatan BACA-DULU)
   var S = (hitungStokKarungPerMerk()[m] || {}).sisaKg || 0; var nom = N * b;
-  o[m] = J({ ada: baAda(m), maks: mx, seq: seq, kembali: baKgKembali(m, b, 1), tumpukan: [baKarungTumpukan(m, S, b), baKarungTumpukan(m, S / 2, b)], kgTumpukan: [baKgTumpukan(m, nom), baKgTumpukan(m, Math.floor(N / 2) * b)], berikut: baBeratBerikut(m, b, 0) }); }); return o; }
+  o[m] = J({ ada: baAda(m), maks: mx, seq: seq, kembali: baKgKembali(m, b, 1), tumpukan: [baKarungTumpukan(m, S, b), baKarungTumpukan(m, S / 2, b)], kgTumpukan: [baKgTumpukan(m, nom), baKgTumpukan(m, Math.floor(N / 2) * b)], berikut: baKgKarung(m, b, 1, 0) }); }); return o; }
 // paket E (penyanggah TB-1, 3 Des 2026): gajian Januari yang menutup hari Desember, dibayar SEBELUM ritual dan slipnya DIBIARKAN — hari Desember dibukukan ke
 // Januari (bulan bayar), jadi arsip Desember tidak membawa uang keluar Januari: laci sesudah ritual = sebelum, periksa ulang sama semua (dulu laci naik, kartu BEDA)
 coba('S-UPAH-JAN', function () { kotak(3); terapkanKeCache(isiRitual()); putusSemua(); W = jam('2027-01-05T10:00:00+07:00');

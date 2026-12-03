@@ -151,6 +151,3 @@ export function baKgKembali(merk, berat, n) {
   else { const d = A.seg[0]; f = baFKeluar(A.lapisan, d.i, d.penuh, d.faktor); }
   return baB2(N0 * f);
 }
-
-/** Berat asli satu karung berlabel `berat` yang keluar berikutnya (tampilan: "isi asli ± 49,8 kg"). */
-export const baBeratBerikut = (merk, berat, dipegang) => baKgKarung(merk, berat, 1, dipegang);
