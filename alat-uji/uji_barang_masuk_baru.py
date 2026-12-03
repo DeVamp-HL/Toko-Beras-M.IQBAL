@@ -76,9 +76,24 @@ ok('Tahap 6 — TIMBANG JADI ANGKA BUKU: Angsa 1.987,5 kg & Perahu 505 kg dibuku
   && hT.sah[1].totalKg === 505 && hT.sah[1].subtotalHarga === 7000000 && hT.sah[2].totalKg === 500 && hT.sah[2].belumTimbang === true && hT.sah[0].hppPerKg > h0.sah[0].hppPerKg && hT.sah[1].hppPerKg < h0.sah[1].hppPerKg
   && J(hT.ikutTimbang.belum.map(function (b) { return b.ke; })) === J([3]) && hT.ikutTimbang.kgNota === 3000 && hT.ikutTimbang.kgBuku === 2992.5 && hT.ikutTimbang.selisihKg === -7.5,
   J([hT.kg, h0.kg, hT.sah.map(function (b) { return [b.totalKg, b.subtotalHarga, b.hppPerKg, b.belumTimbang]; }), h0.sah.map(function (b) { return [b.totalKg, b.hppPerKg]; }), hT.ikutTimbang]));
-ok('Tahap 6 — WAJIB TIMBANG: kedatangan baru dengan baris belum ditimbang DITOLAK dengan kalimat (menyebut barisnya, sampel boleh); semua baris kosong = ditolak menyebut ketiganya',
-  /Baris 3 \(Merpati\) belum ditimbang — timbang seluruh baris, atau timbang SAMPEL/.test(_ssm(dT, W, true).tolak || '') && J(_ssm(dT, W, true).perluTimbang) === J([3]) && /Baris 1 \(Angsa\), 2 \(Perahu\), 3 \(Merpati\) belum ditimbang/.test(_ssm(d0, W, true).tolak || ''),
-  J([_ssm(dT, W, true).tolak, _ssm(d0, W, true).tolak]));
+// owner 3 Des 2026: timbang TIDAK wajib lagi ("kasian supir pemasok nunggu") — baris belum ditimbang disimpan dengan kg nota, timbang & klaim belakangan
+var rT = _ssm(dT, W, true), r0 = _ssm(d0, W, true); var mlT = rT.dokumen ? rT.dokumen[0].data.merkList : [], ml0 = r0.dokumen ? r0.dokumen[0].data.merkList : [];
+var mMer = mlT.find(function (m) { return m.merk === 'Merpati'; }) || {};
+// owner 3 Des 2026 (kejadian 30 Nov): SEBAGIAN DIBAYAR saat datang — kedatangan BON + bayar bon bertunjuk ke kedatangan itu, satu kiriman
+var nilaiT = ckNilaiBon(mlT); var dS = function (o) { return Object.assign(JSON.parse(J(dT)), { caraBayar: 'sebagian', bayarDari: 'laci' }, o || {}); };
+var rS = _ssm(dS({ bayarSebagian: '1.000.000' }), W, true); var bS = rS.dokumen ? rS.dokumen[0].data : {}; var pS = rS.dokumen ? rS.dokumen.filter(function (x) { return x.koleksi === 'utangPemasokMutasi'; }) : [];
+ok('sebagian dibayar: kedatangan dicatat BON + satu bayar bon Rp1.000.000 dari laci bertunjuk ke kedatangan itu (tanggal sama, saatDatang); sisa = nota − 1.000.000',
+  !rS.tolak && bS.caraBayar === 'utang' && pS.length === 1 && pS[0].data.tipe === 'bayar' && pS[0].data.nominal === 1000000 && pS[0].data.bonId === bS.id && pS[0].data.bonTanggal === bS.tanggal && pS[0].data.tanggal === bS.tanggal
+  && pS[0].data.dari === 'laci' && pS[0].data.saatDatang === true && pS[0].data.pemasok === bS.pemasok && /sisa bon Rp/.test(rS.patch.kabar) && nilaiT > 1000000, J([rS.tolak, pS, nilaiT]));
+var bonS = denganCacheSementara(rS.dokumen, function () { var px = hitungUtangPemasok().find(function (p) { return p.pemasok === bS.pemasok; }) || { bon: [] }; return px.bon.find(function (b) { return String(b.id) === String(bS.id); }) || null; });
+ok('sebagian dibayar: buku Bon pemasok membaca kedatangan itu SUDAH DIBAYAR Rp1.000.000, sisa = nota − 1.000.000 (mesin utang yang sama dengan Bon pemasok)',
+  !!bonS && Math.round(bonS.dibayar) === 1000000 && Math.round(bonS.sisa) === nilaiT - 1000000, J(bonS));
+ok('sebagian dibayar: kosong / tidak kurang dari nota / tempat tidak dikenal DITOLAK dengan kalimatnya; koreksi kedatangan tidak bisa memilih sebagian (jadi Tunai/Bon biasa)',
+  /Ketik jumlah yang dibayar sekarang/.test(_ssm(dS({ bayarSebagian: '' }), W, true).tolak || '') && /pilih Tunai/.test(_ssm(dS({ bayarSebagian: String(nilaiT) }), W, true).tolak || '')
+  && /dari mana/.test(_ssm(dS({ bayarSebagian: '1000', bayarDari: 'dompet' }), W, true).tolak || ''), '');
+ok('timbang tidak wajib (owner 3 Des): kedatangan dengan baris belum ditimbang TIDAK ditolak — Merpati dibukukan kg nota 500 tanpa kgTerima; semua baris kosong juga bisa disimpan (semua kg nota)',
+  !rT.tolak && mMer.totalKg === 500 && !(Number(mMer.kgTerima) > 0) && !r0.tolak && ml0.length === 3 && ml0.every(function (m) { return !(Number(m.kgTerima) > 0) && m.totalKg === m.jumlahKarung * m.beratKarung; }),
+  J([rT.tolak, mMer, r0.tolak, ml0.map(function (m) { return [m.merk, m.totalKg, m.kgTerima]; })]));
 
 // penyanggah 3 Des: kedatangan baru yang BELUM DITIMBANG SAMA SEKALI tetap bertanda ikut timbang — timbang belakangan lewat Koreksi langsung dibukukan
 // (satu baris pun boleh; baris lain tetap kg nota), uang tetap. Dulu jatuh ke bentuk lama: timbang jadi catatan saja dan "betulkan" menolak selama ada baris belum ditimbang.
@@ -177,7 +192,8 @@ var dk = drafDariKedatangan(idT);
 ok('koreksi: draf membawa isian tersimpan sebagai teks (Angsa "1987,5" · 15 · tidak · normal; Perahu 505 · ada · apek · 20); Merpati timbang pas "500" (skenario); draf koreksi tetap IKUT TIMBANG', dk.baris[0].timbangKg === '1987,5' && dk.baris[0].kadarAir === '15' && dk.baris[0].kutu === 'tidak' && dk.baris[0].bau === 'normal' && dk.baris[0].butirPatah === ''
   && dk.baris[1].timbangKg === '505' && dk.baris[1].kutu === 'ada' && dk.baris[1].butirPatah === '20' && dk.baris[2].timbangKg === '500' && TM_KOLOM.every(function (k) { return k === 'timbangKg' || dk.baris[2][k] === ''; }) && dk.ikutTimbang === true, J(dk.baris));
 var uSebelum = uang(); dk.baris[0].kadarAir = '13'; dk.baris[2].timbangKg = '498'; dk.alasan = 'timbang ulang';
-ok('Tahap 6: koreksi kedatangan ikut timbang yang MENGOSONGKAN timbang ditolak (wajib timbang berlaku juga saat dikoreksi)', /Baris 2 \(Perahu\) belum ditimbang/.test(_ssm(Object.assign(JSON.parse(J(dk)), { baris: dk.baris.map(function (b, i) { return i === 1 ? Object.assign({}, b, { timbangKg: '' }) : b; }) }), W, true).tolak || ''), '');
+var rKos = _ssm(Object.assign(JSON.parse(J(dk)), { baris: dk.baris.map(function (b, i) { return i === 1 ? Object.assign({}, b, { timbangKg: '' }) : b; }) }), W, true); var mKos = rKos.dokumen ? rKos.dokumen[0].data.merkList[1] : {};
+ok('timbang tidak wajib (owner 3 Des): koreksi yang mengosongkan timbang Perahu TIDAK ditolak — baris itu kembali ke kg nota (tanpa kgTerima)', !rKos.tolak && mKos.merk === 'Perahu' && !(Number(mKos.kgTerima) > 0) && mKos.totalKg === mKos.jumlahKarung * mKos.beratKarung, J([rKos.tolak, mKos]));
 dk.baris[1].timbangKg = '502';
 var KR = susunSimpanMasuk(dk, { tanggal: '2026-09-20', jam: '11:00', idUnik: W.idUnik }, true); var mK = KR.dokumen ? KR.dokumen[0].data.merkList : [];
 ok('koreksi mengubah isian: Angsa timbang tetap 1987,5 & kadar air jadi 13; Perahu timbang ulang 505 → 502 (kgTerima & kg buku ikut) tapi kutu/bau/patah tetap; Merpati 500 → 498; id sama, alasan tercatat',
@@ -559,7 +575,7 @@ for (var i = 0; i < calon.length && !koreksi.ok; i++) { var d = drafDariKedatang
 var dB = drafMasukKosong(W); dB.pemasok = calonPemasok()[0] || 'X'; dB.baris = [Object.assign({ merk: calonMerkMasuk()[0], jumlahKarung: '70', beratKarung: 50, hargaPerKg: '13.000', varian: 'sama' }, ISI)];
 // Tahap 6: kedatangan baru WAJIB ditimbang — tanpa isian ditolak; pembanding = timbang PAS (3.500 kg). Timbang 3.488 → stok −12 kg, uang sama.
 var dB0 = JSON.parse(J(dB)); TM_KOLOM.forEach(function (k) { dB0.baris[0][k] = ''; }); var dBp = JSON.parse(J(dB0)); dBp.baris[0].timbangKg = '3500';
-var BX = susunSimpanMasuk(dB0, W, true); if (!/belum ditimbang/.test(BX.tolak || '')) cacat.push('kedatangan baru TANPA timbang tidak ditolak');
+var BX = susunSimpanMasuk(dB0, W, true); if (/belum ditimbang/.test(BX.tolak || '')) cacat.push('kedatangan baru TANPA timbang ditolak (owner 3 Des: timbang tidak wajib)');
 var B1 = susunSimpanMasuk(dB, W, true), B0 = susunSimpanMasuk(dBp, W, true); var baru = { tolak: B1.tolak || B0.tolak || '' };
 if (!baru.tolak) { var u1 = JSON.parse(denganCacheSementara(B1.dokumen, uang)), u0b = JSON.parse(denganCacheSementara(B0.dokumen, uang)); var mB = dB.baris[0].merk;
   if (J(u1.utang) !== J(u0b.utang) || u1.laba !== u0b.laba) cacat.push('kedatangan baru: selisih timbang menggeser UANG (bon / laba)');
@@ -608,7 +624,7 @@ def utama(js):
 
 # ---- pemeriksaan statis stok.js (layar DOM tidak ikut kotak pasir): lembar Barang masuk memuat isian, kalimat "catatan pemeriksaan saja", rekap & Atur
 POT = [('Tahap 6: isian timbang baris ikut timbang selalu terbuka (tidak bisa dilipat)', "if (!c.ada && !isi.cekBuka && !b.ikutTimbang) return"),
-       ('Tahap 6: label WAJIB di isian timbang', '${b.ikutTimbang ? h` <b class="awas-teks">WAJIB</b> (atau sampel di bawah)` : \'\'}'),
+       ('timbang tidak wajib (owner 3 Des): isian timbang berlabel "boleh belakangan"', "${b.ikutTimbang ? ' · boleh belakangan (atau sampel di bawah)' : ''}"),
        ('Tahap 6: baris menyebut kg yang dibukukan & uang tetap', 'dibukukan ${tmD(b.totalKg)} kg</b> (nota ${tmD(b.kgNota)} kg · uang tetap ${RP(b.subtotalHarga)})'),
        ('Tahap 6: kartu Jumlah owner menyebut nota → dibukukan', 'data-k="masuk-ikut">Stok ikut timbang: nota <b>${KG(T.kgNota)}</b> → dibukukan <b>${KG(T.kgBuku)}</b>'),
        ('Tahap 6: kartu pembetulan kedatangan lama di lembar owner', '${gambarBetulTimbang(s, koreksi ? d.id : null)}'),
@@ -631,6 +647,10 @@ POT = [('Tahap 6: isian timbang baris ikut timbang selalu terbuka (tidak bisa di
        ('Atur: isian ambang butir patah', 'data-ketik="cKetikAtur" data-kolom="patahMaks"'),
        ('Atur: draf membawa ambang mutu', 'kadarAirMaks: t(a.kadarAirMaks), patahMaks: t(a.patahMaks)'),
        ('Atur: angka bawaan disebut perkiraan', '= angka bawaan (perkiraan) — bisa diubah di sini.'),
+       ('sebagian dibayar (penyanggah 3 Des): kartu Jumlah menyebut bon + dibayar sekarang, bukan tunai penuh', "d.caraBayar === 'sebagian' ? 'jadi bon pemasok, sebagian dibayar sekarang (lihat di atas)' : 'tunai dari laci'"),
+       ('sebagian dibayar: potong langsung menyebut bon pemasok, bukan laci keluar', "${d.caraBayar === 'utang' || d.caraBayar === 'sebagian' ? 'bon pemasok dicatat ' + RP(hm.nilaiBeras)"),
+       ('sebagian dibayar: pakai potongan menyebut tidak bisa', "d.caraBayar === 'sebagian' ? '— tidak bisa dengan Sebagian dibayar, pilih Bon pemasok'"),
+       ('sebagian dibayar: sisa bon menyebut jatuh tempo', "${(d.caraBayar === 'utang' || d.caraBayar === 'sebagian') && a.tempoHari ?"),
        ('Tahap 1: isian ongkos kirim di kepala lembar', 'data-ketik="mKetik" data-kolom="ongkir"'),
        ('Tahap 1: isian timbang sampel (jumlah karung)', 'data-kolom="sampelKarung" data-i="${i}"'),
        ('Tahap 1: isian berat sampel', 'data-kolom="sampelKg" data-i="${i}"'),
@@ -778,9 +798,12 @@ RUSAK = {
     'usul catatan tidak dibaca dari timbang': ("const usul = K.baris.filter((x) => x.selisihKg !== null && Math.abs(x.selisihKg) > 0.004)", "const usul = K.baris.filter((x) => false)"),
     'Tahap 6: kg buku ikut nota lagi (hasil timbang tidak dibukukan)': ("const kgBuku = !ikut ? kgTagih : kgTerima !== null ? ckB2(kgTerima - kgRetur) : ckB2(kgTagih - kgRetur);", "const kgBuku = kgTagih;"),
     'Tahap 6: kedatangan LAMA dipaksa ikut timbang saat dikoreksi': ("const ikut = !draf.id || !!draf.ikutTimbang;", "const ikut = true;"),
-    'Tahap 6: wajib timbang dimatikan': ("if (h.ikutTimbang.belum.length) {", "if (false) {"),
     'timbang belakangan: kedatangan baru tanpa timbang tidak bertanda ikut timbang': ("  if (h.ikutTimbang.ikut && h.sah.length) data.ikutTimbang = true;", ""),
     'timbang belakangan: tanda ikut timbang tidak dibaca': ("return !!b && (b.ikutTimbang === true || (b.merkList", "return !!b && (false || (b.merkList"),
+    'sebagian dibayar: pembayaran tidak ditulis': ("if (BS) dokumen.push(BS.dokumen);", ""),
+    'sebagian dibayar: bayar tidak bertunjuk ke kedatangan': ("bonId: data.id, bonTanggal: data.tanggal, dari, saatDatang: true", "bonId: '', bonTanggal: data.tanggal, dari, saatDatang: true"),
+    'sebagian dibayar: boleh sama dengan nota': ("  if (n >= nilai) return { tolak:", "  if (n > nilai) return { tolak:"),
+    'timbang tidak wajib: baris belum ditimbang ditolak lagi': ("  // Baris yang belum ditimbang disimpan dengan kg nota;", "  if (h.ikutTimbang.belum.length) return { tolak: 'Baris belum ditimbang' }; //"),
     'Tahap 6: uang baris ikut kg timbang (bukan nota)': ("subtotalHarga: Math.round(kgTagih * harga)", "subtotalHarga: Math.round(kgBuku * harga)"),
     'Tahap 6: kgTerima tidak ditulis': ("b.ikutTimbang && b.kgTerima !== null ? { kgTerima: b.kgTerima } : {}", "{}"),
     'Tahap 6: batas wajar timbang 80–105 % dimatikan': ("(rasioTimbang < CS_BATAS.bawah || rasioTimbang > CS_BATAS.atas)", "false"),
