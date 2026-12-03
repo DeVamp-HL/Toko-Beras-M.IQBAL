@@ -167,6 +167,7 @@ var BK = { isi: { versi: 5, penjualan: [] }, dokumen: 10, nama: 'x.json' };
 var BK2 = jcSertakanLog(BK, LOG, RC);
 ok('JC: cadangan berkas membawa log 30 hari (isi.logAktivitas + logRentang), jumlah dokumen bertambah, berkas asal tidak diubah', BK2.isi.logAktivitas.length === 3 && BK2.dokumen === 13 && BK2.isi.logRentang.n === 3 && BK2.isi.logRentang.hari === 30
   && !BK.isi.logAktivitas && BK.dokumen === 10, J(BK2.isi.logRentang));
+ok('LL-1 JC: batas baca log cadangan ≤ 10.000 (maksimum limit() Firestore — 20.000 ditolak server)', JC_MAKS_CADANGAN <= 10000 && JC_MAKS_CADANGAN >= 6000, String(JC_MAKS_CADANGAN));
 ok('JC: log tidak terbaca → berkas tetap jadi, gagalnya DISEBUT di berkas', jcSertakanLog(BK, null, RC, 'permission-denied').isi.logRentang.gagal === 'permission-denied' && jcSertakanLog(BK, null, RC).dokumen === 10);
 var nLog0 = cacheMentah('log').length; isiDariCadangan({ logAktivitas: LOG, diunduhPada: '2026-12-02T07:00:00.000Z' }, 'uji'); setelSumber('cadangan', 'kotak pasir');
 ok('JC: berkas cadangan yang membawa log dibaca lagi (isiDariCadangan → jejak pencatat)', nLog0 === 0 && cacheMentah('log').length === 3, cacheMentah('log').length);
@@ -275,6 +276,7 @@ STATIS = [
     ('halaman tamu: kode dari # (tidak ke server), satu GET tanpa kredensial, 403/404 = tidak berlaku, dokumen dasborPublik', 'hal',
      ["String(location.hash || '')", "credentials: 'omit'", "if (r.status === 403 || r.status === 404) { pesan('Tautan tidak berlaku'", "/documents/dasborPublik/' + encodeURIComponent(H.kode)", "'timestampValue' in v"]),
     ('penulis pusat: dasborPublik ditulis APA ADANYA (tanpa nama / uid / perangkat penulis)', 'fb', ["if (x.koleksi === 'dasborPublik') { b.set(doc(db, x.koleksi, String(x.data.id)), x.data);"]),
+    ('LL-1: baca log dijepit ke maksimum Firestore (10.000)', 'fb', ['const n = Math.max(1, Math.min(10000, Number(batas) || 3000));']),
     ('penulis pusat: foto + tanda SATU kiriman; Penjaga laci dijaga bentuknya & satu baris jejak kiriman; tanda ikut terhapus; baca log & foto bulan owner saja', 'fb',
      ["b.set(doc(db, KOLEKSI_FOTO_BON, String(d.id)), d); if (t) b.set(doc(db, KOLEKSI_TANDA_FOTO, String(t.id)), t);", "if (!owner0 && (!fotoNotaSah(d) || (t && !tandaFotoSah(t))))",
       "if (!owner0 && !bolehFotoNota(akun0))", "b.delete(doc(db, KOLEKSI_TANDA_FOTO, String(id)));", "export async function bacaLog(saring, batas) {\n  if (!db) throw new Error('belum tersambung');\n  if (pemilikSaja()) throw new Error(pemilikSaja());",
@@ -309,6 +311,7 @@ RUSAK_STATIS = [
     ('DB-6: tautan beku Dasbor membaca proyek Firebase mana pun', 'hal', "proyek: !o.p ? PROYEK_TOKO : PROYEK_SAH.indexOf(o.p) >= 0 ? o.p : '' };", "proyek: /^[a-z0-9-]{4,40}$/.test(o.p || '') ? o.p : PROYEK_TOKO };"),
     ('DB-6: tautan beku Dasbor memajang nama toko dari dokumen', 'hal', "el('div', 'toko', 'Toko Beras M.IQBAL' + (H.proyek !== PROYEK_TOKO ?", "el('div', 'toko', String(d.toko || 'Toko Beras M.IQBAL') + (H.proyek !== PROYEK_TOKO ?"),
     ('halaman tamu boleh menyambung ke mana saja', 'html', 'connect-src https://firestore.googleapis.com;', 'connect-src *;'),
+    ('LL-1: baca log boleh minta 20.000 (ditolak server)', 'fb', 'Math.min(10000, Number(batas) || 3000)', 'Math.min(20000, Number(batas) || 3000)'),
     ('penulis pusat menempelkan atribusi ke dasborPublik', 'fb', "if (x.koleksi === 'dasborPublik') {", "if (x.koleksi === 'dasborPublikX') {"),
     ('foto staf dikirim tanpa penjaga bentuk', 'fb', "if (!owner0 && (!fotoNotaSah(d) || (t && !tandaFotoSah(t))))", "if (false)"),
     ('hapus foto meninggalkan tandanya', 'fb', "b.delete(doc(db, KOLEKSI_TANDA_FOTO, String(id)));", ""),

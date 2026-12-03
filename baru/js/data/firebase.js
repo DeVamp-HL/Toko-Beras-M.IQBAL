@@ -929,7 +929,7 @@ export async function bacaFotoBulan(key) {
 export async function bacaLog(saring, batas) {
   if (!db) throw new Error('belum tersambung');
   if (pemilikSaja()) throw new Error(pemilikSaja());
-  const S = saring || {}; const n = Math.max(1, Math.min(20000, Number(batas) || 3000));
+  const S = saring || {}; const n = Math.max(1, Math.min(10000, Number(batas) || 3000));   // LL-1: maksimum limit() Firestore = 10.000
   const q = S.idDok ? query(collection(db, KOLEKSI_LOG), where('idDok', '==', String(S.idDok)), limit(n))
     : query(collection(db, KOLEKSI_LOG), where('pada', '>=', String(S.dari || '')), where('pada', '<', String(S.sampai || '')), orderBy('pada', 'desc'), limit(n));
   const h = await tungguServer(getDocs(q), 60000);

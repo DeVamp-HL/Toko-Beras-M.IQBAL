@@ -442,8 +442,10 @@ export function ssBerkasCadangan(kini, hemat) {
   return { isi, dokumen, koleksi, nama: 'backup-batch-miqbal-' + hariIniIso(kini) + (belum.length ? '-BELUM-TERPERIKSA' : '') + '.json' };
 }
 export function susunCatatCadangan(b, ukuranBytes, w, perangkat) {
+  // LL-1: cadangan berkas owner membawa log 30 hari (jcSertakanLog) — kalau lognya gagal terbaca atau terpotong, kabar menyebutnya (dulu selalu "diunduh" hijau)
+  const LR = (b.isi && b.isi.logRentang) || null; const logGagal = b.log === null && !!(LR && LR.gagal); const logPotong = !!(LR && LR.terpotong);
   return { dokumen: [{ koleksi: 'cadanganCatatan', data: { id: w.idUnik(), tanggal: w.tanggal, jam: w.jam, perangkat: perangkat || '', nama: b.nama, ukuranKb: Math.round((ukuranBytes || 0) / 1024), dokumen: b.dokumen, koleksi: b.koleksi, jenis: 'manual', ok: true, versi: 5, era: b.isi.eraTutupBuku } }],
-    patch: { kabar: 'Berkas ' + b.nama + ' diunduh (' + ANGKA(Math.round((ukuranBytes || 0) / 1024)) + ' KB · ' + ANGKA(b.dokumen) + ' catatan) — simpan juga di tempat lain (Drive / komputer)', kabarAwas: false } };
+    patch: { kabar: 'Berkas ' + b.nama + ' diunduh (' + ANGKA(Math.round((ukuranBytes || 0) / 1024)) + ' KB · ' + ANGKA(b.dokumen) + ' catatan) — simpan juga di tempat lain (Drive / komputer)' + (logGagal ? ' — log 30 hari TIDAK ikut (' + LR.gagal + ')' : logPotong ? ' — log 30 hari TERPOTONG di ' + ANGKA(LR.n) + ' tulisan' : ''), kabarAwas: logGagal || logPotong } };
 }
 export const SS_LS_BATAS_KB = 5120;   // localStorage peramban ±5 MB (perkiraan umum, bukan angka pasti)
 export const SS_LAJU_LS_KB = 62;      // ±62 KB/hari pertumbuhan cadangan lokal SISTEM LAMA (pengukuran 15 Sep 2026) — PERKIRAAN
