@@ -351,6 +351,17 @@ coba('P2b', function () {
   var sebelum = awal(); var R = ritual(w); var sesudah = R.tolak ? 'ritual ditolak: ' + R.tolak.slice(0, 200) : awal();
   ok('P2b arus kas Desember 2026, titik kas 15 Des: kas awal = hitungan tutup hari 30 Nov (Rp23.500.000) SEBELUM dan SESUDAH ritual', sebelum === sesudah && /^Kas awal periode=Rp23\.500\.000$/.test(sebelum), [sebelum, sesudah]);
 });
+// ---- P11 · LH-6 (paket E, 3 Des 2026): Laporan › Harga beli › "Semua" sesudah tutup buku. Dulu 'semua' = 0000-01-01 dan arsip hanya dicek di dua ujung rentang
+// (lpBulanDari berhenti di 600 bulan, 0000-01…0049-12) → hanya nota 2027 yang dihitung, tanpa pita arsip, dan penjaga menulis "menutup persis".
+coba('P11', function () {
+  var w = persiapkan(jam('2027-01-05T10:00:00+07:00')); var k = new Date(__KINI);
+  var hb = function (p) { var r = lpRentangHargaBeli(p, k); var H = lpHargaBeli(r.dari, r.sampai, 'laris'); return { r: r, H: H, M: merekRentang(r.dari, r.sampai) }; };
+  var S0 = hb('semua'); var R0 = ritual(w); var S1 = hb('semua'); var B6 = hb('6');
+  ok('P11 LH-6 Harga beli "Semua": dari catatan pertama (bukan 0000-01-01) sebelum & sesudah ritual; sebelum = tidak diarsip, sesudah = DIARSIP (pita, tanpa "menutup persis"); "6 bulan" diarsip; rentang lintas tahun yang kedua ujungnya di luar 2026 tetap diarsip; bulan ditutup dari 0000-01-01 = 12',
+    !R0.tolak && S0.r.dari === lpPertama() && S0.r.dari >= '2026-01-01' && S1.r.dari === S0.r.dari && !S0.M.arsip && S1.M.arsip === true && B6.M.arsip === true
+    && S1.H.diarsip === true && !/menutup persis/.test(S1.H.kalimat) && S0.H.diarsip === false && merekRentang('2025-12-01', '2027-01-05').arsip === true && lpBulanDitutup('0000-01-01', '2027-01-05').length === 12,
+    J([R0.tolak, S0.r, S1.r, S0.M.arsip, S1.M.arsip, B6.M.arsip, S1.H && [S1.H.diarsip, S1.H.kalimat], merekRentang('2025-12-01', '2027-01-05').arsip, lpBulanDitutup('0000-01-01', '2027-01-05').length]));
+});
 """
 
 # ---------- P9 · laporan.js ASLI digambar di jsc (pasang/delegasi/jadwal diganti penangkap; tanpa DOM) ----------
@@ -488,6 +499,9 @@ def asap(js, berkas):
 
 
 RUSAK = [
+    ('LH-6: Harga beli "Semua" mulai 0000-01-01 lagi', 'baru/js/layar/laporan-logika.js', "if (p === 'semua') return { pilih: p, dari: lpPertama() || iso, sampai: iso, nama };", "if (p === 'semua') return { pilih: p, dari: '0000-01-01', sampai: iso, nama };"),
+    ('LH-6: merekRentang mengecek arsip di dua ujung saja', 'baru/js/layar/laporan-logika.js', "arsip: lpBulanDitutup(awal, akhir).length > 0, merek, semua };", "arsip: lpTutup(awal.slice(0, 7)) || lpTutup(akhir.slice(0, 7)), merek, semua };"),
+    ('LH-6: lpBulanDari berhenti di 600 bulan dari tahun 0000', 'baru/js/layar/laporan-logika.js', "if (k < '2000-01') k = '2000-01';", ""),
     ('ritual tidak menulis potret di berita acara', 'baru/js/layar/tutup-buku-logika.js', "  try { acara.potret = susunPotret(tahun, ugKiniDari(w)); } catch (e) {", "  try { susunPotret(tahun, ugKiniDari(w)); } catch (e) {"),
     ('potret gagal disusun tetap dikunci (diam)', 'baru/js/layar/tutup-buku-logika.js', "return { tolak: 'Potret ' + tahun + ' gagal disusun (' + String((e && e.message) || e).slice(0, 160) + ') — tahun TIDAK dikunci", "if (0) return { tolak: 'Potret ' + tahun + ' gagal disusun (' + String((e && e.message) || e).slice(0, 160) + ') — tahun TIDAK dikunci"),
     ('pembaca mengabaikan potret (Rp0 FINAL lagi)', 'baru/js/data/toko.js', "function potretBulan(key) { const P = potretTahun(key);", "function potretBulan(key) { const P = null && potretTahun(key);"),
