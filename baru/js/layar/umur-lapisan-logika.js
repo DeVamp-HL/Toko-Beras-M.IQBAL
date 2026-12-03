@@ -46,7 +46,8 @@ export function ulLapisan(kunci, jenis) {
   const tb = ulSaldoAsal(kunci); if (!tb) return L;
   const c = tb.tahun + '-12-31';
   return L.filter((x) => String(x.tanggal) > c).concat(tb.asal.filter((a) => a && a.tanggal && ulSen(a.kg) > 0)
-    .map((a, i) => ({ tanggal: String(a.tanggal), jam: String(a.jam || ''), id: tb.id + '-' + i, kg: Number(a.kg), asal: String(a.asal || 'kedatangan'), pemasok: String(a.pemasok || ''), dariSaldo: tb.tahun })));
+    .map((a, i) => Object.assign({ tanggal: String(a.tanggal), jam: String(a.jam || ''), id: tb.id + '-' + i, kg: Number(a.kg), asal: String(a.asal || 'kedatangan'), pemasok: String(a.pemasok || ''), dariSaldo: tb.tahun },
+      Number(a.kgMasuk) > 0 ? { kgMasuk: Number(a.kgMasuk) } : {})));
 }
 
 /**
@@ -57,8 +58,9 @@ export function umFifo(lapisan, sisaKg, hari) {
   const urut = (lapisan || []).filter((x) => x && x.tanggal && ulSen(x.kg) > 0).slice()
     .sort((a, b) => String(b.tanggal).localeCompare(String(a.tanggal)) || String(b.jam || '').localeCompare(String(a.jam || '')) || String(b.id).localeCompare(String(a.id), undefined, { numeric: true }));
   const total = ulSen(sisaKg); let sisa = total; const tersisa = [];
-  urut.forEach((x) => { if (sisa <= 0) return; const m = ulSen(x.kg); const ambil = sisa < m ? sisa : m; sisa -= ambil;
-    tersisa.push(Object.assign({}, x, { kgMasuk: m / 100, kg: ambil / 100, utuh: ambil === m, umur: ulSelisihHari(x.tanggal, hari) })); });
+  // kgMasuk lapisan dari saldo pembuka = berat masuk ASLI kedatangan / karungnya (penyanggah SBW-2: dulu sisa 31 Des dibaca sebagai berat masuk → "utuh")
+  urut.forEach((x) => { if (sisa <= 0) return; const m = ulSen(x.kg); const mm = Number(x.kgMasuk) > 0 ? Math.max(ulSen(x.kgMasuk), m) : m; const ambil = sisa < m ? sisa : m; sisa -= ambil;
+    tersisa.push(Object.assign({}, x, { kgMasuk: mm / 100, kg: ambil / 100, utuh: ambil === mm, umur: ulSelisihHari(x.tanggal, hari) })); });
   const bertanggal = tersisa.reduce((a, x) => a + ulSen(x.kg), 0); const tua = tersisa.length ? tersisa[tersisa.length - 1] : null;
   return { cara: 'fifo', lapisan: tersisa, bertanggalKg: bertanggal / 100, tanpaTanggalKg: total > 0 ? (total - bertanggal) / 100 : 0, umurTertua: tua ? tua.umur : null, tanggalTertua: tua ? tua.tanggal : '',
     umurRata: bertanggal > 0 ? tersisa.reduce((a, x) => a + ulSen(x.kg) * x.umur, 0) / bertanggal : null };
@@ -74,5 +76,5 @@ export function ulAsalPada(kunci, c, sisaKg) {
   const bw = petaBukuWadah(); const jb = bw[kunci] ? bw[kunci].jenis : '';
   if (jb === 'wadah' || jb === 'karung') return null;
   return umFifo(ulLapisan(kunci, jb).filter((x) => String(x.tanggal) <= c), sisaKg, c).lapisan
-    .map((x) => ({ tanggal: x.tanggal, jam: x.jam || '', kg: x.kg, asal: x.asal || 'kedatangan', pemasok: x.pemasok || '' }));
+    .map((x) => ({ tanggal: x.tanggal, jam: x.jam || '', kg: x.kg, kgMasuk: x.kgMasuk, asal: x.asal || 'kedatangan', pemasok: x.pemasok || '' }));
 }

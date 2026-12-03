@@ -366,7 +366,8 @@ coba('P11', function () {
 coba('P12', function () {
   var w = persiapkan(jam('2027-01-05T10:00:00+07:00'));
   var um = function (iso) { jam(iso); var k = new Date(__KINI); var G = umRingkas(k); var P = umPapan(k, 'simpan');
-    return { buku: umBarang(k).filter(function (r) { return r.ada; }).map(function (r) { return [r.kunci, r.umurAcuan, r.lewatSimpan, r.kgLewat, r.umur.bertanggalKg, r.umur.tanpaTanggalKg, r.umur.tanggalTertua].join('|'); }),
+    return { buku: umBarang(k).filter(function (r) { return r.ada; }).map(function (r) { return [r.kunci, r.umurAcuan, r.lewatSimpan, r.kgLewat, r.umur.bertanggalKg, r.umur.tanpaTanggalKg, r.umur.tanggalTertua,
+      (r.umur.lapisan || []).map(function (x) { return x.tanggal + ':' + x.kg + '/' + x.kgMasuk + (x.utuh ? ':utuh' : ''); }).join(',')].join('|'); }),   // paket E: berat masuk asli lapisan (penyanggah SBW-2)
       lewat: G.lewatSimpan.map(function (r) { return r.nama + ' ' + r.umurAcuan; }), tanpa: G.tanpaTanggalKg, kartu: P.kartu.filter(function (x) { return x.id === 'simpan' || x.id === 'umur' || x.id === 'tanpa'; }).map(function (x) { return x.id + '=' + x.a; }) }; };
   var T20 = '2027-01-20T10:00:00+07:00', T31 = '2027-03-31T10:00:00+07:00';
   var B20 = um(T20), B31 = um(T31); w = jam('2027-01-05T10:00:00+07:00');
@@ -534,6 +535,7 @@ def asap(js, berkas):
 RUSAK = [
     ('SBW-2: saldo pembuka tidak membawa tanggalAsal', 'baru/js/layar/tutup-buku-logika.js', "const tAsal = (i) => (i === 0 && asal ? { tanggalAsal: asal } : {});", "const tAsal = (i) => ({});"),
     ('SBW-2: lapisan umur mengabaikan tanggalAsal saldo pembuka', 'baru/js/layar/umur-lapisan-logika.js', "const tb = ulSaldoAsal(kunci); if (!tb) return L;", "const tb = ulSaldoAsal(kunci); if (tb || !tb) return L;"),
+    ('SBW-2b: saldo pembuka tidak membawa berat masuk asli (karung separuh terbaca utuh)', 'baru/js/layar/umur-lapisan-logika.js', "kg: x.kg, kgMasuk: x.kgMasuk, asal:", "kg: x.kg, asal:"),
     ('SBW-2: catatan <= 31 Des tetap dihitung di samping saldo pembuka', 'baru/js/layar/umur-lapisan-logika.js', "return L.filter((x) => String(x.tanggal) > c).concat(", "return L.concat("),
     ('SBW-2: kartu lewat batas simpan menulis "tidak ada" padahal tanpa tanggal', 'baru/js/layar/stok-logika.js', "G.tanpaTanggalKg > 0 ? 'belum bisa dihitung · ' + KG(G.tanpaTanggalKg) + ' tanpa tanggal' : 'tidak ada'", "'tidak ada'"),
     ('T1: rencana beli menghitung bulan yang sudah diarsip', 'baru/js/layar/stok-pantau-logika.js', "if (tahunDiarsip(k)) { diarsip.push(k); continue; }", ""),
