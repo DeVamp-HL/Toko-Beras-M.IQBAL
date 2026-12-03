@@ -51,7 +51,7 @@ KG_PEMAKAI = ('jual-logika.js', 'wadah-bernama-logika.js', 'harga-logika.js', 'h
 # QR satu pintu (owner 26 Nov 2026): struk-logika membakukan nomor WhatsApp toko (setelan struk) dengan tkWaNomor dari tanda-kenal-logika.js (modul daun tanpa
 # impor; semua namanya tk… / TK_… / tiga nama pribadi yang tidak dipakai modul lain). Ikut OTOMATIS di belakang bila pemakainya ada; fungsinya terangkat.
 TK_MODUL = 'baru/js/layar/tanda-kenal-logika.js'
-TK_PEMAKAI = ('struk-logika.js', 'pindai-logika.js')
+TK_PEMAKAI = ('struk-logika.js', 'pindai-logika.js', 'bon-logika.js', 'bon-pemasok-logika.js')   # PBP-11: nomor WA satu penormal
 # cap langganan (owner 26 Nov 2026): struk-logika menulis baris cap pembeli bernama (cap-logika.js — membaca data/toko.js & pembantu saja). Ikut otomatis.
 CP_MODUL = 'baru/js/layar/cap-logika.js'
 CP_PEMAKAI = ('struk-logika.js',)

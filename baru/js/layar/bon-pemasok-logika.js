@@ -11,6 +11,7 @@ import { hitungUtangPemasok, kasPada } from '../mesin/beku.js';
 import { batchDiutang, kunciPelanggan } from '../mesin/pembantu.js';
 import { ambilSemuaBatch, ambilUtangPemasokMutasi, ambilPemasokCatatan, ambilPengeluaranHarian, ambilTutupHari, ambilPesananPemasok, cacheMentah, kunciSampai, namaSistemPemasok, tolakKunci, denganCacheSementara, ingatKasPada, ringkasArsip, ingatPerVersi } from '../data/toko.js';
 import { RP, hariIniIso, tanggalPendek } from '../inti/format.js';
+import { tkWaNomor } from './tanda-kenal-logika.js';
 
 export const ATUR_BON_BAWAAN = { dekatHari: 7, admin: [{ nama: 'BI-FAST', n: 2500 }, { nama: 'Transfer antarbank', n: 6500 }] };
 export const TEMPAT_UANG = [['laci', 'Laci'], ['brankas', 'Brankas'], ['rekening', 'Rekening']];
@@ -139,7 +140,8 @@ export function tempoPemasok(nama) {
   const u = tempoUmum(); if (u.hari > 0) return { hari: u.hari, sumber: 'umum', teks: 'tempo umum ' + u.hari + ' hari' + (u.dariOwner ? ' (Atur Barang masuk)' : ' (bawaan — ubah di Atur Barang masuk atau di kartu pemasok)') };
   return { hari: 0, sumber: '', teks: 'tempo belum disepakati — jatuh tempo tidak diramal' };
 }
-export const nomorWa = (kontak) => { const d = String(kontak || '').replace(/\D/g, ''); if (!d) return ''; return d.startsWith('0') ? '62' + d.slice(1) : d.startsWith('62') ? d : d; };
+/** PBP-11: SATU penormal nomor WhatsApp (tkWaNomor) — dulu '812…' dibiarkan jadi wa.me/812… (= +81). Bukan nomor sah = '' (WhatsApp bertanya penerimanya). */
+export const nomorWa = (kontak) => tkWaNomor(String(kontak || '').replace(/\D/g, ''));
 
 /** Semua bon terbuka (mesin beku) + tempo, status, urutan tusukan & garis jatuh tempo. */
 export function susunBon(kini) {

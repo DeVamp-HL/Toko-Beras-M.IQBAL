@@ -16,6 +16,7 @@ import { aturPelanggan, kartuTersimpan, hariKe, hariMingguKe, HARI_PANJANG } fro
 import { fkRincian, fkAdaAlamat, fkTerbukaOrang, fkKartu, fkHariSah, fkSemua } from './faktur-logika.js';
 // P1 (owner 27 Nov 2026, A116): lama piutang (DSO) — penjualan bon dihitung sejak catatan pertama toko
 import { catatanPertama } from '../data/toko.js';
+import { tkWaNomor } from './tanda-kenal-logika.js';
 
 const bnAngka = (v) => { const t = String(v === undefined || v === null ? '' : v).trim(); if (!t) return 0;
   const n = Number(t.indexOf(',') >= 0 ? t.replace(/\./g, '').replace(',', '.') : /^-?\d{1,3}(\.\d{3})+$/.test(t) ? t.replace(/\./g, '') : t); return isFinite(n) ? n : 0; };
@@ -222,8 +223,8 @@ export function pesanTagih(kini, kunci) {
   const baris = ['*TOKO BERAS M.IQBAL*', 'Catatan belanja a.n. ' + b.nama, '', 'Belum lunas:'];
   b.buka.forEach((r) => baris.push('- ' + formatTanggal(r.tanggal) + ' · ' + (r.ket || 'Belanja') + ' — ' + RP(r.nominal) + (r.sisa < r.nominal ? ' (sisa ' + RP(r.sisa) + ')' : '')));
   baris.push(''); baris.push('*Total sisa: ' + RP(b.sisa) + '*'); if (b.umur !== null && b.umur > 0) baris.push('(tertunggak ' + umurKata(b.umur) + ')'); baris.push(''); baris.push(aturPelanggan().salamTagih);
-  const digit = String(b.kontak || '').replace(/\D/g, ''); const nomor = !digit ? '' : digit.indexOf('0') === 0 ? '62' + digit.slice(1) : digit.indexOf('62') === 0 ? digit : digit.indexOf('8') === 0 ? '62' + digit : digit;
-  return { baris, teks: baris.join('\n'), nomor, url: 'https://wa.me/' + nomor + '?text=' + encodeURIComponent(baris.join('\n')), tujuan: nomor ? 'Dikirim ke ' + b.kontak + ' (dari kartu pelanggan).' : 'Nomornya belum ada di kartu pelanggan — WhatsApp akan menanyakan tujuannya.', janjiPilihan: JANJI_PILIHAN.map((j) => ({ hari: j[0], nama: j[1] + (j[0] ? ' (' + formatTanggal(tambahHari(hariIniIso(kini), j[0])) + ')' : '') })) };
+  const nomor = tkWaNomor(String(b.kontak || '').replace(/\D/g, ''));   // PBP-11: satu penormal nomor WA
+  return { baris, teks: baris.join('\n'), nomor, url: 'https://wa.me/' + nomor + '?text=' + encodeURIComponent(baris.join('\n')), tujuan: nomor ? 'Dikirim ke ' + b.kontak + ' (dari kartu pelanggan).' : b.kontak && String(b.kontak).replace(/\D/g, '') ? 'Nomor di kartu pelanggan (' + b.kontak + ') bukan nomor WhatsApp yang sah' : 'Nomornya belum ada di kartu pelanggan — WhatsApp akan menanyakan tujuannya.', janjiPilihan: JANJI_PILIHAN.map((j) => ({ hari: j[0], nama: j[1] + (j[0] ? ' (' + formatTanggal(tambahHari(hariIniIso(kini), j[0])) + ')' : '') })) };
 }
 export function susunTagih(kini, kunci, janjiHari, w) {
   const b = semuaBon(kini).find((x) => x.kunci === kunci); if (!b || b.sisa <= 0) return { tolak: 'Tidak ada yang perlu ditagih' }; const janji = Number(janjiHari) > 0 ? tambahHari(w.tanggal, Number(janjiHari)) : null;
