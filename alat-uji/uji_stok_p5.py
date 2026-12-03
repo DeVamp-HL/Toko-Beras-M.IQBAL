@@ -342,7 +342,7 @@ RUSAK = [
     ('gudang: hama tanpa stok ikut', GD, "H[m].ada && K[m] && (Number(K[m].sisaKg) || 0) > 0.05", "H[m].ada"),
     ('sistem: kejutan tidak diteruskan', SS, "p.jenis === 'minus' || p.jenis === 'kejutan')", "p.jenis === 'minus')"),
     ('sistem: kejutan bawaan ke Ben juga', SS, "minus: ['Owner'], kejutan: ['Owner'] },", "minus: ['Owner'], kejutan: ['Owner', 'Ben'] },"),
-    ('dasbor: lewat simpan tidak dibawa ke Mutu', DL, "lewatSimpan: U.lewatSimpan.length, kgLewat: U.kgLewatSimpan, batasSimpan: U.atur.batasSimpanHari,", ""),
+    ('dasbor: lewat simpan tidak dibawa ke Mutu', DL, "lewatSimpan: U.lewatSimpan.length, kgLewat: U.kgLewatSimpan, tanpaKg: U.tanpaTanggalKg, batasSimpan: U.atur.batasSimpanHari,", ""),
     ('dasbor: kartu baru masuk bawaan', WG, "export const WG_BAWAAN = ['kHari', 'kKpi', 'kTren', 'kBulan', 'kWadah', 'kPemicu', 'kTagihan', 'kStok', 'kMutu', 'kPondasi', 'kB2b']", "export const WG_BAWAAN = ['kHari', 'kKpi', 'kTren', 'kBulan', 'kWadah', 'kPemicu', 'kTagihan', 'kStok', 'kMutu', 'kPondasi', 'kB2b', 'kProduksi']"),
 ]
 RUSAK_STATIS = [

@@ -212,8 +212,10 @@ export const WG_KATALOG = [
   { id: 'pesananRp', nama: 'Stok yang dipesan', ukuran: 'kecil', kel: 'gudang5', isi: (D) => { const G = D.gudang5; if (!ada(G) || !ada(G.pesanan)) return wgGalat('gudang5', ada(G) ? G.pesanan : G); const P = G.pesanan;
     return { nilai: P.nPesanan ? RP(P.rp) : 'tidak ada', ket: P.kalimat, awas: P.kurang.length > 0, rinci: P.daftar.slice(0, 5).map((x) => [x.nama, (x.satuan === 'kg' ? DESIMAL(x.jumlah) + ' kg' : x.jumlah + ' unit') + ' · ' + RP(x.rp) + (x.kurang > 0 ? ' · KURANG' : '')]).concat([['Nilai jual perkiraan', RP(P.rpJual)]]), tujuan: P.tujuan }; } },
   { id: 'lewatSimpan', nama: 'Lewat batas simpan', ukuran: 'kecil', kel: 'gudang5', isi: (D) => { const G = D.gudang5; if (!ada(G) || !ada(G.simpan)) return wgGalat('gudang5', ada(G) ? G.simpan : G); const S = G.simpan;
-    const tanpa = !S.n && S.tanpaKg > 0;   // paket E (SBW-2): sisa tanpa tanggal masuk = belum bisa dihitung, bukan 'tidak ada'
-    return { nilai: S.n ? S.n + ' barang' : tanpa ? 'belum bisa dihitung' : 'tidak ada', ket: S.n ? DESIMAL(Math.round(S.kg)) + ' kg · ' + S.nama.join(' · ') : tanpa ? DESIMAL(Math.round(S.tanpaKg)) + ' kg tanpa tanggal masuk · batas ' + S.batas + ' hari' : 'batas ' + S.batas + ' hari', awas: S.n > 0, rinci: [['Batas simpan', S.batas + ' hari (Stok › Umur › Atur)']], tujuan: S.tujuan }; } },
+    // paket E (SBW-2): sisa tanpa tanggal masuk = belum bisa dihitung, bukan 'tidak ada' — dipicu & ditulis dengan angka yang SAMA (1 desimal; penyanggah:
+    // dulu 0,18 kg memicu "belum bisa dihitung" tapi tertulis "0 kg")
+    const tanpaKg = Math.round((Number(S.tanpaKg) || 0) * 10) / 10; const tanpa = !S.n && tanpaKg > 0;
+    return { nilai: S.n ? S.n + ' barang' : tanpa ? 'belum bisa dihitung' : 'tidak ada', ket: S.n ? DESIMAL(Math.round(S.kg)) + ' kg · ' + S.nama.join(' · ') : tanpa ? DESIMAL(tanpaKg) + ' kg tanpa tanggal masuk · batas ' + S.batas + ' hari' : 'batas ' + S.batas + ' hari', awas: S.n > 0, rinci: [['Batas simpan', S.batas + ' hari (Stok › Umur › Atur)']], tujuan: S.tujuan }; } },
 ].map((w) => Object.assign({ jenis: 'angka' }, w)).concat(WG_KARTU()).map((K) => Object.assign({ w: WG_LEBAR_UKURAN[K.ukuran] || 6, minW: K.jenis === 'angka' ? 2 : 3 }, K));
 const wgKat = (id) => WG_KATALOG.find((w) => w.id === id) || null;
 /** B94 (owner 27 Nov 2026): angka yang membaca kelompok YANG IKUT saringan (hari · bulan · kpi bulanan · mutu · pembelian) ganti nama sesuai periodenya — angka
