@@ -274,7 +274,6 @@ export function ambilSuratJalan() { return _cache.suratJalan || []; }   // B3 (o
 export function ambilOrderRutin() { return _cache.orderRutin || []; }   // B4 (owner 18 Nov 2026): jadwal pesanan rutin pelanggan
 export function ambilTandaKenal() { return _cache.tandaKenal || []; }   // paket S2b (owner 19 Nov 2026): barcode kemasan → barang, kartu NFC → pembeli
 export function ambilWadahLiteran() { return _cache.wadah || []; }
-export function ambilTitipanHarian() { return _cache.titipan; }
 export function ambilSetoranKas() { return _cache.setoran; }
 export function ambilAmplopLaba() { return bkSaring(_cache.amplop); }
 export function ambilModalOwner() { return bkSaring(_cache.modal); }   // siap 2027: modal owner punya saldo pembuka tutup buku (bertahap)

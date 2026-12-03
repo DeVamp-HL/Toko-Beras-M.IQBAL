@@ -436,6 +436,8 @@ export function ssBerkasCadangan(kini, hemat) {
   const isi = { versi: 5, diunduhPada: kini.toISOString(), sumber: 'sistem baru', eraTutupBuku: ssEraTutupBuku() }; let dokumen = 0, koleksi = 0;
   KOLEKSI.forEach((k) => { if (SS_TAK_DICADANGKAN[k.nama]) return; isi[k.nama] = cacheMentah(k.cache).slice(); dokumen += isi[k.nama].length; koleksi += 1; });
   isi.petaJenisBeras = ambilPetaJenisBeras();
+  // KDM-11 (3 Des 2026): titipanHarian tidak didengar lagi (koleksinya kosong, tanpa pembaca & penulis) — kuncinya tetap ada di berkas supaya bentuk cadangan sama
+  if (!isi.titipanHarian) { isi.titipanHarian = []; koleksi += 1; }
   // owner 7 Okt (hemat baca nyala): koleksi yang belum terperiksa dengan server DISEBUT di nama berkas & isinya (kalau ragu, berkas mengaku). Mati = sama persis.
   const belum = hemat && hemat.nyala ? (hemat.belum || []) : [];
   if (belum.length) isi.keadaanData = { belum: belum.slice(), kalimat: belum.length + ' koleksi belum terperiksa dengan server saat diunduh (hemat baca)' };

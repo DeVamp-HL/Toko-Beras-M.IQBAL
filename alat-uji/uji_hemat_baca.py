@@ -240,7 +240,7 @@ var SNY3 = hbSiapNyala({ perangkat: [tabLama8], kiniMs: T0, lihat: { tab: T0 - H
 ok('daftar siap-nyala: tab lama yang `pada`-nya 8 hari lalu (jam tab terlambat) tapi terlihat BERUBAH kemarin → merah; tanpa jam terlihat → menurut `pada`',
   !SNY3.find(function (x) { return x.id === 'lama'; }).ok && SNY4.find(function (x) { return x.id === 'lama'; }).ok, J([SNY3[1], SNY4[1]]));
 ok('saklar: bawaan MATI (tidak ada / rusak / penyimpanan diblokir); disetel per perangkat', !hbSaklar({ baca: function () { return null; } }) && !hbSaklar({ baca: function () { throw new Error('blokir'); } }) && hbSaklar({ baca: function () { return 'nyala'; } }) && !hbSaklar({ baca: function () { return 'ya'; } }));
-ok('kelas koleksi: 47 hemat, tetap = setelan/berita acara/denyut/akun/pesanan/pesanan ke pemasok, jejak = logAktivitas', hbKoleksiHemat().length === 47 && hbKelas('tutupBukuAcara') === 'tetap' && hbKelas('pesanan') === 'tetap' && hbKelas('pesananPemasok') === 'tetap' && hbKelas('logAktivitas') === 'jejak' && hbHemat('penjualan') && !hbHemat('aturanToko') && !hbHemat('ringkasanKasir'), hbKoleksiHemat().length);
+ok('kelas koleksi: 46 hemat (KDM-11: titipanHarian tidak didengar lagi), tetap = setelan/berita acara/denyut/akun/pesanan/pesanan ke pemasok, jejak = logAktivitas', hbKoleksiHemat().length === 46 && hbKelas('tutupBukuAcara') === 'tetap' && hbKelas('pesanan') === 'tetap' && hbKelas('pesananPemasok') === 'tetap' && hbKelas('logAktivitas') === 'jejak' && hbHemat('penjualan') && !hbHemat('aturanToko') && !hbHemat('ringkasanKasir'), hbKoleksiHemat().length);
 
 // ===================== B · SERVER MAINAN =====================
 var TS = function (ms) { return { toMillis: function () { return ms; } }; };
