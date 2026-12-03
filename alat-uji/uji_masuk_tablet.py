@@ -321,7 +321,8 @@ cek('Tahap 5 usul pembetulan & hapus: hanya kalimat untuk owner (tidak ada lemba
 _pakaiPas = false;
 var D7 = { pemasok: 'PEMASOK TIMBANG', baris: [{ merk: 'Angsa', jumlahKarung: '20', beratKarung: 50, hargaPerKg: '13000' }, { merk: 'Pandan Contoh', jumlahKarung: '10', beratKarung: 50, hargaPerKg: '14.500', sampelKarung: '2', sampelKg: '99,4' }] };
 var R7x = mtSusunSimpan(D7, BEN, W, true);
-cek('Tahap 6 tablet: baris belum ditimbang DITOLAK dengan kalimat (wajib timbang / sampel, menyebut barisnya) — tidak ada dokumen', !!R7x.tolak && !R7x.dokumen && /Baris 1 \(Angsa\) belum ditimbang/.test(R7x.tolak) && /SAMPEL/.test(R7x.tolak), R7x.tolak || '');
+var a7x = R7x.dokumen ? (R7x.dokumen[0].data.merkList || []).find(function (m) { return m.merk === 'Angsa'; }) : null;
+cek('timbang tidak wajib (owner 3 Des) di tablet: baris Angsa belum ditimbang TIDAK ditolak — dibukukan kg nota 1.000 tanpa kgTerima', !R7x.tolak && !!a7x && a7x.totalKg === 1000 && !(Number(a7x.kgTerima) > 0), J([R7x.tolak, a7x]));
 var D7b = JSON.parse(J(D7)); D7b.baris[0].timbangKg = '1.004'; var bon7 = bonNama('PEMASOK TIMBANG'); var R7 = mtSusunSimpan(D7b, BEN, W, true); var B7 = R7.dokumen ? R7.dokumen[0].data : { merkList: [] };
 cek('Tahap 6 tablet (tangan): Angsa timbang LEBIH 1.004 kg → dibukukan 1.004 (bon 1.000 × 13.000 = Rp13.000.000); Pandan sampel 2 karung 99,4 → rata 49,7 × 10 = 497 kg (bon 500 × 14.500 = Rp7.250.000); kiriman lolos pemeriksaan server',
   !R7.tolak && B7.merkList[0].kgTerima === 1004 && B7.merkList[0].totalKg === 1004 && B7.merkList[0].subtotalHarga === 13000000 && B7.merkList[1].kgTerima === 497 && B7.merkList[1].totalKg === 497 && B7.merkList[1].subtotalHarga === 7250000 && B7.dariTablet === true && B7.caraBayar === 'utang' && !kirim(BEN, R7, HAK_BEN).tolak, R7.tolak || B7.merkList);
@@ -436,7 +437,7 @@ def periksa_statis(t):
     ok('Tahap 5 form tablet: potongan yang menunggu hanya DIUSULKAN (kalimatnya menyebut bon dicatat penuh dulu)', 'data-k="mt-pakai"' in f and "'USULKAN POTONG DI KEDATANGAN INI'" in f and 'Bon dicatat <b>penuh ${RP(hm.nilai)}</b> dulu' in f)
     ok('Tahap 5 form tablet: modal per kemasan TIDAK ditampilkan (modal tersembunyi di tablet)', 'hppPerUnit' not in f and 'hppPerKg' not in f)
     ok('Tahap 5 form tablet: jalan ke kedatangan tersimpan', 'data-aksi="bukaTerima" data-k="mt-ke-tersimpan"' in f)
-    ok('Tahap 6 form tablet: pita "stok ikut timbang" — nota → dibukukan, baris belum ditimbang = WAJIB', 'data-k="mt-ikut"' in f and 'belum ditimbang — <b>WAJIB</b>' in f and 'Stok ikut timbang: nota <b>${KG(T.kgNota)}</b> → dibukukan <b>${KG(T.kgBuku)}</b>' in f)
+    ok('Tahap 6 form tablet: pita "stok ikut timbang" — nota → dibukukan, baris belum ditimbang = boleh dikirim (owner 3 Des: tidak wajib)', 'data-k="mt-ikut"' in f and 'belum ditimbang — <b>boleh dikirim sekarang</b>' in f and 'Stok ikut timbang: nota <b>${KG(T.kgNota)}</b> → dibukukan <b>${KG(T.kgBuku)}</b>' in f)
     ok('Tahap 5 Stok: kartu usul tablet hanya untuk akun bukan-owner & terpasang di lembar kedatangan tersimpan', "if (!id || !bukanOwner(ak)) return '';" in S and "bawah: gambarUsulTablet(s) })" in S and "${o.bawah || ''}" in t[TBP])
     ok('Tahap 5 Stok: usul dikirim lewat mtSusunUsul (tablet tidak menulis kedatangan tersimpan)', "if (await tulis(MT.mtSusunUsul(d, opsi.akun ? opsi.akun() : null, waktu()))) set({ usDraf: null });" in S and 'data-aksi="usKirim"' in S)
     ok('Tahap 5 Stok owner: kartu "Usul dari tablet" di Koreksi kedatangan — setujui pakai potongan dua ketukan, usul catatan / kembalikan mengisi lembarnya', '${gambarUsulOwner(s, id, K)}' in S and "ppSetuju: async ({ id }) => { if (st().ppYakin !== String(id)) return set({ ppYakin: String(id), kabar: '' }); if (await tulis(C.susunSetujuPakaiPotong(id, waktu())))" in S and 'data-aksi="usulPakai"' in S and 'data-aksi="usulSelesai"' in S)
@@ -506,7 +507,7 @@ def main():
             ('Tahap 5: usul kembalikan tanpa alasan diterima', MT, M.replace("if (alasan.length < 5) return { tolak: 'Tulis alasan beras itu dikembalikan (paling sedikit 5 huruf)' };", "")),
             ('Tahap 5: usul yang sudah diperiksa owner masih terdaftar menunggu', MT, M.replace(" && (m.status || 'menunggu') === 'menunggu')\n    .sort(", ")\n    .sort(")),
             ('Tahap 5: lembar owner tidak membawa nomor usulnya (usul tidak ikut ditandai)', MT, M.replace(", dariUsul: false, usulId: u.pid, usulDari: u.dari } }; }", ", dariUsul: false } }; }")),
-            ('Tahap 6: tablet melewati wajib timbang', SC, t[SC].replace("if (h.ikutTimbang.belum.length) {", "if (false) {")),
+            ('timbang tidak wajib: tablet menolak baris belum ditimbang lagi', SC, t[SC].replace("  // Baris yang belum ditimbang disimpan dengan kg nota;", "  if (h.ikutTimbang.belum.length) return { tolak: 'Baris belum ditimbang' }; //")),
             ('Tahap 6: tablet membukukan kg nota (bukan hasil timbang)', SC, t[SC].replace("const kgBuku = !ikut ? kgTagih : kgTerima !== null ? ckB2(kgTerima - kgRetur) : ckB2(kgTagih - kgRetur);", "const kgBuku = kgTagih;")),
             ('Tahap 6: kabar tablet tidak menyebut kg nota → dibukukan', MT, M.replace("const ikutT = h.ikutTimbang && h.ikutTimbang.baris ? ", "const ikutT = false ? ")),
             ('tanda terima melupakan uang ke supir', TBL, TB.replace("hasil.titipSupir = bon ? Math.max(0, Math.round(bil(B.titipSupir))) : 0;", "hasil.titipSupir = 0;")),

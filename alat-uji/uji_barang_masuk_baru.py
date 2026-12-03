@@ -80,6 +80,16 @@ ok('Tahap 6 — WAJIB TIMBANG: kedatangan baru dengan baris belum ditimbang DITO
   /Baris 3 \(Merpati\) belum ditimbang — timbang seluruh baris, atau timbang SAMPEL/.test(_ssm(dT, W, true).tolak || '') && J(_ssm(dT, W, true).perluTimbang) === J([3]) && /Baris 1 \(Angsa\), 2 \(Perahu\), 3 \(Merpati\) belum ditimbang/.test(_ssm(d0, W, true).tolak || ''),
   J([_ssm(dT, W, true).tolak, _ssm(d0, W, true).tolak]));
 
+// penyanggah 3 Des: kedatangan baru yang BELUM DITIMBANG SAMA SEKALI tetap bertanda ikut timbang — timbang belakangan lewat Koreksi langsung dibukukan
+// (satu baris pun boleh; baris lain tetap kg nota), uang tetap. Dulu jatuh ke bentuk lama: timbang jadi catatan saja dan "betulkan" menolak selama ada baris belum ditimbang.
+var B0 = r0.dokumen ? r0.dokumen[0].data : {}; var KB0 = denganCacheSementara(r0.dokumen || [], function () {
+  var dk0 = drafDariKedatangan(B0.id); var ikut0 = dk0.ikutTimbang; dk0.baris[0].timbangKg = '1.985'; dk0.alasan = 'timbang belakangan';
+  var R = susunSimpanMasuk(dk0, { tanggal: '2026-09-20', jam: '11:00', idUnik: W.idUnik }, true); return { ikut0: ikut0, R: R, bt: hitungBetulTimbang(B0.id) }; });
+var mB0 = KB0.R.dokumen ? KB0.R.dokumen[0].data.merkList : [];
+ok('timbang belakangan (penyanggah 3 Des): kedatangan baru tanpa satu pun timbang bertanda ikutTimbang; Koreksi yang mengisi timbang Angsa 1.985 langsung membukukan 1.985 kg (Perahu & Merpati tetap kg nota), nilai nota tetap; tidak perlu "betulkan"',
+  B0.ikutTimbang === true && KB0.ikut0 === true && !KB0.R.tolak && mB0[0].totalKg === 1985 && mB0[0].kgTerima === 1985 && mB0[1].totalKg === 500 && mB0[2].totalKg === 500 && J(mB0.map(function (m) { return m.subtotalHarga; })) === J(ml0.map(function (m) { return m.subtotalHarga; }))
+  && KB0.R.dokumen[0].data.ikutTimbang === true && /sudah dibukukan dari hasil timbang/.test(KB0.bt.tolak || ''), J([B0.ikutTimbang, KB0.ikut0, KB0.R.tolak, mB0.map(function (m) { return [m.merk, m.totalKg, m.kgTerima]; }), KB0.bt]));
+
 // ---- dokumen: kolom baru hanya yang diisi; baris kosong = bentuk lama persis
 var ST = susunSimpanMasuk(dT, W, true), S0 = susunSimpanMasuk(d0, W, true); var mT = ST.dokumen ? ST.dokumen[0].data.merkList : [], m0 = S0.dokumen ? S0.dokumen[0].data.merkList : [];
 ok('simpan SAH (Merpati ditimbang pas 500 oleh skenario): baris Angsa = kolom lama + timbangKg 1987,5 · kgTerima 1987,5 · kadarAir 15 · kutu tidak · bau normal; Perahu + timbangKg 505 · kgTerima · kutu ada · bau apek · butirPatah 20; Merpati = kolom lama + timbangKg & kgTerima 500',
@@ -769,6 +779,8 @@ RUSAK = {
     'Tahap 6: kg buku ikut nota lagi (hasil timbang tidak dibukukan)': ("const kgBuku = !ikut ? kgTagih : kgTerima !== null ? ckB2(kgTerima - kgRetur) : ckB2(kgTagih - kgRetur);", "const kgBuku = kgTagih;"),
     'Tahap 6: kedatangan LAMA dipaksa ikut timbang saat dikoreksi': ("const ikut = !draf.id || !!draf.ikutTimbang;", "const ikut = true;"),
     'Tahap 6: wajib timbang dimatikan': ("if (h.ikutTimbang.belum.length) {", "if (false) {"),
+    'timbang belakangan: kedatangan baru tanpa timbang tidak bertanda ikut timbang': ("  if (h.ikutTimbang.ikut && h.sah.length) data.ikutTimbang = true;", ""),
+    'timbang belakangan: tanda ikut timbang tidak dibaca': ("return !!b && (b.ikutTimbang === true || (b.merkList", "return !!b && (false || (b.merkList"),
     'Tahap 6: uang baris ikut kg timbang (bukan nota)': ("subtotalHarga: Math.round(kgTagih * harga)", "subtotalHarga: Math.round(kgBuku * harga)"),
     'Tahap 6: kgTerima tidak ditulis': ("b.ikutTimbang && b.kgTerima !== null ? { kgTerima: b.kgTerima } : {}", "{}"),
     'Tahap 6: batas wajar timbang 80–105 % dimatikan': ("(rasioTimbang < CS_BATAS.bawah || rasioTimbang > CS_BATAS.atas)", "false"),

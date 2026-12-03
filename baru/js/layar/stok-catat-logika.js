@@ -556,9 +556,8 @@ export function susunSimpanMasuk(draf, w, yakin) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(draf.tanggal || ''))) return { tolak: 'Tanggal datangnya belum benar' };
   if (h.bermasalah.length) return { tolak: 'Baris ' + h.bermasalah.map((b) => b.ke + (b.merk ? ' (' + b.merk + ')' : '')).join(', ') + ': ' + h.bermasalah[0].masalah + ' — lengkapi atau kosongkan barisnya' };
   if (!h.sah.length && !h.kemasan.length && !(lama && ckBarisBal(lama).length)) return { tolak: 'Isi minimal satu baris: nama beras, jumlah karung, dan harga per kg' };
-  // Tahap 6 (keputusan owner 25 Nov 2026: "wajib timbang / sampel"): tiap baris karung kedatangan yang ikut timbang harus ditimbang — seluruh baris, atau
-  // timbang SAMPEL beberapa karung. Stoknya dibukukan dari hasil timbang itu. Baris ditolak & kemasan jadi tidak ditimbang. Kedatangan lama tidak diwajibkan.
-  if (h.ikutTimbang.belum.length) { const x = h.ikutTimbang.belum; return { tolak: 'Baris ' + x.map((b) => b.ke + (b.merk ? ' (' + b.merk + ')' : '')).join(', ') + ' belum ditimbang — timbang seluruh baris, atau timbang SAMPEL beberapa karung (jumlah karung yang ditimbang + berat semuanya). Stok dibukukan dari hasil timbang; uang ke pemasok tetap sesuai nota.', perluTimbang: x.map((b) => b.ke) }; }
+  // Tahap 6 (owner 25 Nov 2026) DIUBAH owner 3 Des 2026 ("kasian supir pemasok nunggu terlalu lama … klaim bisa belakangan"): timbang TIDAK wajib lagi.
+  // Baris yang belum ditimbang disimpan dengan kg nota; timbang & klaim diisi belakangan lewat Koreksi kedatangan → "Betulkan jadi kg timbang" (hitungBetulTimbang).
   if (h.bongkar < 0) return { tolak: 'Upah bongkar tidak boleh minus' };
   if (h.ongkir < 0) return { tolak: 'Ongkos kirim tidak boleh minus' };
   if (h.tanyaVarian.length && h.tanyaVarian[0].vr.arsip) { const x = h.tanyaVarian[0]; return { tolak: 'Baris ' + x.ke + ': ' + x.merk + ' sudah DIARSIPKAN — pilih dulu: PULIHKAN ' + x.merk + ' (sama barangnya, namanya tampil lagi) atau BEDA MUTU (jadi varian sendiri)', perluVarian: x.ke }; }
@@ -630,6 +629,9 @@ export function susunSimpanMasuk(draf, w, yakin) {
         hargaPerBal: Math.round(b.beratKarung * b.hargaPerKg), hargaPerKg: b.hargaPerKg, subtotalHarga: b.subtotalHarga })))
       .concat(ckBarisBal(lama).map((m, j) => Object.assign({}, m, { id: String(h.sah.length + h.kemasan.length + j + 1) }))) };   // putaran 30: merkPemasok = keterangan merek pemasok pada kelas tanpa wadah; audit 39b no. 30: baris bal di belakang, apa adanya
   if (h.ongkir > 0) data.ongkosKirim = h.ongkir;
+  // penyanggah 3 Des: kedatangan yang disimpan IKUT TIMBANG (semua kedatangan baru) bertanda — yang belum ditimbang sama sekali pun nanti dibukukan
+  // dari hasil timbang lewat Koreksi kedatangan, bukan jatuh ke bentuk lama (timbang = catatan saja, perlu "betulkan jadi kg timbang")
+  if (h.ikutTimbang.ikut && h.sah.length) data.ikutTimbang = true;
   // Tahap 2: baris yang ditolak saat datang (tidak di merkList → tidak masuk stok / bon); catatan bebas owner untuk pemasok
   if (h.ditolak.length) data.ditolak = h.ditolak.map((b) => ({ merk: b.merkKetik || b.merk, jumlahKarung: b.jumlahKarung, beratKarung: b.beratKarung, kg: b.kgNota, hargaPerKg: b.hargaPerKg, nilai: Math.round(b.kgNota * b.hargaPerKg), alasan: b.alasanTolak.slice(0, 160) }));
   const bebas = String(draf.catatanBebas || '').replace(/\r\n/g, '\n').trim().slice(0, CP_MAKS.bebas); if (bebas) data.catatanBebas = bebas;
@@ -787,7 +789,7 @@ export function drafDariKedatangan(id) {
     ikutTimbang: kedatanganIkutTimbang(b), biayaBongkarAwal: Math.round(Number(b.biayaBongkar) || 0) };   // paket C (SCM-2): biayaBongkarAwal = penjaga draf basi (hanya di draf); merkAsal: hanya di draf, tidak ditulis; paket brief 9 Okt: isian timbang & mutu ikut (tmDraf); Tahap 6: kedatangan ikut timbang tetap ikut timbang saat dikoreksi
 }
 /** Tahap 6: kedatangan ini membukukan stok dari hasil timbang (ada baris ber-kgTerima)? */
-export function kedatanganIkutTimbang(b) { return !!b && (b.merkList || []).some((m) => m && m.bentuk !== 'bal' && Number(m.kgTerima) > 0); }
+export function kedatanganIkutTimbang(b) { return !!b && (b.ikutTimbang === true || (b.merkList || []).some((m) => m && m.bentuk !== 'bal' && Number(m.kgTerima) > 0)); }
 // ---------- Tahap 6: PEMBETULAN kedatangan yang tersimpan SEBELUM stok ikut timbang (keputusan owner 25 Nov 2026, butir 5) ----------
 // Kedatangan lama yang sudah ditimbang (seluruh baris / sampel) tapi bukunya masih ikut nota → owner mengetuk sendiri "betulkan jadi kg timbang" sesudah
 // melihat pratinjau angkanya. Jalan bukunya = koreksi kedatangan (susunSimpanMasuk, semua penjaga ikut) dengan draf ikut timbang: kg buku tiap baris =
