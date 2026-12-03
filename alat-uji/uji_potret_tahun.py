@@ -370,7 +370,7 @@ coba('P9', function () {
   var layarUji = [['laba-des', { keluarga: 'laba', bulanL: '2026-12', bukaRugi: true, bukaTT: true, bukaSusut: true }], ['laba-jan', { keluarga: 'laba', bulanL: '2027-01' }],
     ['biaya-des', { keluarga: 'biaya', bulanK: '2026-12', bukaKb: { angkut: true } }], ['biaya-jan', { keluarga: 'biaya', bulanK: '2027-01' }],
     ['harian-des', { keluarga: 'harian', hariH: '2026-12-30' }], ['harian-kini', { keluarga: 'harian', hariH: null }], ['mingguan-lintas', { keluarga: 'mingguan', mingguM: lpSenin('2026-12-28') }],
-    ['bulanan-ringkas', { keluarga: 'bulanan', bulanB: '2026-12', tabB: 'ringkas' }], ['bulanan-tanda', { keluarga: 'bulanan', bulanB: '2026-12', tabB: 'tanda' }], ['bulanan-bukti', { keluarga: 'bulanan', bulanB: '2026-12', tabB: 'bukti', pilihBukti: { '2026-11': true, '2026-12': true } }],
+    ['bulanan-ringkas', { keluarga: 'bulanan', bulanB: '2026-12', tabB: 'ringkas' }], ['bulanan-tanda', { keluarga: 'bulanan', bulanB: '2026-12', tabB: 'tanda' }], ['bulanan-tanda-jul', { keluarga: 'bulanan', bulanB: '2026-07', tabB: 'tanda' }], ['bulanan-bukti', { keluarga: 'bulanan', bulanB: '2026-12', tabB: 'bukti', pilihBukti: { '2026-11': true, '2026-12': true } }],
     ['pajak-bawaan', { keluarga: 'pajak', tahunPj: null }], ['pajak-2026-form', { keluarga: 'pajak', tahunPj: 2026, drafSetor: { masaPajak: '2026-12', tanggalSetor: '2027-01-05', jumlah: '1', ntpn: '', atasNama: '', catatan: '' }, drafLuar: { bulan: '2026-12', sumber: 'catatanLama', jumlah: '', keterangan: '' }, drafPj: { wpAtasNama: '', jenisWp: 'belumDiketahui', statusPkp: 'belumDiketahui', statusPasangan: 'belumDiketahui', tahunMulaiTarifFinal: '', omzetTahunLalu: '', batasBebas: '', batasOmzet: '', tarifPerMil: '' } }],
     ['pajak-2027', { keluarga: 'pajak', tahunPj: 2027, drafSetor: null, drafLuar: null, drafPj: null }], ['tahunan-2026', { keluarga: 'tahunan', tahunT: 2026 }], ['tahunan-2027', { keluarga: 'tahunan', tahunT: 2027 }],
     ['neraca-31des', { keluarga: 'neraca', sampaiN: '2026-12-31' }], ['neraca-15des', { keluarga: 'neraca', sampaiN: '2026-12-15' }], ['neraca-kini', { keluarga: 'neraca', sampaiN: '' }],
@@ -380,6 +380,10 @@ coba('P9', function () {
   layarUji.forEach(function (x) { try { hasil[x[0]] = gambarL(x[1]); } catch (e) { jatuh.push(x[0] + ': ' + (e && e.message ? e.message : e)); hasil[x[0]] = ''; } });
   var rusak = Object.keys(hasil).filter(function (k) { return /NaN|undefined|\[object Object\]/.test(hasil[k].replace(/data-[a-z-]+="[^"]*"/g, '')); });
   ok('P9 laporan.js asli tergambar untuk ' + layarUji.length + ' keadaan sesudah ritual — tidak ada yang jatuh, tanpa NaN / undefined / [object Object]', !jatuh.length && !rusak.length && Object.keys(hasil).every(function (k) { return hasil[k].length > 500; }), J([jatuh, rusak, rusak.map(function (k) { var m = hasil[k].replace(/data-[a-z-]+="[^"]*"/g, '').match(/.{60}(NaN|undefined|\[object Object\]).{40}/); return m ? m[0] : ''; })]));
+  // LL-5 (paket E): Juli 2026 = bulan ke-7 dari 5 Jan 2027 — di luar 6 batang hero, di dalam grafik 12 bulan & pil "Tanda dilaporkan": tetap terbuka & bisa ditandai
+  var tj = hasil['bulanan-tanda-jul'];
+  ok('P9 LL-5 Laporan › Bulanan › Tanda dilaporkan: bulan ke-7 (Juli 2026) terbuka — hero "Omzet Juli 2026", tombol tanda untuk 2026-07 menyala (sudah tutup buku), bukan diam-diam kembali ke Januari 2027',
+    /Omzet Juli 2026/.test(tj) && /class="utama" data-aksi="blTandai" data-b="2026-07"/.test(tj) && !/data-aksi="blTandai" data-b="2027-01"/.test(tj), (tj.match(/data-aksi="blTandai" data-b="[^"]*"/) || [''])[0] + ' · ' + ((tj.match(/Omzet [A-Z][a-z]+ \d{4}/) || [''])[0]));
   var pj = hasil['pajak-2026-form'];
   ok('P9 Pajak 2026: pemilih tahun digambar — 2027 · berjalan, 2026 · tutup buku', /data-k="pj-pilih-tahun"/.test(pj) && /data-t="2027" data-k="pt-2027">2027 · berjalan</.test(pj) && /data-t="2026" data-k="pt-2026">2026 · tutup buku</.test(pj), (pj.match(/data-k="pt-\d+">[^<]*/g) || []).join(' | '));
   ok('P9 Pajak 2026 (lanjutan): 2026 menyala & "tutup buku", 12 masa (pb-2026-01…12) bertanda potret, 12 pil masa setoran, 12 pil bulan omzet luar, kalimat "sudah tutup buku — angka sistem dari potret"',
@@ -536,6 +540,7 @@ RUSAK = [
     ('latihan tidak menyusun potret (gagal baru ketahuan saat ritual)', 'baru/js/layar/tutup-buku-logika.js', "function potretLatihan(tahun, kini) { try { const Pt = susunPotret(tahun, kini);", "function potretLatihan(tahun, kini) { try { const Pt = { tahun, bulan: {}, hari: {} };"),
 ]
 RUSAK_LAYAR_JSC = [
+    ('laporan.js LL-5: bulan Bulanan hanya divalidasi 6 batang hero (bulan ke-7..12 kembali ke bulan ini)', "(E.daftar.some((b) => b.key === s.bulanB) || R.daftar.some((b) => b.key === s.bulanB))", "E.daftar.some((b) => b.key === s.bulanB)"),
     ('laporan.js: Harian hari yang diarsip digambar seperti hari biasa (uang per cara bayar kosong)', "    if (R.diarsip) {   // Paket B", "    if (false) {   // Paket B"),
     ('laporan.js: Laba bulan diarsip menulis "tidak ada" untuk nota rugi / tanpa modal / susut', "const DA = B.diarsip ? (B.dalamArsip || {}) : null;", "const DA = null;"),
     ('laporan.js: Mingguan lintas tahun tanpa kalimat hari yang diarsip', "${R.diarsip || R.tanpaPotret ? h`<div class=\"pita-info\" data-k=\"minggu-arsip\">", "${false ? h`<div class=\"pita-info\" data-k=\"minggu-arsip\">"),
