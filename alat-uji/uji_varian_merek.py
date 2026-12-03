@@ -178,10 +178,12 @@ ok('7 Okt: varian LL · Gold SUDAH ADA (buku kosong) & LL berstok → bukan "sud
   && T77b.dokumen.some(function (d) { return d.koleksi === 'produksiKemasan' && d.data.merkTujuan === 'LL · Gold' && d.data.kgDipakai === 450; }) && /sudah ada — tidak dibuat ulang, harganya tidak diubah/.test((T77b.patch || {}).kabar || ''), J([T77.tolak, T77b]));
 var stG = denganCacheSementara(T77b.dokumen, function () { return [stok('LL').sisaKg, stok('LL · Gold').sisaKg, nilaiStok()]; });
 ok('7 Okt: ... diterapkan: LL 0 kg, LL · Gold 450 kg, nilai stok sama', stG[0] === 0 && stG[1] === 450 && stG[2] === nilaiStok(), J(stG));
+// paket varian (owner 3 Des 2026): saran varian kini membawa kelas, harga beli terakhir & tanda lama — perbandingan lama cukup nama + isi buku
+var nb = function (a) { return (a || []).map(function (v) { return { nama: v.nama, bukuKg: v.bukuKg }; }); };
 // barang masuk: "LL" berbuku padahal ada varian LL · Gold → pita "yang mana?" (tidak memblokir)
 var H75 = hitungMasuk(draf([brs('LL', 2, 14000), brs('Kumala', 1, 14000), brs('LL', 1, 14000, { varian: 'sama' })]));
 ok('7 Okt barang masuk: "LL" (berbuku) padahal ada varian LL · Gold → pita "yang mana?" (varianInduk), tidak memblokir; Kumala tanpa varian, baris yang sudah dijawab "sama", dan koreksi kedatangan tidak ditawari',
-  J(H75.baris[0].varianInduk) === J([{ nama: 'LL · Gold', bukuKg: 0 }]) && !H75.baris[0].saranVarian.length && !H75.baris[1].varianInduk.length && !H75.baris[2].varianInduk.length && !hitungMasuk(draf([brs('LL', 2, 14000)], { id: 'b1' })).baris[0].varianInduk.length && !susunSimpanMasuk(draf([brs('LL', 2, 14000)]), W, true).tolak, J(H75.baris.map(function (b) { return [b.merk, b.varianInduk]; })));
+  J(nb(H75.baris[0].varianInduk)) === J([{ nama: 'LL · Gold', bukuKg: 0 }]) && !H75.baris[0].saranVarian.length && !H75.baris[1].varianInduk.length && !H75.baris[2].varianInduk.length && !hitungMasuk(draf([brs('LL', 2, 14000)], { id: 'b1' })).baris[0].varianInduk.length && !susunSimpanMasuk(draf([brs('LL', 2, 14000)]), W, true).tolak, J(H75.baris.map(function (b) { return [b.merk, b.varianInduk]; })));
 var R75 = susunSimpanMasuk(draf([brs('LL · Gold', 2, 15000)]), W, true); terapkan(R75);
 ok('7 Okt sesudah "masuk LL · Gold": kedatangan tercatat di buku varian (100 kg), buku LL tidak bertambah', !R75.tolak && stok('LL · Gold').sisaKg === 100 && J(stok('LL')) === ll74, J([R75.tolak, stok('LL · Gold')]));
 ok('7 Okt: varian yang sudah BERISI tidak menerima stok induk (tetap "sudah ada — ubah harganya")', vrBisaIkutKeAda('LL', 'LL · Gold') === false && /sudah ada — ubah harganya/.test(vrSusunBuatDariHarga('LL', 'Gold', '15.500', W, false, 'bawa').tolak || ''));
@@ -220,13 +222,13 @@ terapkanKeCache([{ koleksi: 'katalogHargaKarung', data: { id: 'TH · Lama', merk
   { koleksi: 'batchMasuk', data: { id: 'b43w', tanggal: '2026-09-18', jam: '08:06', pemasok: 'LAHIR BUKU', caraBayar: 'tunai', biayaBongkar: 0, stokAwal: true, lahirBuku: true, merkList: [{ id: '1', merk: 'TH · Karung W9', satuan: 'lahir', beratKarung: 50, jumlahKarung: 0, totalKg: 0, hargaPerKg: 0, subtotalHarga: 0, karungWadah: 'W9' }] } }]);
 var H43 = hitungMasuk(draf([brs('TH', 2, 12000), brs('  th ', 1, 12000), brs('TH · House', 1, 12000), brs('Polos', 1, 13000)]));
 ok('39b-43 "TH" (tanpa buku) → baris baru dengan saran varian: TH · House (buku 150 kg) dulu, lalu TH · Gold (katalog saja, 0 kg); buku per ukuran TH · House 25 kg tidak ditawarkan; huruf kecil & spasi tidak dibedakan',
-  H43.baris[0].baru === true && J(H43.baris[0].saranVarian) === J([{ nama: 'TH · House', bukuKg: 150 }, { nama: 'TH · Gold', bukuKg: 0 }]) && J(H43.baris[1].saranVarian) === J(H43.baris[0].saranVarian), J(H43.baris.slice(0, 2).map(function (b) { return [b.merkKetik, b.baru, b.saranVarian]; })));
+  H43.baris[0].baru === true && J(nb(H43.baris[0].saranVarian)) === J([{ nama: 'TH · House', bukuKg: 150 }, { nama: 'TH · Gold', bukuKg: 0 }]) && J(H43.baris[1].saranVarian) === J(H43.baris[0].saranVarian), J(H43.baris.slice(0, 2).map(function (b) { return [b.merkKetik, b.baru, b.saranVarian]; })));
 ok('39b-43 nama varian yang diketik lengkap, dan nama yang sudah berbuku sendiri (Polos), TIDAK diberi saran; koreksi kedatangan juga tidak', !H43.baris[2].baru && !H43.baris[2].saranVarian.length && !H43.baris[3].saranVarian.length
   && !hitungMasuk(draf([brs('TH', 1, 12000)], { id: 'b1' })).baris[0].saranVarian.length && ckSaranVarian('TH · House').length === 0 && ckSaranVarian('').length === 0, J([H43.baris[2].saranVarian, H43.baris[3].saranVarian]));
 var H43c = hitungMasuk(draf([brs('kumala', 1, 14000), brs('th · house', 1, 12000), brs('ll', 1, 14000), brs('polos', 1, 13000), brs('ir64  ll', 1, 14000)])); var kgKumala = stok('Kumala').sisaKg;
 ok('39b-43 tinjauan: nama yang SAMA kecuali huruf ("kumala", "th · house", "ll", "polos", "ir64  ll" berspasi ganda) → buku aslinya ditawarkan PALING DEPAN, juga saat variannya lebih berisi (bukan cuma variannya); arsip TH · Lama & buku wadah TH · Karung W9 tidak ditawarkan',
-  H43c.baris[0].baru === true && H43c.baris[0].saranVarian.length >= 2 && J(H43c.baris[0].saranVarian[0]) === J({ nama: 'Kumala', bukuKg: kgKumala }) && H43c.baris[0].saranVarian.some(function (v) { return v.nama === 'Kumala \u00b7 Super'; })
-  && J(H43c.baris[1].saranVarian) === J([{ nama: 'TH \u00b7 House', bukuKg: 150 }]) && H43c.baris[2].saranVarian.length && H43c.baris[2].saranVarian[0].nama === 'LL' && J(H43c.baris[3].saranVarian.map(function (v) { return v.nama; })) === J(['Polos', 'Polos \u00b7 Besar']) && stok('Polos \u00b7 Besar').sisaKg > stok('Polos').sisaKg && H43c.baris[4].saranVarian.length && H43c.baris[4].saranVarian[0].nama === 'IR64 LL'
+  H43c.baris[0].baru === true && H43c.baris[0].saranVarian.length >= 2 && J(nb([H43c.baris[0].saranVarian[0]])[0]) === J({ nama: 'Kumala', bukuKg: kgKumala }) && H43c.baris[0].saranVarian.some(function (v) { return v.nama === 'Kumala \u00b7 Super'; })
+  && J(nb(H43c.baris[1].saranVarian)) === J([{ nama: 'TH \u00b7 House', bukuKg: 150 }]) && H43c.baris[2].saranVarian.length && H43c.baris[2].saranVarian[0].nama === 'LL' && J(H43c.baris[3].saranVarian.map(function (v) { return v.nama; })) === J(['Polos', 'Polos \u00b7 Besar']) && stok('Polos \u00b7 Besar').sisaKg > stok('Polos').sisaKg && H43c.baris[4].saranVarian.length && H43c.baris[4].saranVarian[0].nama === 'IR64 LL'
   && !ckSaranVarian('TH').some(function (v) { return v.nama === 'TH \u00b7 Lama' || v.nama === 'TH \u00b7 Karung W9'; }), J(H43c.baris.map(function (b) { return [b.merkKetik, b.baru, b.saranVarian]; })));
 var T43 = saranTurunan();
 ok('39b-43 turunan data: tiap induk bervarian → yang ditawarkan PERSIS varian yang tidak diarsipkan (TH: Gold & House ditawarkan, Lama diarsipkan tidak; buku per ukuran TH · House 25 kg & buku wadah TH · Karung W9 bukan varian)',
@@ -469,7 +471,7 @@ def periksa43(t):
     badan = t[i:j] if i >= 0 and j > i else ''
     if "const KG = (n) => DESIMAL(Math.round(n * 10) / 10) + ' kg';" not in badan: kurang.append('KG di gambarMasuk tidak lagi membawa satuan kg (periksa ulang tombol pakai varian)')
     elif "KG(v.bukuKg) + ' kg'" in badan or 'KG(v.bukuKg)}' + ' kg' in badan: kurang.append('tombol pakai varian mencetak satuan kg dua kali ("buku … kg kg")')
-    if "' · buku ' + KG(v.bukuKg)" not in badan: kurang.append('tombol pakai varian tidak menyebut isi bukunya')
+    if "'buku ' + KG(v.bukuKg)" not in badan: kurang.append('tombol pakai varian tidak menyebut isi bukunya')
     return kurang
 
 # owner 7 Okt — statis harga.js & stok.js (layar DOM tidak ikut kotak pasir): pilihan "stok induk ikut / varian kosong" diteruskan ke logika, pita "punya varian" ada
