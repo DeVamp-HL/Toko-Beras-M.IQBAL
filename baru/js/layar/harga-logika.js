@@ -327,16 +327,16 @@ export function susunBelah(S, bedah) {
   const ada = b.status !== 'lubang'; const harga = ada ? b.n : 0; const kg = b.st.kg;
   const beras = b.modalDari === 'adukan' ? (b.modalKg > 0 ? Math.min(Math.round(b.modalUnit), Math.round(b.modalKg * kg)) : Math.round(b.modalUnit)) : Math.round(b.modalUnit);
   const wadah = b.modalDari === 'adukan' ? Math.round(b.modalUnit) - beras : 0; const kemasanUtuh = b.modalDari === 'adukan' && !(b.modalKg > 0);
-  const bongkar = Math.round(S.atur.bongkarKg * kg); const kenaMdr = B.bayar === 'qris' && harga > S.atur.mdrBatas; const mdr = kenaMdr ? Math.round(harga * S.atur.mdrPersen / 10000) : 0;
-  const makan = bongkar + wadah + mdr; const modal = beras + wadah; const kotor = harga - modal; const sisa = harga - modal - bongkar - mdr; const persen = (x) => (harga > 0 ? (x / harga * 100).toFixed(1).replace('.', ',') + ' %' : '');
-  const rinci = [{ nama: kemasanUtuh ? 'modal kemasan (beras + kantong + upah, dari adukan)' : 'ke pemasok (beras)', n: beras, jenis: 'pemasok', ket: kemasanUtuh ? 'dari adukan' : b.modalKg > 0 ? 'modal ' + RP(b.modalKg) + '/kg' : 'modal belum tercatat' },
+  // HG-4 (owner 3 Des: boleh): modal per kg SUDAH termasuk bongkar & ongkir kedatangan (mesin beku: (subtotal + alokasi bongkar) ÷ kg) — Belah tidak memotongnya lagi
+  const kenaMdr = B.bayar === 'qris' && harga > S.atur.mdrBatas; const mdr = kenaMdr ? Math.round(harga * S.atur.mdrPersen / 10000) : 0;
+  const makan = mdr; const modal = beras + wadah; const kotor = harga - modal; const sisa = harga - modal - mdr; const persen = (x) => (harga > 0 ? (x / harga * 100).toFixed(1).replace('.', ',') + ' %' : '');
+  const rinci = [{ nama: kemasanUtuh ? 'modal kemasan (beras + kantong + upah, dari adukan)' : 'modal sampai toko (beras + bongkar & ongkir)', n: beras, jenis: 'pemasok', ket: kemasanUtuh ? 'dari adukan' : b.modalKg > 0 ? 'modal ' + RP(b.modalKg) + '/kg, bongkar & ongkir kedatangan sudah di dalamnya' : 'modal belum tercatat' },
     { nama: 'kantong + upah kemas', n: wadah, jenis: 'makan', ket: wadah ? 'ikut modal kemasan (adukan)' : b.st.id.charAt(0) === 'K' ? 'belum terpisah dari modal' : 'ukuran ini tidak pakai' },
-    { nama: 'ongkos bongkar', n: bongkar, jenis: 'makan', ket: RP(S.atur.bongkarKg) + '/kg' + (S.atur.bongkarTerukur ? ' (terukur dari kedatangan)' : ' (setelan owner)') },
     { nama: 'potongan QRIS', n: mdr, jenis: 'makan', ket: B.bayar !== 'qris' ? 'tunai — tidak dipotong' : kenaMdr ? hgPct(S.atur.mdrPersen) + ' dari harganya' : 'bebas sampai ' + RP(S.atur.mdrBatas) }].map((r) => Object.assign(r, { persen: r.n ? persen(r.n) : '' }));
-  return { ada, b, harga, sisa, modal, kotor, makan, beras, wadah, bongkar, mdr, rinci, persen: persen(sisa), perKg: sisa / kg, bayar: B.bayar, kaleng: b.st.id === 'L', skala: b.st.id === 'S' || b.st.kg >= 50 ? 1 : b.st.kg >= 25 ? 0.86 : 0.7,
+  return { ada, b, harga, sisa, modal, kotor, makan, beras, wadah, mdr, rinci, persen: persen(sisa), perKg: sisa / kg, bayar: B.bayar, kaleng: b.st.id === 'L', skala: b.st.id === 'S' || b.st.kg >= 50 ? 1 : b.st.kg >= 25 ? 0.86 : 0.7,
     judul: ada ? 'Dari tiap ' + b.st.per + ' ' + RP(harga) + (b.adaDraf ? ' (draf)' : '') + ', yang tinggal di toko' : '', sisaTeks: ada ? (sisa >= 0 ? RP(sisa / kg) + ' per kg · ' + persen(sisa) + ' dari harganya' : 'toko NOMBOK ' + RP(-sisa) + ' tiap ' + b.st.per) : '',
-    kosongTeks: ada ? '' : b.judul + ' belum punya harga — belum ada yang bisa dibelah.' + (b.usul ? ' Usulnya ' + RP(b.usul) + '.' : ''), awas: ada && sisa < 0, awasTeks: kotor <= 0 ? 'Harga ini tidak menutup harga belinya — tidak ada yang bisa dibagi.' : 'Selisihnya ' + RP(kotor) + ' habis dimakan ongkos ' + RP(makan) + '.',
-    fPemasok: Math.max(0, Math.min(modal, harga)), fMakan: kotor > 0 ? Math.min(bongkar + mdr, kotor) : 0, fSisa: Math.max(0, sisa), satuan: S.baris.filter((x) => x.merk === b.merk).map((x) => ({ id: x.st.id, nama: x.st.pendek, aktif: x.k === b.k })), tanpaModal: !(modal > 0) };
+    kosongTeks: ada ? '' : b.judul + ' belum punya harga — belum ada yang bisa dibelah.' + (b.usul ? ' Usulnya ' + RP(b.usul) + '.' : ''), awas: ada && sisa < 0, awasTeks: kotor <= 0 ? 'Harga ini tidak menutup modalnya — tidak ada yang bisa dibagi.' : 'Selisihnya ' + RP(kotor) + ' habis dimakan potongan QRIS ' + RP(makan) + '.',
+    fPemasok: Math.max(0, Math.min(modal, harga)), fMakan: kotor > 0 ? Math.min(mdr, kotor) : 0, fSisa: Math.max(0, sisa), satuan: S.baris.filter((x) => x.merk === b.merk).map((x) => ({ id: x.st.id, nama: x.st.pendek, aktif: x.k === b.k })), tanpaModal: !(modal > 0) };
 }
 
 // ---- TERBITKAN: semua atau tidak sama sekali (satu writeBatch); rugi → dua ketukan; label rak dicatat; riwayat ke hargaTerbit
