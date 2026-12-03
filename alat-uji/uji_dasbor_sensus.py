@@ -129,6 +129,9 @@ ok('5: kartu Stok per merek memakai batas yang sama (awas = di bawah stok minimu
 var DS0k = denganCacheSementara([{ koleksi: 'penyesuaianStok', data: { id: 'db1k', tanggal: '2026-11-18', jam: '10:00', merk: 'Kembang', selisihKg: -39.4, alasan: 'uji DB-1' } }], function () { return { S: dbStok(KINI), P: smBawahDari(daftarBarang()).daftar.filter(function (x) { return x.jenis === 'karung'; }).map(function (x) { return x.nama; }) }; });
 var kem0 = DS0k.S.merek.find(function (m) { return m.nama === 'Kembang'; });
 ok('DB-1 kartu Stok per merek: merek yang habis (0 kg) tapi masih laku tetap tampil MERAH (sama dengan Perlu perhatian), bukan hilang', !!kem0 && Math.abs(kem0.kg) <= 0.004 && kem0.awas === true && DS0k.P.every(function (n) { return DS0k.S.merek.some(function (m) { return m.nama === n && m.awas; }); }), J([kem0, DS0k.P]));
+var SRl = dbSaring({ id: 'bulanLalu' }, KINI); var WL = wgSusun([{ id: 'labaBersihBulan' }, { id: 'susut' }], dbTambahan(susunDasbor(KINI, 'hari', null, null, SRl), KINI));
+var wl = function (id) { return WL.find(function (x) { return x.id === id; }) || {}; };
+ok('DB-8 widget Laba bersih & Susut disaring ke BULAN LALU menyebut bulannya (Oktober 2026), bukan "sampai hari ini" / "bulan ini"', !!wl('labaBersihBulan').ket && !/sampai hari ini/.test(wl('labaBersihBulan').ket) && wl('labaBersihBulan').rinci[0][0] === 'Laba bersih Oktober 2026' && wl('susut').rinci && wl('susut').rinci[0][0] === 'Susut Oktober 2026', J(WL));
 var Pp1 = susunPerhatian().find(function (x) { return /stok minimum/.test(x.teks); });
 ok('5: Perlu perhatian ikut angka per barang', !!Pp1 && Pp1.nilai === SM1.n + ' barang', J(Pp1));
 var sa = susunAturStokMinimum({ 'karung|Angsa': { cara: 'min', n: '1.250' }, 'karung|Kembang': { cara: 'hari', n: '5' }, 'kemasan|K': { cara: 'bawaan', n: '9' } }, W);
@@ -235,7 +238,9 @@ RUSAK = [
     ('daftar kosong milik owner diganti bawaan', WG, "const milik = !!d && Array.isArray(d.widget);", "const milik = !!d && Array.isArray(d.widget) && d.widget.length > 0;"),
     ('widget kembar tidak dibuang', WG, "if (!K || lihat[K.id] || out.length >= WG_MAKS) return;", "if (!K || out.length >= WG_MAKS) return;"),
     ('widget uang toko memakai laci saja', WG, "return { nilai: RP(K.total), ket: K.tempat.filter(", "return { nilai: RP((K.tempat[0] || {}).n), ket: K.tempat.filter("),
-    ('widget laba bersih memakai sebulan penuh (bukan sampai hari ini)', WG, "return { nilai: RP(I.labaSampai), ket: 'sampai hari ini · '", "return { nilai: RP(B.labaBersih), ket: 'sampai hari ini · '"),
+    ('widget laba bersih memakai sebulan penuh (bukan sampai hari ini)', WG, "return { nilai: RP(I.labaSampai), ket: (B.berjalan ? 'sampai hari ini · '", "return { nilai: RP(B.labaBersih), ket: (B.berjalan ? 'sampai hari ini · '"),
+    ('DB-8: widget laba bersih bulan lalu tetap "sampai hari ini"', WG, "ket: (B.berjalan ? 'sampai hari ini · ' : B.nama + ' · ')", "ket: ('sampai hari ini · ')"),
+    ('DB-8: widget susut bulan lalu tetap "bulan ini"', WG, "&& Q.merek.nama ? Q.merek.nama : 'bulan ini';", "&& false ? Q.merek.nama : 'bulan ini';"),
     ('bawaan bukan urutan kartu lama', WG, "export const WG_BAWAAN = ['kHari', 'kKpi', 'kTren',", "export const WG_BAWAAN = ['kKpi', 'kHari', 'kTren',"),
     ('lebar tidak dijepit', WG, "return { id: K.id, w: Math.max(K.minW, Math.min(WG_KOLOM, lebar)), h: tinggi };", "return { id: K.id, w: lebar, h: tinggi };"),
     ('tinggi tidak dijepit', WG, "const tinggi = hh === null || !isFinite(hh) ? null : Math.max(WG_H_MIN, Math.min(WG_H_MAKS, hh));", "const tinggi = hh === null || !isFinite(hh) ? null : hh;"),
