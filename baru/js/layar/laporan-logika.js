@@ -798,14 +798,14 @@ export function susunTandaLapor(key, w, yakin) {
   else lapor[key] = { tgl: w.tanggal, jam: w.jam };
   return { dokumen: [{ koleksi: 'aturanToko', data: pjGabungRekap({ lapor }, w) }], patch: { yakinBatal: false, kabar: sudah ? 'Tanda dilaporkan ' + lpNamaBulan(key) + ' dibatalkan' : lpNamaBulan(key) + ' ditandai sudah dilaporkan ' + tanggalPendek(w.tanggal), kabarAwas: false } };
 }
-/** Bukti omzet dari bulan yang dipilih: Σ baris = jumlah (penjaga identitas tergambar); hanya bulan final. */
+/** Bukti omzet dari bulan yang dipilih (jumlah = Σ bulan yang dipilih); hanya bulan final. */
 export function buktiOmzet(pilih, kini) {
   const R = rekapOmzet(kini); const terpilih = R.daftar.filter((b) => pilih && pilih[b.key]); const total = terpilih.reduce((a, b) => a + b.omzet, 0);
   // Paket B (H2): bulan final yang angkanya TIDAK ada di sistem (sebelum catatan pertama, atau tahun yang ditutup tanpa potret) ditolak — dulu tercetak Rp0 "final"
   const tanpaAngka = terpilih.filter((b) => b.absen || b.tanpaPotret);
   const tolak = !terpilih.length ? 'Pilih bulannya dulu' : terpilih.some((b) => !b.final) ? 'Ada bulan yang belum tutup buku (DRAF) — bukti untuk pajak/bank hanya dari bulan final'
     : tanpaAngka.length ? tanpaAngka.map((b) => b.nama).join(', ') + ' tidak punya angka omzet di sistem (' + (tanpaAngka.some((b) => b.tanpaPotret) ? 'tahunnya ditutup tanpa potret — angkanya hanya di berkas arsip' : 'sebelum catatan pertama') + ') — bukti tidak dicetak Rp0' : '';
-  return { baris: terpilih.map((b) => ({ nama: b.nama, tanda: b.final ? 'final' : 'DRAF', n: b.omzet })), total, n: terpilih.length, tolak, judul: terpilih.length ? terpilih.length + ' bulan · ' + RP(total) : 'Pilih bulannya', cocok: terpilih.reduce((a, b) => a + b.omzet, 0) === total };
+  return { baris: terpilih.map((b) => ({ nama: b.nama, tanda: b.final ? 'final' : 'DRAF', n: b.omzet })), total, n: terpilih.length, tolak, judul: terpilih.length ? terpilih.length + ' bulan · ' + RP(total) : 'Pilih bulannya' };
 }
 
 // ==================== NERACA · dua sisi ====================
