@@ -11,7 +11,7 @@
 // merek di dalamnya (yang paling cepat habis dulu) — "Kapan habis" tetap menggambar stok per merek. Nama yang diarsipkan tidak ikut belanja. Merek berkelas mutu
 // yang harganya lebih lama dari kiriman terbaru kelas yang sama dari pemasok itu ikut harga kelas itu (baris hampir kembar dirapikan, hanya bila harga kelasnya satu).
 import { hitungLajuPakai } from '../mesin/beku.js';
-import { merkPunyaKarungBerat, JENDELA_LAJU_HARI, jenisUntukMerk } from '../mesin/pembantu.js';
+import { merkPunyaKarungBerat, JENDELA_LAJU_HARI, jenisUntukMerk, kunciPelanggan } from '../mesin/pembantu.js';
 import { ambilSemuaBatch, ambilPesananPemasok, cacheMentah, stokMerekSaja, lajuLintas, petaUkuran, ingatStokKarung, ingatKasPada, ringkasArsip } from '../data/toko.js';
 import { RP, ANGKA, hariIniIso, tanggalPendek, angkaTokoKetik } from '../inti/format.js';
 import { daftarPemasok, tempoPemasok, nomorWa, bpTambahHari, pemasokSungguhan, bpPesananDatang, BP_AKHIR } from './bon-pemasok-logika.js';
@@ -155,11 +155,16 @@ export function hitungBelanja(pesan, kini) {
   const baris = D.merk.map((x) => { const o = P[x.merk] || null; const k = o && o.k > 0 ? Math.round(o.k) : 0; const sumber = (o && x.sumber.find((s) => s.pemasok === o.p)) || x.termurah || null;
     const pakai = sumber === x.termurah ? x.pakai : blPakaiHarga(x.merk, sumber, uk, D.ref, D.kelasDari);
     const kg = k * x.berat; const rp = pakai ? kg * pakai.harga : 0;
-    return Object.assign({}, x, { k, kg, rp, sumber, pakai, adaHarga: !!sumber, hariSesudah: x.laju > 0 ? Math.floor((x.sisa + kg) / x.laju + 1e-9) : null,
+    // owner 3 Des 2026: pesanan ikut pemasok yang DIPILIH (o.p) walau harga terakhir merek itu dari pemasok lain — dulu terbelah ke pemasok terakhir tiap merek
+    // penyanggah 3 Des: o.p dicocokkan lewat kunci ke daftar pemasok — ejaan lama ('RODA MAS' vs 'Roda Mas') atau nama yang tak dikenal jatuh ke sumber, tidak hilang dari truk & WA
+    const pk = o && o.p ? D.pemasok.find((p) => p.kunci === kunciPelanggan(String(o.p))) : null;
+    const ke = pk ? pk.nama : sumber ? sumber.pemasok : '';
+    return Object.assign({}, x, { k, kg, rp, sumber, pakai, ke, adaHarga: !!sumber, hariSesudah: x.laju > 0 ? Math.floor((x.sisa + kg) / x.laju + 1e-9) : null,
       hargaTeks: pakai ? pakai.pemasok + ' · ' + RP(pakai.harga) + '/kg (harga ' + tanggalPendek(pakai.tanggal) + (pakai.lalu ? ', kelas ' + pakai.kelas + '; ' + x.merk + ' terakhir ' + RP(pakai.lalu.harga) + ' ' + tanggalPendek(pakai.lalu.tanggal) : '') + ')' + (x.sumber.length > 1 ? ' · ganti ›' : '') : 'belum pernah dibeli — pemasok & harganya belum diketahui',
       saranTeks: x.saranK > 0 ? 'saran ' + x.saranK + ' karung' : 'tambah', sesudahTeks: k && x.hariSesudah !== null ? 'jadi cukup ±' + x.hariSesudah + ' hari' : '', dipesanTeks: x.dipesan ? 'sudah dipesan ' + tanggalPendek(x.dipesan.tanggal) + ' — menunggu datang' : '' }); });
-  const perP = D.pemasok.map((p) => { const d = baris.filter((b) => b.k > 0 && b.sumber && b.sumber.pemasok === p.nama); const kg = d.reduce((a, b) => a + b.kg, 0), rp = d.reduce((a, b) => a + b.rp, 0), karung = d.reduce((a, b) => a + b.k, 0);
-    const milik = baris.filter((b) => b.sumber && b.sumber.pemasok === p.nama);
+  const perP = D.pemasok.map((p) => { const d = baris.filter((b) => b.k > 0 && b.ke === p.nama); const kg = d.reduce((a, b) => a + b.kg, 0), rp = d.reduce((a, b) => a + b.rp, 0), karung = d.reduce((a, b) => a + b.k, 0);
+    // owner 3 Des 2026: merek yang dipesan ke pemasok ini (ke) ikut daftarnya walau harga terakhirnya dari pemasok lain; yang dipindah ke pemasok lain tidak
+    const milik = baris.filter((b) => (b.k > 0 ? b.ke === p.nama : !!b.sumber && b.sumber.pemasok === p.nama));
     const uang = !karung ? '' : p.cara === 'bon' ? 'Biasanya BON — jadi utang ±' + RP(rp) + (p.tempo.hari > 0 ? ', jatuh tempo ±' + tanggalPendek(bpTambahHari(hariIniIso(kini || new Date()), p.tempo.hari)) + ' kalau datang hari ini' : ', tempo belum disepakati') + '. Yang tunai cuma ongkos bongkar.'
       : p.cara === 'tunai' ? 'Biasanya TUNAI — perlu ±' + RP(rp) + ' waktu barang datang. ' + (kas === null ? 'Uang toko belum bisa dihitung (titik kas belum disetel).' : 'Uang toko sekarang ' + RP(kas) + (rp > kas ? ' — KURANG ' + RP(rp - kas) + '.' : ' — cukup.')) : 'Belum ada kedatangan dari pemasok ini, jadi belum tahu biasanya bon atau tunai. Perkiraan ±' + RP(rp) + '.';
     const saran = baris.filter((b) => b.perlu && !b.k && b.sumber && b.sumber.pemasok === p.nama); const gMilik = blKelompokHarga(milik.filter((b) => !b.dipesan), p.terakhir, milik);
@@ -234,6 +239,23 @@ export function blKelompokHarga(rows, terakhir, semua) {
   }).sort((a, b) => (a.adaHarga ? 0 : 1) - (b.adaHarga ? 0 : 1) || a.harga - b.harga || a.jenis.localeCompare(b.jenis) || b.berat - a.berat || a.kunci.localeCompare(b.kunci));
 }
 /**
+ * owner 3 Des 2026 (pesanan 3 Des ke RODA MAS): baris pesan WA = satu baris per MEREK LALU — kelompok harga (jenis & berat sama) yang berbagi kode merek lalu
+ * digabung, harganya ditulis berurutan "IR64 RpA/RpB/RpC/kg — N karung × 50 kg (merek lalu: X)". Kelompok tanpa kode / tanpa harga tetap sendiri.
+ * Karung & kg dijumlah; tanggal harga = yang terbaru di gabungan (umur ditulis hanya bila SEMUA harganya lebih tua dari kiriman terakhir).
+ */
+export function blGabungKode(gs, terakhir) {
+  const dasar = (gs || []).filter((g) => g && g.k > 0); const grup = [];
+  dasar.forEach((g) => { const cocok = g.adaHarga && g.kode.length ? grup.find((x) => x.adaHarga && x.jenis === g.jenis && x.berat === g.berat && x.kode.some((k) => g.kode.indexOf(k) >= 0)) : null;
+    if (cocok) { cocok.anggota.push(g); g.kode.forEach((k) => { if (cocok.kode.indexOf(k) < 0) cocok.kode.push(k); }); } else grup.push({ jenis: g.jenis, berat: g.berat, adaHarga: g.adaHarga, kode: g.kode.slice(), anggota: [g] }); });
+  return grup.map((x) => { const A = x.anggota; if (A.length === 1) return A[0];
+    const harga = A.map((g) => g.harga).sort((a, b) => a - b); const k = A.reduce((a, g) => a + g.k, 0); const kg = Math.round(A.reduce((a, g) => a + g.kg, 0) * 100) / 100;
+    const basi = A.every((g) => g.basi); const tgl = A.reduce((t, g) => (String(g.tanggal || '') > t ? String(g.tanggal || '') : t), '');
+    return { gabung: true, harga: harga[0], hargaSemua: harga, jenis: x.jenis, berat: x.berat, k, kg, kode: x.kode, anggota: A,
+      teks: '• ' + (x.jenis || 'beras') + ' ' + harga.map((n) => RP(n)).join('/') + '/kg' + (basi && tgl ? ' (harga ' + blTglPendek(tgl, terakhir) + ')' : '') + ' — ' + k + ' karung × ' + x.berat + ' kg' + (x.kode.length ? ' (merek lalu: ' + x.kode.join(' / ') + ')' : '') }; });
+}
+/** owner 3 Des 2026: pindahkan SEMUA merek yang sudah diberi karung ke satu pemasok (owner biasanya belanja di satu pemasok). */
+export function pindahSemuaKe(pesan, pemasok) { const o = {}; Object.keys(pesan || {}).forEach((m) => { const x = pesan[m]; o[m] = Object.assign({}, x, { p: pemasok }); }); return o; }
+/**
  * Ubah SATU kelompok harga (owner 7 Okt; pemasok mengenalnya dari harga, jadi karungnya dibagi ke merek di dalamnya): +1 → merek yang paling cepat habis sesudah
  * pesanan (merek tanpa laju terakhir); −1 → dari merek berkarung yang paling lama cukup. Hasilnya tetap peta per merek { merk: { p, k } } (laju & sisa per merek).
  */
@@ -284,7 +306,7 @@ export function susunPesanan(pesan, pemasok, w, waHarga, janji, oleh) {
   // paket tanggal janji (owner 27 Nov 2026): janji datang boleh dipilih saat mengirim (bentuk = janji-logika jnKolomJanjiBaru; kosong = belum ada janji, diisi
   // sesudah pemasok membalas). Janji sebelum hari ini tidak dipakai. Ikut tertulis di pesan WA supaya pemasok tahu tanggal yang diminta.
   const jt = String(janji || '').trim(); const adaJanji = /^\d{4}-\d{2}-\d{2}$/.test(jt) && jt >= w.tanggal;
-  const baris = ['*Pesanan Toko Beras M.IQBAL*', tanggalPendek(w.tanggal) + ' · untuk ' + R.pemasok].concat(R.g.map((g) => g.teks)).concat(['Jumlah ' + R.karung + ' karung · ' + blKG(R.kg)]).concat(waHarga ? ['Perkiraan ' + RP(R.rp)] : []).concat(adaJanji ? ['Mohon dikirim ' + tanggalPendek(jt)] : []);
+  const baris = ['*Pesanan Toko Beras M.IQBAL*', tanggalPendek(w.tanggal) + ' · untuk ' + R.pemasok].concat(blGabungKode(R.g, R.terakhir).map((g) => g.teks)).concat(['Jumlah ' + R.karung + ' karung · ' + blKG(R.kg)]).concat(waHarga ? ['Perkiraan ' + RP(R.rp)] : []).concat(adaJanji ? ['Mohon dikirim ' + tanggalPendek(jt)] : []);
   const nomor = nomorWa(R.kontak); const tautan = 'https://wa.me/' + nomor + '?text=' + encodeURIComponent(baris.join('\n'));
   const data = { id: w.idUnik(), tanggal: w.tanggal, jam: w.jam, pemasok: R.pemasok, baris: R.d.map((b) => ({ merk: b.merk, karung: b.k, berat: b.berat, kg: b.kg, hargaPerKg: b.pakai.harga })),
     barisHarga: R.g.map((g) => ({ hargaPerKg: g.harga, berat: g.berat, jenis: g.jenis, karung: g.k, kg: g.kg, merk: g.merk.filter((b) => b.k > 0).map((b) => b.merk) })), karung: R.karung, kg: R.kg, rp: R.rp, status: 'menunggu', teks: baris.join('\n'), keNomor: nomor };
