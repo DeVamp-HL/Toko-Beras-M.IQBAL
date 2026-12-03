@@ -2404,7 +2404,7 @@ awal (`hitungStokKarungPerMerk.hppTerakhirPerKg`); keputusan 13 Sep "harga beli 
   hari mulai hanya **besok** atau **1 Jan tahun depan** (bulan lalu tidak berubah, perangkat lain sempat menerima setelan), dua ketukan, dokumen ditulis
   UTUH + `riwayatModalFifo`. Sudah berjalan → hanya bisa dimatikan; nota yang sudah tercatat tidak berubah.
 - **Mesin** (`baru/js/mesin/modal-fifo.js`, dipanggil di ujung `hitungStokKarungPerMerk`, MEMBEKUKAN ULANG atas izin owner): berlaku untuk buku yang
-  dihitung sampai hari ≥ hari mulai (`mfBerlaku`). Merek karung dijejer jadi lapisan: sisa sehari sebelum mulai bernilai rata-rata saat itu (nilai rak
+  dihitung sampai hari ≥ hari mulai (`mfMasaBerlaku`: masa berjalan ATAU masa yang sudah ditutup di `modalFifoMasa`). Merek karung dijejer jadi lapisan: sisa sehari sebelum mulai bernilai rata-rata saat itu (nilai rak
   TIDAK melompat) + kedatangan & adukan sesudahnya, urut tanggal lalu id. Sisa = lapisan terbaru → `hppTerakhirPerKg` = NILAI sisa per kg (neraca,
   nilai rak, tutup buku tetap `sisa × hppTerakhirPerKg`); `hppKeluarPerKg` / `hppKeluar(st, kg, sudah)` = modal barang yang keluar berikutnya.
   `hppRataPerKg` = angka lama (pembanding). Kunci `Wadah …` tetap rata-rata.
