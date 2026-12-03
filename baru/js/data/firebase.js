@@ -230,7 +230,8 @@ function pasangPendengar(akun) {
       return;
     }
     // koleksi berbatas (jejak logAktivitas): hanya `batas` baris terbaru yang dibaca — bukan seluruh riwayat tulisan
-    const sumber = k.batas ? query(collection(db, k.nama), orderBy(k.urut, 'desc'), limit(k.batas)) : collection(db, k.nama);
+    // v28 diperketat (owner 3 Des 2026): pendengar bersaring (pengingat Penjaga laci: tablet == true) — server hanya mengizinkan kueri yang menyaring kolom itu
+    const sumber = p.saring ? query(collection(db, k.nama), where(p.saring.kolom, '==', p.saring.nilai)) : k.batas ? query(collection(db, k.nama), orderBy(k.urut, 'desc'), limit(k.batas)) : collection(db, k.nama);
     const dengarK = () => onSnapshot(sumber, { includeMetadataChanges: true }, (snap) => {
       const daftar = [], tunda = []; const capK = {};
       // owner 7 Okt (hemat baca): KUPAS — capServer/padaServer dibuang dari isi sebelum memori (mesin beku, cadangan, katalog, penjaga kiriman tidak melihatnya);

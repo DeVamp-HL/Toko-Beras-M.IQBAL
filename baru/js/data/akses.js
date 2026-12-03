@@ -47,9 +47,12 @@ export const BACA_BEN_JANJI = ['pesananPemasok'];
 export const DOK_STAF_RUTIN = { aturanToko: ['rutin'] };
 export const BACA_RUTIN = ['rutinCek'];
 // rules v28 (K34, owner 2 Des 2026: pengingat diselesaikan / ditunda OWNER saja): keadaan PENGINGAT (selesai / ditunda / WA hari ini) dibaca PENJAGA LACI saja
-// (karyawan tidak; baris baca pengingat: owner() || staf(['ben'])) — pengingat yang sudah dibereskan owner ikut hilang di lonceng & lembar Pengingat tablet.
-// Tulis tetap owner: tablet tidak pernah menyusun dokumen pengingat (menu.js menolak sebelum menyusun).
+// (karyawan tidak; baris baca pengingat: owner() || (staf(['ben']) && resource.data.tablet == true)) — pengingat yang sudah dibereskan owner ikut hilang di lonceng
+// & lembar Pengingat tablet. Tulis tetap owner: tablet tidak pernah menyusun dokumen pengingat (menu.js menolak sebelum menyusun).
+// v28 DIPERKETAT (owner 3 Des 2026, "tutup lebih rapat"): server hanya memberi Penjaga laci dokumen bertanda tablet: true (sistem-logika SS_PENGINGAT_TABLET);
+// pendengarnya WAJIB menyaring kolom itu — tanpa saringan, server menolak seluruh pendengar (rules bukan penyaring).
 export const BACA_BEN_PENGINGAT = ['pengingat'];
+export const PENGINGAT_SARING = { kolom: 'tablet', nilai: true };
 /** Akun ini DITANDAI owner boleh membaca data uang (rules v14 bacaUangDari): Penjaga laci aktif + bacaUang. Owner tidak perlu (membaca semuanya). */
 export const bacaUangAkun = (akun) => !!akun && akun.jenis === 'aktif' && akun.peran === 'ben' && akun.bacaUang === true;
 /** Pendengar data uang akun bertanda (bentuk = pendengarPeran): kosong bila akun tidak bertanda. */
@@ -140,7 +143,7 @@ export function pendengarPeran(akun) {
   const out = BACA_STAF.concat(akun.peran === 'ben' ? BACA_BEN : []).concat(akun.peran === 'ben' ? BACA_BEN_JANJI : []).map((n) => ({ nama: n }));   // v22: + BACA_BEN (ben) · v24: + BACA_BEN_JANJI (ben)
   Object.keys(DOK_STAF).forEach((n) => out.push({ nama: n, dok: DOK_STAF[n].concat(akun.peran === 'ben' ? (DOK_BEN[n] || []).concat(DOK_BEN_PATUH[n] || []) : []).concat(DOK_STAF_RUTIN[n] || []) }));   // v16: + DOK_BEN (ben) · v22: + DOK_BEN_PATUH (ben) · v25: + DOK_STAF_RUTIN (ben & karyawan)
   BACA_RUTIN.forEach((n) => out.push({ nama: n }));   // v25: rutinCek (ben & karyawan)
-  if (akun.peran === 'ben') BACA_BEN_PENGINGAT.forEach((n) => out.push({ nama: n }));   // v28 (K34): keadaan pengingat (Penjaga laci saja)
+  if (akun.peran === 'ben') BACA_BEN_PENGINGAT.forEach((n) => out.push({ nama: n, saring: PENGINGAT_SARING }));   // v28 (K34): keadaan pengingat (Penjaga laci saja), bertanda tablet saja
   return out;
 }
 /** Batas baris per nota / hasil per adukan untuk akun ini (0 = tanpa batas: owner). Layar menyerahkannya ke logika (s.batasBaris, draf.batasHasil). */

@@ -67,8 +67,10 @@ Dikurangi dengan sengaja: `koreksiHpp` & `aturanToko/hpp` (HPP = hargaBeli `tida
 `setoranKas`, `tutupHari`, `pindahUang`, `kasbonMutasi`, `biayaBulanan`, `slipUpah`, `absenKaryawan`, `utangOwnerMutasi`, `utangPemasokMutasi`, `pemasokCatatan`,
 `titipanHarian`, `tutupBukuAcara`, `pengingat`, `pindahStok`, `tembusanStok`, `dokumenCetak`, `hargaPasar`, `hargaTerbit`, `pesananPemasok`) **tidak dibaca**.
 Rules v7 (owner 7 Okt, JS2-C): `persetujuan` DIBACA ben/karyawan (keputusan owner atas permintaan nego mereka — pendengar koleksi utuh).
-Rules v28 (K34, owner 2 Des 2026): `pengingat` DIBACA ben saja (Penjaga laci; karyawan tidak) — keadaan pengingat (selesai / ditunda) supaya yang dibereskan
-owner hilang di tablet; tulis tetap owner (`akses.js` `BACA_BEN_PENGINGAT`).
+Rules v28 (K34, owner 2 Des 2026; diperketat 3 Des): `pengingat` DIBACA ben saja (Penjaga laci; karyawan tidak) dan HANYA dokumen bertanda `tablet: true`
+(jenis yang tablet hitung sendiri, `sistem-logika.js` `SS_PENGINGAT_TABLET`) — keadaan pengingat (selesai / ditunda) supaya yang dibereskan owner hilang di
+tablet; pengingat khusus owner (pajak, setor & rekening, peringatan uang, selisih laci, opname kejutan) tertutup. Pendengar tablet menyaring `tablet == true`
+(`akses.js` `BACA_BEN_PENGINGAT` + `PENGINGAT_SARING`); tulis tetap owner.
 Akibat untuk pendengar (Tahap 3): `aturanToko` & `pengaturan` untuk bukan-owner didengarkan **per dokumen**, bukan per koleksi — rules
 tidak menyaring, jadi pendengar koleksi akan ditolak utuh.
 

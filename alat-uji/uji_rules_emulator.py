@@ -238,10 +238,12 @@ KONTROL_V20 = [
 # dan atas firestore.rules.v27 — yang berbeda WAJIB persis periksa_rules.BEDA_V27. Kontrol: ubahan v28 dirusak. Jangkar = baris baca + akhir blok pengingat + awal blok
 # persetujuan (baris baca staf(['ben']) kembar di kepatuhanCek & pesananPemasok).
 KONTROL_V28 = [
-    ('Penjaga laci tidak membaca pengingat (ubahan v28 dicabut)', [("      allow read: if owner() || staf(['ben']);\n      allow write: if owner();\n    }\n\n    match /persetujuan/{id} {", "      allow read: if owner();\n      allow write: if owner();\n    }\n\n    match /persetujuan/{id} {")], ['★PG3', '★PG4']),
-    ('karyawan ikut membaca pengingat', [("      allow read: if owner() || staf(['ben']);\n      allow write: if owner();\n    }\n\n    match /persetujuan/{id} {", "      allow read: if owner() || staf(['ben', 'karyawan']);\n      allow write: if owner();\n    }\n\n    match /persetujuan/{id} {")], ['★PG5', '★PG6']),
-    ('Penjaga laci nonaktif ikut membaca pengingat', [("      allow read: if owner() || staf(['ben']);\n      allow write: if owner();\n    }\n\n    match /persetujuan/{id} {", "      allow read: if owner() || (masuk() && akun().peran == 'ben');\n      allow write: if owner();\n    }\n\n    match /persetujuan/{id} {")], ['★PG7']),
-    ('Penjaga laci boleh menyelesaikan & menunda pengingat', [("      allow read: if owner() || staf(['ben']);\n      allow write: if owner();\n    }\n\n    match /persetujuan/{id} {", "      allow read: if owner() || staf(['ben']);\n      allow write: if owner() || staf(['ben']);\n    }\n\n    match /persetujuan/{id} {")], ['★PG8', '★PG9']),
+    ('Penjaga laci tidak membaca pengingat (ubahan v28 dicabut)', [("      allow read: if owner() || (staf(['ben']) && resource.data.tablet == true);\n      allow write: if owner();\n    }\n\n    match /persetujuan/{id} {", "      allow read: if owner();\n      allow write: if owner();\n    }\n\n    match /persetujuan/{id} {")], ['★PG3', '★PG4']),
+    ('karyawan ikut membaca pengingat', [("      allow read: if owner() || (staf(['ben']) && resource.data.tablet == true);\n      allow write: if owner();\n    }\n\n    match /persetujuan/{id} {", "      allow read: if owner() || staf(['ben', 'karyawan']);\n      allow write: if owner();\n    }\n\n    match /persetujuan/{id} {")], ['★PG5', '★PG6']),
+    ('Penjaga laci nonaktif ikut membaca pengingat', [("      allow read: if owner() || (staf(['ben']) && resource.data.tablet == true);\n      allow write: if owner();\n    }\n\n    match /persetujuan/{id} {", "      allow read: if owner() || (masuk() && akun().peran == 'ben');\n      allow write: if owner();\n    }\n\n    match /persetujuan/{id} {")], ['★PG7']),
+    ('Penjaga laci boleh menyelesaikan & menunda pengingat', [("      allow read: if owner() || (staf(['ben']) && resource.data.tablet == true);\n      allow write: if owner();\n    }\n\n    match /persetujuan/{id} {", "      allow read: if owner() || staf(['ben']);\n      allow write: if owner() || staf(['ben']);\n    }\n\n    match /persetujuan/{id} {")], ['★PG8', '★PG9']),
+    # owner 3 Des 2026 ("tutup lebih rapat"): tanda tablet tidak diperiksa → pengingat khusus owner, pengingat lama tanpa tanda & kueri tanpa saringan terbuka
+    ('Penjaga laci membaca pengingat tanpa memeriksa tanda tablet', [("      allow read: if owner() || (staf(['ben']) && resource.data.tablet == true);\n      allow write: if owner();\n    }\n\n    match /persetujuan/{id} {", "      allow read: if owner() || staf(['ben']);\n      allow write: if owner();\n    }\n\n    match /persetujuan/{id} {")], ['★PG13', '★PG14', '★PG15']),
 ]
 # ---- V27 (owner 28 Nov 2026, tablet saat owner pergi): kasus ★TP docs/uji-rules-v27.md (periksa_rules.KASUS_V27) atas firestore.rules (v27) dan atas firestore.rules.v26 —
 # yang berbeda WAJIB persis periksa_rules.BEDA_V26. Kontrol: ubahan v27 dirusak.
@@ -504,8 +506,9 @@ def token(akun):
     return b({'alg': 'none', 'typ': 'JWT'}) + '.' + b(muatan) + '.'
 
 
-def operasi(op, kol, id_, data, akun):
-    """SATU operasi kasus dengan token akun → ('LOLOS' | 'DITOLAK' | 'GALAT', keterangan)."""
+def operasi(op, kol, id_, data, akun, saring=None):
+    """SATU operasi kasus dengan token akun → ('LOLOS' | 'DITOLAK' | 'GALAT', keterangan). saring = (kolom, nilai): list dijalankan sebagai KUERI
+    where kolom == nilai (pendengar tablet pengingat v28, owner 3 Des 2026) — rules bukan penyaring: list tanpa saringan dinilai atas kuerinya, bukan isinya."""
     k = {'Authorization': 'Bearer ' + token(akun)} if akun else {}   # v23: akun None = tamu tanpa login (halaman cek bon)
     komit = FS + '/v1/' + DB + '/documents:commit'
     if op in ('create', 'update'):
@@ -515,6 +518,9 @@ def operasi(op, kol, id_, data, akun):
         kode, isi = rest('POST', komit, {'writes': [w]}, k)
     elif op == 'delete': kode, isi = rest('POST', komit, {'writes': [{'delete': nama_dok(kol + '/' + id_)}]}, k)
     elif op == 'get': kode, isi = rest('GET', FS + '/v1/' + DB + '/documents/' + kol + '/' + urllib.parse.quote(id_, safe=''), kepala=k)
+    elif op == 'list' and saring:
+        q = {'structuredQuery': {'from': [{'collectionId': kol}], 'where': {'fieldFilter': {'field': {'fieldPath': saring[0]}, 'op': 'EQUAL', 'value': ke_kolom({saring[0]: saring[1]})[0][saring[0]]}}, 'limit': 5}}
+        kode, isi = rest('POST', FS + '/v1/' + DB + '/documents:runQuery', q, k)
     elif op == 'list': kode, isi = rest('GET', FS + '/v1/' + DB + '/documents/' + kol + '?pageSize=5', kepala=k)
     else: raise ValueError(op)
     ket = '' if 200 <= kode < 300 else ('HTTP %d %s' % (kode, (isi.get('error') or {}).get('status', '') if isinstance(isi, dict) else str(isi)[:80]))
@@ -542,7 +548,7 @@ def jalankan_kasus(K, J, wajib):
         idg, isi, db = isi_kasus(K, J)
         if idg != id_: r['jalurDigeser'] = kol + '/' + idg
         kosongkan(); isi_admin(db)
-        h, ket = operasi(op, kol, idg, isi, P.AKUN_UJI[aud])
+        h, ket = operasi(op, kol, idg, isi, P.AKUN_UJI[aud], getattr(P, 'SARING_V28', {}).get(no))
     except Exception as e: h, ket = 'GALAT', 'alat uji: ' + str(e)[:300]
     r.update(hasil=h, ket=ket, ok=(h == r['wajib']))
     return r
@@ -1596,7 +1602,7 @@ def kontrol():
         ('kolom Wajib ★P20 di docs dibalik (DITOLAK → LOLOS)', {'dok': re.sub(r'(\n\| 7 \| ★P20 \|[^\n]*?\| )DITOLAK( \|)', r'\1LOLOS\2', D)}, 'kolom "Wajib"'),
         ('rules v8: usul harga atas nama orang lain (model v8 ikut berubah)', {'rules': R.replace(" && d.get('usulUid', '') == request.auth.uid", "")}, 'model v8 = kolom Wajib'),
         # K34: rules v28 — Penjaga laci tidak membaca pengingat lagi → model v28 (★PG3, ★PG4) wajib berbunyi
-        ('rules v28: baca pengingat kembali owner saja (model v28 ikut berubah)', {'rules': R.replace("      allow read: if owner() || staf(['ben']);\n      allow write: if owner();\n    }\n\n    match /persetujuan/{id} {", "      allow read: if owner();\n      allow write: if owner();\n    }\n\n    match /persetujuan/{id} {")}, 'model v28 = kolom Wajib'),
+        ('rules v28: baca pengingat kembali owner saja (model v28 ikut berubah)', {'rules': R.replace("      allow read: if owner() || (staf(['ben']) && resource.data.tablet == true);\n      allow write: if owner();\n    }\n\n    match /persetujuan/{id} {", "      allow read: if owner();\n      allow write: if owner();\n    }\n\n    match /persetujuan/{id} {")}, 'model v28 = kolom Wajib'),
         ('rules v7: suku pintu tanpa batas waktu (model ikut berubah)', {'rules': R.replace("\n        && request.time < p.data.sampai ? int(p.data.tahun) : 0;", " ? int(p.data.tahun) : 0;")}, 'model v7 = kolom Wajib'),
         ('kasir darurat tanpa cap jam server (:commit tanpa updateTransforms)', {'html': Hh.replace(",\n        updateTransforms: [{ fieldPath: 'capServer', setToServerValue: 'REQUEST_TIME' }] }] })", " }] })")}, 'server palsu: kasir-v33'),
         ('kasir darurat tanpa cara lama (ditolak langsung ke "ditolak")', {'html': Hh.replace("          if (bercap) { kirimItem(item, false, true); return; }", "")}, 'server palsu menolak'),

@@ -243,6 +243,21 @@ ok('K34: yang menyelesaikan / menunda / mengatur pengingat = owner (tanpa akun =
 var nmP34 = function (a) { return pendengarPeran(a).map(function (p) { return p.nama; }); };
 ok('K34 (rules v28): tablet Penjaga laci mendengar koleksi pengingat (sekali); karyawan TIDAK; owner tetap',
   nmP34(BEN34).filter(function (n) { return n === 'pengingat'; }).length === 1 && nmP34(KRY34).indexOf('pengingat') < 0 && nmP34(OWN34).indexOf('pengingat') >= 0, J([nmP34(BEN34).length, nmP34(KRY34).length]));
+// K34-T (owner 3 Des 2026, "tutup lebih rapat"): server hanya memberi tablet keadaan pengingat bertanda tablet == true → pendengar tablet WAJIB menyaring
+var sr34 = function (a) { var p = pendengarPeran(a).filter(function (x) { return x.nama === 'pengingat'; })[0]; return p ? p.saring || null : 'tidak ada'; };
+ok('K34-T pendengar: pengingat di tablet Penjaga laci disaring tablet == true (tanpa saringan server menolak seluruh pendengar); pendengar owner tanpa saringan',
+  J(sr34(BEN34)) === J({ kolom: 'tablet', nilai: true }) && sr34(OWN34) === null, J([sr34(BEN34), sr34(OWN34)]));
+var dobel34 = SS_JENIS_PENGINGAT.filter(function (j) { return (SS_PENGINGAT_TABLET.indexOf(j.id) >= 0) === (SS_PENGINGAT_KHUSUS_OWNER.indexOf(j.id) >= 0); }).map(function (j) { return j.id; });
+ok('K34-T daftar: tiap jenis pengingat ada di TEPAT SATU daftar (tablet / owner saja) — jenis baru tanpa tempat = gagal; uang & laci & pajak & kejutan owner saja',
+  dobel34.length === 0 && SS_PENGINGAT_TABLET.concat(SS_PENGINGAT_KHUSUS_OWNER).every(function (id) { return SS_JENIS_PENGINGAT.some(function (j) { return j.id === id; }); })
+  && ['pajak', 'setor', 'rekening', 'kejutan', 'anggaran', 'susut', 'hpp', 'harga', 'untungKg', 'kas', 'laci', 'jelaskan'].every(function (id) { return SS_PENGINGAT_KHUSUS_OWNER.indexOf(id) >= 0 && !ssPengingatTablet(id); }), J(dobel34));
+var pgT34 = function (id, jenis) { return { id: id, jenis: jenis, kunci: id, jatuh: '2026-09-21', teks: 'Uji ' + jenis, sisa: 0, tunda: 0, tundaKali: 0, selesai: false }; };
+var tb34 = function (r) { return r && r.dokumen ? r.dokumen[0].data.tablet : 'tolak'; };
+ok('K34-T dokumen: selesai / tunda / WA menulis tablet true untuk jenis tablet (bon, kemasan, cadangan, janji) dan false untuk jenis owner (pajak, kas, laci)',
+  tb34(susunSelesaiPengingat(pgT34('kemasan|x', 'kemasan'), '', W)) === true && tb34(susunTundaPengingat(pgT34('cadangan|x', 'cadangan'), W)) === true && tb34(susunTundaPengingat(pg('bon|401'), W)) === true
+  && tb34(susunWaPengingat(KINI, pg('janji|pak darto|2026-09-17'), W, false)) === true
+  && tb34(susunSelesaiPengingat(pgT34('pajak|x', 'pajak'), '', W)) === false && tb34(susunTundaPengingat(pgT34('kas|x', 'kas'), W)) === false && tb34(susunSelesaiPengingat(pgT34('laci|x', 'laci'), '', W)) === false,
+  J([tb34(susunSelesaiPengingat(pgT34('kemasan|x', 'kemasan'), '', W)), tb34(susunSelesaiPengingat(pgT34('pajak|x', 'pajak'), '', W))]));
 // keadaan yang terbaca = pengingat yang dibereskan owner hilang dari daftar aktif (tablet sebelum v28 tidak punya keadaan: tetap tampil)
 var PG34 = cacheMentah('pengingat').slice(); var adaCad34 = function () { return ssPengingat(KINI, LOKAL).aktif.some(function (p) { return p.id === 'cadangan|2026-09-16'; }); };
 var sudah34 = adaCad34(); pasok('pengingat', []); var tanpa34 = adaCad34(); pasok('pengingat', PG34);
@@ -578,7 +593,12 @@ if __name__ == '__main__':
         if not gL or gL == ['BASI']: kode = 3
         # K34 (owner 2 Des 2026): pengingat owner saja — layar asli (modul_es, jangkar wajib tepat 1×), statis penangan, logika & pendengar
         rusak['K34: penyelesai pengingat = siapa saja (ssPengingatOwner selalu benar)'] = js.replace("const ssPengingatOwner = (akun) => !akun || akun.jenis === 'owner';", "const ssPengingatOwner = (akun) => true;")
-        rusak['K34: tablet Penjaga laci tidak mendengar pengingat (pendengarPeran)'] = js.replace("\n  if (akun.peran === 'ben') BACA_BEN_PENGINGAT.forEach((n) => out.push({ nama: n }));", "")
+        rusak['K34: tablet Penjaga laci tidak mendengar pengingat (pendengarPeran)'] = js.replace("\n  if (akun.peran === 'ben') BACA_BEN_PENGINGAT.forEach((n) => out.push({ nama: n, saring: PENGINGAT_SARING }));", "")
+        # K34-T (owner 3 Des 2026, rules v28 "tutup lebih rapat"): saringan pendengar tablet & tanda tablet di dokumen pengingat
+        rusak['K34-T: pendengar pengingat tablet tanpa saringan tablet == true'] = js.replace("BACA_BEN_PENGINGAT.forEach((n) => out.push({ nama: n, saring: PENGINGAT_SARING }));", "BACA_BEN_PENGINGAT.forEach((n) => out.push({ nama: n }));")
+        rusak['K34-T: opname kejutan (owner saja) ikut daftar tablet'] = js.replace("const SS_PENGINGAT_TABLET = ['bon',", "const SS_PENGINGAT_TABLET = ['kejutan', 'bon',")
+        rusak['K34-T: dokumen pengingat tanpa tanda tablet'] = js.replace("tambahan, { tablet: ssPengingatTablet(p.jenis) }) });", "tambahan) });")
+        rusak['K34-T: semua dokumen pengingat bertanda tablet (pajak & uang ikut terbaca)'] = js.replace("{ tablet: ssPengingatTablet(p.jenis) }", "{ tablet: true }")
         rusak['K34: karyawan ikut mendengar pengingat'] = js.replace("if (akun.peran === 'ben') BACA_BEN_PENGINGAT.forEach(", "BACA_BEN_PENGINGAT.forEach(")
         # sanggahan K34 (3 Des 2026): petunjuk uang pelanggan & tugas Penjaga laci di kalimat tablet
         rusak['sanggahan K34: panel tablet tanpa Pelanggan → Bon (kalimat owner untuk semua jenis)'] = js.replace("const ssPengingatKalimatLihat = (p, akun) => (p && SS_PENGINGAT_UANG_PELANGGAN.indexOf(p.jenis) >= 0 && ssBuatStaf(akun, 'piutangMutasi') ? SS_PENGINGAT_BAYAR_PELANGGAN : SS_PENGINGAT_OWNER);", "const ssPengingatKalimatLihat = (p, akun) => SS_PENGINGAT_OWNER;")

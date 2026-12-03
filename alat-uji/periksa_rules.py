@@ -2982,7 +2982,8 @@ def periksa_v27(rules, r26, c27, akses_js):
 
 # ---- v28 (K34, owner 2 Des 2026: pengingat diselesaikan / ditunda OWNER saja): baca pengingat + Penjaga laci (staf(['ben'])) — satu baris, tanpa fungsi baru ----
 # Bentuk sesudah komentar dibuang: baris "allow read, write: if owner();" v27 dipecah jadi baca (owner atau Penjaga laci) & tulis (owner).
-PG_BARU_V28 = "\n      allow read: if owner() || staf(['ben']);\n      allow write: if owner();"
+# owner 3 Des 2026 ("tutup lebih rapat"): baca Penjaga laci HANYA dokumen bertanda tablet: true (sistem-logika SS_PENGINGAT_TABLET; pendengar tablet menyaring kolom itu)
+PG_BARU_V28 = "\n      allow read: if owner() || (staf(['ben']) && resource.data.tablet == true);\n      allow write: if owner();"
 PG_LAMA_V28 = "\n      allow read, write: if owner();"
 V27_TEKS = None   # kontrol: pengganti isi firestore.rules.v27
 BANDING_V27 = True
@@ -2991,14 +2992,20 @@ AKSES_V28_TEKS = None   # kontrol: pengganti isi baru/js/data/akses.js (bagian v
 # ---- MODEL v28: kasus ★PG docs/uji-rules-v28.md — staf = U11 (ben, uid-uji-b); karyawan = U11_KARYAWAN; nonaktif = U11_MATI. Isi pengingat = CONTOH (kemasan).
 PG_ID = 'pg-uji-1'
 PG_DOK = dict({'id': PG_ID, 'jenis': 'kemasan', 'kunci': 'Contoh 5 kg|2026-10-20', 'jatuh': '2026-10-20', 'teks': 'Contoh 5 kg baik dipakai sebelum 20 Okt 2026', 'tanggal': '2026-10-09',
-               'jam': '10:00', 'status': 'selesai', 'catatan': 'Sudah dipakai', 'tundaHari': 0, 'tundaKali': 0}, **FD_ATR)
-DB_PG = {'pengingat/' + PG_ID: PG_DOK}
+               'jam': '10:00', 'status': 'selesai', 'catatan': 'Sudah dipakai', 'tundaHari': 0, 'tundaKali': 0, 'tablet': True}, **FD_ATR)
+# owner 3 Des 2026 ("tutup lebih rapat"): pengingat KHUSUS OWNER (pajak, tablet: false) & pengingat LAMA tanpa tanda (ditulis sebelum tanda ada) — keduanya tertutup bagi tablet
+PG_ID2, PG_ID3 = 'pg-uji-2', 'pg-uji-3'
+PG_DOK_OWNER = dict(PG_DOK, id=PG_ID2, jenis='pajak', kunci='2026-10', jatuh='2026-11-15', teks='Setor PPh final Oktober 2026 (CONTOH)', catatan='Sudah disetor', tablet=False)
+PG_DOK_LAMA = dict((k, v) for k, v in dict(PG_DOK, id=PG_ID3).items() if k != 'tablet')
+DB_PG = {'pengingat/' + PG_ID: PG_DOK, 'pengingat/' + PG_ID2: PG_DOK_OWNER, 'pengingat/' + PG_ID3: PG_DOK_LAMA}
+# kasus yang di emulator dijalankan sebagai KUERI BERSARING (pendengar tablet: where tablet == true); model penafsir mini menilai dokumen bertanda itu
+SARING_V28 = {'★PG4': ('tablet', True)}
 WAJIB_V28 = ['★PG1', '★PG2']
 KASUS_V28 = [
     ('★PG1', 'owner membaca keadaan pengingat', 'owner', 'get', 'pengingat', PG_ID, None, DB_PG, True, 0),
     ('★PG2', 'owner menyelesaikan pengingat', 'owner', 'create', 'pengingat', PG_ID, dict(PG_DOK, oleh='Owner', olehUid='uid-uji', diubahOleh='Owner', diubahOlehUid='uid-uji'), None, True, 0),
     ('★PG3', 'Penjaga laci membaca keadaan pengingat', 'staf', 'get', 'pengingat', PG_ID, None, DB_PG, True, 1),
-    ('★PG4', 'Penjaga laci mendengar seluruh koleksi pengingat (pendengar tablet)', 'staf', 'list', 'pengingat', PG_ID, None, DB_PG, True, 1),
+    ('★PG4', 'Penjaga laci mendengar pengingat bertanda tablet (pendengar tablet, saringan tablet == true)', 'staf', 'list', 'pengingat', PG_ID, None, DB_PG, True, 1),
     ('★PG5', 'karyawan membaca pengingat', 'staf', 'get', 'pengingat', PG_ID, None, dict(DB_PG, **U11_KARYAWAN), False, None),
     ('★PG6', 'karyawan mendengar seluruh koleksi pengingat', 'staf', 'list', 'pengingat', PG_ID, None, dict(DB_PG, **U11_KARYAWAN), False, None),
     ('★PG7', 'Penjaga laci NONAKTIF membaca pengingat', 'staf', 'get', 'pengingat', PG_ID, None, dict(DB_PG, **U11_MATI), False, None),
@@ -3007,6 +3014,10 @@ KASUS_V28 = [
     ('★PG10', 'Penjaga laci menghapus pengingat', 'staf', 'delete', 'pengingat', PG_ID, None, DB_PG, False, None),
     ('★PG11', 'kasir@ membaca pengingat', 'kasir', 'get', 'pengingat', PG_ID, None, DB_PG, False, None),
     ('★PG12', 'akun belum terdaftar membaca pengingat', 'baru', 'get', 'pengingat', PG_ID, None, DB_PG, False, None),
+    ('★PG13', 'Penjaga laci membaca pengingat KHUSUS OWNER (pajak, tanda tablet: false)', 'staf', 'get', 'pengingat', PG_ID2, None, DB_PG, False, None),
+    ('★PG14', 'Penjaga laci membaca pengingat LAMA tanpa tanda tablet', 'staf', 'get', 'pengingat', PG_ID3, None, DB_PG, False, None),
+    ('★PG15', 'Penjaga laci mendengar koleksi pengingat TANPA saringan tablet', 'staf', 'list', 'pengingat', PG_ID2, None, DB_PG, False, None),
+    ('★PG16', 'owner mendengar seluruh koleksi pengingat (tanpa saringan)', 'owner', 'list', 'pengingat', PG_ID2, None, DB_PG, True, 0),
 ]
 BEDA_V27 = {'★PG3', '★PG4'}   # yang DIBUKA v28; lain wajib sama
 
@@ -3026,16 +3037,21 @@ def periksa_v28(rules, r27, c28, akses_js):
     cacat = list(c28); B = blok_rules(rules); rata = lambda t: re.sub(r'\s+', ' ', t).strip()
     for op in OPERASI:
         xs = [rata(x) for x in allow(B.get('pengingat', ''), op)]
-        w = "if owner() || staf(['ben'])" if op in ('get', 'list') else 'if owner()'
-        if xs != [w]: cacat.append('pengingat: allow %s bukan "%s" (v28 — baca owner & Penjaga laci, tulis owner saja): %s' % (op, w, xs))
+        w = "if owner() || (staf(['ben']) && resource.data.tablet == true)" if op in ('get', 'list') else 'if owner()'
+        if xs != [w]: cacat.append('pengingat: allow %s bukan "%s" (v28 — baca owner & Penjaga laci bertanda tablet, tulis owner saja): %s' % (op, w, xs))
     ak = AKSES_V28_TEKS if AKSES_V28_TEKS is not None else akses_js
     bp = daftar_js(ak, 'BACA_BEN_PENGINGAT')
     if bp != ['pengingat']: cacat.append("akses.js BACA_BEN_PENGINGAT bukan cermin v28 (['pengingat'] — keadaan pengingat dibaca Penjaga laci): %s" % bp)
     for nama in ('BACA_STAF', 'BACA_RUTIN', 'BACA_BEN', 'BACA_BEN_JANJI', 'BACA_UANG'):
         if 'pengingat' in (daftar_js(ak, nama) or []): cacat.append('akses.js %s memuat pengingat — v28: hanya Penjaga laci, lewat BACA_BEN_PENGINGAT' % nama)
     mp = re.search(r'export function pendengarPeran\(akun\) \{(.*?)\n\}', ak, re.S)
-    if not mp or "\n  if (akun.peran === 'ben') BACA_BEN_PENGINGAT.forEach((n) => out.push({ nama: n }));" not in mp.group(1):
-        cacat.append('akses.js pendengarPeran tidak memasang pendengar pengingat untuk Penjaga laci saja (v28)')
+    if not mp or "\n  if (akun.peran === 'ben') BACA_BEN_PENGINGAT.forEach((n) => out.push({ nama: n, saring: PENGINGAT_SARING }));" not in mp.group(1):
+        cacat.append('akses.js pendengarPeran tidak memasang pendengar pengingat BERSARING (PENGINGAT_SARING) untuk Penjaga laci saja (v28)')
+    if "\nexport const PENGINGAT_SARING = { kolom: 'tablet', nilai: true };" not in ak:
+        cacat.append("akses.js PENGINGAT_SARING bukan cermin v28 ({ kolom: 'tablet', nilai: true } = resource.data.tablet == true)")
+    fb = baca('baru/js/data/firebase.js')
+    if "const sumber = p.saring ? query(collection(db, k.nama), where(p.saring.kolom, '==', p.saring.nilai)) :" not in fb:
+        cacat.append('firebase.js pasangPendengar tidak memasang kueri bersaring untuk pendengar ber-saring (pengingat tablet ditolak utuh oleh v28)')
     v27 = V27_TEKS if V27_TEKS is not None else baca('firestore.rules.v27')
     a, b = rata(r27), rata(tanpa_komentar(v27))
     if BANDING_V27 and a != b:
@@ -3407,10 +3423,10 @@ if __name__ == '__main__':
             'v27: foto bukti bukan gambar': R.replace(" && d.base64.size() <= 960000 && d.get('jenis', '') in ['image/jpeg', 'image/png', 'image/webp']\n        && d.keys().hasOnly(['id', 'tugasId'", " && d.base64.size() <= 960000\n        && d.keys().hasOnly(['id', 'tugasId'"),
             'v27: foto bukti dibaca staf': R.replace("    match /fotoBukti/{id} {\n      allow read: if owner();", "    match /fotoBukti/{id} {\n      allow read: if owner() || staf(['ben', 'karyawan']);"),
             # v28 (K34): pengingat dibaca Penjaga laci saja, tulis owner — jangkar = akhir blok pengingat + awal blok persetujuan (baris baca staf(['ben']) kembar di kepatuhanCek & pesananPemasok)
-            'v28: baca pengingat tanpa baris staf (Penjaga laci ditolak)': R.replace("      allow read: if owner() || staf(['ben']);\n      allow write: if owner();\n    }\n\n    match /persetujuan/{id} {", "      allow read: if owner();\n      allow write: if owner();\n    }\n\n    match /persetujuan/{id} {"),
-            'v28: karyawan ikut membaca pengingat': R.replace("      allow read: if owner() || staf(['ben']);\n      allow write: if owner();\n    }\n\n    match /persetujuan/{id} {", "      allow read: if owner() || staf(['ben', 'karyawan']);\n      allow write: if owner();\n    }\n\n    match /persetujuan/{id} {"),
-            'v28: Penjaga laci boleh menulis pengingat': R.replace("      allow read: if owner() || staf(['ben']);\n      allow write: if owner();\n    }\n\n    match /persetujuan/{id} {", "      allow read: if owner() || staf(['ben']);\n      allow write: if owner() || stafBuat(['ben']);\n    }\n\n    match /persetujuan/{id} {"),
-            'v28: siapa pun yang login membaca pengingat': R.replace("      allow read: if owner() || staf(['ben']);\n      allow write: if owner();\n    }\n\n    match /persetujuan/{id} {", "      allow read: if owner() || masuk();\n      allow write: if owner();\n    }\n\n    match /persetujuan/{id} {"),
+            'v28: baca pengingat tanpa baris staf (Penjaga laci ditolak)': R.replace("      allow read: if owner() || (staf(['ben']) && resource.data.tablet == true);\n      allow write: if owner();\n    }\n\n    match /persetujuan/{id} {", "      allow read: if owner();\n      allow write: if owner();\n    }\n\n    match /persetujuan/{id} {"),
+            'v28: karyawan ikut membaca pengingat': R.replace("      allow read: if owner() || (staf(['ben']) && resource.data.tablet == true);\n      allow write: if owner();\n    }\n\n    match /persetujuan/{id} {", "      allow read: if owner() || staf(['ben', 'karyawan']);\n      allow write: if owner();\n    }\n\n    match /persetujuan/{id} {"),
+            'v28: Penjaga laci boleh menulis pengingat': R.replace("      allow read: if owner() || (staf(['ben']) && resource.data.tablet == true);\n      allow write: if owner();\n    }\n\n    match /persetujuan/{id} {", "      allow read: if owner() || (staf(['ben']) && resource.data.tablet == true);\n      allow write: if owner() || stafBuat(['ben']);\n    }\n\n    match /persetujuan/{id} {"),
+            'v28: siapa pun yang login membaca pengingat': R.replace("      allow read: if owner() || (staf(['ben']) && resource.data.tablet == true);\n      allow write: if owner();\n    }\n\n    match /persetujuan/{id} {", "      allow read: if owner() || masuk();\n      allow write: if owner();\n    }\n\n    match /persetujuan/{id} {"),
             'v26: tanda foto berjenis bebas': R.replace(" && d.get('jenis', '') in ['bon', 'tunai'] && d.get('tanggal', 0) is string", " && d.get('tanggal', 0) is string"),
             'v26: Penjaga laci membaca tanda foto': R.replace("    match /fotoTanda/{id} {\n      allow read: if owner();", "    match /fotoTanda/{id} {\n      allow read: if owner() || staf(['ben']);"),
             'v26: tautan Dasbor terbaca walau sudah lewat': R.replace("allow get: if kode.size() >= 20 && resource.data.sampai > request.time;", "allow get: if kode.size() >= 20;"),
@@ -3623,7 +3639,9 @@ if __name__ == '__main__':
                                        'v28: kolom Wajib ★PG8 di docs dibalik (DITOLAK → LOLOS)': (re.sub(r'(\n\| ★PG8 \|[^\n]*?\| )DITOLAK( \|)', r'\1LOLOS\2', DOK28), None, None),
                                        'v28: salinan firestore.rules.v27 sudah membuka pengingat (pembanding ikut berubah)': (None, V27S.replace("    match /pengingat/{id} {\n      allow read, write: if owner();", "    match /pengingat/{id} {\n      allow read: if owner() || staf(['ben']);\n      allow write: if owner();"), None),
                                        "v28: akses.js tanpa 'pengingat' (tablet Penjaga laci tidak mendengar)": (None, None, AK28.replace("export const BACA_BEN_PENGINGAT = ['pengingat'];", "export const BACA_BEN_PENGINGAT = [];")),
-                                       'v28: pendengar pengingat tidak dipasang di pendengarPeran': (None, None, AK28.replace("\n  if (akun.peran === 'ben') BACA_BEN_PENGINGAT.forEach((n) => out.push({ nama: n }));", "")),
+                                       'v28: pendengar pengingat tidak dipasang di pendengarPeran': (None, None, AK28.replace("\n  if (akun.peran === 'ben') BACA_BEN_PENGINGAT.forEach((n) => out.push({ nama: n, saring: PENGINGAT_SARING }));", "")),
+                                       'v28: pendengar pengingat tablet tanpa saringan (ditolak utuh oleh v28)': (None, None, AK28.replace("out.push({ nama: n, saring: PENGINGAT_SARING })", "out.push({ nama: n })")),
+                                       'v28: saringan pengingat menunjuk kolom lain': (None, None, AK28.replace("export const PENGINGAT_SARING = { kolom: 'tablet', nilai: true };", "export const PENGINGAT_SARING = { kolom: 'untukTablet', nilai: true };")),
                                        'v28: pendengar pengingat untuk karyawan juga': (None, None, AK28.replace("if (akun.peran === 'ben') BACA_BEN_PENGINGAT.forEach(", "BACA_BEN_PENGINGAT.forEach(")),
                                        'v28: pengingat masuk BACA_STAF (karyawan ikut mendengar)': (None, None, AK28.replace("'cekGudang', 'ambilBarang'];", "'cekGudang', 'ambilBarang', 'pengingat'];")),
                                        'v28 (sanggahan K34): docs tidak menyebut pita merah Jual': (DOK28.replace('**pita merah `koleksi ditolak server: pengingat`**', '**pita merah**', 1), None, None),
@@ -3731,7 +3749,7 @@ if __name__ == '__main__':
     if c: print('RULES CACAT (%d):' % len(c)); [print('   ✗ ' + x) for x in c]; sys.exit(2)
     KOL, TMIN = kp_js()
     nS = sum(1 for k in KASUS_BUKU if k[4]); nT = len(KASUS_BUKU) - nS
-    print('RULES v28 LULUS: v28 = firestore.rules.v27 + pengingat dibaca Penjaga laci (owner() || staf([\'ben\'])); karyawan tidak; menyelesaikan / menunda / WA tetap owner (model %d kasus ★PG, beda v27 = %d kasus).' % (len(KASUS_V28), len(BEDA_V27)))
+    print('RULES v28 LULUS: v28 = firestore.rules.v27 + pengingat bertanda tablet dibaca Penjaga laci (owner() || (staf([\'ben\']) && resource.data.tablet == true); khusus owner & tanpa tanda tidak); karyawan tidak; menyelesaikan / menunda / WA tetap owner (model %d kasus ★PG, beda v27 = %d kasus).' % (len(KASUS_V28), len(BEDA_V27)))
     print('RULES v27 LULUS: v27 = firestore.rules.v26 + tablet saat owner pergi (fotoBon dibaca Penjaga laci bertanda hakFotoNota; usul tablet hargaJual · belanja · kabarToko · tugasSelesai atas nama penulisnya; absen jaga jagaLog dan foto bukti fotoBukti dibaca owner).')
     print('RULES v26 LULUS: v26 = firestore.rules.v25 + foto nota kedatangan dari tablet Penjaga laci (fotoBon create atas nama penulisnya, idBon = id kedatangan, kolom dibatasi; baca & hapus owner) + tanda foto (fotoTanda: tanpa gambar, jenis bon|tunai; dibaca owner) + tautan beku Dasbor (dasborPublik: get tanpa login per kode ≥ 20 huruf SELAMA belum lewat sampai; tulis owner, sampai ≤ 91 hari) (model %d kasus ★FD, beda v25 = %d kasus) · ' % (len(KASUS_V26), len(BEDA_V25))
           + 'v25 = firestore.rules.v24 + daftar centang rutin dari tablet / HP staf (aturanToko/rutin dibaca Penjaga laci & karyawan; rutinCek: centang atas nama penulisnya, butir & putaran berbentuk tetap, catatan ≤ 160; ubah & hapus owner) (model %d kasus ★O, beda v24 = %d kasus) · ' % (len(KASUS_V25), len(BEDA_V24))

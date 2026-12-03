@@ -8,14 +8,18 @@ baru, tidak ada blok baru, tidak ada yang lain berubah — `alat-uji/periksa_rul
 1. **(v28-1) `pengingat` read: + Penjaga laci (`staf(['ben'])`)** — keputusan owner 2 Des 2026 (butir sistem-lonceng · SL-4): pengingat **diselesaikan dan ditunda
    owner saja**. Dulu tablet melihat tombol SELESAI / tunda / kirim WA yang selalu ditolak server (tulis pengingat = owner), dan pengingat yang sudah dibereskan
    owner tidak hilang di tablet karena tablet tidak boleh membaca keadaannya. Sekarang:
-   - read: owner, atau Penjaga laci yang aktif — tablet Penjaga laci mendengar koleksi `pengingat` (pendengar koleksi utuh), jadi yang sudah selesai / ditunda owner
-     ikut hilang dari lonceng dan lembar Pengingat tablet. **Karyawan TIDAK**, akun nonaktif tidak, kasir@ tidak;
+   - read: owner, atau Penjaga laci yang aktif **untuk dokumen bertanda `tablet: true` saja** — tablet Penjaga laci mendengar koleksi `pengingat` dengan saringan
+     `tablet == true`, jadi yang sudah selesai / ditunda owner ikut hilang dari lonceng dan lembar Pengingat tablet. **Karyawan TIDAK**, akun nonaktif tidak, kasir@ tidak;
    - tulis (selesai / tunda / WA hari ini) & hapus: **tetap owner saja**. Di aplikasi, tombolnya di tablet diganti kalimat "Pengingat ini diselesaikan atau
      ditunda owner. Kalau sudah beres, kabari owner lewat Obrolan di lonceng." dan penangannya menolak akun bukan owner sebelum menyusun dokumen.
 
-Yang ikut terbaca Penjaga laci: isi tiap dokumen `pengingat` (jenis, tanggal jatuh, kalimat pengingat, catatan owner saat menyelesaikan, jumlah tunda) — termasuk
-pengingat yang di aplikasi hanya dihitung untuk owner (pajak, peringatan uang, selisih laci). Rules tidak bisa menyaring per dokumen untuk pendengar koleksi utuh;
-tablet tidak menggambar pengingat yang tidak ia hitung sendiri.
+**Ditutup lebih rapat (owner 3 Des 2026):** yang terbaca Penjaga laci hanya dokumen `pengingat` bertanda `tablet: true` (jenis, tanggal jatuh, kalimat pengingat,
+catatan owner saat menyelesaikan, jumlah tunda). Tanda itu ditulis aplikasi owner tiap kali menyelesaikan / menunda / mengirim WA, menurut jenisnya
+(`sistem-logika.js` `SS_PENGINGAT_TABLET` = jenis yang tablet hitung sendiri). Pengingat yang dihitung untuk owner saja — **pajak, setor ke bank & cocok rekening,
+peringatan uang (anggaran, susut, modal per kg, harga minimum, untung per kg, kas), selisih laci, opname kejutan** — bertanda `tablet: false`, jadi server menolaknya
+untuk akun tablet, juga kalau tabletnya dioprek dengan alat developer. Pendengar tablet **wajib** menyaring `tablet == true`: rules bukan penyaring, kueri tanpa
+saringan ditolak utuh (★PG15). Dokumen lama yang ditulis sebelum tanda ini ada (tanpa kolom `tablet`) juga tertutup bagi tablet (★PG14); yang jenisnya untuk tablet
+diberi tanda lewat pembetulan data K35 sesudah kode tayang.
 
 **Terbitkan v28 SEBELUM kode K34 tayang** (cabang `wip/abc-k31-k34` digabung). Kalau urutannya meleset (kode tayang dulu), pendengar `pengingat` di tablet
 Penjaga laci ditolak server dan itu **terlihat di layar Jual tablet**: di bawah judul Jual muncul **pita merah `koleksi ditolak server: pengingat`** (kalimat yang
@@ -47,7 +51,7 @@ Kasus staf butuh akun uji staf aktif (U11 dari `docs/uji-rules-v7.md`: `aksesAku
 | Kasus | Akun | Operasi · jalur | Isi | Wajib |
 |---|---|---|---|---|
 | ★PG3 | Penjaga laci | get `pengingat/pg-uji-1` | Penjaga laci membaca keadaan pengingat | LOLOS |
-| ★PG4 | Penjaga laci | list `pengingat` | Penjaga laci mendengar seluruh koleksi pengingat (pendengar tablet) | LOLOS |
+| ★PG4 | Penjaga laci | list `pengingat` where `tablet == true` | Penjaga laci mendengar pengingat bertanda tablet (pendengar tablet) | LOLOS |
 | ★PG5 | karyawan | get `pengingat/pg-uji-1` | karyawan membaca pengingat | DITOLAK |
 | ★PG6 | karyawan | list `pengingat` | karyawan mendengar seluruh koleksi pengingat | DITOLAK |
 | ★PG7 | Penjaga laci nonaktif | get `pengingat/pg-uji-1` | Penjaga laci NONAKTIF membaca pengingat | DITOLAK |
@@ -56,12 +60,16 @@ Kasus staf butuh akun uji staf aktif (U11 dari `docs/uji-rules-v7.md`: `aksesAku
 | ★PG10 | Penjaga laci | delete `pengingat/pg-uji-1` | Penjaga laci menghapus pengingat | DITOLAK |
 | ★PG11 | kasir@ | get `pengingat/pg-uji-1` | kasir@ membaca pengingat | DITOLAK |
 | ★PG12 | akun belum terdaftar | get `pengingat/pg-uji-1` | akun belum terdaftar membaca pengingat | DITOLAK |
+| ★PG13 | Penjaga laci | get `pengingat/pg-uji-2` | Penjaga laci membaca pengingat KHUSUS OWNER (pajak, `tablet: false`) | DITOLAK |
+| ★PG14 | Penjaga laci | get `pengingat/pg-uji-3` | Penjaga laci membaca pengingat LAMA tanpa kolom `tablet` | DITOLAK |
+| ★PG15 | Penjaga laci | list `pengingat` (tanpa saringan) | Penjaga laci mendengar koleksi pengingat tanpa saringan tablet | DITOLAK |
+| ★PG16 | owner@ | list `pengingat` (tanpa saringan) | owner mendengar seluruh koleksi pengingat | LOLOS |
 
 Di **v27** kasus ★PG3 dan ★PG4 DITOLAK (`pengingat` owner saja); kasus lain sama hasilnya.
 
 ## Bukti emulator
 
-`alat-uji/uji_rules_emulator.py` bagian **V28** (workflow *Uji rules di emulator*, jalan otomatis di PR yang mengubah `firestore.rules`): kedua belas kasus di atas
+`alat-uji/uji_rules_emulator.py` bagian **V28** (workflow *Uji rules di emulator*, jalan otomatis di PR yang mengubah `firestore.rules`): keenam belas kasus di atas
 atas `firestore.rules` (v28) dan atas `firestore.rules.v27` — yang berbeda wajib persis ★PG3 & ★PG4 — plus kontrol (ubahan v28 dirusak → kasus sasarannya wajib
 berbalik). Semua kasus v27 sampai v7 lama tetap dijalankan atas v28 dan wajib sama hasilnya. Di Mac: `python3 alat-uji/uji_rules_emulator.py` (model + jangkar
 kontrol V28, tanpa emulator) dan `python3 alat-uji/periksa_rules.py` (bentuk, cermin `akses.js`, model ★PG).
