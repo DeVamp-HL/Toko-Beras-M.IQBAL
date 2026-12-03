@@ -41,7 +41,7 @@ import bundel_baru  # noqa: E402
 import uji_kunci_periode  # noqa: E402
 JSC = uji_kunci_periode.JSC
 _M = uji_kunci_periode.MODUL + ['baru/js/layar/sistem-logika.js', 'baru/js/layar/kendali-biaya-logika.js', 'baru/js/layar/potret-logika.js', 'baru/js/layar/dasbor-logika.js',
-                                'baru/js/layar/menu-logika.js', 'baru/js/layar/ringkasan-logika.js']
+                                'baru/js/layar/menu-logika.js', 'baru/js/layar/ringkasan-logika.js', 'baru/js/layar/dasbor-publik-logika.js']
 MODUL = [m for i, m in enumerate(_M) if m not in _M[:i]]
 JAM = "var __KINI = new Date('2027-01-05T10:00:00+07:00').getTime(); Date.now = function () { return __KINI; };\n"
 JT = 1000000
@@ -253,6 +253,8 @@ coba('P3', function () {
   // sanggahan Paket B: P3 dulu berjalan sesudah P1b (persiapkan tanpa ritual) — "sesudah ritual"-nya tidak sungguhan. Ritualnya dijalankan di sini.
   R = ritual(persiapkan(jam('2027-01-05T10:00:00+07:00'))); if (R.tolak) throw new Error('ritual ditolak: ' + R.tolak);
   ok('P3 berjalan SESUDAH ritual sungguhan (2026 diarsip & ber-potret, era 2026)', tahunDiarsip(2026) && !!potretTahun(2026) && tahunDitutup('2026-12') && eraBuku() === 2026);
+  var kD = new Date(__KINI); var DP = dpbIsi(['laba', 'bersih'], kD).bulan.find(function (b) { return b.key === '2026-12'; }); var MD = klMarginBulan('2026-12', kD);
+  ok('DB-7 tautan beku yang dibuat SESUDAH tutup buku: laba kotor & bersih Desember 2026 dari potret (bertanda arsip), bukan "belum bisa dihitung"', !!DP && !DP.labaGalat && !DP.bersihGalat && DP.arsip === true && MD.diarsip && DP.labaKotor === Math.round(MD.labaKotor) && DP.labaBersih === Math.round(MD.labaBersih), J([DP, MD.labaKotor, MD.labaBersih]));
   var w = jam('2027-01-10T10:00:00+07:00'); var k = new Date(__KINI); var Des0 = S5.pajak[11].split('|'); var pph = Number(Des0[10]);
   var r = susunSetoran({ masaPajak: '2026-12', tanggalSetor: '2027-01-10', jumlah: String(pph), ntpn: '1234ABCD5678EFGH' }, w, k); tulis(r);
   var s = cacheMentah('pajakSetoran').filter(function (x) { return x.masaPajak === '2026-12'; })[0]; var B = pjTahun(2026, k).daftar[11];
@@ -537,6 +539,7 @@ def asap(js, berkas):
 
 
 RUSAK = [
+    ('DB-7: tautan beku menolak bulan yang diarsip', 'baru/js/layar/dasbor-publik-logika.js', "const ok = !M.galat && !M.tanpaCatatan; if (ok && M.diarsip) x.arsip = true;", "const ok = !M.galat && !M.diarsip && !M.tanpaCatatan;"),
     ('SBW-2: saldo pembuka tidak membawa tanggalAsal', 'baru/js/layar/tutup-buku-logika.js', "const tAsal = (i) => (i === 0 && asal ? { tanggalAsal: asal } : {});", "const tAsal = (i) => ({});"),
     ('SBW-2: lapisan umur mengabaikan tanggalAsal saldo pembuka', 'baru/js/layar/umur-lapisan-logika.js', "const tb = ulSaldoAsal(kunci); if (!tb) return L;", "const tb = ulSaldoAsal(kunci); if (tb || !tb) return L;"),
     ('SBW-2b: saldo pembuka tidak membawa berat masuk asli (karung separuh terbaca utuh)', 'baru/js/layar/umur-lapisan-logika.js', "kg: x.kg, kgMasuk: x.kgMasuk, asal:", "kg: x.kg, asal:"),

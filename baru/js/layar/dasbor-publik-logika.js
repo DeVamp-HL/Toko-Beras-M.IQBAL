@@ -61,7 +61,7 @@ export function dpbIsi(bagian, kini) {
     out.bulan = []; for (let i = 0; i < DPB_BULAN; i++) { const key = dpbGeserBulan(iso.slice(0, 7), -i); const akhir = akhirBulanIso(key); const sampai = akhir < iso ? akhir : iso; const x = { key, nama: dpbNamaBulan(key), berjalan: key === iso.slice(0, 7), sampaiTanggal: sampai };
       if (pakai('omzet')) { const R = dpbCoba(() => lpRekapRentang(key + '-01', sampai)); if (R.galat || R.diarsip && (R.omzet === null || R.omzet === undefined)) x.omzetGalat = true; else { x.omzet = dpbBulat(R.omzet); x.nota = dpbBulat(R.n); } }
       if (pakai('kg')) { const K = dpbCoba(() => klKgBulan(key, kini)); if (K.galat || K.diarsip) x.kgGalat = true; else x.kg = dpbSatuDesimal(K.kg); }
-      if (pakai('laba') || pakai('bersih')) { const M = dpbCoba(() => klMarginBulan(key, kini)); const ok = !M.galat && !M.diarsip && !M.tanpaCatatan;
+      if (pakai('laba') || pakai('bersih')) { const M = dpbCoba(() => klMarginBulan(key, kini)); const ok = !M.galat && !M.tanpaCatatan; if (ok && M.diarsip) x.arsip = true;   // DB-7: bulan yang ditutup buku dari potretnya
         if (pakai('laba')) { if (!ok) x.labaGalat = true; else { x.labaKotor = dpbBulat(M.labaKotor); x.marginPct = dpbSatuDesimal(((M.tangga || []).find((t) => t.id === 'kotor') || {}).pct); } }
         // DB-4: bulan BERJALAN = laba bersih SAMPAI hari ini (tagihan bulanan dibagi rata per hari — sama dengan Dasbor owner, titikImpas); bulan lalu = sebulan penuh
         if (pakai('bersih')) { if (!ok) x.bersihGalat = true; else if (x.berjalan) { const T = dpbCoba(() => titikImpas(kendaliBulan(key, kini), kini)); if (T.galat) x.bersihGalat = true; else { x.labaBersih = dpbBulat(T.labaSampai); x.bersihSampai = true; } } else x.labaBersih = dpbBulat(M.labaBersih); } }

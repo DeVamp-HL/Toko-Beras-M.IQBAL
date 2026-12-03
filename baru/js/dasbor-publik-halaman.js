@@ -42,7 +42,7 @@
     k.appendChild(el('p', 'redup', 'Angka DIBEKUKAN ' + jam(d.dibuat) + ' — tidak ikut berubah sesudahnya. Tautan berlaku sampai ' + jam(d.sampai) + '.'));
     isi.appendChild(k);
     (Array.isArray(d.bulan) ? d.bulan : []).forEach(function (b) {
-      if (!b) return; var c = el('div', 'kartu'); c.appendChild(el('h2', '', String(b.nama || '') + (b.berjalan ? ' · sampai ' + tgl(b.sampaiTanggal) : '')));
+      if (!b) return; var c = el('div', 'kartu'); c.appendChild(el('h2', '', String(b.nama || '') + (b.berjalan ? ' · sampai ' + tgl(b.sampaiTanggal) : '') + (b.arsip ? ' · dari arsip tutup buku' : '')));
       if (ada('omzet')) { if (b.omzetGalat) baris(c, 'Omzet', 'belum bisa dihitung', 'awas'); else { baris(c, 'Omzet', rp(b.omzet)); baris(c, 'Jumlah nota', angka(b.nota)); } }
       if (ada('kg')) baris(c, 'Beras terjual', b.kgGalat ? 'belum bisa dihitung' : angka(b.kg, ' kg'), b.kgGalat ? 'awas' : '');
       if (ada('laba')) { if (b.labaGalat) baris(c, 'Laba kotor', 'belum bisa dihitung', 'awas'); else { baris(c, 'Laba kotor', rp(b.labaKotor)); baris(c, 'Margin laba kotor', b.marginPct === null || b.marginPct === undefined ? '—' : angka(b.marginPct, ' %')); } }
