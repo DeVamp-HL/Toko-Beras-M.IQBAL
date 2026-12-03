@@ -20,7 +20,7 @@
 // Kartu tampil sesudah tahun dikunci & arsipnya habis (sampai "selesai"), lalu sepanjang Januari–Februari tahun berikutnya (atau 30 hari sesudah selesai bila
 // ritualnya telat). Tahun = berita acara terkunci / selesai TERAKHIR di sistem ini (bukan era). Dijaga alat-uji/uji_periksa_sesudah.py.
 import { hitungStokKarungPerMerk, hitungStokKemasan, hitungPiutang, hitungKasbon, hitungUtangPemasok, tbDaftarKoleksi } from '../mesin/beku.js';
-import { tbCutoff, kunciKemasan, hargaKarungUtuh } from '../mesin/pembantu.js';
+import { tbCutoff, kunciKemasan, hargaKarungUtuh, kunciPelanggan } from '../mesin/pembantu.js';
 import { ambilTutupBukuAcara, cacheMentah, dokDiCache, pembukaBerlaku, petaUkuran, petaStokWadah, petaBukuWadah, indukTerpisah, ukuranDigabung,
   CACHE_PEMBUKA, denganCacheSaring, versiCache, dokTertunda, koleksiDariCache } from '../data/toko.js';
 import { KOLEKSI } from '../data/koleksi.js';
@@ -187,6 +187,17 @@ function pstPerNama(sebelum, kini, kata) {
     if (Math.abs(nA - nB) >= 0.5) beda.push((x || y).nama + ': ' + kata + ' 31 Des ' + (x ? RP(nA) : 'tidak ada') + ' → saat dibuka ' + (y ? RP(nB) : 'tidak ada')); });
   return { beda, a: jA, b: jB, n: Object.keys(sebelum).length };
 }
+/** TB-3: { kunci nama saat kunci → { ke, namaDari, namaKe } } dari saldo pembuka bon `tahun` yang membawa namaAsli (ditulis susunGabung saat disatukan). */
+function pstSatukan(tahun) {
+  const o = {}; pstPembukaMentah('piutang', tahun).forEach((d) => { if (!d || !d.namaAsli) return; const dari = kunciPelanggan(d.namaAsli), ke = kunciPelanggan(d.namaPelanggan);
+    if (dari && ke && dari !== ke) o[dari] = { ke, namaDari: String(d.namaAsli), namaKe: String(d.namaPelanggan || '') }; });
+  return o;
+}
+/** Peta per nama (pembanding 31 Des) dengan nama yang disatukan dijumlah ke nama barunya. */
+function pstLipat(peta, satu) {
+  const out = {}; Object.keys(peta).forEach((k) => { const s = satu[k]; const t = s ? s.ke : k; const x = out[t] || (out[t] = { nama: s ? s.namaKe : peta[k].nama, n: 0 }); x.n += peta[k].n; if (!s) x.nama = peta[k].nama; });
+  return out;
+}
 function pstStok(T, M, tunggu, kini) {
   const tahun = T.tahun, a = T.acara; const tglBuka = (tahun + 1) + '-01-01'; const kurang = pstKurang(M, PST_PERLU_STOK, tunggu); const jalan = pstJalan(T.fase);
   const kurangP = pstKurang(M, PST_PERLU_PEMBUKA, tunggu); const SB = pstSebelum(a);
@@ -281,13 +292,17 @@ function pstStok(T, M, tunggu, kini) {
       jalan: V.minus.length ? 'Saldo pembuka membawa stok minus — angka stok ' + (tahun + 1) + ' salah sejak awal. ' + jalan : '' });
   // 6 · per pelanggan / orang / pemasok saat dibuka = catatan 31 Des (pembanding yang berdiri sendiri — total rupiah sama tapi pindah orang tetap berbunyi)
   const peta = (L, kunci) => { const o = {}; (L || []).forEach((x) => { o[String(x[kunci])] = { nama: String(x.nama || x.pemasok || ''), n: Math.round(Number(x.sisa) || 0) }; }); return o; };
-  const orang = (id, judul, koleksi, sebelum, kiniP, kata, jalanO) => { const kurangO = pstKurang(M, [koleksi, 'tutupBukuAcara'], tunggu);
+  const orang = (id, judul, koleksi, sebelum, kiniP, kata, jalanO, catat) => { const kurangO = pstKurang(M, [koleksi, 'tutupBukuAcara'], tunggu);
     if (kurangO) return pstBaris({ id, judul, status: 'belum', sebab: kurangO });
     if (!SB) return pstBaris({ id, judul, status: 'belum', sebab: PST_TANPA_PEMBANDING(tahun) });
     const R = pstPerNama(sebelum, kiniP, kata);
-    return pstBaris({ id, judul, status: R.beda.length ? 'beda' : 'sama', a: R.a, b: R.b, rincian: pstPotong(R.beda), ket: R.n + ' nama · pembanding: catatan 31 Des, disimpan berita acara saat kunci',
+    return pstBaris({ id, judul, status: R.beda.length ? 'beda' : 'sama', a: R.a, b: R.b, rincian: pstPotong(R.beda), ket: [R.n + ' nama · pembanding: catatan 31 Des, disimpan berita acara saat kunci'].concat(catat || []).join(' · '),
       jalan: R.beda.length ? jalanO + ' ' + jalan : '' }); };
-  const o1 = orang('piutangNama', 'Bon per pelanggan saat ' + (tahun + 1) + ' dibuka = 31 Des', 'piutangMutasi', peta(SB && SB.piutang, 'kunci'), V.piutang, 'bon', 'Bon pelanggan di buku ' + (tahun + 1) + ' pindah orang / berubah dibanding catatan 31 Des — jangan menagih dulu.');
+  // paket E (TB-3, 3 Des 2026): nama pelanggan yang DISATUKAN owner sesudah kunci (Pelanggan › satukan — sah, rupiah tidak berubah; susunGabung menulis namaAsli di
+  // saldo pembuka bon) → pembanding 31 Des nama lama dijumlah ke nama barunya dan disebut, bukan BEDA "jangan menagih dulu"
+  const satu = pstSatukan(tahun); const n1 = Object.keys(satu);
+  const o1 = orang('piutangNama', 'Bon per pelanggan saat ' + (tahun + 1) + ' dibuka = 31 Des', 'piutangMutasi', pstLipat(peta(SB && SB.piutang, 'kunci'), satu), V.piutang, 'bon', 'Bon pelanggan di buku ' + (tahun + 1) + ' pindah orang / berubah dibanding catatan 31 Des — jangan menagih dulu.',
+    n1.length ? ['disatukan owner sesudah kunci: ' + n1.map((k) => '"' + satu[k].namaDari + '" → "' + satu[k].namaKe + '"').join(', ')] : []);
   const o2 = orang('kasbonNama', 'Kasbon per orang saat ' + (tahun + 1) + ' dibuka = 31 Des', 'kasbonMutasi', peta(SB && SB.kasbon, 'kunci'), V.kasbon, 'kasbon', 'Kasbon di buku ' + (tahun + 1) + ' pindah orang / berubah dibanding catatan 31 Des — jangan memotong upah dulu.');
   const o3 = orang('utangNama', 'Utang per pemasok saat ' + (tahun + 1) + ' dibuka = 31 Des', 'utangPemasokMutasi', peta(SB && SB.utangP, 'pemasok'), V.pemasok, 'utang', 'Utang ke pemasok di buku ' + (tahun + 1) + ' pindah pemasok / berubah dibanding catatan 31 Des — jangan bayar bon dulu.');
   return { c0, c1, c2, c3, e1, orang: [o1, o2, o3], modal: V.modal, betul };

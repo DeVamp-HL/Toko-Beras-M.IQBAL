@@ -369,7 +369,7 @@ export function rincianGabung(kini, kunciPakai, kunciLain) {
 export function susunGabung(kini, kunciPakai, kunciLain, w) {
   const r = rincianGabung(kini, kunciPakai, kunciLain); if (r.tolak) return r; if (!r.bisa) return { tolak: r.n + ' dokumen atas nama "' + r.lain.nama + '" — terlalu banyak untuk disatukan sekali tulis (batas ' + BATAS_DOKUMEN_GABUNG + '). Biarkan terpisah.' };
   const P = r.pakai, L = r.lain; const dokumen = []; const hapus = [];
-  r.penjualan.forEach((p) => dokumen.push({ koleksi: 'penjualan', data: Object.assign({}, p, { namaPelanggan: P.nama }) })); r.piutang.forEach((m) => dokumen.push({ koleksi: 'piutangMutasi', data: Object.assign({}, m, { namaPelanggan: P.nama }) }));
+  r.penjualan.forEach((p) => dokumen.push({ koleksi: 'penjualan', data: Object.assign({}, p, { namaPelanggan: P.nama }) })); r.piutang.forEach((m) => dokumen.push({ koleksi: 'piutangMutasi', data: Object.assign({}, m, { namaPelanggan: P.nama }, m.tutupBuku ? { namaAsli: m.namaAsli || m.namaPelanggan } : {}) }));   // paket E (TB-3): saldo pembuka bon membawa nama saat tutup buku
   r.pesanan.forEach((p) => dokumen.push({ koleksi: 'pesanan', data: Object.assign({}, p, { namaPelanggan: P.nama }) })); r.thr.forEach((t) => dokumen.push({ koleksi: 'thrPelanggan', data: Object.assign({}, t, { kunci: P.kunci, nama: P.nama }) }));
   r.tagih.forEach((t) => dokumen.push({ koleksi: 'tagihPelanggan', data: Object.assign({}, t, { kunci: P.kunci, nama: P.nama }) }));
   r.titip.forEach((t) => { const d = t.dari === L.kunci ? P.kunci : t.dari, u = t.untuk === L.kunci ? P.kunci : t.untuk; if (d === u) hapus.push({ koleksi: 'pelangganTitip', id: t.id }); else dokumen.push({ koleksi: 'pelangganTitip', data: Object.assign({}, t, { dari: d, untuk: u }) }); });
