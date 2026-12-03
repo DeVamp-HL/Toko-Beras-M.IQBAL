@@ -125,7 +125,6 @@ export const CR_ATUR_ID = 'rekening';
 export const CR_DOK = (bulan) => 'cocokRek-' + String(bulan).slice(0, 7);
 export const CR_JENIS_BAWAAN = ['Uang pribadi owner', 'Biaya bank / admin', 'Bunga / jasa', 'Belum dicatat di buku', 'Lain-lain'];
 export const CR_ATUR_BAWAAN = { toleransiHari: 3, toleransiRp: 0, jenis: CR_JENIS_BAWAAN, bentuk: [] };
-export const CR_BULAN_MAKS_BARIS = 300;   // penjaga ukuran dokumen satu bulan (baris mutasi yang disimpan bersama hasil)
 export function crAtur() {
   const a = ugAturDok(CR_ATUR_ID) || {}; const angka = (k, maks) => (isFinite(Number(a[k])) && Number(a[k]) >= 0 && Number(a[k]) <= maks && a[k] !== null && a[k] !== '' ? Math.round(Number(a[k])) : CR_ATUR_BAWAAN[k]);
   return { toleransiHari: angka('toleransiHari', 31), toleransiRp: angka('toleransiRp', 100000), jenis: Array.isArray(a.jenis) && a.jenis.length ? a.jenis.map(String) : CR_JENIS_BAWAAN.slice(),
