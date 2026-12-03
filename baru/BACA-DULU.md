@@ -2358,8 +2358,8 @@ selalu tanggal pembelian terakhir); piutang yang tidak pernah dibayar/dicicil DI
 yang salah jumlah pembayaran (owner membetulkannya sendiri di Bon pemasok › Betulkan).
 - **F1 bon lama bergulir** — kartu pemasok `pemasokCatatan.bonLamaBergulir` (pilihan "bon lama ikut kedatangan terakhir"). SATU aturan di
   `bon-pemasok-logika.js` `petaGulir()` / `gulirBon()`: bon lama (saldoAwal) pemasok itu memakai tanggal kedatangan terakhir untuk umur, jatuh tempo &
-  status — dipakai Bon pemasok (`susunBon`, juga dasbor), Menu (`mnUtang`), Pengingat (`ssSumberPengingat`); Beranda (`susunPerhatian`) tidak menghitung bon
-  bergulir sebagai "bon tertua". Tanggal bon di dokumen, nilai, sisa, total TIDAK berubah (pembayaran tetap menulis `bonTanggal` asli). Tanpa rules baru.
+  status — dipakai Bon pemasok (`susunBon`, juga dasbor), Menu (`mnUtang`), Pengingat (`ssSumberPengingat`); Beranda (`susunPerhatian`, sejak LL-9 3 Des 2026)
+  juga — umur bon bergulir di "bon tertua" dihitung dari kedatangan terakhir (dulu bonnya dibuang dari "bon tertua"). Tanggal bon di dokumen, nilai, sisa, total TIDAK berubah (pembayaran tetap menulis `bonTanggal` asli). Tanpa rules baru.
 - **F2 dibayar sesudah hapus buku** — `bon-logika.js susunBayarSesudahHapus`: catatan `hapusBuku` BERNILAI MINUS (`balikHapus: true`) + `bayar`, satu kiriman;
   bila bayarnya sudah tercatat (status `lebih`) cukup hapus buku minus. Mesin beku tidak disentuh (menjumlah nominal apa adanya). Laporan `lpJalanBon`
   membuka lagi bon yang ditutup hapus buku (margin ditarik dari `dihapus`, lalu dilepas pembayaran) — diterima tunai naik sebesar uangnya, tanpa dobel.

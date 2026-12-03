@@ -9,11 +9,12 @@
 //  - periode berjalan digambar bertepi putus (kelas 'berjalan'), yang belum terjadi tipis ('rel'), yang sebelum ada catatan 'absen';
 //  - BACA SAJA: layar ini tidak menulis apa pun.
 import { hitungLabaRentang, hitungPiutang, hitungUtangPemasok, hitungLajuPakai, kasPada } from '../mesin/beku.js';
-import { bakuCaraBayar, pesananBelumTuntas, namaBulanPanjang, AMBANG_HARI_KRITIS, kunciPelanggan } from '../mesin/pembantu.js';
-import { ambilPenjualan, ambilPesanan, ambilTitikKas, stokMerekSaja, kunciNota, returUangPerHari, lajuLintas, potretTahun, potretHari, tahunDiarsip, awalPotret, ingatStokKarung, ingatStokKemasan, ingatGerakanKas, ingatKasPada, ambilPemasokCatatan } from '../data/toko.js';
+import { bakuCaraBayar, pesananBelumTuntas, namaBulanPanjang, AMBANG_HARI_KRITIS } from '../mesin/pembantu.js';
+import { ambilPenjualan, ambilPesanan, ambilTitikKas, stokMerekSaja, kunciNota, returUangPerHari, lajuLintas, potretTahun, potretHari, tahunDiarsip, awalPotret, ingatStokKarung, ingatStokKemasan, ingatGerakanKas, ingatKasPada } from '../data/toko.js';
 import { hariIniIso, RP, lebihBayarDari } from '../inti/format.js';
 // owner 26 Nov 2026 (B127): stok minimum per barang — satu penghitung dengan Dasbor
 import { smBawahDari } from './stok-minimum-logika.js';
+import { petaGulir, gulirBon, bpHariKe } from './bon-pemasok-logika.js';
 import { ingatPerVersi } from '../data/toko.js';
 
 export const SKALA = [['langsung', 'Langsung'], ['menit', 'Menit'], ['jam', 'Jam'], ['hari', 'Hari'], ['minggu', 'Minggu'], ['bulan', 'Bulan'], ['tahun', 'Tahun']];
@@ -277,9 +278,11 @@ export function susunPerhatian() {
   if (lebih.uang.n) out.push({ teks: 'Kelebihan bayar pelanggan · ' + lebih.uang.n + ' nama (' + lebih.uang.nama.join(', ') + ') — uang pelanggan dipegang toko', nilai: RP(lebih.uang.jumlah), awas: true });
   if (lebih.hapus.n) out.push({ teks: 'Hapus buku yang ternyata dibayar · ' + lebih.hapus.n + ' nama (' + lebih.hapus.nama.join(', ') + ') — hapus bukunya perlu dibalik, bukan uang pelanggan', nilai: RP(lebih.hapus.jumlah), awas: true });
   const up = hitungUtangPemasok(); const totalUp = up.reduce((a, x) => a + (x.totalUtang || 0), 0);
-  // Paket F1: bon lama pemasok yang kartunya "bon lama ikut kedatangan terakhir" (utang bergulir, bonLamaBergulir) tidak punya umur tetap — tidak ikut "bon tertua"
-  const gulir = {}; ambilPemasokCatatan().forEach((c) => { if (c && c.bonLamaBergulir === true) gulir[String(c.id)] = true; });
-  const bonTertua = Math.max(0, ...up.map((x) => Math.max(0, ...(x.bon || []).filter((b) => !(b.jenis === 'saldoAwal' && gulir[kunciPelanggan(x.pemasok)])).map((b) => b.umurHari || 0))));
+  // Paket F1 + LL-9: bon lama BERGULIR (kartu "bon lama ikut kedatangan terakhir") berumur sejak kedatangan terakhir pemasoknya — SATU aturan dengan Bon pemasok,
+  // Menu & Pengingat (petaGulir/gulirBon). Dulu bonnya dibuang dari "bon tertua", jadi Beranda & Bon pemasok menyebut umur berbeda.
+  const G = petaGulir(); const hariIni = bpHariKe(hariIniIso(new Date()));
+  const umurBon = (px, b) => { const g = gulirBon(G, px.pemasok, b); return g ? Math.max(0, hariIni - bpHariKe(g)) : (b.umurHari || 0); };
+  const bonTertua = Math.max(0, ...up.map((x) => Math.max(0, ...(x.bon || []).map((b) => umurBon(x, b)))));
   if (totalUp > 0) out.push({ teks: 'Utang ke pemasok · ' + up.filter((x) => x.totalUtang > 0).length + ' pemasok' + (bonTertua ? ' · bon tertua ' + bonTertua + ' hari' : ''), nilai: RP(totalUp), awas: false });
   // owner 26 Nov 2026 (sensus B127, "Hari + kg per barang"): menipis = di bawah STOK MINIMUM per barang (stok-minimum-logika smBawahDari — penghitung yang SAMA
   // dengan Dasbor). Bawaan = angka hari Belanja (dulu konstanta ≤ AMBANG_HARI_KRITIS 4 hari); buku minus & minimum jumlah ikut.

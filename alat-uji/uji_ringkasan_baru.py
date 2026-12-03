@@ -95,13 +95,16 @@ pasok('piutangMutasi', piu0.concat([{ id: 'm11', tanggal: '2026-09-10', namaPela
 var P5 = susunPerhatian(); var h5 = P5.find(function (x) { return /Hapus buku yang ternyata dibayar/.test(x.teks); });
 ok('perhatian 39b-4 B1: bon 100.000 dihapus buku lalu dibayar 100.000 (katalog kasir basi) → "Hapus buku yang ternyata dibayar · 1 nama (Yoga)" Rp100.000, AWAS — BUKAN "Kelebihan bayar pelanggan"', h5 && h5.teks === 'Hapus buku yang ternyata dibayar · 1 nama (Yoga) — hapus bukunya perlu dibalik, bukan uang pelanggan' && h5.nilai === 'Rp100.000' && h5.awas && !P5.some(function (x) { return /Kelebihan bayar pelanggan/.test(x.teks); }), JSON.stringify(P5));
 pasok('piutangMutasi', piu0);
-// Paket F1 (owner 8 Okt 2026): bon lama pemasok yang BERGULIR (kartu "bon lama ikut kedatangan terakhir") tidak punya umur tetap → tidak ikut "bon tertua"
+// Paket F1 (owner 8 Okt 2026) + LL-9: bon lama pemasok yang BERGULIR (kartu "bon lama ikut kedatangan terakhir") berumur sejak kedatangan terakhir pemasoknya — sama dengan Bon pemasok
 var up0 = cacheMentah('utangPemasok').slice(), pc0 = cacheMentah('pemasokCat').slice();
 pasok('utangPemasokMutasi', up0.concat([{ id: 9801, tipe: 'saldoAwal', pemasok: 'PEMASOK LAMA', nominal: 5000000, tanggal: '2026-08-25', jam: '23:02', bonTanggal: '2026-07-01', catatan: 'contoh' }]));
 var PF0 = susunPerhatian().find(function (x) { return /Utang ke pemasok/.test(x.teks); });
 pasok('pemasokCatatan', pc0.concat([{ id: 'pemasok lama', nama: 'PEMASOK LAMA', bonLamaBergulir: true }])); var PF1 = susunPerhatian().find(function (x) { return /Utang ke pemasok/.test(x.teks); });
-pasok('utangPemasokMutasi', up0); pasok('pemasokCatatan', pc0);
-ok('perhatian F1: bon lama 1 Jul → "bon tertua N hari"; kartu pemasoknya bergulir → baris utang tetap Rp5.000.000 tanpa "bon tertua"', PF0 && /bon tertua \d+ hari/.test(PF0.teks) && PF0.nilai === 'Rp5.000.000' && PF1 && !/bon tertua/.test(PF1.teks) && PF1.nilai === 'Rp5.000.000', JSON.stringify([PF0, PF1]));
+var bt0 = cacheMentah('batch').slice(); pasok('batchMasuk', bt0.concat([{ id: 'b98', tanggal: '2026-09-10', jam: '08:00', pemasok: 'PEMASOK LAMA', caraBayar: 'tunai', biayaBongkar: 0, merkList: [{ id: 'b980', merk: 'Anggrek', satuan: 'karung', beratKarung: 25, jumlahKarung: 2, totalKg: 50, hargaPerKg: 15000, subtotalHarga: 750000 }] }]));
+var PF2 = susunPerhatian().find(function (x) { return /Utang ke pemasok/.test(x.teks); }); var SB2 = susunBon(new Date());   /* susunPerhatian & umur bon mesin memakai tanggal perangkat */ var tua2 = Math.max.apply(null, [0].concat(SB2.bon.map(function (b) { return b.umur || 0; })));
+pasok('batchMasuk', bt0); pasok('utangPemasokMutasi', up0); pasok('pemasokCatatan', pc0);
+var nTua = function (P) { var m = P && /bon tertua (\d+) hari/.exec(P.teks); return m ? Number(m[1]) : null; };
+ok('perhatian F1 + LL-9: bon lama 1 Jul → "bon tertua N hari"; kartu bergulir tanpa kedatangan baru → umur tetap sama; sesudah kedatangan 10 Sep → "bon tertua" = umur terbesar di Bon pemasok (satu aturan)', PF0 && nTua(PF0) > 0 && PF0.nilai === 'Rp5.000.000' && nTua(PF1) === nTua(PF0) && PF2 && nTua(PF2) === tua2 && nTua(PF2) < nTua(PF0), JSON.stringify([PF0 && PF0.teks, PF1 && PF1.teks, PF2 && PF2.teks, tua2]));
 var K = susunKas(KINI);
 ok('kas: tanpa titik kas di perangkat → MENOLAK menyebut saldo; arus hari ini tetap dari buku kas: laci 1.274.000 · rekening 200.000', K.adaTitik === false && K.total === null && K.masukLaci === 1274000 && K.masukRek === 200000 && K.keluar === 0, JSON.stringify(K));
 localStorage.setItem('miqbal_titik_kas_v1', JSON.stringify({ tanggal: '2026-09-18', laci: 1000000, rekening: 500000, amplop: 0, brankas: 0 }));
@@ -407,7 +410,7 @@ if __name__ == '__main__':
     js = bundel_baru.bundel(MODUL)
     if '--kontrol' in sys.argv:
         rusak = {
-            'F1 Beranda: bon lama bergulir ikut "bon tertua"': js.replace("const gulir = {}; ambilPemasokCatatan().forEach((c) => { if (c && c.bonLamaBergulir === true) gulir[String(c.id)] = true; });", "const gulir = {};"),
+            'F1 / LL-9 Beranda: bon lama bergulir berumur dari tanggal bon asli': js.replace("const umurBon = (px, b) => { const g = gulirBon(G, px.pemasok, b);", "const umurBon = (px, b) => { const g = '';"),
             '39b-19: sel per jam tidak mengurangi retur': js.replace("rkReturMenit(ix, hari).forEach((x) => { if (x.m === null) return; const j = Math.floor(x.m / 60); isi[j] = (isi[j] || 0) - x.uang; });", ""),
             '39b-19: angka minus tanpa titik ribuan': js.replace("if (n < 0) g[0] = '−' + g[0]; return g; };", "return RP(n).replace(/^Rp\\s?/, 'Rp ').split(/[ .]/).map((t, i) => (i >= 2 ? '.' + t : t)); };"),
             '39b-19: sel minus lebar NaN': js.replace("const v = typeof c.v === 'number' ? Math.max(0, c.v) : 0;", "const v = typeof c.v === 'number' ? c.v : 0;"),

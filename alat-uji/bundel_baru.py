@@ -325,6 +325,9 @@ def lengkapi(daftar):
         for m in PB_SUMBER:
             if not any(x.endswith(os.path.basename(m)) for x in d): d.append(m)
         d.append(PB_MODUL)
+    # LL-9 (3 Des 2026): Beranda (ringkasan-logika susunPerhatian) memakai aturan bon bergulir Bon pemasok (petaGulir / gulirBon / bpHariKe)
+    if any(x.endswith('ringkasan-logika.js') for x in d) and not any(x.endswith('bon-pemasok-logika.js') for x in d):
+        d.append('baru/js/layar/bon-pemasok-logika.js')
     return d
 
 
