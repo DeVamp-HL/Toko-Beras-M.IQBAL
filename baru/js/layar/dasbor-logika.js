@@ -239,7 +239,8 @@ export function dbMutu(kini, SR) {
   const key = SR && !SR.bawaan ? SR.bulan : hariIniIso(kini).slice(0, 7);
   const aman = (f) => { try { return f(); } catch (e) { if (typeof console !== 'undefined') console.error('dasbor mutu', e); return { galat: String((e && e.message) || e) }; } };
   const T = aman(() => tertagihBon(kini)); const U = aman(() => umRingkas(kini)); const M = aman(() => merekBulan(key, kini)); const H = aman(() => hetHargaKasir(kini));
-  const R = aman(() => rekapTimbangMutu({})); const TT = M.galat ? null : aman(() => merekTeratas(M, 'margin', 3));
+  // DB-10: timbang & mutu kedatangan per BULAN kartu (ikut saringan), bukan sejak awal catatan
+  const R = aman(() => rekapTimbangMutu({ dari: key + '-01', sampai: akhirBulanIso(key) })); const TT = M.galat ? null : aman(() => merekTeratas(M, 'margin', 3));
   const SS = M.galat || M.diarsip ? null : aman(() => shDasborSusut(M, kini)); const HM = aman(() => shRingkasHarga(kini));
   return {
     periode: 'Sekarang · merek & susut ' + (M.galat ? key : M.nama), sumber: 'Laporan › Laba › Per merek', tujuan: { ke: 'laporan', keluarga: 'laba', bulan: key },
@@ -250,7 +251,7 @@ export function dbMutu(kini, SR) {
     merek: M.galat ? M : TT.galat ? TT : { nama: M.nama, arsip: !!M.diarsip, menutup: M.menutup, teratas: TT.daftar.map((g) => ({ merek: g.merek, margin: g.margin, pct: g.pct, keadaanMargin: g.keadaanMargin })),
       susutPct: M.susut ? M.susut.pct : null, susutTinggi: M.susut ? (Array.isArray(M.susut.tinggi) ? M.susut.tinggi.length : Number(M.susut.tinggi) || 0) : 0, tujuan: { ke: 'laporan', keluarga: 'laba', bulan: key } },
     het: H.galat ? H : { keadaan: H.keadaan, judul: H.judul, nAtas: H.nAtas, tujuan: { ke: 'harga', keluarga: 'katalog' } },
-    mutu: R.galat ? R : { kedatangan: R.total.kedatangan, ditimbang: R.total.ditimbang, awas: R.total.kedatanganAwas, kgKurang: R.total.kgKurang, tujuan: { ke: 'stok', lembar: 'masuk' } },
+    mutu: R.galat ? R : { kedatangan: R.total.kedatangan, ditimbang: R.total.ditimbang, awas: R.total.kedatanganAwas, kgKurang: R.total.kgKurang, bulan: lpNamaBulan(key), tujuan: { ke: 'stok', lembar: 'masuk' } },
     // paket Susut + HPP & harga minimum (owner 26 Nov 2026)
     susut: SS === null ? null : SS.galat ? SS : Object.assign({}, SS, { tujuan: { ke: 'laporan', keluarga: 'laba', bulan: key }, opnameTujuan: { ke: 'stok', lembar: 'cocok' } }),
     harga: HM.galat ? HM : Object.assign({}, HM, { tujuan: { ke: 'harga', keluarga: 'katalog' } }),

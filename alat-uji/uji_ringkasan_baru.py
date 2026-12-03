@@ -325,7 +325,7 @@ ok('tren hari sebelum catatan pertama (25 Jun): 7 batang ABSEN (bukan nol), sisa
 var asliDB = daftarBarang; daftarBarang = function () { throw new Error('rusak uji'); };
 var DG; try { DG = susunDasbor(KINI, 'hari'); } catch (e) { DG = { lempar: String(e) }; } daftarBarang = asliDB;
 // ---- paket brief 9 Okt: MUTU USAHA = fungsi sumber layarnya apa adanya
-var Q = D.mutu, Tq = tertagihBon(KINI), Uq = umRingkas(KINI), Hq = hetHargaKasir(KINI), Rq = rekapTimbangMutu({}), Mq = merekBulan(hariIniIso(KINI).slice(0, 7), KINI), TTq = merekTeratas(Mq, 'margin', 3);
+var Q = D.mutu, Tq = tertagihBon(KINI), Uq = umRingkas(KINI), Hq = hetHargaKasir(KINI), Rq = rekapTimbangMutu({ dari: hariIniIso(KINI).slice(0, 7) + '-01', sampai: akhirBulanIso(hariIniIso(KINI).slice(0, 7)) }),   /* DB-10: per bulan kartu */ Mq = merekBulan(hariIniIso(KINI).slice(0, 7), KINI), TTq = merekTeratas(Mq, 'margin', 3);
 ok('mutu usaha: tertagih · lambat laku · merek teratas · susut % · HET · timbang & mutu = fungsi sumber layarnya (satu sumber)', !!Q && !Q.galat && !Q.tertagih.galat && Q.tertagih.rataTeks === Tq.rataTeks
   && Q.umur.lambat === Uq.lambat.length && Q.het.nAtas === Hq.nAtas && Q.het.keadaan === Hq.keadaan && Q.mutu.kedatangan === Rq.total.kedatangan && Q.mutu.awas === Rq.total.kedatanganAwas
   && Q.merek.teratas.length === TTq.daftar.length && (!TTq.daftar.length || (Q.merek.teratas[0].merek === TTq.daftar[0].merek && Q.merek.teratas[0].margin === TTq.daftar[0].margin)) && Q.merek.susutPct === (Mq.susut ? Mq.susut.pct : null) && typeof Q.merek.susutTinggi === 'number' && Q.merek.susutTinggi === (Mq.susut && Array.isArray(Mq.susut.tinggi) ? Mq.susut.tinggi.length : 0),

@@ -132,6 +132,8 @@ ok('DB-1 kartu Stok per merek: merek yang habis (0 kg) tapi masih laku tetap tam
 var SRl = dbSaring({ id: 'bulanLalu' }, KINI); var WL = wgSusun([{ id: 'labaBersihBulan' }, { id: 'susut' }], dbTambahan(susunDasbor(KINI, 'hari', null, null, SRl), KINI));
 var wl = function (id) { return WL.find(function (x) { return x.id === id; }) || {}; };
 ok('DB-8 widget Laba bersih & Susut disaring ke BULAN LALU menyebut bulannya (Oktober 2026), bukan "sampai hari ini" / "bulan ini"', !!wl('labaBersihBulan').ket && !/sampai hari ini/.test(wl('labaBersihBulan').ket) && wl('labaBersihBulan').rinci[0][0] === 'Laba bersih Oktober 2026' && wl('susut').rinci && wl('susut').rinci[0][0] === 'Susut Oktober 2026', J(WL));
+var DMl = susunDasbor(KINI, 'hari', null, null, dbSaring({ id: 'bulanLalu' }, KINI)).mutu.mutu, DMk = susunDasbor(KINI, 'hari').mutu.mutu, RTl = rekapTimbangMutu({ dari: '2026-10-01', sampai: '2026-10-31' }), RTs = rekapTimbangMutu({});
+ok('DB-10 kartu Mutu: kedatangan AWAS & kurang timbang per BULAN kartu (bulan lalu = Oktober saja, bulan ini = November saja), bukan sejak awal catatan; bulannya disebut', DMl.kedatangan === RTl.total.kedatangan && DMl.awas === RTl.total.kedatanganAwas && DMl.bulan === 'Oktober 2026' && DMk.bulan === 'November 2026' && DMl.kedatangan < RTs.total.kedatangan, J([DMl, DMk, RTl.total, RTs.total]));
 var Pp1 = susunPerhatian().find(function (x) { return /stok minimum/.test(x.teks); });
 ok('5: Perlu perhatian ikut angka per barang', !!Pp1 && Pp1.nilai === SM1.n + ' barang', J(Pp1));
 var sa = susunAturStokMinimum({ 'karung|Angsa': { cara: 'min', n: '1.250' }, 'karung|Kembang': { cara: 'hari', n: '5' }, 'kemasan|K': { cara: 'bawaan', n: '9' } }, W);
@@ -247,6 +249,7 @@ RUSAK = [
     ('tinggi otomatis tidak mengembalikan ke isi', WG, "export function wgTinggiOtomatis(daftar, i) { return daftar.map((x, n) => (n !== i ? x : { id: x.id, w: x.w, h: null })); }", "export function wgTinggiOtomatis(daftar, i) { return daftar.slice(); }"),
     ('Perlu perhatian: yang merah tidak didahulukan', WG, "baris: P.slice().sort((a, b) => (b.awas ? 1 : 0) - (a.awas ? 1 : 0)).slice(0, 4)", "baris: P.slice(0, 4)"),
     ('headline turun ditulis naik', DL, "(K.pct > 0 ? 'naik ' : 'turun ')", "('naik ')"),
+    ('DB-10: kartu Mutu menghitung kedatangan sejak awal catatan', DL, "rekapTimbangMutu({ dari: key + '-01', sampai: akhirBulanIso(key) })", "rekapTimbangMutu({})"),
     ('DB-1: merek 0 kg yang masih laku hilang dari kartu Stok', DL, "(Math.abs(b.sisa) > 0.004 || b.laju > 0))", "Math.abs(b.sisa) > 0.004)"),
     ('DB-2: target omzet hari ini beku di jam catatan terakhir', DL, "const DB_BERJAM = ['banding', 'kpi', 'rapor'];", "const DB_BERJAM = ['banding'];"),
     ('headline paling mendesak = yang pertama, bukan yang awas', DL, "const top = P.find((x) => x.awas) || P[0];", "const top = P[0];"),
