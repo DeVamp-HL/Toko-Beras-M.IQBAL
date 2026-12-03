@@ -252,7 +252,6 @@ export function cekDrafTukar(draf) {
   if ((draf.jumlahDikembalikan || 0) > d.sisa) return rtKalimatLebih(d, draf.jumlahDikembalikan);
   return null;
 }
-export const kunciNama = kunciPelanggan;
 
 // ==================== PUTARAN 20 · RETUR TANPA NOTA (ketik tangan) ====================
 // Cabang simpanRetur() index.html TANPA _rtNota (15905–15943): barang dipilih (karung merek+berat / kemasan), jumlah diketik, nominal uang kembali DIKETIK (tidak ada nota

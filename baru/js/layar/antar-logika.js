@@ -26,7 +26,6 @@ import { RP, tanggalPendek } from '../inti/format.js';
 import { fkKodePerangkat, fkKartu } from './faktur-logika.js';
 
 export const AJ_KOLEKSI = 'suratJalan';
-export const AJ_BUKTI = 'buktiTerima';
 export const AJ_TARIF_MAKS = 5000000;          // Rp5 juta — penjaga salah ketik ongkir, bukan kebijakan
 export const AJ_PENGANTAR_BAWAAN = ['Ben'];
 export const AJ_STATUS = { berangkat: 'di jalan', diterima: 'diterima', gagal: 'gagal antar', batal: 'dibatalkan' };
@@ -346,10 +345,6 @@ export function ajOngkirRentang(dari, sampai) {
   let rp = 0; const nota = {};
   (ambilPenjualan() || []).forEach((p) => { const o = ajBulat(p.ongkirAntar); if (!o || !p.tanggal || p.tanggal < dari || p.tanggal > sampai) return; rp += o; nota[String(p.trxId || p.id)] = 1; });
   return { rp, nNota: Object.keys(nota).length };
-}
-/** Ringkas satu surat jalan untuk baris daftar. */
-export function ajRingkas(x) {
-  return x.noSJ + ' · ' + (x.namaPelanggan || 'tanpa nama') + ' · ' + tanggalPendek(x.tanggal) + ' ' + (x.jam || '') + (x.pengantar ? ' · ' + x.pengantar : '') + (x.ongkir ? ' · ongkir ' + RP(x.ongkir) : '');
 }
 
 // ---------- cetak surat jalan ----------

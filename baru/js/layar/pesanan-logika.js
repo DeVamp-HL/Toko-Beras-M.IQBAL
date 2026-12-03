@@ -32,7 +32,6 @@ export const PO_JENDELA_STOK_HARI = 14;       // cek stok membaca pesanan & jadw
 export const PO_ULANG = { mingguan: 'tiap minggu', duaMinggu: 'tiap 2 minggu', bulanan: 'tiap bulan' };
 export const PO_HARI = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
 export const PO_JALUR = ['karung', 'kemasan', 'literan'];
-export const PO_NASIB = { saldo: 'jadi saldo pelanggan', kembali: 'dikembalikan tunai' };
 // kolom pesanan yang boleh diubah Ben (rules v11 stafAturPesanan — daftar yang SAMA, dijaga uji statis)
 export const PO_KOLOM_ATUR = ['status', 'riwayatStatus', 'baris', 'isi', 'noPO', 'tanggalKirim', 'alamat', 'nilaiPerkiraan', 'catatan', 'alasanBatal', 'nasibUangMuka'];
 // kolom jadwal rutin yang boleh diubah Ben (rules v11 stafUbahRutin — daftar yang SAMA)

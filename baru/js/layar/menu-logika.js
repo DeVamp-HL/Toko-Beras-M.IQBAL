@@ -6,7 +6,7 @@
 // Tiap baris membawa TUJUAN: layar sistem baru (jual / stok + lembar / pelanggan / sistem), atau sistem lama (halaman yang belum ada di sini).
 // Nama pembantu diprefiks `mn` karena bundel uji jsc satu lingkup.
 import { hitungUtangPemasok, hitungKasbon } from '../mesin/beku.js';
-import { kunciPelanggan, hppTercatat } from '../mesin/pembantu.js';
+import { hppTercatat } from '../mesin/pembantu.js';
 // putaran 17: tempo per pemasok (kartu > tempo umum > tidak diramal) — satu kebenaran dengan layar Bon pemasok
 import { tempoPemasok, petaGulir, gulirBon } from './bon-pemasok-logika.js';
 // putaran 18: saldo per tempat uang (laci · brankas · rekening · amplop) — satu kebenaran dengan layar Uang
@@ -220,6 +220,5 @@ export function susunCari(kini, q, orang) {
   (orang ? orang() : semuaOrang(kini)).forEach((o) => { if (cocok(o.nama) || cocok(o.asli)) hasil.push({ jenis: 'orang', judul: o.nama, sub: (o.utang > 0 ? 'bon ' + RP(o.utang) + ' · ' : o.lebih > 0 ? ringkasLebih({ uang: o.lebihUang, hapus: o.lebihHapus }) + ' · ' : '') + o.kunjungan + ' kali datang', tujuan: { ke: 'pelanggan', keluarga: 'kenali', orang: o.kunci, teks: 'buka kartunya' } }); });
   return { teks: t, hasil: hasil.slice(0, 12), kosong: !hasil.length, lebih: Math.max(0, hasil.length - 12) };
 }
-export const mnKunci = kunciPelanggan;
 export const mnSemuaOrang = (kini) => semuaOrang(kini);
 export const MN_SUSUNAN = [['laci', 'Laci'], ['tanya', 'Tanya'], ['jam', 'Jam'], ['orang', 'Orang'], ['tertutup', 'Tertutup']];
