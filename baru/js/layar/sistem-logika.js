@@ -8,7 +8,7 @@
 // aturanToko/peran.operator = orang di tablet, PIN-nya tersimpan sebagai PBKDF2 bergaram (tablet-logika.js) — bukan PIN-nya sendiri.
 // Nama pembantu diprefiks `ss` karena bundel uji jsc satu lingkup.
 import { hitungUtangPemasok, hitungStokBahanKemasan } from '../mesin/beku.js';
-import { LABEL_BAHAN_KEMASAN, kunciPelanggan, uangKembaliRetur } from '../mesin/pembantu.js';
+import { LABEL_BAHAN_KEMASAN, uangKembaliRetur } from '../mesin/pembantu.js';
 import { KOLEKSI } from '../data/koleksi.js';
 import { ambilPenjualan, ambilRetur, ambilPenyesuaianStok, ambilPenyesuaianKemasan, ambilBahanKemasan, ambilBahanLiteran, ambilPetaJenisBeras, cacheMentah, eraBuku, ingatStokKarung, susunBerantai } from '../data/toko.js';
 import { tempoPemasok, petaGulir, gulirBon } from './bon-pemasok-logika.js';
@@ -718,7 +718,6 @@ export function susunKePengingat(jenis, nama, w) {
   const A = ssAtur('pengingat'); const j = SS_JENIS_PENGINGAT.find((x) => x.id === jenis); if (!j) return { tolak: 'Jenis tidak dikenal' }; const ada = (A.ke[jenis] || []).slice(); const i = ada.indexOf(nama); if (i >= 0) ada.splice(i, 1); else ada.push(nama);
   if (!ada.length) return { tolak: 'Minimal satu orang yang diingatkan' }; const ke = {}; ke[jenis] = ada; const r = susunAturSistem('pengingat', { ke }, w); if (r.dokumen) r.patch = { kabar: j.nama + ' → ' + ada.join(' & '), kabarAwas: false }; return r;
 }
-export const ssKunciOrang = kunciPelanggan;
 
 // ==================== BUKU PEGANGAN (Pondasi paket kedua C, owner 24 Nov 2026; rules v20: aturanToko/bukuPegangan terbaca ben & karyawan, tulis owner) ====================
 // Aturan kerja tertulis toko: owner menulis bab (judul · isi · untuk siapa) di Menu › Toko ini › Buku pegangan; staf MEMBACANYA di tablet. Satu dokumen,
