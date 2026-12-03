@@ -362,6 +362,16 @@ coba('P11', function () {
     && S1.H.diarsip === true && !/menutup persis/.test(S1.H.kalimat) && S0.H.diarsip === false && merekRentang('2025-12-01', '2027-01-05').arsip === true && lpBulanDitutup('0000-01-01', '2027-01-05').length === 12,
     J([R0.tolak, S0.r, S1.r, S0.M.arsip, S1.M.arsip, B6.M.arsip, S1.H && [S1.H.diarsip, S1.H.kalimat], merekRentang('2025-12-01', '2027-01-05').arsip, lpBulanDitutup('0000-01-01', '2027-01-05').length]));
 });
+// ==================== P13 · stok-buku-wadah-T1 rencana beli tidak menghitung bulan yang sudah diarsip ====================
+coba('P13', function () {
+  var w = persiapkan(jam('2027-01-05T10:00:00+07:00')); var R0 = ritual(w);
+  jam('2027-01-20T10:00:00+07:00'); var J20 = sgRencanaBeli(new Date(__KINI));
+  jam('2027-03-10T10:00:00+07:00'); var M10 = sgRencanaBeli(new Date(__KINI)); w = jam('2027-01-05T10:00:00+07:00');
+  ok('P13 T1 20 Jan 2027 sesudah ritual: Okt–Des 2026 diarsip → belum bisa dihitung (bukan "stok cukup"); 10 Mar: hanya Jan & Feb 2027 dihitung, Des 2026 disebut diarsip',
+    !R0.tolak && J20.nHari === 0 && J(J20.diarsip) === J(['2026-10', '2026-11', '2026-12']) && /^Oktober – Desember 2026 sudah diarsip tutup buku — rencana beli belum bisa dihitung sampai Januari 2027 selesai$/.test(J20.kalimat) && !/cukup/.test(J20.kalimat)
+    && J(M10.bulan.map(function (b) { return b.key; })) === J(['2027-01', '2027-02']) && J(M10.diarsip) === J(['2026-12']) && /^Desember 2026 sudah diarsip tutup buku — tidak ikut dihitung · /.test(M10.rumus),
+    J([R0.tolak, J20.nHari, J20.diarsip, J20.kalimat, M10.bulan, M10.diarsip, M10.rumus.slice(0, 120)]));
+});
 """
 
 # ---------- P9 · laporan.js ASLI digambar di jsc (pasang/delegasi/jadwal diganti penangkap; tanpa DOM) ----------
@@ -499,6 +509,8 @@ def asap(js, berkas):
 
 
 RUSAK = [
+    ('T1: rencana beli menghitung bulan yang sudah diarsip', 'baru/js/layar/stok-pantau-logika.js', "if (tahunDiarsip(k)) { diarsip.push(k); continue; }", ""),
+    ('T1: kalimat "stok cukup" walau bulan diarsip', 'baru/js/layar/stok-pantau-logika.js', "kalimat: !nHari ? (diarsip.length ? arsipTeks + ' — rencana beli belum bisa dihitung sampai ' + sgNamaBulan(key) + ' selesai' : ", "kalimat: !nHari ? (0 ? '' : "),
     ('LH-6: Harga beli "Semua" mulai 0000-01-01 lagi', 'baru/js/layar/laporan-logika.js', "if (p === 'semua') return { pilih: p, dari: lpPertama() || iso, sampai: iso, nama };", "if (p === 'semua') return { pilih: p, dari: '0000-01-01', sampai: iso, nama };"),
     ('LH-6: merekRentang mengecek arsip di dua ujung saja', 'baru/js/layar/laporan-logika.js', "arsip: lpBulanDitutup(awal, akhir).length > 0, merek, semua };", "arsip: lpTutup(awal.slice(0, 7)) || lpTutup(akhir.slice(0, 7)), merek, semua };"),
     ('LH-6: lpBulanDari berhenti di 600 bulan dari tahun 0000', 'baru/js/layar/laporan-logika.js', "if (k < '2000-01') k = '2000-01';", ""),

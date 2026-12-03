@@ -12,7 +12,7 @@
 //   · produksi per bulan (B72)         → kemasRentang (Laporan › Pondasi, angka di catatan adukannya) + per adukan: susut %, sampel isi & oplos (A50); rencana produksi
 //                                         = "aduk N unit" yang sama dengan Stok › Gudang (laju 14 hari × HARI_TARGET − sisa).
 import { ambilSemuaBatch, ambilPenjualan, ambilProduksiBerlaku, ambilRetur, ambilPenyesuaianStok, ambilPenyesuaianKemasan, ingatStokKarung, ingatStokKemasan, cacheMentah, ambilPesanan,
-  stokMerekSaja, petaBukuWadah, catatanPertama, ingatPerVersi } from '../data/toko.js';
+  stokMerekSaja, petaBukuWadah, catatanPertama, ingatPerVersi, tahunDiarsip } from '../data/toko.js';
 import { hitungHppMerkDalamBatch, hitungStokBahanKemasan } from '../mesin/beku.js';
 import { pesananBelumTuntas, kunciKemasan, LABEL_BAHAN_KEMASAN } from '../mesin/pembantu.js';
 import { RP, KG, ANGKA, hariIniIso, tanggalPendek } from '../inti/format.js';
@@ -224,8 +224,10 @@ export const SG_RENCANA_BULAN = 3;   // rata-rata pemakaian dari 3 bulan selesai
  */
 export function sgRencanaBeli(kini, nBulan) {
   const hari = hariIniIso(kini); const key = hari.slice(0, 7); const depan = sgGeserBulan(key, 1); const N = Math.max(1, Math.min(6, Number(nBulan) || SG_RENCANA_BULAN));
-  const pertama = catatanPertama() || ''; const bulan = [];
-  for (let i = N; i >= 1; i--) { const k = sgGeserBulan(key, -i); const a = k + '-01', b = sgAkhirBulan(k); if (pertama && b < pertama) continue; const d = pertama && pertama > a ? pertama : a; bulan.push({ key: k, dari: d, sampai: b, hari: sgHariKe(b) - sgHariKe(d) + 1 }); }
+  const pertama = catatanPertama() || ''; const bulan = []; const diarsip = [];
+  // stok-buku-wadah-T1 (paket E, 3 Des 2026): bulan di tahun yang sudah DIARSIP tutup buku tidak dihitung (catatannya tidak dimuat → pemakaian 0 palsu: Januari 2027
+  // menulis "stok cukup", Maret kebutuhannya terpotong ±⅓). Sama dengan umPeriode (stok-logika) yang melewati tahun diarsip.
+  for (let i = N; i >= 1; i--) { const k = sgGeserBulan(key, -i); const a = k + '-01', b = sgAkhirBulan(k); if (pertama && b < pertama) continue; if (tahunDiarsip(k)) { diarsip.push(k); continue; } const d = pertama && pertama > a ? pertama : a; bulan.push({ key: k, dari: d, sampai: b, hari: sgHariKe(b) - sgHariKe(d) + 1 }); }
   const nHari = bulan.reduce((a, x) => a + x.hari, 0); const G = sgGerak(hari); const st = stokMerekSaja(ingatStokKarung()); const bw = petaBukuWadah(); const brt = {}; daftarBarang().forEach((b) => { if (b.jenis === 'karung') brt[b.kunci] = b.beratKarung || 50; });
   const A = umAtur(); const hariDepan = Number(sgAkhirBulan(depan).slice(8)); const sisaHari = sgHariKe(sgAkhirBulan(key)) - sgHariKe(hari);   // hari sesudah hari ini sampai akhir bulan
   const daftar = Object.keys(st).filter((m) => !bw[m]).map((m) => {
@@ -247,10 +249,11 @@ export function sgRencanaBeli(kini, nBulan) {
   const berhenti = daftar.filter((x) => x.berhenti); const dipakai = daftar.filter((x) => !x.berhenti);
   const sig = (f) => dipakai.reduce((a, x) => a + x[f], 0);
   const total = { merek: daftar.filter((x) => x.karung > 0).length, karung: sig('karung'), kg: sig('kg'), rp: sig('rp'), butuh: sgB2(sig('butuh')), pakai: sgB2(sig('pakai')), tanpaHarga: daftar.filter((x) => x.karung > 0 && !(x.harga > 0)).length };
-  return { hari, key, depan, namaDepan: sgNamaBulan(depan), bulan: bulan.map((b) => Object.assign({ nama: sgNamaBulan(b.key) }, b)), nHari, targetHariMin: A.targetHariMin, daftar: dipakai, berhenti, total,
+  const arsipTeks = diarsip.length ? sgNamaBulan(diarsip[0]).split(' ')[0] + (diarsip.length > 1 ? ' – ' + sgNamaBulan(diarsip[diarsip.length - 1]) : ' ' + diarsip[0].slice(0, 4)) + ' sudah diarsip tutup buku' : '';
+  return { hari, key, depan, namaDepan: sgNamaBulan(depan), bulan: bulan.map((b) => Object.assign({ nama: sgNamaBulan(b.key) }, b)), nHari, targetHariMin: A.targetHariMin, daftar: dipakai, berhenti, total, diarsip, arsipTeks,
     musim: 'Belum memperhitungkan musim (panen / paceklik) — penyesuaian musim baru bisa dihitung sesudah data setahun (±Agustus 2027).',
-    rumus: 'pemakaian per hari = (terjual + diaduk / dipindah ke wadah − retur utuh) ÷ ' + nHari + ' hari tercatat (' + bulan.map((b) => sgNamaBulan(b.key)).join(', ') + '); bulan terakhir berubah tajam (< ½ atau > 2× rata-rata) = laju bulan terakhir saja; nama tanpa pemakaian bulan terakhir & bulan ini = berhenti dipakai · butuh ' + sgNamaBulan(depan) + ' = laju × ' + hariDepan + ' hari · beli = butuh + cadangan ' + A.targetHariMin + ' hari − perkiraan sisa 1 ' + SG_NAMA_BULAN[Number(depan.slice(5)) - 1] + ', dibulatkan ke karung penuh · rupiah = perkiraan dengan harga beli terakhir',
-    kalimat: !nHari ? 'Belum ada bulan selesai yang tercatat — rencana belum bisa dihitung' : total.karung ? 'Rencana beli ' + sgNamaBulan(depan) + ': ' + ANGKA(total.karung) + ' karung · ' + KG(total.kg) + ' · ±' + RP(total.rp) + ' (' + total.merek + ' merek)' : 'Stok sekarang cukup untuk ' + sgNamaBulan(depan) + ' menurut rata-rata pemakaian' };
+    rumus: (diarsip.length ? arsipTeks + ' — tidak ikut dihitung · ' : '') + 'pemakaian per hari = (terjual + diaduk / dipindah ke wadah − retur utuh) ÷ ' + nHari + ' hari tercatat (' + bulan.map((b) => sgNamaBulan(b.key)).join(', ') + '); bulan terakhir berubah tajam (< ½ atau > 2× rata-rata) = laju bulan terakhir saja; nama tanpa pemakaian bulan terakhir & bulan ini = berhenti dipakai · butuh ' + sgNamaBulan(depan) + ' = laju × ' + hariDepan + ' hari · beli = butuh + cadangan ' + A.targetHariMin + ' hari − perkiraan sisa 1 ' + SG_NAMA_BULAN[Number(depan.slice(5)) - 1] + ', dibulatkan ke karung penuh · rupiah = perkiraan dengan harga beli terakhir',
+    kalimat: !nHari ? (diarsip.length ? arsipTeks + ' — rencana beli belum bisa dihitung sampai ' + sgNamaBulan(key) + ' selesai' : 'Belum ada bulan selesai yang tercatat — rencana belum bisa dihitung') : total.karung ? 'Rencana beli ' + sgNamaBulan(depan) + ': ' + ANGKA(total.karung) + ' karung · ' + KG(total.kg) + ' · ±' + RP(total.rp) + ' (' + total.merek + ' merek)' : 'Stok sekarang cukup untuk ' + sgNamaBulan(depan) + ' menurut rata-rata pemakaian' };
 }
 
 // ==================== B51 · STOK YANG SUDAH DIPESAN (pesanan pelanggan belum jadi nota) ====================
