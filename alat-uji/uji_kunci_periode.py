@@ -465,7 +465,7 @@ if __name__ == '__main__':
             'karantina layak jual bulan terkunci lolos': js.replace("const kunci = tolakKunci('retur', r, 'retur ini tidak bisa diubah jadi \"utuh\"; pilih \"Rework\" — barangnya kembali ke stok HARI INI'); if (kunci) return kunci;", ""),
             'SATUKAN menulis ulang nota bulan terkunci': js.replace("const penjualan = semuaJual.filter((p) => !tolakKunci('penjualan', p, '')); const tetap = semuaJual.length - penjualan.length; const pesanan", "const penjualan = semuaJual; const tetap = 0; const pesanan"),
             'SATUKAN memindah bon bulan terkunci': js.replace("  if (bonKunci) return { tolak:", "  if (false) return { tolak:"),
-            'upah menulis biaya bulan terkunci (K5)': js.replace("Object.keys(perBulan).forEach((b) => { if (b === bulanBayar || !(tolakKunciTanggal(b + '-01', '') || upTahunDitutup(b))) return;", "Object.keys(perBulan).forEach((b) => { if (true) return;"),
+            'upah menulis biaya bulan terkunci (K5)': js.replace("Object.keys(perBulan).forEach((b) => { if (b === bulanBayar || !(tolakKunciTanggal(b + '-01', '') || upTahunDitutup(b) || b.slice(0, 4) < bulanBayar.slice(0, 4))) return;", "Object.keys(perBulan).forEach((b) => { if (true) return;"),
             'bon lama tetap bertanggal bulan terkunci (K4)': js.replace("const keHariIni = !!sampai && (!D.tgl || D.tgl.slice(0, 7) <= sampai);", "const keHariIni = false;"),
             'tutup buku tidak peduli kunci (K8: tahun berbulan terkunci tanpa pintu tutup buku)': js.replace("const perluPintu = !!sampai;", "const perluPintu = false;"),
             # penjaga pusat & bertahap

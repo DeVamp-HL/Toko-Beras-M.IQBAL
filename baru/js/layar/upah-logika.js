@@ -267,7 +267,9 @@ export function susunBayarUpah(nama, potongPilih, w, bonusIsi) {
   // siap 2027 (owner 7 Okt, A6): aturan yang sama untuk bulan di tahun yang SUDAH DITUTUP BUKU — upah Desember yang dibayar Januari tidak menulis biaya tahun lama
   // sesudah laba tahun itu dibekukan berita acara (dulu menulis biayaBulanan Desember baru di buku hidup)
   const bulanBayar = String(w.tanggal).slice(0, 7); const pindahBulan = [];
-  Object.keys(perBulan).forEach((b) => { if (b === bulanBayar || !(tolakKunciTanggal(b + '-01', '') || upTahunDitutup(b))) return; const t = perBulan[bulanBayar] = perBulan[bulanBayar] || { hari: 0, penuh: 0, setengah: 0, absen: 0, upah: 0 };
+  // paket E (penyanggah TB-1, 3 Des 2026): juga bila hari kerjanya di TAHUN SEBELUM tanggal bayar (Desember dibayar Januari, sebelum / di tengah tutup buku) —
+  // prosedur owner: "kalau dibayar Januari, biayanya masuk Januari". Dulu biaya Desember membawa uang keluar Januari lalu ikut diarsip → laci sesudah ritual naik.
+  Object.keys(perBulan).forEach((b) => { if (b === bulanBayar || !(tolakKunciTanggal(b + '-01', '') || upTahunDitutup(b) || b.slice(0, 4) < bulanBayar.slice(0, 4))) return; const t = perBulan[bulanBayar] = perBulan[bulanBayar] || { hari: 0, penuh: 0, setengah: 0, absen: 0, upah: 0 };
     ['hari', 'penuh', 'setengah', 'absen', 'upah'].forEach((k) => { t[k] += perBulan[b][k]; }); pindahBulan.push(b); delete perBulan[b]; });
   const bulanAkhir = Object.keys(perBulan).sort().slice(-1)[0];
   // paket B (UP-1): kunci yang belum dipakai di SEMUA bulan yang akan ditulis (sesudah pemindahan bulan terkunci) — pembayaran kedua hari itu tidak menimpa yang pertama
