@@ -119,6 +119,14 @@ cek('kalimat habis menyebut jendela laju, jumlah, nama, dan tanda masih ada lagi
 var Ts = rtTeksCetak(Rs, null, { tanggal: '2026-09-19', jam: '10:30', oleh: 'Owner' });
 cek('cetak: stok tipis dengan sisa + hari, lalu kalimat barang habis', /Cepat  300 kg ±0,6 hari/.test(Ts) && /Kemasan 5 kg  2 unit ±2 hari/.test(Ts) && /Minus  MINUS /.test(Ts) && Ts.indexOf(rtTeksHabis(Rs.habis)) > 0, Ts);
 
+// ---------- LBH-2: transfer = rekening, bukan tunai (sama dengan Tutup hari) ----------
+pasok('penjualan', KOTAK.penjualan.concat([{ id: 'tf2', trxId: 'TF2', tanggal: '2026-09-19', jam: '10:10', caraBayar: 'Transfer', jenis: 'karung', merkSumber: 'Angsa', totalKg: 20, hargaTotal: 300000, hppTotalSaatJual: 260000, namaPelanggan: '' }]));
+pasok('piutangMutasi', (KOTAK.piutangMutasi || []).concat([{ id: 'tb2', tipe: 'bayar', caraBayar: 'Transfer', nominal: 100000, tanggal: '2026-09-19', jam: '10:15', namaPelanggan: 'Pelanggan Contoh' }])); setelIngatan({});
+var R2 = rtHitung(KINI, OWNER_JAGA, SIAP); var T2 = rtTeksCetak(R2, null, { tanggal: '2026-09-19', jam: '10:30', oleh: 'Owner' });
+pasok('penjualan', KOTAK.penjualan); pasok('piutangMutasi', KOTAK.piutangMutasi || []); setelIngatan({});
+cek('LBH-2 penjualan & bayar bon lewat TRANSFER tidak dihitung tunai (masuk rekening, sama dengan Tutup hari): tunai tetap 250.000, transfer 300.000, bon dibayar transfer 100.000; cetak menyebutnya',
+  R2.tunai === 250000 && R2.transfer === 300000 && R2.bonTransfer === 100000 && R2.bonTunai === R.bonTunai && R2.laci.masuk === R.laci.masuk && /  transfer  Rp300\.000/.test(T2) && /Bon dibayar transfer  Rp100\.000/.test(T2), { tunai: R2.tunai, transfer: R2.transfer, bonTransfer: R2.bonTransfer, bonTunai: R2.bonTunai });
+
 // ---------- cetak ----------
 var T = rtTeksCetak(R, { nama: 'Toko Contoh' }, { tanggal: '2026-09-19', jam: '10:30', oleh: 'Owner' });
 cek('cetak: omzet, perkiraan isi laci, uang keluar, per orang, pencetak', /Omzet · 3 nota  Rp1\.150\.000/.test(T) && /PERKIRAAN ISI LACI  Rp2\.385\.000/.test(T) && /Uang keluar hari ini Rp80\.000/.test(T) && /Owner · 1 nota  Rp600\.000/.test(T) && /Dicetak .* 10:30, Owner/.test(T), T);
@@ -276,6 +284,8 @@ def main():
     if '--kontrol' in sys.argv:
         R = t[RTL]; A = t[AK]; S = t[SL]; F = t[FB]; AP = t[APP]; M = t[MN]; RU = t[RULES]
         rusak = [
+            ('LBH-2: transfer penjualan dihitung tunai', RTL, R.replace("caraBayarKunci(p) !== 'kredit' && caraBayarKunci(p) !== 'transfer'", "caraBayarKunci(p) !== 'kredit'")),
+            ('LBH-2: bayar bon transfer dihitung tunai', RTL, R.replace("caraBayarKunci(m) !== 'qris' && caraBayarKunci(m) !== 'transfer').reduce", "caraBayarKunci(m) !== 'qris').reduce")),
             ('kartu tampil untuk siapa pun yang jaga', RTL, R.replace('String(akun.operatorId) === o;', 'true;')),
             ('data uang dimuat tanpa tanda akun', RTL, R.replace('rtTampil(akun, orang) && akun.bacaUang === true;', 'rtTampil(akun, orang);')),
             ('laci dihitung walau data uang belum siap (Rp0 / angka karangan)', RTL, R.replace("if (K.st === 'siap') {", "if (true) {")),
