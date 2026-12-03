@@ -253,6 +253,8 @@ var PS = astPada('2026-12-20'); ok('AS3 astPada: sebelum mulai = susut s.d. 30 N
 });
 var KMn = keManaLabaKotor('2026-11', KINI), KMd = keManaLabaKotor('2026-12', KINI);
 ok('AS4 baris Ke mana: Nov "Uang keluar dipindah jadi aset tetap" +1.500.000 · Des "Penyusutan aset tetap" −143.942 (tiga barang; rak 7 Des = 10.267)', KMn.baris.some(function (r) { return r.id === 'asetBiaya' && r.n === 1500000; }) && KMd.baris.some(function (r) { return r.id === 'penyusutan' && r.n === -HARAP.tigaDes; }), J(KMd.baris));
+var BDA = bandingLabaRugi('2026-12', '2026-11', KINI); var tutupBD = function (c) { var g = function (k) { var r = BDA.baris.find(function (x) { return x.nama === k; }); return r ? r[c] : 0; }; return g('Laba kotor') - g('Biaya, hapus buku & susut') + g('Lebih/kurang kas') + g('Aset tetap · uang keluar jadi aset − penyusutan') - g('Laba bersih'); };
+ok('LH-7 banding laba-rugi dua bulan MENUTUP sesudah aset tetap diisi (baris "Aset tetap · uang keluar jadi aset − penyusutan" muncul)', Math.abs(tutupBD('a')) < 0.5 && Math.abs(tutupBD('b')) < 0.5 && BDA.baris.some(function (r) { return /^Aset tetap/.test(r.nama); }), J(BDA.baris.map(function (r) { return [r.nama, r.a, r.b]; })));
 var DB = laporanBerkop('labarugi', '2026-12', 1, KINI); var bAkhir = DB.baris[DB.baris.length - 1];
 ok('AS4 laba-rugi berkop Desember: baris penyusutan & uang keluar dipindah, baris terakhir = laba bersih, catatan menyebut penyusutan', DB.baris.some(function (r) { return r.nama === 'Penyusutan aset tetap' && r.n === -HARAP.tigaDes; }) && DB.baris.some(function (r) { return r.nama === 'Uang keluar dipindah jadi aset tetap' && r.n === 600000; }) && bAkhir.n === bulanL('2026-12').labaBersih && /penyusutan aset tetap/.test(DB.catatan), J(DB.baris.slice(-5)));
 var TI = titikImpas(kendaliBulan('2026-12', KINI), KINI); ok('AS4 titik impas: biaya di bawah margin ikut penyusutan & tanpa uang keluar yang dipindah', TI.biaya === kendaliBulan('2026-12', KINI).semuaBiaya + HARAP.tigaDes - 600000, J([TI.biaya]));
@@ -326,6 +328,7 @@ print(JSON.stringify({ galat: galat, akhir: akhir, hasil: hasil }));
 
 # kerusakan yang WAJIB membuat uji gagal (kontrol positif)
 RUSAK = [
+    ('LH-7: banding laba-rugi tanpa baris aset tetap (tidak menutup)', LG, ".concat(A1.aset || A2.aset ? [['Aset tetap · uang keluar jadi aset − penyusutan', 'aset']] : [])", ""),
     ('laba: penyusutan tidak dipotong', UG, "labaBersih: L.labaBersih + K.n - AS.penyusutan + AS.dariBiaya }", "labaBersih: L.labaBersih + K.n + AS.dariBiaya }"),
     ('laba: uang keluar yang ditunjuk tetap jadi biaya', UG, "labaBersih: L.labaBersih + K.n - AS.penyusutan + AS.dariBiaya }", "labaBersih: L.labaBersih + K.n - AS.penyusutan }"),
     ('laba: daftar kosong tetap menambah kolom', UG, "AS.ada ? { penyusutan:", "true ? { penyusutan:"),
