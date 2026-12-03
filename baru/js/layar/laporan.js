@@ -978,6 +978,7 @@ export function pasangLayarLaporan(akar, opsi) {
     const hero = h`<div class="kartu hero" data-k="kw-hero" style="gap: 6px;"><div class="label">Omzet ${Q.nama} · ${Q.status}</div>
       <div class="lp-besar ${Q.omzet === null ? 'kosong' : ''}" ${Q.omzet === null ? '' : mentah('data-gulir="' + Math.round(Q.omzet) + '"')}>${Q.omzet === null ? 'belum bisa dihitung' : RP(Q.omzet)}</div>
       <div class="lp-status" data-k="kw-tiga"><div>laba kotor<b class="${arah(Q.labaKotor)}">${rp(Q.labaKotor)}</b></div><div>biaya toko<b>${rp(Q.biaya)}</b></div><div>laba bersih<b class="${arah(Q.labaBersih)}">${rp(Q.labaBersih)}</b></div></div>
+      ${KW.kwJembatan(Q).length ? h`<div class="k2" data-k="kw-jembatan">Laba kotor − biaya toko ${KW.kwJembatan(Q).map((b) => (b[1] < 0 ? '− ' : '+ ') + b[0].split(' · ')[0].toLowerCase() + ' ' + RP(Math.abs(b[1]))).join(' ')} = laba bersih</div>` : ''}
       <div class="k2">${Q.kalimat}</div><div class="${Q.banding.ada && !Q.banding.setara ? 'pita-info' : 'k2'}" data-k="kw-banding">${Q.banding.teks}</div></div>`;
     const tinggal = h`<div class="kartu platina" data-k="kw-tinggal" style="gap: 4px;"><div class="label">Yang tinggal di toko · ${Q.nama}</div>
       <div class="lp-terjun"><span>Laba bersih</span><b class="${arah(Q.labaBersih)}">${rp(Q.labaBersih)}</b></div><div class="lp-terjun"><span>Ambil pribadi owner</span><b>${Q.prive === null ? '—' : RP(Q.prive)}</b></div>

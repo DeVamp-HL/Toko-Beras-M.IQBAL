@@ -481,6 +481,10 @@ ok('rapor kuartal: bentuk dokumen berkop (judul, sub, baris, catatan, kop) denga
 ok('rapor kuartal: syarat kop sama dengan laporan berkop lain (kop belum lengkap → ditolak dengan kalimat yang sama); teks WA-nya memuat judul & nomor', RP4.tolak === laporanBerkop('labarugi', '2026-11', 1, KINI).tolak && /RAPOR KUARTAL K4 2026 — DRAF/.test(teksDokumen(RP4, 7, '2026-11-18')) && /No\. 7/.test(teksDokumen(RP4, 7, '2026-11-18')), J([RP4.tolak, teksDokumen(RP4, 7, '2026-11-18').slice(0, 200)]));
 aturDengan([{ id: 'pondasi', targetKuartal: { '2026-K4': { utangMaks: 4000000 } } }]);
 ok('rapor kuartal: target yang diisi ikut tercetak dengan warnanya', (function () { var D = kwRapor('2026-K4', KINI); return D.baris.some(function (r) { return r.nama === 'Target owner'; }) && /Rp4\.800\.000 · merah$/.test(rb(D, 'Utang hari ini — target Rp4.000.000')); })(), J(kwRapor('2026-K4', KINI).baris.slice(-9)));
+var jem = function (D) { var i0 = D.baris.findIndex(function (r) { return r.nama === 'Laba kotor'; }), i1 = D.baris.findIndex(function (r) { return r.nama === 'Laba bersih'; }); return D.baris.slice(i0, i1).reduce(function (a, r) { return a + (r.n || 0); }, 0) - D.baris[i1].n; };
+var RP3 = kwRapor('2026-K3', KINI), RP5 = denganCacheSementara([{ koleksi: 'tutupHari', data: { id: 'th-lh5', tanggal: '2026-09-10', jam: '21:00', selisihLaci: 50000 } }], function () { return kwRapor('2026-K3', KINI); });
+ok('LH-5 rapor kuartal MENUTUP: laba kotor − biaya toko ± susut / hapus buku / lebih-kurang kas / aset tetap = laba bersih (pos yang tidak nol ditulis sebaris; tanpa pos = tanpa baris)', Math.abs(jem(RP4)) < 0.5 && Math.abs(jem(RP3)) < 0.5 && Math.abs(jem(RP5)) < 0.5
+  && RP5.baris.some(function (r) { return /^Lebih\/kurang kas/.test(r.nama) && r.n === 50000; }) && !RP3.baris.some(function (r) { return /^Lebih\/kurang kas/.test(r.nama); }), J([jem(RP4), jem(RP3), jem(RP5), RP5.baris.slice(0, 8).map(function (r) { return [r.nama, r.n]; })]));
 aturDengan([]);
 
 // ---- pengingat target kuartal
@@ -536,6 +540,7 @@ STATIS = [
     ('Menu: owner menulis pembagian tugas, staf membacanya di tablet', 'menu', ['data-k="tgs-daftar"', 'tgsSimpan: () => tulis(S.susunTugas(st().tgsDraf || {}, waktu()))', 'function kartuTugas()', 'data-k="staf-tugas"', '${lembar}${daftar}${lembarT}${tugas}', '</div>${kartuTugas()}`;']),
     ('percobaan tidak masuk daftar baca staf (owner saja)', 'rules', ["'produkArsip', 'bukuPegangan', 'rutin'] && staf(['ben', 'karyawan'])"]),   # v25 (paket P6): + rutin
     ('Pondasi memasang kartu Upah & antar + Harta pribadi (paket kelima), dibungkus sendiri', 'laporan', ['data-k="pd-upah-antar"', 'data-k="pd-upah"', 'data-k="pd-antar"', 'data-k="pd-pribadi"', "aman('upah', () => PD.pdUpah(kini()))", "aman('antar', () => PD.pdAntar(kini()))", "aman('pribadi', () => PD.pdPribadi(kini()))", 'data-aksi="pdPribadiSimpan"', '${rantai}${janji}${upahAntar}${luar}']),
+    ('LH-5: layar Kuartal menulis jembatan laba kotor − biaya toko → laba bersih', 'laporan', ['data-k="kw-jembatan"', 'KW.kwJembatan(Q)']),
     ('LL-6: SIMPAN harta pribadi tanpa mengetik tidak menghapus angka tersimpan', 'laporan', ["pdPribadiSimpan: ({ kunci }) => { const dp = st().drafPribadi; if (!dp || dp.key !== kunci) { set({ kabar: 'Tidak ada yang diubah', kabarAwas: true }); return; }"]),
     ('Pondasi memasang kartu Nilai tambah + skenario harga beli naik (paket keenam)', 'laporan', ['data-k="pd-nilai"', 'data-k="pdn-tambah"', 'data-k="pdn-r-${x.id}"', 'data-k="pdn-kemas"', "aman('nilai tambah', () => PD.pdNilaiTambah(kini()))", 'data-k="pd-beli"', 'data-k="pdh-${x.naikPct}"']),
     ('laporan-logika mengimpor geJenis yang dipakai jenisRentang (bundel uji tidak melihat impor yang hilang)', 'laporanL', ["import { geRingkas, geBaris, geJenis } from './grosir-ecer-logika.js';", 'lpNotaKeMerek(p, g[geJenis(p)], luar)']),
@@ -562,6 +567,7 @@ STATIS = [
 TERLARANG = ['document.', 'tulisDokumen', "from '../mesin/", 'ambilPenjualan', 'ambilPengeluaranHarian', 'ambilUtangPemasokMutasi', 'ambilSemuaBatch', 'ambilPiutangMutasi', 'hitungLaba', 'hitungArusKas', 'cacheMentah']
 
 RUSAK = [
+    ('LH-5: rapor kuartal tanpa jembatan laba kotor → laba bersih', KW, ".concat(kwJembatan(Q).map((b) => rp(b[0], b[1])))", ""),
     ('ambang atas: sama dengan ambang dianggap merah (≥)', PD, "(!(batas > 0) ? 'tanpa' : nilai > batas ? 'merah' : nilai > batas * (1 - PD_DEKAT / 100) ? 'amber' : 'hijau');", "(!(batas > 0) ? 'tanpa' : nilai >= batas ? 'merah' : nilai > batas * (1 - PD_DEKAT / 100) ? 'amber' : 'hijau');"),
     ('ambang bawah: tidak pernah kuning', PD, "nilai < batas ? 'merah' : nilai < batas * (1 + PD_DEKAT / 100) ? 'amber' : 'hijau');", "nilai < batas ? 'merah' : 'hijau');"),
     ('ambang mati tetap diberi warna', PD, "export const pdLampuAtas = (nilai, batas) => (!(batas > 0) ? 'tanpa' : ", "export const pdLampuAtas = (nilai, batas) => (false ? 'tanpa' : "),

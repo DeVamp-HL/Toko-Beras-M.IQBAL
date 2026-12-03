@@ -15,6 +15,10 @@ import { RP, hariIniIso, tanggalPendek } from '../inti/format.js';
 
 const kwDua = (n) => String(n).padStart(2, '0');
 const kwBilangan = (n) => typeof n === 'number' && isFinite(n);
+/** LH-5: jembatan laba kotor − biaya toko → laba bersih (pos yang ada di laba-rugi bulanan tapi dulu tidak tampil di kuartal, sehingga angkanya tidak menutup):
+ *  [[nama, n]] bertanda (+ menambah laba). Kosong bila laba bersih tidak bisa dihitung; pos nol tidak ditulis. */
+export const kwJembatan = (Q) => (!kwBilangan(Q.labaBersih) ? [] : [['Susut & selisih stok', Q.susut], ['Hapus buku piutang', -(Q.hapusBuku || 0)], ['Lebih/kurang kas · selisih laci tutup hari', Q.lebihKurangKas], ['Aset tetap · uang keluar jadi aset − penyusutan', Q.efekAset || 0]]
+  .filter((b) => Math.abs(Number(b[1]) || 0) >= 0.5));
 /** 'YYYY-MM-DD' / 'YYYY-MM' → 'YYYY-K1'…'YYYY-K4'. */
 export const kwKey = (iso) => ssKuartalKey(iso);
 export const kwTahunDari = (key) => Number(String(key).slice(0, 4));
@@ -44,7 +48,7 @@ function kwInti(key, kini) {
   const sebab = depan ? 'belum mulai' : tanpaPotret ? 'sebagian bulannya hanya ada di berkas arsip (tutup buku tanpa potret)' : mulaiTengah ? 'catatan toko baru mulai ' + tanggalPendek(p) + ', jadi kuartal ini tidak utuh'
     : berjalan ? 'masih berjalan — sampai ' + tanggalPendek(iso) : !ada.length ? 'tidak ada catatan' : '';
   return { key, nama: kwNama(key), awal: rentang.awal, akhir: rentang.akhir, sampai: berjalan ? iso : rentang.akhir, bulan, nBulan: ada.length, berjalan, depan, utuh, sebab, tanpaPotret, diarsip: ada.some((b) => b.diarsip),
-    omzet: jml('omzet'), nota: jml('n'), labaKotor: jml('margin'), biaya: jml('biaya'), susut: jml('susut'), lebihKurangKas: jml('kas'), labaBersih: jml('labaBersih') };
+    omzet: jml('omzet'), nota: jml('n'), labaKotor: jml('margin'), biaya: jml('biaya'), susut: jml('susut'), lebihKurangKas: jml('kas'), hapusBuku: jml('hapus'), efekAset: jml('aset'), labaBersih: jml('labaBersih') };
 }
 
 /** Kekayaan toko pada akhir kuartal (kuartal berjalan: hari ini). Kas akhir bulan lampau = hitungan fisik tutup hari akhir bulan itu (lpKasAkhirBulan). */
@@ -124,8 +128,8 @@ export function kwTarget(Q, K) {
 export function kwRapor(key, kini) {
   const Q = kwRekap(key, kini); const I = identitasUsaha(); const final = !Q.depan && Q.utuh && kwBulan(key).every(lpFinal); const kata = { merah: 'merah', amber: 'kuning', hijau: 'aman', tanpa: '' };
   const rp = (nama, n, kelas) => ({ nama, n: n === undefined ? null : n, kelas: kelas || '', teks: n === null || n === undefined ? '—' : RP(n) }); const kel = (nama) => ({ nama, n: null, kelas: 'kel', teks: '' }); const teks = (nama, t) => ({ nama, n: null, kelas: '', teks: t });
-  let baris = [kel('Hasil ' + Q.nama), rp('Omzet' + (kwBilangan(Q.nota) ? ' (' + Q.nota + ' nota)' : ''), Q.omzet), rp('Laba kotor', Q.labaKotor), rp('Biaya toko', kwBilangan(Q.biaya) ? -Q.biaya : null), rp('Laba bersih', Q.labaBersih, 'jumlah'),
-    rp('Ambil pribadi owner', kwBilangan(Q.prive) ? -Q.prive : null), rp('Tinggal di toko', Q.tinggal, 'jumlah')];
+  let baris = [kel('Hasil ' + Q.nama), rp('Omzet' + (kwBilangan(Q.nota) ? ' (' + Q.nota + ' nota)' : ''), Q.omzet), rp('Laba kotor', Q.labaKotor), rp('Biaya toko', kwBilangan(Q.biaya) ? -Q.biaya : null)].concat(kwJembatan(Q).map((b) => rp(b[0], b[1]))).concat([rp('Laba bersih', Q.labaBersih, 'jumlah'),
+    rp('Ambil pribadi owner', kwBilangan(Q.prive) ? -Q.prive : null), rp('Tinggal di toko', Q.tinggal, 'jumlah')]);
   const K = Q.kekayaan; baris.push(kel('Kekayaan toko per ' + tanggalPendek(K.per)));
   baris = baris.concat(K.ada ? [rp('Harta', K.aset), rp('Utang', -K.kewajiban), rp('Kekayaan bersih', K.bersih, 'jumlah')].concat(Q.kekayaanNaik === null ? [] : [rp('Dibanding akhir kuartal sebelumnya', Q.kekayaanNaik)]) : [teks('Belum bisa dihitung', '—')]);
   if (Q.banding.ada) baris = baris.concat([kel('Kuartal sebelumnya · ' + Q.banding.nama + (Q.banding.setara ? '' : ' (bukan banding setara)')), rp('Omzet', Q.banding.omzet), rp('Laba bersih', Q.banding.labaBersih)]);
