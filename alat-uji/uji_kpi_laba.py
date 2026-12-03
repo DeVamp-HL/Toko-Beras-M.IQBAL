@@ -141,6 +141,7 @@ ok('13: teks hari', bpHariTeks(11.875) === '±11,9 hari' && bpHariTeks(0.2) === 
 
 // ---- 7 · siklus uang = tiga sumber
 var SK = klSiklusUang(KINI); var U = umRingkas(KINI); var T = tertagihBon(KINI);
+ok('LH-11 siklus uang negatif ditulis "−4,9 hari", bukan "±-4,9 hari"', klSiklusTeks(-4.9058) === '−4,9 hari' && klSiklusTeks(6.1) === '±6,1 hari' && klSiklusTeks(-5.0466) === '−5 hari' && !/±-/.test(SK.kalimat), SK.kalimat);
 ok('7: siklus = hari stok (periode ÷ putaran) + hari bon tertagih − hari bayar pemasok, tiap bagian dari sumbernya', SK.keadaan === 'ada' && U.putaranMerek > 0 && T.rataHari !== null
   && Math.abs(SK.hari - (U.periode.n / U.putaranMerek + T.rataHari - HB.rataHari)) < 1e-9 && SK.bagian[2].tanda === -1, J([SK.hari, U.periode.n, U.putaranMerek, T.rataHari, HB.rataHari]));
 ok('7: bon Bu Suti 7 Nov lunas 12 Nov = 5 hari tertagih', Math.abs(T.rataHari - 5) < 1e-9, J(T.rataHari));
@@ -266,6 +267,7 @@ STATIS = [
 ]
 
 RUSAK = [
+    ('LH-11: siklus uang negatif ditulis "±-"', KL, "export const klSiklusTeks = (hari) => (hari < 0 ? '−' : '±') + String(Math.round(Math.abs(hari) * 10) / 10)", "export const klSiklusTeks = (hari) => '±' + String(Math.round(hari * 10) / 10)"),
     ('per jenis: retur ikut jenisAsal saja (nota asal & satuan diabaikan)', LG, "  const a = r && r.notaAsalId !== undefined && r.notaAsalId !== null ? peta[String(r.notaAsalId)] : null; if (a) return lpJenisBaris(a);\n", "  return r && r.jenisAsal === 'kemasan' ? 'kemasan' : 'karung';\n"),
     ('per jenis: ongkir ikut karung (tidak dipisah ke lain)', LG, "const ong = Math.round(Number(p.ongkirAntar) || 0); const harga = (p.hargaTotal || 0) - ong; const tercatat = hppTercatat(p);\n    g.nBaris += 1;", "const ong = 0; const harga = (p.hargaTotal || 0) - ong; const tercatat = hppTercatat(p);\n    g.nBaris += 1;"),
     ('per jenis: kelompok "lain" hilang dari penjaga (penjaga wajib berbunyi)', LG, "const lain = lpJadiJenis(per.lain); const semua = jenis.concat([lain]);", "const lain = lpJadiJenis(per.lain); const semua = jenis;"),

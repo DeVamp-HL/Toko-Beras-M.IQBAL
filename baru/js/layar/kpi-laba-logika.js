@@ -194,8 +194,10 @@ export function klSiklusUang(kini) {
   const kurang = bagian.filter((x) => x.hari === null); const hari = kurang.length ? null : bagian.reduce((a, x) => a + x.tanda * x.hari, 0);
   return { hari, bagian, keadaan: kurang.length ? 'belum' : 'ada', kurang: kurang.map((x) => x.nama),
     kalimat: hari === null ? 'Siklus uang belum bisa dihitung — ' + kurang.map((x) => x.nama.toLowerCase() + ': ' + x.ket).join(' · ')
-      : 'Uang toko berputar ±' + String(Math.round(hari * 10) / 10).replace('.', ',') + ' hari: beras ' + klHari(hariStok) + ' di rak + bon ' + klHari(T.rataHari) + ' baru tertagih − pemasok dibayar ' + klHari(B.rataHari) + ' sesudah datang' };
+      : 'Uang toko berputar ' + klSiklusTeks(hari) + ': beras ' + klHari(hariStok) + ' di rak + bon ' + klHari(T.rataHari) + ' baru tertagih − pemasok dibayar ' + klHari(B.rataHari) + ' sesudah datang' + (hari < 0 ? ' — pemasok membiayai stok ±' + klHari(-hari) : '') };
 }
+/** LH-11: siklus uang bisa negatif (pemasok dibayar lebih lama dari beras + bon berputar) — tulis "−4,9 hari", bukan "±-4,9 hari". */
+export const klSiklusTeks = (hari) => (hari < 0 ? '−' : '±') + String(Math.round(Math.abs(hari) * 10) / 10).replace('.', ',') + ' hari';
 const klHari = (h) => (h === null || !isFinite(h) ? '—' : String(Math.round(h * 10) / 10).replace('.', ',') + ' hari');
 
 // ---------- P1 · KPI per kg, stok dalam RUPIAH & deret bulanan (owner 27 Nov 2026, sensus ulang 27 Nov: A112 · A113 · A114 · A115 · A130) ----------
