@@ -1,9 +1,6 @@
 // Pemformat angka & tanggal — satu tempat, dipakai semua layar. Bahasa toko: "Rp", "rb", "jt", "kg", "L".
 export const RP = (n) => (n < 0 ? '−' : '') + 'Rp' + Math.round(Math.abs(n || 0)).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
 export const ANGKA = (n) => String(Math.round(n || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-export const RIBU = (n) => (Math.abs(n) < 1000 ? String(Math.round(n)) : Math.abs(n) >= 1e6
-  ? (n / 1e6).toFixed(2).replace(/\.?0+$/, '').replace('.', ',') + ' jt'
-  : (n / 1000).toFixed(1).replace(/\.0$/, '').replace('.', ',') + ' rb');
 export const KG = (n) => (Math.round((n || 0) * 100) / 100).toString().replace('.', ',') + ' kg';
 export const LITER = (n) => (Math.round((n || 0) * 10) / 10).toString().replace('.', ',') + ' L';
 export const DESIMAL = (n) => (Math.round((n || 0) * 100) / 100).toString().replace('.', ',');

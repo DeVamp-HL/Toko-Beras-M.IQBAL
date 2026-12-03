@@ -13,17 +13,7 @@ export const LG_M = 'M39.05 34.73 L38.33 37.6 Q38.2 38.11 38.51 38.29 Q38.63 38.
 export const LG_GARIS = [33.5, 48.5, 42, 0.72];
 /** kotak isi logo (satuan 108): yang tergambar ada di dalamnya — dipakai untuk memusatkan & menskala */
 export const LG_KOTAK = { x0: 33.5, y0: 20.5, x1: 79, y1: 85.5 };
-export const LG_WARNA = { terang: ['#7a5a2a', '#9a7a44'], gelap: ['#c9b37a', '#e6d7ad'] };
 
-/** SVG logo tanpa latar. warna: [batang, bulir] atau null = ikut variabel CSS --logo-batang / --logo-bulir (berganti sendiri dengan mode). */
-export function lgSvg(warna, kelas) {
-  const k = LG_KOTAK; const b = warna ? warna[0] : 'var(--logo-batang)'; const u = warna ? warna[1] : 'var(--logo-bulir)';
-  const bulir = LG_BULIR.map(([x, y, rx, ry, a]) => '<ellipse cx="' + x + '" cy="' + y + '" rx="' + rx + '" ry="' + ry + '" transform="rotate(' + a + ' ' + x + ' ' + y + ')"/>').join('');
-  return '<svg' + (kelas ? ' class="' + kelas + '"' : '') + ' viewBox="' + k.x0 + ' ' + k.y0 + ' ' + (k.x1 - k.x0) + ' ' + (k.y1 - k.y0) + '" aria-hidden="true">'
-    + '<path d="' + LG_BATANG + '" fill="none" stroke-width="' + LG_BATANG_TEBAL + '" stroke-linecap="round" style="stroke:' + b + '"/>'
-    + '<g style="fill:' + u + '">' + bulir + '</g><path d="' + LG_M + '" style="fill:' + b + '"/>'
-    + '<path d="M' + LG_GARIS[0] + ' ' + LG_GARIS[2] + 'L' + LG_GARIS[1] + ' ' + LG_GARIS[2] + '" stroke-width="' + LG_GARIS[3] + '" style="stroke:' + b + '"/></svg>';
-}
 
 /** Gambar logo di kanvas (struk): satu warna, tinggi isi h piksel, berpusat di cx, mulai dari y. Kembali: tinggi yang dipakai. */
 export function lgGambarKanvas(c, cx, y, h, warna) {
