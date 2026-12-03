@@ -206,8 +206,6 @@ export function kpPerhatianPerangkat(kini) {
   });
   return out;
 }
-/** Status satu bulan untuk layar lain (laporan, pajak). */
-export const kpStatusBulan = (bulan) => { const s = kunciSampai(); return s && kpIdx(bulan) <= kpIdx(s) ? 'terkunci' : 'terbuka'; };
 
 // ---- catatan antre yang DITOLAK server (Menu › Toko ini › Perangkat & antrean › Antrean kirim): alasan "bulan terkunci" + tawaran mencatat ulang bertanggal hari ini ----
 // Dicatat ulang hari ini HANYA untuk kiriman yang semuanya dokumen BARU di koleksi yang tanggalnya memang boleh bergeser ke hari ini (nota, bayar bon, kantong,

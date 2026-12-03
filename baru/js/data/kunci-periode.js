@@ -65,8 +65,6 @@ export function kpBolehDikunci(bulan, kini, tenggang) { const W = kpWib(kini); c
 export function kpDok(aturan) { return (aturan || []).find((d) => d && String(d.id) === KP_ID) || null; }
 export function kpSampai(aturan) { const d = kpDok(aturan); const s = d ? d.sampaiBulan : null; return typeof s === 'string' && /^\d{4}-\d{2}$/.test(s) ? s : null; }
 export function kpTenggang(aturan) { const d = (aturan || []).find((x) => x && String(x.id) === KP_ID_ATUR); const n = d ? Math.round(Number(d.tenggang)) : KP_TENGGANG_BAWAAN; return isFinite(n) && n >= KP_TENGGANG_MIN ? Math.min(n, 20) : KP_TENGGANG_BAWAAN; }
-export const kpBulanTerkunci = (bulan, sampai) => !!sampai && kpIdx(bulan) <= kpIdx(sampai);
-export const kpTanggalTerkunci = (tgl, sampai) => !!sampai && kpIdx(typeof tgl === 'string' && tgl ? tgl : null) <= kpIdx(sampai);
 
 /** Bulan (nomor) yang dinilai dari satu dokumen koleksi bertanggal; null = koleksi / dokumen tidak kena kunci. */
 export function kpBulanDok(koleksi, d) {
@@ -99,8 +97,7 @@ export function kpBulanOp(op) {
 // arsip yang ikut ditulis: 1 (kunci, di luar masa bebas) + 1 (catatan asli, bila bulannya terkunci). Membuka pintu: 1 (berita acara). Berita acara
 // selesai / dibatalkan: 1 (pintu).
 export const KP_ID_PINTU = 'pintuBuku';
-export const KP_PINTU_JAM_MAKS = 72;   // = rules pintuSah(): sampai ≤ jam server + 72 jam
-export const KP_PINTU_JAM = 48;        // umur yang ditulis aplikasi (jam perangkat): sisa 24 jam untuk jam HP yang kecepatan
+export const KP_PINTU_JAM = 48;        // umur yang ditulis aplikasi (jam perangkat); rules pintuSah menerima ≤ jam server + 72 jam → sisa 24 jam untuk jam HP yang kecepatan
 export const KP_PINTU_SISA_JAM = 12;   // pintu yang tinggal < 12 jam diperbarui (dibuka lagi) sebelum arsip / pembatalan dilanjutkan
 export const KP_KOLEKSI_PINTU = ['penjualan', 'batchMasuk', 'produksiKemasan', 'retur', 'pengeluaranHarian', 'setoranKas', 'penyesuaianKemasan', 'amplopLaba', 'modalOwner',
   'utangPemasokMutasi', 'utangOwnerMutasi', 'stokBahanKemasan', 'stokBahanLiteran', 'piutangMutasi', 'kasbonMutasi', 'penyesuaianStok', 'tutupHari', 'biayaBulanan'];   // = koleksi yang diarsip tutup buku (tbDaftarKoleksi ∩ KP_KOLEKSI; rules kolArsip; periksa_rules.py & uji_tutup_buku_2027.py)

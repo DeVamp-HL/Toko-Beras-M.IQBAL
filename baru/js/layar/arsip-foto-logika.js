@@ -16,7 +16,6 @@ export const AF_HARI = 30;              // jendela hitungan "belum berfoto" (Das
 export const AF_BULAN = 6;              // bulan yang tampil di panel arsip foto
 export const AF_TANDA_MAKS = 200;       // tanda foto lama yang ditulis sekali kirim (2 tulisan per tanda: tanda + baris jejak; batas Firestore 500)
 export const AF_KB_PERKIRAAN = 300;     // perkiraan ukuran satu foto (sasaran pengecil foto-bon-logika FBN_TARGET) — untuk kalimat sebelum unduh
-const AF_ID_KEDATANGAN = /^[0-9]{10,16}(\.[0-9]{1,6})?$/;   // = rules v26 stafFotoNota / stafTandaFoto (idBon kedatangan)
 const AF_TANDA_KOLOM = ['id', 'idBon', 'jenis', 'pemasok', 'tanggalBon', 'tanggal', 'jam', 'byte'];
 const afTambahHari = (iso, n) => { const d = new Date(String(iso) + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 const afGeserBulan = (key, n) => { const y = Number(key.slice(0, 4)), m = Number(key.slice(5, 7)) - 1 + n; return new Date(Date.UTC(y + Math.floor(m / 12), ((m % 12) + 12) % 12, 1)).toISOString().slice(0, 7); };
@@ -41,8 +40,6 @@ export function afTandaDari(foto) {
   Object.keys(t).forEach((k) => { if (AF_TANDA_KOLOM.indexOf(k) < 0) delete t[k]; });
   return t;
 }
-/** Kedatangan ini boleh difoto dari tablet (rules v26): id berbentuk id kedatangan. */
-export const afIdKedatanganSah = (id) => AF_ID_KEDATANGAN.test(String(id || ''));
 /** Peta idBon → jumlah foto bertanda (koleksi fotoTanda, owner). */
 export function afBerfoto() {
   const m = {}; (cacheMentah(AF_KOLEKSI) || []).forEach((t) => { if (t && t.idBon) m[String(t.idBon)] = (m[String(t.idBon)] || 0) + 1; }); return m;

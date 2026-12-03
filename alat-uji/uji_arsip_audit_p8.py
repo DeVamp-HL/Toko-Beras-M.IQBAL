@@ -103,7 +103,7 @@ ok('AF: berkas arsip = HTML mandiri, urut tanggal foto, nama pemasok di-escape, 
   && BA.isi.indexOf('<b>Aneh</b>') < 0 && BA.isi.indexOf('&lt;b&gt;Aneh&lt;/b&gt;') > 0 && BA.isi.indexOf('QU"JD') < 0 && BA.isi.indexOf('Pemasok &lt;b&gt;Aneh') < BA.isi.indexOf('Pemasok Bon') && /id="daftar-foto"/.test(BA.isi), BA.isi.slice(0, 200));
 ok('AF: bulan tanpa foto → ditolak (tidak mengunduh berkas kosong)', !!afBerkasArsip([], '2026-12', KINI).tolak);
 var KD = afKedatangan('1764000000002.5');
-ok('AF: kartu kedatangan — jenis, pemasok, jumlah foto bertanda; stok awal bukan kedatangan', KD && KD.jenis === 'bon' && KD.nFoto === 1 && KD.noBon === '77' && afKedatangan('1700000000000.5') === null && afIdKedatanganSah('1764000000001.5') && !afIdKedatanganSah('uk-1'));
+ok('AF: kartu kedatangan — jenis, pemasok, jumlah foto bertanda; stok awal bukan kedatangan', KD && KD.jenis === 'bon' && KD.nFoto === 1 && KD.noBon === '77' && afKedatangan('1700000000000.5') === null && ID_KEDATANGAN_SAH.test('1764000000001.5') && !ID_KEDATANGAN_SAH.test('uk-1'));
 
 // ==================== paket C (SL-9, 2 Des 2026) · foto nota dilihat dari tablet yang diberi hak 'Lihat foto nota' ====================
 // bundel tanpa impor: panel memakai namespace AF.* & FB.* — dipetakan ke fungsi bundel yang sama
