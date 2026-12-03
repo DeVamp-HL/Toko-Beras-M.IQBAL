@@ -503,8 +503,9 @@ RUSAK_STATIS_E1 = {
 }
 
 RUSAK_STATIS = {
-    'satuan kg dobel di tombol pakai varian': ("' · buku ' + KG(v.bukuKg) : ''", "' · buku ' + KG(v.bukuKg) + ' kg' : ''"),
-    'tombol pakai varian tanpa isi buku': ("' · buku ' + KG(v.bukuKg) : ''", "'' : ''"),
+    # paket varian 3 Des: tombol pakai varian digambar di DUA pita (msv & mvi) — kontrol merusak keduanya
+    'satuan kg dobel di tombol pakai varian': ("'buku ' + KG(v.bukuKg) : 'habis, masih laku'", "'buku ' + KG(v.bukuKg) + ' kg' : 'habis, masih laku'"),
+    'tombol pakai varian tanpa isi buku': ("'buku ' + KG(v.bukuKg) : 'habis, masih laku'", "'' : 'habis, masih laku'"),
 }
 
 if __name__ == '__main__':
@@ -524,7 +525,7 @@ if __name__ == '__main__':
         t43 = open(os.path.join(AKAR, 'baru/js/layar/stok.js'), encoding='utf-8').read()
         if periksa43(t43): print('KONTROL BASI  statis 39b no. 43 (stok.js asli sudah gagal: ' + ' | '.join(periksa43(t43)) + ')'); kode = 3
         for nama, (a, b) in RUSAK_STATIS.items():
-            if t43.count(a) != 1: print('KONTROL BASI  ' + nama + ' (jangkar ' + str(t43.count(a)) + '×)'); kode = 3; continue
+            if t43.count(a) != 2: print('KONTROL BASI  ' + nama + ' (jangkar ' + str(t43.count(a)) + '×, harus 2: pita msv & mvi)'); kode = 3; continue
             k = periksa43(t43.replace(a, b))
             print(('BERBUNYI ' if k else 'DIAM!!   ') + nama + ' → ' + (k[0][:140] if k else '-'))
             if not k: kode = 3
