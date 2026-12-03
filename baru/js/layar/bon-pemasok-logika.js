@@ -401,12 +401,13 @@ export function bpHariBayar(kini, hari) {
 }
 function bpHariBayarHitung(akhir, N) {
   const awal = bpTambahHari(akhir, -(N - 1)); const dalam = (t) => !!t && t >= awal && t <= akhir;
-  const kosong = () => ({ n: 0, rp: 0 }); const T = { rp: 0, rh: 0, n: 0 }; const saldoAwal = kosong(), tanpaTunjuk = kosong(), janggal = kosong();
+  const kosong = () => ({ n: 0, rp: 0 }); const T = { rp: 0, rh: 0, n: 0 }; const saldoAwal = kosong(), tanpaTunjuk = kosong(), janggal = kosong(), bonBaru = kosong();
   const pemasok = daftarPemasok().map((px) => {
     const P = { kunci: px.kunci, nama: px.nama, rp: 0, rh: 0, n: 0, nBon: 0 }; const kena = {};
     const bon = bpSemuaBon(px.nama); const ada = {}; bon.forEach((b) => { ada[b.id] = 1; });
     bon.forEach((b) => { let ikut = false; (b.bayar || []).forEach((m) => { const n = Math.round(Number(m.nominal) || 0); if (!dalam(m.tanggal) || !(n > 0)) return; kena[String(m.id)] = 1;
       if (b.jenis === 'saldoAwal') { saldoAwal.n += 1; saldoAwal.rp += n; return; }
+      if (b.tanggal && String(b.tanggal) >= awal) { bonBaru.n += 1; bonBaru.rp += n; }   // SL-2: bon yang LAHIR dalam jendela (belanja baru) — tetap ikut rata-rata hari bayar
       const h = b.tanggal ? bpHariKe(m.tanggal) - bpHariKe(b.tanggal) : null; if (h === null || h < 0) { janggal.n += 1; janggal.rp += n; return; }
       P.rp += n; P.rh += n * h; P.n += 1; ikut = true; }); if (ikut) P.nBon += 1; });
     ambilUtangPemasokMutasi().forEach((m) => { if (m.tipe !== 'bayar' || bpNama(m.pemasok) !== bpNama(px.nama) || !dalam(m.tanggal) || kena[String(m.id)] || ada[String(m.bonId || '')]) return; const n = Math.round(Number(m.nominal) || 0); if (n > 0) { tanpaTunjuk.n += 1; tanpaTunjuk.rp += n; } });
@@ -416,7 +417,7 @@ function bpHariBayarHitung(akhir, N) {
   const rataHari = T.rp > 0 ? T.rh / T.rp : null;
   const sebab = [saldoAwal.n ? saldoAwal.n + ' pembayaran bon lama sebelum sistem ' + RP(saldoAwal.rp) + ' (tanggal bonnya perkiraan)' : '', tanpaTunjuk.n ? tanpaTunjuk.n + ' pembayaran tidak menunjuk bon ' + RP(tanpaTunjuk.rp) : '',
     janggal.n ? janggal.n + ' pembayaran bertanggal sebelum bonnya ' + RP(janggal.rp) : ''].filter(Boolean);
-  return { hari: N, awal, akhir, pemasok, total: { rp: T.rp, n: T.n, rataHari }, rataHari, saldoAwal, tanpaTunjuk, janggal, sebab, keadaan: T.n ? 'ada' : sebab.length ? 'belum' : 'kosong',
+  return { hari: N, awal, akhir, pemasok, total: { rp: T.rp, n: T.n, rataHari }, rataHari, saldoAwal, tanpaTunjuk, janggal, bonBaru, sebab, keadaan: T.n ? 'ada' : sebab.length ? 'belum' : 'kosong',
     teks: rataHari === null ? (sebab.length ? 'Belum bisa dihitung — ' + sebab.join(' · ') : 'Belum ada pembayaran bon pemasok dalam ' + N + ' hari terakhir') : 'Bon pemasok dibayar rata-rata ' + bpHariTeks(rataHari) + ' sesudah barang datang (' + T.n + ' pembayaran, ' + N + ' hari terakhir)' };
 }
 /** "±12 hari" · "hari itu juga" · "—". */

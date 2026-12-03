@@ -141,17 +141,18 @@ pasok('batchMasuk', K1.batchMasuk.filter(function (b) { return b.id !== 'b1'; })
 var PM2 = lam(pdPondasi(KINI), 'pemasok'); ok('7: satu pemasok saja = 100 % dan disebut "SATU pemasok"', Math.abs(PM2.pct - 100) < 1e-9 && /SATU pemasok/.test(PM2.kalimat), J(PM2)); pasang();
 
 // 8 · prakiraan 30 hari
-var DP = lam(P, 'depan'); var KDx = pdKasDepan(S0.total, S1.total, 2000000, 9500000, 4800000);
-ok('8: prakiraan = uang kini + gerak toko − bon jatuh tempo; setor modal 2 jt DIKELUARKAN, bayar pemasok 30 hari 5 + 3 + 1 + 0,5 = 9,5 jt DITAMBAH KEMBALI (tangan)', DP.perkiraan === true && DP.kasDepan === KDx.kasDepan && rinci(DP, '— setor / tarik modal owner (dikeluarkan)') === 'Rp2.000.000' && rinci(DP, '— sudah dibayar ke pemasok (ditambah kembali)') === 'Rp9.500.000' && rinci(DP, 'Bon jatuh tempo ≤ 30 hari') === 'Rp4.800.000 · 1 bon' && rinci(DP, '— uang toko berubah') === RP(S0.total - S1.total) && /^\[PERKIRAAN\]/.test(DP.kalimat), J([DP, KDx, S0.total, S1.total]));
-ok('8: perkiraan uang di atas nol & kas minimum mati = aman', DP.kasDepan > 0 && DP.lampu === 'hijau', J(DP.kasDepan));
-aturDengan([{ id: 'kpiLaba', kasMinimum: DP.kasDepan + 1 }]); ok('8: perkiraan di bawah kas minimum owner (Target & ambang) = kuning', lam(pdPondasi(KINI), 'depan').lampu === 'amber'); aturDengan([]);
+var DP = lam(P, 'depan'); var KDx = pdKasDepan(S0.total, S1.total, 2000000, 1500000, 4800000);
+ok('8 + SL-2: prakiraan = uang kini + gerak toko − bon jatuh tempo; setor modal 2 jt DIKELUARKAN, bayar pemasok 30 hari 9,5 jt — yang ditambah kembali hanya bon LAMA 1,5 jt (bon b2 lahir 2 Nov dibayar 5 + 3 jt = belanja baru, dianggap terulang) (tangan)', DP.perkiraan === true && DP.kasDepan === KDx.kasDepan && rinci(DP, '— setor / tarik modal owner (dikeluarkan)') === 'Rp2.000.000' && rinci(DP, '— sudah dibayar ke pemasok (ditambah kembali)') === 'Rp9.500.000' && rinci(DP, '— di antaranya bon yang lahir dalam 30 hari ini (belanja baru, dianggap terulang — tidak ditambah kembali)') === 'Rp8.000.000 · 2 pembayaran' && rinci(DP, 'Bon jatuh tempo ≤ 30 hari') === 'Rp4.800.000 · 1 bon' && rinci(DP, '— uang toko berubah') === RP(S0.total - S1.total) && /^\[PERKIRAAN\]/.test(DP.kalimat), J([DP, KDx, S0.total, S1.total]));
+ok('SL-2: belanja berbon 8 jt yang langsung dibayar tidak ditambah kembali → perkiraan di bawah nol = MERAH, "TIDAK CUKUP" (dulu hijau)', DP.kasDepan < 0 && DP.lampu === 'merah' && /TIDAK CUKUP/.test(DP.kalimat) && /belanja berbon yang langsung dibayar ±Rp8\.000\.000/.test(DP.kalimat), J([DP.kasDepan, DP.kalimat]));
 pasok('pengaturan', [Object.assign({}, TITIK, { tanggal: '2026-11-01' })]);
 var DP2 = lam(pdPondasi(KINI), 'depan'); ok('8: titik kas disetel sesudah 30 hari lalu & tidak ada hitungan tutup hari → BELUM bisa dihitung, sebabnya disebut (tidak ditebak)', DP2.keadaan === 'belum' && DP2.lampu === 'tanpa' && /30 hari lalu belum bisa dihitung \(tidak ada tutup hari yang menyimpan isi tempat uang/.test(DP2.kalimat), J(DP2));
 // titik kas sudah maju (keadaan toko sehari-hari): uang 30 hari lalu = hitungan fisik tutup hari terakhir pada/sebelum 19 Okt + catatan uang sesudahnya
 pasok('tutupHari', [{ id: 'tl0', tanggal: '2026-10-08', jam: '21:00', titik: { laci: 1, rekening: 1, amplop: 1, brankas: 1 } }, { id: 'tl1', tanggal: '2026-10-11', jam: '21:00', titik: { laci: 9000000, rekening: 500000, amplop: 250000, brankas: 250000 } }, { id: 'tl2', tanggal: '2026-10-25', jam: '21:00', titik: { laci: 7, rekening: 7, amplop: 7, brankas: 7 } }]);
 var KT = lpKasPadaTanggal('2026-10-19'); var P3 = pdPondasi(KINI); var DP3 = lam(P3, 'depan'); var S0b = saldoKantong();
 ok('8: uang 30 hari lalu dari tutup hari TERAKHIR pada/sebelum tanggalnya: 11 Okt 10 jt + nota 12 Okt 300 rb = 10,3 jt (tangan); tutup hari sesudahnya tidak dipakai', KT.kas === 10300000 && /tutup hari 11 Okt/.test(KT.sumber), J(KT));
-ok('8: titik kas sudah maju → prakiraan TETAP terhitung dari hitungan tutup hari; laju tumbuh ikut memakainya', DP3.keadaan === 'ada' && DP3.kasDepan === pdKasDepan(S0b.total, 10300000, 2000000, 9500000, 4800000).kasDepan && /^Rp10\.300\.000 · hitungan fisik tutup hari 11 Okt/.test(rinci(DP3, 'Uang toko 30 hari lalu')) && rinci(lam(P3, 'tumbuh'), 'Uang toko') === (S0b.total < 10300000 ? 'turun ' : 'naik ') + RP(Math.abs(S0b.total - 10300000)), J([DP3, S0b.total]));
+ok('8: titik kas sudah maju → prakiraan TETAP terhitung dari hitungan tutup hari; laju tumbuh ikut memakainya', DP3.keadaan === 'ada' && DP3.kasDepan === pdKasDepan(S0b.total, 10300000, 2000000, 1500000, 4800000).kasDepan && /^Rp10\.300\.000 · hitungan fisik tutup hari 11 Okt/.test(rinci(DP3, 'Uang toko 30 hari lalu')) && rinci(lam(P3, 'tumbuh'), 'Uang toko') === (S0b.total < 10300000 ? 'turun ' : 'naik ') + RP(Math.abs(S0b.total - 10300000)), J([DP3, S0b.total]));
+ok('8: perkiraan uang di atas nol & kas minimum mati = aman', DP3.kasDepan > 0 && DP3.lampu === 'hijau', J(DP3.kasDepan));
+aturDengan([{ id: 'kpiLaba', kasMinimum: DP3.kasDepan + 1 }]); ok('8: perkiraan di bawah kas minimum owner (Target & ambang) = kuning', lam(pdPondasi(KINI), 'depan').lampu === 'amber'); aturDengan([]);
 pasang();
 
 // ---- belum bisa dihitung & galat satu lampu
@@ -567,6 +568,8 @@ STATIS = [
 TERLARANG = ['document.', 'tulisDokumen', "from '../mesin/", 'ambilPenjualan', 'ambilPengeluaranHarian', 'ambilUtangPemasokMutasi', 'ambilSemuaBatch', 'ambilPiutangMutasi', 'hitungLaba', 'hitungArusKas', 'cacheMentah']
 
 RUSAK = [
+    ('SL-2: prakiraan menambah kembali belanja baru yang langsung dibayar', 'baru/js/layar/pondasi-logika.js', "pdKasDepan(kas0, kas1, dModal, bayar - baru, J.rp)", "pdKasDepan(kas0, kas1, dModal, bayar, J.rp)"),
+    ('SL-2: hari bayar tidak memisah bon yang lahir dalam jendela', BP, "if (b.tanggal && String(b.tanggal) >= awal) { bonBaru.n += 1; bonBaru.rp += n; }", ""),
     ('LH-5: rapor kuartal tanpa jembatan laba kotor → laba bersih', KW, ".concat(kwJembatan(Q).map((b) => rp(b[0], b[1])))", ""),
     ('ambang atas: sama dengan ambang dianggap merah (≥)', PD, "(!(batas > 0) ? 'tanpa' : nilai > batas ? 'merah' : nilai > batas * (1 - PD_DEKAT / 100) ? 'amber' : 'hijau');", "(!(batas > 0) ? 'tanpa' : nilai >= batas ? 'merah' : nilai > batas * (1 - PD_DEKAT / 100) ? 'amber' : 'hijau');"),
     ('ambang bawah: tidak pernah kuning', PD, "nilai < batas ? 'merah' : nilai < batas * (1 + PD_DEKAT / 100) ? 'amber' : 'hijau');", "nilai < batas ? 'merah' : 'hijau');"),

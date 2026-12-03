@@ -3671,7 +3671,7 @@ di `aturanToko/pondasi` (owner sudah boleh menulis dokumen `aturanToko` mana pun
 | 5 ambil pribadi dibanding laba | `priveRentang` 90 hari vs laba bersih 90 hari; batas aman bulan ini `aturKeluar` | FAKTA: ADA ambil dan lebih besar dari laba = merah; bulan ini lewat batas aman = kuning |
 | 6 laju tumbuh | omzet 30 hari vs 30 hari sebelumnya (`lpHariRentang`); utang pemasok, uang & stok dari `neracaPada` dua tanggal | hanya bila omzet NAIK: utang naik lebih cepat DAN uang turun = merah; salah satunya = kuning |
 | 7 bergantung pada satu pemasok | `daftarPemasok`: porsi RUPIAH belanja pemasok terbesar, 90 hari | ambang owner `pemasokMaks` |
-| 8 prakiraan 30 hari [PERKIRAAN] | `pdKasDepan`: uang kini + gerak toko 30 hari terakhir sebelum bayar pemasok (perubahan uang − setor/tarik modal + `bpHariBayar` 30 hari) − bon jatuh tempo | di bawah nol = merah; di bawah kas minimum owner (`kpiLaba`) = kuning |
+| 8 prakiraan 30 hari [PERKIRAAN] | `pdKasDepan`: uang kini + gerak toko 30 hari terakhir sebelum bayar bon LAMA pemasok (perubahan uang − setor/tarik modal + `bpHariBayar` 30 hari − bayar bon yang lahir dalam 30 hari itu `bonBaru`, SL-2) − bon jatuh tempo | di bawah nol = merah; di bawah kas minimum owner (`kpiLaba`) = kuning |
 
 Yang belum bisa dihitung (titik kas belum ada / disetel sesudah 30 hari lalu, catatan belum 60 hari, tidak ada kedatangan) DISEBUT "belum" — tidak dianggap 0,
 tidak diberi warna. Tiap lampu dibungkus: galat di satu lampu jadi kalimat di lampunya, tujuh lainnya tetap. "Kuning mendekati batas" = dalam `PD_DEKAT` (10) %

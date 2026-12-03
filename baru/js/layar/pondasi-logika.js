@@ -13,7 +13,8 @@
 //   5 ambil pribadi vs laba        = ambil pribadi 90 hari vs laba bersih 90 hari        — priveRentang · ugLabaBersih · aturKeluar (batas aman bulan ini)
 //   6 laju tumbuh                  = omzet 30 hari vs 30 hari sebelumnya, dibanding gerak utang pemasok & uang toko — lpHariRentang · neracaPada dua tanggal
 //   7 bergantung pada satu pemasok = porsi belanja pemasok terbesar, 90 hari             — daftarPemasok (kedatangan nyata)
-//   8 prakiraan 30 hari [PERKIRAAN] = uang toko + gerak toko 30 hari terakhir sebelum bayar pemasok − bon jatuh tempo 30 hari
+//   8 prakiraan 30 hari [PERKIRAAN] = uang toko + gerak toko 30 hari terakhir sebelum bayar BON LAMA − bon jatuh tempo 30 hari (SL-2: bayar bon yang lahir dalam
+//                                    30 hari itu = belanja baru, dianggap terulang — tidak ditambah kembali)
 //                                    — neracaPada · uang 30 hari lalu (mesin, atau hitungan tutup hari: lpKasPadaTanggal) · modalTertanam · bpHariBayar · susunBon; ambang kuning = kas minimum owner (kpiLaba)
 // Warna: yang berupa FAKTA hitung (uang tidak cukup untuk bon yang segera jatuh tempo, bon lewat tempo, ambil lebih besar dari laba, rugi) langsung berwarna; yang berupa KEBIJAKAN
 // (berapa persen utang yang masih wajar, berapa hari kas minimal, berapa porsi satu pemasok) hanya berwarna bila owner mengisi ambangnya — tanpa itu
@@ -70,7 +71,8 @@ export const pdLampuAmbil = (ambil, laba, lewatBulan) => (ambil > 0 && ambil > l
 export const pdLampuTumbuh = (tumbuh, utangCepat, kasTurun) => (!(tumbuh > 0) ? 'tanpa' : utangCepat && kasTurun ? 'merah' : utangCepat || kasTurun ? 'amber' : 'hijau');
 /**
  * Prakiraan uang toko PD_HARI hari lagi. gerak = gerak toko PD_HARI hari terakhir SEBELUM bayar pemasok = perubahan uang toko, tanpa setoran / tarikan modal owner
- * (dModal), ditambah kembali yang sudah dibayarkan ke pemasok (bayar). kasDepan = uang sekarang + gerak − bon yang jatuh tempo (jatuh).
+ * (dModal), ditambah kembali yang sudah dibayarkan ke pemasok untuk bon LAMA (bayar; pdDepan mengeluarkan bayar bon yang lahir dalam jendela — belanja baru yang
+ * terulang, SL-2). kasDepan = uang sekarang + gerak − bon yang jatuh tempo (jatuh).
  */
 export function pdKasDepan(kas0, kas1, dModal, bayar, jatuh) { const gerak = (kas0 - kas1) - dModal + bayar; return { gerak, kasDepan: kas0 + gerak - jatuh }; }
 const pdAmbangTeks = (batas, kalimat) => (batas > 0 ? kalimat : 'ambang belum diatur — angkanya tampil tanpa warna');
@@ -287,14 +289,14 @@ function pdDepan(X) {
   if (!pdBilangan(kas0)) return pdBelum(id, nama, 'Uang toko belum bisa dihitung — titik kas belum disetel; Tutup hari malam ini menyetelnya.', sumber, tujuan);
   if (!pdBilangan(kas1)) return pdBelum(id, nama, 'Uang toko ' + PD_HARI + ' hari lalu belum bisa dihitung (' + KL1.kenapa + ') — prakiraan butuh gerak uang ' + PD_HARI + ' hari penuh.', sumber, tujuan);
   const dModal = modalTertanam(X.iso) - modalTertanam(X.h(-PD_HARI)); const HB = bpHariBayar(X.kini, PD_HARI);
-  const bayar = HB.total.rp + HB.saldoAwal.rp + HB.tanpaTunjuk.rp + HB.janggal.rp; const J = X.bon30();
-  const G = pdKasDepan(kas0, kas1, dModal, bayar, J.rp); const gerak = G.gerak, kasDepan = G.kasDepan; const min = klAtur().kasMinimum;
+  const bayar = HB.total.rp + HB.saldoAwal.rp + HB.tanpaTunjuk.rp + HB.janggal.rp; const J = X.bon30(); const baru = (HB.bonBaru || { rp: 0 }).rp;
+  const G = pdKasDepan(kas0, kas1, dModal, bayar - baru, J.rp); const gerak = G.gerak, kasDepan = G.kasDepan; const min = klAtur().kasMinimum;
   const lampu = kasDepan < 0 ? 'merah' : min > 0 && kasDepan < min ? 'amber' : 'hijau';
   const O = X.O30(); const L = X.L30();
   return { id, nama, keadaan: 'ada', perkiraan: true, kasDepan, lampu, nilai: '±' + RP(kasDepan),
-    kalimat: '[PERKIRAAN] Kalau ' + PD_HARI + ' hari ke depan berjalan seperti ' + PD_HARI + ' hari terakhir (omzet ±' + RP(O.omzetPenuh) + ', laba bersih ±' + RP(L.labaBersih) + ') dan semua bon yang jatuh tempo dibayar, uang toko ' + PD_HARI + ' hari lagi ±' + RP(kasDepan)
+    kalimat: '[PERKIRAAN] Kalau ' + PD_HARI + ' hari ke depan berjalan seperti ' + PD_HARI + ' hari terakhir (omzet ±' + RP(O.omzetPenuh) + ', laba bersih ±' + RP(L.labaBersih) + (baru > 0 ? ', belanja berbon yang langsung dibayar ±' + RP(baru) : '') + ') dan semua bon yang jatuh tempo dibayar, uang toko ' + PD_HARI + ' hari lagi ±' + RP(kasDepan)
       + (kasDepan < 0 ? ' — TIDAK CUKUP.' : min > 0 && kasDepan < min ? ' — di bawah kas minimum ' + RP(min) + '.' : '.') + (J.nTanpa ? ' ' + J.nTanpa + ' bon tanpa tempo (' + RP(J.rpTanpa) + ') belum ikut.' : ''),
-    rinci: [['Uang toko sekarang', RP(kas0)], ['Uang toko ' + PD_HARI + ' hari lalu', RP(kas1) + ' · ' + KL1.sumber], ['Gerak toko ' + PD_HARI + ' hari terakhir, sebelum bayar pemasok', RP(gerak)], ['— uang toko berubah', RP(kas0 - kas1)], ['— setor / tarik modal owner (dikeluarkan)', RP(dModal)], ['— sudah dibayar ke pemasok (ditambah kembali)', RP(bayar)],
+    rinci: [['Uang toko sekarang', RP(kas0)], ['Uang toko ' + PD_HARI + ' hari lalu', RP(kas1) + ' · ' + KL1.sumber], ['Gerak toko ' + PD_HARI + ' hari terakhir, sebelum bayar bon lama pemasok', RP(gerak)], ['— uang toko berubah', RP(kas0 - kas1)], ['— setor / tarik modal owner (dikeluarkan)', RP(dModal)], ['— sudah dibayar ke pemasok (ditambah kembali)', RP(bayar)], ['— di antaranya bon yang lahir dalam ' + PD_HARI + ' hari ini (belanja baru, dianggap terulang — tidak ditambah kembali)', RP(baru) + ' · ' + ((HB.bonBaru || {}).n || 0) + ' pembayaran'],
       ['Bon jatuh tempo ≤ ' + PD_HARI + ' hari', RP(J.rp) + ' · ' + J.n + ' bon'], ['Perkiraan uang toko ' + PD_HARI + ' hari lagi', RP(kasDepan)]],
     ambang: 'merah = perkiraan uang toko di bawah nol · kuning = di bawah kas minimum owner' + (min > 0 ? ' ' + RP(min) : ' (belum diatur — Menu › Toko ini › Target & ambang)') + ' · pinjaman owner ke toko ikut terhitung sebagai gerak toko', sumber, tujuan };
 }
