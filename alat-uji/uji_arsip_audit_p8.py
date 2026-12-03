@@ -192,6 +192,8 @@ ok('DPB: angka bulan ini = fungsi sumber (lpRekapRentang · klKgBulan · klMargi
 var IS = dpbIsi(['bersih', 'stok', 'piutang', 'utang', 'kas'], KINI); var N0 = neracaPada(null, KINI).N; var SK = saldoKantong();
 ok('DPB: posisi = neraca (stok nilai · piutang · utang pemasok), kas = saldoKantong; laba bersih = klMarginBulan', IS.stok && IS.stok.nilai === Math.round(N0.stok) && IS.piutang === Math.round(N0.piutang) && IS.utangPemasok === Math.round(N0.utangPemasok)
   && IS.kas && IS.kas.ada === !!SK.ada && IS.bulan[0].labaBersih === Math.round(M0.labaBersih) && !('omzet' in IS.bulan[0]), J(IS).slice(0, 400));
+var ISk = denganCacheSementara([{ koleksi: 'pengaturan', data: { id: 'titikKas', tanggal: '2026-12-01', laci: 1000000, brankas: 200000, rekening: 300000, amplop: 450000, diubahPada: '2026-12-01T14:00:00.000Z' } }], function () { return { I: dpbIsi(['kas'], KINI), S: saldoKantong() }; });
+ok('DB-3 tautan beku: rincian Kas & rekening = laci + brankas + rekening + AMPLOP LABA (menutup ke totalnya)', ISk.I.kas.ada && ISk.I.kas.amplop === Math.round(ISk.S.amplop) && ISk.S.amplop > 0 && Math.abs(ISk.I.kas.total - (ISk.I.kas.laci + ISk.I.kas.brankas + ISk.I.kas.rekening + ISk.I.kas.amplop)) <= 2, J(ISk));
 ok('DPB: jam sampai terbaca dari Timestamp / {seconds} / ISO / Date', dpbMs({ toMillis: function () { return 5; } }) === 5 && dpbMs({ seconds: 2, nanoseconds: 5e6 }) === 2005 && dpbMs('2026-12-09T07:00:00.000Z') === Date.parse('2026-12-09T07:00:00.000Z')
   && dpbMs(new Date(7)) === 7 && isNaN(dpbMs(null)) && isNaN(dpbMs('bukan')));
 terapkanKeCache(D1.dokumen);
@@ -246,6 +248,7 @@ RUSAK = [
     ('foto: berkas arsip tanpa escape nama', AF, ".replace(/&/g, '&amp;').replace(/</g, '&lt;')", ".replace(/&/g, '&amp;').replace(/@@@/g, '&lt;')"),
     ('LH-4: karcis darurat yang dirinci dihitung ke perangkat perinci', ORP, "const L = orpLabel(p, semua);", "const L = orpLabel(p);"),
     ('LH-4: kartu tidak membawa karcis asli ke label', ORP, "const J = orpJumlah(nota, semua);", "const J = orpJumlah(nota);"),
+    ('DB-3: tautan beku tanpa amplop laba (rincian kas tidak menutup)', DPB, ", amplop: dpbBulat(S.amplop) }; }", " }; }"),
     ('omzet: nota batal ikut dijumlah', ORP, "const nota = ambilPenjualan().filter(", "const nota = ambilPenjualanSemua().filter("),
     ('omzet: dua baris satu nota dihitung dua nota', ORP, "const orpKunciNota = (p) => String(p.grupNota || p.trxId || p.id);", "const orpKunciNota = (p) => String(p.id);"),
     ('omzet: tablet ditebak HP', ORP, "if (/tablet|cpad|sunmi|\\bpad\\b|ipad/i.test(L)) return 'tablet';", "if (/tablet|cpad|sunmi|\\bpad\\b|ipad/i.test(L)) return 'hp';"),
@@ -276,6 +279,7 @@ STATIS = [
     ('halaman tamu: kode dari # (tidak ke server), satu GET tanpa kredensial, 403/404 = tidak berlaku, dokumen dasborPublik', 'hal',
      ["String(location.hash || '')", "credentials: 'omit'", "if (r.status === 403 || r.status === 404) { pesan('Tautan tidak berlaku'", "/documents/dasborPublik/' + encodeURIComponent(H.kode)", "'timestampValue' in v"]),
     ('penulis pusat: dasborPublik ditulis APA ADANYA (tanpa nama / uid / perangkat penulis)', 'fb', ["if (x.koleksi === 'dasborPublik') { b.set(doc(db, x.koleksi, String(x.data.id)), x.data);"]),
+    ('DB-3: halaman tamu menulis amplop laba di rincian kas', 'hal', ["baris(s, '· amplop laba', rp(d.kas.amplop));"]),
     ('LL-1: baca log dijepit ke maksimum Firestore (10.000)', 'fb', ['const n = Math.max(1, Math.min(10000, Number(batas) || 3000));']),
     ('penulis pusat: foto + tanda SATU kiriman; Penjaga laci dijaga bentuknya & satu baris jejak kiriman; tanda ikut terhapus; baca log & foto bulan owner saja', 'fb',
      ["b.set(doc(db, KOLEKSI_FOTO_BON, String(d.id)), d); if (t) b.set(doc(db, KOLEKSI_TANDA_FOTO, String(t.id)), t);", "if (!owner0 && (!fotoNotaSah(d) || (t && !tandaFotoSah(t))))",
@@ -311,6 +315,7 @@ RUSAK_STATIS = [
     ('DB-6: tautan beku Dasbor membaca proyek Firebase mana pun', 'hal', "proyek: !o.p ? PROYEK_TOKO : PROYEK_SAH.indexOf(o.p) >= 0 ? o.p : '' };", "proyek: /^[a-z0-9-]{4,40}$/.test(o.p || '') ? o.p : PROYEK_TOKO };"),
     ('DB-6: tautan beku Dasbor memajang nama toko dari dokumen', 'hal', "el('div', 'toko', 'Toko Beras M.IQBAL' + (H.proyek !== PROYEK_TOKO ?", "el('div', 'toko', String(d.toko || 'Toko Beras M.IQBAL') + (H.proyek !== PROYEK_TOKO ?"),
     ('halaman tamu boleh menyambung ke mana saja', 'html', 'connect-src https://firestore.googleapis.com;', 'connect-src *;'),
+    ('DB-3: halaman tamu tanpa amplop laba', 'hal', "baris(s, '· amplop laba', rp(d.kas.amplop));", ""),
     ('LL-1: baca log boleh minta 20.000 (ditolak server)', 'fb', 'Math.min(10000, Number(batas) || 3000)', 'Math.min(20000, Number(batas) || 3000)'),
     ('penulis pusat menempelkan atribusi ke dasborPublik', 'fb', "if (x.koleksi === 'dasborPublik') {", "if (x.koleksi === 'dasborPublikX') {"),
     ('foto staf dikirim tanpa penjaga bentuk', 'fb', "if (!owner0 && (!fotoNotaSah(d) || (t && !tandaFotoSah(t))))", "if (false)"),

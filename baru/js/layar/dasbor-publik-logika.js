@@ -72,7 +72,7 @@ export function dpbIsi(bagian, kini) {
     if (pakai('piutang')) out.piutang = N.galat ? null : dpbBulat(N.piutang);
     if (pakai('utang')) out.utangPemasok = N.galat ? null : dpbBulat(N.utangPemasok);
   }
-  if (pakai('kas')) { const S = dpbCoba(() => saldoKantong()); out.kas = S.galat || !S.ada ? { ada: false } : { ada: true, total: dpbBulat(S.total), laci: dpbBulat(S.laci), brankas: dpbBulat(S.brankas), rekening: dpbBulat(S.rekening) }; }
+  if (pakai('kas')) { const S = dpbCoba(() => saldoKantong()); out.kas = S.galat || !S.ada ? { ada: false } : { ada: true, total: dpbBulat(S.total), laci: dpbBulat(S.laci), brankas: dpbBulat(S.brankas), rekening: dpbBulat(S.rekening), amplop: dpbBulat(S.amplop) }; }   // DB-3: + amplop laba (total = empat tempat)
   return out;
 }
 /** Buat satu tautan beku (owner). pil = { bagian, hari, untuk }; w = { kini (ISO), tanggal, jam }; acak = pembangkit untuk uji. */
