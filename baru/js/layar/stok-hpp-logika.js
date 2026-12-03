@@ -73,9 +73,9 @@ export function riwayatModal(merk) {
   ambilSemuaBatch().slice().sort(hpUrutLama).forEach((k) => {
     // audit 39b no. 30: bongkar dibagi ke SEMUA baris seperti mesin (hitungStokKarungPerMerk) — porsi baris bal milik modal per bag beli-jadi; baris bal sendiri dilewati
     hitungHppMerkDalamBatch(k.merkList || [], Number(k.biayaBongkar) || 0).forEach((m) => { if (m.bentuk === 'bal' || m.merk !== merk || !(m.totalKg > 0)) return;
-      out.push({ jenis: 'kedatangan', batchId: k.id, tanggal: k.tanggal || '', jam: k.jam || '', pemasok: k.pemasok || (k.stokAwal ? 'stok awal' : k.tutupBuku ? 'saldo pembuka' : '—'), fondasi: hpFondasi(k), dikoreksi: !!k.alasanKoreksi,
+      out.push({ jenis: 'kedatangan', batchId: k.id, tanggal: k.tanggal || '', jam: k.jam || '', pemasok: k.pemasok || (k.tutupBuku ? 'saldo pembuka' : k.stokAwal ? 'stok awal' : '—'), fondasi: hpFondasi(k), dikoreksi: !!k.alasanKoreksi,
         hargaPerKg: Number(m.hargaPerKg) || 0, hppPerKg: m.hppPerKg, totalKg: m.totalKg, beratKarung: Number(m.beratKarung) || 50, merkPemasok: String(m.merkPemasok || ''),   // putaran 30: merek pemasok pada kedatangan kelas tanpa wadah
-        sumber: (hpFondasi(k) ? (k.stokAwal ? 'stok awal (fondasi)' : 'saldo pembuka (fondasi)') : 'kedatangan ' + (k.pemasok || '')) + (m.merkPemasok ? ' · merek ' + m.merkPemasok : '') + (k.alasanKoreksi ? ' · dikoreksi' : '') }); });
+        sumber: (hpFondasi(k) ? (k.tutupBuku ? 'saldo pembuka (fondasi)' : 'stok awal (fondasi)') : 'kedatangan ' + (k.pemasok || '')) + (m.merkPemasok ? ' · merek ' + m.merkPemasok : '') + (k.alasanKoreksi ? ' · dikoreksi' : '') }); });
   });
   ambilProduksiBerlaku().filter((p) => p.jadiKarungUtuh && p.merkTujuan === merk).sort(hpUrutLama).forEach((p) => { const kg = (p.ukuranKemasan || 0) * (p.jumlahUnit || 0); if (kg <= 0) return;
     out.push({ jenis: 'pindah', batchId: null, tanggal: p.tanggal || '', jam: p.jam || '', pemasok: '', fondasi: true, hargaPerKg: p.hppSumberPerKgDipakai || 0, hppPerKg: p.hppSumberPerKgDipakai || 0, totalKg: kg, sumber: p.dariTakar ? 'pindah buku dari takar wadah' : 'jadi karung utuh dari adukan' }); });

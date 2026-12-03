@@ -404,8 +404,12 @@ function umTeksLapisan(r) {
 /** Asal bagian tanpa tanggal (merek: riwayat modal — stok awal / saldo pembuka / pindah buku) — disebut, tidak ditebak mana yang tersisa. */
 function umAsalTanpa(r) {
   if (r.kelompok !== 'merek') return r.cara === 'rata' ? 'isi yang sudah di wadah sebelum tuangan tercatat pertama (jejak ' + UM_JEJAK_HARI + ' hari), pindahan awal / ganti nama wadah, atau kenaikan tanpa catatan tuang (cocokkan plus)' : 'pindahan awal saat buku wadah lahir, atau kenaikan tanpa catatan buka (cocokkan plus)';
-  const o = {}; riwayatModal(r.kunci).forEach((x) => { if (x.jenis === 'kedatangan' && !x.fondasi) return; const nm = x.jenis === 'pindah' ? x.sumber : /saldo pembuka/.test(x.sumber) ? 'saldo pembuka' : 'stok awal'; o[nm] = (o[nm] || 0) + (x.totalKg || 0); });
-  const t = Object.keys(o).sort().map((nm) => nm + ' ' + KG(o[nm]));
+  // penyanggah paket E (E-R1): saldo pembuka (tutupBuku, juga bertanda stokAwal) berlabel "saldo pembuka"; bagiannya yang membawa tanggalAsal SUDAH bertanggal
+  // (lapisan umur) — yang disebut hanya bagian tanpa tanggal
+  const datar = {}; ambilSemuaBatch().forEach((b) => { if (!b || !b.tutupBuku) return; (b.merkList || []).forEach((m) => { if (m && m.merk === r.kunci && Array.isArray(m.tanggalAsal)) datar[String(b.id)] = (datar[String(b.id)] || 0) + m.tanggalAsal.reduce((a, q) => a + (Number(q && q.kg) || 0), 0); }); });
+  const o = {}; riwayatModal(r.kunci).forEach((x) => { if (x.jenis === 'kedatangan' && !x.fondasi) return; const nm = x.jenis === 'pindah' ? x.sumber : /saldo pembuka/.test(x.sumber) ? 'saldo pembuka' : 'stok awal';
+    let kg = x.totalKg || 0; const id = String(x.batchId); if (datar[id] > 0) { const p = Math.min(datar[id], kg); kg -= p; datar[id] -= p; } o[nm] = (o[nm] || 0) + kg; });
+  const t = Object.keys(o).sort().filter((nm) => o[nm] >= 0.005).map((nm) => nm + ' ' + KG(o[nm]));
   return (t.length ? t.join(', ') + ', ' : '') + 'atau retur utuh / selisih cocokkan';
 }
 /** Baris rinci satu buku (detail merek di tab Umur & putaran). */

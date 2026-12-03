@@ -388,6 +388,13 @@ coba('P12', function () {
   var bersih = SB.map(function (b) { return { koleksi: 'batchMasuk', data: Object.assign({}, b, { merkList: b.merkList.map(function (r) { var c = Object.assign({}, r); delete c.tanggalAsal; return c; }) }) }; }); terapkanKeCache(bersih);
   var L20 = um(T20); w = jam('2027-01-05T10:00:00+07:00');
   ok('P12 SBW-2 tanpa tanggal masuk: kartu "lewat batas simpan" = "belum bisa dihitung · N kg tanpa tanggal" (bukan "tidak ada")', L20.lewat.length === 0 && L20.tanpa > 0 && L20.kartu.some(function (x) { return /^simpan=belum bisa dihitung · [\d.,]+ kg tanpa tanggal$/.test(x); }), J(L20));
+  var asalTeks = function () { jam('2027-01-20T10:00:00+07:00'); var P = umPapan(new Date(__KINI), 'tanpa', 'Angsa'); var r = [].concat.apply([], P.kelompok.map(function (g) { return g.baris; })).find(function (x) { return x.kunci === 'Angsa'; }); var t = r && r.rinci ? r.rinci.map(function (x) { return x.teks; }).join(' | ') : ''; var m = /asalnya: (.*?)\. Belum bisa/.exec(t); return m ? m[1] : t; };
+  var kgDari = function (t) { var m = /saldo pembuka ([\d.,]+) kg/.exec(t); return m ? Number(m[1].replace(/\./g, '').replace(',', '.')) : null; };
+  var A0 = asalTeks();
+  var paruh = SB.map(function (b) { return { koleksi: 'batchMasuk', data: Object.assign({}, b, { merkList: b.merkList.map(function (r) { var c = Object.assign({}, r); if (Array.isArray(c.tanggalAsal)) c.tanggalAsal = c.tanggalAsal.map(function (q) { return Object.assign({}, q, { kg: Math.round(q.kg / 2 * 100) / 100 }); }); return c; }) }) }; }); terapkanKeCache(paruh);
+  var totA = 0, datA = 0; paruh.forEach(function (x) { x.data.merkList.forEach(function (r) { if (r.merk !== 'Angsa') return; totA += Number(r.totalKg) || 0; (r.tanggalAsal || []).forEach(function (q) { datA += Number(q.kg) || 0; }); }); });
+  var A1 = asalTeks(); terapkanKeCache(bersih); w = jam('2027-01-05T10:00:00+07:00');
+  ok('E-R1 asal sisa tanpa tanggal: saldo pembuka berlabel "saldo pembuka" (bukan "stok awal"), dan bagiannya yang sudah bertanggal (tanggalAsal) tidak disebut lagi', /^saldo pembuka [\d.,]+ kg(,|$)/.test(A0) && !/stok awal/.test(A0 + A1) && Math.abs(kgDari(A1) - (totA - datA)) < 0.06 && kgDari(A1) < kgDari(A0), J([A0, A1, totA, datA]));
 });
 
 // ==================== P13 · stok-buku-wadah-T1 rencana beli tidak menghitung bulan yang sudah diarsip ====================
@@ -539,6 +546,8 @@ def asap(js, berkas):
 
 
 RUSAK = [
+    ('E-R1: saldo pembuka berlabel stok awal', 'baru/js/layar/stok-hpp-logika.js', "(k.tutupBuku ? 'saldo pembuka (fondasi)' : 'stok awal (fondasi)')", "(k.stokAwal ? 'stok awal (fondasi)' : 'saldo pembuka (fondasi)')"),
+    ('E-R1: bagian saldo pembuka yang bertanggal ikut disebut tanpa tanggal', 'baru/js/layar/stok-logika.js', 'if (datar[id] > 0) {', 'if (false) {'),
     ('DB-7: tautan beku menolak bulan yang diarsip', 'baru/js/layar/dasbor-publik-logika.js', "const ok = !M.galat && !M.tanpaCatatan; if (ok && M.diarsip) x.arsip = true;", "const ok = !M.galat && !M.diarsip && !M.tanpaCatatan;"),
     ('SBW-2: saldo pembuka tidak membawa tanggalAsal', 'baru/js/layar/tutup-buku-logika.js', "const tAsal = (i) => (i === 0 && asal ? { tanggalAsal: asal } : {});", "const tAsal = (i) => ({});"),
     ('SBW-2: lapisan umur mengabaikan tanggalAsal saldo pembuka', 'baru/js/layar/umur-lapisan-logika.js', "const tb = ulSaldoAsal(kunci); if (!tb) return L;", "const tb = ulSaldoAsal(kunci); if (tb || !tb) return L;"),
