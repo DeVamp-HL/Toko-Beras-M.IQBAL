@@ -2,7 +2,6 @@
 export const RP = (n) => (n < 0 ? '−' : '') + 'Rp' + Math.round(Math.abs(n || 0)).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
 export const ANGKA = (n) => String(Math.round(n || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
 export const KG = (n) => (Math.round((n || 0) * 100) / 100).toString().replace('.', ',') + ' kg';
-export const LITER = (n) => (Math.round((n || 0) * 10) / 10).toString().replace('.', ',') + ' L';
 export const DESIMAL = (n) => (Math.round((n || 0) * 100) / 100).toString().replace('.', ',');
 /** KELEBIHAN BAYAR PELANGGAN (audit 39b no. 4) — sisa mesin beku hitungPiutang boleh NEGATIF (pembayaran melebihi sisa, mis. HP kasir yang katalognya
  * basi). Dulu semua pembaca menyaring sisa > 0 / menjepit 0: nama bercap "lunas", hilang dari papan/katalog/Perlu perhatian, neraca turun hanya sebesar

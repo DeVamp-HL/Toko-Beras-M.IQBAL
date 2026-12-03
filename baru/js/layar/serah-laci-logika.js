@@ -9,7 +9,6 @@
 //     dari dokumen asalnya), jadi hasilnya sama sebelum tutup, sesudah tutup, dan sesudah patokan kas maju.
 // Kiriman = persetujuan tindakan 'kabarToko' jenis 'serahLaci' (rules v27 stafUsulTablet — tanpa rules baru): status menunggu, mintaUid penulis, teks, tanpa kolom
 // keputusan; owner menandainya dibaca (boleh dibalas) seperti kabar toko lain. Push ke HP owner lewat kabarOwner (judul "Serah terima laci").
-import { cacheMentah } from '../data/toko.js';
 import { RP, tanggalPendek } from '../inti/format.js';
 import { hlHitung, HL_DRAF_KOSONG } from './tutup-tablet-logika.js';
 import { khLaciPada } from './kas-rekening-logika.js';
@@ -65,9 +64,4 @@ export function slSelisih(m) {
   return { ada: true, seharusnya, hitung, selisih, sesudah: L.nSesudah || 0,
     teks: 'Seharusnya ' + RP(seharusnya) + ' pada ' + tanggalPendek(m.tanggal) + ' ' + String(m.jam).slice(0, 5) + ' · dihitung ' + RP(hitung) + ' · ' + kata + (selisih ? ' (jaga ' + (m.dariOrang || 'sebelumnya') + ')' : '')
       + ((L.nSesudah || 0) ? ' · ' + L.nSesudah + ' catatan laci sesudah jam itu tidak dihitung' : '') };
-}
-/** Serah terima laci yang tercatat (terbaru dulu) — dipakai papan owner & kartu tablet (status kiriman sendiri). */
-export function slDaftar(uid) {
-  return cacheMentah('persetujuan').filter((m) => m && m.tindakan === 'kabarToko' && m.jenis === SL_JENIS && (!uid || String(m.mintaUid || '') === String(uid)))
-    .sort((a, b) => String(b.tanggal || '').localeCompare(String(a.tanggal || '')) || String(b.jam || '').localeCompare(String(a.jam || '')));
 }

@@ -810,7 +810,6 @@ export function buktiOmzet(pilih, kini) {
 
 // ==================== NERACA · dua sisi ====================
 export function aturLaporan() { const a = ugAturDok('laporan') || {}; return { asetTetap: isFinite(Number(a.asetTetap)) && Number(a.asetTetap) >= 0 ? Math.round(Number(a.asetTetap)) : 0, asetKet: String(a.asetKet || ''), dariOwner: !!ugAturDok('laporan') }; }
-export function susunAturLaporan(isi, w) { const n = ugKosong(isi.asetTetap) ? 0 : ugAngka(isi.asetTetap); if (n < 0) return { tolak: 'Aset tetap tidak boleh minus' }; return { dokumen: [{ koleksi: 'aturanToko', data: { id: 'laporan', tanggal: w.tanggal, jam: w.jam, asetTetap: Math.round(n), asetKet: String(isi.asetKet || '').trim().slice(0, 120) } }], patch: { aturN: null, kabar: 'Aset tetap ' + RP(n) + ' dicatat sebagai isian owner — ikut di neraca sampai modul aset tetap ada', kabarAwas: false } }; }
 /**
  * Neraca per tanggal `sampai` (bawaan: sekarang) — hitungNeraca mesin lama (kas · stok · piutang · kasbon · utang pemasok · utang ke owner) + modal owner tertanam
  * (Owner & toko) + aset tetap (isian owner). Laba ditahan = sisa aset sesudah kewajiban & modal (DIHITUNG, disebut begitu); pembandingnya laba bersih kumulatif mesin

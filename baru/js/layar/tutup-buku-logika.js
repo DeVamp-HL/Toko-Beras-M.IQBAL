@@ -1105,4 +1105,3 @@ export function perkiraanKuota(tahun, kini) {
   const h = { tahun, rencana: W.iso, jamReset: jam, muat, sisaBaca, hariKuota, nPembuka: nP, nArsip: A.n, kiriman: nKirim, ritual, batal, R, B, lewat: lewat.length > 0, mepet: mepet.length > 0, kalimat };
   _kuotaMemo = { k: kunciMemo, h }; return h;
 }
-export { RP as bkRP };

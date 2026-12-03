@@ -4463,8 +4463,7 @@ toko; angka rupiah toko tidak dicetak). Tidak ada pintu tulis baru: target hari 
   **Tepat janji pemasok** (`tepatJanji`, katalog) yang membaca `kpi.janji` (`jnRingkas`) apa adanya — bukan rumus baru.
 - **Stok dalam rupiah (A114 · A115)** `kpi-laba-logika` `klStokRp(kini, dari, sampai)`: nilai stok rata-rata = `klModalTertahan` (beras karung + kemasan, angka yang SAMA dengan
   modal tertahan), modal terjual = `merekRentang` semua.hpp; perputaran = HPP ÷ nilai stok, disetahunkan × 365 ÷ hari; hari stok = nilai stok ÷ HPP per hari; target
-  `umAtur().targetHariMin/targetHariMaks` (`UM_ATUR_BAWAAN` 7 / 14, bawah > atas ditolak; Stok › Umur & putaran › Atur): tipis · pas · diam. Deret `klStokRpBulan` &
-  `klStokRpMinggu`. Laporan › Mingguan kartu **Stok & piutang · per minggu** (pita target) + angka Dasbor `hariStok` · `putaranStok`.
+  `umAtur().targetHariMin/targetHariMaks` (`UM_ATUR_BAWAAN` 7 / 14, bawah > atas ditolak; Stok › Umur & putaran › Atur): tipis · pas · diam. Deret `klStokRpMinggu` (deret bulanan `klStokRpBulan` dibuang 3 Des 2026 — tak dipakai layar). Laporan › Mingguan kartu **Stok & piutang · per minggu** (pita target) + angka Dasbor `hariStok` · `putaranStok`.
 - **Deret bulanan (A113)** `klDeretBulan(kini, n, nMerek)`: margin kotor / usaha / bersih % (`klMarginBulan` apa adanya) + grosir/ecer, untung · HPP · jual per kg, perputaran
   & hari stok, + untung per kg per merek per bulan (kg bermodal terbanyak). Laporan › Laba kartu **Deret 6 bulan** (ketuk bulan = buka bulannya). Angka Dasbor `marginKg`
   dari `klKgBulan(key)` (bulan saringan; baris tetap di kartu Margin & target via `dbKpi` `kg`).

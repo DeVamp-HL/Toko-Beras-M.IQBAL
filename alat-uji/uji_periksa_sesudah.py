@@ -436,7 +436,7 @@ setelKunci(false); var __lebar = 1100; window.matchMedia = function (q) { var m 
 if (typeof setTimeout === 'undefined') { var setTimeout = function () { return 0; }; var clearTimeout = function () {}; }
 var NS = new Proxy({}, { get: function (o, k) { return (0, eval)(String(k)); } }); var UG = NS, UP = NS, OT = NS, TD = NS, BK = NS, KP = NS, PST = NS, WB = NS, KR = NS, FB = NS;   // owner 26 Nov 2026: + kas-rekening-logika (Rekening) & foto-bon-logika (foto nota)
 // ekspor berganti nama (`export { a as b }` dibuang bundel) — nama yang dipakai uang.js lewat ruang nama
-var kpNama = kpNamaBulan, kpWaktu = kpWib, PILIHAN_POTONG = UP_POTONG, bkRP = RP, tdAngka = ANGKA;
+var kpNama = kpNamaBulan, PILIHAN_POTONG = UP_POTONG;
 var akarU = { classList: { add: function () {}, remove: function () {} }, firstElementChild: null, offsetWidth: 0, addEventListener: function () {} };   // 26 Nov: uang.js mendengar 'change' (foto nota, berkas mutasi)
 var __muat = { koleksiSiap: 56, koleksiTotal: 56, ditolak: [], offline: false };
 var U = null; var gambarU = function (patch) { U.keadaan.setel(patch || {}); U.gambar(); return __html; };

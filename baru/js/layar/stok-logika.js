@@ -13,7 +13,7 @@
 // BACA SAJA kecuali tab Wadah (takar isi ulang, karung terbuka di belakang wadah, susunan & angka kebijakan → koleksi wadahLiteran, alat ukur bukan buku stok).
 import { hitungLajuPakai } from '../mesin/beku.js';
 import { merkPunyaKarungBerat, JENDELA_LAJU_HARI, AMBANG_HARI_KRITIS } from '../mesin/pembantu.js';
-import { ambilPenjualan, ambilSemuaBatch, ambilProduksiBerlaku, ambilRetur, ambilKarantina, ambilPenyesuaianStok, ambilPenyesuaianKemasan, ambilWadahLiteran, stokMerekSaja, petaBukuWadah, lajuLintas, ingatStokKarung, ingatStokKemasan } from '../data/toko.js';
+import { ambilPenjualan, ambilSemuaBatch, ambilProduksiBerlaku, ambilRetur, ambilPenyesuaianStok, ambilPenyesuaianKemasan, ambilWadahLiteran, stokMerekSaja, petaBukuWadah, lajuLintas, ingatStokKarung, ingatStokKemasan } from '../data/toko.js';
 import { hariIniIso, RP } from '../inti/format.js';
 import { tinggiWadah, aturWadah, resepWadah, karungBelakang, karungUntukWadah, wadahPemegang, semuaKarungTerbuka, tumpukanGudang, pindahNama, hitunganFisik, notaTembusBelumCocok, beratKarungBuka } from './jual-logika.js';
 // putaran 27: isi wadah per merek asal
@@ -220,13 +220,6 @@ export function susunKapur(kini) {
   Object.keys(jual).forEach((k) => { const o = jual[k]; out.push({ k: 'j' + k, jam: o.jamAkhir || o.jam, isi: 'Terjual ' + o.nm + (o.buku.length ? ' (buku ' + o.buku.slice().sort().join(' + ') + ')' : '') + ' · ' + o.n + ' baris', n: '−' + (o.unit ? o.unit + ' unit' : skKG(o.kg)), jenis: 'keluar' }); });
   out.sort((a, b) => (b.jam || '').localeCompare(a.jam || ''));
   return { hari, baris: out.slice(0, 60), banyak: out.length };
-}
-
-/** Karantina: barang kembali yang belum diputuskan (baca saja di putaran ini). */
-export function susunKarantina() {
-  const baris = ambilKarantina().filter((k) => (k.statusTindakan || 'belum_diputuskan') === 'belum_diputuskan')
-    .map((k) => ({ k: String(k.id), nama: k.merkSumber || ((k.namaProduk || '') + ' ' + (k.ukuranKemasan || '') + ' kg'), kg: k.totalKg || 0, tanggal: k.tanggal || '', catatan: k.catatan || '' }));
-  return { baris, totalKg: baris.reduce((a, x) => a + x.kg, 0) };
 }
 
 // ---------- UMUR & PUTARAN (paket brief 9 Okt, butir 2) — tab sendiri; papan S9 di atas tidak disentuh ----------

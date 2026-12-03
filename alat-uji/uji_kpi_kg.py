@@ -123,8 +123,6 @@ aturDengan([{ id: 'stokUmur', targetHariMin: 8, targetHariMaks: 20 }]); var SR3 
 ok('4: setelan owner dibaca: target 3–5 → "diam" (modal kebanyakan diam) · target 8–20 → "tipis"', SR2.status === 'diam' && SR2.target.dariOwner && SR3.status === 'tipis' && /TIPIS/.test(SR3.kalimat), J([SR2.status, SR3.status]));
 aturDengan([]);
 ok('4: rentang tanpa modal terjual = belum bisa dihitung (null), bukan 0', klStokRp(KINI, '2026-09-20', '2026-09-25').hari === null && /belum bisa/.test(klStokRp(KINI, '2026-09-20', '2026-09-25').kalimat));
-var SB = klStokRpBulan(KINI, 4); var sbOkt = SB.find(function (b) { return b.key === '2026-10'; });
-ok('4: deret bulanan 4 bulan: Agu = sebelum catatan; Okt nilai stok Rp480 jt ÷ 31 hari, modal terjual Rp4.700.000 → disetahunkan', SB.length === 4 && SB[0].key === '2026-08' && SB[0].sebelum && dekat(sbOkt.rata, 480000000 / 31, 0.5) && sbOkt.hpp === 4700000 && dekat(sbOkt.putaranTahun, 4700000 / (480000000 / 31) * 365 / 31) && sbOkt.status === 'diam' && SB[3].berjalan, J(SB.map(function (b) { return [b.key, b.rata, b.hpp, b.status]; })));
 var SM = klStokRpMinggu(KINI, 8);
 ok('4: deret mingguan 8 minggu Senin–Minggu; minggu ini = klStokRp minggu ini', SM.length === 8 && SM[7].awal === '2026-11-16' && SM[7].berjalan && dekat(SM[7].hari, 7.5) && SM[0].awal === '2026-09-28', J(SM.map(function (b) { return [b.awal, b.hari]; })));
 ok('4: setelan target: bawaan 7–14; bawah > atas DITOLAK; pecahan / 0 ditolak; kosong = angka sekarang', umAtur().targetHariMin === 7 && umAtur().targetHariMaks === 14
@@ -253,7 +251,6 @@ out.bulan = bulan.map(function (k) { var a = k + '-01', b = akhirBulanIso(k) < i
     kgSamaBiaya: KG && mk ? (KG.marginKg === null ? mk.n === null : Math.abs(Math.round(KG.marginKg * 10) / 10 - mk.n) < 0.05) : null, nBawah: KG ? KG.nBawah : null }; });
 var D8 = aman('minggu', function () { return daftarMinggu(kini, 8); }) || [];
 out.minggu = D8.map(function (m) { var M = aman('minggu ' + m.awal, function () { return lpMerekMinggu(m.awal, kini, 8); }); return M ? (M.diarsip ? 'arsip' : M.menutup) : null; });
-var SB = aman('stok bulan', function () { return klStokRpBulan(kini, 6); }); out.stokBulan = SB ? SB.map(function (b) { return b.sebelum ? 'sebelum' : b.hari === null ? null : Math.round(b.hari * 10) / 10; }) : null;
 var SM = aman('stok minggu', function () { return klStokRpMinggu(kini, 8); }); out.stokMinggu = SM ? SM.map(function (b) { return b.sebelum ? 'sebelum' : b.hari === null ? null : Math.round(b.hari * 10) / 10; }) : null;
 var DS = aman('dso', function () { return pnDso(kini, 8); }); out.dso = DS ? DS.deret.map(function (x) { return x.dso === null ? null : Math.round(x.dso * 10) / 10; }) : null;
 var DB = aman('deret', function () { return klDeretBulan(kini, 6, 8); }); out.deret = DB ? { bulan: DB.bulan.length, merek: DB.merek.length, kotorSama: DB.bulan.every(function (b) { if (b.sebelum || b.galat) return true; var M = klMarginBulan(b.key, kini); return b.kotor === M.tangga[0].pct; }) } : null;
@@ -332,7 +329,7 @@ if __name__ == '__main__':
         else:
             h = json.loads(out)
             beres = (not h['galat'] and all(b['menutup'] and b['urut'] and b['kgSamaBiaya'] for b in h['bulan']) and all(m is True or m == 'arsip' for m in h['minggu'])
-                     and h['stokBulan'] is not None and h['stokMinggu'] is not None and h['dso'] is not None and h['deret'] and h['deret']['kotorSama']
+                     and h['stokMinggu'] is not None and h['dso'] is not None and h['deret'] and h['deret']['kotorSama']
                      and all(isinstance(v, dict) and not v['galat'] and not v['wgGalat'] for v in h['saring'].values()))
             # angka RUPIAH toko TIDAK dicetak (repo publik) — hanya keadaan, jumlah, dan hari
             print('ASAP DATA TOKO (%s, hari terakhir %s): %s — %s' % (os.path.basename(cad[-1]), h['akhir'], 'MENUTUP' if beres else 'GAGAL', json.dumps(h, ensure_ascii=False)))

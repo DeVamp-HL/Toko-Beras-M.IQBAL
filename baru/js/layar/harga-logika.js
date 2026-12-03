@@ -185,7 +185,6 @@ export function hgLiteran(S) {
   const calon = Object.keys(stokK).filter((m) => !pakai[m] && !arBeras(m, arsip)).sort((a, b) => a.localeCompare(b));
   return { wadah, langsung, tidakDipakai, calon, dariOwner: L.dariOwner };
 }
-export const teksMargin = (b) => (b.status === 'lubang' ? 'belum ada harga' : b.status === 'tanpaModal' ? RP(b.perKg) + '/kg · modal belum tercatat' : RP(b.perKg) + '/kg · ' + (b.margin < -0.5 ? 'RUGI ' + RP(-b.margin) : 'untung ' + RP(b.margin)) + '/kg' + (b.marginTerbaru !== null && Math.round(b.marginTerbaru) !== Math.round(b.margin) ? ' (vs beli terbaru ' + (b.marginTerbaru < -0.5 ? 'rugi ' : 'untung ') + RP(Math.abs(b.marginTerbaru)) + ')' : ''));
 
 // ---- LEMBAR UBAH satu harga → DRAF (atau catatan harga pasar)
 export function hitungUbah(S, k, ketik, mode) {

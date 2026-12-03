@@ -27,7 +27,7 @@ import { umRingkas, umNilaiRata, umAtur, umBarang } from './stok-logika.js';
 // P1 (owner 27 Nov 2026): per kg & per merek per rentang (merekRentang — pengumpul Per merek), target untung per kg (setelan Harga), minggu Senin–Minggu
 import { merekRentang, lpTargetKg, lpStatusKg, lpSenin, lpBulanPendek } from './laporan-logika.js';
 import { tertagihBon } from './bon-logika.js';
-import { bpHariBayar, bpHariTeks } from './bon-pemasok-logika.js';
+import { bpHariBayar } from './bon-pemasok-logika.js';
 import { poLamaPenuhi } from './pesanan-logika.js';
 import { rwTerbesar } from './riwayat-logika.js';
 import { ckHppLewat } from './stok-catat-logika.js';
@@ -221,13 +221,6 @@ export function klStokRp(kini, dari, sampai) {
     kalimat: hari === null ? (hpp > 0 ? 'Belum ada stok bernilai di ' + rentang + ' — hari stok belum bisa dihitung.' : 'Belum ada barang bermodal yang terjual di ' + rentang + ' — hari stok belum bisa dihitung.')
       : 'Stok ' + rentang + ' rata-rata cukup untuk ' + klHari(hari) + ' jualan (target ' + T.teks + ')' + (status === 'tipis' ? ' — STOK TIPIS' : status === 'diam' ? ' — modal kebanyakan diam di gudang' : ' — pas') + '; berputar ' + String(Math.round(tahun * 10) / 10).replace('.', ',') + '× setahun.' });
 }
-/** Deret per bulan (A114): klStokRp tiap bulan, n bulan terakhir (bulan berjalan sampai hari ini); bulan sebelum catatan pertama = sebelum (tidak dihitung). */
-export function klStokRpBulan(kini, n) {
-  const iso = hariIniIso(kini); const p = catatanPertama() || iso; const out = [];
-  for (let i = (n || 6) - 1; i >= 0; i--) { const key = klGeserBulan(iso.slice(0, 7), -i); const akhir = akhirBulanIso(key);
-    out.push(akhir < p ? { key, pendek: lpBulanPendek(key), sebelum: true } : Object.assign({ key, pendek: lpBulanPendek(key), berjalan: key === iso.slice(0, 7) }, klStokRp(kini, key + '-01', akhir))); }
-  return out;
-}
 /** Deret per minggu Senin–Minggu (A115 tren mingguan): klStokRp tiap minggu, n minggu terakhir (minggu ini sampai hari ini). */
 export function klStokRpMinggu(kini, n) {
   const iso = hariIniIso(kini); const p = catatanPertama() || iso; const senin = lpSenin(iso); const out = [];
@@ -330,7 +323,6 @@ export function klNotaTerbesar(rentang, kini, n) {
 
 // ---------- 15 · lama pemenuhan pesanan (ringkas untuk Dasbor) ----------
 export const klLamaPesanan = (kini) => poLamaPenuhi(kini, 90);
-export { bpHariTeks };
 
 // ---------- A121 · modal tertahan di stok dalam rupiah (owner 27 Nov 2026, paket sisa sensus) ----------
 const KL_TITIK_MAKS = 62;   // rentang panjang (mis. Tahun ini) dirata-rata dari paling banyak 62 hari berjarak sama — disebut di kalimat, bukan diam-diam

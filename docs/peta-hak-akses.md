@@ -311,7 +311,6 @@ server dan masuk daftar ditolak (`antre-lokal.js`), tidak hilang diam.
 | karcis | `susunRinciDokumen` | penjualan buat? · stokBahanKemasan buat? · stokBahanLiteran buat? |
 | karcis | `susunUrungRinci` | penjualan buat?/ubah · stokBahanKemasan buat?/hapus · stokBahanLiteran buat?/hapus |
 | laporan | `susunAturDokumen` | aturanToko buat? |
-| laporan | `susunAturLaporan` | aturanToko buat? |
 | laporan | `susunAturRekap` | aturanToko buat? |
 | laporan | `susunCetakan` | dokumenCetak buat |
 | laporan | `susunIdentitas` | aturanToko buat? |

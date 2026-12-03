@@ -232,4 +232,4 @@ export function kpKeHariIni(dokumen, w) {
     return { koleksi: d.koleksi, data };
   });
 }
-export { kpNamaBulan as kpNama, kpWib as kpWaktu };
+export { kpNamaBulan as kpNama };
