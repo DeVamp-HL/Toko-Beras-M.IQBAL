@@ -467,7 +467,7 @@ KONTROL += [('kontrol 10 · Jual tidak dikosongkan (isian)', 'isian', [('js/laya
 KONTROL += [('kontrol 1%d · %s tidak dikosongkan' % (i + 1, n.capitalize()), 'isian', [('js/layar/%s.js' % n, 'lupakanOrang: ISIAN.lupakan', 'lupakanOrang: () => {}')]) for i, n in enumerate(['stok', 'pelanggan', 'harga', 'uang', 'laporan', 'menu'])]
 KONTROL += [('kontrol 17 · deteksi buta layar Uang', 'isian', [('js/layar/uang.js', 'belumDisimpan: ISIAN.belum', 'belumDisimpan: () => false')]),
             ('kontrol 18 · draf lokal tidak dihapus', 'isian', [('js/inti/isian.js', 'drafLokal.forEach(([k]) => hapusLokal(k));', '')]),
-            ('kontrol 19 · pengosong ikut menghapus draf server (hargaDraf)', 'isian', [('js/app.js', "function lupakanSemua() { LAYAR_ISIAN().forEach(([, , l]) => l.lupakanOrang()); }", "function lupakanSemua() { LAYAR_ISIAN().forEach(([, , l]) => l.lupakanOrang()); fb.hapusBerkas([{ koleksi: 'aturanToko', id: 'hargaDraf' }]).catch(() => {}); }")])]
+            ('kontrol 19 · pengosong ikut menghapus draf server (hargaDraf)', 'isian', [('js/app.js', "function lupakanSemua() { LAYAR_ISIAN().forEach(([, , l]) => l.lupakanOrang()); }", "function lupakanSemua() { LAYAR_ISIAN().forEach(([, , l]) => l.lupakanOrang()); fb.tulisBerkas([], [{ koleksi: 'aturanToko', id: 'hargaDraf' }]).catch(() => {}); }")])]
 
 
 if __name__ == '__main__':

@@ -378,9 +378,8 @@ export function wzDiKeranjangParkir(jalur, kunci) {
 export { bacaCadanganLokal, urutkanTerbaru };
 
 // ---- MENULIS (putaran 2) — satu pintu untuk layar; penulisnya Firestore, atau SIMULASI ke cache saat memakai cadangan ----
-let _penulis = null;   // { tulis(daftar) → Promise<{ok|antre|gagal}>, hapus(daftar) → Promise }
+let _penulis = null;   // { tulis(daftar, hapus, opsi) → Promise<{ok|antre|gagal}>, arsipkan, bacaArsip, pulihkan, perbarui } — hapus lewat tulis(…, hapus) (DL-5)
 export function setelPenulis(p) { _penulis = p; }
-export function adaPenulis() { return !!_penulis; }
 /** Terapkan dokumen ke cache lokal (upsert per id) — dipakai simulasi cadangan; Firestore melakukannya sendiri lewat onSnapshot. */
 export function terapkanKeCache(daftar) {
   const kena = {};
@@ -457,13 +456,6 @@ export async function tulisDokumen(daftar, hapus, opsi) {
   const j = jagaKunci(daftar, hapus, opsi); if (j) return j;
   if (_penulis) return _penulis.tulis(daftar, hapus, opsi);
   terapkanKeCache(daftar.concat((hapus || []).map((x) => ({ koleksi: x.koleksi, hapus: x.id }))));
-  return { simulasi: true };
-}
-/** daftar = [{ koleksi, id }] */
-export async function hapusDokumen(daftar, opsi) {
-  const j = jagaKunci([], daftar, opsi); if (j) return j;
-  if (_penulis) return _penulis.hapus(daftar);
-  terapkanKeCache(daftar.map((x) => ({ koleksi: x.koleksi, hapus: x.id })));
   return { simulasi: true };
 }
 
