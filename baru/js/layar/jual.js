@@ -223,7 +223,7 @@ export function pasangLayarJual(akar, opsi) {
         if (lamaAdegan && tambahOmzet > 0 && !document.hidden && _tahanHari && _tahanHari.token === token) { _tahanHari.sampai = Date.now() + lamaAdegan + 2600; setTimeout(() => penutupOmzet(token), Math.max(0, lamaAdegan - 320)); }
         // tanpa adegan: rayakan KENAIKAN SUNGGUHAN angka Hari ini (39b no. 19: nota tukar membawa retur, omzet cuma naik sebesar selisihnya) — sesudah layar digambar ulang
         else { lepasBila(); setTimeout(() => rayakanOmzet(L.hariIni(S()).omzet - hariTadi.omzet), 80); }
-        set(Object.assign({}, r.patch, { kabar: (h && h.simulasi ? 'SIMULASI (cadangan, tidak ke Firestore) — ' : h && h.antre ? 'Tersimpan di perangkat, menunggu server — ' : 'Tersimpan — ') + r.ringkas + (r.tembus && r.tembus.some((t) => t.selisihKg > 0.004) ? ' · TEMBUS STOK, tandai dicocokkan: ' + r.tembus.filter((t) => t.selisihKg > 0.004).map((t) => t.nama + ' ' + String(Math.round(t.selisihKg * 10) / 10).replace('.', ',') + ' kg').join(', ') : '') + strukOtomatis(r) }));   // 39b no. 14 tinjauan T5
+        set(Object.assign({}, r.patch, { kabar: (h && h.simulasi ? 'SIMULASI (cadangan, tidak ke Firestore) — ' + r.ringkas : kabarKiriman(h, 'Tersimpan — ' + r.ringkas)) + (r.tembus && r.tembus.some((t) => t.selisihKg > 0.004) ? ' · TEMBUS STOK, tandai dicocokkan: ' + r.tembus.filter((t) => t.selisihKg > 0.004).map((t) => t.nama + ' ' + String(Math.round(t.selisihKg * 10) / 10).replace('.', ',') + ' kg').join(', ') : '') + strukOtomatis(r) }));   // 39b no. 14 tinjauan T5
       } catch (e) { lepasBila(); lepasRak(0); set({ kabar: 'GAGAL mencatat: ' + (e && e.message ? e.message : e), kabarAwas: true }); }
       finally { lepasSimpanan(); }
     },
@@ -287,7 +287,7 @@ export function pasangLayarJual(akar, opsi) {
       if (r.tolak) return set({ kabar: r.tolak, kabarAwas: true });
       set({ kabar: 'Menyimpan rincian…', kabarAwas: false });
       try { const h = await tulisDokumen(r.dokumen); if (h && h.gagal) return set({ kabar: 'DITOLAK, rincian tidak tersimpan: ' + h.pesan, kabarAwas: true });
-        set(Object.assign({}, r.patch, { kabar: (h && h.simulasi ? 'SIMULASI (cadangan, tidak ke Firestore) — ' : h && h.antre ? 'Tersimpan di perangkat, menunggu server — ' : 'Tersimpan — ') + r.ringkas }));
+        set(Object.assign({}, r.patch, { kabar: (h && h.simulasi ? 'SIMULASI (cadangan, tidak ke Firestore) — ' + r.ringkas : kabarKiriman(h, 'Tersimpan — ' + r.ringkas)) }));
       } catch (e) { set({ kabar: 'GAGAL menyimpan rincian: ' + (e && e.message ? e.message : e), kabarAwas: true }); }
     },
     // ---- PUTARAN 20: retur TANPA nota & tukar yatim (retur-logika.js) ----
@@ -369,7 +369,7 @@ export function pasangLayarJual(akar, opsi) {
       try {
         const h = await tulisDokumen(r.dokumen);
         if (h && h.gagal) return set({ kabar: 'DITOLAK, retur tidak tersimpan: ' + h.pesan, kabarAwas: true });
-        set(Object.assign({}, r.patch, { kabar: (h && h.simulasi ? 'SIMULASI — ' : h && h.antre ? 'Tersimpan di perangkat, menunggu server — ' : '') + r.patch.kabar }));
+        set(Object.assign({}, r.patch, { kabar: kabarKiriman(h, r.patch.kabar) }));
       } catch (e) { set({ kabar: 'GAGAL mencatat retur: ' + (e && e.message ? e.message : e), kabarAwas: true }); }
     },
     batalTukar: () => set(L.batalTukar(S())),
