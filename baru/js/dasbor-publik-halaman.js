@@ -34,6 +34,7 @@
   }
   function baris(kartu, kiri, kanan, kelas) { var b = el('div', 'baris'); b.appendChild(el('div', '', kiri)); b.appendChild(el('div', 'kanan' + (kelas ? ' ' + kelas : ''), kanan)); kartu.appendChild(b); }
   // DB-6: nama toko di kartu TIDAK dibaca dari dokumen (tautan dari proyek lain tidak bisa memajang nama lain); proyek contoh diberi label
+  // DB-5 / LBH-8: kg & Rp beras karung dari daftar yang sama; nilai semua stok (neraca) baris sendiri
   // DB-3: rincian kas = laci + brankas + rekening + amplop laba (tautan lama tanpa kolom amplop: sisanya dari total)
   function tampil(d) {
     kosongkan(); var bagian = Array.isArray(d.bagian) ? d.bagian : []; var ada = function (id) { return bagian.indexOf(id) >= 0; };
@@ -51,7 +52,7 @@
     });
     if (ada('stok') || ada('piutang') || ada('utang') || ada('kas')) {
       var s = el('div', 'kartu'); s.appendChild(el('h2', '', 'Posisi saat dibekukan'));
-      if (ada('stok') && d.stok) { baris(s, 'Stok beras', angka(d.stok.kg, ' kg')); baris(s, 'Nilai modal stok', rp(d.stok.nilai)); }
+      if (ada('stok') && d.stok) { baris(s, 'Stok beras karung', angka(d.stok.kg, ' kg')); if (d.stok.nilaiBeras !== undefined && d.stok.nilaiBeras !== null) baris(s, 'Nilai modal beras karung', rp(d.stok.nilaiBeras)); baris(s, 'Nilai modal semua stok (beras, wadah literan, kemasan, kantong)', rp(d.stok.nilai)); }
       if (ada('piutang')) baris(s, 'Total piutang pelanggan', rp(d.piutang));
       if (ada('utang')) baris(s, 'Total utang ke pemasok', rp(d.utangPemasok));
       if (ada('kas') && d.kas) { if (d.kas.ada) { baris(s, 'Kas & rekening', rp(d.kas.total)); baris(s, '· laci', rp(d.kas.laci)); baris(s, '· brankas', rp(d.kas.brankas)); baris(s, '· rekening', rp(d.kas.rekening)); if (d.kas.amplop !== null && d.kas.amplop !== undefined) baris(s, '· amplop laba', rp(d.kas.amplop)); else { var lain = Number(d.kas.total) - Number(d.kas.laci) - Number(d.kas.brankas) - Number(d.kas.rekening); if (isFinite(lain) && Math.abs(lain) > 2) baris(s, '· amplop laba', rp(lain)); } } else baris(s, 'Kas & rekening', 'belum ada hitungan kas', 'awas'); }

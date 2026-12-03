@@ -23,7 +23,7 @@ export const DPB_TOKO = 'Toko Beras M.IQBAL';
 // [id, nama di layar, ikut bawaan, kalimat di halaman tamu]
 export const DPB_BAGIAN = [
   ['omzet', 'Omzet & jumlah nota', true], ['kg', 'Kg beras terjual', true], ['laba', 'Laba kotor & margin', true], ['bersih', 'Laba bersih', false],
-  ['stok', 'Stok (kg & nilai modal)', false], ['piutang', 'Total piutang pelanggan', false], ['utang', 'Total utang ke pemasok', false], ['kas', 'Kas & rekening', false]];
+  ['stok', 'Stok (kg beras karung & nilai modal)', false], ['piutang', 'Total piutang pelanggan', false], ['utang', 'Total utang ke pemasok', false], ['kas', 'Kas & rekening', false]];
 export const DPB_HARI = [1, 7, 30, 90];
 export const DPB_HARI_BAWAAN = 7;
 export const DPB_BULAN = 4;               // bulan ini + 3 bulan sebelumnya
@@ -69,8 +69,9 @@ export function dpbIsi(bagian, kini) {
   }
   if (pakai('stok') || pakai('piutang') || pakai('utang')) {
     const N = dpbCoba(() => neracaPada(null, kini).N);
-    if (pakai('stok')) { const kg = dpbCoba(() => daftarBarang().filter((b) => b.jenis === 'karung' && !b.wadahStok && Math.abs(b.sisa) > 0.004).reduce((a, b) => a + b.sisa, 0));
-      out.stok = { kg: typeof kg === 'number' ? dpbSatuDesimal(kg) : null, nilai: N.galat ? null : dpbBulat(N.stok) }; }
+    // DB-5 / LBH-8: kg & Rp beras karung dari daftar YANG SAMA (dulu kg karung dibagi nilai semua stok → Rp/kg menyesatkan); nilai semua stok (neraca) baris sendiri
+    if (pakai('stok')) { const L = dpbCoba(() => daftarBarang().filter((b) => b.jenis === 'karung' && !b.wadahStok && Math.abs(b.sisa) > 0.004)); const okL = Array.isArray(L);
+      out.stok = { kg: okL ? dpbSatuDesimal(L.reduce((a, b) => a + b.sisa, 0)) : null, nilaiBeras: okL ? dpbBulat(L.reduce((a, b) => a + (Number(b.nilai) || 0), 0)) : null, nilai: N.galat ? null : dpbBulat(N.stok) }; }
     if (pakai('piutang')) out.piutang = N.galat ? null : dpbBulat(N.piutang);
     if (pakai('utang')) out.utangPemasok = N.galat ? null : dpbBulat(N.utangPemasok);
   }
@@ -122,7 +123,7 @@ export function dpbPratinjau(bagian, kini) {
     .concat(b0 && b0.kg !== undefined && b0.kg !== null ? [['Kg terjual ' + b0.nama, dpbKgTeks(b0.kg)]] : [])
     .concat(b0 && b0.labaKotor !== undefined ? [['Laba kotor ' + b0.nama, RP(b0.labaKotor) + (b0.marginPct !== null && b0.marginPct !== undefined ? ' · margin ' + String(b0.marginPct).replace('.', ',') + ' %' : '')]] : [])
     .concat(b0 && b0.labaBersih !== undefined ? [['Laba bersih ' + b0.nama + (b0.bersihSampai ? ' sampai ' + tanggalPendek(b0.sampaiTanggal) : ''), RP(b0.labaBersih)]] : [])
-    .concat(I.stok ? [['Stok', dpbKgTeks(I.stok.kg) + ' · ' + (I.stok.nilai === null ? '—' : RP(I.stok.nilai))]] : [])
+    .concat(I.stok ? [['Stok beras karung', dpbKgTeks(I.stok.kg) + ' · ' + (I.stok.nilaiBeras === null ? '—' : RP(I.stok.nilaiBeras))], ['Nilai modal semua stok', I.stok.nilai === null ? '—' : RP(I.stok.nilai)]] : [])
     .concat(I.piutang !== undefined ? [['Total piutang', I.piutang === null ? '—' : RP(I.piutang)]] : []).concat(I.utangPemasok !== undefined ? [['Total utang ke pemasok', I.utangPemasok === null ? '—' : RP(I.utangPemasok)]] : [])
     .concat(I.kas ? [['Kas & rekening', I.kas.ada ? RP(I.kas.total) : 'belum ada titik kas']] : []) };
 }

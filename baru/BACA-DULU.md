@@ -4687,7 +4687,7 @@ tautan beku Dasbor: **owner mencentang bagian** tiap bikin (bawaan omzet & nota 
 - **Tautan beku Dasbor (B103).** Modul baru `dasbor-publik-logika.js` (awalan `dpb`) + halaman tamu `baru/dasbor-publik.html` (skrip klasik `js/dasbor-publik-halaman.js`, CSP
   & pola sama dengan `bon.html`: kode di bagian #, satu GET REST tanpa kredensial, 403/404 = "tidak berlaku"). Satu dokumen `dasborPublik/<kode 22 huruf>` (kode = `bpKodeBaru`)
   berisi angka yang DIBEKUKAN saat dibuat (tidak pernah diperbarui): per bulan (bulan ini + 3 sebelumnya) omzet & nota (`lpRekapRentang`), kg (`klKgBulan`), laba kotor &
-  margin / laba bersih (`klMarginBulan`); posisi stok (kg `daftarBarang`, nilai `neracaPada`), piutang & utang pemasok (`neracaPada`), kas (`saldoKantong`) — HANYA bagian yang
+  margin / laba bersih (`klMarginBulan`); posisi stok (kg & nilai beras karung dari `daftarBarang` yang sama, nilai semua stok `neracaPada` — DB-5/LBH-8), piutang & utang pemasok (`neracaPada`), kas (`saldoKantong`) — HANYA bagian yang
   dicentang, tanpa nama orang. `sampai` = jam (Date → timestamp); rules v26 menolak get sesudahnya dan menolak tulis > 91 hari. Ditulis penulis pusat APA ADANYA (tanpa
   atribusi, seperti `bonPublik`). Kelola di **Menu › Toko ini › Cadangan & simpanan › Tautan Dasbor** (pratinjau angka, YAKIN dua ketuk, salin / WhatsApp, cabut, bersihkan yang
   lewat); Dasbor punya tombol **Bagikan** ke sana. Owner saja.

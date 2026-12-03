@@ -192,6 +192,10 @@ ok('DPB: angka bulan ini = fungsi sumber (lpRekapRentang · klKgBulan · klMargi
 var IS = dpbIsi(['bersih', 'stok', 'piutang', 'utang', 'kas'], KINI); var N0 = neracaPada(null, KINI).N; var SK = saldoKantong();
 ok('DPB: posisi = neraca (stok nilai · piutang · utang pemasok), kas = saldoKantong; laba bersih = klMarginBulan', IS.stok && IS.stok.nilai === Math.round(N0.stok) && IS.piutang === Math.round(N0.piutang) && IS.utangPemasok === Math.round(N0.utangPemasok)
   && IS.kas && IS.kas.ada === !!SK.ada && IS.bulan[0].labaBersih === Math.round(titikImpas(kendaliBulan('2026-12', KINI), KINI).labaSampai) && IS.bulan[0].bersihSampai === true && !('omzet' in IS.bulan[0]), J(IS).slice(0, 400));
+var LS = daftarBarang().filter(function (b) { return b.jenis === 'karung' && !b.wadahStok && Math.abs(b.sisa) > 0.004; });
+ok('DB-5 / LBH-8 tautan beku: kg & nilai beras karung dari daftar YANG SAMA; nilai semua stok (neraca) tetap baris sendiri; pratinjau menyebut keduanya', IS.stok.kg === Math.round(LS.reduce(function (a, b) { return a + b.sisa; }, 0) * 10) / 10
+  && IS.stok.nilaiBeras === Math.round(LS.reduce(function (a, b) { return a + (Number(b.nilai) || 0); }, 0)) && IS.stok.nilaiBeras > 0 && IS.stok.nilai === Math.round(N0.stok)
+  && dpbPratinjau(['stok'], KINI).baris.some(function (r) { return r[0] === 'Stok beras karung'; }) && dpbPratinjau(['stok'], KINI).baris.some(function (r) { return r[0] === 'Nilai modal semua stok'; }), J(IS.stok));
 var IB = denganCacheSementara([{ koleksi: 'biayaBulanan', data: { id: '2026-12', bulan: '2026-12', listrik: 3100000, internet: 0, akses: 0, keamanan: 0, tanggalBayarPos: { listrik: '2026-12-01' }, rincianGaji: [], gaji: 0, gajiHariOrang: 0 } }], function () {
   return { I: dpbIsi(['bersih'], KINI), T: titikImpas(kendaliBulan('2026-12', KINI), KINI), M: klMarginBulan('2026-12', KINI), M11: klMarginBulan('2026-11', KINI), P: dpbPratinjau(['bersih'], KINI) }; });
 ok('DB-4 tautan beku: laba bersih bulan BERJALAN = sampai hari ini (tagihan bulanan dibagi per hari, sama dengan Dasbor owner) — bukan dipotong tagihan sebulan penuh; bulan lalu sebulan penuh; pratinjau menyebut "sampai 2 Des"',
@@ -254,6 +258,7 @@ RUSAK = [
     ('LH-4: karcis darurat yang dirinci dihitung ke perangkat perinci', ORP, "const L = orpLabel(p, semua);", "const L = orpLabel(p);"),
     ('LH-4: kartu tidak membawa karcis asli ke label', ORP, "const J = orpJumlah(nota, semua);", "const J = orpJumlah(nota);"),
     ('DB-4: laba bersih bulan berjalan dipotong tagihan sebulan penuh', DPB, "else if (x.berjalan) { const T = dpbCoba(", "else if (false) { const T = dpbCoba("),
+    ('LBH-8: tautan beku tanpa nilai beras karung (kg dibagi nilai semua stok)', DPB, "nilaiBeras: okL ? dpbBulat(L.reduce((a, b) => a + (Number(b.nilai) || 0), 0)) : null, ", ""),
     ('DB-3: tautan beku tanpa amplop laba (rincian kas tidak menutup)', DPB, ", amplop: dpbBulat(S.amplop) }; }", " }; }"),
     ('omzet: nota batal ikut dijumlah', ORP, "const nota = ambilPenjualan().filter(", "const nota = ambilPenjualanSemua().filter("),
     ('omzet: dua baris satu nota dihitung dua nota', ORP, "const orpKunciNota = (p) => String(p.grupNota || p.trxId || p.id);", "const orpKunciNota = (p) => String(p.id);"),
@@ -286,6 +291,7 @@ STATIS = [
      ["String(location.hash || '')", "credentials: 'omit'", "if (r.status === 403 || r.status === 404) { pesan('Tautan tidak berlaku'", "/documents/dasborPublik/' + encodeURIComponent(H.kode)", "'timestampValue' in v"]),
     ('penulis pusat: dasborPublik ditulis APA ADANYA (tanpa nama / uid / perangkat penulis)', 'fb', ["if (x.koleksi === 'dasborPublik') { b.set(doc(db, x.koleksi, String(x.data.id)), x.data);"]),
     ('DB-4: halaman tamu menyebut laba bersih bulan berjalan SAMPAI tanggalnya', 'hal', ["'Laba bersih sampai ' + tgl(b.sampaiTanggal)", "'Laba bersih (tagihan bulanan sebulan penuh)'"]),
+    ('DB-5 / LBH-8: halaman tamu memisahkan nilai beras karung & nilai semua stok', 'hal', ["baris(s, 'Nilai modal beras karung', rp(d.stok.nilaiBeras));", "'Nilai modal semua stok (beras, wadah literan, kemasan, kantong)'"]),
     ('DB-3: halaman tamu menulis amplop laba di rincian kas', 'hal', ["baris(s, '· amplop laba', rp(d.kas.amplop));"]),
     ('LL-1: baca log dijepit ke maksimum Firestore (10.000)', 'fb', ['const n = Math.max(1, Math.min(10000, Number(batas) || 3000));']),
     ('penulis pusat: foto + tanda SATU kiriman; Penjaga laci dijaga bentuknya & satu baris jejak kiriman; tanda ikut terhapus; baca log & foto bulan owner saja', 'fb',
