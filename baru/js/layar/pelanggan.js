@@ -10,7 +10,7 @@ import { RP, DESIMAL, tanggalPendek, hariIniIso, jamKini, kalimatLebih, ringkasL
 import * as P from './pelanggan-logika.js';
 import * as B from './bon-logika.js';
 import { gulirkan, sekali } from '../inti/gerak.js';
-import { sumberData, dengarkan, tulisDokumen, tulisBertahap, perbaruiKolom, kabarKiriman, kunciLuarCache } from '../data/toko.js';
+import { KABAR_MENYIMPAN, sumberData, dengarkan, tulisDokumen, tulisBertahap, perbaruiKolom, kabarKiriman, kunciLuarCache } from '../data/toko.js';
 import { bukanOwner, bolehBukaLayar, hakAkun, bolehMintaOwner } from './akses-layar.js';
 // B1 (owner 16 Nov 2026): harga pelanggan usaha — keluarga Usaha & bagian harga di kartu
 import * as HT from './harga-tingkat-logika.js';
@@ -78,6 +78,7 @@ export function pasangLayarPelanggan(akar, opsi) {
   // putaran 25: hapus + dokumen dalam SATU kiriman yang hasilnya diperiksa; SATUKAN / hapus nama yang menyebar ke bulan-bulan lalu (r.kelompok) dikirim BERTAHAP
   async function tulis(r) {
     if (!r || r.tolak) { set({ kabar: (r && r.tolak) || 'Tidak ada yang ditulis', kabarAwas: true }); return false; }
+    if ((r.dokumen && r.dokumen.length) || (r.hapus && r.hapus.length)) set({ kabar: KABAR_MENYIMPAN, kabarAwas: false });   // paket B (2 Des 2026): kabar sejak ketukan pertama
     try {
       const ada = (r.dokumen && r.dokumen.length) || (r.hapus && r.hapus.length); let x = null, tahap = 0;
       if (ada) { x = r.kelompok ? await tulisBertahap(r.judulBertahap || 'Pelanggan bertahap', r.kelompok) : await tulisDokumen(r.dokumen || [], r.hapus, { jejakHapus: r.jejakHapus });

@@ -19,6 +19,9 @@ import { TEMPAT_UANG, aturBon } from './bon-pemasok-logika.js';
 import { tpMenunggu, tpSusunPutus } from './titipan-logika.js';
 // owner 26 Nov 2026 (modul ERP no. 70): aset tetap & penyusutan — modul daun, dibaca laba bersih (ugLabaBersih)
 import { astEfekLaba } from './aset-tetap-logika.js';
+// paket A (2 Des 2026): jam pasang patokan & selisih satu malam — modul DAUN waktu-tutup-logika (tidak mengimpor balik; pembungkus di bawah berupa function,
+// bukan alias const, supaya urutan evaluasi modul di peramban tidak pernah menyentuh binding yang belum hidup)
+import { wtPasangDari, wtJamPasang, wtSelisihMalam, wtSesudahTitik, wtJamGerak, wtSesudahPatokan } from './waktu-tutup-logika.js';
 
 export const NAMA_KASBON_OWNER = 'Owner';
 // owner 26 Nov 2026: + Rekening (cocok rekening usaha ke mutasi bank — kas-rekening-logika.js)
@@ -66,17 +69,14 @@ export function kantongGerakan() { const peta = ugPetaKantong(); return (r) => u
  * Tinjauan 39b UU38-1: penentu baris gerakan kas yang DICATAT SESUDAH titik kas dipasang — bertanggal hari titik (titik.tanggal), jam catatannya lewat jam
  * titik dipasang (diubahPada, hari yang sama). Hitungan fisik titik itu belum memuatnya, padahal saldoKantong dan mesin hanya membaca tanggal > titik; tanpa
  * ini tutup berikutnya menganggapnya lebih/kurang laci dan no. 38 menghitungnya lagi di laba. Titik tanpa jam pasang, atau yang dipasang lewat tengah malam
- * (hari kalender berikutnya), tidak punya catatan susulan. Baris uang keluar dari mesin tidak berjam — jamnya dibaca dari dokumennya.
+ * (hari kalender berikutnya), tidak punya catatan susulan. paket A (UK-4): baris mesin tanpa jam (bongkar & belanja beras, uang keluar, biaya bulanan & gaji,
+ * beli kantong/bahan) jamnya dibaca dari dokumen asalnya — wtJamGerak (waktu-tutup-logika), satu jawaban dengan uang laci sesudah hitungan tablet.
  */
-// owner 26 Nov 2026 ("tambal 31 Des"): jam patokan DIPASANG. Biasanya = diubahPada; titik yang dikembalikan saat Batalkan tutup buku membawa diubahPada BARU
-// (supaya HP lain mengambilnya — ambilTitikKas memilih diubahPada terbaru) dan jam pasang aslinya di dipasangPada, jadi catatan susulannya tidak hilang
-export const ugPasangDari = (t) => String((t && (t.dipasangPada || t.diubahPada)) || '');
-export function ugSesudahTitik(t) {
-  const p = ugPasangDari(t); const d = p ? new Date(p) : null;
-  if (!d || !isFinite(d.getTime()) || hariIniIso(d) !== t.tanggal) return () => false;
-  const jamT = jamKini(d); const jamDok = {}; ambilPengeluaranHarian().forEach((h) => { if (h.id !== undefined && h.id !== null && h.jam) jamDok[String(h.id)] = String(h.jam); });
-  return (r) => { const j = String(r.jam || jamDok[String(r.id)] || '').slice(0, 5); return r.t === t.tanggal && /^\d\d:\d\d$/.test(j) && j > jamT; };
-}
+// owner 26 Nov 2026 ("tambal 31 Des"): jam patokan DIPASANG = dipasangPada bila ada, selain itu diubahPada. Aturannya SATU di waktu-tutup-logika (paket A).
+export function ugPasangDari(t) { return wtPasangDari(t); }
+export function ugSesudahTitik(t) { return wtSesudahTitik(t); }
+/** Jam DICATAT satu baris gerakan kas → fungsi (r) → { jam, sumber } (wtJamGerak, waktu-tutup-logika). */
+export function ugJamGerak() { return wtJamGerak(); }
 /**
  * owner 26 Nov 2026 (paket brankas & catatan susulan): catatan bertanggal hari patokan `t` yang dicatat SESUDAH patokan dipasang, PER TEMPAT — gerakan kas mesin
  * (aturan ugSesudahTitik) + amplop laba + pindah uang yang jamnya lewat jam pasang (sisihan 'am-' & amankan 'pd-' tutup itu sendiri sudah termuat patokan).
@@ -84,17 +84,15 @@ export function ugSesudahTitik(t) {
  * begitu patokan berikutnya ditulis (laci sudah aman lewat hitungan fisik + rumus laci). Dipakai buku kas harian (khSusulan), tutup hari (titik berikutnya
  * & laci seharusnya), dan Catat isi rekening / brankas. → { laci, brankas, rekening, amplop } (bertanda: masuk +, keluar −).
  */
-/** Jam patokan dipasang (HH:MM setempat) bila dipasang pada hari tanggalnya sendiri; selain itu '' (tidak ada catatan susulan). Aturan ugSesudahTitik. */
-export const ugJamPasang = (t) => { const p = ugPasangDari(t); const d = p ? new Date(p) : null; return d && isFinite(d.getTime()) && hariIniIso(d) === t.tanggal ? jamKini(d) : ''; };
+/** Jam patokan dipasang (HH:MM setempat) bila dipasang pada hari tanggalnya sendiri; selain itu '' (tidak ada catatan susulan). Aturan ugSesudahTitik (waktu-tutup-logika). */
+export function ugJamPasang(t) { return wtJamPasang(t); }
+// paket A (TB-4): penentu "dicatat sesudah patokan" untuk ketiga sumber = wtSesudahPatokan (waktu-tutup-logika), satu aturan dengan jurnal
+export function ugSesudahPatokan(t) { return wtSesudahPatokan(t); }
 export function ugSusulan(t) {
-  const s = { laci: 0, brankas: 0, rekening: 0, amplop: 0 }; if (!t) return s; const susul = ugSesudahTitik(t); const tempat = kantongGerakan();
+  const s = { laci: 0, brankas: 0, rekening: 0, amplop: 0 }; if (!t) return s; const susul = ugSesudahPatokan(t); const tempat = kantongGerakan();
   ingatGerakanKas().forEach((r) => { if (!susul(r)) return; const k = tempat(r); if (s[k] === undefined) return; if (r.masuk > 0) s[k] += r.masuk; if (r.keluar > 0) s[k] -= r.keluar; });
-  const jamT = ugJamPasang(t);
-  if (jamT) {
-    const lewat = (x) => x.tanggal === t.tanggal && /^\d\d:\d\d/.test(String(x.jam || '')) && String(x.jam).slice(0, 5) > jamT;
-    ambilAmplopLaba().forEach((a) => { if (a.tutupBuku || String(a.id) === 'am-' + t.tanggal || !lewat(a)) return; const n = Number(a.nominal) || 0; const lain = ugAmplopLawan(a); if (a.tipe === 'ambil') { s.amplop -= n; s[lain] += n; } else { s[lain] -= n; s.amplop += n; } });
-    ambilPindahUang().forEach((p) => { if (String(p.id) === 'pd-' + t.tanggal || !lewat(p)) return; const n = Number(p.nominal) || 0; if (s[p.dari] !== undefined) s[p.dari] -= n; if (s[p.ke] !== undefined) s[p.ke] += n; });
-  }
+  ambilAmplopLaba().forEach((a) => { if (a.tutupBuku || !susul({ t: a.tanggal, jam: a.jam, id: a.id, jenis: 'amplop' })) return; const n = Number(a.nominal) || 0; const lain = ugAmplopLawan(a); if (a.tipe === 'ambil') { s.amplop -= n; s[lain] += n; } else { s[lain] -= n; s.amplop += n; } });
+  ambilPindahUang().forEach((p) => { if (!susul({ t: p.tanggal, jam: p.jam, id: p.id, jenis: 'pindah' })) return; const n = Number(p.nominal) || 0; if (s[p.dari] !== undefined) s[p.dari] -= n; if (s[p.ke] !== undefined) s[p.ke] += n; });
   return s;
 }
 /**
@@ -147,9 +145,10 @@ export function ugCukup(S, tempat, n) {
 // disusun DI SINI saja; Laba, laba-rugi berkop, neraca (laba berjalan), Biaya, Menu, kunci bulan & tutup hari membacanya dari sini (mesin beku tidak diubah).
 // Satu malam = selisih catatan tutup sekarang + selisih tiap tutup sebelumnya di riwayatnya (tutup ulang memasang titik kas lagi, jadi tiap selisih sudah
 // masuk kas). Selisih yang tidak bisa dihitung (titik kas belum disetel) = 0: tidak diketahui, bukan lebih/kurang. Kolom = yang dibaca rekap harian.
+// paket A (UK-10): selisih satu malam = wtSelisihMalam — aturan yang SAMA dengan alarm selisih laci (lhBaca), buku kas harian dan jurnal.
 export function ugLebihKurangKas(dari, sampai) {
-  let n = 0, malam = 0; const sel = (x) => Number((x && (x.selisihLaci || x.selisih)) || 0);
-  ambilTutupHari().forEach((t) => { if (!t || !t.tanggal || t.tanggal < dari || t.tanggal > sampai) return; const s = (Array.isArray(t.riwayat) ? t.riwayat : []).reduce((a, x) => a + sel(x), sel(t)); if (s) { n += s; malam += 1; } });
+  let n = 0, malam = 0;
+  ambilTutupHari().forEach((t) => { if (!t || !t.tanggal || t.tanggal < dari || t.tanggal > sampai) return; const s = wtSelisihMalam(t) || 0; if (s) { n += s; malam += 1; } });
   return { n: Math.round(n), malam };
 }
 /** hitungLabaBersihRentang (mesin beku) + baris lebih/kurang kas: labaMesin = laba tanpa selisih laci, labaBersih = labaMesin + lebihKurangKas. */
@@ -512,6 +511,8 @@ export function hitungTitikTempat(tempat, ketik, w) {
   if (kemarin >= T.tanggal) { dasar = saldoKantong(kemarin); tanggal = kemarin; isi = n - (S[tempat] - dasar[tempat]); } else { dasar = S; tanggal = T.tanggal; isi = n; }
   const lain = (k) => Math.round(dasar[k] + su[k]);   // tempat lain: hitungan + catatan susulan patokan lama (tidak hilang lagi)
   const titik = { id: 'titikKas', tanggal, laci: lain('laci'), brankas: lain('brankas'), rekening: lain('rekening'), amplop: lain('amplop'), diubahPada: w.kini }; titik[tempat] = Math.round(isi);
+  // paket A (uang-kas-T1): tempat ini DIHITUNG FISIK sekarang — koreksi catatan lama (batal / pulih) tidak menggeser patokan & salinan yang dihitung sesudahnya
+  titik.dihitungPada = Object.assign({}, T.dihitungPada && typeof T.dihitungPada === 'object' ? T.dihitungPada : {}, { [tempat]: w.kini });
   const hitungan = S[tempat] + su[tempat]; const selisih = n - hitungan; const nSu = ['laci', 'brankas', 'rekening', 'amplop'].filter((k) => k !== tempat && Math.abs(su[k]) >= 0.5);
   const sisa = ['laci', 'brankas', 'rekening', 'amplop'].filter((k) => k !== tempat).map((k) => ugNamaTempat(k).toLowerCase()).join(', ');
   return { n, tolak: '', S, titik, selisih, hitungan, susulan: su, belumPernah: !(Number(T[tempat]) > 0),

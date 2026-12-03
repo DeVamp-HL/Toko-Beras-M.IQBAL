@@ -134,9 +134,12 @@ function jwbLokasi() {
 }
 
 /** Tab Gudang: kartu pertanyaan + jawaban yang sedang dibuka. */
-export function susunGudang(tanya, kini) {
-  const hari = hariIniIso(kini); const barang = daftarBarang();
+// paket C (SL-3, owner 2 Des 2026 "semua rupiah beli ditutup"): o.lihatModal === false (tablet tanpa hak 'Lihat harga beli & modal') → kartu 'Modal saya tidur di
+// mana?' tidak ada (aktif jatuh ke 'beli') dan nilai barang mandek '··'. Tanpa o = bentuk lama.
+export function susunGudang(tanya, kini, o) {
+  const hari = hariIniIso(kini); const barang = daftarBarang(); const tutup = !!(o && o.lihatModal === false);
   const j = { beli: jwbBeli(barang), modal: jwbModal(barang), mandek: jwbMandek(barang), cocok: jwbCocok(barang, hari), lokasi: jwbLokasi() };
+  if (tutup) j.mandek = Object.assign({}, j.mandek, { baris: j.mandek.baris.map((x) => Object.assign({}, x, { n: '··' })) });
   const nCocok = j.cocok.baris.filter((x) => x.awas).length;
   const kartu = [
     { id: 'beli', q: 'Apa yang harus dibeli hari ini?', a: j.beli.baris.length ? j.beli.baris.length + ' barang' : 'tidak ada', awas: j.beli.baris.length > 0 },
@@ -144,9 +147,9 @@ export function susunGudang(tanya, kini) {
     { id: 'mandek', q: 'Apa yang tidak bergerak?', a: j.mandek.baris.length ? j.mandek.baris.length + ' barang' : 'tidak ada', awas: j.mandek.baris.length > 0 },
     { id: 'cocok', q: 'Mana yang belum dicocokkan?', a: nCocok + ' barang', awas: nCocok > 0 },
     { id: 'lokasi', q: 'Berasnya ada di mana?', a: j.lokasi.karung + ' karung di tumpukan', awas: j.lokasi.baris.some((x) => x.awas) },
-  ];
+  ].filter((k) => !(tutup && k.id === 'modal'));
   const aktif = kartu.some((k) => k.id === tanya) ? tanya : 'beli';
-  return { kartu, aktif, judul: kartu.find((k) => k.id === aktif).q, jawab: j[aktif], banyakBarang: barang.filter((b) => b.sisa > 0).length, totalNilai: j.modal.total };
+  return { kartu, aktif, judul: kartu.find((k) => k.id === aktif).q, jawab: j[aktif], banyakBarang: barang.filter((b) => b.sisa > 0).length, totalNilai: tutup ? null : j.modal.total };
 }
 
 /**

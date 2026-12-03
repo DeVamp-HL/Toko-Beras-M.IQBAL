@@ -31,8 +31,8 @@ FMT = 'baru/js/inti/format.js'; TPL = 'baru/js/layar/titipan-logika.js'; KBL = '
 PSN = 'functions/pesan.js'; SWN = 'baru/notif/sw-notif.js'; NHP = 'baru/js/data/notif-hp.js'
 SL = 'baru/js/layar/sistem-logika.js'; UG = 'baru/js/layar/uang-logika.js'; UJ = 'baru/js/layar/uang.js'; MN = 'baru/js/layar/menu.js'; TPP = 'baru/js/layar/titipan-panel.js'
 AK = 'baru/js/data/akses.js'; TH = 'baru/js/layar/tutup-hari-logika.js'; APP = 'baru/js/app.js'; IDX = 'baru/index.html'; RULES = 'firestore.rules'
-FJ = 'firebase.json'; FIX = 'functions/index.js'; PAS = 'functions/pasang.sh'; FB = 'baru/js/data/firebase.js'; KER = 'baru/css/kerangka.css'
-BERKAS = [FMT, TPL, KBL, PSN, SWN, NHP, SL, UG, UJ, MN, TPP, AK, TH, APP, IDX, RULES, FJ, FIX, PAS, FB, KER]
+FJ = 'firebase.json'; FIX = 'functions/index.js'; PAS = 'functions/pasang.sh'; FB = 'baru/js/data/firebase.js'; KER = 'baru/css/kerangka.css'; TKO = 'baru/js/data/toko.js'
+BERKAS = [FMT, TPL, KBL, PSN, SWN, NHP, SL, UG, UJ, MN, TPP, AK, TH, APP, IDX, RULES, FJ, FIX, PAS, FB, KER, TKO]
 
 # data/toko.js tiruan: koleksi di __DB, bulan terkunci di __KUNCI
 TIRUAN = r"""
@@ -43,6 +43,12 @@ function tolakKunciTanggal(t) { return __KUNCI && String(t || '').slice(0, 7) <=
 // v15 (barang masuk tablet): kedatangan, pembayaran bon pemasok, kunci kedatangan, kunci nama, buku bon tiruan (hitungBayar asli diuji di uji_masuk_tablet.py)
 function ambilSemuaBatch() { return __DB.batchMasuk || []; } function ambilUtangPemasokMutasi() { return __DB.utangPemasokMutasi || []; }
 function tolakKunci() { return ''; } function kunciPelanggan(n) { return String(n || '').trim().toLowerCase(); }
+// paket C (SCM-1): pasangan beli-jadi kemasan jadi (uji perilakunya di uji_masuk_tablet.py & uji_owner_tablet.py); kunciKemasan = bentuk pembantu.js;
+// hitungHppMerkDalamBatch = rumus mesin (porsi bongkar menurut kg)
+function ambilProduksi() { return __DB.produksiKemasan || []; }
+function kunciKemasan(nama, ukuran) { const u = Number(ukuran); return String(nama || '') + '|' + (isFinite(u) ? u : String(ukuran || '')); }
+function hitungHppMerkDalamBatch(daftarMerk, biayaBongkar) { const t = daftarMerk.reduce((a, m) => a + m.totalKg, 0);
+  return daftarMerk.map((m) => { const alokasiBongkar = t > 0 ? (m.totalKg / t) * biayaBongkar : 0; return Object.assign({}, m, { alokasiBongkar, hppPerKg: m.totalKg > 0 ? (m.subtotalHarga + alokasiBongkar) / m.totalKg : 0 }); }); }
 function hitungBayar(d) { const bon = (__DB.bon || []).find((b) => String(b.id) === String(d.bonId)) || null; const n = Number(d.ketik) || 0;
   return { B: { bon: __DB.bon || [] }, bon, n, lunas: !!bon && n === bon.sisa, tolak: !bon ? 'Pilih bon yang dibayar' : n > bon.sisa ? 'Melebihi sisa bon ini' : '' }; }
 """
@@ -244,18 +250,24 @@ def jalankan(t):
 def periksa_statis(t):
     h = []
     def ok(nama, benar, ket=''): h.append({'nama': 'statis: ' + nama, 'ok': bool(benar), 'ket': ket})
-    ok('titipan-logika hanya membaca data (impor data/toko + kunci nama + format + hitungan bayar bon), tanpa penulis', re.findall(r"^import\s[^;]*;", t[TPL], flags=re.M) == [
-        "import { cacheMentah, ambilPengeluaranHarian, ambilKasbonMutasi, ambilSemuaBatch, ambilUtangPemasokMutasi, tolakKunci, tolakKunciTanggal } from '../data/toko.js';",
-        "import { kunciPelanggan } from '../mesin/pembantu.js';", "import { RP, tanggalPendek } from '../inti/format.js';", "import { hitungBayar } from './bon-pemasok-logika.js';"])
+    # paket C (SCM-1, 2 Des 2026): + ambilProduksi & kunciKemasan (pasangan beli-jadi) dan dari mesin beku HANYA hitungHppMerkDalamBatch (rumus porsi bongkar) — tetap tanpa penulis
+    ok('titipan-logika hanya membaca data (impor data/toko + kunci nama & kemasan + format + hitungan bayar bon + porsi bongkar mesin), tanpa penulis', re.findall(r"^import\s[^;]*;", t[TPL], flags=re.M) == [
+        "import { cacheMentah, ambilPengeluaranHarian, ambilKasbonMutasi, ambilSemuaBatch, ambilUtangPemasokMutasi, ambilProduksi, tolakKunci, tolakKunciTanggal } from '../data/toko.js';",
+        "import { kunciPelanggan, kunciKemasan } from '../mesin/pembantu.js';", "import { RP, tanggalPendek } from '../inti/format.js';", "import { hitungBayar } from './bon-pemasok-logika.js';",
+        "import { hitungHppMerkDalamBatch } from '../mesin/beku.js';"] and not re.search(r'tulisDokumen|firebase', t[TPL]))
     ok('panel tablet tidak menulis dokumen uang (hanya lewat tpSusunMinta / tpSusunPesan)', not re.search(r"koleksi: '(pengeluaranHarian|kasbonMutasi)'", t[TPP]) and 'TP.tpSusunMinta(d, ak(), waktu())' in t[TPP] and 'TP.tpSusunPesan(d.pesan, ak(), waktu())' in t[TPP])
     ok('kisi uangKeluar "tidak boleh" → tombol mati di tablet', "const hak = hakAkun(a, 'uangKeluar');" in t[TPP] and "hak === 'tidak'" in t[TPP])
     ok('Uang memutus lewat titipan-logika (satu pintu)', "return tpSusunPutus(id, setuju ? 'setuju' : 'tolak', setuju ? (isi || {}) : { alasan }, w);" in t[UG])
     ok('papan Persetujuan memutus titipan & pesan lewat pintu yang SAMA', "if (m.tindakan === TP_TINDAKAN) return tpSusunPutus(id, setuju ? 'setuju' : 'tolak', setuju ? {} : { alasan }, w);" in t[SL] and "if (m.tindakan === TP_PESAN || m.tindakan === TP_KABAR) return tpSusunPutus(id, 'dibaca', { balasan: alasan }, w);" in t[SL])
-    ok('setujui sekaligus mengirim SEMUA dokumen tiap putusan (bukan hanya yang pertama)', 'if (r.dokumen) r.dokumen.forEach((x) => dokumen.push(x));' in t[SL] and 'dokumen.push(r.dokumen[0])' not in t[SL])
+    # paket C (SL-1, 2 Des 2026): putusan disusun berurutan (susunBerantai: tiap langkah melihat langkah sebelumnya, SEMUA dokumen tiap langkah ikut) dan dokumen
+    # ber-id sama digabung ke versi terakhir (satukanDokumen) — perilakunya diuji di uji_masuk_tablet.py (bongkar + ongkos kirim, bayar bon ganda)
+    ok('setujui sekaligus mengirim SEMUA dokumen tiap putusan, berurutan (susunBerantai) dan tanpa dokumen kembar (satukanDokumen)', "const B = susunBerantai(urut, (m) => susunPutusPersetujuan(m.id, true, '', w));" in t[SL] and 'const dokumen = B.dokumen;' in t[SL]
+       and 'dokumen.push(r.dokumen[0])' not in t[SL] and 'const r = denganCacheSementara(sejauh, () => fn(x)); hasil.push(r); if (r && Array.isArray(r.dokumen)) r.dokumen.forEach((d) => sejauh.push(d));' in t[TKO]
+       and 'return { dokumen: satukanDokumen(sejauh), hasil };' in t[TKO] and 'if (k in ke) out[ke[k]] = d; else { ke[k] = out.length; out.push(d); }' in t[TKO])
     ok('pesan & kabar barang masuk tidak ikut setujui sekaligus', "if (m.tindakan === TP_PESAN || m.tindakan === TP_KABAR) Object.assign(b, { n: 0, sekaligus: false });" in t[SL])
     ok('penjaga kiriman akses.js: bentuk titipan & pesan = rules v13 + v15 (jenis = JENIS_TITIPAN, bongkar wajib batchId, bayarBon wajib pemasok)', "JENIS_TITIPAN.indexOf(d.jenis) < 0" in t[AK] and 'd.teks.length > 500' in t[AK]
        and "(d.jenis === 'bongkar' && !(typeof d.batchId === 'string' && d.batchId.length > 0))" in t[AK] and "export const JENIS_TITIPAN = ['toko', 'karyawan', 'kasbon', 'bongkar', 'bayarBon'];" in t[AK])
-    ok('tutup hari menyebut titipan menunggu (rekap & layar)', 'titipan: tpMenungguSampai(iso),' in t[TH] and "'Titipan uang keluar tablet BELUM diputus · '" in t[TH] and t[UJ].count('data-k="k5-titipan"') == 3)
+    ok('tutup hari menyebut titipan menunggu (rekap & layar)', 'kalimatCod: ajKalimatCod(ajCodBelumSetor(iso)), titipan: tpMenungguSampai(iso),' in t[TH] and "'Titipan uang keluar tablet BELUM diputus · '" in t[TH] and t[UJ].count('data-k="k5-titipan"') == 3)
     ok('kartu tablet paling atas di Menu akun tablet', "${kartuTitipan(s, { akun: akunM, orang, kiniIso: hariIniIso(kini()) })}\n      ${hlTampil(akunM) ? kartuTutupTablet(s, { akun: akunM, kini: kini() }) : ''}\n      <div class=\"kartu\" data-k=\"staf-akun\"" in t[MN])   # owner 22 Nov 2026 (paket ④): kartu Tutup hari tepat di bawahnya
     ok('Uang owner: Setujui / Betulkan / Tolak + pesan dibaca', all(x in t[UJ] for x in ('data-aksi="ukTtBetul"', 'data-aksi="ukTtSetujuBetul"', 'data-aksi="ukPesanBaca"', '${gambarTitipan(s, TT)}')))
     ok('notifikasi dalam aplikasi dipasang di app.js (pembanding, pita, lampu)', 'const baru = kbSidik(a); const ev = kbBanding(_kb, baru); _kb = baru;' in t[APP] and "if (asliAda()) lampuKejadian('owner');" in t[APP] and 'id="kabarBaru"' in t[IDX])
@@ -300,7 +312,7 @@ def periksa(t, diam=False):
 MUTASI = [
     ('uang ditanggali hari disetujui', TPL, "const tgl = String(m.tanggal || w.tanggal); const jam = String(m.jam || w.jam);", "const tgl = String(w.tanggal); const jam = String(w.jam);"),
     ('kasbon ditulis sebagai biaya toko', TPL, "  } else if (jenis === 'kasbon') {\n    uang = {", "  } else if (false) {\n    uang = {"),   # v15: cabang kasbon sesudah bongkar & bayarBon
-    ('menyetujui tanpa menulis uangnya', TPL, "  return { dokumen: [{ koleksi: 'persetujuan', data: baru }, uang],", "  return { dokumen: [{ koleksi: 'persetujuan', data: baru }],"),
+    ('menyetujui tanpa menulis uangnya', TPL, "  return { dokumen: [{ koleksi: 'persetujuan', data: baru }, uang].concat(tambahan),", "  return { dokumen: [{ koleksi: 'persetujuan', data: baru }].concat(tambahan),"),
     ('penjaga dobel dicabut', TPL, "  if (sudahDitulis(m.id)) return", "  if (false) return"),
     ('bulan terkunci tidak diperiksa', TPL, "const kunci = tolakKunciTanggal(tgl, ''); if (kunci)", "const kunci = ''; if (kunci)"),
     ('betulan owner tidak mencatat angka asli', TPL, "  if (ubah) Object.assign(baru, { koreksiOwner: true, nominalAsli:", "  if (ubah) Object.assign(baru, { koreksiOwnerX: true, nominalAsliX:"),
@@ -322,9 +334,10 @@ MUTASI = [
     ('SW tidak membaca pesan data FCM', SWN, "p.data && typeof p.data === 'object') ? p.data :", "false) ? p.data :"),
     ('iPhone di tab Safari dianggap bisa', NHP, "  if (ios && !mandiri) return", "  if (false) return"),
     ('izin diminta sesudah menunggu hal lain', NHP, "  let izin; try { izin = await Notification.requestPermission(); }", "  await Promise.resolve(); let izin; try { izin = await Notification.requestPermission(); }"),
-    ('setujui sekaligus kembali hanya dokumen pertama', SL, 'if (r.dokumen) r.dokumen.forEach((x) => dokumen.push(x));', 'if (r.dokumen) dokumen.push(r.dokumen[0]);'),
+    ('setujui sekaligus kembali hanya dokumen pertama tiap putusan', TKO, 'if (r && Array.isArray(r.dokumen)) r.dokumen.forEach((d) => sejauh.push(d));', 'if (r && Array.isArray(r.dokumen)) sejauh.push(r.dokumen[0]);'),
+    ('setujui sekaligus dengan dokumen kembar (satukanDokumen identitas)', TKO, 'if (k in ke) out[ke[k]] = d; else { ke[k] = out.length; out.push(d); }', 'out.push(d);'),
     ('papan Persetujuan menandai titipan tanpa menulis uang', SL, "  if (m.tindakan === TP_TINDAKAN) return tpSusunPutus(id, setuju ? 'setuju' : 'tolak', setuju ? {} : { alasan }, w);\n", ''),
-    ('tutup hari diam soal titipan', TH, "titipan: tpMenungguSampai(iso),", ''),
+    ('tutup hari diam soal titipan', TH, "kalimatCod: ajKalimatCod(ajCodBelumSetor(iso)), titipan: tpMenungguSampai(iso),", "kalimatCod: ajKalimatCod(ajCodBelumSetor(iso)),"),
     ('rules: token notifikasi terbaca staf', RULES, "    match /notifOwner/{id} {\n      allow read, write: if owner();", "    match /notifOwner/{id} {\n      allow read, write: if owner() || staf(['ben', 'karyawan']);"),
     ('CSP kehilangan pendaftaran token', IDX, " https://fcmregistrations.googleapis.com https://api.open-meteo.com", " https://api.open-meteo.com"),   # sesudahnya: cuaca langit gerbang (26 Nov)
     ('fungsi server di region tetap (tidak ikut lokasi database)', FIX, "region: process.env.LOKASI || 'asia-southeast2'", "region: 'us-central1'"),

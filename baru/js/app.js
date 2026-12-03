@@ -445,6 +445,9 @@ const pitaGalat = (pesan) => { const k = document.getElementById('kabarNav'); if
   const tutup = () => { k.hidden = true; k.classList.remove('awas'); k.onclick = null; };
   k.classList.add('awas'); k.hidden = false; clearTimeout(k._t); k._t = setTimeout(tutup, 20000); k.onclick = tutup; };
 document.addEventListener('galat-aksi', (e) => { const d = (e && e.detail) || {}; pitaGalat(d.pesan); });
+// paket B (2 Des 2026): ketukan yang ditahan penahan ketukan ganda (dom.js delegasi → 'aksi-ditahan') tidak diam. Kalimatnya sengaja tidak melarang:
+// kunci yang sama juga dipakai ketukan ulang yang disengaja (Buka karung dua kali, tombol lihat foto).
+document.addEventListener('aksi-ditahan', () => kabarSebentar('Ketukan tadi masih disimpan — tunggu sampai selesai, lalu ketuk lagi kalau memang perlu dua kali'));
 // galat yang lahir SESUDAH ketukan (menggambar terjadwal, janji tanpa penangkap) dari modul /baru/ sendiri juga tidak boleh diam
 const dariModulKita = (x) => /\/baru\/js\//.test(String((x && (x.stack || x.fileName)) || ''));
 window.addEventListener('unhandledrejection', (e) => { if (dariModulKita(e && e.reason)) pitaGalat(String((e.reason && e.reason.message) || e.reason)); });

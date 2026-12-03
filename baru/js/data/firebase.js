@@ -230,7 +230,8 @@ function pasangPendengar(akun) {
       return;
     }
     // koleksi berbatas (jejak logAktivitas): hanya `batas` baris terbaru yang dibaca — bukan seluruh riwayat tulisan
-    const sumber = k.batas ? query(collection(db, k.nama), orderBy(k.urut, 'desc'), limit(k.batas)) : collection(db, k.nama);
+    // v28 diperketat (owner 3 Des 2026): pendengar bersaring (pengingat Penjaga laci: tablet == true) — server hanya mengizinkan kueri yang menyaring kolom itu
+    const sumber = p.saring ? query(collection(db, k.nama), where(p.saring.kolom, '==', p.saring.nilai)) : k.batas ? query(collection(db, k.nama), orderBy(k.urut, 'desc'), limit(k.batas)) : collection(db, k.nama);
     const dengarK = () => onSnapshot(sumber, { includeMetadataChanges: true }, (snap) => {
       const daftar = [], tunda = []; const capK = {};
       // owner 7 Okt (hemat baca): KUPAS — capServer/padaServer dibuang dari isi sebelum memori (mesin beku, cadangan, katalog, penjaga kiriman tidak melihatnya);
@@ -594,7 +595,8 @@ export async function hapusBerkas(daftar) {
 }
 // ---- hemat baca: cap jam server, batu nisan, penjaga tulis (owner 7 Okt 2026, siap 2027) ----
 // CAP: hanya koleksi HEMAT (koleksi.js tanpa `kelas`). Koleksi tetap TIDAK dicap: tutupBukuAcara (kirim ulang identik SDK wajib lolos tulisUlangSama v6),
-// pesanan & perangkatStatus staf (rules membatasi kolomnya), aturanToko/pengaturan/aksesAkun/permintaanAkses (selalu didengar penuh), logAktivitas (jejak
+// pesanan, pesananPemasok & perangkatStatus staf (rules membatasi kolomnya; pesananPemasok = janji dari tablet, rules v24 stafJanjiPemasok),
+// aturanToko/pengaturan/aksesAkun/permintaanAkses (selalu didengar penuh), logAktivitas (jejak
 // berbatas), ringkasanKasir (bentuk dokumen beku = sistem lama), arsipTahun (tidak didengar). alat-uji/uji_hemat_baca.py memeriksa SETIAP jalan tulis.
 const pasangCap = (koleksi, d) => (hbHemat(koleksi) ? Object.assign({}, d, { capServer: serverTimestamp() }) : d);
 const nisanId = (koleksi, id) => koleksi + '|' + String(id);

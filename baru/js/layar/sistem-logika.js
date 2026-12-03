@@ -10,12 +10,12 @@
 import { hitungUtangPemasok, hitungStokBahanKemasan } from '../mesin/beku.js';
 import { LABEL_BAHAN_KEMASAN, kunciPelanggan, uangKembaliRetur } from '../mesin/pembantu.js';
 import { KOLEKSI } from '../data/koleksi.js';
-import { ambilPenjualan, ambilRetur, ambilPenyesuaianStok, ambilPenyesuaianKemasan, ambilBahanKemasan, ambilBahanLiteran, ambilPetaJenisBeras, cacheMentah, eraBuku, ingatStokKarung } from '../data/toko.js';
+import { ambilPenjualan, ambilRetur, ambilPenyesuaianStok, ambilPenyesuaianKemasan, ambilBahanKemasan, ambilBahanLiteran, ambilPetaJenisBeras, cacheMentah, eraBuku, ingatStokKarung, susunBerantai } from '../data/toko.js';
 import { tempoPemasok, petaGulir, gulirBon } from './bon-pemasok-logika.js';
 import { kantongLama } from './wadah-jual-logika.js';
 import { RP, ANGKA, hariIniIso, jamKini, tanggalPendek } from '../inti/format.js';
 import { semuaBon, pesanTagih, pnHariTagih } from './bon-logika.js';
-import { SERVER_BUKA, PERAN_BUKAN_OWNER } from '../data/akses.js';
+import { SERVER_BUKA, PERAN_BUKAN_OWNER, BUAT_STAF } from '../data/akses.js';
 import { HB_TEMPAT } from '../data/hemat-baca.js';
 // owner 7 Okt (JS2-C): bawaan batas nego satu sumber
 import { NG_BAWAAN, ngPeriksaMinta } from './nego-logika.js';
@@ -145,6 +145,9 @@ export function ssHakTablet(peran, id) {
   if (peran === 'owner') return true; const H = SS_HAK_TABLET.find((x) => x.id === id); if (!H || (H.hanya && H.hanya !== peran)) return false;
   return ((ssBersihHakTablet(ssAtur('peran').hakTablet) || {})[peran] || {})[id] === true;
 }
+/** paket C (SL-3 pembantu, 2 Des 2026): SATU gerbang hak tablet untuk sebuah AKUN — owner & mode cadangan (tanpa akun) selalu boleh, akun tablet menurut
+ *  perannya (ssHakTablet). Layar memakainya lewat akses-layar.js hakTabletAkun. Nama sengaja beda dari hakAkun (kisi SS2 'sendiri' / 'owner' / 'tidak'). */
+export function ssHakTabletAkun(akun, id) { return !akun || akun.jenis === 'owner' || ssHakTablet(akun.peran, id); }
 /** Nyalakan / matikan satu hak tablet untuk satu peran. fotoNota = juga tanda hakFotoNota di tiap akun tablet berperan Penjaga laci (rules v27). */
 export function susunHakTablet(peran, id, nyala, w) {
   if (SS_PERAN_TABLET.indexOf(peran) < 0) return { tolak: 'Peran tidak dikenal' };
@@ -392,7 +395,8 @@ export function susunPutusPersetujuan(id, setuju, alasan, w) {
   if (m.tindakan === 'kabarToko' || m.tindakan === 'tugasSelesai') { const bal = String(alasan || '').trim().slice(0, 200);
     return { dokumen: [{ koleksi: 'persetujuan', data: Object.assign({}, m, { status: 'dibaca', balasan: bal, diputusTanggal: w.tanggal, diputusJam: w.jam, diputusPada: w.kini }) }], patch: { kabar: (SS_USUL_TABLET[m.tindakan] || 'Kabar') + ' ' + (m.dari || '') + ' ditandai dibaca' + (bal ? ' — balasan terbaca di tablet' : ''), kabarAwas: false } }; }
   // usul harga jual: menyetujui = TERBIT satu harga di kiriman yang sama (dihitung ulang dari katalog sekarang)
-  if (setuju && m.tindakan === 'hargaJual') { const u = m.usul || {}; const T = susunTerbitSatu(String(u.kunci || ''), u.baru, w); if (T.tolak) return { tolak: T.tolak };
+  // paket C (HG-5, 2 Des 2026): + harga yang dilihat tablet saat usul dibuat (u.lama) — harga yang sudah berubah sejak itu ditolak (usul tanpa kolom lama: tidak dijaga)
+  if (setuju && m.tindakan === 'hargaJual') { const u = m.usul || {}; const T = susunTerbitSatu(String(u.kunci || ''), u.baru, w, { lama: u.lama }); if (T.tolak) return { tolak: T.tolak };
     return { dokumen: [{ koleksi: 'persetujuan', data: Object.assign({}, m, { status: 'disetujui', alasanTolak: '', diputusTanggal: w.tanggal, diputusJam: w.jam, diputusPada: w.kini }) }].concat(T.dokumen), patch: { kabar: 'Disetujui & terbit — ' + T.patch.kabar, kabarAwas: false } }; }
   // owner 22 Nov 2026 (paket ④): menyetujui hitungan laci = menutup hari — hanya lewat lembar Tutup hari (dokumen uang ikut); menolak = minta hitung ulang (di bawah)
   if (m.tindakan === SS_HITUNG_LACI && setuju) return { tolak: 'Hitungan laci diselesaikan di Uang › Tutup hari — ketuk "Pakai hitungan ini", cek QRIS (atau lewati), lalu Tutup' };
@@ -407,7 +411,17 @@ export function susunSetujuiKecil(w) {
   if (!kecil.length) return { tolak: P.menunggu.length ? 'Semua permintaan di atas batas "sekaligus" (' + RP(P.batas) + ')' + (nSatu ? ' atau permintaan nego' : '') + ' — setujui satu per satu' : 'Tidak ada yang menunggu' };
   // owner 21 Nov 2026: SEMUA dokumen tiap putusan ikut (titipan uang = persetujuan + uangnya — dulu hanya dokumen pertama, uangnya hilang);
   // yang tidak bisa diputus (mis. bulan terkunci) dilewati dan disebut
-  const dokumen = []; const lewat = []; kecil.forEach((m) => { const r = susunPutusPersetujuan(m.id, true, '', w); if (r.dokumen) r.dokumen.forEach((x) => dokumen.push(x)); else lewat.push((m.dari || '?') + ': ' + (r.tolak || 'tidak bisa')); });
+  // paket C (SL-1, 2 Des 2026): putusan disusun BERURUTAN dari yang TERTUA (susunBerantai) — tiap putusan melihat dokumen putusan sebelumnya di kiriman yang
+  // sama, dan dokumen ber-id sama digabung ke versi terakhir (satukanDokumen). Upah bongkar + ongkos kirim untuk satu kedatangan menumpuk (dulu dua salinan
+  // kedatangan, yang pertama hilang); bayar bon kedua melihat sisa sesudah bayar pertama (melebihi sisa = dilewati). Hasilnya sama dengan menyetujui satu per
+  // satu dari yang tertua. Balapan dua perangkat (HP memutus satu, Mac menyetujui sekaligus dari cache yang belum menerimanya) tetap ada, sama dengan putusan
+  // satu per satu: kiriman ditulis tanpa transaksi.
+  const pada = {}; cacheMentah('persetujuan').forEach((m) => { if (m) pada[String(m.id)] = String(m.pada || ''); });
+  const kunciUrut = (m) => String(m.tanggal || '') + ' ' + String(m.jam || '') + '|' + (pada[m.id] || '');
+  const urut = kecil.slice().sort((a, b) => kunciUrut(a).localeCompare(kunciUrut(b)));
+  const B = susunBerantai(urut, (m) => susunPutusPersetujuan(m.id, true, '', w));
+  const lewat = []; urut.forEach((m, i) => { const r = B.hasil[i] || {}; if (!r.dokumen) lewat.push((m.dari || '?') + ': ' + (r.tolak || 'tidak bisa')); });
+  const dokumen = B.dokumen;
   if (!dokumen.length) return { tolak: 'Tidak ada yang bisa disetujui sekaligus — ' + lewat.join(' · ') };
   return { dokumen, patch: { kabar: (kecil.length - lewat.length) + ' permintaan kecil (≤ ' + RP(P.batas) + ') disetujui sekaligus' + (P.menunggu.length - kecil.length - nSatu ? '; ' + (P.menunggu.length - kecil.length - nSatu) + ' yang besar masih menunggu' : '') + (nSatu ? '; ' + nSatu + ' permintaan nego dilihat satu per satu (angkanya dihitung ulang dari harga katalog)' : '') + (lewat.length ? '; dilewati: ' + lewat.join(' · ') : ''), kabarAwas: !!lewat.length } };
 }
@@ -646,7 +660,37 @@ export function susunCekGudang(cek, catatan, w, kini) {
   const data = { id: 'cg-' + w.tanggal + '-' + String(w.idUnik()).replace(/[^0-9a-z]/gi, '').slice(-10), tanggal: w.tanggal, jam: w.jam, minggu: G.jatuh, cek: C, catatan: cat };
   return { dokumen: [{ koleksi: 'cekGudang', data }], patch: { cekG: null, kabar: 'Cek timbangan & gudang tersimpan' + (masalah.length ? ' — ' + masalah.length + ' masalah dicatat: ' + masalah.map((x) => x.pendek).join(', ') : ' — semua beres') + ' · berikutnya ' + tanggalPendek(ssTambahHari(w.tanggal, G.tiap)), kabarAwas: masalah.length > 0 } };
 }
-const ssDokPengingat = (p, w, tambahan) => ({ koleksi: 'pengingat', data: Object.assign({ id: p.id, jenis: p.jenis, kunci: p.kunci, jatuh: p.jatuh, teks: p.teks, tanggal: w.tanggal, jam: w.jam, status: 'tunda', catatan: p.catatan || '', tundaHari: p.tunda || 0, tundaKali: p.tundaKali || 0 }, tambahan) });
+// K34 (owner 2 Des 2026, butir sistem-lonceng · SL-4): pengingat DISELESAIKAN / DITUNDA / di-WA / DIATUR owner saja — koleksi pengingat & aturanToko ditulis
+// owner (rules). Dulu tablet melihat tombol SELESAI / tunda / kirim WA yang selalu DITOLAK server; kini kalimat di bawah, dan penangannya menolak sebelum
+// dokumennya disusun. Tablet Penjaga laci MEMBACA keadaan pengingat bertanda tablet (rules v28, diperketat 3 Des: lihat SS_PENGINGAT_TABLET di bawah), jadi
+// pengingat yang sudah dibereskan owner ikut hilang di lonceng tablet.
+export const SS_PENGINGAT_OWNER = 'Pengingat ini diselesaikan atau ditunda owner. Kalau sudah beres, kabari owner lewat Obrolan di lonceng.';
+export const SS_PENGINGAT_ATUR_OWNER = 'Aturan pengingat (nyala / mati, siapa yang diingatkan, hari sebelum) diatur owner — tablet hanya melihat.';
+/** Boleh menyelesaikan / menunda / mengirim WA / mengatur pengingat: owner. Tanpa akun (membaca cadangan) = owner, sama dengan layar Menu lain. */
+export const ssPengingatOwner = (akun) => !akun || akun.jenis === 'owner';
+// K34 sanggahan (3 Des 2026): "hanya melihat" bukan berarti tablet tidak mencatat apa-apa di sekitar pengingat. (1) Bayaran PELANGGAN (janji bayar, faktur,
+// hari tagih) dicatat tablet sendiri di Pelanggan → Bon (akses.js BUAT_STAF.piutangMutasi) — kalau tablet hanya mengabari owner lalu menaruh tunainya di laci,
+// piutang orang itu tetap dan laci malam itu lebih sebesar bayarannya. (2) Penjaga laci MENGISI cek timbangan & gudang dan kalender kepatuhan di lembar ini
+// (BUAT_STAF.cekGudang / kepatuhanCek, rules v19 / v22). Kalimat panel & kaki tab Kalender akun bukan owner menyebut keduanya menurut hak akun itu.
+export const SS_PENGINGAT_UANG_PELANGGAN = ['janji', 'faktur', 'tagih'];
+export const SS_PENGINGAT_BAYAR_PELANGGAN = 'Kalau pelanggan sudah bayar, catat dulu bayarannya di Pelanggan → Bon. Pengingatnya diselesaikan atau ditunda owner — kabari owner lewat Obrolan di lonceng.';
+const ssBuatStaf = (akun, koleksi) => !!akun && (BUAT_STAF[koleksi] || []).indexOf(akun.peran) >= 0;
+/** Kalimat panel pengingat terpilih untuk akun bukan owner: pengingat uang pelanggan → catat bayarannya dulu di Pelanggan → Bon (bila akun ini boleh mencatatnya). */
+export const ssPengingatKalimatLihat = (p, akun) => (p && SS_PENGINGAT_UANG_PELANGGAN.indexOf(p.jenis) >= 0 && ssBuatStaf(akun, 'piutangMutasi') ? SS_PENGINGAT_BAYAR_PELANGGAN : SS_PENGINGAT_OWNER);
+/** Kaki tab Kalender untuk akun bukan owner: yang diisi di lembar ini (Penjaga laci: cek gudang & kalender kepatuhan), siapa menyelesaikan sisanya, di mana bayaran pelanggan dicatat. */
+export function ssPengingatKakiLihat(akun) {
+  const isi = [ssBuatStaf(akun, 'cekGudang') ? 'cek timbangan & gudang' : '', ssBuatStaf(akun, 'kepatuhanCek') ? 'kalender kepatuhan' : ''].filter(Boolean).join(' dan ');
+  return (isi ? isi.charAt(0).toUpperCase() + isi.slice(1) + ' diisi di sini — pilih barisnya. Pengingat lain' : 'Pengingat') + ' diselesaikan atau ditunda owner.'
+    + (ssBuatStaf(akun, 'piutangMutasi') ? ' Bayaran pelanggan tetap dicatat di Pelanggan → Bon.' : '');
+}
+// Rules v28 DIPERKETAT (owner 3 Des 2026, "tutup lebih rapat"): server memberi tablet Penjaga laci HANYA keadaan pengingat bertanda `tablet: true` (pendengar
+// tablet menyaring tablet == true, akses.js PENGINGAT_SARING). Bertanda = jenis yang tablet hitung sendiri. Jenis yang sumbernya dihitung untuk owner saja
+// (app.js: pajak, setor & rekening, peringatan uang, selisih laci, opname kejutan) TIDAK bertanda — kalimat & catatan owner-nya tidak terbaca akun tablet,
+// juga lewat alat developer. Tiap jenis SS_JENIS_PENGINGAT wajib ada di tepat satu daftar (uji_menu_baru K34-T): jenis baru tanpa tempat = uji gagal.
+export const SS_PENGINGAT_TABLET = ['bon', 'janji', 'kantong', 'opname', 'cadangan', 'faktur', 'gudang', 'kuartal', 'tinjauan', 'tagih', 'patuh', 'kemasan', 'minus', 'banding', 'bandingBulan'];
+export const SS_PENGINGAT_KHUSUS_OWNER = ['pajak', 'setor', 'rekening', 'kejutan'].concat(SS_JENIS_PERINGATAN, SS_JENIS_LACI);
+export const ssPengingatTablet = (jenis) => SS_PENGINGAT_TABLET.indexOf(jenis) >= 0;
+const ssDokPengingat =(p, w, tambahan) => ({ koleksi: 'pengingat', data: Object.assign({ id: p.id, jenis: p.jenis, kunci: p.kunci, jatuh: p.jatuh, teks: p.teks, tanggal: w.tanggal, jam: w.jam, status: 'tunda', catatan: p.catatan || '', tundaHari: p.tunda || 0, tundaKali: p.tundaKali || 0 }, tambahan, { tablet: ssPengingatTablet(p.jenis) }) });
 export function susunSelesaiPengingat(p, catatan, w) {
   if (!p) return { tolak: 'Pilih pengingatnya' }; if (p.jenis === 'gudang') return { tolak: 'Cek gudang diselesaikan dengan mengisi kelima halnya — tombol SIMPAN CEK di bawah' }; if (p.selesai) return { tolak: 'Sudah ditandai selesai' }; if (p.sisa < 0 && ssKosong(catatan)) return { tolak: 'Pengingat yang sudah lewat butuh catatan: apa yang terjadi?' };
   return { dokumen: [ssDokPengingat(p, w, { status: 'selesai', catatan: String(catatan || '').trim().slice(0, 80) })], patch: { kabar: p.jenis === 'bon' ? 'Ditandai selesai — pembayarannya sendiri dicatat di bon pemasok (Harga & Pemasok → Bon pemasok)' : p.jenis === 'janji' ? 'Ditandai selesai — pembayarannya dicatat lewat Pelanggan → Bon' : 'Ditandai selesai', kabarAwas: false } };

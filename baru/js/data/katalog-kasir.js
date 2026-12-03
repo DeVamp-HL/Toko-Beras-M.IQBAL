@@ -144,6 +144,14 @@ export function kkSertakanKiriman(r, kini) {
     + ' Katalog HP kasir BELUM ikut kiriman ini' + (g && g.sebab ? ' (' + g.sebab + ')' : '') + ' — terbit otomatis menyusul begitu data termuat penuh & tersambung.';
   return Object.assign({}, r, { dokumen, patch: Object.assign({}, r.patch, { kabar }) });
 }
+/**
+ * paket C (HG-5, 2 Des 2026): putusan papan Persetujuan yang MENERBITKAN harga (usul harga jual tablet disetujui = ada catatan hargaTerbit) → katalog HP kasir ikut
+ * di kiriman yang sama dengan kabar jujur (kkSertakanKiriman). Putusan lain dan tolakan diteruskan APA ADANYA (tolakan tidak punya dokumen).
+ */
+export function kkSertakanBilaTerbit(r, kini) {
+  if (!r || r.tolak || !Array.isArray(r.dokumen) || !r.dokumen.some((d) => d && d.koleksi === 'hargaTerbit')) return r;
+  return kkSertakanKiriman(r, kini);
+}
 /** Dokumen katalog ditulis APA ADANYA (bentuk index.html): penulis pusat tidak memasang atribusi & tidak menulis baris jejak untuknya. */
 export const kkMentah = (koleksi) => koleksi === KK_KOLEKSI;
 

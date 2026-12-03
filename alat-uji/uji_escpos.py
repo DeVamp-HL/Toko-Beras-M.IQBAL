@@ -201,7 +201,7 @@ def periksa_statis():
        ck.find('if (printerSibuk()) return set({ kabar: KALIMAT_MASIH_MENCETAK, kabarAwas: true });') < ck.find('PR.cetakTeks(teks)') and ck.find('if (printerSibuk())') > 0
        and "if (masihMencetak(e)) return set({ kabar: KALIMAT_MASIH_MENCETAK, kabarAwas: true });" in ck and "if (hasilTakDiketahui(e)) return set({ kabar: KALIMAT_TAK_DIKABARI, kabarAwas: true });" in ck
        and "set({ kabar: nama + ' TIDAK tercetak: ' + (e && e.message ? e.message : e), kabarAwas: true });" in ck and "nama + ' tercetak lewat ' + PR.namaJalur(r.jalur)" in ck)
-    ok('Uang: slip upah dan rekap tutup hari sama-sama lewat pintu itu, dengan namanya', "upSlipCetak: () => cetak(st().slipTeks, 'Slip upah')," in ug and "tdCetak: () => cetak(st().rekapTeks, 'Rekap tutup hari')," in ug and ug.count('window.print') == 1)
+    ok('Uang: slip upah dan rekap tutup hari sama-sama lewat pintu itu, dengan namanya', "upSlipCetak: () => cetak(st().slipTeks, 'Slip upah')," in ug and "return cetak(teks, 'Rekap tutup hari'); }," in ug and ug.count('window.print') == 1)
     k = lp.find('  async function keluarkan(D, info, cara) {'); pk = lp.find('    dkPaketSusun: async () => {')
     ok('Laporan: di aplikasi tablet dokumen kertas besar ditolak SEBELUM nomornya dihitung (tidak ada nomor Cetakan bernomor yang terpakai sia-sia); kirim WA tetap jalan',
        k > 0 and 0 < lp.find("if (cara !== 'wa' && asliAda()) { set({ kabar: KALIMAT_TABLET, kabarAwas: true }); return; }", k) < lp.find('LP.susunCetakan(info, cara, waktu())', k)

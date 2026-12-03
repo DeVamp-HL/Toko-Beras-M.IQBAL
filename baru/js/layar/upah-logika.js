@@ -10,6 +10,9 @@
 //                  gaji paling awal yang masih punya ruang, jadi baris baru bernama polos bisa ikut dipotong potongan bulan lalu dan kas hari bayar bergeser;
 //                  kunci bertanggal juga membuat dua pembayaran dalam satu bulan tidak saling menimpa tanggalnya. Laba: gaji penuh dibagi rata per hari sebulan
 //                  (jatahBiayaBulananHari); kas: gaji penuh keluar pada tanggal bayar.
+//                  paket B (2 Des 2026): pembayaran KEDUA untuk orang yang sama di hari yang sama (bonus lagi, atau upah hari ini sesudah upah sampai kemarin)
+//                  mendapat akhiran jam — "Nama · 19 Sep 2026 · 16:00" (lalu "· 2", "· 3" bila menit itu juga terpakai) — lewat upKunciBaris; dulu baris
+//                  kedua MENGGANTI baris pertama (gaji, kas keluar & laba salah) dan batal slip pertama ikut menghapus baris kedua.
 //  - potong kasbon → kasbonMutasi {tipe bayar, caraBayar 'Dipotong upah'} = kas MASUK sebesar potongan pada hari yang sama, sehingga kas bersih hari itu =
 //                  yang diterima karyawan (upah − potongan). Sengaja BUKAN 'Potong gaji' (lihat di atas).
 //  - slip        → slipUpah (koleksi baru) = jejak tiap pembayaran: rentang hari, hitungan, potongan, teks slip. "Sejak terakhir dibayar" dibaca dari sini.
@@ -223,6 +226,25 @@ export function teksSlip(H, tglBayar) {
   L.push('Upah               ' + RP(H.upah)); if (H.bonus) L.push('Bonus' + (H.alasanBonus ? ' (' + H.alasanBonus + ')' : '') + '   +' + RP(H.bonus)); if (H.potong) L.push('Potong kasbon     −' + RP(H.potong).replace('−', '')); L.push('DITERIMA           ' + RP(H.diterima)); L.push('Sisa kasbon        ' + RP(H.sisaKasbon - H.potong));
   L.push('', 'Dibayar ' + tanggalPendek(tglBayar) + ' dari laci toko'); return L.join('\n');
 }
+/**
+ * paket B (2 Des 2026, UP-1): kunci baris gaji yang BELUM dipakai. Pembayaran pertama hari itu tetap `dasar` ("Nama · 19 Sep 2026" / "Nama · bonus · 19 Sep 2026",
+ * bentuk data lama); berikutnya "dasar · HH:MM", lalu "dasar · HH:MM · 2", "· 3", …. Terpakai = nama baris rincianGaji, tanggalBayarGaji, dariPos['gaji:' + k] di
+ * biayaBulanan bulan-bulan yang akan ditulis (bulanList), kunci slipUpah, dan kunci slip yang dibatalkan (arsip bukuHapus) — supaya slip yang dibatalkan bisa
+ * dipulihkan tanpa bertabrakan dengan pembayaran sesudahnya. Batal & pulih slip (riwayat-uang-logika) memakai slip.kunci, jadi kunci ini dibaca persis.
+ */
+export function upKunciBaris(dasar, bulanList, jam) {
+  const pakai = new Set(); const bulan = new Set((bulanList || []).map(String));
+  ambilBiayaBulanan().forEach((b) => { if (!bulan.has(String(b.bulan))) return;
+    (b.rincianGaji || []).forEach((r) => { if (r && r.nama) pakai.add(String(r.nama)); });
+    Object.keys(b.tanggalBayarGaji || {}).forEach((k) => pakai.add(k));
+    Object.keys(b.dariPos || {}).forEach((k) => { if (k.indexOf('gaji:') === 0) pakai.add(k.slice(5)); }); });
+  ambilSlipUpah().forEach((s) => { if (s && s.kunci) pakai.add(String(s.kunci)); });
+  (cacheMentah('bukuHapus') || []).forEach((x) => { (Array.isArray(x && x.dokumen) ? x.dokumen : []).forEach((d) => { if (d && d.koleksi === 'slipUpah' && d.data && d.data.kunci) pakai.add(String(d.data.kunci)); });
+    (Array.isArray(x && x.bagian) ? x.bagian : []).forEach((b) => { if (b && b.baris && b.baris.nama) pakai.add(String(b.baris.nama)); }); });
+  if (!pakai.has(dasar)) return dasar;
+  const berjam = dasar + ' · ' + String(jam || '00:00').slice(0, 5); if (!pakai.has(berjam)) return berjam;
+  for (let n = 2; ; n++) { const k = berjam + ' · ' + n; if (!pakai.has(k)) return k; }
+}
 /** Bayar upah: biayaBulanan per bulan tercakup (baris berkunci "Nama · tanggal") + kasbon 'Dipotong upah' + slipUpah. Ditolak bila ada hari belum diisi, upah nol, atau laci kurang. */
 export function susunBayarUpah(nama, potongPilih, w, bonusIsi) {
   const H = hitungUpah(nama, ugKiniDari(w), potongPilih || 'semua', bonusIsi);
@@ -232,7 +254,7 @@ export function susunBayarUpah(nama, potongPilih, w, bonusIsi) {
   const S = saldoKantong(); const c = ugCukup(S, 'laci', H.diterima); if (!c.boleh) return { tolak: c.teks };
   // hari ini yang masih kosong TIDAK ikut dibayar — slip berhenti di hari terakhir yang terisi
   const terisi = H.hariList.filter((d) => d.nilai !== null); const sampai = terisi.length ? terisi[terisi.length - 1].iso : H.iso;
-  const kunci = String(nama).trim() + ' · ' + tanggalPendek(w.tanggal); const perBulan = {};
+  const kunciDasar = String(nama).trim() + ' · ' + tanggalPendek(w.tanggal); const perBulan = {};
   // putaran 29: rupiah per bulan dijumlah dari rupiah tiap hari (tarif per orang bisa berganti di tengah rentang) — Σ bulan = H.upah persis
   H.hariList.forEach((d) => { if (d.nilai === null || d.iso > sampai) return; const b = d.iso.slice(0, 7); if (!perBulan[b]) perBulan[b] = { hari: 0, penuh: 0, setengah: 0, absen: 0, upah: 0 }; perBulan[b].hari += d.nilai; perBulan[b].upah += d.rp; if (d.nilai === 1) perBulan[b].penuh += 1; else if (d.nilai === 0.5) perBulan[b].setengah += 1; else perBulan[b].absen += 1; });
   const dokumen = []; const bulanan = [];
@@ -244,6 +266,8 @@ export function susunBayarUpah(nama, potongPilih, w, bonusIsi) {
   Object.keys(perBulan).forEach((b) => { if (b === bulanBayar || !(tolakKunciTanggal(b + '-01', '') || upTahunDitutup(b))) return; const t = perBulan[bulanBayar] = perBulan[bulanBayar] || { hari: 0, penuh: 0, setengah: 0, absen: 0, upah: 0 };
     ['hari', 'penuh', 'setengah', 'absen', 'upah'].forEach((k) => { t[k] += perBulan[b][k]; }); pindahBulan.push(b); delete perBulan[b]; });
   const bulanAkhir = Object.keys(perBulan).sort().slice(-1)[0];
+  // paket B (UP-1): kunci yang belum dipakai di SEMUA bulan yang akan ditulis (sesudah pemindahan bulan terkunci) — pembayaran kedua hari itu tidak menimpa yang pertama
+  const kunci = upKunciBaris(kunciDasar, Object.keys(perBulan), w.jam);
   Object.keys(perBulan).sort().forEach((bulan) => { const p = perBulan[bulan]; const bonusIni = bulan === bulanAkhir ? H.bonus : 0; const gaji = Math.round(p.upah) + bonusIni; const lama = ambilBiayaBulanan().find((b) => b.bulan === bulan) || { id: bulan, bulan };
     const data = Object.assign({}, lama, { id: bulan, bulan }); const peta = Object.assign({}, lama.tanggalBayarPos || {}); if (!lama.tanggalBayarPos && lama.tanggalBayar) { POS_BIAYA_BULANAN.forEach((q) => { if (Number(lama[q.kunci]) > 0) peta[q.kunci] = lama.tanggalBayar; }); if (Number(lama.gaji) > 0) peta.gaji = lama.tanggalBayar; }
     data.tanggalBayarPos = peta; ['akses', 'keamanan', 'listrik', 'internet'].forEach((k) => { if (data[k] === undefined) data[k] = 0; });
@@ -286,7 +310,7 @@ export function susunBonus(nama, bonusIsi, w) {
   const bonus = upBonus(bonusIsi); const alasan = bonusIsi && bonusIsi.alasan ? String(bonusIsi.alasan) : '';
   if (!nama) return { tolak: 'Pilih orangnya dulu' }; if (!(bonus > 0)) return { tolak: 'Isi bonusnya dulu' }; if (bonus > 10000000) return { tolak: 'Bonus paling banyak 10.000.000' }; if (!alasan) return { tolak: 'Pilih alasan bonusnya' };
   const S = saldoKantong(); const c = ugCukup(S, 'laci', bonus); if (!c.boleh) return { tolak: c.teks };
-  const bulan = w.tanggal.slice(0, 7); const kunci = String(nama).trim() + ' · bonus · ' + tanggalPendek(w.tanggal); const lama = ambilBiayaBulanan().find((b) => b.bulan === bulan) || { id: bulan, bulan };
+  const bulan = w.tanggal.slice(0, 7); const kunci = upKunciBaris(String(nama).trim() + ' · bonus · ' + tanggalPendek(w.tanggal), [bulan], w.jam); const lama = ambilBiayaBulanan().find((b) => b.bulan === bulan) || { id: bulan, bulan };
   const data = Object.assign({}, lama, { id: bulan, bulan }); const peta = Object.assign({}, lama.tanggalBayarPos || {}); if (!lama.tanggalBayarPos && lama.tanggalBayar) { POS_BIAYA_BULANAN.forEach((q) => { if (Number(lama[q.kunci]) > 0) peta[q.kunci] = lama.tanggalBayar; }); if (Number(lama.gaji) > 0) peta.gaji = lama.tanggalBayar; }
   data.tanggalBayarPos = peta; ['akses', 'keamanan', 'listrik', 'internet'].forEach((k) => { if (data[k] === undefined) data[k] = 0; });
   const rincian = (lama.rincianGaji || []).filter((r) => r.nama !== kunci).concat([{ nama: kunci, hari: 0, gaji: bonus, bonus, alasanBonus: alasan, orang: String(nama).trim(), sistemBaru: true }]);

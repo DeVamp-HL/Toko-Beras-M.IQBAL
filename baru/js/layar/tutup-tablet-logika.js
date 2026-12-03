@@ -12,7 +12,7 @@
 //     hitungannya disetujui di kiriman yang sama (tutup-hari-logika susunTutup).
 import { cacheMentah } from '../data/toko.js';
 import { RP, KG, tanggalPendek, tanggalTutupAktif, hariIniIso } from '../inti/format.js';
-import { aturTutup, barangTimbang, tdKiniDari, HL_TINDAKAN } from './tutup-hari-logika.js';
+import { aturTutup, barangTimbang, tdKiniDari, tdSaat, tdKgHariBaru, HL_TINDAKAN } from './tutup-hari-logika.js';
 import { ugAngka } from './uang-logika.js';
 import { wbCekHari } from './wadah-bernama-logika.js';
 
@@ -43,8 +43,11 @@ export function hlHitung(draf, kini) {
     : !(hitung > 0) ? 'Hitung uangnya dulu — isi jumlah lembar tiap pecahan' : hitung > 1000000000 ? 'Hitungan di atas Rp1 miliar — periksa lagi ketikannya' : '';
   // amankan laci: uang kembalian = angka OWNER (aturanToko/tutupHari, terbaca Penjaga laci sejak rules v16). Belum terbaca = tidak ditebak dari angka bawaan.
   const amankanBisa = A.dariOwner; const kembalian = A.kembalian; const pindah = amankanBisa ? Math.max(0, hitung - kembalian) : 0;
+  // K31 (owner 2 Des 2026): lewat 00.00 — beras yang sudah terjual sesudah 00.00 (hari baru) sudah keluar dari karung tapi belum di catatan hari yang ditutup;
+  // disebut supaya yang menimbang tidak bingung. Pembandingnya dikurangkan di HP owner (jam hitungan ini), kiriman tidak berubah.
+  const kgHb = iso !== hariIniIso(kini || new Date()) ? tdKgHariBaru(iso, tdSaat(kini || new Date())) : {};
   const timbang = barangTimbang(iso).map((m) => { const x = (d.timbang || {})[m.merk]; const ada = !hlKosong(x); const fisik = ada ? hlB1(ugAngka(x)) : null;
-    return { merk: m.merk, sistem: m.sistem, keluar: m.keluar, fisik, salah: ada && !(fisik >= 0 && /\d/.test(String(x))), teks: fisik === null ? 'belum ditimbang' : KG(fisik) }; });
+    return { merk: m.merk, sistem: m.sistem, keluar: m.keluar, hariBaru: kgHb[m.merk] || 0, fisik, salah: ada && !(fisik >= 0 && /\d/.test(String(x))), teks: fisik === null ? 'belum ditimbang' : KG(fisik) }; });
   const tolakTimbang = timbang.some((m) => m.salah) ? 'Berat timbang hanya angka kg (mis. 48,5)' : '';
   const CW = wbCekHari(iso); const aktif = CW.daftar.filter((x) => x.aktif);
   return { iso, A, pecahan, receh: receh > 0 ? receh : 0, hitung, tolakHitung, kembalian, amankanBisa, pindah, tinggal: hitung - (d.amankan === 'sudah' ? pindah : 0), timbang, tolakTimbang,
@@ -112,12 +115,21 @@ export function hlTerapkan(id, statusLama) {
   const timbang = {}; b.timbang.forEach((t) => { timbang[t.merk] = String(t.fisik).replace('.', ','); });
   const perlu = barangTimbang(b.tanggal).map((x) => x.merk); const semuaDitimbang = perlu.length > 0 && perlu.every((mk) => timbang[mk] !== undefined);
   const status = Object.assign({}, statusLama || {}, { laci: 'beres', amankan: b.amankan > 0 ? 'beres' : 'lewat' }); if (semuaDitimbang) status.timbang = 'beres';
-  return { patch: { lembar, receh: b.receh, timbang, status, dariHitung: b.id, hitungTgl: b.tanggalTulis, hitungJam: b.jam, hitungOleh: b.dari, amankanTetap: b.amankan > 0 ? b.amankan : null, hitungCatatan: b.catatan || null },
+  // paket A (TH-6): "sistem" tiap merek SAAT DITIMBANG di tablet — pembanding timbang owner (jualan sesudah ditimbang tidak jadi "lebih" palsu). Hanya angka yang
+  // memang dikirim tablet (dokumen lama tanpa sistem = pembanding buku sekarang, seperti dulu)
+  const timbangSistem = {}; (Array.isArray(m.timbang) ? m.timbang : []).forEach((t) => { if (t && t.merk && typeof t.sistem === 'number' && isFinite(t.sistem)) timbangSistem[String(t.merk)] = t.sistem; });
+  // K32: tanda "ini terjadi sebelum dihitung" milik hitungan sebelumnya tidak terbawa ke hitungan lain (sesudahKeluar dikosongkan; juga saat dilepas)
+  // Tinjauan K31–K34 (temuan 1 & 2): angka timbang diganti angka tablet → tanda Cocok & jam timbang owner (K31) ikut dikosongkan, begitu juga pilihan
+  // SEKARANG / SEBELUM 00.00 lembar owner (di lembar tablet pilihan itu hanya untuk beras yang ditimbang owner sendiri — wajib ditanya lagi).
+  return { patch: { lembar, receh: b.receh, timbang, status, dariHitung: b.id, hitungTgl: b.tanggalTulis, hitungJam: b.jam, hitungOleh: b.dari, amankanTetap: b.amankan > 0 ? b.amankan : null, hitungCatatan: b.catatan || null, timbangSistem, sesudahKeluar: null,
+    timbangCocok: null, timbangSaat: null, hariBaru: null },
     kabar: 'Hitungan ' + b.dari + ' jam ' + b.jam + ' dipakai — ' + RP(b.hitung) + (b.amankan ? ' · ' + RP(b.amankan) + ' sudah di brankas' : ' · tidak dipindah ke brankas') + (perlu.length && !semuaDitimbang ? ' · timbang belum lengkap' : '') + '. Cek QRIS (atau lewati), lalu Tutup.' };
 }
-/** Owner melepas hitungan tablet dari draf (kembali ke hitungan sendiri). */
+/** Owner melepas hitungan tablet dari draf (kembali ke hitungan sendiri). Tinjauan K31–K34 (temuan 2): timbang dikosongkan → tanda Cocok, jam timbang &
+ *  pilihan SEKARANG / SEBELUM 00.00 ikut dikosongkan (dulu tanda Cocok tertinggal dan ketukan pilihan mengisi lagi timbang yang sudah kosong). */
 export function hlLepas(statusLama) {
-  return { lembar: {}, receh: 0, timbang: {}, status: Object.assign({}, statusLama || {}, { laci: 'belum', timbang: 'belum', amankan: 'belum' }), dariHitung: null, hitungTgl: null, hitungJam: null, hitungOleh: null, amankanTetap: null, hitungCatatan: null };
+  return { lembar: {}, receh: 0, timbang: {}, status: Object.assign({}, statusLama || {}, { laci: 'belum', timbang: 'belum', amankan: 'belum' }), dariHitung: null, hitungTgl: null, hitungJam: null, hitungOleh: null, amankanTetap: null, hitungCatatan: null, timbangSistem: null, sesudahKeluar: null,
+    timbangCocok: null, timbangSaat: null, hariBaru: null };
 }
 /** Owner minta hitung ulang = hitungan ditolak dengan alasan (terbaca di tablet). */
 export function hlSusunTolak(id, alasan, w) {

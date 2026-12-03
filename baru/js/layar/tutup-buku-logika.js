@@ -38,6 +38,8 @@ import { susunPotret, ringkasPotret } from './potret-logika.js';
 import { lpBonTerbuka, LP_KALIMAT_MODAL_AWAL } from './laporan-logika.js';
 import { hbKalimatBelum, HB_TEMPAT } from '../data/hemat-baca.js';
 import { baSisaPada } from './berat-asli-logika.js';
+// paket A (UK-11): patokan 31 Des dari salinan tutup hari — jam pasang sebenarnya + jejak koreksi patokan (modul daun waktu-tutup-logika)
+import { wtPatokanDariTutup } from './waktu-tutup-logika.js';
 
 export const LANGKAH_BUKU = [['periksa', 'Periksa dulu'], ['cadangan1', 'Cadangan sebelum mulai'], ['arsip', 'Simpan arsip'], ['saldo', 'Susun saldo pembuka'], ['paraf', 'Paraf dua orang'], ['kunci', 'Kunci tahun'], ['cadangan2', 'Cadangan sesudahnya & selesai']];
 const bkTutupBuku = (x) => !!(x && x.tutupBuku);
@@ -268,7 +270,9 @@ export function titikTahun(tahun) {
   const pasang = (x) => (ugPasangDari(x) ? { diubahPada: ugPasangDari(x) } : {});
   if (t && t.tanggal && t.tanggal <= c) return Object.assign({ tanggal: t.tanggal, laci: Number(t.laci) || 0, rekening: Number(t.rekening) || 0, amplop: Number(t.amplop) || 0, brankas: Number(t.brankas) || 0, dari: 'titikKas' }, pasang(t));
   const th = ambilTutupHari().filter((d) => d && d.tanggal && d.tanggal <= c && d.titik).sort((a, b) => String(b.tanggal).localeCompare(String(a.tanggal)))[0];
-  return th ? Object.assign({ tanggal: th.tanggal, laci: Number(th.titik.laci) || 0, rekening: Number(th.titik.rekening) || 0, amplop: Number(th.titik.amplop) || 0, brankas: Number(th.titik.brankas) || 0, dari: 'tutupHari' }, pasang(th)) : null;
+  // paket A (UK-11): salinan tutup hari lewat wtPatokanDariTutup — jam pasangnya = tanggal + jam tutup (diubahPada dicap ulang tiap dokumennya ditulis lagi)
+  const P = th ? wtPatokanDariTutup(th) : null;
+  return P ? Object.assign({ tanggal: P.tanggal, laci: P.laci, rekening: P.rekening, amplop: P.amplop, brankas: P.brankas, dari: 'tutupHari' }, P.dipasangPada ? { diubahPada: P.dipasangPada } : {}) : null;
 }
 /** 12 baris pada 31 Des tahun itu dengan titik kas tahun (layar K6, berita acara, susunKunci). */
 export function barisTahun(tahun) { const c = tbCutoff(tahun); return barisBuku(c, c, titikTahun(tahun)); }

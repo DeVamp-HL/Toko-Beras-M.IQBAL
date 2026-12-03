@@ -6,41 +6,32 @@
 // Karcis kasir darurat → susunBatalKarcis (karcis-logika); nota hasil rinci / rapikan → tarik balik susunUrungRinci. Owner saja (layar memeriksa akunnya).
 // DITOLAK dengan sebabnya: nota sudah tidak berlaku · bulan terkunci (tolakKunci) · barang nota ini sudah diretur · retur bon (tolakBatalReturBon) ·
 // nota bon yang membuat sisa bon orangnya minus (bon itu sudah dibayar).
-// HARI YANG SUDAH DITUTUP: uang tunai nota ini ikut "laci seharusnya" malam itu. Membatalkannya = laci seharusnya turun sebesar uang tunainya, jadi selisih
-// malam itu NAIK sebesar itu (fisik − seharusnya). Tanpa ini laba kena dua kali: margin nota hilang DAN "kurang kas" malam itu tetap (uji coba yang tak pernah
-// dibayar dulu tampil sebagai kurang kas). Yang dibetulkan = penutupan PERTAMA yang jamnya ≥ jam nota (tutup ulang menyimpan penutupan lama di riwayat,
-// tiap penutupan memasang titik kas sendiri — ugLebihKurangKas menjumlah selisih semuanya). Nota yang dicatat sesudah penutupan terakhir hari itu tidak
-// menyentuh penutupan mana pun. Titik kas tidak berubah (hitungan fisik tetap). QRIS: rekening hitungan sistem tidak dihitung ulang — disebut.
+// HARI YANG SUDAH DITUTUP: uang tunai nota ini ikut "laci seharusnya" penutupan yang memuatnya. Membatalkannya = laci seharusnya turun sebesar uang tunainya,
+// jadi selisih malam itu NAIK sebesar itu (fisik − seharusnya). Tanpa ini laba kena dua kali: margin nota hilang DAN "kurang kas" malam itu tetap (uji coba
+// yang tak pernah dibayar dulu tampil sebagai kurang kas). paket A (JI-1): penutupan yang dibetulkan dicari menurut WAKTU SEBENARNYA lewat penyusun koreksi
+// bersama wtSusunKoreksi (waktu-tutup-logika) — tutup sebelum jam 12 siang menutup hari kemarin, tutup ulang berurutan menurut waktunya, nota yang dicatat
+// sesudah tutup / di hari yang tidak ditutup ikut tutup BERIKUTNYA, jendela hitungan tablet & patokan hasil hitungan dikenali. Dulu teks jam dibandingkan
+// dalam satu tanggal, jadi tutup '00:30' tidak pernah memuat nota 21:00. QRIS: rekening hitungan sistem tidak dihitung ulang — disebut.
 import { ambilPenjualanSemua, ambilRetur, ambilKarantina, ambilPesanan, ambilTutupHari, tolakKunci } from '../data/toko.js';
 import { hitungPiutang } from '../mesin/beku.js';
 import { kunciPelanggan, penjualanMasihBerlaku } from '../mesin/pembantu.js';
 import { RP, tanggalPendek, LEBIH_AMBANG } from '../inti/format.js';
 import { susunPembatalan } from './jual-logika.js';
 import { notaDari, bayarSaatBeli } from './struk-logika.js';
-import { kcDariDarurat, susunBatalKarcis, susunUrungRinci } from './karcis-logika.js';
+import { kcDariDarurat, susunBatalKarcis, susunUrungRinci, kcPeriksaBatal, kcPeriksaUrung } from './karcis-logika.js';
 import { tolakBatalReturBon } from './retur-logika.js';
+import { wtSusunKoreksi } from './waktu-tutup-logika.js';
 
 export const BN_ALASAN = [['salah', 'Salah catat'], ['uji', 'Uji coba']];
 const BN_TERKUNCI = 'nota di bulan itu tidak bisa dibatalkan lagi — barang yang kembali dicatat sebagai retur hari ini';
-const bnJam = (j) => String(j || '').slice(0, 5);
 
-/** Status penutupan hari nota: penutupan yang memuat nota ini (atau null) + uang tunai yang ikut laci seharusnya malam itu. */
-function bnTutup(nota, tunai) {
-  const td = ambilTutupHari().find((t) => t && t.tanggal === nota.tanggal); if (!td) return null;
-  const urut = (Array.isArray(td.riwayat) ? td.riwayat.map((x, i) => ({ dok: x, i })) : []).concat([{ dok: td, i: -1 }]).sort((a, b) => bnJam(a.dok.jam).localeCompare(bnJam(b.dok.jam)));
-  const kena = urut.find((x) => bnJam(x.dok.jam) >= bnJam(nota.jam)) || null;
-  const angka = kena && typeof kena.dok.selisih === 'number' ? kena.dok.selisih : kena && typeof kena.dok.selisihLaci === 'number' ? kena.dok.selisihLaci : null;
-  return { td, kena, tunai, selisihLama: angka, selisihBaru: angka === null ? null : angka + tunai };
+/** Koreksi selisih tutup hari bila uang tunai nota ini dibatalkan (laci seharusnya −tunai) — penyusun bersama wtSusunKoreksi, jejak di koreksiBatalNota. */
+function bnKoreksi(nota, tunai, kini) {
+  // K31: ids = baris nota + pelunasan saat beli — penyusun mengenali nota sesudah 00.00 yang uangnya dipisah sebagai uang hari baru tutup malam sebelumnya
+  const bb = bayarSaatBeli(nota); const ids = (nota.baris || []).map((p) => String(p.id)).concat(bb && bb.id ? [String(bb.id)] : []);
+  return wtSusunKoreksi({ tanggal: nota.tanggal, jam: nota.jam, tglTulis: nota.tanggalTulis || undefined, ids, sumberJam: 'lama', nama: 'nota ini' }, { laci: -tunai },
+    { trxId: String(nota.trxId || nota.grupNota || nota.id), tunai }, 'koreksiBatalNota', kini);
 }
-/** Dokumen tutupHari sesudah dibetulkan (selisih naik, laci seharusnya turun sebesar uang tunai nota) — jejaknya di koreksiBatalNota. */
-function bnDokTutup(T, trxId, kini) {
-  const geser = (x) => { const d = Object.assign({}, x); ['selisih', 'selisihLaci'].forEach((k) => { if (typeof d[k] === 'number') d[k] = d[k] + T.tunai; }); if (typeof d.kasSeharusnya === 'number') d.kasSeharusnya = d.kasSeharusnya - T.tunai; return d; };
-  let d = Object.assign({}, T.td);
-  if (T.kena.i < 0) d = geser(d); else d.riwayat = d.riwayat.map((x, i) => (i === T.kena.i ? geser(x) : x));
-  d.koreksiBatalNota = (Array.isArray(T.td.koreksiBatalNota) ? T.td.koreksiBatalNota : []).concat([{ trxId: String(trxId), tunai: T.tunai, jamTutup: bnJam(T.kena.dok.jam), pada: kini }]);
-  return { koleksi: 'tutupHari', data: d };
-}
-
 /**
  * Periksa satu nota Riwayat sebelum dibatalkan. kunci = { trxId, grupNota, id } (baris Riwayat).
  * Hasil: { tolak } | { jalur: 'nota'|'karcis'|'rinci', nota, akibat: [kalimat], tautan (jalur nota), tutup (penutupan yang dibetulkan / null), rinci, karcisId }.
@@ -53,10 +44,12 @@ export function bnPeriksa(kunci) {
   const kunciBulan = rows.map((p) => tolakKunci('penjualan', p, BN_TERKUNCI)).find(Boolean); if (kunciBulan) return { tolak: kunciBulan };
   // rinci / rapikan karcis → tarik balik (karcis kembali ke antrean)
   const rinci = rows.find((p) => p.asalDarurat || p.rinciDari || (p.koreksiDari && p.grupNota));
-  if (rinci) return { jalur: 'rinci', nota, rinci: { grupNota: String(rinci.grupNota), asliId: String(rinci.rinciDari || rinci.koreksiDari) },
-    akibat: ['Rincian ini ditarik balik: ' + rows.length + ' baris ditandai dibatalkan, karcis asalnya kembali ke antrean (bisa dibatalkan juga dari sana)'] };
-  if (rows.length === 1 && kcDariDarurat(rows[0])) return { jalur: 'karcis', nota, karcisId: String(rows[0].id),
-    akibat: ['Karcis kasir darurat ' + RP(nota.total) + ' ditandai dibatalkan (tidak dihapus)', 'Omzet ' + tanggalPendek(nota.tanggal) + ' turun ' + RP(nota.total)] };
+  // paket A (JI-2): hari yang sudah ditutup — kalimat koreksi selisih laci dari penyusun yang SAMA dengan fungsi karcis (mode periksa); bnSusun tetap
+  // mendelegasikan dokumennya ke fungsi karcis, jadi yang disebut di sini = yang ditulis
+  if (rinci) { const ri = { grupNota: String(rinci.grupNota), asliId: String(rinci.rinciDari || rinci.koreksiDari) }; const KU = kcPeriksaUrung(ri); if (KU.tolak) return { tolak: KU.tolak };
+    return { jalur: 'rinci', nota, rinci: ri, akibat: ['Rincian ini ditarik balik: ' + rows.length + ' baris ditandai dibatalkan, karcis asalnya kembali ke antrean (bisa dibatalkan juga dari sana)'].concat(KU.akibat) }; }
+  if (rows.length === 1 && kcDariDarurat(rows[0])) { const KB = kcPeriksaBatal(rows[0].id); if (KB.tolak) return { tolak: KB.tolak };
+    return { jalur: 'karcis', nota, karcisId: String(rows[0].id), akibat: ['Karcis kasir darurat ' + RP(nota.total) + ' ditandai dibatalkan (tidak dihapus)', 'Omzet ' + tanggalPendek(nota.tanggal) + ' turun ' + RP(nota.total)].concat(KB.akibat) }; }
   // nota biasa
   const ids = rows.map((p) => String(p.id));
   const tolakRb = tolakBatalReturBon(ids); if (tolakRb) return { tolak: tolakRb };
@@ -77,8 +70,8 @@ export function bnPeriksa(kunci) {
     const r = hitungPiutang().find((x) => x.kunci === kunciPelanggan(nota.nama)); const sisa = r ? r.sisa : 0;
     if (sisa - bonBerkurang < LEBIH_AMBANG) return { tolak: 'Bon ' + nota.nama + ' tinggal ' + RP(Math.max(0, sisa)) + ' — nota ini (' + RP(bonBerkurang) + ' bon) sudah ikut dibayar. Membatalkannya membuat bon ' + nota.nama + ' minus seolah toko memegang uangnya. Kalau barangnya kembali, catat lewat retur.' };
   }
-  const T = tunai > 0 ? bnTutup(nota, tunai) : null;
-  if (T && T.kena && returLahir) return { tolak: 'Nota tukar di hari yang sudah ditutup (' + tanggalPendek(nota.tanggal) + ') tidak bisa dibatalkan dari sini — selisih laci malam itu tidak bisa dihitung ulang dengan aman. Catat retur hari ini.' };
+  const T = tunai > 0 ? bnKoreksi(nota, tunai, '') : null; if (T && T.tolak) return { tolak: T.tolak };
+  if (T && (T.tutup || T.lewat.length) && returLahir) return { tolak: 'Nota tukar di hari yang sudah ditutup (' + tanggalPendek(nota.tanggal) + ') tidak bisa dibatalkan dari sini — selisih laci malam itu tidak bisa dihitung ulang dengan aman. Catat retur hari ini.' };
   const akibat = [rows.length + ' baris ditandai dibatalkan (tidak dihapus) · stok barangnya kembali', 'Omzet ' + tanggalPendek(nota.tanggal) + ' turun ' + RP(nota.total)];
   if (tunai > 0) akibat.push('Uang laci yang seharusnya ' + tanggalPendek(nota.tanggal) + ' turun ' + RP(tunai));
   if (qris > 0) akibat.push('Uang QRIS ' + tanggalPendek(nota.tanggal) + ' turun ' + RP(qris) + (ambilTutupHari().some((t) => t && t.tanggal === nota.tanggal) ? ' · isi rekening hitungan sistem tidak dihitung ulang — samakan lewat Uang › Catat isi rekening kalau perlu' : ''));
@@ -87,9 +80,8 @@ export function bnPeriksa(kunci) {
   if (pesanan) akibat.push('Pesanan ' + (pesanan.namaPelanggan || '') + ' kembali ke ' + statusSebelum);
   if (returLahir) akibat.push('Retur tukar yang dicatat bersama nota ini ikut dicabut');
   if (tkId && !returLahir) akibat.push('Retur lama yang penggantinya nota ini kembali menunggu pengganti');
-  if (T && T.kena) akibat.push('Hari ' + tanggalPendek(nota.tanggal) + ' sudah ditutup jam ' + bnJam(T.kena.dok.jam) + ': ' + (T.selisihLama === null ? 'selisih laci malam itu memang tidak bisa dihitung — tidak diubah' : 'selisih laci malam itu dibetulkan ' + (T.selisihLama < 0 ? 'kurang ' : T.selisihLama > 0 ? 'lebih ' : '') + RP(Math.abs(T.selisihLama)) + ' → ' + (T.selisihBaru < 0 ? 'kurang ' : T.selisihBaru > 0 ? 'lebih ' : 'pas ') + (T.selisihBaru ? RP(Math.abs(T.selisihBaru)) : '')));
-  else if (T && !T.kena) akibat.push('Hari ' + tanggalPendek(nota.tanggal) + ' ditutup sebelum nota ini dicatat — penutupan malam itu tidak tersentuh');
-  return { jalur: 'nota', nota, akibat, tutup: T && T.kena && T.selisihLama !== null ? T : null,
+  if (T) T.akibat.forEach((x) => akibat.push(x));
+  return { jalur: 'nota', nota, akibat, tunai, tutup: T ? T.tutup : null,
     tautan: { trxId, idPenjualan: ids, piutangId: bb ? bb.id : null, pesanan: pesanan ? { id: String(pesanan.id), statusSebelum } : null,
       retur: returLahir ? { id: String(returLahir.id), karantina: (ambilKarantina() || []).some((k) => String(k.id) === String(returLahir.id)) } : null } };
 }
@@ -102,6 +94,7 @@ export function bnSusun(kunci, alasan, w) {
   if (P.jalur === 'rinci') { const r = susunUrungRinci(P.rinci, w); return r.tolak ? r : Object.assign({}, r, { jalur: 'rinci' }); }
   if (P.jalur === 'karcis') { const r = susunBatalKarcis(P.karcisId, a, w); return r.tolak ? r : Object.assign({}, r, { jalur: 'karcis' }); }
   const r = susunPembatalan(P.tautan, 'Dibatalkan owner dari Riwayat: ' + a.slice(0, 100), w); if (!r) return { tolak: 'Tidak ada baris yang bisa dibatalkan' }; if (r.tolak) return r;
-  const dokumen = r.dokumen.slice(); if (P.tutup) dokumen.push(bnDokTutup(P.tutup, P.tautan.trxId, kini));
+  const dokumen = r.dokumen.slice();
+  if (P.tunai > 0) { const K = bnKoreksi(P.nota, P.tunai, kini); if (K.tolak) return { tolak: K.tolak }; K.dokumen.forEach((x) => dokumen.push(x)); }
   return { jalur: 'nota', dokumen, hapus: r.hapus, patch: { kabar: 'Nota ' + label + ' dibatalkan — ' + P.akibat.slice(1).join(' · '), kabarAwas: false, bnBuka: null, rwBuka: null } };
 }

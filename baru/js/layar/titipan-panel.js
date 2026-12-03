@@ -7,7 +7,7 @@ import * as TP from './titipan-logika.js';
 import * as ST from './struk-logika.js';
 import * as PR from '../inti/printer.js';
 import { asliAda, printerSibuk, masihMencetak, hasilTakDiketahui, KALIMAT_MASIH_MENCETAK, KALIMAT_TAK_DIKABARI } from '../inti/perangkat.js';
-import { hakAkun } from './akses-layar.js';
+import { hakAkun, hakTabletAkun } from './akses-layar.js';
 import { calonPemasok } from './stok-catat-logika.js';   // owner 22 Nov 2026: bayar bon pemasok lewat supir — nama pemasok yang pernah dipakai
 
 export const TP_DRAF_KOSONG = () => ({ tab: 'uang', jenis: 'toko', nominal: '', teks: '', nama: '', pemasok: '', pesan: '' });
@@ -16,7 +16,7 @@ const kelasStatus = (st) => (st === 'disetujui' || st === 'dibaca' ? 'lunas' : s
 /** Kartu panel. s.tp = draf (TP_DRAF_KOSONG); opsi = { akun, orang: [nama orang di tablet], kiniIso }. */
 export function kartuTitipan(s, opsi) {
   const o = opsi || {}; const a = o.akun; const d = s.tp || TP_DRAF_KOSONG(); const hak = hakAkun(a, 'uangKeluar');
-  const saya = TP.tpMilikSaya(a, o.kiniIso || '', 7); const tunggu = saya.filter((b) => b.status === 'menunggu' && !b.pesan);
+  const saya = TP.tpMilikSaya(a, o.kiniIso || '', 7, { lihatBeli: hakTabletAkun(a, 'hargaBeli') }); const tunggu = saya.filter((b) => b.status === 'menunggu' && !b.pesan);   // paket C (SL-3): harga beli lalu ditutup untuk tablet tanpa hak
   const n = TP.tpAngka(d.nominal); const namaPilih = (o.orang || []).filter((x, i, A) => x && A.indexOf(x) === i);
   const formUang = hak === 'tidak'
     ? h`<div class="kaca-btn mati" data-aksi="tpMati" data-k="tp-mati">Catat uang keluar · tidak termasuk hak ${a ? a.nama : 'akun ini'}</div>`
@@ -67,8 +67,8 @@ export function aksiTitipan({ set, st, tulis, akun, waktu }) {
     tpMati: () => set({ kabar: 'Peran ' + ((ak() && ak().nama) || 'ini') + ' tidak boleh mencatat uang keluar — owner bisa mengubahnya di Menu › Toko ini › Peran & persetujuan', kabarAwas: true }),
     tpKirim: async () => { const d = draf(); if (await tulis(TP.tpSusunMinta(d, ak(), waktu()))) set({ tp: Object.assign(TP_DRAF_KOSONG(), { jenis: d.jenis }) }); },
     tpKirimPesan: async () => { const d = draf(); if (await tulis(TP.tpSusunPesan(d.pesan, ak(), waktu()))) set({ tp: Object.assign(TP_DRAF_KOSONG(), { tab: 'pesan' }) }); },
-    tpCetak: ({ id }) => { const b = TP.tpMilikSaya(ak(), waktu().tanggal, 7).find((x) => x.id === String(id)); if (!b) return set({ kabar: 'Catatannya tidak ditemukan', kabarAwas: true });
+    tpCetak: ({ id }) => { const b = TP.tpMilikSaya(ak(), waktu().tanggal, 7, { lihatBeli: hakTabletAkun(ak(), 'hargaBeli') }).find((x) => x.id === String(id)); if (!b) return set({ kabar: 'Catatannya tidak ditemukan', kabarAwas: true });
       cetak(TP.tpTeksCetak(b, ST.stAtur().kop, dicetak()), b.pesan ? 'Pesan' : 'Titipan'); },
-    tpCetakRekap: () => { const w = waktu(); cetak(TP.tpTeksRekap(TP.tpMilikSaya(ak(), w.tanggal, 1), w.tanggal, ST.stAtur().kop, dicetak()), 'Rekap titipan'); },
+    tpCetakRekap: () => { const w = waktu(); cetak(TP.tpTeksRekap(TP.tpMilikSaya(ak(), w.tanggal, 1, { lihatBeli: hakTabletAkun(ak(), 'hargaBeli') }), w.tanggal, ST.stAtur().kop, dicetak()), 'Rekap titipan'); },
   };
 }

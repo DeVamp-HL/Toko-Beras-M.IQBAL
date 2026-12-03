@@ -68,7 +68,8 @@ export const KOLEKSI = [
   //  label rak yang belum diganti = dokumen aturanToko (hargaDraf, hargaSengaja, hargaLabel). Semua koleksi BARU (aturan Firestore: owner saja).
   { nama: 'hargaPasar',          urut: 'id',    cache: 'hargaPasar' },
   { nama: 'hargaTerbit',         urut: 'id',    cache: 'hargaTerbit' },
-  { nama: 'pesananPemasok',      urut: 'id',    cache: 'pesananPemasok' },
+  // pesananPemasok 'tetap' (2 Des 2026): rules v24 stafJanjiPemasok membatasi kolom yang boleh diubah tablet; capServer membuat geser janji tablet ditolak
+  { nama: 'pesananPemasok',      urut: 'id',    cache: 'pesananPemasok', kelas: 'tetap' },
   // Putaran 18 (23 Sep 2026) — UANG (K1–K6): pindahUang = uang berpindah tempat (laci · brankas · rekening; biaya admin bank = pengeluaranHarian);
   //  absenKaryawan = hari kerja per orang per bulan (penuh · setengah · tidak masuk); slipUpah = tiap pembayaran upah (rentang hari, potongan kasbon, slip);
   //  tutupBukuAcara = berita acara tutup buku per tahun (langkah, paraf, sebelum/sesudah, status). Semua koleksi BARU (aturan Firestore: owner saja).

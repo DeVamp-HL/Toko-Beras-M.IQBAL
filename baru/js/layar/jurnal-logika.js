@@ -7,8 +7,8 @@
 //
 // Aturan yang membuat jurnal ini sama dengan Laporan, bukan rumus tandingan:
 //  - uang per tempat: baris kas tiap kejadian diletakkan di tempatnya dengan penentu yang SAMA dengan saldoKantong (kantongGerakan); di akhir hari yang punya patokan
-//    (isi tempat uang sesudah tutup hari / titik kas — khPatokan) uang disetel ke patokan itu, bedanya = akun "uang dihitung ulang" (bukan laba). Jadi saldo akun uang =
-//    saldoKantong pada tanggal yang sama, persis.
+//    (isi tempat uang sesudah tutup hari / titik kas — khPatokan) uang disetel ke patokan itu + catatan yang dicatat SESUDAH patokan dipasang di hari itu (paket A
+//    TB-4, wtSesudahPatokan), bedanya = akun "uang dihitung ulang" (bukan laba). Jadi saldo akun uang = buku kas harian (khPosisi) pada tanggal yang sama, persis.
 //  - laba: pendapatan & beban dipetakan dari predikat mesin laba (hppTercatat, uangKembaliRetur, hppTaksiranRetur, toko + tokoDompet, jatah biaya bulanan per hari,
 //    hapus buku, barisSusutStok, selisih laci tutup hari, penyusutan & uang keluar yang jadi aset) → Σ laba jurnal rentang mana pun = ugLabaBersih rentang itu.
 //  - neraca: piutang, kasbon, utang pemasok, utang ke owner, modal, piutang ke pemasok dibangun dari kejadiannya lalu DICOCOKKAN ke buku pembantu mesin di akhir
@@ -20,10 +20,11 @@ import { hitungPiutang, hitungKasbon, hitungUtangPemasok, hitungUtangOwner, baya
 import { caraBayarKunci, hppTercatat, uangKembaliRetur, hppTaksiranRetur, batchDiutang, daftarModalOwner, kasbonPotongGaji, kunciPelanggan, namaSingkatTrx, namaBulanPanjang, akhirBulanIso, TANGGAL_STOK_AWAL, LABEL_BAHAN_KEMASAN, LABEL_BAHAN_LITERAN } from '../mesin/pembantu.js';
 import { ambilPenjualan, ambilPiutangMutasi, ambilKasbonMutasi, ambilSemuaBatch, ambilUtangPemasokMutasi, ambilPengeluaranHarian, ambilUtangOwnerMutasi, ambilRetur, ambilBahanKemasan, ambilBahanLiteran, ambilTutupHari, ambilTitikKas, ambilAmplopLaba, ambilPindahUang, cacheMentah, ingatPerVersi, ingatNeraca, potonganTerpakai, piutangPemasokPada, eraBuku, kunciSampai, catatanPertama, tahunDiarsip } from '../data/toko.js';
 import { RP, hariIniIso, tanggalPendek } from '../inti/format.js';
-import { kantongGerakan, saldoKantong, ugLabaBersih, ugAmplopLawan, ugAngka, ugKosong, priveRentang } from './uang-logika.js';
+import { kantongGerakan, ugLabaBersih, ugAmplopLawan, ugAngka, ugKosong, priveRentang } from './uang-logika.js';
 import { neracaTanggal, lpFinal, lpNamaBulan, aturLaporan } from './laporan-logika.js';
-import { khPatokan } from './kas-rekening-logika.js';
+import { khPatokan, khPosisi } from './kas-rekening-logika.js';
 import { astAtur, astSusut, astDariBiaya, astGeser, astTambahBulan, astAkhirBulan } from './aset-tetap-logika.js';
+import { wtSelisihMalam, wtSesudahPatokan } from './waktu-tutup-logika.js';
 
 // ==================== bagan akun ====================
 // kel: harta · kewajiban · modal · laba (pendapatan & beban). khusus = baris yang HANYA ada di jurnal (bukan baris Neraca Laporan) · penyesuaian = penjelas beda
@@ -63,90 +64,93 @@ const jrStokRetur = () => ingatPerVersi('jrStokRetur', () => ({ krg: hitungStokK
 /** Semua entri kejadian (tanpa jatah biaya bulanan, penyusutan, setel patokan uang & penilaian akhir) — terurut tanggal. */
 export function jrKejadian() {
   return ingatPerVersi('jrKejadian', () => {
-    const out = []; const tempat = kantongGerakan(); const kas = (id, label, masuk, keluar, kantong) => tempat({ id: id || 0, label: label || '', masuk: masuk || 0, keluar: keluar || 0, kantong: keluar > 0 ? 'laci' : (kantong || 'laci') });
+    const out = []; const tempat = kantongGerakan(); let rKas = null;
+    const kas = (id, label, masuk, keluar, kantong) => { rKas = { id: id || 0, label: label || '' }; return tempat({ id: id || 0, label: label || '', masuk: masuk || 0, keluar: keluar || 0, kantong: keluar > 0 ? 'laci' : (kantong || 'laci') }); };
+    // paket A (TB-4): tiap entri membawa BARIS KAS yang dipakai menentukan tempat uangnya (id / label mesin; amplop & pindah: jenisnya) → e.r, dibaca penentu
+    // "dicatat sesudah patokan" (wtSesudahPatokan) di jrSaldo & jrPeriode — bukan { jam: e.j, id: e.id } mentah (biaya bulanan ber-id 'bb|…', kedatangan tanpa jam)
+    const dorong = (e, jenis) => { e.r = jenis ? { t: e.t, jam: e.j, id: e.id, jenis } : rKas ? { t: e.t, jam: e.j, id: rKas.id, label: rKas.label } : null; rKas = null; out.push(e); };
     const kantongBayar = (x) => (caraBayarKunci(x) === 'qris' || caraBayarKunci(x) === 'transfer' ? 'rekening' : 'laci');
     // penjualan (hanya yang masih berlaku — ambilPenjualan, sama dengan mesin)
     ambilPenjualan().forEach((p) => { const n = jrN(p.hargaTotal); const ber = hppTercatat(p); const akunJual = ber ? 'penjualan' : 'jualTanpaModal'; const kunci = caraBayarKunci(p); const b = [];
       if (kunci === 'kredit') b.push([p.caraBayar === 'Kredit' && kunciPelanggan(p.namaPelanggan) ? 'piutang' : 'bonTanpaNama', n]);
       else if (n > 0) b.push([kas(p.id, '', n, 0, kantongBayar(p)), n]); else b.push(['bedaBuku', n]);
       b.push([akunJual, -n]); if (ber) { const h = jrN(p.hppTotalSaatJual); b.push(['hpp', h], ['persediaan', -h]); }
-      out.push(jrE(p.tanggal, p.jam, 'jual', p.id, 'Nota ' + (kunci === 'kredit' ? 'bon' : kunci === 'qris' ? 'QRIS' : kunci === 'transfer' ? 'transfer' : 'tunai') + ' — ' + namaSingkatTrx(p) + (ber ? '' : ' · tanpa modal'), b)); });
+      dorong(jrE(p.tanggal, p.jam, 'jual', p.id, 'Nota ' + (kunci === 'kredit' ? 'bon' : kunci === 'qris' ? 'QRIS' : kunci === 'transfer' ? 'transfer' : 'tunai') + ' — ' + namaSingkatTrx(p) + (ber ? '' : ' · tanpa modal'), b)); });
     // bon pelanggan
     ambilPiutangMutasi().forEach((m) => { const n = jrN(m.nominal); const akun = kunciPelanggan(m.namaPelanggan) ? 'piutang' : 'bonTanpaNama'; const nm = String(m.namaPelanggan || '').trim();
-      if (m.tipe === 'bayar') out.push(jrE(m.tanggal, m.jam, 'bon', m.id, 'Bon dibayar — ' + nm, [[n > 0 ? kas(m.id, '', n, 0, kantongBayar(m)) : 'bedaBuku', n], [akun, -n]]));
-      else if (m.tipe === 'saldoAwal') out.push(jrE(m.tanggal, m.jam, 'bon', m.id, 'Saldo awal bon — ' + nm, [[akun, n], ['saldoAwal', -n]]));
-      else if (m.tipe === 'hapusBuku') out.push(jrE(m.tanggal, m.jam, 'bon', m.id, 'Bon dihapus buku — ' + nm, [['hapusBuku', n], [akun, -n]]));
-      else if (m.tipe === 'retur') out.push(jrE(m.tanggal, m.jam, 'bon', m.id, 'Retur memotong bon — ' + nm, [['antara', n], [akun, -n]])); });
+      if (m.tipe === 'bayar') dorong(jrE(m.tanggal, m.jam, 'bon', m.id, 'Bon dibayar — ' + nm, [[n > 0 ? kas(m.id, '', n, 0, kantongBayar(m)) : 'bedaBuku', n], [akun, -n]]));
+      else if (m.tipe === 'saldoAwal') dorong(jrE(m.tanggal, m.jam, 'bon', m.id, 'Saldo awal bon — ' + nm, [[akun, n], ['saldoAwal', -n]]));
+      else if (m.tipe === 'hapusBuku') dorong(jrE(m.tanggal, m.jam, 'bon', m.id, 'Bon dihapus buku — ' + nm, [['hapusBuku', n], [akun, -n]]));
+      else if (m.tipe === 'retur') dorong(jrE(m.tanggal, m.jam, 'bon', m.id, 'Retur memotong bon — ' + nm, [['antara', n], [akun, -n]])); });
     // retur
     const R = ambilRetur(); const S = R.some((r) => r.kondisi === 'utuh') ? jrStokRetur() : null;
     R.forEach((r) => { const ru = uangKembaliRetur(r); const refund = jrN(r.nominalRefund); const sel = jrN(r.selisihHargaTukar); const pb = jrN(r.potongBon); const nama = r.merkSumber || r.namaProduk || '';
       const b = [['retur', ru]]; if (refund > 0) b.push([kas(r.id, '', 0, refund), -refund]); if (sel > 0) b.push([kas(r.id, '', 0, sel), -sel]); if (pb) b.push(['antara', -pb]);
       if (sel < 0) b.push([kas(r.id, '', -sel, 0), -sel], ['tukarTambah', sel]);
       if (r.kondisi === 'utuh' && S) { const hk = hppTaksiranRetur(r, S.krg, S.kem); b.push(['persediaan', hk], ['hppKembali', -hk]); }
-      out.push(jrE(r.tanggal, r.jam, 'retur', r.id, 'Retur — ' + nama + (r.kondisi === 'utuh' ? ' (utuh, kembali ke stok)' : ''), b)); });
+      dorong(jrE(r.tanggal, r.jam, 'retur', r.id, 'Retur — ' + nama + (r.kondisi === 'utuh' ? ' (utuh, kembali ke stok)' : ''), b)); });
     // kasbon
     ambilKasbonMutasi().forEach((m) => { const n = jrN(m.nominal); const akun = kunciPelanggan(m.namaPegawai) ? 'kasbon' : 'bonTanpaNama'; const nm = String(m.namaPegawai || '').trim();
       if (m.tipe === 'bayar') {
         if (kasbonPotongGaji(m)) { const ke = m.alih === 'prive' ? 'priveKasbon' : m.alih === 'salingLunas' ? 'antara' : 'biayaBelum';
-          out.push(jrE(m.tanggal, m.jam, 'kasbon', m.id, (m.alih === 'prive' ? 'Kasbon owner dijadikan ambil pribadi' : m.alih === 'salingLunas' ? 'Kasbon owner saling lunas dengan utang toko' : 'Kasbon dipotong gaji — ' + nm), [[ke, n], [akun, -n]])); }
-        else out.push(jrE(m.tanggal, m.jam, 'kasbon', m.id, 'Kasbon kembali — ' + nm, [[n > 0 ? kas(m.id, '', n, 0, kantongBayar(m)) : 'bedaBuku', n], [akun, -n]]));
-      } else if (m.tipe === 'saldoAwal') out.push(jrE(m.tanggal, m.jam, 'kasbon', m.id, 'Saldo awal kasbon — ' + nm, [[akun, n], ['saldoAwal', -n]]));
-      else if (m.tipe === 'ambil') out.push(jrE(m.tanggal, m.jam, 'kasbon', m.id, 'Kasbon — ' + nm, [[akun, n], [n > 0 ? kas(m.id, '', 0, n) : 'bedaBuku', -n]]));
-      else out.push(jrE(m.tanggal, m.jam, 'kasbon', m.id, 'Kasbon jenis tak dikenal — ' + nm, [[akun, n], ['bedaBuku', -n]])); });
+          dorong(jrE(m.tanggal, m.jam, 'kasbon', m.id, (m.alih === 'prive' ? 'Kasbon owner dijadikan ambil pribadi' : m.alih === 'salingLunas' ? 'Kasbon owner saling lunas dengan utang toko' : 'Kasbon dipotong gaji — ' + nm), [[ke, n], [akun, -n]])); }
+        else dorong(jrE(m.tanggal, m.jam, 'kasbon', m.id, 'Kasbon kembali — ' + nm, [[n > 0 ? kas(m.id, '', n, 0, kantongBayar(m)) : 'bedaBuku', n], [akun, -n]]));
+      } else if (m.tipe === 'saldoAwal') dorong(jrE(m.tanggal, m.jam, 'kasbon', m.id, 'Saldo awal kasbon — ' + nm, [[akun, n], ['saldoAwal', -n]]));
+      else if (m.tipe === 'ambil') dorong(jrE(m.tanggal, m.jam, 'kasbon', m.id, 'Kasbon — ' + nm, [[akun, n], [n > 0 ? kas(m.id, '', 0, n) : 'bedaBuku', -n]]));
+      else dorong(jrE(m.tanggal, m.jam, 'kasbon', m.id, 'Kasbon jenis tak dikenal — ' + nm, [[akun, n], ['bedaBuku', -n]])); });
     // modal owner (setoranKas lama ikut lewat daftarModalOwner, sama dengan mesin)
     daftarModalOwner().forEach((x) => { const n = jrN(x.nominal); const setor = x.tipe === 'setor';
-      if (x.tutupBuku) out.push(jrE(x.tanggal, x.jam, 'modal', x.id, 'Modal owner dibawa dari tahun lalu', setor ? [['saldoAwal', n], ['modal', -n]] : [['modal', n], ['saldoAwal', -n]]));
-      else if (x.pinjaman) out.push(jrE(x.tanggal, x.jam, 'modal', x.id, 'Pinjaman owner masuk', setor ? [[kas(x.id, '', n, 0), n], ['antara', -n]] : [['antara', n], [kas(x.id, '', 0, n), -n]]));
-      else if (setor) out.push(jrE(x.tanggal, x.jam, 'modal', x.id, 'Setor modal owner' + (x.catatan ? ' — ' + x.catatan : ''), [[n > 0 ? kas(x.id, '', n, 0) : 'bedaBuku', n], ['modal', -n]]));
-      else out.push(jrE(x.tanggal, x.jam, 'modal', x.id, (x.dariSetoranLama || x.dariSetoran ? 'Setoran ke owner' : 'Tarik modal owner') + (x.catatan ? ' — ' + x.catatan : ''), [['modal', n], [n > 0 ? kas(x.id, '', 0, n) : 'bedaBuku', -n]])); });
+      if (x.tutupBuku) dorong(jrE(x.tanggal, x.jam, 'modal', x.id, 'Modal owner dibawa dari tahun lalu', setor ? [['saldoAwal', n], ['modal', -n]] : [['modal', n], ['saldoAwal', -n]]));
+      else if (x.pinjaman) dorong(jrE(x.tanggal, x.jam, 'modal', x.id, 'Pinjaman owner masuk', setor ? [[kas(x.id, '', n, 0), n], ['antara', -n]] : [['antara', n], [kas(x.id, '', 0, n), -n]]));
+      else if (setor) dorong(jrE(x.tanggal, x.jam, 'modal', x.id, 'Setor modal owner' + (x.catatan ? ' — ' + x.catatan : ''), [[n > 0 ? kas(x.id, '', n, 0) : 'bedaBuku', n], ['modal', -n]]));
+      else dorong(jrE(x.tanggal, x.jam, 'modal', x.id, (x.dariSetoranLama || x.dariSetoran ? 'Setoran ke owner' : 'Tarik modal owner') + (x.catatan ? ' — ' + x.catatan : ''), [['modal', n], [n > 0 ? kas(x.id, '', 0, n) : 'bedaBuku', -n]])); });
     // kedatangan beras + potongan pemasok yang menunggu (piutang ke pemasok)
     const pk = potonganTerpakai();
     ambilSemuaBatch().forEach((k) => { const nilai = (k.merkList || []).reduce((x, m) => x + jrN(m.subtotalHarga), 0); const bongkar = jrN(k.biayaBongkar); const pm = String(k.pemasok || '').trim();
-      if (k.stokAwal) out.push(jrE(k.tanggal, '', 'beli', k.id, 'Stok awal — ' + (pm || 'tanpa nama'), [['persediaan', nilai], ['saldoAwal', -nilai]]));
-      else if (batchDiutang(k)) out.push(jrE(k.tanggal, '', 'beli', k.id, 'Beras datang, bon — ' + pm + (bongkar ? ' · bongkar tunai' : ''), [['persediaan', nilai + bongkar], [pm ? 'utangPemasok' : 'bedaBuku', -nilai]].concat(bongkar > 0 ? [[kas(k.id, '', 0, bongkar), -bongkar]] : [])));
-      else { const t = nilai + bongkar; out.push(jrE(k.tanggal, '', 'beli', k.id, 'Beras datang, tunai — ' + pm, [['persediaan', t], [t > 0 ? kas(k.id, '', 0, t) : 'bedaBuku', -t]])); }
+      if (k.stokAwal) dorong(jrE(k.tanggal, '', 'beli', k.id, 'Stok awal — ' + (pm || 'tanpa nama'), [['persediaan', nilai], ['saldoAwal', -nilai]]));
+      else if (batchDiutang(k)) dorong(jrE(k.tanggal, '', 'beli', k.id, 'Beras datang, bon — ' + pm + (bongkar ? ' · bongkar tunai' : ''), [['persediaan', nilai + bongkar], [pm ? 'utangPemasok' : 'bedaBuku', -nilai]].concat(bongkar > 0 ? [[kas(k.id, '', 0, bongkar), -bongkar]] : [])));
+      else { const t = nilai + bongkar; dorong(jrE(k.tanggal, '', 'beli', k.id, 'Beras datang, tunai — ' + pm, [['persediaan', t], [t > 0 ? kas(k.id, '', 0, t) : 'bedaBuku', -t]])); }
       if (Array.isArray(k.potongan)) k.potongan.forEach((x, i) => { if (!x || x.tempat !== 'berikut' || !(jrN(x.tunggu) > 0)) return; const rp = Math.round(jrN(x.tunggu)); const u = pk[String(k.id) + '|' + i];
-        out.push(jrE(k.tanggal, '', 'beli', k.id + '|' + i, 'Potongan pemasok menunggu — ' + pm, [['piutangPemasok', rp], ['persediaan', -rp]]));
+        dorong(jrE(k.tanggal, '', 'beli', k.id + '|' + i, 'Potongan pemasok menunggu — ' + pm, [['piutangPemasok', rp], ['persediaan', -rp]]));
         const selesai = x.dipakai ? String((x.dipakai && x.dipakai.tanggal) || '') : u ? String(u.selesai || u.tanggal || '') : null;
-        if (selesai !== null) out.push(jrE(selesai, '', 'beli', k.id + '|' + i + '|selesai', 'Potongan pemasok terpakai / diterima — ' + pm, [['persediaan', rp], ['piutangPemasok', -rp]])); }); });
+        if (selesai !== null) dorong(jrE(selesai, '', 'beli', k.id + '|' + i + '|selesai', 'Potongan pemasok terpakai / diterima — ' + pm, [['persediaan', rp], ['piutangPemasok', -rp]])); }); });
     // bon pemasok
     ambilUtangPemasokMutasi().forEach((m) => { const n = jrN(m.nominal); const pm = String(m.pemasok || '').trim();
-      if (m.tipe === 'saldoAwal') out.push(jrE(m.bonTanggal || '', m.jam, 'pemasok', m.id, 'Bon pemasok lama — ' + pm, [['saldoAwal', n], [pm ? 'utangPemasok' : 'bedaBuku', -n]]));
-      else if (m.tipe === 'bayar') out.push(jrE(m.tanggal, m.jam, 'pemasok', m.id, 'Bayar bon — ' + pm, [['utangPemasok', n], [n > 0 ? kas(m.id, '', 0, n) : 'bedaBuku', -n]])); });
+      if (m.tipe === 'saldoAwal') dorong(jrE(m.bonTanggal || '', m.jam, 'pemasok', m.id, 'Bon pemasok lama — ' + pm, [['saldoAwal', n], [pm ? 'utangPemasok' : 'bedaBuku', -n]]));
+      else if (m.tipe === 'bayar') dorong(jrE(m.tanggal, m.jam, 'pemasok', m.id, 'Bayar bon — ' + pm, [['utangPemasok', n], [n > 0 ? kas(m.id, '', 0, n) : 'bedaBuku', -n]])); });
     // biaya bulanan & upah: yang DIBAYAR (jatahnya ke laba dibagi per hari — jrJatah)
     bayaranBiayaBulanan().forEach((x) => { if (!x.tanggal || !(x.nominal > 0)) return;
-      out.push(jrE(x.tanggal, '', 'bulanan', 'bb|' + x.bulan + '|' + x.pos, 'Bayar ' + x.label + ' — ' + namaBulanPanjang(x.bulan + '-01'), [['biayaBelum', x.nominal], [kas(0, x.label + ' — biaya ' + namaBulanPanjang(x.bulan + '-01'), 0, x.nominal), -x.nominal]])); });
+      dorong(jrE(x.tanggal, '', 'bulanan', 'bb|' + x.bulan + '|' + x.pos, 'Bayar ' + x.label + ' — ' + namaBulanPanjang(x.bulan + '-01'), [['biayaBelum', x.nominal], [kas(0, x.label + ' — biaya ' + namaBulanPanjang(x.bulan + '-01'), 0, x.nominal), -x.nominal]])); });
     // uang keluar
     ambilPengeluaranHarian().forEach((h) => { const n = jrN(h.nominal); const ket = String(h.keterangan || '').trim() || '(tanpa keterangan)';
-      if (h.kategori === 'owner') out.push(jrE(h.tanggal, h.jam, 'keluar', h.id, 'Ambil pribadi — ' + ket, [['prive', n], [n > 0 ? kas(h.id, '', 0, n) : 'bedaBuku', -n]]));
-      else if (h.kategori === 'toko') out.push(jrE(h.tanggal, h.jam, 'keluar', h.id, 'Uang keluar toko — ' + ket, [['biayaHarian', n], [n > 0 ? kas(h.id, '', 0, n) : 'bedaBuku', -n]]));
-      else if (h.kategori === 'tokoDompet') out.push(jrE(h.tanggal, h.jam, 'keluar', h.id, 'Belanja toko pakai dompet owner — ' + ket, [['biayaHarian', n], ['utangOwner', -n]])); });
+      if (h.kategori === 'owner') dorong(jrE(h.tanggal, h.jam, 'keluar', h.id, 'Ambil pribadi — ' + ket, [['prive', n], [n > 0 ? kas(h.id, '', 0, n) : 'bedaBuku', -n]]));
+      else if (h.kategori === 'toko') dorong(jrE(h.tanggal, h.jam, 'keluar', h.id, 'Uang keluar toko — ' + ket, [['biayaHarian', n], [n > 0 ? kas(h.id, '', 0, n) : 'bedaBuku', -n]]));
+      else if (h.kategori === 'tokoDompet') dorong(jrE(h.tanggal, h.jam, 'keluar', h.id, 'Belanja toko pakai dompet owner — ' + ket, [['biayaHarian', n], ['utangOwner', -n]])); });
     // utang toko ke owner
     ambilUtangOwnerMutasi().forEach((m) => { const n = jrN(m.nominal);
-      if (m.tipe === 'bayar') out.push(jrE(m.tanggal, m.jam, 'owner', m.id, 'Bayar utang ke owner' + (m.catatan ? ' — ' + m.catatan : ''), [['utangOwner', n], [n > 0 ? kas(m.id, '', 0, n) : 'bedaBuku', -n]]));
-      else if (m.tipe === 'saldoAwal') out.push(jrE(m.tanggal, m.jam, 'owner', m.id, m.pinjaman ? 'Pinjaman owner (utang toko)' : m.alih === 'salingLunas' ? 'Utang toko ke owner berkurang (saling lunas)' : 'Saldo awal utang toko ke owner', [[m.pinjaman || m.alih === 'salingLunas' ? 'antara' : 'saldoAwal', n], ['utangOwner', -n]])); });
+      if (m.tipe === 'bayar') dorong(jrE(m.tanggal, m.jam, 'owner', m.id, 'Bayar utang ke owner' + (m.catatan ? ' — ' + m.catatan : ''), [['utangOwner', n], [n > 0 ? kas(m.id, '', 0, n) : 'bedaBuku', -n]]));
+      else if (m.tipe === 'saldoAwal') dorong(jrE(m.tanggal, m.jam, 'owner', m.id, m.pinjaman ? 'Pinjaman owner (utang toko)' : m.alih === 'salingLunas' ? 'Utang toko ke owner berkurang (saling lunas)' : 'Saldo awal utang toko ke owner', [[m.pinjaman || m.alih === 'salingLunas' ? 'antara' : 'saldoAwal', n], ['utangOwner', -n]])); });
     // kantong & bahan
     ambilBahanKemasan().concat(ambilBahanLiteran()).forEach((b) => { if (b.tipe !== 'beli') return; const n = jrN(b.hargaTotal); const nm = LABEL_BAHAN_KEMASAN[b.jenis] || LABEL_BAHAN_LITERAN[b.jenis] || b.jenis;
-      out.push(jrE(b.tanggal, '', 'bahan', b.id, 'Beli kantong / bahan — ' + nm + (b.tanggal === TANGGAL_STOK_AWAL ? ' (stok awal)' : ''), b.tanggal === TANGGAL_STOK_AWAL ? [['persediaan', n], ['saldoAwal', -n]] : [['persediaan', n], [n > 0 ? kas(b.id, '', 0, n) : 'bedaBuku', -n]])); });
+      dorong(jrE(b.tanggal, '', 'bahan', b.id, 'Beli kantong / bahan — ' + nm + (b.tanggal === TANGGAL_STOK_AWAL ? ' (stok awal)' : ''), b.tanggal === TANGGAL_STOK_AWAL ? [['persediaan', n], ['saldoAwal', -n]] : [['persediaan', n], [n > 0 ? kas(b.id, '', 0, n) : 'bedaBuku', -n]])); });
     // susut & selisih stok (baris mesin yang sama dengan laba)
-    barisSusutStok(() => true).forEach((x, i) => { const n = jrN(x.nilaiRp); out.push(jrE(x.tanggal, x.jam, 'susut', 'su|' + i, (n < 0 ? 'Susut / selisih kurang — ' : 'Selisih lebih — ') + x.nama, [['susut', -n], ['persediaan', n]])); });
-    // lebih/kurang laci tutup hari (aturan ugLebihKurangKas: selisih catatan + riwayat tutup ulang)
-    const sel = (x) => Number((x && (x.selisihLaci || x.selisih)) || 0);
-    ambilTutupHari().forEach((t) => { if (!t || !jrIso(t.tanggal)) return; const s = (Array.isArray(t.riwayat) ? t.riwayat : []).reduce((a, x) => a + sel(x), sel(t)); if (!s) return;
-      out.push(jrE(t.tanggal, t.jam || '23:59', 'tutup', 'th|' + t.tanggal, s > 0 ? 'Laci lebih saat tutup hari' : 'Laci kurang saat tutup hari', [['laci', s], ['lebihKurang', -s]])); });
+    barisSusutStok(() => true).forEach((x, i) => { const n = jrN(x.nilaiRp); dorong(jrE(x.tanggal, x.jam, 'susut', 'su|' + i, (n < 0 ? 'Susut / selisih kurang — ' : 'Selisih lebih — ') + x.nama, [['susut', -n], ['persediaan', n]])); });
+    // lebih/kurang laci tutup hari (aturan ugLebihKurangKas: wtSelisihMalam = selisih catatan + riwayat tutup ulang)
+    ambilTutupHari().forEach((t) => { if (!t || !jrIso(t.tanggal)) return; const s = wtSelisihMalam(t) || 0; if (!s) return;
+      dorong(jrE(t.tanggal, t.jam || '23:59', 'tutup', 'th|' + t.tanggal, s > 0 ? 'Laci lebih saat tutup hari' : 'Laci kurang saat tutup hari', [['laci', s], ['lebihKurang', -s]])); });
     // amplop laba & pindah uang (pindah tempat — tidak menyentuh laba)
     ambilAmplopLaba().forEach((a) => { if (a.tutupBuku) return; const n = jrN(a.nominal); if (!n) return; const lawan = ugAmplopLawan(a);
-      out.push(jrE(a.tanggal, a.jam, 'pindah', a.id, a.tipe === 'ambil' ? 'Ambil dari amplop laba' : 'Sisihkan ke amplop laba', a.tipe === 'ambil' ? [[lawan, n], ['amplop', -n]] : [['amplop', n], [lawan, -n]])); });
+      dorong(jrE(a.tanggal, a.jam, 'pindah', a.id, a.tipe === 'ambil' ? 'Ambil dari amplop laba' : 'Sisihkan ke amplop laba', a.tipe === 'ambil' ? [[lawan, n], ['amplop', -n]] : [['amplop', n], [lawan, -n]]), 'amplop'); });
     ambilPindahUang().forEach((p) => { const n = jrN(p.nominal); if (!n) return; const sah = (x) => JR_UANG.indexOf(x) >= 0 && x !== 'amplop';
-      out.push(jrE(p.tanggal, p.jam, 'pindah', p.id, 'Pindah uang' + (p.alasan ? ' — ' + p.alasan : ''), [[sah(p.ke) ? p.ke : 'bedaBuku', n], [sah(p.dari) ? p.dari : 'bedaBuku', -n]])); });
+      dorong(jrE(p.tanggal, p.jam, 'pindah', p.id, 'Pindah uang' + (p.alasan ? ' — ' + p.alasan : ''), [[sah(p.ke) ? p.ke : 'bedaBuku', n], [sah(p.dari) ? p.dari : 'bedaBuku', -n]]), 'pindah'); });
     // aset tetap: perolehan (penyusutan = jrSusutAset, per periode)
     const tunjuk = {}; astDariBiaya().forEach((x) => { if (x.ada) tunjuk[x.aset] = x; });
     astAtur().aset.forEach((a) => { const T = tunjuk[a.id]; const dari = T ? Math.min(a.harga, T.n) : 0;
-      out.push(jrE(T ? T.tanggal : a.tanggalBeli, '', 'aset', a.id, 'Aset tetap — ' + a.nama + (T ? ' (dari uang keluar ' + tanggalPendek(T.tanggal) + ')' : ' (dibawa owner / sebelum sistem)'), [['asetTetap', a.harga], ['biayaJadiAset', -dari], ['asetBawaan', -(a.harga - dari)]])); });
+      dorong(jrE(T ? T.tanggal : a.tanggalBeli, '', 'aset', a.id, 'Aset tetap — ' + a.nama + (T ? ' (dari uang keluar ' + tanggalPendek(T.tanggal) + ')' : ' (dibawa owner / sebelum sistem)'), [['asetTetap', a.harga], ['biayaJadiAset', -dari], ['asetBawaan', -(a.harga - dari)]])); });
     // isian lama satu angka (aturanToko/laporan.asetTetap) — dipakai Neraca selama daftar aset kosong: barang tanpa catatan asal, dicatat di hari pertama buku
-    const AL = aturLaporan(); if (!astAtur().aset.length && AL.asetTetap > 0) out.push(jrE(catatanPertama() || '', '', 'aset', 'isianLama', 'Aset tetap isian lama owner' + (AL.asetKet ? ' — ' + AL.asetKet : '') + ' (tanpa tanggal beli & tanpa penyusutan)', [['asetTetap', AL.asetTetap], ['asetBawaan', -AL.asetTetap]]));
+    const AL = aturLaporan(); if (!astAtur().aset.length && AL.asetTetap > 0) dorong(jrE(catatanPertama() || '', '', 'aset', 'isianLama', 'Aset tetap isian lama owner' + (AL.asetKet ? ' — ' + AL.asetKet : '') + ' (tanpa tanggal beli & tanpa penyusutan)', [['asetTetap', AL.asetTetap], ['asetBawaan', -AL.asetTetap]]));
     // koreksi owner
-    jrKoreksi().entri.forEach((x) => out.push(jrE(x.tanggal, '', 'koreksi', x.id, 'Koreksi owner — ' + x.ket, x.baris.map((r) => [r.akun, r.n]))));
+    jrKoreksi().entri.forEach((x) => dorong(jrE(x.tanggal, '', 'koreksi', x.id, 'Koreksi owner — ' + x.ket, x.baris.map((r) => [r.akun, r.n]))));
     return out.sort((a, b) => a.t.localeCompare(b.t) || a.j.localeCompare(b.j));
   });
 }
@@ -211,10 +215,14 @@ export function jrSaldo(s) {
   return ingatPerVersi('jrSaldo|' + s + '|' + JSON.stringify(ambilTitikKas()), () => {   // titik kas perangkat (localStorage) tidak menaikkan versi data — ikut kunci, sama dengan ingatNeraca
     const S = jrNol(); const awalJatah = '0000-01-01'; const L = {}, sesudah = {}; JR_UANG.forEach((k) => { L[k] = 0; sesudah[k] = 0; });
     const P = jrPatokan(awalJatah, s).slice(-1)[0] || null;
-    jrKejadian().forEach((e) => { if (e.t > s) return; e.b.forEach((x) => { if (JR_UANG.indexOf(x[0]) >= 0) { L[x[0]] += x[1]; if (!P || e.t > P.tanggal) sesudah[x[0]] += x[1]; } else S[x[0]] += x[1]; }); });
+    // paket A (TB-4): "sesudah patokan" = bertanggal sesudahnya ATAU hari patokan & dicatat sesudah ia dipasang (catatan susulan — aturan buku kas harian)
+    const susul = P ? wtSesudahPatokan(P) : () => false;
+    jrKejadian().forEach((e) => { if (e.t > s) return; const lewat = !P || e.t > P.tanggal || (e.t === P.tanggal && susul(e.r));
+      e.b.forEach((x) => { if (JR_UANG.indexOf(x[0]) >= 0) { L[x[0]] += x[1]; if (lewat) sesudah[x[0]] += x[1]; } else S[x[0]] += x[1]; }); });
     jrJatah(awalJatah, s).forEach((x) => { S.biayaBulanan += x.n; S.biayaBelum -= x.n; });
     jrSusutAset(awalJatah, s).forEach((x) => { S.penyusutan += x.laba; S.susutSebelum += x.sebelum; S.susutTerkumpul -= x.laba + x.sebelum; });
-    // uang = patokan terakhir ≤ s + baris uang kejadian sesudahnya (= saldoKantong dengan patokan itu); selisihnya dengan Σ semua baris uang = uang dihitung ulang
+    // uang = patokan terakhir ≤ s + baris uang kejadian sesudahnya (= buku kas harian khPosisi: patokan + catatan susulan + sesudahnya); selisihnya dengan Σ semua baris
+    // uang = uang dihitung ulang
     JR_UANG.forEach((k) => { S[k] = (P ? jrN(P[k]) : 0) + sesudah[k]; S.kasDihitung += L[k] - S[k]; });
     const A = jrNilaiAkhir(S, s); jrTambah(S, A.b);
     Object.keys(S).forEach((k) => { S[k] = jrBulat(S[k]); });
@@ -238,7 +246,11 @@ export function jrPeriode(dari, sampai) {
     jrSusutAset(dari, sampai).forEach((x) => E.push(jrE(x.sampai, '23:58', 'penyusutan', 'ps|' + x.bulan, 'Penyusutan aset tetap ' + lpNamaBulan(x.bulan) + ' (' + tanggalPendek(x.dari) + ' s.d. ' + tanggalPendek(x.sampai) + ')' + (x.sebelum ? ' — sebagian sebelum tanggal mulai, tidak memotong laba' : ''), [['penyusutan', x.laba], ['susutSebelum', x.sebelum], ['susutTerkumpul', -(x.laba + x.sebelum)]])));
     // setel uang ke patokan: di akhir tiap hari berpatokan, uang = patokan; bedanya ke "uang dihitung ulang"
     const jalan = {}; JR_UANG.forEach((k) => { jalan[k] = A.saldo[k]; }); const P = jrPatokan(dari, sampai); let iP = 0;
-    const urut = E.slice().sort((x, y) => x.t.localeCompare(y.t)); const setel = (p) => { const b = []; JR_UANG.forEach((k) => { const v = jrBulat(jrN(p[k]) - jalan[k]); if (v) b.push([k, v], ['kasDihitung', -v]); jalan[k] = jrN(p[k]); });
+    // paket A (TB-4): sasaran setel = patokan + catatan susulan hari patokan (dicatat sesudah ia dipasang) — tanpa ini nota tunai 21:00 sesudah tutup 20:00
+    // "disetel" −100.000 lalu muncul lagi besoknya, dan saldo akhir jurnal tidak menutup ke jrSaldo
+    const susulanHari = (p) => { const f = wtSesudahPatokan(p); const su = {}; JR_UANG.forEach((k) => { su[k] = 0; });
+      jrKejadian().forEach((e) => { if (e.t !== p.tanggal || !f(e.r)) return; e.b.forEach((x) => { if (JR_UANG.indexOf(x[0]) >= 0) su[x[0]] += x[1]; }); }); return su; };
+    const urut = E.slice().sort((x, y) => x.t.localeCompare(y.t)); const setel = (p) => { const b = []; const su = susulanHari(p); JR_UANG.forEach((k) => { const sasaran = jrN(p[k]) + su[k]; const v = jrBulat(sasaran - jalan[k]); if (v) b.push([k, v], ['kasDihitung', -v]); jalan[k] = sasaran; });
       if (b.length) E.push(jrE(p.tanggal, '99', 'patokan', 'pk|' + p.tanggal, 'Uang disetel ke ' + p.sumber + ' (beda = uang dihitung ulang, bukan laba)', b)); };
     urut.forEach((e) => { while (iP < P.length && P[iP].tanggal < e.t) setel(P[iP++]); e.b.forEach((x) => { if (JR_UANG.indexOf(x[0]) >= 0) jalan[x[0]] += x[1]; }); });
     while (iP < P.length) setel(P[iP++]);
@@ -272,7 +284,8 @@ const jrKredit = (S, id) => -(S[id] || 0);
 export function jrCocok(s, kini) {
   const tolak = jrTolakArsip(s, s); if (tolak) return { s, tolak };
   const Z = jrSaldo(s); const S = Z.saldo; const key = s.slice(0, 7); const NP = neracaTanggal(s, kini, lpFinal(key) && s === akhirBulanIso(key)); const N = NP.N || {};
-  const P = Z.patokan; const T = ambilTitikKas(); const SK = P ? (T && P.tanggal === T.tanggal && /patokan kas/.test(P.sumber) ? saldoKantong(s) : saldoKantong(s, P)) : null;
+  // paket A (TB-4): pembanding uang = buku kas harian (khPosisi: patokan + catatan susulan + sesudahnya), aturan yang sama dengan jrSaldo
+  const P = Z.patokan; const SK = P ? khPosisi(s) : null;
   const uang = JR_UANG.map((k) => ({ id: k, nama: jrAkun(k).nama, jurnal: S[k], mesin: SK && SK.ada ? SK[k] : null, cocok: !!(SK && SK.ada) && Math.abs(S[k] - SK[k]) < 0.5 }));
   const kasJ = JR_UANG.reduce((a, k) => a + S[k], 0); const PP = Number(N.piutangPemasok) > 0 ? N.piutangPemasok : 0;
   const bersama = [['Uang (laci · brankas · rekening · amplop)', kasJ, N.kas], ['Persediaan (stok)', S.persediaan, N.stok], ['Piutang pelanggan', S.piutang, N.piutang], ['Kasbon pegawai & owner', S.kasbon, N.kasbon],

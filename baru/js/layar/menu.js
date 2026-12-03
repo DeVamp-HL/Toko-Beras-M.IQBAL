@@ -11,6 +11,8 @@ import { pasangIsian } from '../inti/isian.js';
 import { RP, ANGKA, tanggalPendek, hariIniIso, jamKini, jamSetempat, waktuSetempat } from '../inti/format.js';
 import * as M from './menu-logika.js';
 import * as S from './sistem-logika.js';
+// paket C (HG-5, 2 Des 2026): usul harga jual tablet yang disetujui = terbit — katalog HP kasir ikut di kiriman yang sama (kabar jujur bila belum bisa)
+import { kkSertakanBilaTerbit } from '../data/katalog-kasir.js';
 import { kartuTitipan, aksiTitipan, TP_DRAF_KOSONG } from './titipan-panel.js';
 import { kartuUsulBanding, aksiUsulBanding, UB_DRAF_KOSONG } from './banding-panel.js';
 import { kartuTugasOwner, aksiTugasOwner, TO_DRAF_KOSONG } from './tugas-owner-panel.js';
@@ -35,7 +37,7 @@ import { nhDukung, nhTersimpan, nhIzin, nhNyalakan, nhMatikan, nhVapidSah } from
 import { ntAplikasi, ntDukung, ntTersimpan, ntNyalakan, ntMatikan } from '../data/notif-tablet.js';   // owner 23 Nov 2026: push aplikasi tablet (FCM Android)
 import { infoPerangkat, layarPenuhAda, setelLayarPenuh } from '../inti/perangkat.js';   // owner 23 Nov 2026: layar penuh Android   // owner 21 Nov 2026: notifikasi HP saat aplikasi tertutup   // putaran T1 langkah 3 (owner 16 Nov 2026): orang di tablet + PIN
 import { gulirkan, sekali } from '../inti/gerak.js';
-import { sumberData, dengarkan, tulisDokumen, dokDiCache, bertahapTertunda, lanjutkanBertahap, buangBertahap, kabarKiriman, kunciLuarCache , ingatPerVersi, cacheMentah } from '../data/toko.js';
+import { KABAR_MENYIMPAN, sumberData, dengarkan, tulisDokumen, dokDiCache, bertahapTertunda, lanjutkanBertahap, buangBertahap, kabarKiriman, kunciLuarCache , ingatPerVersi, cacheMentah } from '../data/toko.js';
 import { kpAlasanDitolak, kpKeHariIni } from './kunci-periode-logika.js';
 // owner 26 Nov 2026 (kalender kepatuhan, rules v22): butir kalender di Pengingat → kartu "sudah dikerjakan" (owner & Penjaga laci)
 import * as PT from './patuh-logika.js';
@@ -87,6 +89,8 @@ export function pasangLayarMenu(akar, opsi) {
   const kini = () => opsi.sekarang() || new Date();
   const waktu = () => { const d = kini(); return { tanggal: hariIniIso(d), jam: jamKini(d), kini: new Date().toISOString(), idUnik: () => Date.now() + Math.random() }; };
   const dasarTautan = () => { try { return new URL('.', location.href).href; } catch (e) { return ''; } };   // paket P8: folder /baru/ untuk tautan beku Dasbor
+  // K34 (owner 2 Des 2026, sistem-lonceng · SL-4): akun yang masuk BUKAN owner → pengingat hanya dilihat (selesai / tunda / WA / aturan = owner saja)
+  const pgBukanOwner = () => !S.ssPengingatOwner(opsi.akun ? opsi.akun() : null);
   // owner 3 Okt (patah-patah): Menu yang dibuka lagi TANPA data baru tidak digambar ulang. Sanggahan 7 Okt: isinya juga membaca tanggal (kepala, jatuh tempo
   // bon, pengingat pajak), pita jam (Pagi / Malam …) dan titik kas perangkat — semuanya tidak menaikkan versi data. Kunci gambar terakhir = kunciLuarCache
   // + pita jam (+ menit selagi Sistem › Perangkat terbuka: "denyut N menit lalu", antrean lama); dibuka lagi dengan kunci lain = digambar ulang.
@@ -109,6 +113,7 @@ export function pasangLayarMenu(akar, opsi) {
   const ingat = () => { simpanLokal(KUNCI_TAB, { susunan: st().susunan }); simpanLokal(KUNCI_LACI, { tutup: st().tutup }); };
   async function tulis(r) {
     if (!r || r.tolak) { set({ kabar: (r && r.tolak) || 'Tidak ada yang ditulis', kabarAwas: true }); return false; }
+    if ((r.dokumen && r.dokumen.length) || (r.hapus && r.hapus.length)) set({ kabar: KABAR_MENYIMPAN, kabarAwas: false });   // paket B (2 Des 2026): kabar sejak ketukan pertama
     try { const x = await tulisDokumen(r.dokumen || [], r.hapus, { jejakHapus: r.jejakHapus }); if (x && x.gagal) { set({ kabar: 'DITOLAK: ' + x.pesan, kabarAwas: true }); return false; }
       set(Object.assign({}, r.patch || {}, { kabar: kabarKiriman(x, (r.patch && r.patch.kabar) || 'Tersimpan') })); return true; }
     catch (e) { set({ kabar: 'GAGAL menyimpan: ' + (e && e.message ? e.message : e), kabarAwas: true }); return false; }
@@ -178,7 +183,7 @@ export function pasangLayarMenu(akar, opsi) {
     namaiPerangkat: (v) => set({ namaBaru: String(v).slice(0, 30) }), namaiSimpan: () => { if (!opsi.namaiPerangkat) return; opsi.namaiPerangkat(st().namaBaru || ''); set({ kabar: 'Perangkat ini kini bernama ' + (st().namaBaru || '(tanpa nama)') + ' — jejak & denyut memakai nama itu', kabarAwas: false, namaBaru: '' }); },
     peran: ({ id }) => set({ peran: id, kabar: '' }), putarHak: async ({ peran, t }) => { await tulis(S.susunPutarHak(peran, t, waktu())); },
     mintaKe: ({ id }) => set({ mintaKe: st().mintaKe === id ? null : id, alasan: '' }), alasan: (v) => set({ alasan: String(v).slice(0, 80) }),
-    setujui: async () => { if (await tulis(S.susunPutusPersetujuan(st().mintaKe, true, '', waktu()))) set({ mintaKe: null }); }, tolak: async () => { if (await tulis(S.susunPutusPersetujuan(st().mintaKe, false, st().alasan, waktu()))) set({ mintaKe: null, alasan: '' }); },
+    setujui: async () => { if (await tulis(kkSertakanBilaTerbit(S.susunPutusPersetujuan(st().mintaKe, true, '', waktu()), waktu().kini))) set({ mintaKe: null }); }, tolak: async () => { if (await tulis(S.susunPutusPersetujuan(st().mintaKe, false, st().alasan, waktu()))) set({ mintaKe: null, alasan: '' }); },
     setujuiKecil: async () => { await tulis(S.susunSetujuiKecil(waktu())); },
     hariC: ({ iso }) => set({ hariC: iso }),
     // ---- hemat baca (owner 7 Okt 2026, siap 2027): saklar PER PERANGKAT dua ketukan (lalu aplikasi dimuat ulang), baca penuh, Console, semua perangkat
@@ -238,12 +243,14 @@ export function pasangLayarMenu(akar, opsi) {
     tgsHapus: ({ id }) => (st().yakinTgs === id ? tulis(S.susunHapusTugas(id, waktu())) : set({ yakinTgs: id, kabar: '' })),
     kpiBatal: () => set({ aturKpi: null }), kpiSimpan: async () => { const a = st().aturKpi; if (!a) return set({ kabar: 'Belum ada yang diubah', kabarAwas: false }); if (await tulis(KL.susunAturKpi(a, waktu()))) set({ aturKpi: null }); },
     hariP: ({ h }) => set({ hariP: Number(h), pilihG: null }), pilihG: ({ id }) => set({ pilihG: st().pilihG === id ? null : id, catatanG: '', yakinWa: false }), catatanG: (v) => set({ catatanG: String(v).slice(0, 80) }),
-    selesaiG: async () => { const p = S.ssPengingat(kini(), lokal()).sumber.find((x) => x.id === st().pilihG); if (await tulis(S.susunSelesaiPengingat(p, st().catatanG, waktu()))) set({ pilihG: null, catatanG: '' }); },
-    tundaG: async () => { const p = S.ssPengingat(kini(), lokal()).sumber.find((x) => x.id === st().pilihG); if (await tulis(S.susunTundaPengingat(p, waktu()))) set({ pilihG: null }); },
-    waG: async () => { const p = S.ssPengingat(kini(), lokal()).sumber.find((x) => x.id === st().pilihG); const r = S.susunWaPengingat(kini(), p, waktu(), st().yakinWa); if (r.perluYakin) return set({ yakinWa: true, kabar: r.tolak, kabarAwas: true }); if (r.tolak) return set({ kabar: r.tolak, kabarAwas: true }); try { window.open(r.url, '_blank'); } catch (e) { /* abaikan */ } if (await tulis(r)) set({ yakinWa: false }); },
-    saklarG: async ({ jenis }) => { await tulis(S.susunSaklarPengingat(jenis, waktu())); }, keG: async ({ jenis, nama }) => { await tulis(S.susunKePengingat(jenis, nama, waktu())); },
+    // K34 (owner 2 Des 2026): selesai / tunda / WA / saklar / penerima pengingat = OWNER SAJA — akun lain ditolak berkalimat SEBELUM dokumennya disusun
+    selesaiG: async () => { if (pgBukanOwner()) return set({ kabar: S.SS_PENGINGAT_OWNER, kabarAwas: true }); const p = S.ssPengingat(kini(), lokal()).sumber.find((x) => x.id === st().pilihG); if (await tulis(S.susunSelesaiPengingat(p, st().catatanG, waktu()))) set({ pilihG: null, catatanG: '' }); },
+    tundaG: async () => { if (pgBukanOwner()) return set({ kabar: S.SS_PENGINGAT_OWNER, kabarAwas: true }); const p = S.ssPengingat(kini(), lokal()).sumber.find((x) => x.id === st().pilihG); if (await tulis(S.susunTundaPengingat(p, waktu()))) set({ pilihG: null }); },
+    waG: async () => { if (pgBukanOwner()) return set({ kabar: S.SS_PENGINGAT_OWNER, kabarAwas: true }); const p = S.ssPengingat(kini(), lokal()).sumber.find((x) => x.id === st().pilihG); const r = S.susunWaPengingat(kini(), p, waktu(), st().yakinWa); if (r.perluYakin) return set({ yakinWa: true, kabar: r.tolak, kabarAwas: true }); if (r.tolak) return set({ kabar: r.tolak, kabarAwas: true }); try { window.open(r.url, '_blank'); } catch (e) { /* abaikan */ } if (await tulis(r)) set({ yakinWa: false }); },
+    saklarG: async ({ jenis }) => { if (pgBukanOwner()) return set({ kabar: S.SS_PENGINGAT_ATUR_OWNER, kabarAwas: true }); await tulis(S.susunSaklarPengingat(jenis, waktu())); },
+    keG: async ({ jenis, nama }) => { if (pgBukanOwner()) return set({ kabar: S.SS_PENGINGAT_ATUR_OWNER, kabarAwas: true }); await tulis(S.susunKePengingat(jenis, nama, waktu())); },
     // ---- ATUR SENDIRI per lembar Sistem (angka & daftar owner)
-    bukaAtur: () => { if (st().atur) return set({ atur: null }); const id = st().sistem; const a = S.ssAtur(id); const d = { id };
+    bukaAtur: () => { if (st().atur) return set({ atur: null }); const id = st().sistem; if (id === 'pengingat' && pgBukanOwner()) return set({ kabar: S.SS_PENGINGAT_ATUR_OWNER, kabarAwas: true }); const a = S.ssAtur(id); const d = { id };
       if (id === 'perangkat') Object.assign(d, { batasAntre: String(a.batasAntre), batasDenyut: String(a.batasDenyut), pemegang: a.pemegang.slice(), cuaca: a.cuaca ? Object.assign({}, a.cuaca) : null });
       // owner 7 Okt (JS2-C): batas nego per orang — jatah per peran & per akun (kosong = ikut peran), siapa boleh di bawah modal, langkah harga
       if (id === 'peran') { const ja = {}; Object.keys(a.jatahAkun || {}).forEach((u) => { ja[u] = String(a.jatahAkun[u]); });
@@ -882,9 +889,15 @@ export function pasangLayarMenu(akar, opsi) {
   }
   function gambarPengingat(s, d, tab) {
     const G = S.ssPengingat(d, lokal(), s.hariP);
-    if (tab === 'aturan') return h`<div style="display: flex; flex-direction: column; gap: 6px;" data-k="aturan-g">${G.aturan.map((a) => h`<div class="pg-aturan ${a.nyala ? '' : 'mati'}" data-k="a-${a.id}"><div style="display: flex; justify-content: space-between; align-items: center; gap: 8px;"><b>${a.nama}</b><span class="pg-saklar ${a.nyala ? 'nyala' : ''}" data-aksi="saklarG" data-jenis="${a.id}"></span></div><div class="k2">${a.ket} · ${a.sumber} sumber</div><div class="hg-pil">${S.SS_PENERIMA.map((n) => h`<div class="seg ${a.ke.indexOf(n) >= 0 ? 'aktif' : ''}" style="padding: 4px 9px; font-size: 11px;" data-aksi="keG" data-jenis="${a.id}" data-nama="${n}">${n}</div>`)}</div></div>`)}</div>
+    // K34 (owner 2 Des 2026, sistem-lonceng · SL-4): bukan owner = HANYA MELIHAT — saklar, penerima, Atur, kotak catatan & tombol SELESAI / tunda / kirim WA
+    // diganti kalimat (penangannya juga menolak). Owner: lembar persis seperti sebelumnya.
+    // Sanggahan K34 (3 Des 2026): kalimat tablet tetap menunjuk tempat mencatat uangnya (bayaran pelanggan → Pelanggan → Bon) dan yang tablet isi sendiri
+    // di sini (Penjaga laci: cek gudang & kalender kepatuhan) — S.ssPengingatKalimatLihat / S.ssPengingatKakiLihat; tab Aturan: kalimat "diatur owner" di ATAS
+    // daftar dan saklar & penerima bertanda terkunci (kelas lihat, menu.css) — dulu tampak bisa diketuk tetapi ketukannya diam.
+    const lihat = pgBukanOwner(); const akunPg = opsi.akun ? opsi.akun() : null;
+    if (tab === 'aturan') return h`${lihat ? h`<div class="pita-info" data-k="atur-owner" style="font-size: 12px;">${S.SS_PENGINGAT_ATUR_OWNER}</div>` : ''}<div style="display: flex; flex-direction: column; gap: 6px;" data-k="aturan-g">${G.aturan.map((a) => h`<div class="pg-aturan ${a.nyala ? '' : 'mati'}${lihat ? ' lihat' : ''}" data-k="a-${a.id}"><div style="display: flex; justify-content: space-between; align-items: center; gap: 8px;"><b>${a.nama}</b>${lihat ? h`<span class="pg-saklar ${a.nyala ? 'nyala' : ''}"></span>` : h`<span class="pg-saklar ${a.nyala ? 'nyala' : ''}" data-aksi="saklarG" data-jenis="${a.id}"></span>`}</div><div class="k2">${a.ket} · ${a.sumber} sumber</div><div class="hg-pil">${S.SS_PENERIMA.map((n) => (lihat ? h`<div class="seg ${a.ke.indexOf(n) >= 0 ? 'aktif' : ''}" style="padding: 4px 9px; font-size: 11px;">${n}</div>` : h`<div class="seg ${a.ke.indexOf(n) >= 0 ? 'aktif' : ''}" style="padding: 4px 9px; font-size: 11px;" data-aksi="keG" data-jenis="${a.id}" data-nama="${n}">${n}</div>`))}</div></div>`)}</div>
       <div class="ket" data-k="ket-g" style="font-size: 11px;">Lima sumber: bon pemasok (tempo dari Atur pencatatan stok), janji bayar (tagihan di Pelanggan → Bon), kantong menipis (laju pakai 14 hari), opname rutin, cadangan berkas. Mematikan jenis tidak menghapus yang lewat.${G.bonTanpaTanggal ? ' ' + G.bonTanpaTanggal + ' bon pemasok tanpa tanggal tidak bisa diingatkan.' : ''}</div>
-      ${pintuAtur('Atur hari sebelum, lama & batas tunda', 'tunda ' + G.atur.tundaHari + ' hari × ' + G.atur.maksTunda + ' kali · opname tiap ' + G.atur.opnameTiap + ' hari')}`;
+      ${lihat ? '' : pintuAtur('Atur hari sebelum, lama & batas tunda', 'tunda ' + G.atur.tundaHari + ' hari × ' + G.atur.maksTunda + ' kali · opname tiap ' + G.atur.opnameTiap + ' hari')}`;
     const p = G.sumber.find((x) => x.id === s.pilihG) || null;
     const baris = (x) => h`<div class="pg-baris ${p && p.id === x.id ? 'aktif' : ''} ${x.sisa < 0 ? 'lewat' : ''}" data-k="g-${x.id}" data-aksi="pilihG" data-id="${x.id}"><div><div style="font-weight: 600;">${x.teks}${x.tunda ? h`<span class="pg-cap ${x.tundaKali >= G.atur.maksTunda ? 'awas' : ''}">ditunda</span>` : ''}</div><div class="k2">${tanggalPendek(x.jatuhEfektif)} · ${x.sisaTeks} · ke ${x.ke.join(' & ')} · ${x.ket}</div></div><div class="n">${x.n ? RP(x.n) : ''}</div></div>`;
     return h`<div class="pil ${G.lewat.length ? 'kedip' : ''}" data-k="pil-g">${G.ringkas}</div>
@@ -894,10 +907,10 @@ export function pasangLayarMenu(akar, opsi) {
       ${G.hariKe === 0 && G.segera.length ? h`<div class="kartu" data-k="segera-g" style="gap: 0; padding: 8px 10px;"><div class="label" style="padding-top: 2px;">Segera · ${G.segera.length}</div>${G.segera.map(baris)}</div>` : ''}
       ${p && p.jenis === 'gudang' ? kartuCekGudang(s, d) : ''}
       ${p && p.jenis === 'patuh' ? kartuCentang(PT.ptKalender(d).baris.find((b) => b.id === p.butir) || null, s) : ''}
-      ${p && p.jenis !== 'gudang' && p.jenis !== 'patuh' ? h`<div class="kartu" data-k="panel-g" style="gap: 6px;"><div style="font-weight: 700;">${p.teks} · ${p.sisaTeks}${p.n ? ' · ' + RP(p.n) : ''}</div>${p.selesai ? h`<div class="k2">Sudah selesai${p.catatan ? ' · ' + p.catatan : ''}</div>` : h`<input class="ketik-nama" type="text" placeholder="Catatan (wajib kalau sudah lewat)" value="${s.catatanG}" data-ketik="catatanG"><div class="k2">${p.tundaKali >= G.atur.maksTunda ? 'Sudah ditunda ' + p.tundaKali + ' kali (batas ' + G.atur.maksTunda + ') — harus ditindak' : 'Tunda ' + G.atur.tundaHari + ' hari (' + p.tundaKali + ' dari ' + G.atur.maksTunda + ' kali)'}</div>
+      ${p && p.jenis !== 'gudang' && p.jenis !== 'patuh' ? h`<div class="kartu" data-k="panel-g" style="gap: 6px;"><div style="font-weight: 700;">${p.teks} · ${p.sisaTeks}${p.n ? ' · ' + RP(p.n) : ''}</div>${p.selesai ? h`<div class="k2">Sudah selesai${p.catatan ? ' · ' + p.catatan : ''}</div>` : lihat ? h`<div class="pita-info" data-k="pg-owner" style="font-size: 12px;">${S.ssPengingatKalimatLihat(p, akunPg)}</div>` : h`<input class="ketik-nama" type="text" placeholder="Catatan (wajib kalau sudah lewat)" value="${s.catatanG}" data-ketik="catatanG"><div class="k2">${p.tundaKali >= G.atur.maksTunda ? 'Sudah ditunda ' + p.tundaKali + ' kali (batas ' + G.atur.maksTunda + ') — harus ditindak' : 'Tunda ' + G.atur.tundaHari + ' hari (' + p.tundaKali + ' dari ' + G.atur.maksTunda + ' kali)'}</div>
         <div class="pg-tiga"><div class="kaca-btn aktif emas" data-aksi="selesaiG">SELESAI</div><div class="kaca-btn" data-aksi="tundaG">tunda</div>${p.jenis === 'janji' ? h`<div class="kaca-btn ${s.yakinWa ? 'awas' : 'aktif'}" data-aksi="waG">${s.yakinWa ? 'YAKIN kirim lagi' : 'kirim WA'}</div>` : ''}</div>`}</div>` : ''}
-      <div class="ket" data-k="ket-kal" style="font-size: 11px;">Yang lewat tidak bisa dihapus — diselesaikan dengan catatan, atau ditunda sampai batasnya. "Selesai" di sini tidak mencatat uangnya: bayar bon pemasok di Harga & Pemasok → Bon pemasok, bayar pelanggan di Pelanggan → Bon.</div>
-      ${pintuAtur('Atur hari sebelum, lama & batas tunda', 'tunda ' + G.atur.tundaHari + ' hari × ' + G.atur.maksTunda + ' kali · opname tiap ' + G.atur.opnameTiap + ' hari')}`;
+      ${lihat ? h`<div class="ket" data-k="ket-kal" style="font-size: 11px;">${S.ssPengingatKakiLihat(akunPg)}</div>` : h`<div class="ket" data-k="ket-kal" style="font-size: 11px;">Yang lewat tidak bisa dihapus — diselesaikan dengan catatan, atau ditunda sampai batasnya. "Selesai" di sini tidak mencatat uangnya: bayar bon pemasok di Harga & Pemasok → Bon pemasok, bayar pelanggan di Pelanggan → Bon.</div>
+      ${pintuAtur('Atur hari sebelum, lama & batas tunda', 'tunda ' + G.atur.tundaHari + ' hari × ' + G.atur.maksTunda + ' kali · opname tiap ' + G.atur.opnameTiap + ' hari')}`}`;
   }
   // owner 7 Okt (JS2-C): jatah nego per akun terdaftar (kosong = ikut perannya) + siapa boleh menjual di bawah modal (wajib alasan, tercatat di nota)
   function aturNegoOrang(a) {

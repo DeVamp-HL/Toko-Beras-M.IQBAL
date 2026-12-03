@@ -24,7 +24,7 @@ sys.path.insert(0, SINI)
 import bundel_baru, uji_kpi_laba, uji_kunci_periode, uji_ringkasan_baru  # noqa: E402
 JSC = '/System/Library/Frameworks/JavaScriptCore.framework/Versions/Current/Helpers/jsc'
 AS = 'baru/js/layar/aset-tetap-logika.js'; UG = 'baru/js/layar/uang-logika.js'; LG = 'baru/js/layar/laporan-logika.js'; KB = 'baru/js/layar/kendali-biaya-logika.js'
-KL = 'baru/js/layar/kpi-laba-logika.js'; JL = 'baru/js/layar/jurnal-logika.js'
+KL = 'baru/js/layar/kpi-laba-logika.js'; JL = 'baru/js/layar/jurnal-logika.js'; WT = 'baru/js/layar/waktu-tutup-logika.js'
 MODUL = bundel_baru.lengkapi(list(dict.fromkeys(uji_kpi_laba.MODUL + [AS, JL])))
 SUMBER = {'laporan': 'baru/js/layar/laporan.js', 'panel': 'baru/js/layar/aset-panel.js', 'as': AS, 'index': 'baru/index.html', 'pages': '.github/workflows/pages.yml', 'baca': 'baru/BACA-DULU.md',
           'rules': 'firestore.rules', 'css': 'baru/css/laporan.css', 'peta': 'alat-uji/peta_akses.py', 'bundel': 'alat-uji/bundel_baru.py', 'lg': LG, 'jl': JL, 'jp': 'baru/js/layar/jurnal-panel.js'}
@@ -103,6 +103,13 @@ E.forEach(function (e) { if (e.k === 'tutup') return; e.b.forEach(function (x) {
 var beda = Object.keys(G).concat(Object.keys(Jm)).filter(function (k, i, a) { return a.indexOf(k) === i && Math.abs((G[k] || 0) - (Jm[k] || 0)) >= 0.5; });
 ok('JR2 baris uang jurnal = gerakan kas mesin + amplop + pindah, per hari per tempat', beda.length === 0 && Object.keys(G).length > 10, J(beda.map(function (k) { return [k, G[k], Jm[k]]; })));
 var jrCari = function (id) { return E.find(function (e) { return e.id === String(id); }); }; var akun = function (e) { return e ? e.b.map(function (x) { return x[0] + ':' + x[1]; }).join(' ') : 'tidak ada'; };
+// paket A (UK-10): malam 17 Sep bertutup ulang (20.30 kurang 3.000, 21.00 kurang 2.000) — kejadian tutup jurnal = selisih malam (dokumen + riwayat), laba jurnal = Laporan
+(function () {
+  var T = JSON.parse(J(KOTAK_JR.tutupHari)); var t17 = T.find(function (d) { return d.tanggal === '2026-09-17'; }); t17.riwayat = [Object.assign({}, t17, { jam: '20:30', selisihLaci: -3000, digantiPada: '2026-09-17T14:10:00.000Z' })]; t17.selisihLaci = -2000; pasok('tutupHari', T);
+  var e17 = jrKejadian().find(function (e) { return e.id === 'th|2026-09-17'; }); var L = jrLaba('2026-09-01', '2026-09-19');
+  ok('JR3 tutup ulang (UK-10): kejadian tutup 17 Sep = laci −5.000 / lebih-kurang kas +5.000 (jumlah kedua tutup) & laba jurnal = Laporan', akun(e17) === 'laci:-5000 lebihKurang:5000' && L.cocok && L.laba === ugLabaBersih('2026-09-01', '2026-09-19').labaBersih, akun(e17) + ' | ' + J([L.laba, L.laporan]));
+  pasok('tutupHari', JSON.parse(J(KOTAK_JR.tutupHari)));
+})();
 ok('JR3 nota bon bernama: piutang + / penjualan − / HPP + / persediaan −', akun(jrCari('k1')) === 'piutang:300000 penjualan:-300000 hpp:260000 persediaan:-260000', akun(jrCari('k1')));
 ok('JR3 nota QRIS masuk rekening; bon tanpa nama ke "bon tanpa nama"; nota tanpa modal ke "penjualan tanpa harga modal" (di luar laba)', akun(jrCari('q9')) === 'rekening:120000 penjualan:-120000 hpp:100000 persediaan:-100000' && /^bonTanpaNama:80000 penjualan:-80000/.test(akun(jrCari('k9'))) && akun(jrCari('n9')) === 'laci:60000 jualTanpaModal:-60000', [akun(jrCari('q9')), akun(jrCari('k9')), akun(jrCari('n9'))].join(' | '));
 ok('JR3 pinjaman owner: uang masuk rekening ↔ akun antara ↔ utang ke owner (antara nol)', akun(jrCari('m3')) === 'rekening:2000000 antara:-2000000' && akun(jrCari('uo1')) === 'antara:2000000 utangOwner:-2000000', akun(jrCari('m3')) + ' | ' + akun(jrCari('uo1')));
@@ -125,6 +132,32 @@ ok('JR7 baris khusus: kelebihan bayar Pak Lebih 50.000 (kewajiban), bon tanpa na
 ok('JR7 stok jurnal = stok Neraca (dinilai ulang ke harga modal terakhir; selisihnya di "selisih nilai persediaan")', C.bersama[1].jurnal === C.NP.N.stok && C.penyesuaian.some(function (r) { return r.akun === 'nilaiStok'; }), J(C.penyesuaian));
 var B = jrBukuBesar('laci', '2026-09-01', '2026-09-19'); ok('JR8 buku besar uang di laci: saldo berjalan = saldo akhir', B.cocok && B.baris.length > 3, J([B.awal, B.akhir, B.baris.length]));
 var C8 = jrCocok('2026-08-31', KINI); ok('JR8 neraca 31 Agu (sebelum ada patokan uang): uang belum bisa dicocokkan, baris lain tetap sama', !C8.uangAda && C8.bersama.filter(function (r) { return r.laporan !== null; }).every(function (r) { return r.cocok; }), J(C8.bersama));
+// paket A (TB-4): catatan yang dicatat SESUDAH patokan 17 Sep (tutup 21:00, patokan kas dipasang 21:10) — jurnal = buku kas harian (khPosisi), setel patokan tidak
+// "membuang" catatan susulan. Satu kasus per jenis catatan; jam dari dokumen asal (nota, bayar ke owner) atau baris kas mesin (kedatangan, tagihan, gaji, kantong).
+(function () {
+  var simpan = {}; ['penjualan', 'utangOwnerMutasi', 'batchMasuk', 'biayaBulanan', 'slipUpah', 'stokBahanKemasan', 'pindahUang'].forEach(function (k) { simpan[k] = cacheMentah((KOLEKSI.find(function (x) { return x.nama === k; }) || {}).cache).slice(); });
+  var pk0 = function () { var P = jrPeriode('2026-09-01', '2026-09-19'); return { P: P, e: P.entri.find(function (e) { return e.id === 'pk|2026-09-17'; }) || null }; };
+  var B0 = pk0(); var setel0 = J(B0.e ? B0.e.b : null);
+  var kasus = function (nama, dok, tempat, n) {
+    terapkanKeCache(dok); var Z = jrSaldo('2026-09-17'), K = khPosisi('2026-09-17'); var B = pk0();
+    ok('TB-4 ' + nama + ': saldo jurnal 17 Sep = buku kas harian (' + tempat + ' ' + (n > 0 ? '+' : '−') + Math.abs(n) + ' sesudah patokan), entri "Uang disetel" 17 Sep TIDAK berubah, jurnal September tetap seimbang & menutup',
+      ['laci', 'brankas', 'rekening', 'amplop'].every(function (k) { return Math.abs(Z.saldo[k] - K[k]) < 0.5; }) && Math.abs(K.susulan[tempat] - n) < 0.5 && J(B.e ? B.e.b : null) === setel0 && B.P.seimbang && B.P.menutup,
+      J([Z.saldo.laci, Z.saldo.brankas, K.laci, K.brankas, K.susulan, B.e && B.e.b, setel0, B.P.tidakMenutup.slice(0, 2)]));
+    Object.keys(simpan).forEach(function (k) { pasok(k, simpan[k]); }); };
+  kasus('nota tunai 21:30', [{ koleksi: 'penjualan', data: { id: 'tb4n', trxId: 'tb4n', tanggal: '2026-09-17', jam: '21:30', caraBayar: 'Tunai', jenis: 'kemasan', namaProduk: 'Kembang', ukuranKemasan: 5, jumlahUnit: 1, totalKg: 5, hargaTotal: 100000, hppTotalSaatJual: 90000 } }], 'laci', 100000);
+  var Cn = (function () { terapkanKeCache([{ koleksi: 'penjualan', data: { id: 'tb4n', trxId: 'tb4n', tanggal: '2026-09-17', jam: '21:30', caraBayar: 'Tunai', jenis: 'kemasan', namaProduk: 'Kembang', ukuranKemasan: 5, jumlahUnit: 1, totalKg: 5, hargaTotal: 100000, hppTotalSaatJual: 90000 } }]);
+    var C1 = jrCocok('2026-09-17', KINI); pasok('penjualan', simpan.penjualan); return C1; })();
+  ok('TB-4 nota tunai 21:30: neraca jurnal 17 Sep cocok — uang per tempat = buku kas harian (khPosisi, bukan saldoKantong tanpa susulan)', Cn.uangAda && Cn.uangCocok, J(Cn.uang));
+  kasus('bayar utang ke owner dari brankas 22:00 (pola 18 Okt)', [{ koleksi: 'utangOwnerMutasi', data: { id: 'tb4o', tanggal: '2026-09-17', jam: '22:00', tipe: 'bayar', nominal: 300000, dari: 'brankas' } }], 'brankas', -300000);
+  kasus('bongkar kedatangan bon 23:40 (baris mesin tanpa jam)', [{ koleksi: 'batchMasuk', data: { id: 'tb4b', tanggal: '2026-09-17', jam: '23:40', pemasok: 'RODA CONTOH', caraBayar: 'utang', biayaBongkar: 50000, merkList: [{ id: 'tb4b0', merk: 'Angsa', satuan: 'karung', beratKarung: 50, jumlahKarung: 1, totalKg: 50, hargaPerKg: 13000, subtotalHarga: 650000 }] } }], 'laci', -50000);
+  var b9 = JSON.parse(J(simpan.biayaBulanan.find(function (x) { return x.bulan === '2026-09'; })));
+  kasus('tagihan internet dibayar 22:30 (jamBayarPos)', [{ koleksi: 'biayaBulanan', data: Object.assign({}, b9, { internet: 250000, tanggalBayarPos: { internet: '2026-09-17' }, dariPos: { internet: 'laci' }, jamBayarPos: { internet: '22:30' } }) }], 'laci', -250000);
+  var KG = 'Gama · 17 Sep 2026';
+  kasus('gaji dibayar 22:40 (slip upah)', [{ koleksi: 'biayaBulanan', data: Object.assign({}, b9, { gaji: 120000, rincianGaji: [{ nama: KG, hari: 2, gaji: 120000 }], tanggalBayarGaji: { [KG]: '2026-09-17' }, dariPos: { ['gaji:' + KG]: 'laci' } }) },
+    { koleksi: 'slipUpah', data: { id: 'tb4s', jenis: 'upah', nama: 'Gama', tanggal: '2026-09-17', jam: '22:40', kunci: KG, upah: 120000, diterima: 120000, bulanan: [{ bulan: '2026-09', gaji: 120000, kunci: KG }] } }], 'laci', -120000);
+  kasus('pindah laci → brankas 22:15', [{ koleksi: 'pindahUang', data: { id: 'tb4p', tanggal: '2026-09-17', jam: '22:15', dari: 'laci', ke: 'brankas', nominal: 200000, alasan: 'Amankan ke brankas', biayaAdmin: 0 } }], 'brankas', 200000);
+  kasus('beli kantong 23:00 (cap waktu id)', [{ koleksi: 'stokBahanKemasan', data: { id: new Date('2026-09-17T23:00:00+07:00').getTime() + 0.25, tipe: 'beli', jenis: 'kantong5', jumlah: 10, hargaTotal: 20000, tanggal: '2026-09-17' } }], 'laci', -20000);
+})();
 // koreksi owner
 var tolakK = function (d) { return susunKoreksi(d, W, KINI).tolak || ''; };
 var dK = { tanggal: '2026-09-18', ket: 'Upah lembur lupa dicatat', baris: [{ akun: 'labaKoreksi', d: '75.000', k: '' }, { akun: 'utangLain', d: '', k: '75.000' }] };
@@ -327,9 +360,15 @@ RUSAK = [
     ('jurnal: pecahan beda tanpa penyesuaian modal', JL, "['Ambil pribadi mesin − jurnal', NP.prive - priveJ]].concat(penjelas)", "['Ambil pribadi mesin − jurnal', NP.prive - priveJ]].concat([])"),
     ('jurnal: uang patokan pertama dipecah tanpa sisanya', JL, "uangPertama.n], ['Uang dihitung ulang sesudah '", "uangPertama.n], ['Uang dihitung ulang sesudah ' + '', 0], ['x'"),
     ('jurnal: lebih/kurang laci bertanda terbalik', JL, "[['laci', s], ['lebihKurang', -s]]", "[['laci', -s], ['lebihKurang', s]]"),
+    # paket A (TB-4): catatan susulan patokan di jurnal
+    ('TB-4: jurnal tanpa catatan susulan (hanya bertanggal sesudah patokan)', JL, "const lewat = !P || e.t > P.tanggal || (e.t === P.tanggal && susul(e.r));", "const lewat = !P || e.t > P.tanggal;"),
+    ('TB-4: setel patokan jurnal tanpa catatan susulan', JL, "const sasaran = jrN(p[k]) + su[k];", "const sasaran = jrN(p[k]);"),
+    ('TB-4: pembanding uang kembali saldoKantong (tanpa susulan)', JL, "const P = Z.patokan; const SK = P ? khPosisi(s) : null;", "const P = Z.patokan; const SK = P ? saldoKantong(s, P) : null;"),
+    ('TB-4: penentu susulan memakai jam entri jurnal saja (tanpa baris kas mesin)', JL, "const lewat = !P || e.t > P.tanggal || (e.t === P.tanggal && susul(e.r));", "const lewat = !P || e.t > P.tanggal || (e.t === P.tanggal && susul({ t: e.t, jam: e.j }));"),
+    ('jurnal: selisih malam bertutup ulang dibaca dari dokumen saja (UK-10)', JL, "const s = wtSelisihMalam(t) || 0; if (!s) return;", "const s = wtSelisih(t) || 0; if (!s) return;"),
     ('jurnal: penyusutan sebelum mulai masuk laba', JL, "sebelum += pre; laba += tot - pre;", "sebelum += 0; laba += tot;"),
-    ('jurnal: koreksi tidak ikut jurnal', JL, "    jrKoreksi().entri.forEach((x) => out.push(", "    [].forEach((x) => out.push("),
-    ('jurnal: pinjaman owner dibukukan sebagai modal', JL, "      else if (x.pinjaman) out.push(", "      else if (false) out.push("),
+    ('jurnal: koreksi tidak ikut jurnal', JL, "    jrKoreksi().entri.forEach((x) => dorong(", "    [].forEach((x) => dorong("),
+    ('jurnal: pinjaman owner dibukukan sebagai modal', JL, "      else if (x.pinjaman) dorong(", "      else if (false) dorong("),
     ('jurnal: stok tidak dinilai ulang ke nilai Neraca', JL, "r.stok = Math.round(N.stok - (S.persediaan || 0)); b.push(['persediaan', r.stok], ['nilaiStok', -r.stok]);", "r.stok = 0;"),
     ('jurnal: tambah uang tukar dianggap penjualan', JL, "if (sel < 0) b.push([kas(r.id, '', -sel, 0), -sel], ['tukarTambah', sel]);", "if (sel < 0) b.push([kas(r.id, '', -sel, 0), -sel], ['penjualan', sel]);"),
     ('koreksi: akun uang & stok boleh dikoreksi', JL, "export const JR_AKUN_KOREKSI = JR_AKUN.filter((a) => a.kel === 'laba' || a.sifat === 'koreksi').map((a) => a.id);", "export const JR_AKUN_KOREKSI = JR_AKUN.map((a) => a.id);"),

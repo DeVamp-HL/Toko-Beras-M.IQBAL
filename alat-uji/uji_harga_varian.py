@@ -149,7 +149,7 @@ def statis(t):
     ok('Laporan punya tab "Harga beli" sesudah Kuartal', "['kuartal', 'Kuartal'], ['hargabeli', 'Harga beli'], ['pajak', 'Pajak']" in lg)
     ok('Laporan menggambar tab itu dari lpHargaBeli + lpRentangHargaBeli (tanpa rumus di layar)', "s.keluarga === 'hargabeli' ? gambarHargaBeli(s, L) :" in lj and 'LP.lpHargaBeli(RG.dari, RG.sampai, s.hbUrut)' in lj and 'LP.lpRentangHargaBeli(s.hbRentang, kini())' in lj)
     ok('Laporan: rentang, urutan, buka riwayat, lihat semua punya aksi', all(x in lj for x in ['hbRentang: ({ r }) =>', 'hbUrut: ({ u }) =>', 'hbBuka: ({ kunci }) =>', 'hbSemua: () =>', 'data-aksi="hbBuka" data-kunci="${r.kunci}"']))
-    ok('Barang masuk owner & tablet menampilkan tanda varian', 'data-k="mav-${i}">Varian ${b.arahVarian.teks}' in sk and 'data-k="mt-av-${i}">Varian ${b.arahVarian.teks}' in sk)
+    ok('Barang masuk owner & tablet menampilkan tanda varian', 'data-k="mav-${i}">Varian ${b.arahVarian.teks}' in sk and 'data-k="mt-av-${i}">Varian ${lihatModal() ? b.arahVarian.teks :' in sk)   # paket C (SL-3): tablet tanpa hak harga beli melihat arah tanpa angka
     ok('harga beli per varian memakai riwayatModal (bukan menghitung batchMasuk sendiri) & tanpa DOM', 'riwayatModal(m).forEach((r) =>' in km and 'document.' not in km)
     ok('jualan per varian = merekRentang digulung lpGabungMerek, penjaga lpJagaRentang', 'const G = lpGabungMerek(I.daftar, I.nama, false, 0, false);' in lg and 'const J = lpJagaRentang(R, a, b);' in lg)
     return out
@@ -175,7 +175,7 @@ RUSAK = [
     ('urutan naik tidak diurut', LG, "u === 'naik' ? naikRp(y) - naikRp(x)", "u === 'naik' ? 0"),
     ('rentang bulan lalu salah', LG, "const dari = awalBulan(y, m - 1);", "const dari = awalBulan(y, m);"),
     ('Laporan tidak menggambar tab', LJ, "s.keluarga === 'hargabeli' ? gambarHargaBeli(s, L) :", ""),
-    ('tablet tanpa tanda varian', SK, "data-k=\"mt-av-${i}\">Varian ${b.arahVarian.teks}", "data-k=\"mt-av-${i}\">${b.arahVarian.teks}"),
+    ('tablet tanpa tanda varian', SK, "data-k=\"mt-av-${i}\">Varian ${lihatModal() ? b.arahVarian.teks :", "data-k=\"mt-av-${i}\">${lihatModal() ? b.arahVarian.teks :"),
 ]
 
 

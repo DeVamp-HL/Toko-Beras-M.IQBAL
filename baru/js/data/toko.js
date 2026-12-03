@@ -334,6 +334,25 @@ export function denganCacheSementara(daftar, fn) {
   try { return fn(); } finally { Object.keys(simpan).forEach((c) => { _cache[c] = simpan[c]; }); naikVersi(null); }
 }
 /**
+ * paket C (SL-1, 2 Des 2026): beberapa putusan disusun BERURUTAN untuk SATU kiriman — tiap langkah melihat dokumen langkah-langkah sebelumnya (denganCacheSementara).
+ * fn(x) → { dokumen } atau { tolak }. Hasil { dokumen: satukanDokumen(semua dokumen), hasil: [hasil fn per x, urutan daftar] }. Dulu "setujui sekaligus"
+ * menyusun semua putusan di atas cache yang sama: dua titipan untuk satu kedatangan (upah bongkar + ongkos kirim) menulis dua salinan kedatangan ber-id sama
+ * dan yang pertama hilang; dua bayar bon pemasok sama-sama lolos melebihi sisa bon. Langkah yang MENGHAPUS dokumen tidak didukung (denganCacheSementara hanya
+ * menimpa; pemakainya sekarang tidak menghapus).
+ */
+export function susunBerantai(daftar, fn) {
+  const sejauh = []; const hasil = [];
+  (daftar || []).forEach((x) => { const r = denganCacheSementara(sejauh, () => fn(x)); hasil.push(r); if (r && Array.isArray(r.dokumen)) r.dokumen.forEach((d) => sejauh.push(d)); });
+  return { dokumen: satukanDokumen(sejauh), hasil };
+}
+/** SATU dokumen per koleksi|id: versi TERAKHIR (sama dengan yang tersisa sesudah writeBatch), di tempat kemunculan pertamanya — kiriman tidak membawa dua set
+ *  untuk dokumen yang sama, jadi jejak owner tidak dobel. */
+export function satukanDokumen(daftar) {
+  const ke = {}; const out = [];
+  (daftar || []).forEach((d) => { if (!d || !d.data) { out.push(d); return; } const k = d.koleksi + '|' + String(d.data.id); if (k in ke) out[ke[k]] = d; else { ke[k] = out.length; out.push(d); } });
+  return out;
+}
+/**
  * Paket C (siap 2027, 7 Okt 2026): jalankan fn di atas cache yang DISARING sementara — koleksi `nama` (nama Firestore) hanya menyisakan dokumen yang lolos
  * `lolos(dok, namaKoleksi)`; koleksi lain apa adanya. `ganti(dok, namaKoleksi)` (boleh tidak ada) = dokumen yang dipakai sebagai gantinya (salinan, mis. saldo
  * pembuka seperti saat kunci). Tanpa memberi tahu pendengar, dan cache dikembalikan persis sesudahnya (juga kalau fn melempar) — pola denganCacheSementara.
@@ -426,6 +445,8 @@ export function jagaKunci(daftar, hapus, opsi) {
 // audit 39b no. 28: kabar sesudah kiriman — SATU kalimat untuk semua layar. Server belum mengaku dalam 1,5 detik ({ antre }) = catatan baru ada di perangkat:
 // kabarnya "Tersimpan di perangkat, menunggu server" (sama dengan pil kepala) dan kata Tercatat/Tersimpan di depan kabar susunan dibuang; simulasi cadangan → "SIMULASI — ".
 export const KABAR_ANTRE = 'Tersimpan di perangkat, menunggu server';
+// paket B (2 Des 2026): kabar SEJAK ketukan pertama sampai server/perangkat menjawab — sebelum ini layar diam ±1,5 detik, lalu orang mengetuk lagi
+export const KABAR_MENYIMPAN = 'Sedang menyimpan…';
 export function kabarKiriman(x, kabar) {
   const k = String(kabar || '');
   if (x && x.simulasi) return 'SIMULASI — ' + k;

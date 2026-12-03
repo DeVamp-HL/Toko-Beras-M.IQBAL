@@ -96,7 +96,7 @@ PG_PEMAKAI = PG_PEMAKAI + ('halaman-pelanggan-logika.js',)   # paket P7 (27 Nov 
 # owner 21 Nov 2026: titipan uang keluar & pesan dari tablet — Uang (titipan menunggu), papan Persetujuan (sistem-logika) & tutup hari memakai
 # titipan-logika (modul daun: data + format). Ikut OTOMATIS (sekali, di belakang) bila pemakainya ada.
 TP_MODUL = 'baru/js/layar/titipan-logika.js'
-TP_PEMAKAI = ('uang-logika.js', 'sistem-logika.js', 'tutup-hari-logika.js')
+TP_PEMAKAI = ('uang-logika.js', 'sistem-logika.js', 'tutup-hari-logika.js', 'stok-catat-logika.js')   # paket C (SCM-1): hitungMasuk memakai tpModalPerKemasan
 
 
 # paket KPI laba (owner 24 Nov 2026): Dasbor memakai kpi-laba-logika (tiga margin, target harian, kas minimum, siklus uang, nota terbesar …) — modul itu ikut
@@ -113,7 +113,7 @@ PD_PEMAKAI = ('dasbor-logika.js',)
 # owner 26 Nov 2026 (kas & rekening): Dasbor memakai kas-rekening-logika (awal hari semua tempat, cocok rekening) — modul itu membaca uang-logika & data/toko.js.
 # Ikut OTOMATIS (sekali, di belakang) bila pemakainya ada; fungsi terangkat, jadi urutan tidak menentukan.
 KR_MODUL = 'baru/js/layar/kas-rekening-logika.js'
-KR_PEMAKAI = ('dasbor-logika.js',)
+KR_PEMAKAI = ('dasbor-logika.js', 'serah-laci-logika.js')   # paket A (UK-6): serah laci memakai khLaciPada
 
 # paket Susut + HPP & harga minimum (owner 26 Nov 2026): Dasbor memakai susut-harga-logika (target susut, opname bulan ini, harga minimum, alarm HET) — modul itu
 # hanya membaca laporan / kendali biaya / harga / HET / stok-catat / jual, yang sudah ada di bundel Dasbor. Ikut OTOMATIS (sekali, di belakang).
@@ -150,6 +150,15 @@ SMP_MODUL = 'baru/js/layar/stok-minimum-panel.js'
 # Ikut OTOMATIS (sekali) DI DEPAN uang-logika.js bila pemakainya ada: konstanta `const` modul itu sudah hidup sebelum modul lain memanggilnya.
 AS_MODUL = 'baru/js/layar/aset-tetap-logika.js'
 AS_PEMAKAI = ('uang-logika.js',)
+# paket A (2 Des 2026): waktu tutup hari & patokan kas — modul DAUN waktu-tutup-logika.js (data/toko.js, format & pembantu saja; tanpa panggilan impor di tingkat
+# atas). Ada di MODUL_DATA; alat uji yang menyusun daftarnya sendiri tanpa MODUL_DATA mendapatkannya OTOMATIS (sekali) DI DEPAN pemakai pertamanya.
+WT_MODUL = 'baru/js/layar/waktu-tutup-logika.js'
+WT_PEMAKAI = ('uang-logika.js', 'laci-logika.js', 'jurnal-logika.js', 'kas-rekening-logika.js', 'riwayat-uang-logika.js', 'stok-catat-logika.js', 'batal-nota-logika.js', 'tutup-hari-logika.js', 'karcis-logika.js', 'laporan-logika.js', 'tutup-buku-logika.js')
+# paket A (JI-2, 2 Des 2026): karcis-logika membaca tempat pelunasan saat beli yang dicabut dengan aturan saldo per tempat (uang-logika kantongGerakan). Alat uji
+# yang memuat karcis-logika tanpa uang-logika mendapatkannya OTOMATIS (sekali, di belakang) bersama bon-pemasok-logika (TEMPAT_UANG); titipan, aset tetap &
+# antar menyusul lewat aturannya sendiri.
+UG_MODUL = ('baru/js/layar/bon-pemasok-logika.js', 'baru/js/layar/uang-logika.js')
+UG_PEMAKAI = ('karcis-logika.js',)
 # layar Laporan memakai aset-panel.js (Laporan › Aset tetap) — ikut OTOMATIS di belakang bila laporan.js ada.
 ASP_MODUL = 'baru/js/layar/aset-panel.js'
 ASP_PEMAKAI = ('laporan.js',)
@@ -216,6 +225,9 @@ PB_SUMBER = ('baru/js/layar/bon-pemasok-logika.js', 'baru/js/layar/susut-harga-l
 
 def lengkapi(daftar):
     d = list(daftar)
+    if any(os.path.basename(x) in UG_PEMAKAI for x in d) and not any(x.endswith('uang-logika.js') for x in d):
+        for m in UG_MODUL:
+            if not any(x.endswith(os.path.basename(m)) for x in d): d.append(m)
     if any(os.path.basename(x) in HJ_PEMAKAI for x in d) and not any(x.endswith('het-jual-logika.js') for x in d):
         for m in HJ_SUMBER:
             if not any(x.endswith(os.path.basename(m)) for x in d): d.append(m)
@@ -239,6 +251,9 @@ def lengkapi(daftar):
         d.append(JN_MODUL)
         for m in JN_SUMBER:
             if not any(x.endswith(os.path.basename(m)) for x in d): d.append(m)
+    if any(os.path.basename(x) in WT_PEMAKAI for x in d) and not any(x.endswith('waktu-tutup-logika.js') for x in d):
+        i = next(i for i, x in enumerate(d) if os.path.basename(x) in WT_PEMAKAI)
+        d.insert(i, WT_MODUL)
     if any(os.path.basename(x) in AS_PEMAKAI for x in d) and not any(x.endswith('aset-tetap-logika.js') for x in d):
         i = next(i for i, x in enumerate(d) if os.path.basename(x) in AS_PEMAKAI)
         d.insert(i, AS_MODUL)
@@ -332,7 +347,8 @@ var _ssm = susunSimpanMasuk; susunSimpanMasuk = function (d, w, y) { return _ssm
 
 # owner 26 Nov 2026: aset-tetap-logika.js (modul daun: toko.js + format) ikut di sini — uang-logika (laba bersih) memakainya, dan banyak alat uji menyusun daftar modulnya
 # sendiri dari MODUL_DATA tanpa lengkapi().
-MODUL_DATA = ['baru/js/data/koleksi.js', 'baru/js/data/kunci-periode.js', 'baru/js/mesin/pembantu.js', 'baru/js/data/toko.js', 'baru/js/mesin/modal-fifo.js', 'baru/js/mesin/beku.js', 'baru/js/layar/aset-tetap-logika.js']
+# paket A (2 Des 2026): waktu-tutup-logika.js (modul daun) sesudah toko.js — dibaca uang-logika, laci-logika, jurnal & buku kas harian.
+MODUL_DATA = ['baru/js/data/koleksi.js', 'baru/js/data/kunci-periode.js', 'baru/js/mesin/pembantu.js', 'baru/js/data/toko.js', 'baru/js/layar/waktu-tutup-logika.js', 'baru/js/mesin/modal-fifo.js', 'baru/js/mesin/beku.js', 'baru/js/layar/aset-tetap-logika.js']
 
 if __name__ == '__main__':
     import sys

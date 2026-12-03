@@ -62,22 +62,23 @@ function kqPeriksa(k, tindakan, w) {
   return 'Tindakan tidak dikenal';
 }
 /** Kalimat akibat tiap tindakan (jujur soal uang) — dipakai layar sebelum menulis. */
-function kqAkibat(k, tindakan) {
+function kqAkibat(k, tindakan, o) {
+  const RPk = (n) => (o && o.lihatModal === false ? '··' : RP(n));   // paket C (SL-3, 2 Des 2026): tablet tanpa hak harga beli & modal
   const st = kqStok(k); const r = kqRetur(k.id); const jml = kqJumlah(k, r); const nama = kqNama(k);
   if (tindakan === 'layak_jual') { if (r && r.kondisi === 'utuh') return 'Retur ini SUDAH tercatat kembali ke stok — yang ditutup cuma kartunya; stok tidak bertambah lagi.';
     const naik = st ? Math.round(jml * st.hpp) : 0;
-    return 'stok ' + nama + ' +' + String(jml).replace('.', ',') + ' ' + (st ? st.satuan : '') + (st ? ' (sekarang ' + String(Math.round(st.sisa * 100) / 100).replace('.', ',') + ' ' + st.satuan + ')' : '') + ' · ' + (naik > 0 ? 'laba & margin tanggal retur naik ±' + RP(naik) + ' — modal barang ini dibatalkan (taksiran modal rata-rata saat ini)' : 'modal barang ini belum bisa ditaksir (Rp0) — laba belum ikut naik')
+    return 'stok ' + nama + ' +' + String(jml).replace('.', ',') + ' ' + (st ? st.satuan : '') + (st ? ' (sekarang ' + String(Math.round(st.sisa * 100) / 100).replace('.', ',') + ' ' + st.satuan + ')' : '') + ' · ' + (naik > 0 ? 'laba & margin tanggal retur naik ±' + RPk(naik) + ' — modal barang ini dibatalkan (taksiran modal rata-rata saat ini)' : 'modal barang ini belum bisa ditaksir (Rp0) — laba belum ikut naik')
       + ' · nilai stok & kekayaan toko naik, kas tidak berubah' + (st && st.karung ? ' · barangnya karung TERBUKA: jual kiloan, bukan sack utuh' : ''); }
-  if (tindakan === 'dirework') return k.jenisAsal === 'kemasan' ? 'stok ' + nama + ' +' + jml + ' unit dengan modal per unit = rata-rata produk itu sekarang (' + RP(Math.round(st ? st.hpp : 0)) + '); laba tidak berubah hari ini' : 'stok ' + nama + ' +' + String(k.totalKg || 0).replace('.', ',') + ' kg tanpa mengubah modal per kg (nilai Rp0, tidak menyentuh laba — seragam dengan rework kemasan)';
+  if (tindakan === 'dirework') return k.jenisAsal === 'kemasan' ? 'stok ' + nama + ' +' + jml + ' unit dengan modal per unit = rata-rata produk itu sekarang (' + RPk(Math.round(st ? st.hpp : 0)) + '); laba tidak berubah hari ini' : 'stok ' + nama + ' +' + String(k.totalKg || 0).replace('.', ',') + ' kg tanpa mengubah modal per kg (nilai Rp0, tidak menyentuh laba — seragam dengan rework kemasan)';
   if (tindakan === 'dibuang') return 'Kerugiannya SUDAH tercatat waktu returnya dicatat — barang ini nol di pembukuan sejak itu; membuangnya TIDAK mengubah laba. Yang berubah cuma antrean karantina.';
   return 'Barang TIDAK masuk stok jual; uangnya (kalau pemasok mengganti) dicatat terpisah. Laba tidak berubah — kerugiannya sudah tercatat saat retur.';
 }
 /** Antrean karantina + pilihan tindakan yang boleh (dengan alasan bila tidak), plus riwayat keputusan terakhir. */
-export function daftarKarantina(w) {
+export function daftarKarantina(w, o) {
   const antre = ambilKarantina().filter((k) => (k.statusTindakan || 'belum_diputuskan') === 'belum_diputuskan').map((k) => { const r = kqRetur(k.id); const st = kqStok(k);
     const opname = r ? (k.jenisAsal !== 'kemasan' ? ambilPenyesuaianStok().filter((x) => x.merk === k.merkSumber && !x.dariRework && kqSesudah(r)(x)) : ambilPenyesuaianKemasan().filter((x) => kunciKemasan(x.namaProduk, x.ukuranKemasan) === kunciKemasan(k.namaProduk, k.ukuranKemasan) && kqSesudah(r)(x))) : [];
     return { id: String(k.id), nama: kqNama(k), kg: k.totalKg || 0, jumlah: kqJumlah(k, r), satuan: k.jenisAsal === 'kemasan' ? 'unit' : 'kg', tanggal: k.tanggal || '', catatan: k.catatan || '', jenisAsal: k.jenisAsal || 'karung', asalRetur: !!k.asalRetur, returUtuh: !!(r && r.kondisi === 'utuh'), stokDikenal: !!st,
-      opnameSesudah: opname.map((x) => (x.tanggal || '') + (x.jam ? ' ' + x.jam : '')), pilihan: TINDAKAN_KARANTINA.map(([t, label]) => { const sebab = kqPeriksa(k, t, w); return { tindakan: t, label, bisa: !sebab, sebab, akibat: sebab ? '' : kqAkibat(k, t) }; }) }; })
+      opnameSesudah: opname.map((x) => (x.tanggal || '') + (x.jam ? ' ' + x.jam : '')), pilihan: TINDAKAN_KARANTINA.map(([t, label]) => { const sebab = kqPeriksa(k, t, w); return { tindakan: t, label, bisa: !sebab, sebab, akibat: sebab ? '' : kqAkibat(k, t, o) }; }) }; })
     .sort((a, b) => a.tanggal.localeCompare(b.tanggal));
   return { antre, totalKg: antre.reduce((a, x) => a + x.kg, 0), riwayat: riwayatKarantina(8) };
 }

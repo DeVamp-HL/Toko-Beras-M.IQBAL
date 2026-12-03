@@ -21,7 +21,7 @@ SINI = os.path.dirname(os.path.abspath(__file__)); AKAR = os.path.abspath(os.pat
 sys.path.insert(0, SINI)
 import bundel_baru, uji_kunci_periode, uji_varian_merek  # noqa: E402
 JSC = '/System/Library/Frameworks/JavaScriptCore.framework/Versions/Current/Helpers/jsc'
-MODUL = uji_varian_merek.MODUL
+MODUL = uji_varian_merek.MODUL + ['baru/js/layar/titipan-logika.js']   # paket C (SCM-1/SCM-2, 2 Des 2026): koreksi kedatangan memakai tpBongkarMenunggu / tpModalPerKemasan (bundel ini tanpa lengkapi())
 LAYAR = ['baru/js/layar/stok.js', 'baru/js/layar/harga.js', 'firestore.rules', 'baru/js/layar/wadah-bernama-logika.js']
 JAM_TETAP = "var __KINI = new Date('2026-09-19T10:00:00+07:00').getTime(); Date.now = function () { return __KINI; };\n"
 

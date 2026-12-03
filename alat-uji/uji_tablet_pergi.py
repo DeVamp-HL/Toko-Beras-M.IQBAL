@@ -29,14 +29,16 @@ import os, sys, json, subprocess, tempfile
 SINI = os.path.dirname(os.path.abspath(__file__)); AKAR = os.path.abspath(os.path.join(SINI, '..'))
 sys.path.insert(0, SINI)
 import bundel_baru, uji_harga_baru as UH  # noqa: E402
+from periksa_komentar import potong  # noqa: E402
 JSC = '/System/Library/Frameworks/JavaScriptCore.framework/Versions/Current/Helpers/jsc'
 SL = 'baru/js/layar/sistem-logika.js'; KB = 'baru/js/layar/kabar-baru-logika.js'; AK = 'baru/js/data/akses.js'; HL = 'baru/js/layar/harga-logika.js'; JG = 'baru/js/layar/jaga-logika.js'
 FJ = 'functions/jaga.js'; FP = 'functions/pesan.js'; FI = 'functions/index.js'
 APP = 'baru/js/app.js'; HG = 'baru/js/layar/harga.js'; MN = 'baru/js/layar/menu.js'; UG = 'baru/js/layar/uang.js'; LC = 'baru/js/layar/lonceng.js'; TO = 'baru/js/layar/tugas-owner-panel.js'; FB = 'baru/js/data/firebase.js'
 MODUL = list(dict.fromkeys(UH.MODUL + ['baru/js/data/hemat-baca.js', 'baru/js/layar/titipan-logika.js', AK, 'baru/js/layar/bon-logika.js', 'baru/js/layar/faktur-logika.js',
                                        'baru/js/layar/banding-catat-logika.js', 'baru/js/inti/langit-logika.js', SL, KB, JG]))
-IDX = 'baru/index.html'
-LAYAR = [APP, HG, MN, UG, LC, TO, FB, FI, IDX]
+IDX = 'baru/index.html'; KK = 'baru/js/data/katalog-kasir.js'; AKL = 'baru/js/layar/akses-layar.js'
+MODUL = MODUL + [KK]   # paket C (HG-5, 2 Des 2026): pembungkus katalog HP kasir untuk putusan yang menerbitkan harga (kkSertakanBilaTerbit)
+LAYAR = [APP, HG, MN, UG, LC, TO, FB, FI, IDX, AKL]
 MODUL = list(dict.fromkeys(bundel_baru.lengkapi(MODUL)))   # modul yang dipakai modul di atas ikut (kg-liter, harga tingkat, …)
 JAM_TETAP = UH.JAM_TETAP
 
@@ -88,7 +90,10 @@ ok('tablet boleh MEMBUAT jagaLog & fotoBukti (ben & karyawan), tidak membacanya 
 var kunciApex = 'IR64 Apex|S', kunciAngsa = 'Angsa|S';   // baris katalog per kg (harga-logika: merk|S)
 pasok('persetujuan', [{ id: 801, tindakan: 'hargaJual', status: 'menunggu', mintaUid: 'uTab', teks: 'Angsa 13.800 → 14.200', usul: { kunci: kunciAngsa, nama: 'Angsa · Karung per kg', lama: 13800, baru: 14200, alasan: 'pemasok naik' } },
   { id: 802, tindakan: 'hargaJual', status: 'menunggu', mintaUid: 'uTab', teks: 'IR64 Apex 14.100 → 13.000', usul: { kunci: kunciApex, lama: 14100, baru: 13000, alasan: '' } },
-  { id: 803, tindakan: 'kabarToko', jenis: 'habis', status: 'menunggu', mintaUid: 'uTab', teks: 'Angsa HABIS' }, { id: 804, tindakan: 'belanja', status: 'menunggu', mintaUid: 'uTab', teks: 'Angsa 4 karung', pesan: { Angsa: { p: 'RODA CONTOH', k: 4 } } }]);
+  { id: 803, tindakan: 'kabarToko', jenis: 'habis', status: 'menunggu', mintaUid: 'uTab', teks: 'Angsa HABIS' }, { id: 804, tindakan: 'belanja', status: 'menunggu', mintaUid: 'uTab', teks: 'Angsa 4 karung', pesan: { Angsa: { p: 'RODA CONTOH', k: 4 } } },
+  // paket C (HG-5, 2 Des 2026): usul dibuat saat Angsa masih 13.500 (katalog sekarang 13.800) · usul bentuk lama tanpa kolom lama
+  { id: 805, tindakan: 'hargaJual', status: 'menunggu', mintaUid: 'uTab', teks: 'Angsa 13.500 → 14.200', usul: { kunci: kunciAngsa, nama: 'Angsa · Karung per kg', lama: 13500, baru: 14200, alasan: 'pemasok naik' } },
+  { id: 806, tindakan: 'hargaJual', status: 'menunggu', mintaUid: 'uTab', teks: 'Angsa → 14.200', usul: { kunci: kunciAngsa, baru: 14200 } }]);
 var P1 = susunPutusPersetujuan(801, true, '', W); var kat = (P1.dokumen || []).filter(function (d) { return d.koleksi === 'katalogHargaKarung'; });
 var T1 = susunTerbitSatu(kunciAngsa, 14200, W);
 ok('Setujui usul harga jual = terbit satu harga (katalog Angsa 14.200, catatan hargaTerbit "usul tablet") + usul disetujui', kat.length === 1 && kat[0].data.hargaPerKg === 14200 && P1.dokumen.some(function (d) { return d.koleksi === 'hargaTerbit' && d.data.dari === 'usul tablet'; })
@@ -98,6 +103,15 @@ var P2 = susunPutusPersetujuan(802, true, '', W);
 ok('usul di BAWAH modal (Apex 13.000 < 14.142) TIDAK terbit lewat Setujui — owner menerbitkannya sendiri bila disengaja', !!P2.tolak && /DI BAWAH modal/.test(P2.tolak), J(P2));
 var P3 = susunPutusPersetujuan(803, true, 'oke, besok pesan', W); var P4 = susunPutusPersetujuan(804, true, '', W);
 ok('kabar toko = dibaca + balasan; daftar belanja = disetujui (dipakai owner di Belanja)', P3.dokumen[0].data.status === 'dibaca' && P3.dokumen[0].data.balasan === 'oke, besok pesan' && P4.dokumen[0].data.status === 'disetujui', J([P3, P4]));
+// paket C (HG-5, 2 Des 2026): usul yang harganya SUDAH BERUBAH sejak usul dibuat ditolak (Setujui tidak diam-diam membalik harga yang owner ubah); katalog HP kasir jujur
+var P5 = susunPutusPersetujuan(805, true, '', W); var P6 = susunPutusPersetujuan(806, true, '', W);
+ok('usul dari harga 13.500 padahal katalog Angsa sekarang 13.800 → DITOLAK dengan kalimat; usul 801 (lama = sekarang) & usul tanpa kolom lama tetap terbit',
+  !!P5.tolak && /Angsa.* sudah Rp13\.800 sejak usul dibuat \(usulnya Rp13\.500 → Rp14\.200\)/.test(P5.tolak) && !P1.tolak && !P6.tolak && P6.dokumen.some(function (d) { return d.koleksi === 'hargaTerbit'; }), J([P5, P6.tolak]));
+var kkAman = function (r) { try { return kkSertakanBilaTerbit(r, W.kini); } catch (e) { return { galat: String(e) }; } };
+var KK1 = kkAman(P1), KK3 = kkAman(P3), KK5 = kkAman(P5);
+ok('katalog HP kasir: usul terbit dengan gerbang katalog tertutup → kabar "BELUM ikut" (tidak mengaku ikut); putusan kabar toko apa adanya; tolakan tetap { tolak } berkalimat sama (tanpa galat)',
+  /katalog HP kasir ikut\./.test(P1.patch.kabar) && /Katalog HP kasir BELUM ikut/.test(KK1.patch.kabar) && !/katalog HP kasir ikut\./.test(KK1.patch.kabar) && J(KK1.dokumen) === J(P1.dokumen)
+  && KK3 === P3 && KK5 === P5 && KK5.tolak === P5.tolak && !KK5.dokumen, J([KK1.patch, KK5]));
 var Q = ssPersetujuan(new Date(Date.now())); var q4 = Q.menunggu.find(function (x) { return x.id === '804'; });
 ok('papan Persetujuan: usul tablet bukan uang (n 0) dan tidak pernah ikut "setujui sekaligus"', Q.menunggu.filter(function (x) { return ['801', '802', '803', '804'].indexOf(x.id) >= 0; }).every(function (x) { return x.n === 0 && x.sekaligus === false; }) && /Belanja/.test(q4.saran), J(Q.menunggu));
 
@@ -161,6 +175,16 @@ var PA1 = __fj.periksaToko({ kini: kini('11:00'), jaga: hari, perangkat: [dv('10
 var PA2 = __fj.periksaToko({ kini: kini('11:15'), jaga: hari, perangkat: [dv('11:13', { antrean: 3 })], sudah: {}, antreLalu: PA1.antre });
 ok('periksaToko: ditolak server = langsung dikabarkan; antrean baru dikabarkan bila masih menunggu di pemeriksaan berikutnya', PG.kabar[0].kunci === 'gagal-cpad~uTab' && PA1.kabar.length === 0 && PA2.kabar.map(function (x) { return x.kunci; }).join() === 'antre-cpad~uTab', J([PG, PA1, PA2]));
 ok('omzet hari: Σ baris tidak batal + nota unik', J(__fj.omzetHari([{ hargaTotal: 100, trxId: 1 }, { hargaTotal: 50, trxId: 1 }, { hargaTotal: 70, trxId: 2 }, { hargaTotal: 999, trxId: 3, dibatalkan: true }])) === J({ rp: 220, nota: 2 }));
+// 2 Des 2026: rumus kabar server = rumus aplikasi (penjualanMasihBerlaku + kunciNota). Karcis darurat K1 sudah dirinci jadi dua baris nota G1 → dihitung sekali;
+// baris tablet (grupNota G2) & baris ber-id saja masing-masing satu nota
+var OB = [{ hargaTotal: 100, trxId: 1 }, { hargaTotal: 50, trxId: 1 }, { hargaTotal: 70, trxId: 2 }, { hargaTotal: 999, trxId: 3, dibatalkan: true },
+  { hargaTotal: 300, trxId: 'K1', dikoreksiOleh: 'G1' }, { hargaTotal: 180, grupNota: 'G1' }, { hargaTotal: 120, grupNota: 'G1' }, { hargaTotal: 75, grupNota: 'G2', id: 't1' }, { hargaTotal: 40, id: 'x1' }];
+ok('omzet hari server: karcis darurat yang sudah dirinci tidak terhitung dua kali; nota = grupNota / trxId / id', J(__fj.omzetHari(OB)) === J({ rp: 635, nota: 5 }), J(__fj.omzetHari(OB)));
+var OBt = OB.map(function (p, i) { return Object.assign({ id: 'ob' + i, tanggal: '2026-09-19', jam: '10:00' }, p); });
+var simpanPJ = cacheMentah('penjualan').slice(); pasok('penjualan', JSON.parse(J(OBt)));
+var appOB = { rp: ambilPenjualan().filter(function (p) { return p.tanggal === '2026-09-19'; }).reduce(function (a, p) { return a + (Number(p.hargaTotal) || 0); }, 0), nota: jumlahNota(function (t) { return t === '2026-09-19'; }) };
+ok('uji silang: omzet kabar server = Σ hargaTotal ambilPenjualan + jumlahNota aplikasi untuk hari yang sama', J(__fj.omzetHari(OBt)) === J(appOB) && appOB.rp === 635, J([__fj.omzetHari(OBt), appOB]));
+pasok('penjualan', simpanPJ);
 var NL = __fp.pesanNotif({ tindakan: 'hitungLaci', status: 'menunggu', tanggal: '2026-09-19', hitung: 1500000, dari: 'Sore' }, 'x1', { rp: 4250000, nota: 37 });
 ok('kabar hitungan laci (tutup hari) menyebut omzet & jumlah nota; tanpa angka = seperti dulu', /omzet Rp4\.250\.000 dari 37 nota/.test(NL.isi) && !/omzet/.test(__fp.pesanNotif({ tindakan: 'hitungLaci', status: 'menunggu', tanggal: '2026-09-19', hitung: 1 }, 'x2').isi), J(NL));
 var NK = __fp.pesanNotif(KS[1].data, 'k1');
@@ -210,6 +234,14 @@ def statis(t):
     ok('absen jaga ditulis tiap PIN / sidik jari berhasil (bukan owner, hanya Firestore)', 'setTimeout(() => catatJaga(op), 0);' in app and "if (!a || a.jenis === 'owner' || sumberData().jenis !== 'firestore' || !op) return;" in app and "tulisDokumen([{ koleksi: 'jagaLog', data }])" in app)
     ok('kabar toko hanya untuk nota BARU akun ini, saklar owner dihormati', "String(p.olehUid || '') === String(asli.uid || '')" in app and "if (!_ktSiap) { semua.forEach((p) => p && _ktLihat.add(String(p.id))); _ktSiap = true; return; }" in app and '.filter((x) => KT[x.data.jenis] !== false)' in app)
     ok('layar Harga staf: tampilan tablet sendiri, tidak ada yang langsung berubah', 'if (stafKini())' in hg and 'gambarStaf(' in hg)
+    # paket C (2 Des 2026): hak tablet lewat SATU gerbang per akun (akses-layar hakTabletAkun → sistem-logika ssHakTabletAkun), bukan rumus sendiri di layar
+    ok('layar Harga: hak tablet lewat satu gerbang (hakTabletAkun), tanpa rumus owner/peran sendiri', "const hakStaf = (id) => hakTabletAkun(AKUN(), id);" in hg and 'ssHakTablet(' not in hg
+       and "export const hakTabletAkun = (akun, id) => ssHakTabletAkun(akun, id);" in t[AKL])
+    # paket C (HG-5, 2 Des 2026): Setujui di papan Persetujuan membungkus putusannya — usul harga jual yang terbit membawa katalog HP kasir (kabar jujur bila belum bisa)
+    ok('papan Persetujuan: Setujui lewat kkSertakanBilaTerbit (katalog HP kasir ikut usul harga yang terbit)', "setujui: async () => { if (await tulis(kkSertakanBilaTerbit(S.susunPutusPersetujuan(st().mintaKe, true, '', waktu()), waktu().kini))) set({ mintaKe: null }); }" in mn
+       and "import { kkSertakanBilaTerbit } from '../data/katalog-kasir.js';" in mn)
+    ub = hg[hg.index('function usulBelanja() {'):]; ub = '\n'.join(potong(l)[0] for l in ub[:ub.index('\n  function ')].split('\n'))   # kode saja, komentar dibuang
+    ok('kirim daftar belanja dari tablet: const w = waktu() hidup (bukan tertelan komentar, 2 Des 2026) sebelum w.idUnik()', 0 <= ub.find('const w = waktu();') < ub.find('w.idUnik()'))
     ok('Menu tablet: kartu tugas owner + input foto (change), papan Persetujuan "lihat foto", setelan kabar', '${kartuTugasStaf(s, { akun: akunM, kini: kini() })}\n      ${kartuTugasOwner(s, { akun: akunM })}' in mn and "ev.target.closest('[data-to-foto]')" in mn and 'gambarFotoBukti(s, m.tugasId)' in mn and '${gambarKabarToko(s)}' in mn)
     ok('tugas: foto hanya untuk tugas wajib foto, tersimpan dulu baru jawabannya', "${t.wajibFoto ? h`<div class=\"tombol-baris\"" in to and 'const F = await foto.simpan(data); if (F && F.gagal) return' in to)
     ok('Uang: Minta foto di titipan menunggu + rekap absen di Upah', 'data-aksi="ukMintaFoto"' in ug and "kbSusunTugasOwner('Foto bukti titipan '" in ug and 'JG.jgRekapOrang(nama, iso(), 7)' in ug and ug.count('${absen}') == 3)
@@ -249,14 +281,25 @@ RUSAK = [
     ('server: kabar dobel sehari', FJ, "const tambah = (kunci, judul, isi) => { if (!sudah[kunci]) out.push(", "const tambah = (kunci, judul, isi) => { if (true) out.push("),
     ('server: perangkat owner dikira tablet', FJ, "String(p.id || '').indexOf('~') < 0 ||", ""),
     ('server: antrean sesaat langsung dikabarkan', FJ, "if (k.antreLalu && Number(k.antreLalu[p.id]) > 0) tambah(", "tambah("),
+    ('server: karcis darurat yang dirinci ikut terhitung lagi', FJ, "if (!p || p.dibatalkan || p.dikoreksiOleh) return;", "if (!p || p.dibatalkan) return;"),
+    ('server: nota dikunci trxId saja', FJ, "nota[String(p.grupNota || p.trxId || p.id)] = true;", "if (p.trxId !== undefined && p.trxId !== null) nota[String(p.trxId)] = true;"),
     ('server: omzet hilang dari kabar tutup', FP, "+ (tambah && Number(tambah.nota) > 0 ? ' · omzet '", "+ (false ? ' · omzet '"),
     ('server: tugas owner tidak sampai tablet', FP, "(d.tindakan !== 'pesanOwner' && d.tindakan !== 'tugasOwner')", "d.tindakan !== 'pesanOwner'"),
     ('tablet: absen tidak ditulis', APP, "setTimeout(() => catatJaga(op), 0);", ""),
+    ('usul belanja: const w tertelan komentar lagi', HG, ".slice(0, 500); const w = waktu();   // owner 28 Nov 2026: per harga, seperti daftar owner", ".slice(0, 500);   // owner 28 Nov 2026: per harga, seperti daftar owner const w = waktu();"),
     ('tablet: Harga tetap tertutup untuk staf ber-hak', APP, "(t === 'harga' && !!a && bisaBekerja(a) && a.jenis !== 'owner' && ssHakTablet(a.peran, 'harga'))", "false"),
     ('nav: petak Harga tampil juga di HP owner', APP, "|| (el.dataset.staf === '1' && (!a || a.jenis === 'owner'));", ";"),
     ('nav: petak Harga sesudah Menu', IDX, '<div data-tujuan="harga" data-staf="1" hidden>', '<div data-tujuan="hargaX" data-staf="1" hidden>'),
     ('tablet: saklar kabar diabaikan', APP, ".filter((x) => KT[x.data.jenis] !== false)", ""),
     ('firebase: foto nota tertutup untuk akun bertanda', FB, "status.akun.hakFotoNota === true", "false"),
+    # paket C (2 Des 2026): satu gerbang hak tablet
+    ('hak tablet: layar Harga kembali menghitung sendiri', HG, "const hakStaf = (id) => hakTabletAkun(AKUN(), id);", "const hakStaf = (id) => { const a = AKUN(); return !a || a.jenis === 'owner' || ssHakTablet(a.peran, id); };"),
+    # paket C (HG-5, 2 Des 2026)
+    ('HG-5: usul yang harganya sudah berubah tetap terbit', HL, "if (o && o.lama !== undefined && o.lama !== null && Math.round(Number(o.lama) || 0) !== Math.round(b0.lamaN || 0)) return", "if (false) return"),
+    ('HG-5: papan Persetujuan tidak mengirim harga lama usul', SL, "susunTerbitSatu(String(u.kunci || ''), u.baru, w, { lama: u.lama })", "susunTerbitSatu(String(u.kunci || ''), u.baru, w)"),
+    ('HG-5: pembungkus katalog identitas (kabar tetap mengaku katalog ikut)', KK, "  return kkSertakanKiriman(r, kini);\n}", "  return r;\n}"),
+    ('HG-5: tolakan masuk pembungkus katalog (galat)', KK, "if (!r || r.tolak || !Array.isArray(r.dokumen) || !r.dokumen.some(", "if (!r.dokumen.some("),
+    ('HG-5: Setujui di Menu tanpa pembungkus katalog', MN, "tulis(kkSertakanBilaTerbit(S.susunPutusPersetujuan(st().mintaKe, true, '', waktu()), waktu().kini))", "tulis(S.susunPutusPersetujuan(st().mintaKe, true, '', waktu()))"),
 ]
 
 

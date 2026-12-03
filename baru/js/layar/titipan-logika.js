@@ -16,10 +16,13 @@
 //     kedatangan itu, jadi modal barang & kas keluar laci bertanggal datangnya, sama seperti owner mencatatnya sendiri) dan BAYAR BON PEMASOK lewat supir
 //     (tablet cukup nominal + pemasok; owner MEMILIH bonnya saat menyetujui, bawaan = bon kedatangan titipan itu bila masih terbuka). Plus KABAR barang
 //     masuk (tindakan 'barangMasuk'): bukan uang, owner menandainya "sudah diperiksa" — seperti pesan.
-import { cacheMentah, ambilPengeluaranHarian, ambilKasbonMutasi, ambilSemuaBatch, ambilUtangPemasokMutasi, tolakKunci, tolakKunciTanggal } from '../data/toko.js';
-import { kunciPelanggan } from '../mesin/pembantu.js';
+//  7. KEMASAN JADI (paket C, SCM-1, 2 Des 2026): upah bongkar / ongkos kirim yang disetujui ikut masuk MODAL PER KEMASAN pasangan beli-jadi tiap baris kemasan
+//     jadi kedatangan itu (tpSelaraskanBeliJadi) — sama dengan owner mencatat bongkarnya sendiri (satu rumus tpModalPerKemasan, dipakai hitungMasuk juga).
+import { cacheMentah, ambilPengeluaranHarian, ambilKasbonMutasi, ambilSemuaBatch, ambilUtangPemasokMutasi, ambilProduksi, tolakKunci, tolakKunciTanggal } from '../data/toko.js';
+import { kunciPelanggan, kunciKemasan } from '../mesin/pembantu.js';
 import { RP, tanggalPendek } from '../inti/format.js';
 import { hitungBayar } from './bon-pemasok-logika.js';
+import { hitungHppMerkDalamBatch } from '../mesin/beku.js';
 
 export const TP_TINDAKAN = 'uangKeluar';
 export const TP_PESAN = 'pesan';
@@ -104,10 +107,14 @@ export function tpSusunPesan(teks, akun, w) {
   return { dokumen: [{ koleksi: 'persetujuan', data }], patch: { kabar: 'Pesan terkirim ke owner', kabarAwas: false } };
 }
 /** Titipan & pesan dari akun ini: yang masih menunggu (semua) + yang sudah diputus dalam `hari` hari terakhir, terbaru di atas. */
-export function tpMilikSaya(akun, kiniIso, hari) {
-  const batas = tpMundur(kiniIso, hari === undefined ? 7 : hari);
+/** paket C (SL-3, owner 2 Des 2026 "semua rupiah beli ditutup"): harga beli LALU (' (lalu Rp…)') dibuang dari kalimat untuk tablet tanpa hak 'Lihat harga beli &
+ *  modal' — harga yang diketik tablet sendiri & tanda "harga beda" tetap. */
+export const tpTanpaHargaLalu = (teks) => String(teks || '').replace(/ \(lalu Rp[\d.]+\)/g, '');
+export function tpMilikSaya(akun, kiniIso, hari, o) {
+  const batas = tpMundur(kiniIso, hari === undefined ? 7 : hari); const tutup = !!(o && o.lihatBeli === false);
   return cacheMentah('persetujuan').filter((m) => (m.tindakan === TP_TINDAKAN || m.tindakan === TP_PESAN || m.tindakan === TP_KABAR) && milik(m, akun)
-    && ((m.status || 'menunggu') === 'menunggu' || String(m.tanggal || '') >= batas)).sort(urutTerbaru).map(tpBaris);
+    && ((m.status || 'menunggu') === 'menunggu' || String(m.tanggal || '') >= batas)).sort(urutTerbaru).map(tpBaris)
+    .map((b) => (tutup ? Object.assign({}, b, { teks: tpTanpaHargaLalu(b.teks), ringkas: tpTanpaHargaLalu(b.ringkas), hargaBeda: b.hargaBeda.map((x) => Object.assign({}, x, { lalu: null })) }) : b));
 }
 function tpMundur(iso, hari) {
   const t = new Date(String(iso || '').slice(0, 10) + 'T00:00:00Z'); if (!isFinite(t.getTime())) return '';
@@ -149,9 +156,49 @@ export function tpMenungguSampai(iso) {
   const x = cacheMentah('persetujuan').filter((m) => m.tindakan === TP_TINDAKAN && (m.status || 'menunggu') === 'menunggu' && (!iso || String(m.tanggal || '') <= iso));
   return { n: x.length, rp: x.reduce((a, m) => a + Math.round(Number(m.nominal) || 0), 0), kalimat: x.length ? x.length + ' titipan uang keluar dari tablet masih menunggu persetujuan (' + RP(x.reduce((a, m) => a + Math.round(Number(m.nominal) || 0), 0)) + ') — uangnya sudah keluar dari laci, buku belum. Putus dulu di Uang › Uang keluar supaya laci tidak tampak kurang.' : '' };
 }
+/**
+ * paket C (SCM-2, 2 Des 2026): titipan upah bongkar / ongkos kirim dari tablet yang MASIH MENUNGGU untuk satu kedatangan → { n, rp, ongkir, kalimat }.
+ * Penjaga koreksi kedatangan (susunSimpanMasuk): bongkar yang diketik owner di koreksi + titipannya disetujui = terhitung dua kali (penjaga dobel
+ * sudahDitulis hanya mengenali titipan yang tercatat di bongkarTitipan).
+ */
+export function tpBongkarMenunggu(batchId) {
+  const id = String(batchId === undefined || batchId === null ? '' : batchId);
+  const x = id ? cacheMentah('persetujuan').filter((m) => m && m.tindakan === TP_TINDAKAN && tpJenis(m) === 'bongkar' && (m.status || 'menunggu') === 'menunggu' && String(m.batchId || '') === id) : [];
+  const rp = x.reduce((a, m) => a + Math.round(Number(m.nominal) || 0), 0); const ongkir = x.filter((m) => m.ongkir === true).reduce((a, m) => a + Math.round(Number(m.nominal) || 0), 0);
+  return { n: x.length, rp, ongkir, kalimat: x.length ? 'Upah bongkar / ongkos kirim kedatangan ini masih TITIPAN dari tablet yang menunggu (' + RP(rp) + ') — putus dulu di Uang › Uang keluar atau Persetujuan; jangan diketik di sini (terhitung dua kali)' : '' };
+}
 /** Uang yang sudah ditulis untuk titipan ini (penjaga dobel): pengeluaranHarian / kasbonMutasi / bayar bon ber-dariPersetujuan = id, upah bongkar di kedatangan. */
 const sudahDitulis = (id) => ambilPengeluaranHarian().some((h) => String(h.dariPersetujuan || '') === String(id)) || ambilKasbonMutasi().some((k) => String(k.dariPersetujuan || '') === String(id))
   || ambilUtangPemasokMutasi().some((u) => String(u.dariPersetujuan || '') === String(id)) || ambilSemuaBatch().some((b) => Array.isArray(b.bongkarTitipan) && b.bongkarTitipan.indexOf(String(id)) >= 0);
+/**
+ * paket C (SCM-1, 2 Des 2026): modal per kemasan beli-jadi = (nilai baris + porsi upah bongkar & ongkos kirim menurut kg) ÷ jumlah kemasan, dua angka di
+ * belakang koma. SATU rumus untuk kedatangan yang dicatat owner (stok-catat-logika hitungMasuk) dan titipan upah bongkar / ongkos kirim yang disetujui.
+ */
+export function tpModalPerKemasan(subtotal, alokasi, unit) { return Math.round((subtotal + alokasi) / unit * 100) / 100; }
+/**
+ * paket C (SCM-1): kedatangan yang biaya bongkarnya baru berubah (bBaru) → pasangan beli-jadi tiap baris KEMASAN JADI ditulis ulang dengan modal per kemasan
+ * yang memuat porsi biaya barunya (rumus mesin hitungHppMerkDalamBatch atas SEMUA baris — sama dengan owner mencatat bongkarnya sendiri). Dulu persetujuan
+ * titipan hanya menaikkan biayaBongkar kedatangan: porsi baris kemasan keluar dari laci tanpa masuk modal mana pun (baris bal dilewati buku karung).
+ * → { dokumen: [produksiKemasan …] } (kosong bila tanpa baris kemasan) atau { tolak } bila pasangannya tidak ketemu / lebih dari satu / baris bal sistem lama.
+ */
+export function tpSelaraskanBeliJadi(bBaru, w, teks) {
+  const b = bBaru || {}; const bal = hitungHppMerkDalamBatch(b.merkList || [], Number(b.biayaBongkar) || 0).filter((m) => m && m.bentuk === 'bal');
+  if (!bal.length) return { dokumen: [] };
+  const TOLAK = { tolak: 'Kedatangan ini memuat kemasan jadi yang catatan beli-jadinya tidak ketemu — upah bongkar / ongkos kirim tidak bisa dibagi ke modal kemasannya. Betulkan jenisnya jadi Belanja toko, atau tolak' };
+  const pasangan = ambilProduksi().filter((p) => p && p.beliJadi === true && !p.dikoreksiOleh && String(p.dariBatch || '') === String(b.id));
+  const dokumen = [];
+  for (const m of bal) {
+    if (m.kemasanJadi !== true) return TOLAK;   // bal sistem lama: modal per bag-nya tidak dihitung ulang dari sini
+    const cocok = pasangan.filter((p) => kunciKemasan(p.namaProduk, p.ukuranKemasan) === kunciKemasan(m.merk, m.ukuranBag));
+    if (cocok.length !== 1) return TOLAK;
+    const p = cocok[0]; const unit = Number(m.jumlahPcs) || Number(m.jumlahBal) || 0; if (!(unit > 0)) return TOLAK;
+    const kp = tolakKunci('produksiKemasan', p, 'modal kemasan jadinya tidak bisa ditulis ulang'); if (kp) return { tolak: kp };
+    const modal = tpModalPerKemasan(Number(m.subtotalHarga) || 0, m.alokasiBongkar, unit);
+    dokumen.push({ koleksi: 'produksiKemasan', data: Object.assign({}, p, { hppPerUnit: modal, modalPerUnit: modal,
+      riwayat: (Array.isArray(p.riwayat) ? p.riwayat : []).concat([{ teks: 'modal per kemasan dihitung ulang: ' + (teks || 'biaya bongkar kedatangan berubah'), tanggal: w.tanggal, jam: w.jam }]) }) });
+  }
+  return { dokumen };
+}
 /**
  * Putus satu titipan / pesan. keputusan: 'setuju' | 'tolak' | 'dibaca' (pesan). isi = { nominal, teks, jenis, nama } (setuju — betulan owner; kosong = apa
  * adanya) · { alasan } (tolak) · { balasan } (dibaca, boleh kosong). Hasil { dokumen, patch } atau { tolak }.
@@ -186,7 +233,7 @@ export function tpSusunPutus(id, keputusan, isi, w) {
   const tgl = String(m.tanggal || w.tanggal); const jam = String(m.jam || w.jam);
   const kunci = tolakKunciTanggal(tgl, ''); if (kunci) return { tolak: 'Titipan bertanggal ' + tanggalPendek(tgl) + ': ' + kunci };
   const oleh = siapa + ' (disetujui owner)';
-  let uang; let arti;
+  let uang; let arti; let tambahan = [];
   if (jenis === 'bongkar') {
     // upah bongkar → kedatangannya (modal barang + kas keluar laci bertanggal datang, rumus mesin yang sama dengan bongkar yang dicatat owner)
     const b = ambilSemuaBatch().find((x) => String(x.id) === String(m.batchId || ''));
@@ -197,6 +244,10 @@ export function tpSusunPutus(id, keputusan, isi, w) {
     uang = { koleksi: 'batchMasuk', data: Object.assign({}, b, { biayaBongkar: (Number(b.biayaBongkar) || 0) + n, bongkarTitipan: (Array.isArray(b.bongkarTitipan) ? b.bongkarTitipan : []).concat([String(m.id)]), riwayat },
       ok ? { ongkosKirim: Math.round(Number(b.ongkosKirim) || 0) + n } : {}) };
     arti = nmB + ' ' + RP(n) + ' masuk modal kedatangan ' + String(b.pemasok || '') + ' ' + tanggalPendek(b.tanggal || tgl) + ' (dari laci)';
+    // paket C (SCM-1): pasangan beli-jadi baris kemasan jadi ikut ditulis ulang di kiriman yang sama — semua pintu (Uang, Persetujuan, setujui sekaligus,
+    // owner di tablet) lewat sini; betulan nominal owner ikut terpakai (n sudah dihitung)
+    const SB = tpSelaraskanBeliJadi(uang.data, w, nmB + ' ' + RP(n) + ' dari titipan tablet (' + siapa + ') disetujui owner'); if (SB.tolak) return { tolak: SB.tolak }; tambahan = SB.dokumen;
+    if (tambahan.length) arti += ' · modal ' + tambahan.length + ' kemasan jadi ikut dihitung ulang';
   } else if (jenis === 'bayarBon') {
     // bayar bon pemasok lewat supir → owner memilih bonnya (bawaan tpBonPilihan); satu pembayaran satu bon, tidak melebihi sisa (aturan Bon pemasok)
     const P = tpBonPilihan(m.id, new Date(w.kini)); const bonId = KOSONG(o.bonId) ? P.bawaan : String(o.bonId);
@@ -220,7 +271,7 @@ export function tpSusunPutus(id, keputusan, isi, w) {
   if (o.bonDipilih) baru.bonId = String(o.bonDipilih);
   if (ubah) Object.assign(baru, { koreksiOwner: true, nominalAsli: Math.round(Number(m.nominal) || 0), jenisAsli: tpJenis(m), teksAsli: String(m.teks || ''), namaAsli: String(m.namaPegawai || ''),
     nominal: n, jenis, teks, namaPegawai: nama });
-  return { dokumen: [{ koleksi: 'persetujuan', data: baru }, uang],
+  return { dokumen: [{ koleksi: 'persetujuan', data: baru }, uang].concat(tambahan),
     patch: { kabar: 'Titipan ' + siapa + ' disetujui' + (ubah ? ' dengan betulan' : '') + ' · laci berkurang ' + RP(n) + ' pada ' + tanggalPendek(tgl) + ' ' + jam + ' · ' + arti, kabarAwas: false } };
 }
 

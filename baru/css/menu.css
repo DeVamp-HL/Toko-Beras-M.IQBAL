@@ -121,6 +121,8 @@ main.layar-menu.masuk > header, main.layar-menu.masuk > .mn-gulir > .jalur, main
 .pg-saklar { position: relative; width: 40px; height: 22px; border-radius: 11px; background: var(--seg); border: 1px solid var(--kaca-tepi); cursor: pointer; flex: none; transition: background-color 220ms ease; }
 .pg-saklar::after { content: ''; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: var(--redup); transition: transform 220ms cubic-bezier(.2,.8,.2,1), background-color 220ms ease; }
 .pg-saklar.nyala { background: var(--seg-aktif); } .pg-saklar.nyala::after { transform: translateX(18px); background: var(--emas-garis); }
+/* K34 sanggahan (3 Des 2026): tab Aturan pengingat di akun bukan owner = hanya melihat — saklar & penerima tampak terkunci, bukan tombol yang diam saat diketuk */
+.pg-aturan.lihat .pg-saklar, .pg-aturan.lihat .seg { cursor: default; pointer-events: none; opacity: 0.55; }
 .pg-baris { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; min-height: 46px; padding: 5px 8px; border-radius: 12px; border: 1px solid transparent; cursor: pointer; font-size: 12.5px; transition: border-color 220ms ease; }
 .pg-baris.aktif { border-color: var(--emas-garis); } .pg-baris.lewat { border-left: 3px solid var(--awas); }
 .pg-baris .n { font-family: "Bodoni Moda", Georgia, serif; font-size: 14px; white-space: nowrap; text-align: right; }

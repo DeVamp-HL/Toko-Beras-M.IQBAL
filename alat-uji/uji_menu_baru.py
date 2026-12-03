@@ -4,6 +4,8 @@
 uji_menu_baru.py — uji logika layar MENU & SISTEM sistem baru (baru/js/layar/menu-logika.js + sistem-logika.js) di jsc.
 KOTAK PASIR (NAMA & ANGKA CONTOH, bukan pelanggan/pemasok toko), jam dikunci 19 Sep 2026 10:00 WIB (Sabtu, pagi).
 Kalau ada backup-batch-*.json lokal (asap): angka laci = mesin beku; berkas cadangan sistem baru memuat SEMUA koleksi cadangan lama.
+K34 (owner 2 Des 2026, sistem-lonceng · SL-4): pengingat diselesaikan / ditunda OWNER saja — logika (ssPengingatOwner, pendengar pengingat Penjaga laci = rules
+v28), LAYAR Menu ASLI di jsc (pemuat modul ES uji_layar_mulus) sebagai tablet / karyawan / owner (L1–L9), statis penolak langkah pertama penangan.
 
     python3 alat-uji/uji_menu_baru.py            → N lulus · 0 gagal
     python3 alat-uji/uji_menu_baru.py --kontrol  → logika yang dirusak wajib ketahuan (jalankan HANYA sesudah 0 gagal)
@@ -178,6 +180,13 @@ ok('persetujuan: 2 menunggu (terbaru dulu: m1 lalu m2), 1 riwayat; yang kecil (�
 ok('putus: menolak tanpa alasan DITOLAK; menolak beralasan → status ditolak + alasan; menyetujui → disetujui; yang sudah diputus ditolak lagi', !!susunPutusPersetujuan('m1', false, '', W).tolak && susunPutusPersetujuan('m1', false, 'jatah habis', W).dokumen[0].data.status === 'ditolak' && susunPutusPersetujuan('m1', false, 'jatah habis', W).dokumen[0].data.alasanTolak === 'jatah habis' && susunPutusPersetujuan('m2', true, '', W).dokumen[0].data.status === 'disetujui' && !!susunPutusPersetujuan('m0', true, '', W).tolak);
 // sanggahan rules 7 Okt: permintaan NEGO (m1) tidak pernah ikut setujui sekaligus — dilihat satu per satu, angkanya dihitung ulang owner (bukan nominal kiriman)
 ok('setujui semua yang kecil: hanya m2 (260.000); m1 (nego) tetap menunggu — dilihat satu per satu', susunSetujuiKecil(W).dokumen.length === 1 && susunSetujuiKecil(W).dokumen[0].data.id === 'm2' && /1 permintaan nego dilihat satu per satu/.test(susunSetujuiKecil(W).patch.kabar), J(susunSetujuiKecil(W)));
+// paket C (2 Des 2026): SATU gerbang hak tablet per AKUN (ssHakTabletAkun → akses-layar hakTabletAkun, dipakai harga.js) — bentuk aturanToko/peran.hakTablet data toko 28 Nov
+var HK = { karyawan: { fotoNota: true }, ben: { hargaJual: true, notaPemasok: true, belanja: true, harga: true, catatHargaBeli: true, fotoNota: true } };
+var HTA = function (hak, f) { return denganCacheSementara([{ koleksi: 'aturanToko', data: { id: 'peran', hakTablet: hak } }], f); };
+var BENa = { jenis: 'aktif', peran: 'ben', nama: 'Penjaga A', uid: 'u-ben' }, KRYa = { jenis: 'aktif', peran: 'karyawan', nama: 'Orang B', uid: 'u-kry' };
+var hk1 = HTA(HK, function () { return [ssHakTabletAkun(null, 'hargaBeli'), ssHakTabletAkun({ jenis: 'owner', nama: 'Owner' }, 'hargaBeli'), ssHakTabletAkun(BENa, 'hargaBeli'), ssHakTabletAkun(BENa, 'harga'), ssHakTabletAkun(KRYa, 'fotoNota')]; });
+var hk2 = HTA({ karyawan: {}, ben: Object.assign({}, HK.ben, { hargaBeli: true }) }, function () { return ssHakTabletAkun(BENa, 'hargaBeli'); });
+ok('hak tablet per akun (satu gerbang): tanpa akun / owner selalu boleh; Penjaga laci tanpa "harga beli" → TIDAK, dengan → boleh; Karyawan + foto nota (khusus Penjaga laci) → TIDAK', J(hk1) === J([true, true, false, true, false]) && hk2 === true, J([hk1, hk2]));
 // ---- SS3 CADANGAN
 var BK = ssBerkasCadangan(KINI);
 ok('berkas cadangan: versi 5 bentuk sistem lama + koleksi baru; penjualan 10, batchMasuk 3; jejak & denyut TIDAK ikut; era null; nama berkas bertanggal', BK.isi.versi === 5 && BK.isi.penjualan.length === 10 && BK.isi.batchMasuk.length === 3 && BK.isi.logAktivitas === undefined && BK.isi.perangkatStatus === undefined && BK.isi.eraTutupBuku === null && BK.nama === 'backup-batch-miqbal-2026-09-19.json' && BK.isi.pindahStok.length === 2, J(Object.keys(BK.isi)) + ' ' + BK.dokumen);
@@ -226,6 +235,46 @@ ok('pengingat pajak: jenis baru "Setoran PPh final bulan lalu" (H-3, penerima Ow
 // ---- bentuk dokumen: semua yang ditulis punya id & koleksi yang dikenal koleksi.js
 var semuaDok = [].concat(PH.dokumen, CC.dokumen, susunPindahStok('Angsa', 'toko', 'gudang', 50, 'Ben', W).dokumen, susunSelesaiPengingat(pg('bon|402'), '', W).dokumen, susunPutusPersetujuan('m2', true, '', W).dokumen, susunAturSistem('cadangan', { simpanHari: 60 }, W).dokumen);
 ok('dokumen: semua punya id & koleksi yang ada di koleksi.js', semuaDok.every(function (d) { return d.data && d.data.id !== undefined && KOLEKSI.some(function (k) { return k.nama === d.koleksi; }); }), J(semuaDok.map(function (d) { return d.koleksi + ':' + d.data.id; })));
+// ---- K34 (owner 2 Des 2026, sistem-lonceng · SL-4): pengingat diselesaikan / ditunda OWNER saja; tablet Penjaga laci MEMBACA keadaannya (rules v28)
+var BEN34 = { jenis: 'aktif', peran: 'ben', nama: 'Penjaga A', uid: 'u-b' }, KRY34 = { jenis: 'aktif', peran: 'karyawan', nama: 'Karyawan A', uid: 'u-k' }, OWN34 = { jenis: 'owner', peran: 'owner', nama: 'Owner', uid: 'u-o' };
+ok('K34: yang menyelesaikan / menunda / mengatur pengingat = owner (tanpa akun = owner, membaca cadangan); Penjaga laci & karyawan tidak; kalimatnya menyuruh mengabari owner',
+  ssPengingatOwner(OWN34) && ssPengingatOwner(null) && !ssPengingatOwner(BEN34) && !ssPengingatOwner(KRY34)
+  && /diselesaikan atau ditunda owner/.test(SS_PENGINGAT_OWNER) && /kabari owner lewat Obrolan di lonceng/.test(SS_PENGINGAT_OWNER) && /diatur owner/.test(SS_PENGINGAT_ATUR_OWNER));
+var nmP34 = function (a) { return pendengarPeran(a).map(function (p) { return p.nama; }); };
+ok('K34 (rules v28): tablet Penjaga laci mendengar koleksi pengingat (sekali); karyawan TIDAK; owner tetap',
+  nmP34(BEN34).filter(function (n) { return n === 'pengingat'; }).length === 1 && nmP34(KRY34).indexOf('pengingat') < 0 && nmP34(OWN34).indexOf('pengingat') >= 0, J([nmP34(BEN34).length, nmP34(KRY34).length]));
+// K34-T (owner 3 Des 2026, "tutup lebih rapat"): server hanya memberi tablet keadaan pengingat bertanda tablet == true → pendengar tablet WAJIB menyaring
+var sr34 = function (a) { var p = pendengarPeran(a).filter(function (x) { return x.nama === 'pengingat'; })[0]; return p ? p.saring || null : 'tidak ada'; };
+ok('K34-T pendengar: pengingat di tablet Penjaga laci disaring tablet == true (tanpa saringan server menolak seluruh pendengar); pendengar owner tanpa saringan',
+  J(sr34(BEN34)) === J({ kolom: 'tablet', nilai: true }) && sr34(OWN34) === null, J([sr34(BEN34), sr34(OWN34)]));
+var dobel34 = SS_JENIS_PENGINGAT.filter(function (j) { return (SS_PENGINGAT_TABLET.indexOf(j.id) >= 0) === (SS_PENGINGAT_KHUSUS_OWNER.indexOf(j.id) >= 0); }).map(function (j) { return j.id; });
+ok('K34-T daftar: tiap jenis pengingat ada di TEPAT SATU daftar (tablet / owner saja) — jenis baru tanpa tempat = gagal; uang & laci & pajak & kejutan owner saja',
+  dobel34.length === 0 && SS_PENGINGAT_TABLET.concat(SS_PENGINGAT_KHUSUS_OWNER).every(function (id) { return SS_JENIS_PENGINGAT.some(function (j) { return j.id === id; }); })
+  && ['pajak', 'setor', 'rekening', 'kejutan', 'anggaran', 'susut', 'hpp', 'harga', 'untungKg', 'kas', 'laci', 'jelaskan'].every(function (id) { return SS_PENGINGAT_KHUSUS_OWNER.indexOf(id) >= 0 && !ssPengingatTablet(id); }), J(dobel34));
+var pgT34 = function (id, jenis) { return { id: id, jenis: jenis, kunci: id, jatuh: '2026-09-21', teks: 'Uji ' + jenis, sisa: 0, tunda: 0, tundaKali: 0, selesai: false }; };
+var tb34 = function (r) { return r && r.dokumen ? r.dokumen[0].data.tablet : 'tolak'; };
+ok('K34-T dokumen: selesai / tunda / WA menulis tablet true untuk jenis tablet (bon, kemasan, cadangan, janji) dan false untuk jenis owner (pajak, kas, laci)',
+  tb34(susunSelesaiPengingat(pgT34('kemasan|x', 'kemasan'), '', W)) === true && tb34(susunTundaPengingat(pgT34('cadangan|x', 'cadangan'), W)) === true && tb34(susunTundaPengingat(pg('bon|401'), W)) === true
+  && tb34(susunWaPengingat(KINI, pg('janji|pak darto|2026-09-17'), W, false)) === true
+  && tb34(susunSelesaiPengingat(pgT34('pajak|x', 'pajak'), '', W)) === false && tb34(susunTundaPengingat(pgT34('kas|x', 'kas'), W)) === false && tb34(susunSelesaiPengingat(pgT34('laci|x', 'laci'), '', W)) === false,
+  J([tb34(susunSelesaiPengingat(pgT34('kemasan|x', 'kemasan'), '', W)), tb34(susunSelesaiPengingat(pgT34('pajak|x', 'pajak'), '', W))]));
+// keadaan yang terbaca = pengingat yang dibereskan owner hilang dari daftar aktif (tablet sebelum v28 tidak punya keadaan: tetap tampil)
+var PG34 = cacheMentah('pengingat').slice(); var adaCad34 = function () { return ssPengingat(KINI, LOKAL).aktif.some(function (p) { return p.id === 'cadangan|2026-09-16'; }); };
+var sudah34 = adaCad34(); pasok('pengingat', []); var tanpa34 = adaCad34(); pasok('pengingat', PG34);
+ok('K34: pengingat cadangan 16 Sep yang diselesaikan owner hilang dari daftar aktif bila keadaannya terbaca; tanpa keadaan (tablet sebelum v28) tetap tampil', !sudah34 && tanpa34 && !adaCad34(), J([sudah34, tanpa34]));
+// sanggahan K34 (3 Des 2026): kalimat tablet tetap menunjuk tempat mencatat UANG (bayaran pelanggan → Pelanggan → Bon, hak tablet BUAT_STAF.piutangMutasi) dan yang
+// Penjaga laci ISI sendiri di lembar Pengingat (cek gudang & kalender kepatuhan, BUAT_STAF.cekGudang / kepatuhanCek) — dulu "tablet hanya melihat" menghapus keduanya
+var kal34 = function (jenis, a) { return ssPengingatKalimatLihat({ jenis: jenis }, a); };
+ok('sanggahan K34: panel tablet untuk uang PELANGGAN (janji bayar, faktur, hari tagih) = catat dulu bayarannya di Pelanggan → Bon, lalu kabari owner; jenis lain (bon pemasok, cadangan, gudang…) = kalimat owner biasa',
+  ['janji', 'faktur', 'tagih'].every(function (j) { return kal34(j, BEN34) === SS_PENGINGAT_BAYAR_PELANGGAN && kal34(j, KRY34) === SS_PENGINGAT_BAYAR_PELANGGAN; })
+  && ['bon', 'cadangan', 'opname', 'kantong', 'pajak'].every(function (j) { return kal34(j, BEN34) === SS_PENGINGAT_OWNER; })
+  && /catat dulu bayarannya di Pelanggan → Bon/.test(SS_PENGINGAT_BAYAR_PELANGGAN) && /diselesaikan atau ditunda owner/.test(SS_PENGINGAT_BAYAR_PELANGGAN) && /kabari owner lewat Obrolan di lonceng/.test(SS_PENGINGAT_BAYAR_PELANGGAN)
+  && BUAT_STAF.piutangMutasi.indexOf('ben') >= 0 && BUAT_STAF.piutangMutasi.indexOf('karyawan') >= 0, J([kal34('janji', BEN34), kal34('bon', BEN34)]));
+var kk34B = ssPengingatKakiLihat(BEN34), kk34K = ssPengingatKakiLihat(KRY34);
+ok('sanggahan K34: kaki tab Kalender — Penjaga laci: cek timbangan & gudang DAN kalender kepatuhan diisi di sini; karyawan: tidak (hak ben, rules v19 / v22); keduanya: bayaran pelanggan di Pelanggan → Bon; tidak ada "hanya melihat"',
+  /^Cek timbangan & gudang dan kalender kepatuhan diisi di sini — pilih barisnya\. Pengingat lain diselesaikan atau ditunda owner\./.test(kk34B) && !/gudang|kepatuhan/.test(kk34K) && /^Pengingat diselesaikan atau ditunda owner\./.test(kk34K)
+  && [kk34B, kk34K].every(function (k) { return /Bayaran pelanggan tetap dicatat di Pelanggan → Bon\.$/.test(k) && !/hanya melihat/.test(k); })
+  && BUAT_STAF.cekGudang.join() === 'ben' && BUAT_STAF.kepatuhanCek.join() === 'ben', J([kk34B, kk34K]));
 print(JSON.stringify({ lulus: lulus, gagal: gagal }));
 """
 
@@ -286,6 +335,184 @@ def jalur_menu(ganti=None):
     return out
 
 
+
+# ---------- K34 · LAYAR ASLI Menu › Toko ini › Pengingat (pemuat modul ES uji_layar_mulus, DOM longgar — tanpa peramban), kotak pasir di atas ----------
+MN = 'baru/js/layar/menu.js'; SSL = 'baru/js/layar/sistem-logika.js'
+TAMPIL_K34 = r"""
+__KINI = new __DateAsli('2026-09-19T03:00:00.000Z').getTime();   // 19 Sep 2026 10:00 WIB = jam kotak pasir
+var sessionStorage = localStorage;
+var DOMM = __E['baru/js/inti/dom.js'], GR = __E['baru/js/inti/gerak.js'], D = __E['baru/js/data/toko.js'], SL = __E['baru/js/layar/sistem-logika.js'];
+DOMM.pasang = function (akar, isi) { var s = isi && isi.__mentah ? isi.html : String(isi || ''); akar.__html = s; akar.__ids = {}; akar.firstElementChild = s ? {} : null; };
+var DELEGASI_ASLI = DOMM.delegasi; DOMM.delegasi = function (akar, p) { akar.__aksi = p; DELEGASI_ASLI(akar, p); };
+GR.gulirkan = function () {}; GR.sekali = function () {}; GR.terbangkan = function () {};
+// penghitung penyusun dokumen pengingat yang dipanggil layar (S.susun…): menolak SEBELUM menyusun = 0 panggilan
+var SUSUN = {}; ['susunSelesaiPengingat', 'susunTundaPengingat', 'susunWaPengingat', 'susunSaklarPengingat', 'susunKePengingat'].forEach(function (f) { var asli = SL[f]; SL[f] = function () { SUSUN[f] = (SUSUN[f] || 0) + 1; return asli.apply(this, arguments); }; });
+__sambungSemua();
+__E['baru/js/inti/kunci.js'].setelKunci(false);
+Object.keys(KOTAK).forEach(function (n) { D.pasok(n, KOTAK[n]); });
+D.setelSumber('firestore', '');
+var TULIS = []; D.setelPenulis({ tulis: function (daftar, hapus) { TULIS.push((daftar || []).map(function (x) { return x.koleksi + ':' + (x.data && x.data.id); })); D.terapkanKeCache((daftar || []).concat((hapus || []).map(function (x) { return { koleksi: x.koleksi, hapus: x.id }; }))); return Promise.resolve({ ok: true }); },
+  hapus: function () { return Promise.resolve({ ok: true }); } });
+var J = JSON.stringify, H = { cek: [] };
+function ok(nama, syarat, ket) { H.cek.push({ nama: nama, ok: !!syarat, ket: syarat ? '' : String(ket === undefined ? '' : (typeof ket === 'string' ? ket : J(ket))).slice(0, 900) }); }
+function blok(nama, f) { try { f(); } catch (e) { ok(nama + ': GALAT ' + String((e && e.message) || e), false, String((e && e.stack) || e)); } }
+var OWNER = { jenis: 'owner', peran: 'owner', nama: 'Owner', uid: 'u-owner', email: 'owner@contoh.invalid' };
+var BEN = { jenis: 'aktif', peran: 'ben', nama: 'Penjaga A', uid: 'u-tab', operatorId: 'o1', email: 'tablet@contoh.invalid' };
+var KRY = { jenis: 'aktif', peran: 'karyawan', nama: 'Karyawan A', uid: 'u-kry', operatorId: 'o2', email: 'karyawan@contoh.invalid' };
+var AKUN = BEN;
+var LOK = function () { return { antre: [], idPerangkat: 'p-tab', namaPerangkat: 'Tablet', pemegang: null, lokasi: null, koleksiSiap: 56, koleksiTotal: 56, offline: false, pajak: [], uang: [], peringatan: [], patuh: [], gudang: [] }; };
+var opsi = { akun: function () { return AKUN; }, gantiMode: function () {}, mode: function () { return 'gelap'; }, sekarang: function () { return null; }, statusRingkas: function () { return 'UJI'; },
+  pindah: function () {}, lokal: LOK, antreLokal: function () { return { belum: [], ditolak: [] }; }, statusUang: function () { return null; } };
+function __tuntas() { __kurasMikro(); __bingkai(); __kurasMikro(); }
+function __sisa() { for (var i = 0; i < 200 && (__raf.length || __timer.length); i++) { if (__raf.length) __bingkai(); else { __jam += 100; __jalanTimer(__jam); } } }
+var PG_AWAL = D.cacheMentah('pengingat').slice(), AT_AWAL = D.cacheMentah('aturan').slice();
+function pasangMenu(akun) { AKUN = akun; D.pasok('pengingat', PG_AWAL); D.pasok('aturanToko', AT_AWAL); TULIS = []; SUSUN = {};
+  var a = new __El('main'); var L = __E['baru/js/layar/menu.js'].pasangLayarMenu(a, opsi); L.tampilkan(true); __tuntas(); __sisa(); L.buka('pengingat'); __tuntas(); __sisa();
+  return { a: a, L: L, s: function () { return L.keadaan.baca(); }, setel: function (p) { L.keadaan.setel(p); __tuntas(); __sisa(); }, html: function () { return a.__html || ''; } }; }
+function aksi(X, nama, ds) { var r = X.a.__aksi[nama](ds || {}); __kurasMikro(); __tuntas(); __sisa(); return r; }
+function ketik(X, nama, v) { X.a.__aksi[nama](v, { dataset: {} }); __tuntas(); __sisa(); }
+function selesaikan(r) { var hasil = null; Promise.resolve(r).then(function () { hasil = 'ok'; }, function (e) { hasil = 'galat ' + e; }); __kurasMikro(); __tuntas(); __sisa(); __kurasMikro(); return hasil; }
+var JANJI = 'janji|pak darto|2026-09-17', BON = 'bon|401';
+var TOMBOL = ['data-aksi="selesaiG"', 'data-aksi="tundaG"', 'data-aksi="waG"', 'data-ketik="catatanG"'];
+var ATUR = ['data-aksi="saklarG"', 'data-aksi="keG"', 'data-aksi="bukaAtur"'];
+var ada = function (h, xs) { return xs.filter(function (x) { return h.indexOf(x) >= 0; }); };
+var panel = function (h) { var i = h.indexOf('data-k="panel-g"'); return i < 0 ? '' : h.slice(i, h.indexOf('data-k="ket-kal"', i)); };
+var kakiKal = function (h) { var i = h.indexOf('data-k="ket-kal"'); return i < 0 ? '' : h.slice(i, h.indexOf('</div>', i)); };
+var ESC = DOMM.esc;
+
+// ==================== L1–L4 · TABLET Penjaga laci: kalimat, bukan tombol; aksi menolak SEBELUM menyusun ====================
+blok('L1', function () {
+  var X = pasangMenu(BEN); var h0 = X.html();
+  ok('L1a tablet: lembar Pengingat terbuka (kalender & daftar), janji bayar Pak Darto ada di daftar; tanpa pintu Atur, kaki tab = kalimat akun bukan owner (ssPengingatKakiLihat)',
+    h0.indexOf('data-k="kal-g"') >= 0 && h0.indexOf('data-k="g-' + JANJI + '"') >= 0 && ada(h0, ATUR).length === 0
+    && h0.indexOf('data-k="ket-kal" style="font-size: 11px;">' + ESC(SL.ssPengingatKakiLihat(BEN)) + '</div>') >= 0, [ada(h0, ATUR), kakiKal(h0)]);
+  var k0 = kakiKal(h0);
+  ok('L1a2 (sanggahan K34) kaki tab Kalender Penjaga laci: cek timbangan & gudang dan kalender kepatuhan DIISI di sini, bayaran pelanggan dicatat di Pelanggan → Bon; tidak menulis "tablet hanya melihat"',
+    k0.indexOf('Cek timbangan &amp; gudang dan kalender kepatuhan diisi di sini') >= 0 && k0.indexOf('Pelanggan → Bon') >= 0 && h0.indexOf('tablet hanya melihat') < 0, k0);
+  aksi(X, 'pilihG', { id: JANJI }); var h1 = X.html(); var p1 = panel(h1);
+  ok('L1b tablet memilih janji bayar (jenis yang dulu punya SELESAI · tunda · kirim WA): panel tanpa kotak catatan & tanpa tombol, berisi kalimat owner — sanggahan K34: '
+    + 'panelnya sendiri menyuruh mencatat bayaran pelanggan dulu di Pelanggan → Bon (tablet boleh: BUAT_STAF.piutangMutasi)',
+    X.s().pilihG === JANJI && p1 !== '' && ada(h1, TOMBOL).length === 0 && p1.indexOf('data-k="pg-owner"') >= 0 && p1.indexOf(SL.SS_PENGINGAT_BAYAR_PELANGGAN) >= 0
+    && p1.indexOf('catat dulu bayarannya di Pelanggan → Bon') >= 0 && p1.indexOf('diselesaikan atau ditunda owner') >= 0, [ada(h1, TOMBOL), p1.slice(0, 600)]);
+  aksi(X, 'pilihG', { id: BON }); var h2 = X.html();
+  ok('L1c tablet memilih bon pemasok (SELESAI · tunda): juga kalimat owner, tanpa tombol; bukan uang pelanggan = tanpa Pelanggan → Bon', X.s().pilihG === BON && ada(h2, TOMBOL).length === 0
+    && panel(h2).indexOf(SL.SS_PENGINGAT_OWNER) >= 0 && panel(h2).indexOf('Pelanggan → Bon') < 0, [ada(h2, TOMBOL), panel(h2).slice(0, 400)]);
+});
+blok('L2', function () {
+  var X = pasangMenu(BEN); aksi(X, 'pilihG', { id: JANJI }); ketik(X, 'catatanG', 'sudah bayar');
+  var hasil = ['selesaiG', 'tundaG', 'waG'].map(function (n) { X.setel({ kabar: '', kabarAwas: false }); var r = aksi(X, n); var st = selesaikan(r); return { n: n, janji: typeof (r && r.then) === 'function', st: st, kabar: X.s().kabar, awas: X.s().kabarAwas, pilih: X.s().pilihG }; });
+  ok('L2 tablet mengetuk SELESAI / tunda / kirim WA lewat penangan aslinya: ditolak berkalimat owner, penyusun dokumen pengingat TIDAK dipanggil, tidak ada yang ditulis, pilihan tetap',
+    hasil.every(function (x) { return x.janji && x.st === 'ok' && x.kabar === SL.SS_PENGINGAT_OWNER && x.awas === true && x.pilih === JANJI; }) && J(SUSUN) === '{}' && TULIS.length === 0
+    && !D.cacheMentah('pengingat').some(function (p) { return String(p.id) === JANJI; }), [hasil, SUSUN, TULIS]);
+});
+blok('L3', function () {
+  var X = pasangMenu(BEN); X.setel({ tabS: { pengingat: 'aturan' } }); var h = X.html();
+  ok('L3a tablet di tab Aturan: saklar & penerima tanpa ketukan, tanpa pintu Atur; kalimat "diatur owner"',
+    h.indexOf('data-k="aturan-g"') >= 0 && ada(h, ATUR).length === 0 && h.indexOf('data-k="atur-owner"') >= 0 && h.indexOf(SL.SS_PENGINGAT_ATUR_OWNER) >= 0 && h.indexOf('class="pg-saklar') >= 0, ada(h, ATUR));
+  var kelasA = h.match(/class="pg-aturan [^"]*"/g) || [];
+  ok('L3c (sanggahan K34) tablet di tab Aturan: kalimat "diatur owner" di ATAS baris pertama (dulu sesudah 27 baris), tiap baris bertanda terkunci (kelas lihat → menu.css tanpa ketukan)',
+    h.indexOf('data-k="atur-owner"') >= 0 && h.indexOf('data-k="atur-owner"') < h.indexOf('class="pg-aturan') && kelasA.length > 20 && kelasA.every(function (k) { return / lihat"$/.test(k); }),
+    [h.indexOf('data-k="atur-owner"'), h.indexOf('class="pg-aturan'), kelasA.length, kelasA.filter(function (k) { return !/ lihat"$/.test(k); }).slice(0, 3)]);
+  var hasil = [['saklarG', { jenis: 'bon' }], ['keG', { jenis: 'bon', nama: 'Owner' }], ['bukaAtur', {}]].map(function (x) { X.setel({ kabar: '' }); selesaikan(aksi(X, x[0], x[1])); return { n: x[0], kabar: X.s().kabar, atur: X.s().atur }; });
+  ok('L3b tablet memanggil saklar / penerima / Atur lewat penangan aslinya: ditolak berkalimat, penyusun tidak dipanggil, tidak ada yang ditulis, lembar Atur tidak terbuka',
+    hasil.every(function (x) { return x.kabar === SL.SS_PENGINGAT_ATUR_OWNER && !x.atur; }) && J(SUSUN) === '{}' && TULIS.length === 0, [hasil, SUSUN, TULIS]);
+});
+blok('L4', function () {
+  var X = pasangMenu(KRY); aksi(X, 'pilihG', { id: JANJI }); var h = X.html(); selesaikan(aksi(X, 'selesaiG'));
+  ok('L4 akun karyawan: sama — kalimat owner (janji bayar: catat bayarannya dulu di Pelanggan → Bon, karyawan boleh), tanpa tombol, SELESAI ditolak sebelum menyusun',
+    ada(h, TOMBOL).length === 0 && panel(h).indexOf(SL.SS_PENGINGAT_BAYAR_PELANGGAN) >= 0
+    && X.s().kabar === SL.SS_PENGINGAT_OWNER && J(SUSUN) === '{}' && TULIS.length === 0, [ada(h, TOMBOL), SUSUN, panel(h).slice(0, 400)]);
+  var k4 = kakiKal(h);
+  ok('L4b (sanggahan K34) kaki tab Kalender karyawan: bayaran pelanggan di Pelanggan → Bon; TIDAK menyebut cek gudang / kalender kepatuhan (hak Penjaga laci, rules v19 / v22)',
+    k4.indexOf('>' + ESC(SL.ssPengingatKakiLihat(KRY))) >= 0 && k4.indexOf('Pelanggan → Bon') >= 0 && !/gudang|kepatuhan/.test(k4) && h.indexOf('tablet hanya melihat') < 0, k4);
+});
+// ==================== L5 · keadaan pengingat terbaca di tablet (rules v28) = yang dibereskan owner hilang ====================
+blok('L5', function () {
+  var X = pasangMenu(BEN); var h0 = X.html();
+  D.terapkanKeCache([{ koleksi: 'pengingat', data: { id: JANJI, jenis: 'janji', kunci: 'pak darto', jatuh: '2026-09-17', teks: 'contoh', tanggal: '2026-09-19', jam: '09:55', status: 'selesai', catatan: 'dibayar', tundaHari: 0, tundaKali: 0 } }]); __tuntas(); __sisa();
+  var h1 = X.html(); aksi(X, 'pilihG', { id: JANJI }); var p1 = panel(X.html());
+  ok('L5 owner menyelesaikan janji Pak Darto di HP → tablet yang membaca keadaannya tidak lagi mendaftarnya; dipilih = "Sudah selesai · dibayar", tanpa kalimat & tanpa tombol',
+    h0.indexOf('data-k="g-' + JANJI + '"') >= 0 && h1.indexOf('data-k="g-' + JANJI + '"') < 0 && /Sudah selesai · dibayar/.test(p1) && p1.indexOf('data-k="pg-owner"') < 0 && ada(p1, TOMBOL).length === 0, p1.slice(0, 400));
+});
+// ==================== L6–L9 · OWNER: lembar & penangan seperti sebelum K34 ====================
+blok('L6', function () {
+  var X = pasangMenu(OWNER); var h0 = X.html(); aksi(X, 'pilihG', { id: JANJI }); var h1 = X.html(); var p1 = panel(h1);
+  ok('L6 owner: pintu Atur ada; janji bayar dipilih = kotak catatan + SELESAI + tunda + kirim WA; tanpa kalimat tablet',
+    h0.indexOf('data-aksi="bukaAtur"') >= 0 && ada(p1, TOMBOL).length === 4 && p1.indexOf('data-k="pg-owner"') < 0 && h1.indexOf(SL.SS_PENGINGAT_OWNER) < 0
+    && h0.indexOf('Yang lewat tidak bisa dihapus — diselesaikan dengan catatan') >= 0, [ada(p1, TOMBOL), p1.slice(0, 500)]);
+});
+blok('L7', function () {
+  var X = pasangMenu(OWNER); aksi(X, 'pilihG', { id: JANJI }); ketik(X, 'catatanG', 'dibayar tunai'); var st = selesaikan(aksi(X, 'selesaiG'));
+  var d = D.cacheMentah('pengingat').find(function (p) { return String(p.id) === JANJI; }) || {};
+  ok('L7 owner SELESAI janji bayar: penyusun dipanggil sekali, satu dokumen pengingat ditulis (status selesai, catatan), pilihan ditutup',
+    st === 'ok' && SUSUN.susunSelesaiPengingat === 1 && J(TULIS) === J([['pengingat:' + JANJI]]) && d.status === 'selesai' && d.catatan === 'dibayar tunai' && X.s().pilihG === null, [SUSUN, TULIS, d, X.s().kabar]);
+});
+blok('L8', function () {
+  var X = pasangMenu(OWNER); aksi(X, 'pilihG', { id: BON }); var st = selesaikan(aksi(X, 'tundaG'));
+  var d = D.cacheMentah('pengingat').find(function (p) { return String(p.id) === BON; }) || {};
+  ok('L8 owner tunda bon pemasok: penyusun dipanggil sekali, dokumen pengingat status tunda (tundaKali 1)', st === 'ok' && SUSUN.susunTundaPengingat === 1 && J(TULIS) === J([['pengingat:' + BON]]) && d.status === 'tunda' && d.tundaKali === 1, [SUSUN, TULIS, d]);
+});
+blok('L9', function () {
+  var X = pasangMenu(OWNER); X.setel({ tabS: { pengingat: 'aturan' } }); var h = X.html();
+  ok('L9a owner di tab Aturan: saklar, penerima & pintu Atur bisa diketuk; tanpa kalimat tablet & tanpa tanda terkunci', ada(h, ATUR).length === 3 && h.indexOf('data-k="atur-owner"') < 0 && h.indexOf(' lihat"') < 0, ada(h, ATUR));
+  var st = selesaikan(aksi(X, 'saklarG', { jenis: 'bon' })); var tulisSaklar = J(TULIS); aksi(X, 'bukaAtur');
+  ok('L9b owner saklar bon pemasok: penyusun dipanggil, aturanToko/pengingat ditulis; Atur pengingat terbuka', st === 'ok' && SUSUN.susunSaklarPengingat === 1 && tulisSaklar === J([['aturanToko:pengingat']]) && X.s().atur && X.s().atur.id === 'pengingat', [SUSUN, tulisSaklar, X.s().atur]);
+});
+// ==================== L10 · sanggahan K34: Penjaga laci MENYELESAIKAN cek gudang yang lewat di lembar yang sama (kakinya tidak boleh bilang "hanya melihat") ====================
+blok('L10', function () {
+  __KINI = new __DateAsli('2026-09-23T03:00:00.000Z').getTime();   // 23 Sep 2026 10:00 WIB: cek terakhir 13 Sep + 7 hari = lewat 3 hari
+  try {
+    var GD = 'gudang|2026-09-20'; var X = pasangMenu(BEN); var h0 = X.html(); var k0 = kakiKal(h0); var i0 = h0.indexOf('data-k="g-' + GD + '"');
+    aksi(X, 'pilihG', { id: GD }); var h1 = X.html();
+    ['timbangan', 'palet', 'bocor', 'lembap', 'kutu'].forEach(function (x) { aksi(X, 'cgHal', { hal: x, v: '1' }); }); var st = selesaikan(aksi(X, 'cgSimpan')); var h2 = X.html();
+    ok('L10 (sanggahan K34) 23 Sep: cek gudang lewat 3 hari di daftar Penjaga laci; kaki tab = "cek timbangan & gudang … diisi di sini" (bukan "hanya melihat"); dipilih = SIMPAN CEK; '
+      + 'disimpan = satu dokumen cekGudang & barisnya hilang',
+      i0 >= 0 && /lewat 3 hari/.test(h0.slice(i0, h0.indexOf('</div></div>', i0))) && k0.indexOf('Cek timbangan &amp; gudang') >= 0 && k0.indexOf('hanya melihat') < 0
+      && h1.indexOf('data-aksi="cgSimpan"') >= 0 && st === 'ok' && TULIS.length === 1 && TULIS[0].length === 1 && /^cekGudang:cg-2026-09-23-/.test(TULIS[0][0])
+      && /^Cek timbangan & gudang tersimpan — semua beres/.test(X.s().kabar) && h2.indexOf('data-k="g-' + GD + '"') < 0, [i0, k0, st, TULIS, X.s().kabar]);
+  } finally { __KINI = new __DateAsli('2026-09-19T03:00:00.000Z').getTime(); }
+});
+print('@@HASIL@@' + J(H));
+"""
+
+
+def layar_pengingat(ganti=None):
+    """K34 · layar Menu ASLI di jsc (pemuat modul ES uji_layar_mulus) di atas KOTAK: tablet / karyawan / owner. → (cek [(nama, ok, ket)], galat)."""
+    import modul_es  # noqa: E402
+    import uji_layar_mulus as ULM  # noqa: E402
+    try: js, peta, urut = modul_es.bundel([MN], ULM.LINGKUNGAN, ganti or None)
+    except AssertionError as e: return [], 'KONTROL BASI: ' + str(e)[:200]
+    kode = js + '\nvar KOTAK = ' + json.dumps(KOTAK) + ';\n' + TAMPIL_K34
+    with tempfile.NamedTemporaryFile('w', suffix='.js', delete=False, encoding='utf-8') as f: f.write(kode); p = f.name
+    try: r = subprocess.run([JSC, p], capture_output=True, text=True, env=dict(os.environ, TZ='Asia/Jakarta'), timeout=600)
+    finally: os.unlink(p)
+    out = r.stdout or ''; i = out.find('@@HASIL@@')
+    if i < 0: return [], 'JSC JATUH (layar Pengingat): ' + (r.stderr or out)[-900:]
+    return [(c['nama'], c['ok'], c['ket']) for c in json.loads(out[i + 9:].strip().split('\n')[0])['cek']], ''
+
+
+def statis_k34(teks=None):
+    """K34 · statis menu.js: tiap penangan selesaiG / tundaG / waG / saklarG / keG MENOLAK bukan owner sebagai langkah PERTAMA (sebelum S.ssPengingat / S.susun…)."""
+    t = teks if teks is not None else open(os.path.join(AKAR, MN), encoding='utf-8').read(); g = []
+    for n, kal in (('selesaiG', 'SS_PENGINGAT_OWNER'), ('tundaG', 'SS_PENGINGAT_OWNER'), ('waG', 'SS_PENGINGAT_OWNER'), ('saklarG', 'SS_PENGINGAT_ATUR_OWNER'), ('keG', 'SS_PENGINGAT_ATUR_OWNER')):
+        i = t.find('    ' + n + ': async ('); b = t[i:t.find('\n', i)] if i >= 0 else ''
+        p = b.find('{ if (pgBukanOwner()) return set({ kabar: S.' + kal + ', kabarAwas: true });'); s = b.find('S.susun'); q = b.find('S.ssPengingat(')
+        if p < 0 or (s >= 0 and s < p) or (q >= 0 and q < p): g.append('menu.js ' + n + ': penolak bukan owner bukan langkah pertama (sebelum menyusun)')
+    if "const pgBukanOwner = () => !S.ssPengingatOwner(opsi.akun ? opsi.akun() : null);" not in t: g.append('menu.js: pgBukanOwner tidak memakai ssPengingatOwner akun yang masuk')
+    if "if (id === 'pengingat' && pgBukanOwner()) return set({ kabar: S.SS_PENGINGAT_ATUR_OWNER, kabarAwas: true });" not in t: g.append('menu.js bukaAtur: Atur pengingat tidak menolak bukan owner')
+    return g
+
+CSS_MN = 'baru/css/menu.css'
+ATURAN_LIHAT_CSS = '.pg-aturan.lihat .pg-saklar, .pg-aturan.lihat .seg { cursor: default; pointer-events: none; opacity: 0.55; }'
+
+
+def statis_k34_css(teks=None):
+    """Sanggahan K34 · menu.css: saklar & penerima tab Aturan di akun bukan owner (kelas lihat) tampak TERKUNCI — tanpa kursor tangan, tanpa ketukan, redup.
+    Tanpa aturan ini 27 saklar & 54 pil tetap berbentuk tombol (.pg-saklar / .seg = cursor: pointer) padahal ketukannya diam."""
+    t = teks if teks is not None else open(os.path.join(AKAR, CSS_MN), encoding='utf-8').read()
+    return [] if ATURAN_LIHAT_CSS in t else ['menu.css: saklar & penerima tab Aturan pengingat (akun bukan owner, kelas lihat) tidak bertanda terkunci: ' + ATURAN_LIHAT_CSS[:60]]
+
+
 def lokasi_belum_ada(teks=None):
     """39b-19 tinjauan v2: Menu › Lokasi — omzet Rp0 / minus karena retur tidak boleh ditulis "belum ada" kalau notanya ada (tiga keadaan kosong)."""
     t = teks if teks is not None else open(os.path.join(AKAR, 'baru/js/layar/menu.js'), encoding='utf-8').read(); g = []
@@ -327,6 +554,8 @@ if __name__ == '__main__':
             'jejak "sampai" walau masih di antrean': js.replace("sampai: !tunda.has((l.koleksi || '') + '|' + String(l.idDok || ''))", "sampai: true"),
             'hak owner bisa diubah (dua penjaga dilepas)': js.replace("if (peran === 'owner') return { tolak: 'Hak owner tidak diubah", "if (false) return { tolak: 'Hak owner tidak diubah").replace("if (p === 'owner' || !SS_HAK_BAWAAN[p]) { tolak = tolak || 'Hak owner tidak diubah — owner selalu boleh semuanya'; return; }", "if (!SS_HAK_BAWAAN[p]) { o.hak[p] = {}; }"),
             'menolak permintaan tanpa alasan diterima': js.replace("if (!setuju && ssKosong(alasan)) return { tolak:", "if (false) return { tolak:"),
+            'hak tablet per akun selalu boleh (satu gerbang dibuka)': js.replace("function ssHakTabletAkun(akun, id) { return !akun || akun.jenis === 'owner' || ssHakTablet(akun.peran, id); }", "function ssHakTabletAkun(akun, id) { return true; }"),
+            'hak tablet per akun: owner ditanya per peran': js.replace("function ssHakTabletAkun(akun, id) { return !akun || akun.jenis === 'owner' || ssHakTablet(akun.peran, id); }", "function ssHakTabletAkun(akun, id) { return !akun || ssHakTablet(akun.peran, id); }"),
             'setujui sekaligus melampaui batas': js.replace("const kecil = P.menunggu.filter((m) => m.sekaligus && m.n <= P.batas);", "const kecil = P.menunggu;"),
             'jejak & denyut ikut ke berkas cadangan': js.replace("if (SS_TAK_DICADANGKAN[k.nama]) return; isi[k.nama]", "isi[k.nama]"),
             'kuota tidak memperingatkan di atas ambang': js.replace("awas: pct !== null && pct >= A.ambangKuota, sisaHari", "awas: false, sisaHari"),
@@ -362,6 +591,58 @@ if __name__ == '__main__':
         gL = lokasi_belum_ada(Tr) if Tr != T else ['BASI']
         print(('BERBUNYI ' if gL and gL != ['BASI'] else 'DIAM!!   ') + '39b-19: Lokasi menulis "belum ada" untuk omzet Rp0 bernota → ' + (gL[0] if gL else '-'))
         if not gL or gL == ['BASI']: kode = 3
+        # K34 (owner 2 Des 2026): pengingat owner saja — layar asli (modul_es, jangkar wajib tepat 1×), statis penangan, logika & pendengar
+        rusak['K34: penyelesai pengingat = siapa saja (ssPengingatOwner selalu benar)'] = js.replace("const ssPengingatOwner = (akun) => !akun || akun.jenis === 'owner';", "const ssPengingatOwner = (akun) => true;")
+        rusak['K34: tablet Penjaga laci tidak mendengar pengingat (pendengarPeran)'] = js.replace("\n  if (akun.peran === 'ben') BACA_BEN_PENGINGAT.forEach((n) => out.push({ nama: n, saring: PENGINGAT_SARING }));", "")
+        # K34-T (owner 3 Des 2026, rules v28 "tutup lebih rapat"): saringan pendengar tablet & tanda tablet di dokumen pengingat
+        rusak['K34-T: pendengar pengingat tablet tanpa saringan tablet == true'] = js.replace("BACA_BEN_PENGINGAT.forEach((n) => out.push({ nama: n, saring: PENGINGAT_SARING }));", "BACA_BEN_PENGINGAT.forEach((n) => out.push({ nama: n }));")
+        rusak['K34-T: opname kejutan (owner saja) ikut daftar tablet'] = js.replace("const SS_PENGINGAT_TABLET = ['bon',", "const SS_PENGINGAT_TABLET = ['kejutan', 'bon',")
+        rusak['K34-T: dokumen pengingat tanpa tanda tablet'] = js.replace("tambahan, { tablet: ssPengingatTablet(p.jenis) }) });", "tambahan) });")
+        rusak['K34-T: semua dokumen pengingat bertanda tablet (pajak & uang ikut terbaca)'] = js.replace("{ tablet: ssPengingatTablet(p.jenis) }", "{ tablet: true }")
+        rusak['K34: karyawan ikut mendengar pengingat'] = js.replace("if (akun.peran === 'ben') BACA_BEN_PENGINGAT.forEach(", "BACA_BEN_PENGINGAT.forEach(")
+        # sanggahan K34 (3 Des 2026): petunjuk uang pelanggan & tugas Penjaga laci di kalimat tablet
+        rusak['sanggahan K34: panel tablet tanpa Pelanggan → Bon (kalimat owner untuk semua jenis)'] = js.replace("const ssPengingatKalimatLihat = (p, akun) => (p && SS_PENGINGAT_UANG_PELANGGAN.indexOf(p.jenis) >= 0 && ssBuatStaf(akun, 'piutangMutasi') ? SS_PENGINGAT_BAYAR_PELANGGAN : SS_PENGINGAT_OWNER);", "const ssPengingatKalimatLihat = (p, akun) => SS_PENGINGAT_OWNER;")
+        rusak['sanggahan K34: faktur pelanggan tidak dianggap uang pelanggan'] = js.replace("const SS_PENGINGAT_UANG_PELANGGAN = ['janji', 'faktur', 'tagih'];", "const SS_PENGINGAT_UANG_PELANGGAN = ['janji', 'tagih'];")
+        rusak['sanggahan K34: kaki Penjaga laci tanpa cek gudang'] = js.replace("ssBuatStaf(akun, 'cekGudang') ? 'cek timbangan & gudang' : ''", "''")
+        rusak['sanggahan K34: kaki karyawan ikut menyebut cek gudang'] = js.replace("ssBuatStaf(akun, 'cekGudang') ? 'cek timbangan & gudang' : ''", "'cek timbangan & gudang'")
+        rusak['sanggahan K34: kaki tanpa Pelanggan → Bon'] = js.replace("(ssBuatStaf(akun, 'piutangMutasi') ? ' Bayaran pelanggan tetap dicatat di Pelanggan → Bon.' : '')", "''")
+        mnT = open(os.path.join(AKAR, MN), encoding='utf-8').read()
+        PANEL_K34 = " : lihat ? h`<div class=\"pita-info\" data-k=\"pg-owner\" style=\"font-size: 12px;\">${S.ssPengingatKalimatLihat(p, akunPg)}</div>` : h`<input class=\"ketik-nama\""
+        KAKI_K34 = "<div class=\"ket\" data-k=\"ket-kal\" style=\"font-size: 11px;\">${S.ssPengingatKakiLihat(akunPg)}</div>"
+        ATUR_ATAS_K34 = "${lihat ? h`<div class=\"pita-info\" data-k=\"atur-owner\" style=\"font-size: 12px;\">${S.SS_PENGINGAT_ATUR_OWNER}</div>` : ''}"
+        for nmK, gK in [('cabang bukan owner dibuang dari panel (kotak catatan & tombol kembali di tablet)', {MN: [(PANEL_K34, " : h`<input class=\"ketik-nama\"")]}),
+                        ('kalimat owner hilang dari panel tablet (diganti kosong)', {MN: [("data-k=\"pg-owner\" style=\"font-size: 12px;\">${S.ssPengingatKalimatLihat(p, akunPg)}</div>", "data-k=\"pg-owner\" style=\"font-size: 12px;\"></div>")]}),
+                        # sanggahan K34 (3 Des 2026): Pelanggan → Bon di panel, kaki tab yang benar per akun, tab Aturan bertanda terkunci dengan kalimat di atas
+                        ('panel tablet kembali ke kalimat owner tanpa Pelanggan → Bon', {MN: [("${S.ssPengingatKalimatLihat(p, akunPg)}", "${S.SS_PENGINGAT_OWNER}")]}),
+                        ('kaki tab Kalender tablet kembali "tablet hanya melihat"', {MN: [(KAKI_K34, "<div class=\"ket\" data-k=\"ket-kal\" style=\"font-size: 11px;\">Pengingat yang lewat diselesaikan atau ditunda owner — tablet hanya melihat.</div>")]}),
+                        ('kaki tab Kalender dihitung untuk owner (akun yang masuk diabaikan)', {MN: [(KAKI_K34, "<div class=\"ket\" data-k=\"ket-kal\" style=\"font-size: 11px;\">${S.ssPengingatKakiLihat(null)}</div>")]}),
+                        ('kalimat "diatur owner" kembali ke BAWAH daftar tab Aturan', {MN: [(ATUR_ATAS_K34, ''), ("      ${lihat ? '' : pintuAtur('Atur hari sebelum, lama & batas tunda',", "      ${lihat ? h`<div class=\"ket\" data-k=\"atur-owner\" style=\"font-size: 11px;\">${S.SS_PENGINGAT_ATUR_OWNER}</div>` : pintuAtur('Atur hari sebelum, lama & batas tunda',")]}),
+                        ('baris tab Aturan tablet tanpa tanda terkunci (kelas lihat)', {MN: [("${a.nyala ? '' : 'mati'}${lihat ? ' lihat' : ''}", "${a.nyala ? '' : 'mati'}")]}),
+                        ('kalimat Pelanggan → Bon ditempel ke panel owner juga (lembar owner berubah)', {SSL: [("export const SS_PENGINGAT_UANG_PELANGGAN = ['janji', 'faktur', 'tagih'];", "export const SS_PENGINGAT_UANG_PELANGGAN = ['janji', 'faktur', 'tagih', 'bon'];")]}),
+                        ('saklar tab Aturan tetap bisa diketuk tablet', {MN: [("${lihat ? h`<span class=\"pg-saklar ${a.nyala ? 'nyala' : ''}\"></span>` : h`", "${false ? h`<span class=\"pg-saklar ${a.nyala ? 'nyala' : ''}\"></span>` : h`")]}),
+                        ('pintu Atur tetap tampil di tablet (kaki tab Kalender)', {MN: [("      ${lihat ? h`<div class=\"ket\" data-k=\"ket-kal\"", "      ${false ? h`<div class=\"ket\" data-k=\"ket-kal\"")]}),
+                        ('selesaiG tanpa penolak bukan owner', {MN: [("    selesaiG: async () => { if (pgBukanOwner()) return set({ kabar: S.SS_PENGINGAT_OWNER, kabarAwas: true }); ", "    selesaiG: async () => { ")]}),
+                        ('tundaG menolak SESUDAH menyusun dokumen', {MN: [("    tundaG: async () => { if (pgBukanOwner()) return set({ kabar: S.SS_PENGINGAT_OWNER, kabarAwas: true }); const p = S.ssPengingat(kini(), lokal()).sumber.find((x) => x.id === st().pilihG); ",
+                                                                         "    tundaG: async () => { const p = S.ssPengingat(kini(), lokal()).sumber.find((x) => x.id === st().pilihG); S.susunTundaPengingat(p, waktu()); if (pgBukanOwner()) return set({ kabar: S.SS_PENGINGAT_OWNER, kabarAwas: true }); ")]}),
+                        ('waG tanpa penolak bukan owner', {MN: [("    waG: async () => { if (pgBukanOwner()) return set({ kabar: S.SS_PENGINGAT_OWNER, kabarAwas: true }); ", "    waG: async () => { ")]}),
+                        ('saklarG tanpa penolak bukan owner', {MN: [("    saklarG: async ({ jenis }) => { if (pgBukanOwner()) return set({ kabar: S.SS_PENGINGAT_ATUR_OWNER, kabarAwas: true }); ", "    saklarG: async ({ jenis }) => { ")]}),
+                        ('Atur pengingat terbuka untuk tablet', {MN: [("if (id === 'pengingat' && pgBukanOwner()) return set({ kabar: S.SS_PENGINGAT_ATUR_OWNER, kabarAwas: true }); ", "")]}),
+                        ('owner kehilangan tombol (semua akun dianggap hanya melihat)', {MN: [("    const lihat = pgBukanOwner(); const akunPg", "    const lihat = true; const akunPg")]}),
+                        ('penolak memakai akun owner saja tanpa melihat akun yang masuk', {MN: [("  const pgBukanOwner = () => !S.ssPengingatOwner(opsi.akun ? opsi.akun() : null);", "  const pgBukanOwner = () => !S.ssPengingatOwner(null);")]}),
+                        ('ssPengingatOwner menganggap Penjaga laci owner', {SSL: [("export const ssPengingatOwner = (akun) => !akun || akun.jenis === 'owner';", "export const ssPengingatOwner = (akun) => !akun || akun.jenis === 'owner' || akun.peran === 'ben';")]})]:
+            cK, eK = layar_pengingat(gK); basi = eK.startswith('KONTROL BASI'); gagalK = [n for n, okK, _ in cK if not okK] + ([eK] if eK and not basi else [])
+            if MN in gK and not basi:   # pemeriksa statis ikut menilai menu.js yang dirusak
+                mnR = mnT
+                for lama, baru in gK[MN]: mnR = mnR.replace(lama, baru, 1)
+                gagalK += statis_k34(mnR)
+            print(('KONTROL BASI  ' if basi else 'BERBUNYI ' if gagalK else 'DIAM!!   ') + 'K34: ' + nmK + ' → ' + ((eK if basi else gagalK[0]) if (basi or gagalK) else '-')[:140])
+            if basi or not gagalK: kode = 3
+        cssT = open(os.path.join(AKAR, CSS_MN), encoding='utf-8').read()
+        for nmC, cssR in [('gaya terkunci saklar & penerima tab Aturan dibuang', cssT.replace(ATURAN_LIHAT_CSS + '\n', '', 1)),
+                          ('saklar tab Aturan tablet kembali berkursor tangan & bisa diketuk', cssT.replace(ATURAN_LIHAT_CSS, '.pg-aturan.lihat .pg-saklar, .pg-aturan.lihat .seg { opacity: 0.55; }', 1))]:
+            gC = ['BASI'] if cssR == cssT else statis_k34_css(cssR)
+            print(('KONTROL BASI  ' if gC == ['BASI'] else 'BERBUNYI ' if gC else 'DIAM!!   ') + 'sanggahan K34: ' + nmC + ' → ' + (gC[0][:120] if gC else '-'))
+            if not gC or gC == ['BASI']: kode = 3
         for nama, isi in rusak.items():
             if isi == js: print('KONTROL BASI  ' + nama); kode = 3; continue
             l, g = utama(isi)
@@ -371,6 +652,10 @@ if __name__ == '__main__':
     l, g = utama(js)
     tL = lokasi_belum_ada(); g = g + ['39b-19: ' + x for x in tL]; l = l + (0 if tL else 1)
     tJ = jalur_menu(); g = g + ['audit P2 jalur Menu: ' + x for x in tJ]; l = l + (0 if tJ else 1)
+    # K34 (owner 2 Des 2026): layar Pengingat ASLI (tablet / karyawan / owner) + penolak sebagai langkah pertama penangan
+    cL, eL = layar_pengingat(); g = g + ['K34 layar: ' + n + ' → ' + k for n, okL, k in cL if not okL] + ([eL] if eL else []); l = l + sum(1 for c in cL if c[1])
+    tS = statis_k34(); g = g + ['K34 statis: ' + x for x in tS]; l = l + (0 if tS else 1)
+    tC = statis_k34_css(); g = g + ['sanggahan K34 statis: ' + x for x in tC]; l = l + (0 if tC else 1)
     print('KOTAK PASIR: %d lulus · %d gagal' % (l, len(g))); [print('   ✗ ' + x) for x in g]
     cad = sorted(glob.glob(os.path.join(AKAR, 'backup-batch-*.json')) + glob.glob(os.path.join(AKAR, '_privat', 'backup-batch-*.json')) + glob.glob(os.path.join(AKAR, '_arsip-mockup', 'backup-batch-*.json')), key=os.path.basename)
     if cad:

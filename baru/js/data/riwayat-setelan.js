@@ -33,7 +33,8 @@ export function rsdBeda(lama, baru) {
 // (setelannya sendiri — toleransi, jenis penjelasan, bentuk berkas — ada di aturanToko/rekening dan tetap dicatat)
 // paket Banding pemasok (owner 26 Nov 2026): aturanToko/banding-YYYY-MM = catatan harga tawaran & acuan satu bulan (CATATAN, bukan setelan) dan
 // aturanToko/acuanTarik = hasil tarik otomatis fungsi server (bukan tulisan owner) — tidak dicatat; setelannya (aturanToko/bandingPemasok) tetap dicatat
-export const RSD_LEWAT_AWALAN = ['aturanToko/cocokRek-', 'aturanToko/banding-', 'aturanToko/acuanTarik'];
+// paket A (uang-kas-T1): aturanToko/koreksiPatokan = jejak koreksi patokan kas yang ditulis tiap batal / pulih catatan uang — CATATAN, tidak dicatat
+export const RSD_LEWAT_AWALAN = ['aturanToko/cocokRek-', 'aturanToko/banding-', 'aturanToko/acuanTarik', 'aturanToko/koreksiPatokan'];
 export const rsdDicatat = (koleksi, id, owner) => !!owner && !!RSD_KOLEKSI[koleksi] && !RSD_LEWAT[koleksi + '/' + String(id)] && !RSD_LEWAT_AWALAN.some((a) => (koleksi + '/' + String(id)).indexOf(a) === 0);
 /**
  * Dokumen d (sudah bercap penulis) + entri riwayatUbah bila ada kolom yang berubah dari `lama` (salinan cache; tidak ada = dokumen baru).

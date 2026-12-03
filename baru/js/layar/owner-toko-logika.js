@@ -85,7 +85,7 @@ export function susunOwner(D, w) {
   const P2 = { modal: H.P.modal + (D.jenis === 'setor' ? n : D.jenis === 'tarik' ? -n : 0), utangToko: H.P.utangToko + (D.jenis === 'pinjam' ? n : D.jenis === 'bayarPinjam' || D.jenis === 'salingLunas' ? -n : 0), kasbonOwner: H.P.kasbonOwner + (D.jenis === 'kasbon' ? n : D.jenis === 'kembaliKasbon' || D.jenis === 'alihPrive' || D.jenis === 'salingLunas' ? -n : 0) };
   const bukti = ['TOKO BERAS M.IQBAL', 'Bukti · ' + J.kata, tanggalPendek(w.tanggal) + ' · ' + w.jam, '', 'Jumlah            ' + RP(n)].concat(J.arah !== 0 ? [(J.arah === 1 ? 'Masuk ke          ' : 'Keluar dari       ') + ugNamaTempat(D.tempat)] : []).concat(D.ket ? ['Keterangan        ' + D.ket] : [])
     .concat(['', 'Sesudah ini:', 'Modal owner       ' + RP(P2.modal), 'Toko utang owner  ' + RP(P2.utangToko), 'Kasbon owner      ' + RP(P2.kasbonOwner), '', 'Dicatat oleh: owner']).join('\n');
-  return { dokumen, urung, bukti, patch: { kabar: J.kata + ' ' + RP(n) + ' tercatat — ' + H.arti.join(' · ') + (H.takTerperiksa ? ' · isi tempat uang belum bisa dihitung, tidak diperiksa' : ''), kabarAwas: false, aksi: null, bukti } };
+  return { dokumen, urung, bukti, patch: { kabar: J.kata + ' ' + RP(n) + ' tercatat — ' + H.arti.join(' · ') + (H.takTerperiksa ? ' · isi tempat uang belum bisa dihitung, tidak diperiksa' : ''), kabarAwas: false, aksiO: null, bukti } };   // paket A (UK-13, 2 Des 2026): dulu 'aksi: null' (kunci lembar lain) — lembar Owner & toko tetap terbuka, kartu bukti & pita batalkan tidak pernah tampil, ketukan SIMPAN susulan menulis lagi
 }
 /** Buku owner: tiap baris hanya menyebut saldo yang IA ubah, terbaru di atas. */
 export function bukuOwner(n) {

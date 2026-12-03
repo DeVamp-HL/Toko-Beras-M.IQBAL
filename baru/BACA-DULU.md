@@ -915,7 +915,8 @@ memuat satu pun bayar bon QRIS. Mesin TIDAK diubah.
   `saldoKantong`; (C, dibetulkan penjelasannya oleh tinjauan T2) tukar yang dibayar QRIS: baris pengganti ditulis HARGA PENUH ber-QRIS, kredit barang
   kembali jadi uang keluar LACI (retur `nominalRefund`) → uang QRIS tutup hari kebesaran sebesar kreditnya → potongan palsu sebesar itu bila angka bank
   dicocokkan; (D, T3) "Kirim WA"/"Cetak" untuk hari yang SUDAH ditutup sesudah layar dibuka ulang menyusun rekap dari draf kosong ("Laci dihitung:
-  belum", langkah "tidak dikerjakan") — sudah ada sebelum cabang ini; (E, T4) baris Potongan harga HP kasir (`hargaTotal` minus) dibuang mesin beku dari
+  belum", langkah "tidak dikerjakan") — sudah ada sebelum cabang ini [DIBETULKAN paket A 2 Des 2026, UK-12: rekap disusun dari dokumen tersimpan
+  `tdHitungDariDok` (tutup-hari-logika), Kirim WA & Cetak memakai teks yang sama; belum ditutup = kabar, WA/cetak tidak dibuka]; (E, T4) baris Potongan harga HP kasir (`hargaTotal` minus) dibuang mesin beku dari
   kas → laci/rekening mesin = harga KOTOR: nota tunai berpotongan tampil "kurang" di laci, nota QRIS berpotongan membuat rekening sistem lebih besar
   dari bank (usul: kasir.html membagi potongan ke baris barang seperti Jual `/baru/`); (F, T6) catatan uang yang dicatat SESUDAH tutup hari di tanggal
   yang sama baru ikut kas bila tutup hari diulang sebelum jam 12 esoknya — sesudah itu tidak pernah (tertelan jadi selisih laci esok hari).
@@ -3286,6 +3287,14 @@ ditolak beralasan (`hlSusunTolak`), terbaca di tablet. Papan Persetujuan tidak b
 ulang. Pita di Uang › Uang keluar menunjuk Tutup hari; kabar dalam aplikasi & push HP (`functions/pesan.js`, sesudah fungsi dipasang ulang) menyebut
 hitungan laci. Server: rules v16 `stafHitungLaci(['ben']) && tglStaf` + aturanToko `tutupHari` terbaca ben (`docs/uji-rules-v16.md`, 19 kasus ★Y). Alat uji
 `alat-uji/uji_tutup_tablet.py` (jsc + kontrol) + `periksa_rules.py`, `uji_rules_emulator.py`.
+*Paket A (2 Des 2026, TH-4 · TH-5 · TH-6):* (1) uang yang SUDAH dipindah ke brankas di tablet (`amankanTetap`) = fakta — `hitungTutup` menganggap langkah
+amankan beres selama hitungan tablet dipakai (status yang tergeser ke "belum" tidak lagi menghapus `pindahUang`); jalan keluarnya tetap Lepas hitungan tablet.
+(2) "Pakai hitungan ini" membawa `timbangSistem` (buku tiap merek SAAT ditimbang di tablet); pembanding timbang = angka itu, jadi jualan sesudah ditimbang
+tidak jadi "lebih" palsu (buku sesudah = buku sekarang + beda). Sistem tablet dihitung dari cache tablet — jualan perangkat lain yang belum sampai ke tablet
+bisa membuat "kurang" palsu. (3) Tutup ULANG: penyesuaian timbang tutup sebelumnya (`dariTutup`) dihapus HANYA untuk merek yang ditimbang ulang sekarang;
+sistem dasarnya = buku − Σ penyesuaian lama merek itu (untuk sistem tablet: hanya bila hitungannya tersusun sesudah tutup sebelumnya), jejak `koreksiBatal`
+penyesuaian yang diganti dibawa ke penggantinya. Merek lain: penyesuaiannya tetap, baris timbangnya dibawa ke `tutupHari.timbang` bertanda `dibawa` (jam tutup
+asal), tidak masuk "tidak dikerjakan", rekap menulis "dari tutup jam X".
 
 **Cetak di tablet untuk Uang dan Laporan (owner 21 Nov 2026: "Oke kita bangun yang ini"):** di aplikasi tablet dialog cetak hanya berkelebat
 lalu hilang, jadi tombol Cetak di Uang (slip upah, rekap tutup hari) dan di Laporan (dokumen) terasa mati. *Uang:* di aplikasi tablet kedua
@@ -4318,6 +4327,18 @@ buku tempat itu begitu tutup berikutnya menulis titik baru. Laci sudah aman seja
   A9). Batalkan tutup buku mengembalikan titik lama dengan `diubahPada` baru (HP lain wajib mengambilnya — `ambilTitikKas` memilih yang terbaru) DAN jam pasang
   aslinya di `dipasangPada`; `ugPasangDari(t)` = dipasangPada || diubahPada dipakai `ugSesudahTitik` / `ugJamPasang`, jadi susulannya tidak hilang di
   percobaan berikutnya. Tanpa rules baru, ritual tidak berubah. Uji: blok TS `alat-uji/uji_tutup_buku_bertahap.py` (+ 5 jangkar kontrol).
+- **Salinan patokan tutup hari & jejak koreksi patokan** (paket A, 2 Des 2026 — UK-11, uang-kas-T1): semua pembaca salinan `tutupHari.titik` (buku kas harian
+  `khPatokan`, `lpKasAkhirBulan`, `lpKasPadaTanggal`, `titikTahun`, jurnal lewat `khPatokan`) memakai SATU pembantu `wtPatokanDariTutup(dok)` (waktu-tutup-logika):
+  jam pasang = tanggal + jam tutup (`wtSaatTutup`; tutup sebelum jam 12 siang = dini hari berikutnya), BUKAN `diubahPada` — dokumen yang ditulis ulang sesudahnya
+  (penjelasan selisih, koreksi batal) dicap ulang `diubahPada`-nya dan dulu menghapus catatan susulan malam itu. `khPatokan` mengurutkan (tanggal, jam pasang);
+  seri = patokan kas sekarang menang. Batal / pulih catatan BRANKAS · REKENING · AMPLOP lewat `wtSusunKoreksi` kini juga menulis jejak awet
+  `aturanToko/koreksiPatokan` `{ daftar: [{ id, arah, tanggalDok, jamDok, ubah, pada }] }` (owner saja; dilewati riwayat setelan) di kiriman yang sama;
+  `wtPatokanDariTutup` menambahkan Δ ke salinan yang memuat catatan itu DAN dipasang sebelum koreksinya — dulu Buku kas harian menyebut brankas "beda +n" sehari
+  sesudah patokan terkoreksi. Catat isi brankas / rekening menulis `titik.dihitungPada[tempat]` (tutup hari: `laci` = malam itu; dibawa ke titik & salinannya):
+  tempat yang dihitung fisik SESUDAH catatan itu tidak digeser (patokan sekarang tidak dikoreksi, disebut di kabar; salinan sesudah hitungan tetap). Batas:
+  `aturanToko` hanya terbaca owner, jadi di tablet buku uang membaca salinan lama apa adanya; koreksi patokan dari Barang masuk (uang kembali & potongan pemasok,
+  `stok-catat-logika`) BELUM menulis jejak ini (pola sama, di luar butir ini); jejak batal 27 Nov (sebelum paket ini) tidak ditulis mundur — pertanyaan owner.
+  Uji: `uji_kas_rekening` (UK-11 & T1), `uji_riwayat_uang` (T1), `uji_brankas_susulan` (penanda), `uji_laporan_baru` & `uji_tutup_buku_bertahap` (TS8).
 
 ## Paket sisa sensus — B94 · B68 · A74 · B35 · A47 · A121 (owner 27 Nov 2026, "Gua mau kelar semuanya"; cabang `claude/paket-kecil-sensus-23eb85`; tanpa rules baru, mesin beku tidak diubah)
 
@@ -4797,10 +4818,255 @@ selalu tampil (total rupiah tetap ikut hak harga beli).
 - **Wajib**: selama belum terkirim, `pindah()` menahan layar lain di Menu; kartu serah terima PALING ATAS Menu tablet (`serah-laci-panel.js`), di atas Tugas hari ini.
 - **Hitung buta** (`slHitung` = pecahan & receh setelan Tutup hari): tablet tidak pernah menampilkan seharusnya / selisih. Kiriman = persetujuan `kabarToko` jenis
   `serahLaci` (rules v27 `stafUsulTablet` — tanpa rules baru): hitung, lembar, receh, dari → ke, jam.
-- **Owner** (papan Persetujuan, `slSelisih`): seharusnya pada jam serah = `rumusLaci` hari itu − uang laci yang tercatat SESUDAH jam itu (`tdSesudahHitung`, sama dengan
-  hitungan tutup tablet) → LEBIH / KURANG / PAS + jaga siapa. Ditandai dibaca (boleh dibalas). Push HP: "Serah terima laci · <yang datang>".
+- **Owner** (papan Persetujuan, `slSelisih`): seharusnya pada jam serah = isi laci pada jam itu (`khLaciPada`, kas-rekening-logika — paket A UK-6: patokan yang
+  DIPASANG paling akhir sebelum jam itu + catatan laci sampai jam itu, jam catatan dari dokumen asalnya; sisihan & amankan tutup X terjadi saat tutup X
+  sebenarnya) → LEBIH / KURANG / PAS + jaga siapa; sama sebelum tutup, sesudah tutup, dan sesudah patokan kas maju (dulu "Seharusnya Rp0 · LEBIH" / "titik kas
+  belum disetel"). Ditandai dibaca (boleh dibalas). Push HP: "Serah terima laci · <yang datang>".
 - **Belanja tablet** (`harga.js` `gambarStafBelanja`): sama dengan daftar belanja owner — per pemasok, satu baris per HARGA beli terakhir (`blKelompokHarga` label
   "beras Rp…/kg"), merek seharga jadi keterangan; + − / saran lewat `ubahKelompok` / `ketukKelompok`; usul ke owner menyebut baris harganya.
 - **Tutup hari tablet rapi**: baris hitung per pecahan, timbang cepat & cek wadah (tiga tombol sebaris) di Menu tablet memakai gaya yang sama dengan Uang ›
   Tutup hari (`menu.css` `.layar-menu .th-*`, `.cw-*`); tiap bagian dipisah garis. Dulu gayanya hanya ada di layar Uang.
 - Alat uji: `uji_serah_laci.py` (27 lulus, kontrol 16/16).
+
+## Paket A + B + C · perburuan bug 2 Des 2026 (cabang perbaikan/paket-abc)
+Perburuan bug seluruh kode main 427387f menghasilkan paket A (tutup hari lewat tengah malam & koreksi selisih laci), B (ketukan ganda), C (titipan tablet,
+barang masuk, hak tablet). Keputusan owner ditanya di depan. Mesin beku tidak disentuh (sidik beku2 91/91). Pada cadangan data toko 2 Des, laba bersih tiap bulan
+Agu–Des, neraca, dan selisih laci per malam November SAMA dengan main — tambalan mengubah kejadian ke depan; data lama yang sudah salah dibetulkan terpisah.
+
+**Paket A — waktu tutup & koreksi selisih**
+- `layar/waktu-tutup-logika.js` = MODUL DAUN (impor hanya data/toko.js, inti/format.js, mesin/pembantu.js — dijaga `periksa_impor.py`; impor balik = impor
+  melingkar yang membuat aplikasi gagal terbuka). Satu jawaban untuk: kapan sebuah penutupan SEBENARNYA terjadi (`wtSaatTutup`: dari tanggal + jam dokumen — tutup
+  sebelum jam 12 siang menutup hari kemarin — BUKAN `diubahPada` yang dicap ulang tiap tulis); selisih satu malam (`wtSelisihMalam` = dokumen + riwayat tutup
+  ulang, dipakai laba, alarm, buku kas, jurnal, Pondasi); jam catatan kas dari dokumen asalnya (`wtJamGerak`); penutupan mana yang memuat sebuah catatan
+  (`wtPenutupanMemuat`, termasuk jendela hitungan tablet); satu penyusun koreksi (`wtSusunKoreksi`) untuk batal nota, karcis (batal / rinci / perbaiki / urungkan
+  sesudah tutup), batal & pulih catatan uang.
+- Dokumen tutup sistem lama sebelum `WT_AWAL` (21 Agu 2026) tidak dibetulkan. Penutupan yang ditulis sebelum paket ini memakai aturan susulan lama (penanda
+  `aturanSusulan` di dokumen baru).
+- Patokan kas (`pengaturan/titikKas`): `dipasangPada` (jam pasang asli, ikut saat dikoreksi — `wtTitikKoreksi`) & `dihitungPada`. Jejak koreksi patokan yang awet
+  di `aturanToko/koreksiPatokan` (owner saja; koreksi potongan pemasok belum ikut).
+- Serah laci: laci seharusnya pada jam serah tidak lagi bergantung patokan sekarang (`khLaciPada`). Jurnal ikut catatan susulan. Rekap WA & Cetak tutup hari disusun
+  dari dokumen tersimpan (`tdHitungDariDok`). Amankan dari tablet tidak bisa terbalik; tutup ulang tidak menghapus timbang.
+- BATAS: dua perangkat / antrean tanpa internet yang menutup hari yang sama bisa saling menimpa dokumen `tutupHari` (writeBatch set). Tutup lewat 00.00 dengan
+  catatan sesudah 00.00 = keputusan owner "tanya tiap kali" — dibangun di K31 (bab berikut).
+
+**Paket B — ketukan ganda**
+- Penahan di `inti/dom.js` `delegasi`: kunci = nama aksi + data-* (tanpa data-aksi / enter / ketik); selama janji penangan sebuah kunci belum selesai, ketukan /
+  Enter berkunci sama ditahan (peristiwa `aksi-ditahan` → kabar sebentar di `app.js`). Lepas pada hasil apa pun / galat; katup `BATAS_TAHAN_MS` 60 detik bertanda.
+  Ketikan & penangan sinkron tidak pernah ditahan.
+- ATURAN: penangan yang menulis WAJIB mengembalikan janjinya (`periksa_ketuk_ganda.py`; pengecualian chip / sering / pilihPelanggan / enterPelanggan).
+- `KABAR_MENYIMPAN` ("Sedang menyimpan…", data/toko.js) dipasang sebelum await di semua penolong tulis (Stok, Uang, Harga, Pelanggan, Menu, Laporan, Jual, panel
+  Pesanan & Antar) — hanya bila ada yang ditulis; pita di dalam lembar Jual / Antar / Pesanan ikut menggambarnya (di HP lembar menutupi kotak kabar atas).
+- Gaji: bonus / upah kedua di hari yang sama tidak menimpa baris pertama (`upKunciBaris`, kunci berakhiran " · HH:MM").
+- BATAS: hanya layar yang memakai delegasi; hanya satu perangkat; hilang bila dimuat ulang di dalam jendela ±1,5 detik (draf tersimpan bisa disimpan lagi). Jalur
+  di luar delegasi (lonceng.js, kasir-darurat-nominal.html, dasbor.js) belum dijaga. Tombol baca (lihat foto / bukti) ikut tertahan selama memuat. Owner & toko:
+  sesudah SIMPAN lembar tertutup, kartu bukti + batalkan 90 detik tampil (patch `aksiO`, dulu kunci lembar lain).
+
+**Paket C — titipan tablet, barang masuk, hak tablet**
+- "Setujui semua yang kecil" (`susunSetujuiKecil`) menyusun putusan BERURUTAN dari yang tertua lewat `susunBerantai` (data/toko.js): tiap langkah melihat dokumen
+  langkah sebelumnya (`denganCacheSementara`), `satukanDokumen` menyisakan satu dokumen per koleksi|id. Dulu upah bongkar + ongkos kirim satu kedatangan saling
+  menimpa, dua bayar bon pemasok sama-sama lolos melebihi sisa. Balapan dua perangkat (HP memutus satu, Mac menyetujui sekaligus) tetap ada.
+- Modal kemasan jadi = `tpModalPerKemasan` (dipakai Barang masuk & persetujuan titipan bongkar/ongkir). `tpBongkarMenunggu`: koreksi kedatangan menolak mengetik
+  upah bongkar yang masih titipan menunggu (+ pita di lembar koreksi) dan menolak draf basi (`biayaBongkarAwal`).
+- Hapus kedatangan yang upah bongkar titipannya SUDAH disetujui (keputusan owner "campuran"): kedatangan biasa ditolak (koreksi isi; dobel → nolkan upah dulu);
+  kedatangan berkemasan jadi boleh dihapus dan kiriman yang sama menulis uang keluar `hk-<id kedatangan>` bertanggal datang dari laci (biaya toko).
+- Hak tablet = SATU gerbang `hakTabletAkun` (akses-layar.js → `ssHakTabletAkun`). Foto nota: `fnBolehLihat` = owner atau `aksesAkun.hakFotoNota` (sama dengan
+  rules v27 & `bacaFotoBon`); hapus tetap owner. Hak 'Lihat harga beli & modal' (keputusan owner: SEMUA rupiah beli ditutup): tablet tanpa hak melihat '··' di
+  rupiah modal / harga beli layar Stok (opsi `lihatModal` di susunGudang, gudang-logika, daftarKarantina; `rpModal` di stok.js) dan daftar titipannya tanpa
+  "(lalu Rp…)" (`tpTanpaHargaLalu`). Ketikan tablet sendiri tetap tampil. Gembok tampilan — rules tetap membuka batchMasuk ke tablet.
+- Usul harga dari tablet ditolak bila harga sudah berubah sejak usul dibuat; kirim daftar belanja tablet & geser janji pesanan pemasok dari tablet tidak galat lagi;
+  kabar omzet fungsi server memakai rumus nota yang sama dengan aplikasi (berlaku sesudah owner memasang ulang fungsi: `functions/pasang.sh`).
+- Alat uji baru: `uji_modal_tablet.py` (layar Stok asli sebagai tablet, tangkap semua rupiah; kontrol 7/7). Uji ketukan ganda ujung ke ujung: `uji_ketuk_ganda.py`.
+
+## K31 · tutup hari lewat tengah malam: uang & beras hari baru dipisah (owner 2 Des 2026, "TANYA TIAP KALI"; cabang wip/abc-k31-k34)
+Perburuan bug TH-1 + TH-T1. Kejadian toko (data toko cadangan 2 Des): tutup 24 Nov dilakukan 25 Nov ±04.29; laci yang dihitung sudah memuat catatan 25 Nov
+03.35–04.17 (jual, bayar bon, kasbon) → malam 24 Nov tercatat LEBIH +1.377.500, malam 25 Nov KURANG — uangnya dihitung di laci 24 Nov DAN ikut "seharusnya" 25 Nov.
+Timbang pagi sesudah ada jualan hari baru = penyesuaian stok palsu.
+- **Pertanyaan (owner, Uang › Tutup hari, blok laci):** tutup lewat 00.00 (`lewatMalam`) dan ada uang laci bertanggal hari kalender SESUDAH hari yang ditutup yang
+  tercatat sampai laci dihitung (`tdHariBaru`: gerakan kas mesin tempat laci, jam dari dokumen asal `ugJamGerak`, + amplop / pindah yang menyentuh laci; satu nota =
+  satu catatan; baris tanpa jam tidak ikut, disebut) — atau beras terjual sesudah 00.00 pada merek yang sudah ditimbang. Dua pilihan WAJIB (`D.hariBaru`):
+  **SEKARANG** → laci hari yang ditutup `laciBuku` = laci dihitung − uang hari baru; selisih, `kasFisikLaci`, laci dibawa ke besok & titik kas memakai `laciBuku`
+  (catatan itu tidak dobel di laci seharusnya hari berikutnya); saran amankan & batas sisihan tetap dari uang FISIK (patokan laci bisa minus — jujur di buku: uang
+  hari baru sudah ikut dipindah ke brankas). **SEBELUM 00.00** → seperti dulu. Belum memilih: langkah laci & TUTUP ditolak berkalimat. Uang hari baru MINUS
+  (lebih banyak keluar dari laci — data toko cadangan 2 Des: 4 dari 9 malam) berkalimat searah: "sudah keluar dari laci", "malam … KURANG dan besok LEBIH",
+  "Dihitung SEKARANG — sesudah Rp… keluar", rekap "uang hari baru keluar laci +Rp…" (sanggahan K31). Jam laci dihitung =
+  pecahan terakhir diketik (`D.laciSaat`), selain itu saat tutup. Tutup sebelum 00.00: tidak ada yang ditanya maupun dikurangkan (byte-sama, `--banding 7a43e76`).
+- **Tablet:** hitungan laci bertanggal tulis sesudah hari yang ditutup (`hitungTgl` > hari itu) → otomatis seperti SEKARANG, batasnya jam hitungan, tanpa
+  bertanya. Kiriman tablet tidak berubah; lembar tablet menyebut "X kg terjual sesudah 00.00" di timbang cepat.
+- **Tutup ulang** sesudah tutup yang terjadi lewat 00.00 (`hbUlang`: jam tutup terakhir malam itu < 12 siang): patokannya dipasang sesudah 00.00, jadi
+  hitungan laci sekarang pasti sesudah 00.00 dan hanya SEKARANG yang benar (SEBELUM = malam itu LEBIH, besok KURANG — juga membatalkan pemisahan tutup
+  pertama) → otomatis SEKARANG tanpa bertanya, pita "Tutup ulang: malam ini sudah ditutup jam …", jejak `hariBaru.otomatis = 'ulang'`. Tutup pertama sebelum
+  00.00 lalu tutup ulang lewat 00.00: tetap ditanya (hitungannya bisa sebelum 00.00). Sanggahan K31.
+- **Beras:** pilihan SEKARANG / tablet → kg merek itu yang terjual sesudah 00.00 sampai jam timbang (`D.timbangSaat[merk]` saat kg diketik / Cocok; tablet: jam
+  hitungan) dikurangkan dari PEMBANDING timbang (`tdKgHariBaru`), bukan dari buku. Hanya jualan — barang masuk / adukan pagi itu tidak (batas).
+  Tombol **Cocok** = "sama dengan catatan", bukan angka beku: ditandai `D.timbangCocok[merk]`; ketukan pilihan (`tdPilihHariBaru`) menggeser angka Cocok ke
+  catatan pembanding yang baru (dulu Cocok sebelum memilih → penyesuaian stok palsu ± kg hari baru). Angka yang diketik tetap. Sanggahan K31.
+- **Jejak:** `tutupHari.hariBaru = { pilih: sekarang | sebelum | tablet, net, n, tanggal, jam, id[], kg? }` (SEBELUM: net 0, id [], yang tercatat di `diabaikan`);
+  baris timbang membawa `hariBaru` kg. Rekap WA / Cetak (juga dari dokumen, `tdHitungDariDok`): "uang hari baru di laci −Rp… (00.00–jam, n catatan)", "Tinggal di
+  laci … (tanpa uang hari baru)", "di laci sebenarnya". Lembar tertutup: laci dihitung (fisik) + "Uang hari baru dipisah".
+- **Koreksi (`wtSusunKoreksi`, `wtHariBaruMemuat`) — keputusan owner:** catatan yang id-nya ada di `hariBaru.id` (batal nota & karcis & Riwayat uang mengirim
+  `ids`) bila dibatalkan / dipulihkan TIDAK menggeser malam itu: dokumen tutup malam itu tidak ditulis sama sekali (selisih, laci, laci dibawa tetap), kalimat
+  akibat menyebutnya ("ikut dipisah sebagai uang hari baru … selisih laci malam itu tetap …"); hari catatan itu dicari seperti biasa (penutupan yang memuatnya
+  digeser, atau tutup berikutnya menghitungnya sendiri). Batal + catat ulang (uangnya memang ada) = dua malam tetap benar; nota hantu (uangnya tidak pernah ada)
+  = malam itu tetap kurang, besok lebih sebesar itu. (K31 pertama sempat membetulkan malam itu tanpa keputusan owner — sanggahan K31: salah untuk batal + catat
+  ulang, ditolak bila bulan malam itu sudah dikunci, salah di rantai tutup ulang & karcis dua langkah; dikembalikan.) Tagihan & slip upah (baris mesin tanpa
+  id) tidak masuk `hariBaru.id` — angkanya mengikuti aturan yang sama, hanya kalimat "ikut dipisah" yang tidak muncul.
+- BATAS: catatan bertanggal hari baru yang baru tercatat SESUDAH tutup (antrean / perangkat lain) tidak ikut dikurangkan — malam itu LEBIH, besok KURANG seperti
+  dulu; catatan yang dibatalkan sebelum tutup lalu dipulihkan sesudahnya ikut hari berikutnya.
+- Asap cadangan 2 Des: 34 malam ditutup lewat 00.00, 9 di antaranya akan ditanya (24 Nov 04:29: 5 catatan +1.394.500 sampai jam tutup; 27 Nov 08:50: 25 catatan
+  +2.429.500). Uji: `alat-uji/uji_tutup_lewat_malam.py` (+ `--kontrol`, `--banding REV`) — kotak pasir, layar Uang asli di jsc, statis.
+
+## K32 · catatan yang terlambat diketik bisa ditandai "ini terjadi sebelum dihitung" (owner 2 Des 2026; cabang wip/abc-k31-k34)
+Perburuan bug TH-3 (tutup-hari-tablet-staf). Kejadian: tablet menghitung laci (mis. 21:00), lalu ada catatan laci yang DIKETIK sesudah jam hitung padahal
+kejadiannya sebelum dihitung (uangnya sudah di laci saat dihitung) → lembar owner menambahkannya lagi ke "laci sekarang" (hitungan + catatan sesudah jam hitung)
+→ LEBIH palsu sebesar itu (uang keluar yang terlambat diketik → KURANG palsu).
+- **Daftar & tombol (owner SAJA, Uang › Tutup hari, pita hitungan tablet yang dipakai — `daftarSesudahHitung`, `data-k="hlt-sesudah"`):** tiap catatan
+  "tercatat sesudah dihitung" satu baris (jam · jenis · rupiah bertanda; satu nota banyak baris = satu baris) dengan tombol "ini terjadi sebelum dihitung" (aksi
+  `tdSesudahKeluar`, SINKRON — hanya mengubah draf `D.sesudahKeluar` [id baris], tidak menulis). Ketuk lagi = dibatalkan. Akun bukan owner: daftar tidak
+  digambar dan ketukannya ditolak berkalimat (tablet tidak melihat tombol ini; lembar tablet `tutup-tablet-panel` tidak berubah).
+- **Angka:** `tdSesudahHitung` kini juga mengembalikan `daftar` [{ id, ids, jenis, jam, rp, baris }] (masuk / keluar / net / n tidak berubah — dipakai serah
+  laci). `tdSesudahDipakai(iso, D)` = itu dikurangi baris yang ditandai (net & n), dipakai `hitungTutup` untuk "laci sekarang". Id yang tidak ada lagi di daftar
+  diabaikan; Pakai hitungan lain / Lepas mengosongkan tanda (`hlTerapkan`, `hlLepas`).
+- **Jejak:** `tutupHari.dariTablet.dikeluarkan = [{ id, ids: [id dokumen], n (rupiah bertanda), jam, jenis }]` (hanya ditulis bila ada yang ditandai;
+  `dariTablet.sesudah` = net SESUDAH dikurangi). Rekap WA / Cetak (juga dari dokumen): "ditandai sebelum dihitung +Rp… tidak ditambah (n catatan)"; lembar
+  tertutup: `data-k="st-dikeluarkan"`.
+- **Koreksi (`wtPenutupanMemuat` (v), `wtSusunKoreksi`):** catatan yang ditandai dianggap SUDAH termuat hitungan — bila dibatalkan / dipulihkan sesudah tutup,
+  selisih malam itu yang digeser (seperti catatan sebelum hitungan), bukan laci yang dibawa ke besok; kalimat akibat menyebut tandanya (`out.ditandai`). Hasil
+  akhirnya sama dengan jalur tanpa tanda (selisih, laci saat ditutup, laci dibawa, patokan).
+- **Akur dengan K31:** tanda K32 hanya ada pada catatan bertanggal hari yang ditutup (jendela hitungan tablet yang ditulis di hari itu); uang hari baru K31
+  hanya catatan bertanggal sesudahnya — satu catatan tidak bisa ada di kedua daftar penutupan yang sama. Bila satu id ada di `hariBaru.id` malam D DAN di
+  `dikeluarkan` malam D+1, keduanya berlaku sendiri-sendiri: malam D tetap (K31, tidak ditulis), malam D+1 yang digeser (K32).
+- **Id tetap baris mesin (sanggahan K32):** tagihan bulanan & gaji adalah baris mesin ber-id 0 (pembantu `daftarGerakanKas`). `wtIdGerak` (waktu-tutup-logika)
+  memberinya id TETAP — tagihan `bb|<bulan>|<pos>` (`wtIdTagihan`), gaji = id slip upah berkunci sama pada tanggal bayarnya (tanpa slip: `bb|<bulan>|gaji:<kunci>`)
+  — dipakai `tdSesudahHitung` sebagai kunci baris DAN `ids`. Riwayat uang mengirim id yang sama saat batal / pulih (`ruKepalaPos` ids [wtIdTagihan]; slip: id
+  slip), jadi tagihan / gaji yang ditandai lalu dibatalkan sesudah tutup menggeser selisih malam itu (contoh kotak pasir 19 Sep: PAS → KURANG Rp100.000), laci
+  dihitung, laci dibawa, `dariTablet.sesudah` & patokan tetap, malam berikutnya PAS. (Dulu tercatat BATAS: tanda tidak cocok, dibaca seperti jendela tablet —
+  `kasFisikLaci` tercatat berubah padahal hitungannya tetap, dan KURANG palsu pindah ke Penjaga laci malam berikutnya.) Id tetap ini TIDAK masuk `hariBaru.id`
+  (K31 tidak berubah), jadi untuk tagihan & gaji hanya aturan K32 yang bisa berlaku.
+- **Dicocokkan per id:** `wtDikeluarkan` hanya mengenali catatan yang id-nya ditandai; catatan lain di jendela yang sama tetap dilewati (laci dibawa yang
+  dibetulkan). Tombol mengirim KUNCI BARIS daftar (kunci nota `grupNota`, bukan id dokumen baris nota).
+- Asap cadangan 2 Des: 2 malam ditutup dari hitungan tablet, keduanya tanpa catatan "tercatat sesudah dihitung" (tidak ada data lama yang berubah).
+  Uji: `alat-uji/uji_sebelum_dihitung.py` (+ `--kontrol`) — kotak pasir (termasuk CM campuran ditandai / tidak, TG tagihan, GJ gaji: batal & pulih sesudah
+  tutup), layar Uang asli di jsc (owner & akun tablet; nota berbentuk data toko: dua baris, id angka, grupNota ≠ id, id tombol dibaca dari HTML), statis.
+
+## K33 · isian "tinggal di laci malam ini" di langkah Amankan laci (owner 2 Des 2026; cabang wip/abc-k31-k34)
+Perburuan bug TH-7 (tutup-hari-tablet-staf). Kejadian: uang yang dipindah ke brankas selalu = hitungan − sisihan − setelan kembalian
+(`aturanToko/tutupHari.kembalian`); owner kadang meninggalkan jumlah lain di laci malam itu — satu-satunya jalan dulu mengubah SETELAN (dibaca tablet juga).
+Cadangan data toko 2 Des: setelan terakhir disimpan 2 Des 05:34; laci yang dibawa ke besok pada 55 dari 56 malam sistem baru yang mengamankan laci berbeda
+dari setelan sekarang (angkanya berganti-ganti malam ke malam).
+- **Keputusan owner:** ISIAN PER MALAM di blok Amankan laci (lembar owner, `uang.js`, `data-k="td-tinggal"`, aksi ketik `tdTinggal`): "Tinggal di laci malam
+  ini", kosong = setelan kembalian (petunjuknya menyebut angka setelan), hanya berlaku malam itu (draf per hari; malam berikutnya kosong lagi). Setelan
+  kembalian TIDAK ditulis / diubah / disarankan; hitungan tablet (`hlHitung`) tetap memakai setelan.
+- **Angka (`hitungTutup`):** `amankanN = max(0, hitungKini − sisihBaru − (isian ?? A.kembalian))` — dari uang FISIK (`hitungKini`, sama dengan saran amankan K31):
+  isian = isi laci sebenarnya sesudah tutup; buku laci dibawa (`laciAkhir`) = isian − uang hari baru bila dipisah (K31 SEKARANG; rekap "di laci sebenarnya" =
+  isian). Tidak berlaku bila uangnya sudah dipindah di tablet (`amankanTetap`, K16/K25): isian (juga yang salah) diabaikan, isiannya tidak digambar.
+  `H.tinggal` (yang dipakai), `tinggalDiminta` (isian sah), `tinggalDipakai` (isian sah DAN Amankan memindah uang), `tolakTinggal`.
+- **Ditolak berkalimat (`tdTinggalBaca`):** bukan angka ("hanya angka rupiah bulat"), minus ("tidak boleh minus — isi 0 bila laci dikosongkan"), lebih dari
+  uang di laci ("… lebih dari uang yang ada di laci (Rp… sesudah disisihkan Rp…)", hanya sesudah laci dihitung). Bentuk boleh: 190000 / 190.000 / Rp 190.000 /
+  190.000,- / 190.000,00; 0 boleh (laci dikosongkan). Kalimatnya tampil di bawah isian, menolak langkah Amankan, dan menahan Tutup selama Amankan beres.
+  Isian berubah sesudah Amankan ditandai = langkah itu dibuka lagi (uang yang dipindah ikut berubah).
+- **Jejak:** `tutupHari.tinggalDiminta` (hanya bila `tinggalDipakai`); rekap WA / Cetak (juga dari dokumen): "  tinggal di laci malam ini  Rp… (isian owner,
+  bukan setelan kembalian)"; kabar tutup "laci ditinggal Rp… (malam ini saja)"; lembar tertutup `data-k="st-tinggal"`. Isian kosong / Amankan dilewati /
+  dari tablet: tidak ada kolom baru — keluaran byte-sama dengan sebelum K33 (`uji_tinggal_laci.py --banding 2889513`).
+- Uji: `alat-uji/uji_tinggal_laci.py` (+ `--kontrol`) — kotak pasir (setelan CONTOH 500.000, hitungan 2.480.000, isian 190.000 → brankas 2.290.000, patokan laci
+  190.000, kiriman tanpa aturanToko, tablet tetap 500.000; kosong byte-sama; amankanTetap; kalimat tolak; akur K31), layar Uang asli di jsc, statis.
+- **Sanggahan K33 — tutup ulang malam yang sama:** isian kosong saat tutup ulang = isian tutup sebelumnya (`H.tinggalTadi` dari `R.sudah.tinggalDiminta` →
+  `H.tinggalBawaan`), bukan setelan. Dulu draf baru kembali ke setelan dan menyarankan memindah lagi selisih isian − setelan ke brankas, sehingga keputusan malam
+  itu terbalik. Petunjuk isian: "Kosong = isian tadi malam ini Rp… (tutup jam …)"; langkah yang tidak memindah apa pun ditolak "… yang ditinggal malam ini Rp…
+  (isian tutup jam …)". Isian yang diketik tetap menang. Tidak berlaku untuk hitungan tablet yang memindah uang (`amankanTetap`, memakai setelan).
+- **Jejak tetap ada sesudah tutup ulang:** tanpa pemindahan baru (`amankanBaru` 0) tetapi uang malam ini sudah diamankan (`amankanLama > 0`), `tinggalDipakai` =
+  isian tutup sebelumnya, jadi `tutupHari.tinggalDiminta`, rekap, rekap dari dokumen, kabar, dan lembar tertutup tetap menyebutnya (dulu hanya tersisa di
+  `riwayat[0]`). Isian 0 diperiksa sebagai angka (`!== null`), bukan truthy.
+- **Isian ditolak:** blok Amankan menulis "Dipindah ke brankas —" dan "belum bisa dihitung: betulkan isian tinggal di laci dulu, atau kosongkan", bukan rencana
+  dari isian yang ditolak atau dari setelan.
+- Uji tambahan: blok F (tutup ulang), G (hitungan tablet TIDAK dipindah + catatan tunai sesudah jam hitung: dipindah & batas "lebih" dari laci SEKARANG), D6b–D7b
+  (isian 0 di rekap / kabar / dokumen; tanpa jejak bila tidak ada yang dipindah), layar L3b / L4b / L8–L11; kontrol 43 kerusakan.
+
+## K34 · pengingat diselesaikan owner saja; tablet Penjaga laci membaca keadaannya (owner 2 Des 2026; cabang wip/abc-k31-k34; RULES v28)
+Perburuan bug SL-4 (sistem-lonceng). Kejadian: tablet yang membuka Menu › Toko ini › Pengingat (pintu "Buka" di lonceng) melihat kotak catatan + SELESAI / tunda /
+kirim WA dan tab Aturan dengan saklar & penerima — semuanya menulis `pengingat` / `aturanToko` yang rules-nya owner saja, jadi tiap ketukan DITOLAK server. Pengingat
+yang sudah dibereskan owner tidak hilang di tablet: tablet tidak boleh membaca koleksi `pengingat`, jadi keadaannya (selesai / ditunda) tidak pernah sampai.
+- **Keputusan owner:** OWNER SAJA yang menyelesaikan / menunda. `sistem-logika` `ssPengingatOwner(akun)` (owner; tanpa akun = owner seperti layar Menu lain),
+  kalimat `SS_PENGINGAT_OWNER` ("Pengingat ini diselesaikan atau ditunda owner. Kalau sudah beres, kabari owner lewat Obrolan di lonceng.") dan
+  `SS_PENGINGAT_ATUR_OWNER`.
+- **Layar (`menu.js` `gambarPengingat`, `lihat = pgBukanOwner()`):** akun bukan owner — panel pengingat terpilih menulis kalimat itu (`data-k="pg-owner"`) di tempat
+  kotak catatan & tombol; kaki tab Kalender "Pengingat yang lewat diselesaikan atau ditunda owner — tablet hanya melihat." tanpa pintu Atur; tab Aturan: saklar &
+  penerima tanpa `data-aksi`, pintu Atur diganti `data-k="atur-owner"`. Owner: lembar persis seperti sebelumnya. Kartu cek gudang & kalender kepatuhan (hak Penjaga
+  laci, rules v19 / v22) tidak berubah.
+- **Penangan:** `selesaiG` / `tundaG` / `waG` / `saklarG` / `keG` menolak bukan owner sebagai LANGKAH PERTAMA (kabar merah, tanpa `S.ssPengingat` / `S.susun…`,
+  tanpa `window.open`); `bukaAtur` di lembar Pengingat juga menolak.
+- **Rules v28** (`docs/uji-rules-v28.md`): `match /pengingat` read `owner() || staf(['ben'])` (Penjaga laci saja, karyawan tidak), write owner. `akses.js`
+  `BACA_BEN_PENGINGAT = ['pengingat']`, dipasang `pendengarPeran` untuk ben saja. Owner MENERBITKAN v28 di Console SEBELUM kode ini tayang (tanpa v28 pendengarnya
+  ditolak: Jual di tablet Penjaga laci memasang pita merah "koleksi ditolak server: pengingat" tiap dibuka sampai v28 terbit & tablet dimuat ulang — bukan
+  kerusakan penjualan, nota tetap tercatat; juga disebut di Perangkat & antrean). Catatan: rules tidak bisa menyaring per dokumen — Penjaga laci ikut bisa membaca isi pengingat owner (pajak, peringatan
+  uang); tablet tidak menggambar pengingat yang tidak ia hitung sendiri.
+- Uji: `uji_menu_baru.py` (logika: penyelesai = owner, pendengar ben ada / karyawan tidak, keadaan terbaca = hilang dari daftar; LAYAR ASLI Menu di jsc sebagai
+  tablet / karyawan / owner — L1–L9; statis penolak langkah pertama; kontrol 69/69), `periksa_rules.py` (bentuk v28, model ★PG, pasal baca Penjaga laci = akses.js
+  BACA_BEN*; kontrol), `uji_rules_emulator.py` KONTROL_V28 (+ model di `--periksa`). Mesin beku tidak disentuh.
+- **Sanggahan K34 (3 Des 2026), empat temuan terbukti di kotak pasir & dibetulkan:**
+  - *Petunjuk uang hilang di tablet.* Kalimat tablet menyuruh "kabari owner", padahal tablet sendiri mencatat bayaran bon pelanggan (`BUAT_STAF.piutangMutasi`);
+    sebelum K34 kaki tab menulis "bayar pelanggan di Pelanggan → Bon". Kalau tablet menurut kalimat baru lalu menaruh tunai di laci tanpa mencatatnya, piutang
+    orang itu tetap dan laci malam itu lebih sebesar bayarannya (kotak pasir: janji bayar Rp1.380.000). Kini `sistem-logika` `ssPengingatKalimatLihat(p, akun)`:
+    pengingat uang pelanggan (`SS_PENGINGAT_UANG_PELANGGAN` = janji bayar, faktur, hari tagih) → `SS_PENGINGAT_BAYAR_PELANGGAN` ("Kalau pelanggan sudah bayar, catat
+    dulu bayarannya di Pelanggan → Bon. Pengingatnya diselesaikan atau ditunda owner — kabari owner lewat Obrolan di lonceng."); jenis lain tetap `SS_PENGINGAT_OWNER`.
+  - *Kaki tab Kalender bilang "tablet hanya melihat"* padahal Penjaga laci menyimpan cek gudang & kalender kepatuhan di lembar yang sama. Kini
+    `ssPengingatKakiLihat(akun)` menurut hak akun (`BUAT_STAF.cekGudang` / `kepatuhanCek` / `piutangMutasi`): Penjaga laci "Cek timbangan & gudang dan kalender
+    kepatuhan diisi di sini — pilih barisnya. Pengingat lain diselesaikan atau ditunda owner. Bayaran pelanggan tetap dicatat di Pelanggan → Bon."; karyawan tanpa
+    kalimat cek gudang / kepatuhan.
+  - *Tab Aturan tolak diam:* 27 saklar & 54 pil penerima tampak bisa diketuk (cursor pointer) tetapi ketukannya diam, kalimat "diatur owner" baru ada sesudah baris
+    ke-27. Kini kalimatnya (`data-k="atur-owner"`, pita) di ATAS daftar, baris bertanda `pg-aturan lihat`, dan `menu.css` mengunci saklar & pil (`cursor: default;
+    pointer-events: none; opacity: 0.55`). Owner: HTML lembar (kalender, janji / bon / cek gudang terpilih, tab Aturan) tetap byte-sama dengan K34.
+  - *Dokumen v28 mengecilkan akibat* — lihat butir Rules v28 di atas (pita merah Jual). `docs/uji-rules-v28.md`, kepala `firestore.rules` (sidik di
+    `docs/prosedur-pulih-darurat.md` ikut), pesan commit.
+  - Uji: `uji_menu_baru.py` L1a2 L1b L1c L3c L4b L10 (cek gudang lewat 23 Sep disimpan tablet) + logika kalimat per jenis & akun + statis `menu.css`; kontrol
+    +13 (82/82). `periksa_rules.py` `periksa_v28_pita`: kepala rules & docs menyebut pita `koleksi ditolak server: pengingat` persis seperti `app.js` statusTeks yang
+    digambar `jual.js`; kontrol +5.
+
+## Tinjauan gabungan K31–K34 & tinjauan ulang K29 (3 Des 2026; cabang wip/abc-k31-k34)
+Temuan tinjauan dibuktikan dulu di kotak pasir (angka CONTOH), lalu dibetulkan + uji + kontrol. Mesin beku tidak disentuh (sidik beku2 91/91).
+
+**K31 temuan 1 (sedang) — owner menimbang SENDIRI di atas hitungan tablet sesudah 00.00 → penyesuaian stok palsu.** Kotak pasir DATA_A (`uji_tutup_lewat_malam`):
+tablet menghitung laci 24 Nov 21:00 (atau 25 Nov 02:35), owner memakai hitungan itu, menimbang Angsa sendiri 25 Nov 04:20 sesudah jual Angsa 50 kg 03:35, tutup
+04:29 → penyesuaian stok Angsa −50 kg bertanggal 24 Nov, rekap "kurang 50 kg (masuk susut)", buku Angsa akhir 25 Nov 629,6 kg padahal karungnya 679,6 kg (terpotong
+dua kali). Sebab: `kgHB` memilih jam menurut JENIS HITUNGAN LACI (tablet sebelum 00.00 = tidak dikurangkan; sesudah 00.00 = jam hitungan tablet), bukan jam timbang.
+- Kini jam timbang mengikuti SIAPA yang menimbang: angka yang diketik / di-Cocok-kan owner di draf (`D.timbangSaat`, `tdJamTimbang`) memakai jamnya sendiri; jam
+  hitungan tablet hanya untuk angka timbang KIRIMAN tablet (`kgKiriman`). Lembar owner tanpa tablet: tidak berubah (`--banding 7a43e76` byte-sama).
+- Beras yang ditimbang owner di atas hitungan tablet dan sudah terjual sesudah 00.00 sebelum ditimbang DITANYA — mengikuti keputusan owner 2 Des "tanya tiap kali"
+  (sama dengan lembar owner): kartu "Lewat tengah malam — kapan beras ditimbang?" di blok Timbang (`blokKgTablet`, `data-k="k5-hari-baru-kg"`), "Ditimbang
+  SEKARANG" / "Ditimbang SEBELUM 00.00" (aksi `tdHariBaru` yang sama, `D.hariBaru`). Tutup ditolak berkalimat sampai dipilih; langkah laci TIDAK (laci dari tablet).
+  Uang laci tetap aturan tablet K31. Cocok ikut pilihan (`tdPilihHariBaru`). Tutup ULANG sesudah tutup lewat 00.00 = otomatis SEKARANG (`kgUlang`, alasan hbUlang).
+  Kartu uang "kapan laci dihitung" tidak tampil di lembar tablet tanpa uang hari baru.
+- "Pakai hitungan ini" (`hlTerapkan`) mengosongkan `timbangCocok`, `timbangSaat` & `hariBaru` lembar owner: angka timbang diganti angka tablet, dan pilihan
+  SEKARANG milik hitungan laci owner tidak boleh diam-diam menjawab pertanyaan beras.
+- Jejak `tutupHari.hariBaru` (juga untuk hitungan tablet sebelum 00.00: pilih '', net 0, n 0, id []) + `kgPilih`, `kgOwner [{ merk, kg, saat }]`, `kgOtomatis:
+  'ulang'`; baris timbang membawa `hariBaru` kg seperti dulu.
+- KEPUTUSAN OWNER BELUM DITANYA (tinjauan menyebutnya): beras timbangan owner di lembar tablet DITANYA (yang dipasang, ikut "tanya tiap kali") atau otomatis
+  SEKARANG. BATAS: angka timbang KIRIMAN tablet yang diketik ulang owner tetap dibanding catatan SAAT tablet menimbang (`timbangSistem`, TH-6) dikurangi jualan
+  sesudah 00.00 sampai jam timbang owner — jualan antara jam timbang tablet dan 00.00 tidak ikut.
+
+**K31 temuan 2 (rendah) — Lepas hitungan tablet.** `hlLepas` kini ikut mengosongkan `timbangCocok`, `timbangSaat`, `hariBaru`; `tdPilihHariBaru` menggeser angka
+Cocok hanya bila merek itu masih berisi angka timbang (`ugKosong`). Dulu Cocok → Pakai → Lepas → SEKARANG mengisi lagi Angsa 685,1 kg: dokumen `timbang` berisi
+angka yang tidak pernah diisi, rekap "Timbang cepat · semua cocok" padahal langkah Timbang dilewati.
+- Uji: `uji_tutup_lewat_malam.py` TB1–TB9, CL1–CL3, layar asli L7/L7b (hitungan tablet 29 Nov 21:00 dipakai 30 Nov 04:29, owner MENGETIK timbang lewat aksi asli),
+  statis kartu; kontrol +14 (tiga kontrol lama diperbarui ke bentuk baru — kerusakan yang sama; juga dua kontrol `uji_tutup_tablet` TH-6 & dua
+  `uji_sebelum_dihitung` yang menunjuk ujung patch `hlTerapkan` / `hlLepas`). Kelima belas pemeriksaan baru gagal pada kode sebelum perbaikan.
+
+**K31 temuan 3 (rendah) — dua tagihan / dua upah semenit tergabung di daftar uang hari baru.** Kotak pasir DATA_A: tagihan listrik Rp150.000 + internet Rp100.000
+dibayar dari laci 25 Nov 03:00 → satu baris "Biaya bulanan −250.000", 4 catatan (rekap "(00.00–04:25, 4 catatan)", `hariBaru.n` 4); dua upah Rp300.000 02:00 →
+satu baris −600.000. Jumlah rupiah benar; hitungan catatan & daftar owner salah. Kini `tdHariBaru` memakai id tetap `wtIdGerak` sebagai kunci baris (sama dengan
+`tdSesudahHitung` K32; label hanya bila id tetap tidak dikenali) → 5 catatan, dua baris. `hariBaru.id` tetap hanya id dokumen (keputusan K31 tidak berubah).
+Asap cadangan 2 Des: 9 malam yang akan ditanya — jumlah catatannya sama dengan sebelum perbaikan. Uji: HB2, HB3 + kontrol.
+
+**K29 (tinjauan ulang) — hapus kedatangan ber-upah titipan.** Kotak pasir `uji_masuk_tablet` (RODA CONTOH 19 Sep):
+- *Temuan 4 — kalimat bagian titipan.* Titipan upah bongkar Rp70.000 disetujui, owner lalu menambah bongkar lewat koreksi jadi Rp120.000 → penolakan hapus berbunyi
+  "Rp120.000 dari titipan tablet yang sudah disetujui". Kini bagian titipan = Σ nominal persetujuan berstatus disetujui yang id-nya di `bongkarTitipan` (paling
+  banyak `biayaBongkar`): "Rp70.000 dari titipan tablet yang sudah disetujui (+ Rp50.000 diketik di kedatangan ini, bukan titipan)"; kabar & kalimat ketukan
+  pertama kedatangan berkemasan: "Rp70.000 (Rp50.000 titipan tablet + Rp20.000 diketik di kedatangan ini)". Uang keluar `hk-` tetap seluruh `biayaBongkar` (yang
+  dibaca mesin sebagai uang keluar). Persetujuan tidak terbaca → seluruhnya disebut titipan (seperti dulu). Data toko cadangan 2 Des: satu-satunya kedatangan
+  bertitipan (28 Nov, Rp235.000 = 170.000 ongkos kirim + 65.000 upah bongkar, keduanya titipan disetujui) — kalimatnya tidak berubah.
+- *Temuan 5 — jam uang keluar `hk-` tidak dijaga uji.* Kasus baru: kedatangan berkemasan 15 Sep 09:30 di HARI PATOKAN KAS (dipasang 21:00), dihapus 22:00 sesudah
+  tutup → `hk-bk15` berjam 09:30, laci seharusnya 19 Sep & catatan susulan laci SAMA sebelum dan sesudah. Kontrol "jam hk- = jam hapus" kini BERBUNYI (dulu
+  lolos: laci seharusnya −Rp70.000, tutup berikutnya LEBIH palsu Rp70.000). Kodenya sudah benar; yang ditambah penjaganya.
+- *Temuan 6 — konfirmasi dua ketukan.* `susunHapusKedatangan` mengembalikan `yakin`: kalimat ketukan pertama yang menyebut uang keluar `hk-` ("… akan dicatat
+  jadi uang keluar 19 Sep 2026 (biaya toko — laba hari itu turun Rp…)") dan titipan yang masih menunggu ("AWAS: 1 titipan … (Rp…)"). Lembar Stok `mHapus` memakainya
+  (dulu selalu "Ketuk sekali lagi … stok & modal dihitung ulang", akibatnya baru tampil sesudah tersimpan).
+- Uji: `uji_masuk_tablet.py` K29-4 (biasa & berkemasan campuran), K29-5, K29-6 + statis `stok.js`; kontrol +6.

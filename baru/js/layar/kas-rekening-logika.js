@@ -17,6 +17,7 @@ import { caraBayarKunci } from '../mesin/pembantu.js';
 import { ambilTutupHari, ambilTitikKas, ambilAmplopLaba, ambilPindahUang, ambilPenjualan, ambilPiutangMutasi, ambilKasbonMutasi, ambilPengeluaranHarian, ingatGerakanKas, cacheMentah, kunciNota } from '../data/toko.js';
 import { RP, hariIniIso, jamKini, tanggalPendek } from '../inti/format.js';
 import { saldoKantong, ugTambahHari, ugHariKe, ugSesudahTitik, kantongGerakan, ugAmplopLawan, ugNamaTempat, ugAngka, ugKosong, ugAturDok, adalahMdr, ugSetor, ugSusulan } from './uang-logika.js';
+import { wtSelisihMalam, wtPatokanDariTutup, wtPasangDari, wtSaatTutup, wtSaatCatatan, wtSesudahTitik, wtJamPasang, wtJamGerak } from './waktu-tutup-logika.js';
 
 export const KH_TEMPAT = ['laci', 'brankas', 'rekening', 'amplop'];
 export const CR_NAMA = 'Rekening usaha';
@@ -26,15 +27,25 @@ const khNol = () => ({ laci: 0, brankas: 0, rekening: 0, amplop: 0 });
 
 // ==================== BUKU KAS HARIAN · SEMUA TEMPAT (A55) ====================
 /** Patokan terbaru pada/sebelum iso: isi tempat uang sesudah tutup hari (tutupHari.titik) atau titik kas sekarang — tanggal terbaru, lalu jam pasang terbaru. */
+// paket A (UK-11, uang-kas-T1): salinan tutup hari dibaca wtPatokanDariTutup — jam pasang = tanggal + jam tutup (dulu diubahPada, yang dicap ulang tiap dokumennya
+// ditulis lagi: penjelasan selisih, koreksi batal → catatan susulan malam itu hilang) + jejak koreksi patokan tempat yang tidak dihitung fisik. Urut menurut
+// (tanggal, jam pasang); bila seri, patokan kas sekarang menang (ia yang dikoreksi langsung).
 export function khPatokan(iso) {
-  const ada = [];
-  ambilTutupHari().forEach((d) => { if (!d || !d.titik || !khIsoSah(d.tanggal) || d.tanggal > iso) return;
-    ada.push({ tanggal: d.tanggal, laci: khN(d.titik.laci), brankas: khN(d.titik.brankas), rekening: khN(d.titik.rekening), amplop: khN(d.titik.amplop), diubahPada: String(d.diubahPada || ''), sumber: 'hitungan tutup hari ' + tanggalPendek(d.tanggal) }); });
-  const t = ambilTitikKas();
-  if (t && khIsoSah(t.tanggal) && t.tanggal <= iso) ada.push({ tanggal: t.tanggal, laci: khN(t.laci), brankas: khN(t.brankas), rekening: khN(t.rekening), amplop: khN(t.amplop), diubahPada: String(t.diubahPada || ''), dipasangPada: String(t.dipasangPada || ''), sumber: 'patokan kas ' + tanggalPendek(t.tanggal) });
-  ada.sort((a, b) => a.tanggal.localeCompare(b.tanggal) || a.diubahPada.localeCompare(b.diubahPada));
-  return ada.length ? ada[ada.length - 1] : null;
+  const ada = khCalonPatokan().filter((x) => x.P.tanggal <= iso);
+  ada.sort((a, b) => a.P.tanggal.localeCompare(b.P.tanggal) || a.urut - b.urut || a.kini - b.kini);
+  return ada.length ? ada[ada.length - 1].P : null;
 }
+/** Semua patokan yang dikenal: salinan tiap tutup hari (wtPatokanDariTutup) + patokan kas sekarang → [{ P, urut: ms jam pasang, kini: 1 = patokan sekarang }]. */
+function khCalonPatokan() {
+  const ada = [];
+  ambilTutupHari().forEach((d) => { if (!d || !khIsoSah(d.tanggal)) return; const P = wtPatokanDariTutup(d); if (P) ada.push({ P, urut: Date.parse(P.dipasangPada) || khMs(P.tanggal, '23:59'), kini: 0 }); });
+  const t = ambilTitikKas();
+  if (t && khIsoSah(t.tanggal)) ada.push({ P: { tanggal: t.tanggal, laci: khN(t.laci), brankas: khN(t.brankas), rekening: khN(t.rekening), amplop: khN(t.amplop), diubahPada: String(t.diubahPada || ''), dipasangPada: String(t.dipasangPada || ''),
+    dihitungPada: Object.assign({}, t.dihitungPada || {}), sumber: 'patokan kas ' + tanggalPendek(t.tanggal) }, urut: Date.parse(wtPasangDari(t)) || khMs(t.tanggal, '23:59'), kini: 1 });
+  return ada;
+}
+/** Milidetik waktu setempat tanggal + jam 'HH:MM'. */
+const khMs = (iso, jam) => new Date(String(iso) + 'T' + String(jam) + ':00').getTime();
 /** Catatan bertanggal hari patokan yang dicatat SESUDAH patokan dipasang — per tempat (gerakan kas + amplop laba + pindah uang; sisihan & amankan tutup itu
  *  sendiri tidak). Satu aturan dengan tutup hari & Catat isi tempat: ugSusulan (uang-logika, owner 26 Nov 2026 — paket brankas & catatan susulan). */
 export function khSusulan(t) { return ugSusulan(t); }
@@ -56,12 +67,44 @@ export function khGerakHari(iso) {
   return G;
 }
 /**
+ * paket A (UK-6, UK-5): isi LACI seharusnya pada jam tertentu (serah terima laci saat ganti jaga) — TIDAK bergantung patokan kas sekarang. Dulu serah laci
+ * berangkat dari rumus laci Tutup hari (patokan sekarang) dikurangi catatan sesudah jam itu: sesudah hari itu ditutup & laci diamankan patokan = isi SESUDAH
+ * tutup ("Seharusnya Rp0 · LEBIH"), sesudah patokan maju ke besok "titik kas belum disetel".
+ * Patokan = yang DIPASANG (waktu sebenarnya: salinan tutup hari = tanggal + jam tutup, patokan kas = dipasangPada / diubahPada) paling akhir pada atau sebelum
+ * (iso, jam). Ditambah gerakan laci yang belum termuat patokan itu sampai (iso, jam): baris gerakan kas (jam dari dokumen asalnya — wtJamGerak; tempat menurut
+ * kantongGerakan; hari patokan hanya yang dicatat sesudah ia dipasang), amplop laba & pindah uang yang menyentuh laci. Sisihan 'am-X' & amankan 'pd-X' milik
+ * tutup X terjadi saat tutup X sebenarnya (wtSaatTutup — tutup sebelum 12 siang = dini hari berikutnya), jadi hanya ikut bila saat itu ≤ (iso, jam).
+ * Catatan berjam tidak diketahui dianggap SEBELUM (sama dengan hitungan laci tablet). → { ada, laci, patokan, nSesudah, sebab }
+ */
+export function khLaciPada(iso, jam) {
+  const j = String(jam || '').slice(0, 5); if (!khIsoSah(iso) || !/^\d\d:\d\d$/.test(j)) return { ada: false, sebab: 'tanggal / jam tidak terbaca' };
+  const S = wtSaatCatatan(iso, j); const sMs = khMs(iso, j);
+  const calon = khCalonPatokan().filter((x) => x.urut <= sMs).sort((a, b) => a.urut - b.urut || a.kini - b.kini); const P = calon.length ? calon[calon.length - 1].P : null;
+  if (!P) return { ada: false, sebab: 'belum ada hitungan tutup hari atau patokan kas pada atau sebelum ' + tanggalPendek(iso) + ' ' + j };
+  const susul = wtSesudahTitik(P); const jamP = wtJamPasang(P); const tempat = kantongGerakan(); const jamGerak = wtJamGerak();
+  let laci = khN(P.laci); let nSesudah = 0;
+  const pakai = (saat, n, tgl) => { if (saat <= S) laci += n; else if (tgl === iso) nSesudah += 1; };
+  ingatGerakanKas().forEach((r) => {
+    if (!r || !r.t || r.t < P.tanggal || r.t > iso || (r.t === P.tanggal && !susul(r)) || tempat(r) !== 'laci') return;
+    pakai(wtSaatCatatan(r.t, jamGerak(r).jam), (r.masuk > 0 ? r.masuk : 0) - (r.keluar > 0 ? r.keluar : 0), r.t);
+  });
+  // amplop & pindah: belum termuat patokan = bertanggal sesudahnya, atau hari patokan & berjam sesudah dipasang (sisihan/amankan tutup patokan itu sendiri termuat)
+  const lewat = (x) => String(x.tanggal || '') > P.tanggal || (String(x.tanggal || '') === P.tanggal && !!jamP && /^\d\d:\d\d/.test(String(x.jam || '')) && String(x.jam).slice(0, 5) > jamP);
+  const saatDok = (x) => { const m = String(x.id || '').match(/^(?:am|pd)-(\d{4}-\d\d-\d\d)$/); return m ? wtSaatTutup(m[1], x.jam) : wtSaatCatatan(x.tanggal, x.jam); };
+  ambilAmplopLaba().forEach((a) => { if (!a || a.tutupBuku || !a.tanggal || a.tanggal > iso || String(a.id) === 'am-' + P.tanggal || !lewat(a) || ugAmplopLawan(a) !== 'laci') return;
+    const n = khN(a.nominal); if (n > 0) pakai(saatDok(a), a.tipe === 'ambil' ? n : -n, a.tanggal); });
+  ambilPindahUang().forEach((p) => { if (!p || !p.tanggal || p.tanggal > iso || String(p.id) === 'pd-' + P.tanggal || !lewat(p) || (p.dari !== 'laci' && p.ke !== 'laci')) return;
+    const n = khN(p.nominal); if (n > 0) pakai(saatDok(p), (p.ke === 'laci' ? n : 0) - (p.dari === 'laci' ? n : 0), p.tanggal); });
+  return { ada: true, iso, jam: j, laci: Math.round(laci), patokan: P, nSesudah, sumber: P.sumber + ' + catatan laci sesudahnya sampai ' + tanggalPendek(iso) + ' ' + j };
+}
+/**
  * BUKU KAS HARIAN hari iso: per tempat (laci · brankas · rekening · amplop) awal (akhir kemarin) → masuk − keluar ± pindah → beda → akhir; jumlah empat tempat.
  * Beda ≠ 0 = hitungan fisik tutup hari / patokan yang disetel ulang hari itu (disebut dengan sebabnya bila dikenali). Hari ini: akhir = isi sekarang.
  */
 export function khBukuHari(iso, kini) {
   const kemarin = ugTambahHari(iso, -1); const A = khPosisi(kemarin), Z = khPosisi(iso); const G = khGerakHari(iso);
-  const T = ambilTutupHari().find((d) => d && d.tanggal === iso) || null; const selLaci = T ? Number(T.selisihLaci !== undefined && T.selisihLaci !== null ? T.selisihLaci : T.selisih) || 0 : 0;
+  // paket A (UK-10): selisih laci malam itu = wtSelisihMalam (dokumen + riwayat tutup ulang) — satu aturan dengan laba, alarm selisih laci & jurnal
+  const T = ambilTutupHari().find((d) => d && d.tanggal === iso) || null; const selLaci = T ? wtSelisihMalam(T) || 0 : 0;
   const tempat = KH_TEMPAT.map((k) => { const g = G[k]; const awal = A.ada ? A[k] : null; const akhir = Z.ada ? Z[k] : null; const gerak = g.masuk - g.keluar + g.pindahMasuk - g.pindahKeluar;
     const beda = awal !== null && akhir !== null ? Math.round(akhir - awal - gerak) : null;
     const sebab = beda === null ? (awal === null ? 'awal hari belum bisa dihitung — ' + A.sebab : 'akhir hari belum bisa dihitung — ' + Z.sebab) : beda === 0 ? '' :

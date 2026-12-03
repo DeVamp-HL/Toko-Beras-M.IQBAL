@@ -22,7 +22,9 @@ TAMBAH = ['baru/js/layar/riwayat-logika.js', 'baru/js/inti/dom.js', 'baru/js/int
 TIRUAN = {'../inti/jadwal.js', '../inti/gerak.js', './adegan.js', './gambar.js', './wadah-panel.js', './akses-layar.js', '../inti/keadaan.js', '../inti/dom.js', './antar-panel.js', './pesanan-panel.js', './terima-barang-panel.js', './label-panel.js', './stok-minimum-panel.js', './foto-nota-panel.js'}   # 26 Nov 2026: panel cetak label = tiruan (diuji uji_gudang_label_patuh.py) · panel stok minimum = tiruan (diuji uji_dasbor_sensus.py)   # B3: panel Antar (kanvas tanda tangan, kamera) = tiruan · B4: panel Pesanan
 BENTUK = {'nanti': 'function (f) { f(); }', 'segera': 'function (f) { f(); }', 'aksiPanelWadah': 'function () { return {}; }', 'drafIsi': 'function () { return {}; }',
           'tombolAkun': "function () { return { boleh: true, kalimat: '' }; }", 'tombolLuarKisi': "function () { return { boleh: true, kalimat: '' }; }",
-          'bukanOwner': 'function () { return false; }', 'batasBarisNota': 'function () { return null; }', 'batasHasilAdukan': 'function () { return null; }',
+          'bukanOwner': 'function () { return false; }',
+          # paket C (2 Des 2026): gerbang hak tablet per akun (akses-layar hakTabletAkun) — membaca global __hakTablet, bawaan BOLEH supaya kasus lama tetap sama
+          'hakTabletAkun': "function () { return typeof __hakTablet === 'undefined' ? true : !!__hakTablet; }", 'batasBarisNota': 'function () { return null; }', 'batasHasilAdukan': 'function () { return null; }',
           'pasang': 'function (akar, isi) { akar.__html = isi && isi.__mentah ? isi.html : String(isi || ""); }', 'delegasi': 'function (akar, p) { akar.__aksi = p; }',
           # B3 (owner 18 Nov 2026): panel Antar — bagian Bayar, daftar & tanda terima tidak digambar di tiruan (diuji uji_antar.py); bentuknya = buatPanelAntar
           'buatPanelAntar': "function () { return { aksi: {}, pasang: function () {}, sesudahGambar: function () {}, gambarBayar: function () { return ''; }, gambarLembar: function () { return ''; }, tombolDaftar: function () { return ''; } }; }",

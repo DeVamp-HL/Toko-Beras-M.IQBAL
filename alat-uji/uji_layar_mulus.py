@@ -571,8 +571,9 @@ def periksa(H, nama_kotak, data_toko=False):
     P = lambda a, f: (a['panggil'] or {}).get(f, 0)
     t = cari('stok', r'^stok › lembar bukaTempat$')
     tp = cari('stok', r'^stok › bukaTempat')
-    ok('ONGKOS · Stok › Tempat simpan: rantai stok disusun SEKALI per gambar (isi wadah per merek ≤ 2×, buku stok mesin ≤ 1×; dulu tiap tumpukan menghitung ulang)',
-       t and tp and all(P(a, 'wbBagianMerk') <= 2 and P(a, 'hitungStokKarungPerMerk') <= 1 for a in t + tp), [(a['aksi'][:40], a['panggil']) for a in (t + tp)[:3]])
+    # paket B (2 Des 2026): ketukan yang MENULIS kini digambar dua kali ("Sedang menyimpan…" sejak ketukan pertama, lalu hasilnya) — anggaran tetap PER GAMBAR
+    ok('ONGKOS · Stok › Tempat simpan: rantai stok disusun SEKALI per gambar (isi wadah per merek ≤ 2× per gambar, buku stok mesin ≤ 1× per gambar; dulu tiap tumpukan menghitung ulang)',
+       t and tp and all(P(a, 'wbBagianMerk') <= 2 * max(1, a.get('gambar') or 0) and P(a, 'hitungStokKarungPerMerk') <= max(1, a.get('gambar') or 0) for a in t + tp), [(a['aksi'][:40], a['panggil']) for a in (t + tp)[:3]])
     k = cari('harga', r'^harga › katalog( › | · ketuk (?!keluarga))')
     ok('ONGKOS · Harga › Katalog: %d ketukan / sub-tab tanpa data baru tidak menghitung buku stok mesin (karung & kemasan 0×; dulu ±130× per ketukan di data toko)' % len(k), len(k) >= 3 and all(P(a, 'hitungStokKarungPerMerk') + P(a, 'hitungStokKemasan') == 0 for a in k),
        [(a['aksi'][:40], a['panggil']) for a in k if P(a, 'hitungStokKarungPerMerk') + P(a, 'hitungStokKemasan')][:2])

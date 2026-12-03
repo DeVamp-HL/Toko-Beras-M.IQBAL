@@ -24,7 +24,7 @@ sys.path.insert(0, SINI)
 import bundel_baru  # noqa: E402
 import uji_uang_baru as UB  # noqa: E402
 
-OWL = 'baru/js/layar/owner-tablet-logika.js'; MN = 'baru/js/layar/menu.js'; FB = 'baru/js/data/firebase.js'; APP = 'baru/js/app.js'; IDX = 'baru/index.html'; PR = 'baru/js/inti/perangkat.js'
+OWL = 'baru/js/layar/owner-tablet-logika.js'; TPL = 'baru/js/layar/titipan-logika.js'; MN = 'baru/js/layar/menu.js'; FB = 'baru/js/data/firebase.js'; APP = 'baru/js/app.js'; IDX = 'baru/index.html'; PR = 'baru/js/inti/perangkat.js'
 # pola uji_menu_baru: sistem-logika butuh akses, nego, wadah-jual (lengkapi() tidak mengikuti impor)
 MODUL = list(dict.fromkeys(UB.MODUL + ['baru/js/data/hemat-baca.js', 'baru/js/data/akses.js', 'baru/js/layar/nego-logika.js', 'baru/js/layar/wadah-jual-logika.js',
                                        'baru/js/layar/titipan-logika.js', 'baru/js/layar/sistem-logika.js', OWL]))
@@ -34,7 +34,16 @@ KOTAK_TAMBAH = {'persetujuan': [
     {'id': 'ps1', 'tindakan': 'pesan', 'status': 'menunggu', 'teks': 'Beras IR64 tinggal 2 karung', 'tanggal': '2026-09-19', 'jam': '10:05', 'dari': 'Penjaga A', 'peran': 'ben', 'mintaUid': 'uid-tablet'},
     {'id': 'hl1', 'tindakan': 'hitungLaci', 'status': 'menunggu', 'hitung': 500000, 'amankan': 0, 'tanggal': '2026-09-19', 'jam': '21:00', 'dari': 'Penjaga A', 'peran': 'ben', 'mintaUid': 'uid-tablet'},
     {'id': 'x1', 'tindakan': 'hapusNota', 'status': 'menunggu', 'teks': 'hapus nota contoh', 'nominal': 0, 'tanggal': '2026-09-19', 'jam': '10:10', 'dari': 'Penjaga A', 'peran': 'ben', 'mintaUid': 'uid-tablet'},
-    {'id': 'old', 'tindakan': 'uangKeluar', 'status': 'disetujui', 'jenis': 'toko', 'teks': 'lama', 'nominal': 1000, 'tanggal': '2026-09-18', 'jam': '10:00', 'dari': 'Penjaga A'}]}
+    {'id': 'old', 'tindakan': 'uangKeluar', 'status': 'disetujui', 'jenis': 'toko', 'teks': 'lama', 'nominal': 1000, 'tanggal': '2026-09-18', 'jam': '10:00', 'dari': 'Penjaga A'},
+    # paket C (SCM-1, 2 Des 2026): titipan upah bongkar untuk kedatangan tablet BERKEMASAN JADI (kedatangan + pasangan beli-jadi di KEDATANGAN_KJ)
+    {'id': 'tb-kj', 'tindakan': 'uangKeluar', 'status': 'menunggu', 'jenis': 'bongkar', 'teks': 'Upah bongkar', 'nominal': 120000, 'batchId': 'bk-kj', 'pemasok': 'RODA CONTOH',
+     'tanggal': '2026-09-19', 'jam': '10:30', 'dari': 'Penjaga A', 'peran': 'ben', 'mintaUid': 'uid-tablet'}]}
+# kedatangan tablet (bon, bongkar 0): Angsa 20 × 50 kg @ 13.000 + Angsa Mini 20 kemasan × 5 kg @ 14.000 (baris bal kemasan jadi) + pasangan beli-jadinya (modal 70.000)
+KEDATANGAN_KJ = {'batchMasuk': [{'id': 'bk-kj', 'tanggal': '2026-09-19', 'jam': '10:30', 'pemasok': 'RODA CONTOH', 'caraBayar': 'utang', 'biayaBongkar': 0, 'dariTablet': True, 'merkList': [
+    {'id': '1', 'merk': 'Angsa', 'satuan': 'karung', 'jumlahKarung': 20, 'beratKarung': 50, 'totalKg': 1000, 'hargaPerKg': 13000, 'subtotalHarga': 13000000},
+    {'id': '2', 'merk': 'Angsa Mini', 'satuan': 'bal', 'bentuk': 'bal', 'kemasanJadi': True, 'ukuranBag': 5, 'jumlahBal': 20, 'isiPerBal': 1, 'jumlahPcs': 20, 'totalKg': 100, 'hargaPerBal': 70000, 'hargaPerKg': 14000, 'subtotalHarga': 1400000}]}],
+    'produksiKemasan': [{'id': 'pk-kj', 'tanggal': '2026-09-19', 'jam': '10:30', 'namaProduk': 'Angsa Mini', 'ukuranKemasan': 5, 'jumlahUnit': 20, 'hppPerUnit': 70000, 'modalPerUnit': 70000, 'merkSumber': 'BELI JADI',
+                         'kgDipakai': 0, 'hppSumberPerKgDipakai': 0, 'kantongJenis': None, 'kantongJumlah': 0, 'biayaKemasan': 0, 'upahRepacking': 0, 'beliJadi': True, 'dariBatch': 'bk-kj'}]}
 
 SKENARIO = r"""
 var hasil = []; var J = JSON.stringify;
@@ -58,6 +67,12 @@ var R3 = owSusunPutus('hl1', 'tolak', 'Hitung ulang, kurang 50 rb', W);
 cek('hitungan laci: tolak dengan alasan = minta hitung ulang (ditolak + alasan + cap), tanpa dokumen uang', !R3.tolak && R3.dokumen.length === 1 && R3.dokumen[0].data.status === 'ditolak' && R3.dokumen[0].data.alasanTolak === 'Hitung ulang, kurang 50 rb' && R3.dokumen[0].data.diputusDi === OW_DI, R3);
 cek('jenis lain: setujui & tolak di tablet ditolak (putuskan di HP/Mac)', /HP\/Mac/.test(owSusunPutus('x1', 'setuju', '', W).tolak || '') && /HP\/Mac/.test(owSusunPutus('x1', 'tolak', 'x', W).tolak || ''));
 cek('yang sudah diputus / tidak ada: ditolak', /sudah diputus/.test(owSusunPutus('old', 'setuju', '', W).tolak || '') && /sudah diputus/.test(owSusunPutus('tidakada', 'setuju', '', W).tolak || ''));
+// paket C (SCM-1, 2 Des 2026): upah bongkar kedatangan berkemasan jadi disetujui DI TABLET → pasangan beli-jadi ikut ditulis ulang, sama dengan jalur HP.
+// Tangan: porsi kemasan 120.000 × 100 / 1.100 = 10.909,09 → modal per kemasan (1.400.000 + 10.909,09) ÷ 20 = 70.545,45
+var RKH = susunPutusPersetujuan('tb-kj', true, '', W); var RKT = owSusunPutus('tb-kj', 'setuju', '', W);
+var pkKJ = function (R) { return (R.dokumen || []).filter(function (d) { return d.koleksi === 'produksiKemasan'; }); };
+cek('owner di tablet menyetujui upah bongkar kedatangan berkemasan: pasangan beli-jadi ikut di kiriman, SAMA dengan jalur HP (modal per kemasan 70.545,45)', !RKT.tolak && pkKJ(RKT).length === 1 && pkKJ(RKT)[0].data.id === 'pk-kj'
+  && pkKJ(RKT)[0].data.hppPerUnit === 70545.45 && J(pkKJ(RKT)) === J(pkKJ(RKH)), RKT.tolak || pkKJ(RKT).map(function (d) { return d.data.hppPerUnit; }));
 var L = { data: 'AAA', iv: 'BBB', uid: 'uid-tablet', dipasang: '2026-11-23T01:00:00.000Z' };
 cek('simpanan perangkat: rusak / tanpa data / iv / uid = null; menyala hanya untuk akun tablet yang menyalakannya', owBaca('{x') === null && owBaca(J({ data: 'a', iv: 'b' })) === null && J(owBaca(J(L))) === J(L)
   && owNyala(L, { uid: 'uid-tablet' }) && !owNyala(L, { uid: 'lain' }) && !owNyala(null, { uid: 'uid-tablet' }));
@@ -98,7 +113,7 @@ try {
 
 
 def baca_semua():
-    return dict((b, open(os.path.join(AKAR, b), encoding='utf-8').read()) for b in [OWL, MN, FB, APP, IDX, PR, 'alat-uji/uji_isian_lokal.py'])
+    return dict((b, open(os.path.join(AKAR, b), encoding='utf-8').read()) for b in [OWL, MN, FB, APP, IDX, PR, TPL, 'alat-uji/uji_isian_lokal.py'])
 
 
 def rakit(t):
@@ -108,6 +123,7 @@ def rakit(t):
 
 def jalankan(t):
     K = json.loads(json.dumps(UB.KOTAK)); K['persetujuan'] = K.get('persetujuan', []) + KOTAK_TAMBAH['persetujuan']
+    for k, v in KEDATANGAN_KJ.items(): K[k] = K.get(k, []) + v
     js = UB.JAM_TETAP + rakit(t) + '\nvar KOTAK = ' + json.dumps(K) + ';\n' + SKENARIO.replace('/*TAMPILAN*/', tampilan(t))
     with tempfile.NamedTemporaryFile('w', suffix='.js', delete=False, encoding='utf-8') as f: f.write(js); p = f.name
     r = subprocess.run([UB.JSC, p], capture_output=True, text=True, env=dict(os.environ, TZ='Asia/Jakarta')); os.unlink(p)
@@ -170,6 +186,7 @@ def main():
             ('putusan tidak dihitung ulang sesudah jari', APP, A.replace("const R = OW.owSusunPutus(id, aksi, alasan, sjWaktu()); if (R.tolak) { sandi = ''; return { ok: false, kalimat: R.tolak }; }", "const R = cek;")),
             ('pemasangan ulang kunci tidak mematikan Tahap A', APP, A.replace("if (c.hangus) sjMatiHangus(true); else if (!c.ada) sjMatiHangus(false); ", "")),
             ('kolom sandi bukan password', MN, M.replace('type="password" autocomplete="off" placeholder="sandi akun owner"', 'type="text" placeholder="sandi akun owner"')),
+            ('SCM-1: upah bongkar disetujui di tablet tanpa menyelaraskan pasangan beli-jadi', TPL, t[TPL].replace("const SB = tpSelaraskanBeliJadi(uang.data, w, nmB + ' ' + RP(n) + ' dari titipan tablet (' + siapa + ') disetujui owner'); if (SB.tolak) return { tolak: SB.tolak }; tambahan = SB.dokumen;", "")),
             ('kartu tablet menampilkan Setujui untuk hitungan laci', MN, M.replace("${m.boleh.setuju ? h`<div class=\"kaca-btn kecil aktif emas\" data-aksi=\"owPutus\"", "${m.boleh.setuju || m.boleh.tolak ? h`<div class=\"kaca-btn kecil aktif emas\" data-aksi=\"owPutus\"")),
         ]
         kode = 0

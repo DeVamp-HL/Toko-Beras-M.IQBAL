@@ -19,7 +19,7 @@ import * as JN from './janji-logika.js';   // paket tanggal janji (owner 27 Nov 
 import * as PB from './pembelian-logika.js';
 import { waktuSekarang } from './jual-logika.js';
 import { gulirkan, sekali } from '../inti/gerak.js';
-import { sumberData, dengarkan, tulisDokumen, kabarKiriman, ingatStokKemasan, kunciLuarCache, cacheMentah } from '../data/toko.js';
+import { KABAR_MENYIMPAN, sumberData, dengarkan, tulisDokumen, kabarKiriman, ingatStokKemasan, kunciLuarCache, cacheMentah } from '../data/toko.js';
 import { mfMasaBerlaku } from '../mesin/modal-fifo.js';
 import { kkSertakanKiriman } from '../data/katalog-kasir.js';
 import * as JB from './jenis-beras-logika.js';
@@ -34,8 +34,7 @@ import * as HET from './het-logika.js';
 import * as SH from './susut-harga-logika.js';
 import { kunciKemasan } from '../mesin/pembantu.js';   // 25c: setelan jenis beras pindah dari sistem lama
 // owner 28 Nov 2026 (rules v27): Harga & Pemasok di TABLET — hanya yang diizinkan owner (hak tablet per peran); nota pemasok dari buku kedatangan
-import { ssHakTablet } from './sistem-logika.js';
-import { bukanOwner } from './akses-layar.js';
+import { bukanOwner, hakTabletAkun } from './akses-layar.js';
 import * as SC from './stok-catat-logika.js';
 // putaran 29: bayar bon menjaga isi kantong yang dipilih (tunai laci/brankas · transfer rekening) — saldo per tempat dari uang-logika
 import { saldoKantong } from './uang-logika.js';
@@ -81,6 +80,7 @@ export function pasangLayarHarga(akar, opsi) {
   const namaPencatat = () => { const a = opsi.akun ? opsi.akun() : null; return (a && a.nama) || 'Owner'; };
   async function tulis(r) {
     if (r.tolak) { set({ kabar: r.tolak, kabarAwas: true }); return false; }
+    if ((r.dokumen && r.dokumen.length) || (r.hapus && r.hapus.length)) set({ kabar: KABAR_MENYIMPAN, kabarAwas: false });   // paket B (2 Des 2026): kabar sejak ketukan pertama
     try {
       // putaran 25: hapus + dokumen dalam SATU kiriman (atomik; dulu dua kiriman — hapus bisa masuk tanpa penggantinya)
       let x = null; if ((r.dokumen && r.dokumen.length) || (r.hapus && r.hapus.length)) { x = await tulisDokumen(r.dokumen || [], r.hapus, { jejakHapus: r.jejakHapus }); if (x && x.gagal) { set({ kabar: 'DITOLAK: ' + x.pesan, kabarAwas: true }); return false; } }
@@ -98,7 +98,7 @@ export function pasangLayarHarga(akar, opsi) {
   // atas persetujuan gua." Tidak ada yang langsung berubah dari sini: harga jual & daftar belanja = USUL (persetujuan, rules v27 stafUsulTablet) yang owner Setujui di HP.
   const AKUN = () => (opsi.akun ? opsi.akun() : null);
   const stafKini = () => bukanOwner(AKUN());
-  const hakStaf = (id) => { const a = AKUN(); return !a || a.jenis === 'owner' || ssHakTablet(a.peran, id); };
+  const hakStaf = (id) => hakTabletAkun(AKUN(), id);   // paket C (2 Des 2026): satu gerbang hak tablet (akses-layar.js), perilaku sama
   const ubahPesanStaf = (p) => { simpanLokal(KUNCI_DRAF_STAF, Object.keys(p).length ? p : null); set({ pesanStaf: p }); };
   const rpStaf = (n) => (hakStaf('hargaBeli') ? RP(Math.round(n)) : '··');
   function usulHargaJual() {
@@ -115,7 +115,7 @@ export function pasangLayarHarga(akar, opsi) {
     const a = AKUN(); const P = st().pesanStaf || {}; if (!Object.keys(P).length) return { tolak: 'Daftar belanja masih kosong — tambah karung dulu' };
     let H; try { H = BL.hitungBelanja(P, kini()); } catch (e) { return { tolak: 'Daftar belanja tidak bisa dihitung di tablet ini: ' + (e && e.message ? e.message : e) }; }
     const per = H.perP.filter((p) => p.karung > 0); if (!per.length) return { tolak: 'Belum ada barang yang berpemasok di daftar' };
-    const teks = ('Daftar belanja: ' + per.map((p) => p.pemasok + ' ' + p.karung + ' karung (' + p.g.filter((g) => g.k > 0).map((g) => g.label + ' ' + g.k + ' krg').join(', ') + ')').join(' · ')).slice(0, 500);   // owner 28 Nov 2026: per harga, seperti daftar owner const w = waktu();
+    const teks = ('Daftar belanja: ' + per.map((p) => p.pemasok + ' ' + p.karung + ' karung (' + p.g.filter((g) => g.k > 0).map((g) => g.label + ' ' + g.k + ' krg').join(', ') + ')').join(' · ')).slice(0, 500); const w = waktu();   // owner 28 Nov 2026: per harga, seperti daftar owner
     return { dokumen: [{ koleksi: 'persetujuan', data: { id: w.idUnik(), tindakan: 'belanja', status: 'menunggu', mintaUid: String((a && a.uid) || ''), dari: namaPencatat(), teks, pesan: P,
       karung: H.totKarung, tanggal: w.tanggal, jam: w.jam } }], patch: { kabar: 'Daftar belanja terkirim ke owner (' + H.totKarung + ' karung) — owner yang memesan ke pemasok', kabarAwas: false } };
   }

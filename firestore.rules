@@ -1,4 +1,16 @@
 // ============================================================================
+// ATURAN FIRESTORE v28 FINAL — Toko Beras M.IQBAL (DRAF 3 Des 2026, PENGINGAT DIBACA PENJAGA LACI) = v27 FINAL + PERSIS satu baris baca yang diperluas di
+// blok pengingat (alat-uji/periksa_rules.py membandingkannya dengan firestore.rules.v27; uji server: docs/uji-rules-v28.md). Owner menerbitkan v28 SEKALI lewat
+// Console SEBELUM kode K34 tayang (tanpa v28 pendengar pengingat di tablet Penjaga laci ditolak server: Jual di tablet Penjaga laci memasang pita merah
+// "koleksi ditolak server: pengingat" tiap dibuka sampai v28 terbit & tablet dimuat ulang — bukan kerusakan penjualan, nota tetap tercatat; juga disebut di
+// Menu › Toko ini › Perangkat & antrean; pengingat yang sudah dibereskan owner tetap tampil di lonceng tablet):
+//   (v28-1) pengingat read: + (staf(['ben']) && resource.data.tablet == true) — Penjaga laci MEMBACA keadaan pengingat (selesai / ditunda / WA hari ini)
+//           yang BERTANDA tablet saja, owner 2 Des 2026: "owner saja yang menyelesaikan / menunda"; owner 3 Des 2026: "tutup lebih rapat" — pengingat yang
+//           dihitung untuk owner saja (pajak, setor & rekening, peringatan uang, selisih laci, opname kejutan) tidak bertanda, jadi tidak terbaca akun tablet
+//           sama sekali (juga lewat alat developer). Pendengar tablet wajib menyaring tablet == true (rules bukan penyaring: kueri tanpa saringan ditolak utuh).
+//           Karyawan TIDAK. Tulis (selesai / tunda / WA) TETAP owner saja; tablet tidak punya tombolnya lagi (K34).
+// Kepala v27 di bawah ini apa adanya.
+// ----------------------------------------------------------------------------
 // ATURAN FIRESTORE v27 FINAL — Toko Beras M.IQBAL (DRAF 28 Nov 2026, TABLET SAAT OWNER PERGI) = v26 FINAL + PERSIS: baca fotoBon diperluas, satu sambungan
 // create persetujuan, empat fungsi baru, dan dua blok baru (alat-uji/periksa_rules.py membandingkannya dengan firestore.rules.v26; uji server:
 // docs/uji-rules-v27.md). Owner menerbitkan v27 SEKALI lewat Console SEBELUM cabang fitur/tablet-pergi digabung (tanpa v27: usul harga jual / daftar belanja /
@@ -919,7 +931,10 @@ service cloud.firestore {
     }
 
     match /pengingat/{id} {
-      allow read, write: if owner();
+      // v28 (K34, owner 2 Des 2026): Penjaga laci membaca keadaan pengingat (yang dibereskan owner hilang di tablet); menyelesaikan / menunda / WA tetap owner
+      // owner 3 Des 2026 ("tutup lebih rapat"): hanya dokumen bertanda tablet: true (sistem-logika SS_PENGINGAT_TABLET); kueri tablet menyaring kolom itu
+      allow read: if owner() || (staf(['ben']) && resource.data.tablet == true);
+      allow write: if owner();
     }
 
     match /persetujuan/{id} {

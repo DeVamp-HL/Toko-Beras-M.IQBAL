@@ -15,6 +15,9 @@ Yang dijaga:
     dirinci ditolak (tarik balik dulu); bulan terkunci ditolak dengan kalimat; bulan lalu yang belum dikunci boleh; kantong literan id+1 ikut dicabut.
   · Daftar "kasir darurat hari ini" memuat catatan darurat hari ini yang masih berlaku saja.
   · Sesudah dibatalkan, omzet hari itu turun sebesar karcisnya (mesin beku yang sama membaca penanda dibatalkan).
+  · paket A (JI-2): karcis di hari yang SUDAH DITUTUP — selisih laci penutupan yang memuatnya dibetulkan lewat penyusun koreksi bersama (wtSusunKoreksi,
+    jejak tutupHari.koreksiKarcis): tutup biasa, tutup lewat tengah malam, karcis QRIS (tanpa koreksi), hari belum ditutup (kalimat lama), karcis yang dicatat
+    sesudah tutup (tutup berikutnya), dan jendela hitungan tablet (selisih tetap, laci yang dibawa ke besok digeser).
 
     python3 alat-uji/uji_batal_karcis.py            → N lulus · 0 gagal
     python3 alat-uji/uji_batal_karcis.py --kontrol  → kerusakan wajib ketahuan (keluar 3 kalau ada yang diam)
@@ -115,6 +118,44 @@ terapkanKeCache(r.dokumen);
 var omzetSesudah = ambilPenjualan().filter(function (p) { return p.tanggal === '2026-09-26'; }).reduce(function (s, p) { return s + p.hargaTotal; }, 0);
 ok('sesudah dibatalkan: omzet hari itu turun persis sebesar karcisnya; barisnya tetap ada di data (ditandai)', omzetSebelum - omzetSesudah === 390000 && !!asli(1001) && asli(1001).dibatalkan === true, omzetSebelum + ' → ' + omzetSesudah);
 ok('sesudah dibatalkan: hilang dari daftar kasir darurat hari ini & tidak bisa dibatalkan lagi', karcisDaruratHari(new Date(__KINI)).every(function (x) { return x.id !== '1001'; }) && !!susunBatalKarcis(1001, 'lagi dong', W).tolak);
+// ---- paket A (JI-2): karcis di hari yang SUDAH DITUTUP — selisih laci malam itu dibetulkan (penyusun koreksi bersama wtSusunKoreksi, jejak koreksiKarcis)
+(function () {
+  var td = function (tgl, jam, sel, x) { return Object.assign({ id: tgl, tanggal: tgl, jam: jam, selisih: sel, selisihLaci: sel, kasSeharusnya: 500000, kasFisikLaci: 500000 + sel, sistemBaru: true, aturanSusulan: 2 }, x || {}); };
+  var dokT = function (R) { return (R.dokumen || []).filter(function (d) { return d.koleksi === 'tutupHari'; }).map(function (d) { return d.data; }); };
+  var cari = function (R, id) { return dokT(R).find(function (d) { return d.id === id; }) || null; };
+  var jualJ = function (id, tgl, jam, cara, n) { return { id: id, tanggal: tgl, jam: jam, caraBayar: cara, jenis: 'kasir_darurat_nominal', namaProduk: '(tidak tercatat — kasir darurat)', hargaTotal: n, namaPelanggan: '', grupNota: id, oleh: '(darurat tanpa nama)', perangkat: 'd-contoh' }; };
+  terapkanKeCache([{ koleksi: 'penjualan', data: jualJ(2001, '2026-09-24', '14:00', 'Tunai', 45000) }, { koleksi: 'penjualan', data: jualJ(2002, '2026-09-24', '14:10', 'QRIS', 45000) },
+    { koleksi: 'penjualan', data: jualJ(2003, '2026-09-24', '23:00', 'Tunai', 45000) }, { koleksi: 'penjualan', data: jualJ(2004, '2026-09-23', '22:05', 'Tunai', 45000) }]);
+  // (a) tutup 24 Sep jam 18:00, selisih −45.000 (karcis salah ketik yang uangnya tidak pernah masuk)
+  pasok('tutupHari', [td('2026-09-24', '18:00', -45000)]);
+  var Ra = susunBatalKarcis(2001, 'salah ketik', W); var ta = cari(Ra, '2026-09-24') || {};
+  ok('JI-2 (a) karcis Tunai 45.000 di hari yang ditutup 18:00 → kiriman [penjualan, tutupHari]: selisih −45.000 → 0, laci seharusnya −45.000, jejak koreksiKarcis {karcisId, jenis batal, geser +45.000}; kabar menyebut koreksinya',
+    !Ra.tolak && Ra.dokumen.length === 2 && Ra.dokumen[0].koleksi === 'penjualan' && Ra.dokumen[1].koleksi === 'tutupHari' && ta.selisih === 0 && ta.selisihLaci === 0 && ta.kasSeharusnya === 455000 && ta.kasFisikLaci === 455000
+    && ta.koreksiKarcis && ta.koreksiKarcis[0].karcisId === '2001' && ta.koreksiKarcis[0].jenis === 'batal' && ta.koreksiKarcis[0].geser === 45000 && ta.koreksiKarcis[0].pada === W.kini
+    && /selisih laci malam itu dibetulkan kurang Rp45\.000 → pas/.test(Ra.patch.kabar) && !/uang laci hari itu turun/.test(Ra.patch.kabar), J([Ra.tolak, ta, Ra.patch && Ra.patch.kabar]));
+  // (b) tutup lewat tengah malam: 24 Sep jam 00:30 (= 25 Sep dini hari) memuat karcis 14:00
+  pasok('tutupHari', [td('2026-09-24', '00:30', -45000)]);
+  var Rb = susunBatalKarcis(2001, 'salah ketik', W); var tb = cari(Rb, '2026-09-24') || {};
+  ok('JI-2 (b) tutup 24 Sep jam 00:30 (25 Sep dini hari) memuat karcis 14:00 → selisih −45.000 → 0; kalimat menyebut dini hari', !Rb.tolak && tb.selisih === 0 && tb.koreksiKarcis && tb.koreksiKarcis[0].jamTutup === '00:30' && /jam 00:30 \(25 Sep dini hari\)/.test(Rb.patch.kabar), J([Rb.tolak, tb, Rb.patch && Rb.patch.kabar]));
+  // (c) karcis QRIS: uangnya di rekening, bukan laci → tanpa tutupHari
+  var Rc = susunBatalKarcis(2002, 'salah ketik', W);
+  ok('JI-2 (c) karcis QRIS di hari yang ditutup → TANPA tutupHari (uang laci tidak berubah)', !Rc.tolak && Rc.dokumen.length === 1 && !dokT(Rc).length, J(Rc.dokumen));
+  // (d) hari belum ditutup → kalimat lama, tanpa tutupHari
+  pasok('tutupHari', []);
+  var Rd = susunBatalKarcis(2001, 'salah ketik', W);
+  ok('JI-2 (d) hari 24 Sep belum ditutup → tanpa tutupHari, kabar lama "omzet & uang laci hari itu turun"', !Rd.tolak && Rd.dokumen.length === 1 && /omzet & uang laci hari itu turun Rp45\.000/.test(Rd.patch.kabar), J([Rd.dokumen, Rd.patch && Rd.patch.kabar]));
+  // (e) karcis 23:00 dicatat SESUDAH tutup 24 Sep 22:00 → yang dibetulkan tutup 25 Sep
+  pasok('tutupHari', [td('2026-09-24', '22:00', 0), td('2026-09-25', '22:00', -45000)]);
+  var Re = susunBatalKarcis(2003, 'salah ketik', W);
+  ok('JI-2 (e) karcis 23:00 sesudah tutup 24 Sep 22:00 → tutup 24 Sep tidak disentuh, tutup 25 Sep −45.000 → 0; kalimat "dicatat sesudah tutup"', !Re.tolak && !cari(Re, '2026-09-24') && (cari(Re, '2026-09-25') || {}).selisih === 0
+    && /Karcis ini dicatat sesudah tutup 24 Sep 2026 22:00 — ikut laci seharusnya tutup 25 Sep 2026 22:00/.test(Re.patch.kabar), J([Re.tolak, dokT(Re), Re.patch && Re.patch.kabar]));
+  // (f) jendela hitungan tablet: laci dihitung di tablet 21:00, karcis 22:05, tutup 23:00 — karcis itu ikut hitungan laci sekarang DAN seharusnya
+  pasok('tutupHari', [td('2026-09-23', '23:00', -20000, { kasFisikLaci: 525000, kasSeharusnya: 545000, kasAwalBesokLaci: 525000, titik: { laci: 525000, brankas: 0, rekening: 0, amplop: 0 }, dariTablet: { id: 'hl-x', oleh: 'Penjaga', jam: '21:00', hitung: 480000, sesudah: 45000, amankan: 0, tglTulis: '2026-09-23' } })]);
+  var Rf = susunBatalKarcis(2004, 'salah ketik', W); var tf = cari(Rf, '2026-09-23') || {};
+  ok('JI-2 (f) jendela tablet: selisih 23 Sep TETAP −20.000; laci saat ditutup, seharusnya, laci dibawa ke besok & salinan titik −45.000', !Rf.tolak && tf.selisih === -20000 && tf.kasFisikLaci === 480000 && tf.kasSeharusnya === 500000 && tf.kasAwalBesokLaci === 480000 && tf.titik.laci === 480000
+    && tf.dariTablet.sesudah === 0 && tf.koreksiKarcis && tf.koreksiKarcis[0].jendela === true, J([Rf.tolak, tf]));
+  pasok('tutupHari', []);
+})();
 print(J({ lulus: lulus, gagal: gagal }));
 """
 
@@ -134,7 +175,10 @@ if __name__ == '__main__':
     js = uji_kunci_periode.satu_lingkup(bundel_baru.bundel(uji_kunci_periode.MODUL))
     if '--kontrol' in sys.argv:
         rusak = {
-            'baris DIHAPUS, bukan ditandai': js.replace("  return { dokumen: [{ koleksi: 'penjualan', data }], hapus, patch: { kcBatal: null,", "  return { dokumen: [], hapus: hapus.concat([{ koleksi: 'penjualan', id: p.id }]), patch: { kcBatal: null,"),
+            'baris DIHAPUS, bukan ditandai': js.replace("  return { dokumen: [{ koleksi: 'penjualan', data }].concat(K ? K.dokumen : []), hapus, patch: { kcBatal: null,", "  return { dokumen: [].concat(K ? K.dokumen : []), hapus: hapus.concat([{ koleksi: 'penjualan', id: p.id }]), patch: { kcBatal: null,"),
+            # paket A (JI-2): karcis di hari yang sudah ditutup
+            'JI-2: batal karcis tanpa koreksi tutup hari (penyusun dicabut)': js.replace("const K = kcKoreksiBatal(p, kini); if (K && K.tolak)", "const K = null; if (K && K.tolak)"),
+            'JI-2: uang laci karcis selalu nominalnya (QRIS ikut laci)': js.replace("const kcLaci = (cara, n) => (['qris', 'transfer', 'kredit'].indexOf(caraBayarKunci({ caraBayar: cara })) >= 0 ? 0 : Math.round(Number(n) || 0));", "const kcLaci = (cara, n) => Math.round(Number(n) || 0);"),
             'penanda dibatalkan hilang (jenis baru dipakai)': js.replace("const data = Object.assign({}, p, { dibatalkan: true, alasanKoreksi:", "const data = Object.assign({}, p, { jenis: 'batal_karcis', alasanKoreksi:"),
             'field tambahan di luar bentuk sistem lama': js.replace("dikoreksiPada: kini, dibatalkanPada: kini });\n  const hapus = p.jenis", "dikoreksiPada: kini, dibatalkanPada: kini, batalDariBaru: true });\n  const hapus = p.jenis"),
             'alasan tidak wajib': js.replace("if (a.length < 3) return { tolak: 'Tulis alasannya dulu", "if (false) return { tolak: 'Tulis alasannya dulu"),

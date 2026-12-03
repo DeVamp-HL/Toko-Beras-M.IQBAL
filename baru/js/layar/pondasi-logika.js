@@ -25,7 +25,7 @@ import { rwPerOrang } from './riwayat-logika.js';
 import { pelangganBulan } from './laba-pelanggan-logika.js';
 import { semuaOrang } from './pelanggan-logika.js';
 import { ngBuku } from './nego-logika.js';
-import { riwayatTutup } from './tutup-hari-logika.js';
+import { wtSelisihMalam } from './waktu-tutup-logika.js';
 import { klAtur } from './kpi-laba-logika.js';
 import { kendaliBulan } from './kendali-biaya-logika.js';
 import { aturUpah } from './upah-logika.js';
@@ -497,14 +497,16 @@ function pdRisikoHitung(kini) {
 // ---------- organisasi: siapa mencatat apa ----------
 /**
  * Per orang, 30 hari terakhir: nota yang dicatat & yang dibatalkan (rwPerOrang — nota Jual › Riwayat), nego yang jadi nota & potongannya (ngBuku — Buku Nego),
- * tutup hari yang dihitungnya & selisih lacinya (riwayatTutup). Nama = isi kolom `oleh` catatannya; kosong = "tanpa nama pencatat". Baca saja.
+ * tutup hari yang ditutupnya & selisih laci tiap malam (wtSelisihMalam, termasuk tutup ulang). Nama = isi kolom `oleh` catatannya; kosong = "tanpa nama pencatat". Baca saja.
  */
 export function pdOrganisasi(kini) { return ingatPerVersi(pdKunciIngat('pdOrganisasi', kini), () => pdOrganisasiHitung(kini)); }
 function pdOrganisasiHitung(kini) {
   const iso = hariIniIso(kini); const awal = ugTambahHari(iso, -(PD_HARI - 1)); const per = {}; const orang = (nama) => { const k = String(nama || '').trim(); return per[k] || (per[k] = { nama: k, nota: 0, omzet: 0, batal: 0, nego: 0, potongan: 0, tutup: 0, selisih: 0, nSelisih: 0 }); };
   const R = rwPerOrang(awal, iso); R.orang.forEach((o) => { const x = orang(o.nama); x.nota += o.nota; x.omzet += o.omzet; x.batal += o.batal; });
   for (let k = 0; k < PD_HARI; k++) ngBuku(ugTambahHari(iso, -k)).baris.forEach((b) => { if (b.jenis !== 'nota') return; const x = orang(b.oleh); x.nego += 1; if (b.totalSelisih < 0) x.potongan += -b.totalSelisih; });
-  riwayatTutup(PD_HARI + 5).forEach((t) => { if (!t.tanggal || t.tanggal < awal || t.tanggal > iso) return; const x = orang(t.oleh); x.tutup += 1; const s = Number(t.selisih) || 0; x.selisih += s; if (Math.abs(s) > 0.5) x.nSelisih += 1; });
+  // paket A (UK-10): selisih SATU MALAM = wtSelisihMalam (dokumen + tiap entri riwayat tutup ulang) — aturan yang sama dengan laba (ugLebihKurangKas) & alarm
+  // selisih laci; selisih dokumen saja salah pada malam yang ditutup ulang (kurang 100 rb lalu lebih 100 rb = bersih, bukan "lebih 100 rb")
+  ambilTutupHari().forEach((t) => { if (!t || !t.tanggal || t.tanggal < awal || t.tanggal > iso) return; const x = orang(t.oleh); x.tutup += 1; const s = wtSelisihMalam(t) || 0; x.selisih += s; if (Math.abs(s) > 0.5) x.nSelisih += 1; });
   const daftar = Object.keys(per).map((k) => per[k]).filter((x) => x.nota || x.batal || x.nego || x.tutup).sort((a, b) => b.nota - a.nota || b.tutup - a.tutup || a.nama.localeCompare(b.nama));
   daftar.forEach((x) => { x.tampil = x.nama || 'tanpa nama pencatat';
     x.kalimat = x.nota + ' nota ' + RP(x.omzet) + (x.batal ? ' · ' + x.batal + ' dibatalkan' : '') + (x.nego ? ' · ' + x.nego + ' nego, potongan ' + RP(x.potongan) : '') + (x.tutup ? ' · ' + x.tutup + ' tutup hari' + (x.nSelisih ? ', ' + x.nSelisih + ' malam berselisih (jumlah ' + RP(x.selisih) + ')' : ', tanpa selisih') : ''); });

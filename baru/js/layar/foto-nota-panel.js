@@ -2,6 +2,9 @@
 // dari galeri → dikecilkan di perangkat (foto-bon-logika, sama dengan foto bon pemasok) → satu foto + tanda ringannya (arsip-foto-logika afTandaDari) ditulis bersama
 // (firebase.js simpanFotoBon, koleksi fotoBon idBon = id kedatangan). OWNER melihat, memperbesar & menghapus foto (dibaca saat diketuk). PENJAGA LACI (tablet, rules v26)
 // hanya MENAMBAH foto — foto tidak bisa ia lihat lagi sesudah keluar lembar (baca foto = owner saja); panel menyebut foto yang baru ia kirim di sesi ini.
+// paket C (SL-9, 2 Des 2026): rules v27 membuka BACA foto untuk Penjaga laci bertanda hak 'Lihat foto nota' (aksesAkun.hakFotoNota) — tablet itu kini juga melihat &
+// memperbesar foto (sumber yang SAMA dengan rules & firebase.js bacaFotoBon: owner, atau akun.hakFotoNota === true). Hapus tetap owner. Tablet tidak membaca
+// fotoTanda (rules), jadi tombolnya tidak bergantung jumlah tanda & tanpa angka sebelum dimuat.
 // Mode cadangan (pratinjau) = SIMULASI di memori layar ini, tidak tertulis ke mana pun. Panel ini hanya menggambar & meneruskan ketukan.
 import { h } from '../inti/dom.js';
 import { tanggalPendek } from '../inti/format.js';
@@ -10,25 +13,30 @@ import * as AF from './arsip-foto-logika.js';
 import { bukanOwner } from './akses-layar.js';
 import { bolehFotoNota } from '../data/akses.js';
 
+/** Boleh MELIHAT foto nota: owner, atau akun Penjaga laci bertanda hakFotoNota (= rules v27 fotoBon read & firebase.js bacaFotoBon). */
+export const fnBolehLihat = (a) => !bukanOwner(a) || !!(a && a.hakFotoNota === true);
 const FN_KABAR_PERMISI = 'server belum membuka foto nota dari tablet (rules v26 — owner menerbitkannya di Firebase Console)';
 /** Kartu foto nota untuk kedatangan `id` (kosong bila bukan kedatangan nyata / akun tidak boleh). ctx = { s, akun }. */
 export function kartuFotoNota(id, ctx) {
   if (id === undefined || id === null || id === '') return ''; const c = ctx || {}; const a = c.akun || null; if (!bolehFotoNota(a)) return '';
   const K = AF.afKedatangan(id); if (!K) return '';
-  const owner = !bukanOwner(a); const s = c.s || {}; const F = s.fn && String(s.fn.id) === String(id) ? s.fn : { muat: 'belum', daftar: [], pesan: '' };
+  const owner = !bukanOwner(a); const lihat = fnBolehLihat(a); const s = c.s || {}; const F = s.fn && String(s.fn.id) === String(id) ? s.fn : { muat: 'belum', daftar: [], pesan: '' };
   const daftar = FB.fbnUrut(F.daftar || [], String(id)); const besar = F.besar ? daftar.find((x) => String(x.id) === String(F.besar)) : null;
   const nAntre = daftar.filter((x) => x.antre).length; const tahan = !!F.proses;
   const status = F.muat === 'muat' ? 'Memuat foto…' : F.muat === 'galat' ? F.pesan
     : owner ? (F.muat === 'ada' ? (daftar.length ? daftar.length + ' foto' + (nAntre ? ' (' + nAntre + ' BELUM sampai server)' : '') : 'Belum ada foto nota kedatangan ini') : (K.nFoto ? K.nFoto + ' foto tercatat — ketuk "lihat foto"' : 'Belum ada foto nota kedatangan ini'))
+      : lihat ? (F.muat === 'ada' ? (daftar.length ? daftar.length + ' foto' + (nAntre ? ' (' + nAntre + ' BELUM sampai server)' : '') : 'Belum ada foto nota kedatangan ini')
+        : daftar.length ? daftar.length + ' foto dikirim dari tablet ini' + (nAntre ? ' (' + nAntre + ' BELUM sampai server)' : '') + ' — ketuk "lihat foto" untuk semua fotonya' : 'Foto nota / bon supir, lalu kirim — ketuk "lihat foto" untuk melihat yang sudah ada')
       : (daftar.length ? daftar.length + ' foto dikirim dari tablet ini' + (nAntre ? ' (' + nAntre + ' BELUM sampai server)' : '') + ' — fotonya dilihat owner' : 'Foto nota / bon supir, lalu kirim — owner yang melihatnya');
   return h`<div class="kartu fn-kartu" data-k="fn-kartu" style="gap: 6px;"><div class="label">Foto nota ${K.jenis === 'tunai' ? 'kedatangan (TUNAI)' : 'bon pemasok'} · ${K.pemasok} · ${tanggalPendek(K.tanggal)}</div>
     <div class="ket ${F.muat === 'galat' ? 'awas-teks' : ''}" data-k="fn-status">${status}${F.pesan && F.muat !== 'galat' ? ' · ' + F.pesan : ''}</div>
     <div class="tombol-baris rapat"><div class="kaca-btn ${tahan ? 'mati' : 'aktif'}" data-aksi="fnAmbil" data-id="${K.id}" data-cara="kamera">${F.proses ? 'Memproses foto…' : 'Ambil foto'}</div><div class="kaca-btn ${tahan ? 'mati' : ''}" data-aksi="fnAmbil" data-id="${K.id}" data-cara="galeri">Pilih dari galeri</div>
-      ${owner && F.muat !== 'ada' && F.muat !== 'muat' && K.nFoto ? h`<div class="kaca-btn" data-aksi="fnLihat" data-id="${K.id}" data-k="fn-lihat">lihat foto (${K.nFoto})</div>` : ''}</div>
+      ${owner && F.muat !== 'ada' && F.muat !== 'muat' && K.nFoto ? h`<div class="kaca-btn" data-aksi="fnLihat" data-id="${K.id}" data-k="fn-lihat">lihat foto (${K.nFoto})</div>`
+        : !owner && lihat && F.muat !== 'ada' && F.muat !== 'muat' ? h`<div class="kaca-btn" data-aksi="fnLihat" data-id="${K.id}" data-k="fn-lihat">lihat foto</div>` : ''}</div>
     <input id="fnKamera" type="file" accept="image/*" capture="environment" data-fn-pilih="kamera" hidden><input id="fnGaleri" type="file" accept="image/*" multiple data-fn-pilih="galeri" hidden>
     <div class="ket" style="font-size: 10.5px;">Dikecilkan di perangkat ini dulu (±${FB.fbnKB(FB.FBN_TARGET)} per foto), paling banyak ${FB.FBN_PALING_BANYAK} foto per kedatangan. Foto disimpan di server (dibaca hanya saat dibuka), TIDAK ikut cadangan berkas — arsipnya diunduh per bulan di Menu › Toko ini › Cadangan & simpanan.</div>
     ${besar ? h`<div class="fn-besar" data-k="fn-besar" data-aksi="fnBesar" data-id="${besar.id}"><img src="${FB.fbnSrc(besar)}" alt="Foto nota besar"><div class="ket">ketuk untuk menutup</div></div>` : ''}
-    ${daftar.length ? h`<div class="fn-kisi" data-k="fn-kisi">${daftar.map((f) => h`<div class="fn-foto" data-k="fn-${f.id}">${f.base64 && owner ? h`<img src="${FB.fbnSrc(f)}" alt="Foto nota" data-aksi="fnBesar" data-id="${f.id}">` : f.base64 ? h`<img src="${FB.fbnSrc(f)}" alt="Foto nota">` : ''}<div class="ket ${f.antre ? 'awas-teks' : ''}">${f.antre ? 'BELUM sampai server' : (f.tanggal ? tanggalPendek(f.tanggal) + ' ' : '') + (f.jam || '') + ' · ' + FB.fbnKB(f.byte)}</div>
+    ${daftar.length ? h`<div class="fn-kisi" data-k="fn-kisi">${daftar.map((f) => h`<div class="fn-foto" data-k="fn-${f.id}">${f.base64 && lihat ? h`<img src="${FB.fbnSrc(f)}" alt="Foto nota" data-aksi="fnBesar" data-id="${f.id}">` : f.base64 ? h`<img src="${FB.fbnSrc(f)}" alt="Foto nota">` : ''}<div class="ket ${f.antre ? 'awas-teks' : ''}">${f.antre ? 'BELUM sampai server' : (f.tanggal ? tanggalPendek(f.tanggal) + ' ' : '') + (f.jam || '') + ' · ' + FB.fbnKB(f.byte)}</div>
       ${owner && !f.antre ? h`<div class="kaca-btn kecil ${F.yakinHapus === String(f.id) ? 'awas' : 'putus'}" data-aksi="fnHapus" data-id="${f.id}">${F.yakinHapus === String(f.id) ? 'YAKIN hapus' : 'hapus'}</div>` : ''}</div>`)}</div>` : ''}
   </div>`;
 }
@@ -58,7 +66,7 @@ export function aksiPanelFotoNota(o) {
       if (x && x.gagal) { ubah(F.id, { proses: false }); return set({ kabar: 'Foto TIDAK tersimpan: ' + (/permission/i.test(x.pesan || '') ? FN_KABAR_PERMISI : x.pesan), kabarAwas: true }); }
       if (x && x.simulasi) sim[K.id] = (sim[K.id] || []).concat([r.data]);
       if (x && x.antre) { antre += 1; ikuti(x.selesai, String(r.data.id), K.id); }
-      ubah(F.id, { daftar: ((st().fn || {}).daftar || []).concat([Object.assign({}, x.data || r.data, x && x.antre ? { antre: true } : {})]), muat: bukanOwner(ak()) ? 'kirim' : ((st().fn || {}).muat === 'ada' ? 'ada' : 'kirim') });
+      ubah(F.id, { daftar: ((st().fn || {}).daftar || []).concat([Object.assign({}, x.data || r.data, x && x.antre ? { antre: true } : {})]), muat: !fnBolehLihat(ak()) ? 'kirim' : ((st().fn || {}).muat === 'ada' ? 'ada' : 'kirim') });
       set({ kabar: x && x.antre ? FB.fbnKabarAntre(r.data) : (x && x.simulasi ? 'SIMULASI (cadangan) — ' : '') + r.patch.kabar.replace('Foto bon', 'Foto nota'), kabarAwas: !!(x && x.antre) });
     }
     ubah(F.id, { proses: false });
@@ -74,7 +82,7 @@ export function aksiPanelFotoNota(o) {
   return {
     fnAmbil: ({ id, cara }) => { const F = st().fn; if (F && F.proses) return; ubah(id, {}); const el = o.akar ? o.akar.querySelector(cara === 'kamera' ? '#fnKamera' : '#fnGaleri') : null; if (el) el.click(); },
     fnLihat: async ({ id }) => {
-      if (bukanOwner(ak())) return; ubah(id, { muat: 'muat', daftar: [], pesan: '', besar: null, yakinHapus: null });
+      if (!fnBolehLihat(ak())) return; ubah(id, { muat: 'muat', daftar: [], pesan: '', besar: null, yakinHapus: null });
       if (!fotoServer()) return ubah(id, { muat: 'ada', daftar: (sim[String(id)] || []).slice(), pesan: 'SIMULASI (cadangan): foto hanya disimpan di memori layar ini' });
       try { const d = await o.foto.baca(String(id)); ubah(id, { muat: 'ada', daftar: d || [], pesan: d && d.dariCache ? 'dibaca dari cache perangkat (server belum terjangkau)' : '' }); }
       catch (e) { ubah(id, { muat: 'galat', pesan: 'Foto belum bisa dibaca: ' + String((e && (e.code || e.message)) || e) }); }

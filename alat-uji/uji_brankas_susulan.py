@@ -80,12 +80,48 @@ ok('CI1 hitungan brankas sekarang = 13.100.000 − 1.000.000 (pindah sesudah tut
 ok('CI1 patokan baru bertanggal kemarin (19 Okt): brankas = 11.800.000 + 200.000 (gerakan hari ini) = 12.000.000; rekening MEMBAWA setoran sesudah tutup (1.450.000 + 1.000.000)', H.titik.tanggal === '2026-10-19' && H.titik.brankas === 12000000 && H.titik.rekening === 2450000 && H.titik.laci === 750000 && H.titik.amplop === 450000, J(H.titik));
 var Rb = susunTitikBrankas('11.800.000', W3); terapkanKeCache(Rb.dokumen); var S3 = saldoKantong('2026-10-20');
 ok('CI2 sesudah dicatat: brankas sekarang = 11.800.000 (angka diketik), rekening 2.450.000 tidak hilang; laba tidak berubah; satu dokumen titikKas saja', S3.brankas === 11800000 && S3.rekening === 2450000 && Rb.dokumen.length === 1 && Rb.dokumen[0].koleksi === 'pengaturan' && /Isi brankas dicatat Rp11\.800\.000/.test(Rb.patch.kabar), J([S3, Rb.patch.kabar]));
+// paket A (uang-kas-T1): Catat isi menandai tempat yang DIHITUNG FISIK (dihitungPada), tutup hari berikutnya membawanya ke titik & salinannya (laci = malam itu)
+var W4 = { tanggal: '2026-10-20', jam: '21:00', kini: '2026-10-20T14:00:00.000Z', idUnik: W.idUnik };
+var R4 = susunTutup(Object.assign({}, D, { alasan: 'uji penanda' }), W4); var ti4 = R4.tolak ? {} : R4.dokumen.find(function (x) { return x.koleksi === 'pengaturan'; }).data; var dt4 = R4.tolak ? {} : R4.dokumen.find(function (x) { return x.koleksi === 'tutupHari'; }).data;
+ok('T1 penanda dihitung fisik: Catat isi brankas → titik.dihitungPada.brankas = jam catat; tutup 20 Okt membawanya ke titik & salinan tutupHari.titik, laci = jam tutup',
+  Rb.dokumen[0].data.dihitungPada && Rb.dokumen[0].data.dihitungPada.brankas === W3.kini && !R4.tolak && ti4.dihitungPada && ti4.dihitungPada.brankas === W3.kini && ti4.dihitungPada.laci === W4.kini
+  && J(dt4.titik.dihitungPada) === J(ti4.dihitungPada), J([Rb.dokumen[0].data.dihitungPada, R4.tolak, ti4.dihitungPada, dt4.titik && dt4.titik.dihitungPada]));
 ok('CI3 ditolak tanpa angka / minus; tempat tak dikenal', /Hitung isi brankas/.test(hitungTitikTempat('brankas', '', W3).tolak) && /Hitung isi brankas/.test(hitungTitikTempat('brankas', '-5', W3).tolak) && /tidak dikenal/.test(hitungTitikTempat('laci', '5', W3).tolak));
 var Hr = hitungTitikRekening('2.500.000', W3); ok('CI4 Catat isi rekening tetap jalan (pembungkus): rekening naik 50.000, brankas tetap', !Hr.tolak && Hr.selisih === 50000 && Hr.titik.brankas === S3.brankas + 200000 - 0, J([Hr.selisih, Hr.titik]));
 // patokan bertanggal hari ini (sesudah tutup) → ditulis ulang dengan angka diketik
 var tH = Object.assign({}, ambilTitikKas(), { tanggal: '2026-10-20', diubahPada: '2026-10-20T02:00:00.000Z' }); pasok('pengaturan', [tH]);
 var H5 = hitungTitikTempat('brankas', '9.999.000', W3); ok('CI5 patokan sudah bertanggal hari ini: patokan hari ini ditulis ulang, brankas = angka diketik', H5.titik.tanggal === '2026-10-20' && H5.titik.brankas === 9999000, J(H5.titik));
 pasok('pengaturan', []); ok('CI6 tanpa patokan kas: ditolak dengan sebabnya', /Titik kas belum disetel/.test(hitungTitikTempat('brankas', '5', W3).tolak));
+// ---------- paket A (UK-4): catatan mesin TANPA jam dibaca jamnya dari dokumen asal — kedatangan, tagihan, gaji (dua slip sehari), kantong ber-cap id ----------
+(function () {
+  var cap = function (s) { return new Date(s).getTime() + 0.25; };
+  var K1 = 'Gama Contoh · 2 Nov 2026', K2 = 'Gama Contoh · 2 Nov 2026 · 23:20';
+  var T2 = { id: 'titikKas', tanggal: '2026-11-02', laci: 1000000, brankas: 5000000, rekening: 1000000, amplop: 0, diubahPada: '2026-11-02T15:49:00.000Z' };   // tutup 2 Nov 22:49 WIB
+  pasok('pengaturan', [T2]); pasok('tutupHari', [{ id: '2026-11-02', tanggal: '2026-11-02', jam: '22:49', selisihLaci: 0, diubahPada: T2.diubahPada, sistemBaru: true, titik: { laci: 1000000, brankas: 5000000, rekening: 1000000, amplop: 0 } }]);
+  pasok('batchMasuk', [{ id: 'k9bon', tanggal: '2026-11-02', jam: '23:40', pemasok: 'RODA CONTOH', caraBayar: 'utang', biayaBongkar: 220000, merkList: [{ id: 'k9bon-1', merk: 'Angsa', satuan: 'karung', beratKarung: 50, jumlahKarung: 4, totalKg: 200, hargaPerKg: 12000, subtotalHarga: 2400000 }] },
+    { id: 'k9tunai', tanggal: '2026-11-02', jam: '23:45', pemasok: 'TOKO TUNAI', caraBayar: 'tunai', biayaBongkar: 0, merkList: [{ id: 'k9tunai-1', merk: 'Angsa', satuan: 'karung', beratKarung: 25, jumlahKarung: 1, totalKg: 25, hargaPerKg: 12000, subtotalHarga: 300000 }] }]);
+  pasok('biayaBulanan', [{ id: '2026-11', bulan: '2026-11', listrik: 150000, akses: 0, keamanan: 0, internet: 0, tanggalBayarPos: { listrik: '2026-11-02' }, dariPos: { listrik: 'laci', ['gaji:' + K1]: 'laci', ['gaji:' + K2]: 'laci' }, jamBayarPos: { listrik: '23:30' },
+    gaji: 120000, gajiHariOrang: 0, rincianGaji: [{ nama: K1, hari: 0, gaji: 50000 }, { nama: K2, hari: 0, gaji: 70000 }], tanggalBayarGaji: { [K1]: '2026-11-02', [K2]: '2026-11-02' } }]);
+  pasok('slipUpah', [{ id: 's9a', jenis: 'bonus', nama: 'Gama Contoh', tanggal: '2026-11-02', jam: '23:10', kunci: K1, bonus: 50000, diterima: 50000, bulanan: [{ bulan: '2026-11', gaji: 50000, kunci: K1 }] },
+    { id: 's9b', jenis: 'bonus', nama: 'Gama Contoh', tanggal: '2026-11-02', jam: '23:20', kunci: K2, bonus: 70000, diterima: 70000, bulanan: [{ bulan: '2026-11', gaji: 70000, kunci: K2 }] }]);
+  pasok('stokBahanKemasan', [{ id: cap('2026-11-02T23:20:00+07:00'), tipe: 'beli', jenis: 'kantong5', jumlah: 100, hargaTotal: 60000, tanggal: '2026-11-02' },
+    { id: cap('2026-11-03T23:55:00+07:00'), tipe: 'beli', jenis: 'kantong5', jumlah: 50, hargaTotal: 40000, tanggal: '2026-11-02' }]);   // bertanggal mundur, tanpa jam
+  pasok('pengeluaranHarian', []); pasok('pindahUang', []); pasok('amplopLaba', []); pasok('utangOwnerMutasi', []); pasok('kasbonMutasi', []); pasok('penjualan', []);
+  var jg = ugJamGerak(); var baris = function (re) { return ingatGerakanKas().filter(function (r) { return r.t === '2026-11-02' && re.test(r.label); }); };
+  var jam = function (re) { return baris(re).map(function (r) { return jg(r).jam; }).join(','); };
+  ok('UK-4 jam dari dokumen asal: bongkar kedatangan bon 23:40 · belanja beras tunai 23:45 · tagihan listrik 23:30 (jamBayarPos) — semuanya sumber "baru"', jam(/^Bongkar — RODA CONTOH/) === '23:40' && jam(/^Belanja beras — TOKO TUNAI/) === '23:45' && jam(/^Listrik — biaya November 2026$/) === '23:30'
+    && baris(/^Bongkar/).every(function (r) { return jg(r).sumber === 'baru'; }), J([jam(/^Bongkar/), jam(/^Belanja beras/), jam(/^Listrik/)]));
+  ok('UK-4 DUA slip gaji orang yang sama hari itu: tiap baris gaji memakai jam slip berkunci PERSIS sama (23:10 & 23:20)', jam(new RegExp('^Gaji ' + K1 + ' — biaya')) === '23:10' && jam(new RegExp('^Gaji ' + K2.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ' — biaya')) === '23:20', J(baris(/^Gaji/).map(function (r) { return [r.label, jg(r)]; })));
+  ok('UK-4 beli kantong tanpa jam: jam dari cap id (23:20); bertanggal mundur (cap 3 Nov) = tidak diketahui', jam(/^Beli kantong kemasan/) === '23:20,', J(baris(/^Beli kantong/).map(function (r) { return jg(r); })));
+  ok('UK-4 kejadian jurnal biaya bulanan (id "bb|bulan|pos") dikenali dengan aturan yang sama: tagihan listrik 23:30, gaji per kunci slip', jg({ t: '2026-11-02', id: 'bb|2026-11|listrik' }).jam === '23:30' && jg({ t: '2026-11-02', id: 'bb|2026-11|gaji:' + K2 }).jam === '23:20'
+    && jg({ t: '2026-11-02', id: 'bb|2026-11|gaji:' + K1 }).jam === '23:10' && jg({ t: '2026-11-02', id: 'bb|2026-11|internet' }).jam === '', J([jg({ t: '2026-11-02', id: 'bb|2026-11|listrik' }), jg({ t: '2026-11-02', id: 'bb|2026-11|gaji:' + K2 })]));
+  var su = ugSusulan(T2);
+  ok('UK-4 catatan sesudah tutup 2 Nov 22:49 ikut susulan laci: −220.000 bongkar −300.000 beras −150.000 listrik −50.000 −70.000 gaji −60.000 kantong = −850.000 (kantong bertanggal mundur TIDAK)', su.laci === -850000, J(su));
+  var RL = rumusLaci('2026-11-03');
+  ok('UK-4 laci seharusnya 3 Nov memuatnya: 1.000.000 − 850.000 = 150.000; kertas menyebut "dicatat sesudah tutup"', RL.seharusnya === 150000 && RL.baris.some(function (b) { return /^Belanja beras & bongkar · dicatat sesudah tutup/.test(b.nama) && b.n === 520000; }) && RL.baris.some(function (b) { return /^Upah · dicatat sesudah tutup/.test(b.nama) && b.n === 120000; }), J([RL.seharusnya, RL.baris]));
+  var S23 = ugSesudahTitik(Object.assign({}, T2, { diubahPada: '2026-11-02T16:15:00.000Z' }));   // patokan dipasang 23:15
+  ok('UK-4 patokan dipasang 23:15: gaji slip 23:10 SEBELUM, slip 23:20 SESUDAH (jam masing-masing, bukan slip pertama)', !S23(baris(new RegExp('^Gaji ' + K1 + ' — biaya'))[0]) && S23(baris(/^Gaji .* · 23:20 — biaya/)[0]));
+})();
 print(JSON.stringify({ lulus: lulus, gagal: gagal }));
 """
 
@@ -100,12 +136,24 @@ try { var W = { tanggal: akhir, jam: '20:00', kini: new Date(akhir + 'T20:00:00+
 print(JSON.stringify({ galat: galat, akhir: akhir, hasil: hasil }));
 """
 
+WT = 'baru/js/layar/waktu-tutup-logika.js'
 RUSAK = [
-    ('susulan tanpa amplop & pindah', UG, "  const jamT = ugJamPasang(t);\n  if (jamT) {", "  const jamT = '';\n  if (jamT) {"),
+    ('UK-4: jam baris mesin hanya dari r.jam (dokumen asal tidak dibaca)', WT, "if (r.id && P.id[sid]) return P.id[sid];", "if (false) return P.id[sid];"),
+    ('UK-4: hanya uang keluar yang dibaca jamnya (kedatangan & kantong/bahan tidak)', WT, "(ambilSemuaBatch() || []).forEach((b) => isi(b, 'baru')); (ambilBahanKemasan() || []).forEach((b) => isi(b, 'baru')); (ambilBahanLiteran() || []).forEach((b) => isi(b, 'baru'));", ""),
+    ('UK-4: tagihan & gaji biaya bulanan tanpa jam', WT, "      if (m) { const j = m[1].indexOf('Gaji ') === 0", "      if (false) { const j = m[1].indexOf('Gaji ') === 0"),
+    ('UK-4: kejadian jurnal biaya bulanan tidak dikenali', WT, "    if (bb) { const j =", "    if (false) { const j ="),
+    ('UK-4: cap id tidak dibaca (kantong tanpa jam)', WT, "if (n >= 1e12) {", "if (false) {"),
+    ('UK-4: cap id dipakai walau harinya lain (catatan bertanggal mundur)', WT, " && hariIniIso(d) === String(r.t)) return { jam: jamKini(d), sumber: 'baru' }; }", ") return { jam: jamKini(d), sumber: 'baru' }; }"),
+    ('UK-4: gaji dicocokkan "nama slip ada di label" (slip kedua memakai jam slip pertama)', WT, "P.slip[String(r.t) + '|' + m[1].slice(5)]", "((ambilSlipUpah() || []).find((s) => String(s.tanggal) === String(r.t) && m[1].indexOf(String(s.nama)) >= 0) || {}).jam"),
+    ('susulan tanpa amplop', UG, "  ambilAmplopLaba().forEach((a) => { if (a.tutupBuku || !susul({ t: a.tanggal, jam: a.jam, id: a.id, jenis: 'amplop' })) return;", "  [].forEach((a) => { if (a.tutupBuku || !susul({ t: a.tanggal, jam: a.jam, id: a.id, jenis: 'amplop' })) return;"),
+    ('susulan tanpa pindah', UG, "  ambilPindahUang().forEach((p) => { if (!susul({ t: p.tanggal, jam: p.jam, id: p.id, jenis: 'pindah' })) return;", "  [].forEach((p) => { if (!susul({ t: p.tanggal, jam: p.jam, id: p.id, jenis: 'pindah' })) return;"),
     ('tutup: titik brankas/rekening/amplop tanpa catatan susulan (cacat lama)', TH, "const rekening = S.ada ? S.rekening + su.rekening : 0; const amplop = S.ada ? S.amplop + su.amplop : 0; const brankas = S.ada ? S.brankas + su.brankas : 0;", "const rekening = S.ada ? S.rekening : 0; const amplop = S.ada ? S.amplop : 0; const brankas = S.ada ? S.brankas : 0;"),
     ('tutup: laci seharusnya hanya gerakan susulan (pindah/amplop sesudah tutup jadi kurang kas palsu)', TH, "seharusnya: S1.laci + su.laci, baris, teks: 'seharusnya ' + RP(S1.laci + su.laci)", "seharusnya: S1.laci + nSusul, baris, teks: 'seharusnya ' + RP(S1.laci + nSusul)"),
     ('tutup: kas seharusnya total tanpa susulan tempat lain', TH, "kasTotal: S1.total + suTotal,", "kasTotal: S1.total + nSusul,"),
     ('tutup: baris kertas pindah sesudah tutup hilang', TH, "if (p.dari === 'laci') dorong('Dipindah ke ' + ugNamaTempat(p.ke).toLowerCase() + kataSusul, -1, Number(p.nominal) || 0);", ""),
+    ('T1: Catat isi tidak menandai tempat yang dihitung fisik', UG, "  titik.dihitungPada = Object.assign({}, T.dihitungPada && typeof T.dihitungPada === 'object' ? T.dihitungPada : {}, { [tempat]: w.kini });", ""),
+    ('T1: tutup hari tidak membawa penanda dihitung fisik', TH, "const dihitungPada = Object.assign({}, tLama && tLama.dihitungPada && typeof tLama.dihitungPada === 'object' ? tLama.dihitungPada : {}, { laci: w.kini });", "const dihitungPada = { laci: w.kini };"),
+    ('T1: salinan tutup hari tanpa penanda dihitung fisik', TH, "brankas: titik.brankas, dihitungPada };", "brankas: titik.brankas };"),
     ('catat isi: tempat lain tanpa catatan susulan', UG, "const lain = (k) => Math.round(dasar[k] + su[k]);", "const lain = (k) => Math.round(dasar[k]);"),
     ('catat isi: angka diketik tanpa gerakan hari ini', UG, "isi = n - (S[tempat] - dasar[tempat]);", "isi = n;"),
     ('catat isi: tanpa patokan tidak ditolak', UG, "if (!S.ada) return { n, tolak: 'Titik kas belum disetel — Tutup hari dulu malam ini, sesudahnya isi ' + C.nama + ' bisa dicatat', S, belumPernah: true };", ""),
