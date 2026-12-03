@@ -63,7 +63,6 @@ import { ngPutus, ngTandai, ngBolehPakai, ngPutusUlang, ngSetujuUntuk, ngSusunMi
 import { ngPutusBonus, ngTandaiBonus, ngBonusBolehPakai, ngSetujuBonusUntuk, ngSusunMintaBonus } from './nego-logika.js';
 
 export const JALUR = [['sering', 'Sering'], ['literan', 'Literan'], ['kemasan', 'Kemasan'], ['karung', 'Karung'], ['wadah', 'Wadah'], ['repack', 'Repack'], ['retur', 'Retur'], ['riwayat', 'Riwayat']];   // riwayat: owner 28 Sep
-export const JALUR_NANTI = [];   // semua jalur desain sudah hidup (wadah: putaran 15)
 export const PECAHAN = [100000, 50000, 20000, 10000, 5000, 2000, 1000, 500];
 // ---------- WADAH LITERAN (kotak kayu) — praktik lapangan, keterangan owner 13–14 Sep & koreksi 19 Sep 2026 ----------
 // Rantai berasnya di toko:  TUMPUKAN karung 50 kg di gudang → satu KARUNG TERBUKA di belakang wadah ("stok wadah") → KOTAK WADAH → dijual per liter.
