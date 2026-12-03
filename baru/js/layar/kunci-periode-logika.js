@@ -4,7 +4,7 @@
 // hal yang sama: sampaiBulan hanya naik satu bulan (atau pertama kali dari kosong), turun tepat satu dengan alasan, dan tidak pernah bulan yang masih dalam
 // tenggang minimal. Keputusan owner K1–K6 & syarat 25b: docs/peta-kunci-periode.md.
 import { KP_ID, KP_ID_ATUR, KP_TENGGANG_MIN, KP_KUNCI_MULAI, KP_SIAP_25B, KP_VERSI_KASIR_25B, KP_VERSI_HARI, kpVersiKasirCukup, kpPerangkatKasir, kpNamaAplikasiKasir, kpWib, kpIdx, kpBulanStr, kpGeser, kpNamaBulan, kpAkhirBulan, kpBolehDikunci, kpDok, kpBulanDok, kpKalimat } from '../data/kunci-periode.js';
-import { cacheMentah, dokDiCache, ambilPenjualan, ambilPenjualanSemua, ambilTutupHari, ambilSemuaBatch, ambilProduksi, ambilUtangPemasokMutasi, ambilPiutangMutasi, kunciSampai, kunciTenggang, ingatNeraca } from '../data/toko.js';
+import { cacheMentah, dokDiCache, ambilPenjualan, ambilPenjualanSemua, ambilTutupHari, ambilSemuaBatch, ambilProduksi, ambilUtangPemasokMutasi, ambilPiutangMutasi, kunciSampai, kunciTenggang, ingatNeraca, kunciNota } from '../data/toko.js';
 import { ugLabaBersih } from './uang-logika.js';
 import { kunciPelanggan } from '../mesin/pembantu.js';
 import { RP, tanggalPendek } from '../inti/format.js';
@@ -58,11 +58,12 @@ const kpDalam = (tgl, R) => { const b = String(tgl || '').slice(0, 7); return !!
 export function kpHariTanpaTutup(bulan, kini, putusan) {
   const R = kpRentang(bulan); const P = putusan || {}; const pertama = kpPertama(); if (!pertama) return [];
   const tutup = {}; ambilTutupHari().forEach((t) => { tutup[t.tanggal] = true; });
-  const jual = {}; ambilPenjualan().forEach((p) => { if (p.tanggal && kpDalam(p.tanggal, R)) jual[p.tanggal] = (jual[p.tanggal] || 0) + 1; });
+  // TB-7: satu NOTA = satu kunciNota (sama dengan tutup buku bkHariTanpaTutup) — dulu dihitung per BARIS nota
+  const jual = {}; ambilPenjualan().forEach((p) => { if (p.tanggal && kpDalam(p.tanggal, R)) (jual[p.tanggal] = jual[p.tanggal] || new Set()).add(kunciNota(p)); });
   const out = []; let t = pertama > R.dari + '-01' ? pertama : (R.dari === '0000-00' ? pertama : R.dari + '-01'); const akhir = kpAkhirBulan(bulan); const kemarin = kpTambahHari(kpWib(kini).iso, -1);
   for (; t <= akhir && t <= kemarin; t = kpTambahHari(t, 1)) {
     if (tutup[t]) continue; const x = P[t] || null;
-    out.push({ iso: t, nNota: jual[t] || 0, adaJual: !!jual[t], putusan: x && (x.jenis === 'diterima' ? !kpKosong(x.alasan) && String(x.alasan).trim().length >= 5 : x.jenis === 'libur' && !jual[t]) ? x : null, pilihan: jual[t] ? ['diterima'] : ['libur', 'diterima'] });
+    out.push({ iso: t, nNota: jual[t] ? jual[t].size : 0, adaJual: !!jual[t], putusan: x && (x.jenis === 'diterima' ? !kpKosong(x.alasan) && String(x.alasan).trim().length >= 5 : x.jenis === 'libur' && !jual[t]) ? x : null, pilihan: jual[t] ? ['diterima'] : ['libur', 'diterima'] });
   }
   return out;
 }
