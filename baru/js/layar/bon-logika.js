@@ -79,7 +79,7 @@ const tglSahBon = (t) => /^\d{4}-\d{2}-\d{2}$/.test(String(t || ''));
 /** Uang yang dibayar DI MEJA saat beli (uang kurang: semua baris nota jadi Kredit + satu pembayaran sebesar uang yang diterima — jual-logika susunNotaDokumen,
  *  index.html sama). Dikenali seperti struk-logika bayarSaatBeli: notaTrxId (sejak 30 Sep) atau catatan ST_CATATAN_BAYAR_BELI (teks yang SAMA, dijaga uji). */
 const BN_BAYAR_SAAT_BELI = 'Dibayar langsung saat beli';
-const bnSaatBeli = () => new Set(ambilPiutangMutasi().filter((m) => m && m.tipe === 'bayar' && ((m.notaTrxId !== undefined && m.notaTrxId !== null && String(m.notaTrxId) !== '')
+export const bnSaatBeli = () => new Set(ambilPiutangMutasi().filter((m) => m && m.tipe === 'bayar' && ((m.notaTrxId !== undefined && m.notaTrxId !== null && String(m.notaTrxId) !== '')
   || String(m.catatan || '').indexOf(BN_BAYAR_SAAT_BELI) === 0)).map((m) => String(m.id)));
 /**
  * JALAN TUTUP satu buku bon (baris hitungPiutang): bon mana ditutup catatan apa, dan kapan. Bagian yang tertutup per bon = PERSIS mesin hitungPiutang /

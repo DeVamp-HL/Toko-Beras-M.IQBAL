@@ -4636,7 +4636,7 @@ macet) · usul HENTI yang dipakai = **bon baru ditahan** sampai owner membuka la
   **TUGAS OWNER: petakan kelas di Harga › HET** — tanpa itu tanda Bayar, rekap mingguan, alarm dekat HET, dan oplos P5 tidak pernah menyala.
 - **Usul batas bon bulanan (A108)** `ulDaftar(kini)` / `ulAtur` / `ulSusunAtur` / `ulSusunPakai` / `ulSusunBuka`: orang yang ber-bon dalam periode, masih punya sisa, berbatas
   owner, atau sedang dihentikan. Batas = yang berlaku di kasir (`fkInfoKredit`: angka owner / 2× rata belanja bulanan). Riwayat bayar = 3 bon terakhir yang lunas lewat
-  pembayaran (`pnKebiasaanBayar`, satu rumus dengan "diperkirakan telat" B35); pemakaian = sisa bon tertinggi sejak awal periode (`ulPuncak`, urutan waktu buku bon mesin) ÷
+  pembayaran (`pnKebiasaanBayar`, satu rumus dengan "diperkirakan telat" B35); pemakaian = sisa bon tertinggi sejak awal periode (`ulPuncak`, urutan waktu buku bon mesin; uang yang dibayar di meja saat beli mendahului notanya — PBP-4) ÷
   batas. Urutan putusan: dihentikan → HENTI (`fkStopBon` / status macet `semuaBon`) → TURUN (≥ 2 dari 3 telat) → NAIK (3 lunas, 0 telat, pakai ≥ ambang) → TETAP (riwayat
   < 3 disebut). Naik dibulatkan ke ATAS, turun ke BAWAH (paling rendah satu langkah). Setelan `aturanToko/usulBon` (bulan 1–12, naik 1–200 %, ambang 1–100 %, turun 1–90 %,
   langkah Rp1.000–Rp1.000.000), bawaan disebut "bawaan". Pelanggan › Bon › tab **Usul batas** (owner): "Pakai usul" = kartu `batasKredit` baru (atas batas rumus = jadi angka

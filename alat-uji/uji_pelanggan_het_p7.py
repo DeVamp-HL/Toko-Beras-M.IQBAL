@@ -148,6 +148,11 @@ ok('2: peta kelas KOSONG (keadaan data toko 25 Nov): keadaan "belum", "BUKAN ber
 aturDengan([]);
 
 // ==================== 3 · USUL BATAS BON (A108) ====================
+var mtP4 = [{ jenis: 'jual', tanggal: '2026-11-20', jam: '10:00', nominal: 700000, idMutasi: 'j9' }, { jenis: 'bayar', tanggal: '2026-11-20', jam: '10:00', nominal: 678000, idMutasi: 'm9' }, { jenis: 'bayar', tanggal: '2026-11-21', jam: '09:00', nominal: 22000, idMutasi: 'm10' }];
+ok('PBP-4 pemakaian batas: uang yang dibayar di meja saat beli mendahului notanya (puncak = sisa yang di-bon 22.000, bukan nota penuh 700.000); bayar biasa di jam yang sama tetap sesudah bon', ulPuncak(mtP4, '2026-09-01', new Set(['m9'])) === 22000 && ulPuncak(mtP4, '2026-09-01', new Set()) === 700000 && ulPuncak(mtP4, '2026-09-01') === 700000, J([ulPuncak(mtP4, '2026-09-01', new Set(['m9'])), ulPuncak(mtP4, '2026-09-01')]));
+var D4 = denganCacheSementara([{ koleksi: 'penjualan', data: { id: 'p4n', tanggal: '2026-11-10', jam: '10:00', caraBayar: 'Kredit', namaPelanggan: 'Bu Naik', jenis: 'karung', merkSumber: 'Pelita', beratKarungAcuan: 50, jumlahKarung: 1, totalKg: 50, hargaAsliSatuan: 900000, hargaTotal: 900000, hppTotalSaatJual: 810000, grupNota: 'gp4n', trxId: 'T-p4n' } },
+  { koleksi: 'piutangMutasi', data: { id: 'p4b', tanggal: '2026-11-10', jam: '10:00', namaPelanggan: 'Bu Naik', tipe: 'bayar', nominal: 880000, caraBayar: 'Tunai', notaTrxId: 'T-p4n', catatan: 'Dibayar langsung saat beli' } }], function () { return ulDaftar(KINI).daftar.find(function (o) { return o.nama === 'Bu Naik'; }); });
+ok('PBP-4 daftar usul: nota Rp900.000 yang Rp880.000-nya dibayar di meja tidak menaikkan pemakaian (puncak tetap Rp850.000, bukan Rp900.000)', D4 && D4.puncak === 850000, J(D4 && [D4.puncak, D4.pakai]));
 var D = ulDaftar(KINI); var cari = function (nm) { return D.daftar.find(function (o) { return o.nama === nm; }) || null; };
 var A = ulAtur();
 ok('3: aturan bawaan (belum diatur owner): 3 bulan · naik 25 % bila ≥ 80 % batas · turun 25 % · dibulatkan Rp10.000', !A.dariOwner && A.bulan === 3 && A.naikPersen === 25 && A.ambangPakaiPersen === 80 && A.turunPersen === 25 && A.langkah === 10000, J(A));
@@ -239,6 +244,8 @@ RUSAK = [
     ('usul: pembulatan turun ke atas', UL, "o.ke = ulBulat(batas * (1 - A.turunPersen / 100), A.langkah, false);", "o.ke = ulBulat(batas * (1 - A.turunPersen / 100), A.langkah, true);"),
     ('usul: henti juga menulis batas', UL, "else data.batasKredit = o.ke;", "data.batasKredit = o.ke;"),
     ('usul: dipakai dua kali sebulan', UL, "if (o.sudah) return { tolak:", "if (false) return { tolak:"),
+    ('PBP-4: bayar di meja dihitung sesudah notanya', UL, "m.jenis === 'bayar' && beli && beli.has(String(m.idMutasi)) ? 0 :", "false ? 0 :"),
+    ('PBP-4: daftar usul tidak memberi tahu mana bayar saat beli', UL, "ulPuncak(b.mutasi, dari, beli)", "ulPuncak(b.mutasi, dari)"),
     ('usul: puncak = sisa sekarang', UL, "if (t >= dari) puncak = Math.max(puncak, sisa); });", "});"),
     ('kasir: bon dihentikan tidak menahan', JL, "const HB = fkHentiBon(nama); if (HB) return fkHentiBonTeks(nama, HB) + '.';", "const HB = null;"),
     ('faktur: henti dibaca dari kolom lain', FK, "const H = c && c.bonDihentikan;", "const H = c && c.bonDitahan;"),

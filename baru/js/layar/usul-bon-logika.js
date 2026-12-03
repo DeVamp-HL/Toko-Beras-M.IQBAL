@@ -16,7 +16,7 @@ import { kunciPelanggan } from '../mesin/pembantu.js';
 import { cacheMentah, ambilPelangganCatatan } from '../data/toko.js';
 import { RP, hariIniIso, tanggalPendek } from '../inti/format.js';
 import { fkInfoKredit, fkStopBon, fkStopBonHari, fkHentiBon, fkMundurBulan, fkSumberBatas } from './faktur-logika.js';
-import { semuaBon, pnKebiasaanBayar, PN_TELAT_TIGA, PN_TELAT_MIN } from './bon-logika.js';
+import { semuaBon, pnKebiasaanBayar, PN_TELAT_TIGA, PN_TELAT_MIN, bnSaatBeli } from './bon-logika.js';
 import { aturPelanggan, kartuTersimpan } from './pelanggan-logika.js';
 
 export const UL_ID = 'usulBon';
@@ -48,9 +48,11 @@ export function ulSusunAtur(isi, w) {
 
 const ulBulat = (x, L, naik) => Math.max(L, (naik ? Math.ceil(x / L - 1e-9) : Math.floor(x / L + 1e-9)) * L);
 const ulUrut = (m) => String(m.tanggal || '') + ' ' + String(m.jam || '');
-/** Sisa bon tertinggi sejak `dari` (termasuk sisa yang dibawa dari sebelumnya), menurut urutan waktu buku bon mesin (bon dulu bila jamnya sama). */
-export function ulPuncak(mutasi, dari) {
-  const ev = (mutasi || []).map((m, i) => ({ m, i, utang: m.jenis === 'jual' || m.jenis === 'saldoAwal' })).sort((a, b) => ulUrut(a.m).localeCompare(ulUrut(b.m)) || (a.utang === b.utang ? a.i - b.i : a.utang ? -1 : 1));
+/** Sisa bon tertinggi sejak `dari` (termasuk sisa yang dibawa dari sebelumnya), menurut urutan waktu buku bon mesin (bon dulu bila jamnya sama) —
+ *  kecuali uang yang dibayar DI MEJA saat beli (`beli` = id bayar saat beli, bnSaatBeli): itu mendahului notanya, jadi yang tercatat hanya sisa yang benar-benar di-bon (PBP-4). */
+export function ulPuncak(mutasi, dari, beli) {
+  const rank = (m) => (m.jenis === 'bayar' && beli && beli.has(String(m.idMutasi)) ? 0 : m.jenis === 'jual' || m.jenis === 'saldoAwal' ? 1 : 2);
+  const ev = (mutasi || []).map((m, i) => ({ m, i, utang: m.jenis === 'jual' || m.jenis === 'saldoAwal', r: rank(m) })).sort((a, b) => ulUrut(a.m).localeCompare(ulUrut(b.m)) || a.r - b.r || a.i - b.i);
   let sisa = 0, puncak = null;
   ev.forEach((e) => { const t = String(e.m.tanggal || ''); if (t >= dari && puncak === null) puncak = Math.max(0, sisa); sisa += (e.utang ? 1 : -1) * (Number(e.m.nominal) || 0); if (t >= dari) puncak = Math.max(puncak, sisa); });
   return puncak === null ? Math.max(0, sisa) : Math.round(puncak * 100) / 100;
@@ -64,11 +66,11 @@ export function ulPuncak(mutasi, dari) {
  */
 export function ulDaftar(kini) {
   const iso = hariIniIso(kini); const A = ulAtur(); const dari = fkMundurBulan(iso, A.bulan); const bulan = iso.slice(0, 7); const atur = aturPelanggan();
-  const B = semuaBon(kini); const K = pnKebiasaanBayar(kini); const sudahAda = {}; const daftar = [];
+  const B = semuaBon(kini); const K = pnKebiasaanBayar(kini); const beli = bnSaatBeli(); const sudahAda = {}; const daftar = [];
   const satu = (kunci, nama, b) => {
     const kartu = kartuTersimpan(kunci); const dok = kartu ? kartu.dok : null; const H = fkHentiBon(nama); const info = fkInfoKredit(nama) || {};
     const batas = Number(info.batas) > 0 ? Math.round(Number(info.batas)) : 0; const sumber = info.sumber === 'owner' ? 'owner' : 'rumus';
-    const sisa = b ? Math.max(0, Number(b.sisa) || 0) : 0; const puncak = b ? ulPuncak(b.mutasi, dari) : 0; const pakai = batas > 0 ? puncak / batas * 100 : null;
+    const sisa = b ? Math.max(0, Number(b.sisa) || 0) : 0; const puncak = b ? ulPuncak(b.mutasi, dari, beli) : 0; const pakai = batas > 0 ? puncak / batas * 100 : null;
     const kb = K[kunci] || { n: 0, nTelat: 0, rataTelat: null, tiga: [] }; const stop = fkStopBon(nama); const macet = !!(b && b.status === 'macet');
     const o = { kunci, nama, sisa, batas, sumber, sumberTeks: fkSumberBatas(info), puncak, pakai, kebiasaan: { n: kb.n || 0, nTelat: kb.nTelat || 0, rataTelat: kb.rataTelat }, stop, macet,
       dihentikan: H, umur: b ? b.umur : null, usul: 'tetap', ke: batas, alasan: '', kurangRiwayat: (kb.n || 0) < PN_TELAT_TIGA, catatan: [] };
