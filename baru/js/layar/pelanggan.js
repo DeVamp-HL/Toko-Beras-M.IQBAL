@@ -6,7 +6,7 @@ import { h, mentah, pasang, delegasi } from '../inti/dom.js';
 import { terkunci } from '../inti/kunci.js';
 import { buatKeadaan } from '../inti/keadaan.js';
 import { pasangIsian } from '../inti/isian.js';
-import { RP, DESIMAL, tanggalPendek, hariIniIso, jamKini, kalimatLebih, ringkasLebih } from '../inti/format.js';
+import { RP, tanggalPendek, hariIniIso, jamKini, kalimatLebih, ringkasLebih } from '../inti/format.js';
 import * as P from './pelanggan-logika.js';
 import * as B from './bon-logika.js';
 import { gulirkan, sekali } from '../inti/gerak.js';

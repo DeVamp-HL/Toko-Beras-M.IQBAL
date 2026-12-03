@@ -13,11 +13,11 @@
 // BACA SAJA kecuali tab Wadah (takar isi ulang, karung terbuka di belakang wadah, susunan & angka kebijakan → koleksi wadahLiteran, alat ukur bukan buku stok).
 import { hitungLajuPakai } from '../mesin/beku.js';
 import { merkPunyaKarungBerat, JENDELA_LAJU_HARI, AMBANG_HARI_KRITIS } from '../mesin/pembantu.js';
-import { ambilPenjualan, ambilSemuaBatch, ambilProduksiBerlaku, ambilRetur, ambilKarantina, ambilPenyesuaianStok, ambilPenyesuaianKemasan, ambilWadahLiteran, petaStokWadah, stokMerekSaja, petaBukuWadah, lajuLintas, ingatStokKarung, ingatStokKemasan } from '../data/toko.js';
+import { ambilPenjualan, ambilSemuaBatch, ambilProduksiBerlaku, ambilRetur, ambilKarantina, ambilPenyesuaianStok, ambilPenyesuaianKemasan, ambilWadahLiteran, stokMerekSaja, petaBukuWadah, lajuLintas, ingatStokKarung, ingatStokKemasan } from '../data/toko.js';
 import { hariIniIso, RP } from '../inti/format.js';
 import { tinggiWadah, aturWadah, resepWadah, karungBelakang, karungUntukWadah, wadahPemegang, semuaKarungTerbuka, tumpukanGudang, pindahNama, hitunganFisik, notaTembusBelumCocok, beratKarungBuka } from './jual-logika.js';
 // putaran 27: isi wadah per merek asal
-import { wbBagianMerk, wbKomposisi, wbMerkAsal, wbWadahBerisi, WB_CEK } from './wadah-bernama-logika.js';
+import { wbBagianMerk, wbMerkAsal, wbWadahBerisi, WB_CEK } from './wadah-bernama-logika.js';
 // paket brief 9 Okt (butir 2): tab Umur & putaran — kedatangan per merek dari riwayat modal Stok › HPP (satu sumber), laju harian & buku per tanggal dari toko.js
 import { riwayatModal } from './stok-hpp-logika.js';
 import { ulPindahMasuk, ulLapisan, umFifo } from './umur-lapisan-logika.js';

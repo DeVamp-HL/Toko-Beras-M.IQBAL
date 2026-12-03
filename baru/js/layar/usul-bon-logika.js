@@ -15,7 +15,7 @@
 import { kunciPelanggan } from '../mesin/pembantu.js';
 import { cacheMentah, ambilPelangganCatatan } from '../data/toko.js';
 import { RP, hariIniIso, tanggalPendek } from '../inti/format.js';
-import { fkInfoKredit, fkStopBon, fkStopBonHari, fkHentiBon, fkMundurBulan, fkSumberBatas } from './faktur-logika.js';
+import { fkInfoKredit, fkStopBon, fkHentiBon, fkMundurBulan, fkSumberBatas } from './faktur-logika.js';
 import { semuaBon, pnKebiasaanBayar, PN_TELAT_TIGA, PN_TELAT_MIN, bnSaatBeli } from './bon-logika.js';
 import { aturPelanggan, kartuTersimpan } from './pelanggan-logika.js';
 

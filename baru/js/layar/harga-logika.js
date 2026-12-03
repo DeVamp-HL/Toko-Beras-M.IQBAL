@@ -8,7 +8,7 @@
 // RUGI hanya bila modal > harga (tegas `>`); harga = modal = "untung nol", keadaan yang boleh dipilih sadar (memori harga-karung-ir64-elevate-ditunda).
 // Target untung bawaan = rata-rata untung yang SEDANG berlaku, bukan angka karangan — layar yang menyalakan alarm di semua baris akan diabaikan.
 // Modal per kg = modal rata-rata di buku (mesin yang sama dengan laba & neraca; sama dengan layar HPP), harga beli terbaru dibawa sebagai pembanding.
-import { RASIO_DEFAULT, RASIO_KONVERSI, kunciKemasan, hargaKarungUtuh, merkPunyaKarungBerat } from '../mesin/pembantu.js';
+import { kunciKemasan, hargaKarungUtuh, merkPunyaKarungBerat } from '../mesin/pembantu.js';
 import { ambilHargaKarung, ambilHargaKemasan, ambilHargaLiteran, ambilSemuaBatch, ambilPenjualan, ambilHargaPasar, ambilHargaTerbit, cacheMentah, stokMerekSaja, petaUkuran, ingatStokKarung, ingatStokKemasan, indukTerpisah } from '../data/toko.js';
 import { RP, hariIniIso } from '../inti/format.js';
 import { arPeta, arSembunyiHarga, arBeras } from './arsip-logika.js';

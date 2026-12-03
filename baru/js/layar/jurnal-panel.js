@@ -4,7 +4,7 @@
 // berganti warna saat datanya berubah.
 import { h } from '../inti/dom.js';
 import { RP, tanggalPendek } from '../inti/format.js';
-import { JR_AKUN, JR_KEL, JR_AKUN_KOREKSI, JR_JENIS, jrAkun, jrBulan, jrBukuBesar, jrBarisTampil, jrKoreksi, susunKoreksi, susunHapusKoreksi } from './jurnal-logika.js';
+import { JR_KEL, JR_AKUN_KOREKSI, JR_JENIS, jrAkun, jrBulan, jrBukuBesar, jrBarisTampil, jrKoreksi, susunKoreksi, susunHapusKoreksi } from './jurnal-logika.js';
 
 export const JR_TAB = [['saldo', 'Neraca saldo'], ['entri', 'Entri'], ['besar', 'Buku besar'], ['cocok', 'Cocokkan'], ['koreksi', 'Koreksi owner']];
 const JR_HAL = 40;

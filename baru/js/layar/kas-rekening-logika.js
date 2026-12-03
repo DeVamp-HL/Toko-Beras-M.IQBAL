@@ -15,7 +15,7 @@
 // aturanToko/cocokRek-YYYY-MM (centang & hasil satu bulan — catatan, dilewati riwayat setelan). Pola penyimpanan = tinjauan bulanan (aturanToko/pondasi).
 import { caraBayarKunci } from '../mesin/pembantu.js';
 import { tahunDiarsip, ambilTutupHari, ambilTitikKas, ambilAmplopLaba, ambilPindahUang, ambilPenjualan, ambilPiutangMutasi, ambilKasbonMutasi, ambilPengeluaranHarian, ingatGerakanKas, cacheMentah, kunciNota } from '../data/toko.js';
-import { RP, hariIniIso, jamKini, tanggalPendek } from '../inti/format.js';
+import { RP, hariIniIso, tanggalPendek } from '../inti/format.js';
 import { saldoKantong, ugTambahHari, ugHariKe, ugSesudahTitik, kantongGerakan, ugAmplopLawan, ugNamaTempat, ugAngka, ugKosong, ugAturDok, adalahMdr, ugSetor, ugSusulan } from './uang-logika.js';
 import { wtSelisihMalam, wtPatokanDariTutup, wtPasangDari, wtSaatTutup, wtSaatCatatan, wtSesudahTitik, wtJamPasang, wtJamGerak } from './waktu-tutup-logika.js';
 

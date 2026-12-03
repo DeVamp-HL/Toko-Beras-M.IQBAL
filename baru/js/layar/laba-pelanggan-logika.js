@@ -18,7 +18,7 @@
 // TEMPO dibaca dari buku piutang mesin yang sama (hitungPiutang) disusun menurut waktu: pembayaran yang DITUJU (faktur / pesanan, fkTujuanBayar) menutup
 // barisnya dulu, retur menutup nota asalnya, sisanya menutup bon TERTUA dulu (= mesin). Baris nota periode itu yang lunas → hari sampai lunas, ditimbang
 // rupiah. Bon yang ditutup hapus buku tidak dihitung "dibayar".
-import { bayaranBiayaBulanan, hitungPiutang } from '../mesin/beku.js';
+import { hitungPiutang } from '../mesin/beku.js';
 import { akhirBulanIso, hppTercatat, kunciPelanggan, hppTaksiranRetur, uangKembaliRetur } from '../mesin/pembantu.js';
 import { ambilPenjualan, ambilPenjualanSemua, ambilRetur, ingatStokKarung, ingatStokKemasan, tahunDiarsip, kunciNota, ingatPerVersi } from '../data/toko.js';
 import { RP, KG, hariIniIso } from '../inti/format.js';

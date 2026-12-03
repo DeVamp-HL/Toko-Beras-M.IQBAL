@@ -5,8 +5,8 @@
 // Semua angka DIBACA dari data toko lewat mesin yang sama dengan sistem lama — tidak ada angka yang lahir di layar Menu.
 // Tiap baris membawa TUJUAN: layar sistem baru (jual / stok + lembar / pelanggan / sistem), atau sistem lama (halaman yang belum ada di sini).
 // Nama pembantu diprefiks `mn` karena bundel uji jsc satu lingkup.
-import { hitungPiutang, hitungUtangPemasok, hitungKasbon } from '../mesin/beku.js';
-import { cariHargaKarungPerKg, kunciPelanggan, hppTercatat } from '../mesin/pembantu.js';
+import { hitungUtangPemasok, hitungKasbon } from '../mesin/beku.js';
+import { kunciPelanggan, hppTercatat } from '../mesin/pembantu.js';
 // putaran 17: tempo per pemasok (kartu > tempo umum > tidak diramal) — satu kebenaran dengan layar Bon pemasok
 import { tempoPemasok, petaGulir, gulirBon } from './bon-pemasok-logika.js';
 // putaran 18: saldo per tempat uang (laci · brankas · rekening · amplop) — satu kebenaran dengan layar Uang

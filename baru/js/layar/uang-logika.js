@@ -10,10 +10,10 @@
 // Empat arti uang keluar (K1) ditulis sebelum disimpan: biaya toko (kas −, laba −) · toko berutang ke owner (kas tetap, laba −, utang +) · ambil
 // pribadi/prive (kas −, laba tetap) · bukan urusan toko (tidak ditulis). Semua dokumen = bentuk sistem lama (pengeluaranHarian kategori toko/owner/
 // tokoDompet) + kolom `dari`. Kasbon owner = kasbonMutasi a.n. "Owner" (mesin kasbon, neraca & tutup buku sudah menghitungnya) bertanda owner: true.
-import { hitungKasbon, hitungLabaBersihRentang, hitungUtangOwner , bayaranBiayaBulanan } from '../mesin/beku.js';
-import { daftarModalOwner, kunciPelanggan, POS_BIAYA_BULANAN, namaBulanPanjang, akhirBulanIso } from '../mesin/pembantu.js';
+import { hitungKasbon, hitungLabaBersihRentang, bayaranBiayaBulanan } from '../mesin/beku.js';
+import { daftarModalOwner, kunciPelanggan, POS_BIAYA_BULANAN, namaBulanPanjang } from '../mesin/pembantu.js';
 import { ambilTitikKas, ambilAmplopLaba, ambilPindahUang, ambilPengeluaranHarian, ambilKasbonMutasi, ambilModalOwner, ambilUtangOwnerMutasi, ambilUtangPemasokMutasi, ambilBiayaBulanan, ambilPiutangMutasi, ambilBahanKemasan, ambilBahanLiteran, cacheMentah, ambilTutupHari, ingatGerakanKas, ingatKasPada , ingatPerVersi } from '../data/toko.js';
-import { RP, ANGKA, hariIniIso, tanggalPendek, jamKini } from '../inti/format.js';
+import { RP, hariIniIso, tanggalPendek } from '../inti/format.js';
 import { TEMPAT_UANG, aturBon } from './bon-pemasok-logika.js';
 // owner 21 Nov 2026: titipan uang keluar & pesan dari tablet — satu pintu memutus (bundel uji jsc: impor bernama, bukan namespace)
 import { tpMenunggu, tpSusunPutus } from './titipan-logika.js';

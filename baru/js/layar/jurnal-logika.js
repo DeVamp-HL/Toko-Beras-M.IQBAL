@@ -20,7 +20,7 @@ import { hitungPiutang, hitungKasbon, hitungUtangPemasok, hitungUtangOwner, baya
 import { caraBayarKunci, hppTercatat, uangKembaliRetur, hppTaksiranRetur, batchDiutang, daftarModalOwner, kasbonPotongGaji, kunciPelanggan, namaSingkatTrx, namaBulanPanjang, akhirBulanIso, TANGGAL_STOK_AWAL, LABEL_BAHAN_KEMASAN, LABEL_BAHAN_LITERAN } from '../mesin/pembantu.js';
 import { ambilPenjualan, ambilPiutangMutasi, ambilKasbonMutasi, ambilSemuaBatch, ambilUtangPemasokMutasi, ambilPengeluaranHarian, ambilUtangOwnerMutasi, ambilRetur, ambilBahanKemasan, ambilBahanLiteran, ambilTutupHari, ambilTitikKas, ambilAmplopLaba, ambilPindahUang, cacheMentah, ingatPerVersi, ingatNeraca, potonganTerpakai, piutangPemasokPada, eraBuku, kunciSampai, catatanPertama, tahunDiarsip } from '../data/toko.js';
 import { RP, hariIniIso, tanggalPendek } from '../inti/format.js';
-import { kantongGerakan, ugLabaBersih, ugAmplopLawan, ugAngka, ugKosong, priveRentang } from './uang-logika.js';
+import { kantongGerakan, ugLabaBersih, ugAmplopLawan, ugAngka, ugKosong } from './uang-logika.js';
 import { neracaTanggal, lpFinal, lpNamaBulan, aturLaporan } from './laporan-logika.js';
 import { khPatokan, khPosisi } from './kas-rekening-logika.js';
 import { astAtur, astSusut, astDariBiaya, astGeser, astTambahBulan, astAkhirBulan } from './aset-tetap-logika.js';

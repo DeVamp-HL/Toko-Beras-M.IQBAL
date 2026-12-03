@@ -12,7 +12,7 @@
 // bersama wtSusunKoreksi (waktu-tutup-logika) — tutup sebelum jam 12 siang menutup hari kemarin, tutup ulang berurutan menurut waktunya, nota yang dicatat
 // sesudah tutup / di hari yang tidak ditutup ikut tutup BERIKUTNYA, jendela hitungan tablet & patokan hasil hitungan dikenali. Dulu teks jam dibandingkan
 // dalam satu tanggal, jadi tutup '00:30' tidak pernah memuat nota 21:00. QRIS: rekening hitungan sistem tidak dihitung ulang — disebut.
-import { ambilPenjualanSemua, ambilRetur, ambilKarantina, ambilPesanan, ambilTutupHari, tolakKunci } from '../data/toko.js';
+import { ambilRetur, ambilKarantina, ambilPesanan, ambilTutupHari, tolakKunci } from '../data/toko.js';
 import { hitungPiutang } from '../mesin/beku.js';
 import { kunciPelanggan, penjualanMasihBerlaku } from '../mesin/pembantu.js';
 import { RP, tanggalPendek, LEBIH_AMBANG } from '../inti/format.js';

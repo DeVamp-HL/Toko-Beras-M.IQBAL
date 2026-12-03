@@ -11,7 +11,7 @@
 // Yang dihitung di sini cuma pengelompokan (jumlah per status dari baris yang sama, urutan, label) — dan uji_ringkasan_baru memeriksa tiap
 // kelompok MENUTUP ke angka sumbernya. Tiap kelompok membawa { periode, sumber, tujuan }; tujuan berbentuk sama dengan baris Menu
 // ({ ke, keluarga, tab, lembar, … }) untuk keTujuan() di app.js. Satu kelompok yang galat tidak mematikan kelompok lain. BACA SAJA.
-import { AMBANG_HARI_KRITIS, JENDELA_LAJU_HARI, akhirBulanIso, kunciPelanggan } from '../mesin/pembantu.js';
+import { JENDELA_LAJU_HARI, akhirBulanIso, kunciPelanggan } from '../mesin/pembantu.js';
 import { hariIniIso, tanggalPendek, tanggalTutupAktif } from '../inti/format.js';
 // paket Dasbor sensus: kalimat headline
 import { RP } from '../inti/format.js';
@@ -59,7 +59,7 @@ import { rkIndeks, rkJamSegini } from './ringkasan-logika.js';
 import { lpRataNota, LP_RUMUS_RATA_NOTA, lpNamaBulan } from './laporan-logika.js';
 import { trenBiaya } from './kendali-biaya-logika.js';
 import { pdPosisiBulan } from './pondasi-logika.js';
-import { smBawahDari, smCek, smKunci, smPeta, smHariBawaan, smBatas } from './stok-minimum-logika.js';
+import { smBawahDari, smCek, smKunci, smPeta, smHariBawaan } from './stok-minimum-logika.js';
 // paket sisa sensus (owner 27 Nov 2026: B94 B68 B35 A47 A121) — APA ADANYA dari fungsi sumber: rekap rentang (laporan-logika), pembelian (susut-harga-logika),
 // perkiraan telat bayar (bon-logika), PPh final sebagai pos anggaran & modal tertahan di stok (kpi-laba-logika), nota terbesar (riwayat), HPP lewat (barang masuk)
 import { lpRekapRentang } from './laporan-logika.js';
