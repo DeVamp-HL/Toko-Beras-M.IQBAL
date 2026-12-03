@@ -140,6 +140,7 @@ ok('tanya rak & saksi: merek dengan nilai rak terbesar disebut dengan persennya 
   ok('39b-4 tanya piutang: "Kelebihan bayar pelanggan Rp30.000 (Bu Wati) — uang pelanggan dipegang toko.", AWAS; tanya kaya ikut AWAS', tp && / Kelebihan bayar pelanggan Rp30\.000 \(Bu Wati\) — uang pelanggan dipegang toko\.$/.test(tp.sub) && tp.awas && tp.angka === RP(totalPI) && tk && tk.awas, J([tp, tk]));
   var OR4 = susunMenurutOrang(KINI); var pb4 = (OR4.find(function (g) { return g.id === 'pembeli'; }) || { isi: [] }); var rw = pb4.isi.find(function (b) { return b.id === 'pl-bu wati'; });
   ok('39b-4 B3 menu Orang › Pembeli: baris "Bu Wati · kelebihan bayar Rp30.000 — uang pelanggan dipegang toko" AWAS menuju bukunya; ket menyebut "1 nama sisa bonnya di bawah nol"', rw && rw.sub === 'kelebihan bayar Rp30.000 — uang pelanggan dipegang toko' && rw.awas && rw.tujuan.keluarga === 'bon' && rw.tujuan.orang === 'bu wati' && / · 1 nama sisa bonnya di bawah nol$/.test(pb4.ket), J(pb4));
+ok('PRM-7 cari: "harian" & "buku kas" menemukan Laporan › Harian (dulu entrinya tertelan komentar)', susunCari(KINI, 'harian').hasil.some(function (r) { return r.judul === 'Harian' && r.tujuan && r.tujuan.keluarga === 'harian'; }) && susunCari(KINI, 'buku kas').hasil.some(function (r) { return r.judul === 'Harian'; }), J(susunCari(KINI, 'harian').hasil.map(function (r) { return r.judul; })));
   var CR4 = susunCari(KINI, 'wati'); var cw = CR4.hasil.find(function (h) { return h.jenis === 'orang' && h.judul === 'Bu Wati'; });
   ok('39b-4 B3 cari "wati": sub "kelebihan bayar Rp30.000 · … kali datang"', cw && /^kelebihan bayar Rp30\.000 · \d+ kali datang$/.test(cw.sub), J(CR4.hasil));
   ok('39b-4 B4 tanya kaya: kalimat kelebihan bayar ADA juga saat kas belum terhitung ("begitu kas bisa dihitung …") atau saat terhitung ("kekayaan ini lebih besar …")', tk && (tk.angka === 'belum bisa dihitung' ? /Kelebihan bayar pelanggan Rp30\.000 belum dihitung sebagai kewajiban — begitu kas bisa dihitung, kekayaan akan terbaca lebih besar sebesar itu\.$/.test(tk.sub) : /Kelebihan bayar pelanggan Rp30\.000 belum dihitung sebagai kewajiban — kekayaan ini lebih besar sebesar itu\./.test(tk.sub)), J(tk));
@@ -531,6 +532,7 @@ if __name__ == '__main__':
     js = bundel_baru.bundel(MODUL)
     if '--kontrol' in sys.argv:
         rusak = {
+            'PRM-7: entri Harian tertelan komentar': js.replace("'buka Laporan → Biaya' } }, { nama: 'Harian',", "'buka Laporan → Biaya' } },   // putaran 38 { nama: 'Harian',"),
             'LBH-5 / PRM-6: karcis tanpa modal ikut margin jam': js.replace("if (!hppTercatat(p)) { jamTanpaN += 1; jamTanpaRp += Number(p.hargaTotal) || 0; return; } ", ""),
             'LL-1: cadangan tanpa log tetap berkabar hijau': js.replace("kabarAwas: logGagal || logPotong } };", "kabarAwas: false } };"),
             'audit P2: cari "sistem" tidak menemukan Perangkat & antrean': js.replace("sub: 'sistem · siapa memegang alat mana,", "sub: 'siapa memegang alat mana,"),
