@@ -38,9 +38,11 @@ export function satuanHarga(id, merk) {
 }
 const hgUrutSatuan = (a, b) => { const r = (s) => (s === 'L' ? 0 : s === 'S' ? 1000 : Number(s.slice(1))); return r(a) - r(b); };
 
-/** Ongkos bongkar per kg yang TERUKUR dari kedatangan nyata (Σ upah bongkar ÷ Σ kg kedatangan yang berupah) — bukan angka karangan. */
+/** Ongkos bongkar per kg yang TERUKUR dari kedatangan nyata (Σ upah bongkar ÷ Σ kg kedatangan yang berupah) — bukan angka karangan.
+ *  HG-8: upah bongkar = biayaBongkar − ongkos kirim (sejak Tahap 1 biayaBongkar memuat ongkir) — sama dengan ckOngkir / bdRataBongkar. */
 export function bongkarTerukur() {
-  let rp = 0, kg = 0; ambilSemuaBatch().forEach((b) => { if (b.stokAwal || !(Number(b.biayaBongkar) > 0)) return; const k = (b.merkList || []).reduce((a, m) => a + (Number(m.totalKg) || 0), 0); if (k > 0) { rp += Number(b.biayaBongkar); kg += k; } });
+  let rp = 0, kg = 0; ambilSemuaBatch().forEach((b) => { if (b.stokAwal) return; const semua = Math.round(Number(b.biayaBongkar) || 0); const upah = semua - Math.max(0, Math.min(Math.round(Number(b.ongkosKirim) || 0), semua));
+    if (!(upah > 0)) return; const k = (b.merkList || []).reduce((a, m) => a + (Number(m.totalKg) || 0), 0); if (k > 0) { rp += upah; kg += k; } });
   return kg > 0 ? Math.round(rp / kg) : 0;
 }
 /** Target untung bawaan = rata-rata untung per kg katalog KARUNG yang sedang berlaku (dibulatkan ke Rp50). Tanpa katalog bermodal → 0. */
@@ -58,12 +60,12 @@ export function aturHarga() {
 }
 export function susunAturHarga(isi, w) {
   const kini = aturHarga(); const data = { id: 'harga', tanggal: w.tanggal, jam: w.jam };
-  const baca = (k, syarat, teks) => { if (hgKosong(isi[k])) { data[k] = kini[k]; return ''; } const n = hgAngka(isi[k]); if (!syarat(n)) return teks; data[k] = n; return ''; };
+  const baca = (k, syarat, teks) => { if (hgKosong(isi[k])) { if (k !== 'bongkarKg') data[k] = kini[k]; return ''; } const n = hgAngka(isi[k]); if (!syarat(n)) return teks; data[k] = n; return ''; };
   const salah = baca('targetPerKg', (n) => n >= 0 && n <= 100000, 'Target untung per kg harus 0–100.000') || baca('bulatLiter', (n) => n >= 0 && n <= 10000, 'Pembulatan literan harus 0–10.000') || baca('bulatKemasan', (n) => n >= 0 && n <= 50000, 'Pembulatan kemasan harus 0–50.000')
     || baca('bulatKarung', (n) => n >= 0 && n <= 10000, 'Pembulatan per kg harus 0–10.000') || baca('langkahRp', (n) => n > 0 && n <= 10000, 'Langkah naik-turun per kg harus 1–10.000 (tidak boleh nol)') || baca('ambangDampak', (n) => n >= 0, 'Batas "tidak seberapa" tidak boleh minus')
     || baca('bongkarKg', (n) => n >= 0 && n <= 5000, 'Ongkos bongkar per kg harus 0–5.000') || baca('mdrPersen', (n) => n >= 0 && n <= 1000, 'Potongan QRIS: ketik angkanya saja, 30 = 0,30 % (0–1000)') || baca('mdrBatas', (n) => n >= 0, 'Batas bebas potongan tidak boleh minus');
   if (salah) return { tolak: salah };
-  return { dokumen: [{ koleksi: 'aturanToko', data }], patch: { aturH: null, kabar: 'Aturan harga disimpan — target untung ' + RP(data.targetPerKg) + '/kg · langkah ' + RP(data.langkahRp) + ' · ongkos bongkar ' + RP(data.bongkarKg) + '/kg · potongan QRIS ' + hgPct(data.mdrPersen) + ' di atas ' + RP(data.mdrBatas), kabarAwas: false } };
+  return { dokumen: [{ koleksi: 'aturanToko', data }], patch: { aturH: null, kabar: 'Aturan harga disimpan — target untung ' + RP(data.targetPerKg) + '/kg · langkah ' + RP(data.langkahRp) + ' · ongkos bongkar ' + (data.bongkarKg !== undefined ? RP(data.bongkarKg) + '/kg' : 'terukur ' + RP(bongkarTerukur()) + '/kg') + ' · potongan QRIS ' + hgPct(data.mdrPersen) + ' di atas ' + RP(data.mdrBatas), kabarAwas: false } };
 }
 export const hgPct = (n) => (n / 100).toFixed(2).replace('.', ',') + ' %';
 
