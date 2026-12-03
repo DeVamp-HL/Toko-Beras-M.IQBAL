@@ -773,7 +773,6 @@ const tungguServer = (janji, ms) => Promise.race([janji.then((x) => ({ x })), ne
 // antrean / cache data toko / jejak (bukan catatan toko). Dibaca fungsi server (functions/index.js) lewat Admin SDK.
 export const KOLEKSI_NOTIF = 'notifOwner';
 export const appFirebase = () => app;
-export const idPerangkatIni = () => idPerangkat();
 const ownerSaja = () => (!status.akun || status.akun.jenis !== 'owner' ? 'Notifikasi HP hanya untuk akun owner' : '');
 export async function simpanTokenNotif(token) {
   if (!db) throw new Error('belum tersambung'); const tolak = ownerSaja(); if (tolak) return { gagal: true, pesan: tolak };
