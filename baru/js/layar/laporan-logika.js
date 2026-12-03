@@ -1026,10 +1026,12 @@ function lpKasPadaLintas(iso) {
 }
 /** Paket bank: beberapa laporan jadi satu, hanya dari bulan yang sudah tutup buku; kop butuh nama & alamat. */
 export function paketBank(pilih, kini) {
-  const R = rekapOmzet(kini); const F = R.finalTerakhir; const isi = [['labarugi', 'Laba-rugi 3 bulan terakhir (final)'], ['neraca', 'Neraca per akhir bulan final terakhir'], ['aruskas', 'Arus kas 3 bulan terakhir'], ['omzet', 'Rekap omzet 12 bulan']].map((p) => ({ id: p[0], nama: p[1] + (F && p[0] === 'neraca' ? ' — ' + F.nama : ''), dipilih: !!(pilih && pilih[p[0]]) }));
+  const R = rekapOmzet(kini); const F = R.finalTerakhir; const isi = [['labarugi', 'Laba-rugi 3 bulan terakhir (final)'], ['neraca', 'Neraca per akhir bulan final terakhir'], ['aruskas', 'Arus kas 3 bulan terakhir'], ['omzet', 'Rekap omzet 12 bulan']].map((p) => ({ id: p[0], nama: p[1] + (F && (p[0] === 'neraca' || p[0] === 'omzet') ? (p[0] === 'omzet' ? ' sampai ' : ' — ') + F.nama : ''), dipilih: !!(pilih && pilih[p[0]]) }));
+  // LL-4: rekap omzet paket bank BERAKHIR di bulan final terakhir (12 bulan sampai F, semuanya final / sebelum ada catatan) — dulu sampai bulan berjalan, padahal ket bilang "semua dari bulan FINAL"
+  const kiniF = F ? new Date(Number(F.key.slice(0, 4)), Number(F.key.slice(5, 7)), 0, 12, 0, 0) : null;
   const nPilih = isi.filter((x) => x.dipilih).length; const I = identitasUsaha();
   const tolak = !F ? 'Belum ada bulan yang tutup buku — bank butuh angka FINAL; sampai tutup buku pertama, cetak laporan biasa bercap DRAF' : !nPilih ? 'Pilih isi paketnya' : !I.lengkap ? 'Kop belum lengkap: nama & alamat wajib' : '';
-  const daftar = !tolak ? isi.filter((x) => x.dipilih).map((x) => (x.id === 'omzet' ? { jenis: 'omzet', judul: 'Rekap Omzet Bulanan', periode: '12 bulan', R } : laporanBerkop(x.id, F.key, x.id === 'neraca' ? 1 : 3, kini))) : [];
+  const daftar = !tolak ? isi.filter((x) => x.dipilih).map((x) => (x.id === 'omzet' ? { jenis: 'omzet', judul: 'Rekap Omzet Bulanan', periode: '12 bulan sampai ' + F.nama, R: rekapOmzet(kiniF), kiniOmzet: kiniF } : laporanBerkop(x.id, F.key, x.id === 'neraca' ? 1 : 3, kini))) : [];
   // 39b no. 36: dokumen yang menolak dirinya (kas akhir bulan final tanpa tutup hari, stok minus) menahan paket — dulu ikut dicetak dengan kas "—"
   const tolakDok = daftar.filter((d) => d.tolak).map((d) => d.judul + ': ' + d.tolak)[0] || '';
   return { isi, nPilih, F, tolak: tolak || tolakDok, daftar, ket: F ? 'Semua dari bulan FINAL (sampai ' + F.nama + '). Bulan berjalan tidak ikut — bank butuh angka yang sudah tutup buku.' + (!I.npwp ? ' NPWP belum ada: paket tetap bisa disusun, barisnya kosong.' : '') : 'Belum pernah tutup buku — belum ada bulan final.' };
