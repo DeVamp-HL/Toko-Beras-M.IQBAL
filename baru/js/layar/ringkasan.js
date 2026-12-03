@@ -256,8 +256,9 @@ export function pasangLayarRingkasan(akar, opsi) {
     if (dsb) {
       menitLama = k.getHours() * 60 + k.getMinutes();
       // tiap menit: digambar ulang hanya kalau kunci dasbor basi (hari, jam 12 siang, titik kas perangkat); data baru & buka layar selalu
+      // tiap 5 menit: "jam segini" & target omzet hari ini bergeser — DB-2: hasil utama dibuang supaya kpi/rapor (berkunci 5 menit) dihitung ulang; kelompok lain kena ingatan
+      if (sebab === 'menit' && dbKunciJam !== dbKunciTambahan('banding', k) && !dasbor.sedangAtur()) dbHasil = null;
       if (sebab !== 'menit' || !dbHasil || dbKunci !== kunciLuarCache(k) || dbRentang !== dasbor.rentang()) gambarDasbor(sebab === 'tampil');
-      else if (dbKunciJam !== dbKunciTambahan('banding', k) && !dasbor.sedangAtur()) lukisDasbor(k, false);   // tiap 5 menit: "jam segini" bergeser
       else dasbor.cap(capKini(k));   // tiap menit: cap "data per HH.MM" saja, tanpa menggambar ulang
       detak(true); return;
     }

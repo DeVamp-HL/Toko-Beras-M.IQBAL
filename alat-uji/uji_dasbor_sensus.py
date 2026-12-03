@@ -66,6 +66,9 @@ ok('1: jam 08.30: kemarin jam segini Rp260.000, hari ini belum ada yang jam ≤ 
 var B0 = dbBanding(new Date('2026-08-08T10:00:00+07:00'));
 ok('1: sebelum toko mencatat: pembanding disebut, bukan Rp0', !B0.kemarin.ada && B0.kemarin.ket === 'belum ada catatan' && !B0.mingguLalu.ada, J([B0.kemarin, B0.mingguLalu]));
 ok('1: kunci ingatan banding bergeser tiap 5 menit (jam segini tidak beku pagi sampai sore)', dbKunciTambahan('banding', KINI) !== dbKunciTambahan('banding', new Date('2026-11-18T14:05:00+07:00')) && dbKunciTambahan('stokMin', KINI) === 'stokMin');
+var T13 = new Date('2026-11-18T13:00:00+07:00'), T17 = new Date('2026-11-18T17:30:00+07:00'), memoDb = {}, ingDb = function (k, f) { return Object.prototype.hasOwnProperty.call(memoDb, k) ? memoDb[k] : (memoDb[k] = f()); };
+var D13 = susunDasbor(T13, 'hari', null, ingDb), D17 = susunDasbor(T17, 'hari', null, ingDb);
+ok('DB-2: target omzet hari ini ikut jam (13.00 → 17.30 tanpa catatan baru = hitung ulang, sama dengan klTargetHari jam itu); kelompok tanpa jam tetap dari ingatan', dbKunciTambahan('kpi', T13) !== dbKunciTambahan('kpi', T17) && dbKunciTambahan('rapor', T13) !== dbKunciTambahan('rapor', T17) && JSON.stringify(D17.kpi.target) === JSON.stringify(klTargetHari(T17)) && JSON.stringify(D13.kpi.target) !== JSON.stringify(D17.kpi.target) && D17.stok === D13.stok, J([D13.kpi.target, D17.kpi.target]));
 
 // ==================== 2 · B9 rata-rata nilai nota ====================
 ok('2: rata-rata nota hari ini = omzet ÷ nota = Rp325.000', B.rata === 325000, B.rata);
@@ -193,6 +196,7 @@ STATIS = [
     ('kisi panel berpegangan (mode atur: tekan lama, seret = pindah, tarik kanan/bawah/sudut = ukuran, tinggi otomatis diukur, hapus, tambah, simpan)', 'kisi', ['wgSusun(', 'wgPindah(', 'wgHapus(', 'wgUkur(', 'wgTinggiOtomatis(', 'wgTambah(', 'simpanWidget(', 'TEKAN_LAMA', 'setPointerCapture', 'data-pn-tarik="w"', 'data-pn-tarik="h"', 'data-pn-tarik="wh"', 'ResizeObserver', 'opsi.kartuPenuh(']),
     ('headline & saringan tanggal sebagai widget khusus + cap data', 'kisi', ['dbHeadline(', 'dbPeriode(', 'DB_PERIODE', 'db-cap']),
     ('Ringkasan menulis susunan widget & memberi cap tiap menit', 'ringkasan', ['dbTambahan(', 'susunAturDasbor(', 'tulisDokumen(', 'dbCapData(']),
+    ('DB-2: tiap 5 menit Dasbor dihitung ulang (kpi/rapor berjam), bukan cuma dilukis', 'ringkasan', ["if (sebab === 'menit' && dbKunciJam !== dbKunciTambahan('banding', k) && !dasbor.sedangAtur()) dbHasil = null;"]),
     ('headline: bagian Perlu perhatian menggulir ke panelnya, atau menyebut bahwa ia disembunyikan', 'kisi', ["akar.querySelector('.pn[data-pn=\"kPerhatian\"]')", "Perlu perhatian disembunyikan dari Dasbor"]),
     ('Dasbor = kartu lama UTUH sebagai panel (kartuPenuh) di kisi · cap per kartu · Enam bulan · stok minimum', 'dasbor', ['pasangKisi(', 'akar.innerHTML = kisi.html(D, perhatianKini, capKini)', 'kHari: () => kartuHari(D.hari)', 'kartuPenuh(', 'db-cap', 'kartuEnam(', 'smTujuan']),
     ('app.js memberi Ringkasan keadaan data (cap)', 'app', ['dataPer:']),
@@ -233,6 +237,7 @@ RUSAK = [
     ('tinggi otomatis tidak mengembalikan ke isi', WG, "export function wgTinggiOtomatis(daftar, i) { return daftar.map((x, n) => (n !== i ? x : { id: x.id, w: x.w, h: null })); }", "export function wgTinggiOtomatis(daftar, i) { return daftar.slice(); }"),
     ('Perlu perhatian: yang merah tidak didahulukan', WG, "baris: P.slice().sort((a, b) => (b.awas ? 1 : 0) - (a.awas ? 1 : 0)).slice(0, 4)", "baris: P.slice(0, 4)"),
     ('headline turun ditulis naik', DL, "(K.pct > 0 ? 'naik ' : 'turun ')", "('naik ')"),
+    ('DB-2: target omzet hari ini beku di jam catatan terakhir', DL, "const DB_BERJAM = ['banding', 'kpi', 'rapor'];", "const DB_BERJAM = ['banding'];"),
     ('headline paling mendesak = yang pertama, bukan yang awas', DL, "const top = P.find((x) => x.awas) || P[0];", "const top = P[0];"),
 ]
 RUSAK_STATIS = [
@@ -241,6 +246,7 @@ RUSAK_STATIS = [
     ('HP memakai ukuran tarikan Mac', 'css', 'grid-column: auto !important; grid-row-end: auto !important;', ''),
     ('tanpa pegangan sudut', 'kisi', 'data-pn-tarik="wh"', 'data-pn-x="wh"'),
     ('Ringkasan tanpa dbTambahan', 'ringkasan', 'dbTambahan(', 'dbTambahanX('),
+    ('DB-2: tiap 5 menit cuma melukis ulang', 'ringkasan', "!dasbor.sedangAtur()) dbHasil = null;", "!dasbor.sedangAtur()) lukisDasbor(k, false);"),
     ('firebase tanpa jam tersambung', 'fb', 'miqbal_baru_terakhir_tersambung', 'miqbal_baru_x'),
     ('Perlu perhatian tampil lagi di samping mode Dasbor', 'css', 'main.layar-ringkasan.mode-dasbor > .rk-samping { display: none; }', ''),
     ('pages.yml tanpa uji ini', 'pages', 'python3 alat-uji/uji_dasbor_sensus.py && python3 alat-uji/uji_dasbor_sensus.py --kontrol', 'true'),

@@ -310,7 +310,7 @@ export function dbKelompok(kel, kini, rentang, ingat, SR) {
   const aman = (nama, f) => { try { return f(); } catch (e) { if (typeof console !== 'undefined') console.error('dasbor ' + nama, e); return { galat: String((e && e.message) || e) }; } };
   const ikut = DB_IKUT_SARING.indexOf(kel) >= 0; const S = ikut && SR && !SR.bawaan ? SR : null;
   const hitung = kel === 'tren' ? () => aman('tren', () => dbTren(rentang, kini)) : () => aman(DB_KELOMPOK[kel][0], () => DB_KELOMPOK[kel][1](kini, S));
-  return ingat ? ingat(kel === 'tren' ? 'tren|' + rentang : S ? kel + '|saring|' + S.kunci : dbKunciTambahan(kel, kini), hitung) : hitung();   // paket Dasbor sensus: banding berkunci 5 menit
+  return ingat ? ingat(kel === 'tren' ? 'tren|' + rentang : S ? kel + '|saring|' + S.kunci + (kel === 'kpi' ? '|' + dbJam5(kini) : '') : dbKunciTambahan(kel, kini), hitung) : hitung();   // paket Dasbor sensus: banding berkunci 5 menit; DB-2: kpi & rapor juga (target omzet hari ini tetap "hari ini" walau disaring)
 }
 // mulus Android paket 3 (owner 23 Nov 2026): ingat(kunci, f) dari layar (Ringkasan: ingatan per versi + kunci luar) — tiap kelompok diingat sendiri, jadi
 // pemanasan di latar bisa menghitungnya SATU PER SATU dan Dasbor yang dibuka sesudahnya tinggal menggambar. Tanpa ingat = hitung langsung seperti dulu.
@@ -531,8 +531,12 @@ const DESIMAL_1 = (x) => String(Math.round(x * 10) / 10).replace('.', ',');
 Object.assign(DB_KELOMPOK, { banding: ['banding jam segini', dbBanding], stokMin: ['stok minimum', dbStokMin], enam: ['enam bulan', dbEnam] });
 DB_PANAS.push('banding', 'stokMin', 'enam');
 export const DB_TAMBAHAN = ['banding', 'stokMin', 'enam'];
-/** Kunci ingatan kelompok tambahan: "jam segini" bergeser tiap 5 menit walau tidak ada catatan baru (dulu: angka pembanding pagi dipakai sampai sore). */
-export const dbKunciTambahan = (n, kini) => (n === 'banding' ? 'banding|' + Math.floor((kini.getHours() * 60 + kini.getMinutes()) / 5) : n);
+/** Kelompok yang membaca JAM: banding (jam segini) · kpi (target omzet "seharusnya sampai jam ini", klTargetHari) · rapor (lampu laba kotor hari ini, klBagianHari).
+ *  DB-2: dulu hanya banding — kpi & rapor beku di jam catatan terakhir sampai ada catatan baru. */
+const DB_BERJAM = ['banding', 'kpi', 'rapor'];
+export const dbJam5 = (kini) => Math.floor((kini.getHours() * 60 + kini.getMinutes()) / 5);
+/** Kunci ingatan kelompok berjam: bergeser tiap 5 menit walau tidak ada catatan baru (dulu: angka pembanding pagi dipakai sampai sore). */
+export const dbKunciTambahan = (n, kini) => (DB_BERJAM.indexOf(n) >= 0 ? n + '|' + dbJam5(kini) : n);
 /** Hasil susunDasbor + kelompok paket sensus (banding · stokMin · enam), diambil dari ingatan yang sama — dipanggil sesudah tiap susunDasbor (ganti rentang:
  *  susunDasbor membuat objek baru dari hasil lama; kelompok tambahan diingat, jadi tidak dihitung ulang). */
 export function dbTambahan(hasil, kini, ingat) { const H = hasil || {}; DB_TAMBAHAN.forEach((n) => { H[n] = dbKelompok(n, kini, null, ingat, H.saring || null); }); return H; }   // P1: saringan ikut (hanya kelompok DB_IKUT_SARING yang membacanya)
