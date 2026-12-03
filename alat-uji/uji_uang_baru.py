@@ -674,7 +674,7 @@ if __name__ == '__main__':
             'gaji bulan berjalan yang dibayar tengah bulan menutup SELURUH bulan (hari sesudah tanggal bayar terkunci)': js.replace("const tutup = tgl < akhir ? tgl : akhir; if (tutup > sampai) sampai = tutup;", "const tutup = akhir; if (tutup > sampai) sampai = tutup;"),
             'karyawan yang sudah berhenti tetap dihitung upahnya sesudah tanggal berhenti': js.replace("const akhir = O.berhenti && O.berhenti < iso ? O.berhenti : iso;", "const akhir = iso;"),
             'bonus tidak masuk baris gaji (biaya & kas kehilangan bonus)': js.replace("const gaji = Math.round(p.upah) + bonusIni;", "const gaji = Math.round(p.upah);"),
-            'slip bonus menggeser "sejak terakhir dibayar" (hari kerja hilang)': js.replace("ambilSlipUpah().forEach((s) => { if (s.jenis === 'bonus') return; if (upKunci(s.nama) === k", "ambilSlipUpah().forEach((s) => { if (upKunci(s.nama) === k"),
+            'slip bonus menggeser "sejak terakhir dibayar" (hari kerja hilang)': js.replace("ambilSlipUpah().forEach((s) => { if (s.jenis === 'bonus') return; if (batas", "ambilSlipUpah().forEach((s) => { if (batas"),
             'berhenti tanpa tanggal diterima': js.replace("if (o.status === 'berhenti' && !o.berhenti) return { tolak: o.nama + ' ditandai berhenti — isi tanggal berhentinya' };", ""),
             'karyawan yang masih punya upah boleh dihapus': js.replace("if (H.upah > 0 || H.sisaKasbon > 0) return { tolak: o.nama + ' masih punya '", "if (false) return { tolak: o.nama + ' masih punya '"),
             # ---- K3

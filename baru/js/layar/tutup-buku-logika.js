@@ -217,7 +217,9 @@ const bkTambahHari = (iso, n) => { const d = new Date(String(iso) + 'T00:00:00Z'
  */
 export function upahPada(sampai) {
   const [y, m, d] = String(sampai).split('-').map(Number); const kini = new Date(y, m - 1, d, 12, 0, 0);
-  const orang = aturUpah().orang.map((o) => { const H = hitungUpah(o.nama, kini, 'tidak'); const M = mulaiUpah(o.nama, sampai);
+  // paket E (TB-1, 3 Des 2026): slip yang dibayar SESUDAH `sampai` (gajian Januari) belum ada pada `sampai` — dulu upah 31 Des jadi Rp0 bila tutup buku
+  // dikerjakan sesudah gajian, dan Lanjutkan ditolak bila gajian jatuh di tengah ritual
+  const orang = aturUpah().orang.map((o) => { const H = hitungUpah(o.nama, kini, 'tidak', null, { sampaiBayar: sampai }); const M = mulaiUpah(o.nama, sampai, sampai);
     return { nama: o.nama, kunci: kunciPelanggan(o.nama), upah: Math.round(H.upah || 0), mulai: H.mulai, sampai: H.akhir, penuh: H.penuh, setengah: H.setengah, kosong: H.kosong, sumber: M.sumber, lama: M.sumber === 'lama' ? bkTambahHari(M.mulai, -1) : '' }; });
   return { orang, jumlah: orang.reduce((a, o) => a + o.upah, 0) };
 }

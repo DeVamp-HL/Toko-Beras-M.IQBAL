@@ -849,6 +849,18 @@ coba('S-RITUAL', function () { kotak(3);
     { koleksi: 'katalogHargaKemasan', data: { id: 'hm-kembang5', merk: 'Kembang', ukuran: 5, hargaPerUnit: 72000 } }]);
   putusSemua(); W = jam('2027-01-05T10:00:00+07:00'); var kini = new Date(__KINI);
   var G = gerbangBuku(2026, kini, {}, {}); ok('S gerbang: g1 (diputus) & g6 lolos di kotak ini', G.daftar[0].ok && G.daftar.filter(function (g) { return g.id === 'g6'; })[0].ok, J(G.daftar.filter(function (g) { return !g.ok; })));
+  // paket E (TB-1, 3 Des 2026): gajian Januari SEBELUM tutup buku dikerjakan / di tengah ritual — upah belum dibayar per 31 Des tetap, Lanjutkan tidak ditolak.
+  // Slip ditulis lalu dicabut lagi (kotak sesudahnya sama dengan sebelumnya).
+  var up0 = upahPada('2026-12-31'); var seb0 = bkBaris(barisBuku('2026-12-31', '2026-12-31')).map(function (b) { return { id: b.id, n: b.n }; });
+  var bbAda = {}; ambilBiayaBulanan().forEach(function (b) { bbAda[b.id] = JSON.parse(J(b)); });
+  var UB1 = susunBayarUpah('Gama', 'tidak', jam('2027-01-05T15:00:00+07:00')); var tulisUB1 = !UB1.tolak && kirim({ dokumen: UB1.dokumen });
+  var up1 = upahPada('2026-12-31'); var brb1 = bkBerubah({ tahun: 2026, sebelum: seb0 }); var mulaiKini = mulaiUpah('Gama', '2027-01-05');
+  kirim({ dokumen: (UB1.dokumen || []).filter(function (x) { return x.koleksi === 'biayaBulanan' && bbAda[x.data.id]; }).map(function (x) { return { koleksi: 'biayaBulanan', data: bbAda[x.data.id] }; }),
+    hapus: (UB1.dokumen || []).filter(function (x) { return !(x.koleksi === 'biayaBulanan' && bbAda[x.data.id]); }).map(function (x) { return { koleksi: x.koleksi, id: x.data.id }; }) });
+  W = jam('2027-01-05T10:00:00+07:00'); kini = new Date(__KINI);
+  ok('TB-1 gajian 5 Jan (slip menutup sampai 5 Jan) sebelum tutup buku: upah belum dibayar per 31 Des TETAP (bukan Rp0), Lanjutkan tidak ditolak; hari ini sudah tertutup slip; slip dicabut lagi',
+    tulisUB1 && up0.jumlah > 0 && up1.jumlah === up0.jumlah && J(up1) === J(up0) && brb1 === '' && mulaiKini.sumber === 'slip' && J(upahPada('2026-12-31')) === J(up0) && !ambilSlipUpah().length,
+    J([UB1.tolak, up0, up1, brb1, mulaiKini, ambilSlipUpah().length]));
   // A7 identitas SEBELUM ritual: tanpa ringkasan, pembaca lintas tahun = angka mesin apa adanya; salinan rumus per hari = mesin
   var kr0 = kreditLintas(infoKreditPelanggan('Pembeli Contoh'), 'Pembeli Contoh'); var lj0 = lajuLintas(hitungLajuPakai()); var org0 = orangRingkas(kini);
   var LH = lajuHarian(tanggalLokalIso(new Date(Date.now() - 14 * 86400000)), '9999-12-31'); var lajuSalin = { kgMerk: {}, unitKemasan: {}, pcsBahan: {} };
@@ -1449,6 +1461,8 @@ RUSAK = [
     ('A5 · baris pembuka beras minus dinilai minus (buta)', 'baru/js/layar/tutup-buku-logika.js', "{ if (Number(m.totalKg) > 0) rpMerek[m.merk] = (rpMerek[m.merk] || 0) + (Number(m.subtotalHarga) || 0); }", "{ rpMerek[m.merk] = (rpMerek[m.merk] || 0) + (Number(m.subtotalHarga) || 0); }"),
     ('A6 · patokan gaji sistem lama tidak dibawa berita acara', 'baru/js/layar/upah-logika.js', "  const k = upKunci(nama); let sampai = '';\n  ambilTutupBukuAcara()", "  const k = upKunci(nama); let sampai = ''; return sampai;\n  ambilTutupBukuAcara()"),
     ('A6 · upah Desember menulis biaya 2026 sesudah tutup buku', 'baru/js/layar/upah-logika.js', "!(tolakKunciTanggal(b + '-01', '') || upTahunDitutup(b))", "!tolakKunciTanggal(b + '-01', '')"),
+    ('TB-1 · upah 31 Des membaca slip yang dibayar sesudahnya', 'baru/js/layar/tutup-buku-logika.js', "hitungUpah(o.nama, kini, 'tidak', null, { sampaiBayar: sampai }); const M = mulaiUpah(o.nama, sampai, sampai);", "hitungUpah(o.nama, kini, 'tidak'); const M = mulaiUpah(o.nama, sampai);"),
+    ('TB-1 · mulaiUpah mengabaikan batas tanggal bayar', 'baru/js/layar/upah-logika.js', "if (batas && String(s.tanggal || '') > batas) return;", ""),
     ('A6 · baris upah belum dibayar tidak dibandingkan', 'baru/js/layar/tutup-buku-logika.js', "{ id: 'upah', nama: 'Upah karyawan yang belum dibayar · '", "{ id: 'upahX', nama: 'Upah karyawan yang belum dibayar · '"),
     ('A7 · ringkasan tahun tidak ditulis di batch penanda', 'baru/js/layar/tutup-buku-logika.js', "  tanda.data.ringkasTahun = ringkasTahun(tahun);", ""),
     ('A7 · KR1 tidak memakai ringkasan', 'baru/js/data/toko.js', "if (Math.abs(ring - hidupLama) < 0.5) return info;", "return info;"),
