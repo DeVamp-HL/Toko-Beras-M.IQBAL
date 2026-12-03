@@ -133,6 +133,15 @@ ok('ORP: baris per perangkat — Tablet kasir 2 baris 1 nota 1.950.000 (sistem b
 var OL = orpRingkas(KINI, 'lalu');
 ok('ORP: bulan lalu — nota lama tanpa nama perangkat di baris "tidak tercatat" (paling bawah), perangkat bernama id dikenali dari denyut', OL.total === 700000 && OL.tanpa === 400000 && OL.baris[OL.baris.length - 1].tanpa
   && OL.baris.some(function (b) { return b.label === 'p-mvwl82s4-3s9sn' && b.aplikasi === 'sistem baru'; }), J(OL.baris));
+ok('LH-4 ORP: baris hasil merinci karcis kasir darurat dihitung ke HP darurat yang mencatat karcisnya (juga sisa yang dirinci lagi); karcis aslinya tidak ketemu = "kasir darurat"',
+  orpLabel({ asalDarurat: true, rinciDari: 'k1', perangkat: 'Mac Owner' }, { k1: { id: 'k1', perangkat: 'd-abc' } }) === 'd-abc'
+  && orpLabel({ asalDarurat: true, rinciDari: 's1', perangkat: 'Mac Owner' }, { s1: { id: 's1', asalDarurat: true, rinciDari: 'k1', perangkat: 'Tablet kasir' }, k1: { id: 'k1', perangkat: 'd-abc' } }) === 'd-abc'
+  && orpLabel({ asalDarurat: true, rinciDari: 'kX', perangkat: 'Mac Owner' }, {}) === 'kasir darurat');
+var OR4 = denganCacheSementara([{ koleksi: 'penjualan', data: { id: 'k77', tanggal: '2026-12-02', jam: '09:00', caraBayar: 'Tunai', jenis: 'nominal', hargaTotal: 120000, perangkat: 'd-mthwn92b', dikoreksiOleh: 'r77' } },
+  { koleksi: 'penjualan', data: { id: 'r77', tanggal: '2026-12-02', jam: '09:00', caraBayar: 'Tunai', jenis: 'karung', merkSumber: 'Angsa', hargaTotal: 120000, perangkat: 'Mac Owner', asalDarurat: true, rinciDari: 'k77', grupNota: 'g77' } }], function () { return orpRingkas(KINI, 'bulan'); });
+var dr4 = OR4.baris.find(function (b) { return b.label === 'd-mthwn92b'; }), mac4 = OR4.baris.find(function (b) { return b.label === 'Mac Owner'; });
+ok('LH-4 kartu Omzet per perangkat: karcis darurat Rp120.000 yang dirinci di Mac masuk baris HP darurat pencatatnya (jenis kasir darurat), Mac Owner tidak bertambah; total tetap menutup',
+  !!dr4 && dr4.omzet === 120000 && dr4.jenis === 'darurat' && (mac4 ? mac4.omzet : 0) === (OR.baris.find(function (b) { return b.label === 'Mac Owner'; }) || { omzet: 0 }).omzet && OR4.total === OR.total + 120000, J(OR4.baris));
 ok('ORP: hari ini & pilihan tidak dikenal = bulan ini', orpRingkas(KINI, 'hari').total === 750000 && orpRingkas(KINI, 'x').pilih === 'bulan');
 
 // ==================== JC · LOG (B81) ====================
@@ -234,6 +243,8 @@ RUSAK = [
     ('foto: kedatangan bertanda tetap dihitung belum', AF, "const belum = semua.filter((x) => !x.nFoto);", "const belum = semua.slice();"),
     ('foto: tanda kurang menulis ulang yang sudah ada', AF, "filter((f) => f && f.id !== undefined && !ada[String(f.id)])", "filter((f) => f && f.id !== undefined)"),
     ('foto: berkas arsip tanpa escape nama', AF, ".replace(/&/g, '&amp;').replace(/</g, '&lt;')", ".replace(/&/g, '&amp;').replace(/@@@/g, '&lt;')"),
+    ('LH-4: karcis darurat yang dirinci dihitung ke perangkat perinci', ORP, "const L = orpLabel(p, semua);", "const L = orpLabel(p);"),
+    ('LH-4: kartu tidak membawa karcis asli ke label', ORP, "const J = orpJumlah(nota, semua);", "const J = orpJumlah(nota);"),
     ('omzet: nota batal ikut dijumlah', ORP, "const nota = ambilPenjualan().filter(", "const nota = ambilPenjualanSemua().filter("),
     ('omzet: dua baris satu nota dihitung dua nota', ORP, "const orpKunciNota = (p) => String(p.grupNota || p.trxId || p.id);", "const orpKunciNota = (p) => String(p.id);"),
     ('omzet: tablet ditebak HP', ORP, "if (/tablet|cpad|sunmi|\\bpad\\b|ipad/i.test(L)) return 'tablet';", "if (/tablet|cpad|sunmi|\\bpad\\b|ipad/i.test(L)) return 'hp';"),
