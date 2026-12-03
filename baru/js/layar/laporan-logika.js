@@ -948,7 +948,7 @@ export function kopUntuk(ragam, I) { const i = I || identitasUsaha(); return { n
 export function pakaiKop() { const a = ugAturDok('dokumen') || {}; const pakai = {}; DOKUMEN_KOP.forEach((d) => { pakai[d.id] = a.pakai && (a.pakai[d.id] === 'penuh' || a.pakai[d.id] === 'ringkas') ? a.pakai[d.id] : d.awal; }); return { pakai, nomorAwal: isFinite(Number(a.nomorAwal)) && Number(a.nomorAwal) >= 1 ? Math.round(Number(a.nomorAwal)) : 1, dariOwner: !!ugAturDok('dokumen') }; }
 export function susunAturDokumen(isi, w) {
   const P = pakaiKop(); const pakai = Object.assign({}, P.pakai); if (isi.pakai) Object.keys(isi.pakai).forEach((k) => { if (pakai[k] !== undefined && (isi.pakai[k] === 'penuh' || isi.pakai[k] === 'ringkas')) pakai[k] = isi.pakai[k]; });
-  const n = ugKosong(isi.nomorAwal) ? P.nomorAwal : ugAngka(isi.nomorAwal); if (!(n >= 1 && n <= 999999)) return { tolak: 'Nomor dokumen mulai 1–999.999' }; const terpakai = nomorTerakhir(); if (n <= terpakai) return { tolak: 'Nomor ' + ANGKA(n) + ' sudah terpakai — cetakan terakhir No. ' + ANGKA(terpakai) };
+  const ubahNomor = !ugKosong(isi.nomorAwal) && ugAngka(isi.nomorAwal) !== P.nomorAwal; const n = ubahNomor ? ugAngka(isi.nomorAwal) : P.nomorAwal; if (!(n >= 1 && n <= 999999)) return { tolak: 'Nomor dokumen mulai 1–999.999' }; const terpakai = nomorTerakhir(); if (ubahNomor && n <= terpakai) return { tolak: 'Nomor ' + ANGKA(n) + ' sudah terpakai — cetakan terakhir No. ' + ANGKA(terpakai) };
   return { dokumen: [{ koleksi: 'aturanToko', data: { id: 'dokumen', tanggal: w.tanggal, jam: w.jam, pakai, nomorAwal: Math.round(n) } }], patch: { aturD: null, kabar: 'Setelan dokumen tersimpan — nomor berikutnya No. ' + ANGKA(Math.max(n, terpakai + 1)), kabarAwas: false } };
 }
 

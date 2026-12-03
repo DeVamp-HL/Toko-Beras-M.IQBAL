@@ -414,6 +414,8 @@ tulis(susunAturDokumen({ pakai: { nota: 'penuh' }, nomorAwal: '100' }, W)); ok('
 var C1 = tulis(susunCetakan({ jenis: 'labarugi', judul: 'Laporan Laba-Rugi', periode: 'September 2026', draf: true }, 'cetak', W));
 ok('cetakan pertama No. 100: dokumenCetak {nomor 100, jenis, judul, cara cetak, kopVersi 1, draf}; berikutnya 101; riwayat menyebutnya', C1.nomor === 100 && C1.dokumen[0].koleksi === 'dokumenCetak' && C1.dokumen[0].data.kopVersi === 1 && C1.dokumen[0].data.draf === true && nomorBerikut() === 101 && riwayatCetakan(3)[0].nomor === 100 && /DRAF/.test(riwayatCetakan(3)[0].teks), J(C1));
 ok('cara keluar asing ditolak; nomor awal ≤ nomor terpakai ditolak', /tidak dikenal/.test(susunCetakan({ jenis: 'x', judul: 'x' }, 'fax', W).tolak) && /sudah terpakai/.test(susunAturDokumen({ nomorAwal: '50' }, W).tolak));
+var RP2 = susunAturDokumen({ pakai: { laporan: 'ringkas' } }, W), RP3 = susunAturDokumen({ nomorAwal: '100' }, W);
+ok('LH-2 tukar kop penuh/ringkas tanpa mengetik nomor TIDAK ditolak walau No. 100 sudah tercetak; simpan ulang nomor yang sama juga tidak; nomor berikutnya tetap 101', !RP2.tolak && RP2.dokumen[0].data.pakai.laporan === 'ringkas' && RP2.dokumen[0].data.nomorAwal === 100 && /nomor berikutnya No\. 101/.test(RP2.patch.kabar) && !RP3.tolak);
 
 // ==================== DK2 · LAPORAN BERKOP ====================
 var LR = laporanBerkop('labarugi', '2026-09', 1, KINI);
@@ -860,6 +862,7 @@ if __name__ == '__main__':
             'NPWP tidak diperiksa panjangnya': js.replace("if (d.npwp && [15, 16].indexOf(lpDigit(d.npwp).length) < 0) return 'NPWP harus 15 atau 16 angka", "if (false) return 'NPWP harus 15 atau 16 angka"),
             'simpan identitas tidak menaikkan versi kop': js.replace("const versi = I.versi + 1; const riwayat =", "const versi = I.versi; const riwayat ="),
             'kop ringkas tidak ikut ke setelan struk (nota memakai kop lain)': js.replace("{ koleksi: 'aturanToko', data: { id: 'struk', tanggal: w.tanggal, jam: w.jam, kop: { nama: d.nama !== (I.nama || '') ? d.nama.slice(0, 40) : S.kop.nama, alamat: d.alamat !== (I.alamat || '') ? d.alamat.slice(0, 80) : S.kop.alamat, telp: d.telepon !== (I.telepon || '') ? d.telepon.slice(0, 30) : S.kop.telp, wa: S.kop.wa },", "{ koleksi: 'aturanToko', data: { id: 'struk', tanggal: w.tanggal, jam: w.jam, kop: S.kop,"),
+            'LH-2: tukar kop ditolak "nomor sudah terpakai"': js.replace("if (ubahNomor && n <= terpakai) return", "if (n <= terpakai) return"),
             'LH-1: simpan kop menghapus nomor WhatsApp toko dari setelan struk': js.replace("d.telepon.slice(0, 30) : S.kop.telp, wa: S.kop.wa },", "d.telepon.slice(0, 30) : S.kop.telp },"),
             'LH-1: simpan slogan memasang lagi telepon yang dikosongkan owner di nota': js.replace("telp: d.telepon !== (I.telepon || '') ? d.telepon.slice(0, 30) : S.kop.telp,", "telp: d.telepon.slice(0, 30),"),
             'nomor awal setelan owner diabaikan': js.replace("function nomorBerikut() { return Math.max(nomorTerakhir() + 1, pakaiKop().nomorAwal); }", "function nomorBerikut() { return nomorTerakhir() + 1; }"),
