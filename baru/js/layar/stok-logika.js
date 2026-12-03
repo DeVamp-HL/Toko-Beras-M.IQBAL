@@ -3,7 +3,7 @@
 // Empat pertanyaan papan S9, dijawab dari mesin yang sama dengan sistem lama:
 //   1. Apa yang harus dibeli hari ini?   → laju jual 14 hari (hitungLajuPakai) × HARI_TARGET − sisa, dibulatkan ke karung penuh
 //   2. Modal saya tidur di mana?         → NILAI DI BUKU = sisa × modal rata-rata mesin lama (hppTerakhirPerKg — namanya menyesatkan, isinya rata-rata
-//      tertimbang; angka yang sama dengan Neraca sistem lama). Aturan owner 13 Sep "penilaian = harga beli TERBARU" ditampilkan sebagai
+//      tertimbang; Neraca = nilai ini + kantong & bahan kemasan − buku minus, disebut di rumusnya — LBH-7). Aturan owner 13 Sep "penilaian = harga beli TERBARU" ditampilkan sebagai
 //      PEMBANDING berlabel (hargaTerakhirPerKg), bukan menggantikan — mengganti penilaian = mengubah mesin beku & laba historis = keputusan owner.
 //   3. Apa yang tidak bergerak?          → tak ada gerak keluar 14 hari (TIDAK TERUKUR, bukan nol) atau cukup > 30 hari
 //   4. Mana yang belum dicocokkan?       → hari sejak hitungan gudang terakhir (penyesuaianStok / penyesuaianKemasan)
@@ -21,7 +21,7 @@ import { wbBagianMerk, wbKomposisi, wbMerkAsal, wbWadahBerisi, WB_CEK } from './
 // paket brief 9 Okt (butir 2): tab Umur & putaran — kedatangan per merek dari riwayat modal Stok › HPP (satu sumber), laju harian & buku per tanggal dari toko.js
 import { riwayatModal } from './stok-hpp-logika.js';
 import { ulPindahMasuk, ulLapisan, umFifo } from './umur-lapisan-logika.js';
-import { lajuHarian, catatanPertama, tahunDiarsip, cacheMentah, ingatPerVersi } from '../data/toko.js';
+import { lajuHarian, catatanPertama, tahunDiarsip, cacheMentah, ingatPerVersi, ingatNeraca } from '../data/toko.js';
 import { KG, tanggalPendek } from '../inti/format.js';
 
 export const HARI_TARGET = 7;      // "isi untuk tujuh hari" — angka papan S9; kebijakan owner
@@ -40,7 +40,7 @@ export function daftarBarang() {
     const sisa = stokK[m].sisaKg || 0; const l = (laju.kgMerk || {})[m] || 0; const hpp = stokK[m].hppTerakhirPerKg || 0;
     const terbaru = stokK[m].hargaTerakhirPerKg || 0;
     out.push({ jenis: 'karung', kunci: m, nama: m, satuan: 'kg', sisa, laju: l, hariHabis: l > 0 ? sisa / l : null, hpp, nilai: sisa * hpp, bisaDinilai: hpp > 0, hargaTerbaru: terbaru, nilaiTerbaru: sisa * (terbaru || hpp),
-      beratKarung: merkPunyaKarungBerat(m, 50) ? 50 : (merkPunyaKarungBerat(m, 25) ? 25 : 50), wadahStok: !!wadahStok[m] });   // putaran 28: buku stok wadah ikut dinilai, tidak ikut daftar belanja
+      beratKarung: merkPunyaKarungBerat(m, 50) ? 50 : (merkPunyaKarungBerat(m, 25) ? 25 : 50), wadahStok: !!wadahStok[m], fifo: stokK[m].metode === 'fifo' });   // putaran 28: buku stok wadah ikut dinilai, tidak ikut daftar belanja
   });
   Object.keys(stokM).sort().forEach((k) => {
     const st = stokM[k]; const sisa = st.sisaUnit || 0; const l = (laju.unitKemasan || {})[k] || 0; const hpp = st.hppRataRataPerUnit || 0;
@@ -66,13 +66,15 @@ function jwbBeli(barang) {
   return { baris, rumus: 'isi untuk ' + HARI_TARGET + ' hari: (laju ' + JENDELA_LAJU_HARI + ' hari × ' + HARI_TARGET + ') − sisa, dibulatkan ke atas ke karung penuh', kosong: 'Tidak ada yang perlu dibeli untuk ' + HARI_TARGET + ' hari ke depan.',
     takTeks: tak.length ? tak.slice(0, 6).join(', ') + (tak.length > 6 ? ' …' : '') + ' tidak bisa dijawab — tak ada gerak keluar ' + JENDELA_LAJU_HARI + ' hari, lajunya belum bisa dihitung.' : '' };
 }
-function jwbModal(barang) {
+function jwbModal(barang, tutup) {
   const berisi = barang.filter((b) => b.sisa > 0); const bisa = berisi.filter((b) => b.bisaDinilai); const total = bisa.reduce((a, b) => a + b.nilai, 0);
+  // LBH-7: jembatan ke Neraca = nilai ini + kantong & bahan kemasan − buku MINUS (Neraca menjumlah semua buku) — tidak dihitung di tablet tanpa hak modal (kartunya tidak ada)
+  const minus = barang.filter((b) => b.sisa < 0 && b.bisaDinilai); const minusRp = minus.reduce((a, b) => a + b.nilai, 0); let N = null; if (!tutup) { try { N = ingatNeraca(); } catch (e) { N = null; } }
   const tak = berisi.filter((b) => !b.bisaDinilai).map((b) => b.nama); const maks = Math.max(1, ...bisa.map((b) => b.nilai));
   const totalTerbaru = bisa.reduce((a, b) => a + b.nilaiTerbaru, 0);
-  return { total, totalTerbaru, baris: bisa.slice().sort((a, b) => b.nilai - a.nilai).map((b) => ({ kunci: b.jenis + '|' + b.kunci, nama: b.nama, n: RP(b.nilai), nKet: total ? Math.round(b.nilai / total * 100) + '%' : '—', awas: false,
-      ket: (b.jenis === 'karung' ? skKG(b.sisa) + ' × modal rata-rata ' + RP(b.hpp) + '/kg' + (b.hargaTerbaru ? ' · harga beli terbaru ' + RP(b.hargaTerbaru) : '') : b.sisa + ' unit × modal rata-rata ' + RP(b.hpp)), isi: b.nilai / maks })),
-    rumus: 'nilai di buku = sisa × modal rata-rata (sama dengan Neraca sistem lama): ' + RP(total) + ' · bila dinilai HARGA BELI TERBARU: ' + RP(totalTerbaru) + ' (' + (totalTerbaru >= total ? '+' : '−') + RP(Math.abs(totalTerbaru - total)) + ')', kosong: 'Tidak ada stok yang bisa dinilai.',
+  return { total, totalTerbaru, bahan: N ? N.nilaiBahan : null, minusRp, neraca: N ? N.stok : null, baris: bisa.slice().sort((a, b) => b.nilai - a.nilai).map((b) => ({ kunci: b.jenis + '|' + b.kunci, nama: b.nama, n: RP(b.nilai), nKet: total ? Math.round(b.nilai / total * 100) + '%' : '—', awas: false,
+      ket: (b.jenis === 'karung' ? skKG(b.sisa) + (b.fifo ? ' × nilai rak per kg ' : ' × modal rata-rata ') + RP(b.hpp) + '/kg' + (b.hargaTerbaru ? ' · harga beli terbaru ' + RP(b.hargaTerbaru) : '') : b.sisa + ' unit × modal rata-rata ' + RP(b.hpp)), isi: b.nilai / maks })),
+    rumus: 'nilai di buku = sisa × modal per kg di buku (beras, wadah & kemasan jadi yang sisanya positif): ' + RP(total) + (N ? ' · Neraca menulis stok ' + RP(N.stok) + ' = ini + kantong & bahan kemasan ' + RP(N.nilaiBahan) + (minus.length ? ' − buku MINUS ' + RP(-minusRp) + ' (' + minus.map((b) => b.nama).join(', ') + ')' : '') : '') + ' · bila dinilai HARGA BELI TERBARU: ' + RP(totalTerbaru) + ' (' + (totalTerbaru >= total ? '+' : '−') + RP(Math.abs(totalTerbaru - total)) + ')', kosong: 'Tidak ada stok yang bisa dinilai.',
     takTeks: tak.length ? tak.slice(0, 6).join(', ') + ' berisi barang tapi belum bisa dinilai — belum ada harga beli tercatat.' : '' };
 }
 function jwbMandek(barang) {
@@ -139,7 +141,7 @@ function jwbLokasi() {
 // mana?' tidak ada (aktif jatuh ke 'beli') dan nilai barang mandek '··'. Tanpa o = bentuk lama.
 export function susunGudang(tanya, kini, o) {
   const hari = hariIniIso(kini); const barang = daftarBarang(); const tutup = !!(o && o.lihatModal === false);
-  const j = { beli: jwbBeli(barang), modal: jwbModal(barang), mandek: jwbMandek(barang), cocok: jwbCocok(barang, hari), lokasi: jwbLokasi() };
+  const j = { beli: jwbBeli(barang), modal: jwbModal(barang, tutup), mandek: jwbMandek(barang), cocok: jwbCocok(barang, hari), lokasi: jwbLokasi() };
   if (tutup) j.mandek = Object.assign({}, j.mandek, { baris: j.mandek.baris.map((x) => Object.assign({}, x, { n: '··' })) });
   const nCocok = j.cocok.baris.filter((x) => x.awas).length;
   const kartu = [
