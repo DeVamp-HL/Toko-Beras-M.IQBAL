@@ -5069,3 +5069,13 @@ Asap cadangan 2 Des: 9 malam yang akan ditanya — jumlah catatannya sama dengan
   jadi uang keluar 19 Sep 2026 (biaya toko — laba hari itu turun Rp…)") dan titipan yang masih menunggu ("AWAS: 1 titipan … (Rp…)"). Lembar Stok `mHapus` memakainya
   (dulu selalu "Ketuk sekali lagi … stok & modal dihitung ulang", akibatnya baru tampil sesudah tersimpan).
 - Uji: `uji_masuk_tablet.py` K29-4 (biasa & berkemasan campuran), K29-5, K29-6 + statis `stok.js`; kontrol +6.
+
+## Paket varian (owner 3 Des 2026) — patokan belanja = HARGA, bukan merek
+- **Barang masuk › pilihan varian** (`ckSaranVarian` → `ckIsiSaran`, stok-catat-logika.js): tiap varian membawa mutu, kelas, harga beli TERAKHIR (`kmHargaLaluMerk`:
+  tanggal & pemasok; varian yang lahir dari buku lain → modal per kg bukunya, ditandai) dan tanda **lama** (0 kg & laju pakai 14 hari = 0, sama dengan Dasbor).
+  Varian lama dilipat ke satu baris kecil. Berlaku di pita "sudah dicatat sebagai …" (nama tanpa buku) dan "punya varian … yang mana?" (nama berbuku).
+- **Merek baru berkelas** (`ckMutuDiKelas`): mutu yang sudah dipakai di kelas itu + harga beli terakhir (kmRiwayatVarian), termurah dulu; satu ketukan
+  (`mPilihMutu`) → baris jadi "<merek> · <mutu>", kelas tetap → Laporan › Harga beli membandingkannya dengan kelompok kelas + mutu yang sama.
+- **Laporan › Harga beli** punya urut **Harga beli** (`LP_HB_URUT`): harga beli terakhir termurah dulu, kelompok tanpa harga beli paling bawah.
+- Nama varian lama TIDAK diganti (buku, nota, riwayat aman). Tablet staf belum diubah (harga beli tidak ditampilkan ke staf).
+- Dijaga `alat-uji/uji_harga_varian.py` (+ kontrol) & `uji_varian_merek.py`.
