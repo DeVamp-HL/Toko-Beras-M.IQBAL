@@ -240,7 +240,6 @@ export function pasangLayarHarga(akar, opsi) {
     hjPilih: ({ kunci }) => set({ hjPilih: st().hjPilih === kunci ? null : kunci, hjKetik: '', hjAlasan: '' }), hjKetik: (v) => set({ hjKetik: v }), hjAlasanKetik: (v) => set({ hjAlasan: v }),
     hjKirim: async () => { if (!hakStaf('hargaJual')) return set({ kabar: 'Usul harga jual belum dibuka owner untuk peran lu', kabarAwas: true }); await tulis(usulHargaJual()); },
     notaPilih: ({ id }) => { const sama = String(st().notaPilih) === String(id); set({ notaPilih: sama ? null : String(id), foto: null }); if (!sama && hakStaf('fotoNota')) muatFoto({ id: String(id) }); },
-    blStaf: ({ merk, p, d }) => { const P = Object.assign({}, st().pesanStaf || {}); const o = P[merk] || { p, k: 0 }; const k = Math.max(0, (Number(o.k) || 0) + Number(d)); if (k) P[merk] = { p: o.p || p, k }; else delete P[merk]; ubahPesanStaf(P); },
     blStafSaran: ({ merk, p, k2 }) => { const P = Object.assign({}, st().pesanStaf || {}); P[merk] = { p, k: Math.max(1, Number(k2) || 1) }; ubahPesanStaf(P); },
     blStafKosong: () => ubahPesanStaf({}),
     // owner 28 Nov 2026: baris HARGA (kelompok merek seharga) — sama dengan blUbahG / blKetukG owner, memakai daftar tablet
