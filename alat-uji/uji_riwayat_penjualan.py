@@ -256,7 +256,7 @@ def semua(ganti=None, bagian=('statis', 'jsc'), pakai_cadangan=False):
 RW_ = 'baru/js/layar/riwayat-logika.js'; JU_ = 'baru/js/layar/jual.js'
 KONTROL = [
     ('LL-8: ringkas per cara bayar tanpa Transfer', {RW_: [("RW_CARA.filter((x) => x[0] && perCara[x[0]]).map((x) => x[1] + ' ' + RP(Math.round(perCara[x[0]]))).join(' · ')", "['Tunai', 'QRIS', 'Kredit'].filter((c) => perCara[c]).map((c) => (c === 'Kredit' ? 'Bon' : c) + ' ' + RP(Math.round(perCara[c]))).join(' · ')")]}, ('jsc',)),
-    ('nota dikelompokkan per trxId saja (grupNota diabaikan)', {RW_: [("export const rwKunci = (p) => String(p.grupNota || p.trxId || p.id);", "export const rwKunci = (p) => String(p.trxId || p.id);")]}, ('jsc',)),
+    ('nota dikelompokkan per trxId saja (grupNota diabaikan)', {RW_: [("export const rwKunci = (p) => kunciNota(p);", "export const rwKunci = (p) => String(p.trxId || p.id);")]}, ('jsc',)),
     ('baris satu takaran tidak digabung', {RW_: [("const tampil = gabungTakaran(hidup.length ? hidup : rows);", "const tampil = hidup.length ? hidup : rows;")]}, ('jsc',)),
     ('nota batal ikut tampil & dijumlah', {RW_: [("&& (S.rwBatal || o.status === 'berlaku' || o.status === 'sebagian')", ""), ("const total = hidup.reduce((a, p) => a + (p.hargaTotal || 0), 0);", "const total = rows.reduce((a, p) => a + (p.hargaTotal || 0), 0);")]}, ('jsc',)),
     ('retur tidak dikurangkan (omzet ≠ laporan)', {RW_: [("returHari[t] = (returHari[t] || 0) + uangKembaliRetur(r);", "returHari[t] = (returHari[t] || 0);")]}, ('jsc',)),

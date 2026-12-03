@@ -6,6 +6,8 @@
 // retur hari itu (hitungLabaRentang.omzetPenuh) — riwayat menyebut keduanya selama tidak ada saringan jenis/cara/cari. Nota batal / dirinci hanya tampil bila diminta.
 // Tanpa DOM; nama berawalan rw (bundel uji satu lingkup). Dijaga alat-uji/uji_riwayat_penjualan.py.
 import { ambilPenjualanSemua, ambilRetur, ingatPerVersi } from '../data/toko.js';
+// LL-12: satu kunci nota (toko.js) — Riwayat, Pindai struk & Nota terbesar
+import { kunciNota } from '../data/toko.js';
 import { penjualanMasihBerlaku, bakuCaraBayar, uangKembaliRetur } from '../mesin/pembantu.js';
 import { rtDasarRetur } from './retur-logika.js';
 import { hariIniIso, RP } from '../inti/format.js';
@@ -18,7 +20,7 @@ export const RW_CARA = [['', 'Semua cara'], ['Tunai', 'Tunai'], ['QRIS', 'QRIS']
 const RW_HARI = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
 const RW_BLN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
 export const RW_KARCIS = 'kasir_darurat_nominal';
-export const rwKunci = (p) => String(p.grupNota || p.trxId || p.id);
+export const rwKunci = (p) => kunciNota(p);
 const rwUrutId = (a, b) => (Number(a.id) || 0) - (Number(b.id) || 0) || String(a.id).localeCompare(String(b.id));
 const rwAngka = (n) => String(Math.round((Number(n) || 0) * 100) / 100).replace('.', ',');
 function rwGeser(iso, n) { const d = new Date(iso + 'T00:00:00'); d.setDate(d.getDate() + n); return hariIniIso(d); }
