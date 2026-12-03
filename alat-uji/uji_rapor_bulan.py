@@ -121,6 +121,11 @@ ok('5: bulan berjalan: angka menumpuk dibanding Okt lewat PERKIRAAN SEBULAN (omz
 ok('5: rasio (margin %, HPP/kg) & posisi (piutang) dibanding langsung — bukan perkiraan', !b('marginKotor').perkiraan && dekat(b('marginKotor').ubah, (X.marginKotor - XO.marginKotor) / Math.abs(XO.marginKotor) * 100, 1e-9) && !b('piutangAkhir').perkiraan && b('piutangAkhir').pembanding === X.piutang, J([b('marginKotor'), b('piutangAkhir')]));
 var Lk = kbLampuTarget(AB_TARGET.find(function (t) { return t.id === 'kgTerjual'; }), 600, X.kg, ctx, 10);
 ok('5: lampu kg terjual = jatah sampai hari ke-18 dari target 600 kg (360 kg) · target teks menyebutnya', b('kgTerjual').lampu === Lk.lampu && b('kgTerjual').dasar === 360 && /sampai hari ke-18/.test(b('kgTerjual').targetTeks), J(b('kgTerjual')));
+pasok('biayaBulanan', [{ id: '2026-11', bulan: '2026-11', listrik: 300000, internet: 0, akses: 0, keamanan: 0, rincianGaji: [], gaji: 0, gajiHariOrang: 0 }]); setelIngatan({});
+var X4 = rbBulan('2026-11', KINI), R4 = rbRapor('2026-11', KINI, 'laba'), R4k = rbRapor('2026-11', KINI, 'kas'); pasok('biayaBulanan', []); setelIngatan({});
+var b4 = function (Rx, id) { return Rx.baris.find(function (x) { return x.id === id; }); };
+ok('LBH-4 perkiraan sebulan laba bersih = laba SAMPAI HARI INI × 30 ÷ 18 (tagihan bulanan dibagi per hari) — bukan laba yang sudah memotong tagihan sebulan penuh lalu dikali lagi', dekat(b4(R4, 'labaBersih').pembanding, X4.labaSampai / 18 * 30, 1e-6) && !dekat(b4(R4, 'labaBersih').pembanding, X4.labaBersih / 18 * 30, 1)
+  && (!b4(R4k, 'labaBersihKas') || dekat(b4(R4k, 'labaBersihKas').pembanding, X4.labaSampai / 18 * 30, 1e-6)), J([b4(R4, 'labaBersih').pembanding, X4.labaSampai, X4.labaBersih]));
 ok('5: laba bersih bulan berjalan dibanding target lewat laba bersih SAMPAI HARI INI (titik impas)', b('labaBersih').target === null && b('labaBersih').lampu === 'tanpa', J(b('labaBersih')));
 ok('5: membaik/memburuk ikut arah baik (HPP/kg turun = membaik)', b('hppKg').baik === 'turun' && (b('hppKg').ubah === null || b('hppKg').membaik === (b('hppKg').ubah < 0)));
 var KCn = daftarKarcis(KINI).nKarcis; var sk = R.sekarang.find(function (x) { return x.id === 'karcisBelum'; });
@@ -208,7 +213,8 @@ RUSAK = [
     ('potongan per hari lupa tawar', PJ, "h.n += 1; h.nota += pot; h.tawar += tw; h.jumlah += pot + tw;", "h.n += 1; h.nota += pot; h.jumlah += pot;"),
     ('omzet per hari lupa retur', LPL, "d.retur = retur[t].uang || 0; d.omzet -= d.retur;", "d.retur = retur[t].uang || 0;"),
     ('kotor tanpa retur', RB, "const kotor = retur === null ? null : K.omzet + retur + PT.jumlah;", "const kotor = retur === null ? null : K.omzet + PT.jumlah;"),
-    ('perkiraan sebulan tidak dipakai', RB, "const pembanding = b.arus && X.berjalan ? rbSebulan(X, ini) : ini;", "const pembanding = ini;"),
+    ('perkiraan sebulan tidak dipakai', RB, "const pembanding = b.arus && X.berjalan ? rbSebulan(X, b.kira ? b.kira(X) : ini) : ini;", "const pembanding = ini;"),
+    ('LBH-4: perkiraan laba bersih melipatgandakan gaji & tagihan bulanan', RB, "rbSebulan(X, b.kira ? b.kira(X) : ini)", "rbSebulan(X, ini)"),
     ('volume dikali harga jual', RB, "const volume = (kgA - kgB) * mB,", "const volume = (kgA - kgB) * jB,"),
     ('harga beli terbalik', RB, "hargaBeli = kgA * (hB - hA);", "hargaBeli = kgA * (hA - hB);"),
     ('kg anggaran tidak dijatah', RB, "const kgB = X.berjalan ? TB.kgTerjual.nilai * X.hariJalan / X.nHari : TB.kgTerjual.nilai;", "const kgB = TB.kgTerjual.nilai;"),
