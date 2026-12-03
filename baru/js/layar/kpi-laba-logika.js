@@ -384,7 +384,9 @@ function klModalDiamHitung(kini, iso) {
   const lain = N.karungRp - karung;   // nilai buku karung yang tidak terbagi ke lapisan (buku tanpa baris umur / sisa beda) — biasanya 0
   const lapisan = L.map((b) => ({ id: b.id, nama: b.nama, kg: b.kg, rp: b.rp, buku: Object.keys(b.buku).map((nm) => ({ nama: nm, rp: b.buku[nm] })).filter((x) => x.rp > 0.5).sort((x, y) => y.rp - x.rp || x.nama.localeCompare(y.nama)).slice(0, 5) }))
     .concat([{ id: 'kemasan', nama: 'kemasan jadi (umur tidak dilacak)', kg: null, rp: N.rp - N.karungRp, buku: [] }]).concat(Math.abs(lain) > 0.5 ? [{ id: 'lain', nama: 'buku lain tanpa baris umur', kg: null, rp: lain, buku: [] }] : []);
-  const jumlah = lapisan.reduce((a, b) => a + b.rp, 0); const menutup = Math.abs(jumlah - N.rp) < 1;
+  // LH-10: penjaga sungguhan — nilai buku karung yang TIDAK terbagi ke lapisan umur (lapisan 'lain') = tanda pembagian umur salah. Dulu Σ lapisan vs
+  // nilai stok, yang selalu sama karena lapisan 'lain' sendiri menutup selisihnya.
+  const menutup = Math.abs(lain) < 1;
   const lambat = R.filter((r) => r.lambat && r.ada).map((r) => ({ kunci: r.kunci, nama: r.nama, kg: r.sisa, rp: nilai(r.kunci).rp, alasan: r.alasan.slice(), umur: r.umurAcuan, hariStok: r.hariStok })).sort((x, y) => y.rp - x.rp || x.nama.localeCompare(y.nama));
   const rp = lambat.reduce((a, x) => a + x.rp, 0); const tuaRp = lapisan.filter((b) => b.id === 'tua').reduce((a, b) => a + b.rp, 0);
   return { iso, n: lambat.length, rp, daftar: lambat, lapisan, total: N.rp, menutup, atur: { muda, tua, dariOwner: A.dariOwner }, tuaRp, tujuan: { ke: 'stok', tab: 'umur' },
