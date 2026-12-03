@@ -17,6 +17,8 @@ import { rwNotaLengkap, rwKunci } from './riwayat-logika.js';
 import { abKeadaan, abJumlahTeks } from './ambil-logika.js';
 import { kunciPelanggan, formatTanggal } from '../mesin/pembantu.js';
 import { RP, hariIniIso } from '../inti/format.js';
+// satu rumus nomor nota pendek dengan 'Nota No.' di struk (JLC-11; struk-logika tidak mengimpor modul ini — tidak melingkar)
+import { stNoNota } from './struk-logika.js';
 
 const spHariKe = (iso) => { const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(String(iso || '')); return m ? Math.round(Date.UTC(+m[1], +m[2] - 1, +m[3]) / 86400000) : null; };
 /** Umur nota dalam kata: 'hari ini' · 'kemarin' · 'N hari lalu' · '' (tanggal tidak terbaca). */
@@ -24,8 +26,6 @@ export function spUmurKata(tanggal, iso) {
   const a = spHariKe(tanggal), b = spHariKe(iso); if (a === null || b === null) return '';
   const d = b - a; return d <= 0 ? 'hari ini' : d === 1 ? 'kemarin' : d + ' hari lalu';
 }
-/** Nomor nota pendek (sama dengan stNoNota di struk-logika — modul ini tidak mengimpor struk-logika supaya tidak melingkar). */
-const spNoPendek = (nota) => String((nota && (nota.trxId || nota.grupNota || nota.id)) || '').replace(/\D/g, '').slice(-6);
 
 /**
  * Keadaan satu nota untuk pita scan. nota = bentuk notaDari / notaDariBaris (struk-logika); kini = Date (bawaan sekarang).
@@ -72,7 +72,7 @@ function spHitung(nota, iso, kini) {
     } else baris.push('Bon nota ini sudah tertutup' + (sisaOrang > 0 ? ' · ' + bon.nama + ' masih punya bon lain ' + RP(sisaOrang) : ''));
     if (b && sisaOrang > 0) {
       const nominal = fBuka ? String(Math.round(fBuka.sisa)) : sisaNota > 0 && tertua ? String(Math.min(sisaNota, sisaOrang)) : '';
-      bayar = { orang, nama: b.nama, faktur: fBuka ? [fBuka.no] : [], nominal, catatan: 'Scan struk nota No. ' + spNoPendek(nota) };
+      bayar = { orang, nama: b.nama, faktur: fBuka ? [fBuka.no] : [], nominal, catatan: 'Scan struk nota No. ' + stNoNota(nota) };
       if (!fBuka && sisaNota > 0 && !tertua) baris.push('Bayar bon eceran menutup nota TERTUA dulu — nota ini bukan yang tertua, jadi jumlahnya diketik sendiri');
     }
   } else if (status === 'berlaku') baris.push('Nota bon tanpa nama pembeli — tidak ada bon yang bisa dibayar dari sini');
