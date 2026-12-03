@@ -1400,7 +1400,7 @@ RUSAK = [
     ('UK-11 · kas akhir bulan memakai diubahPada dokumen tutup hari', 'baru/js/layar/laporan-logika.js', "  const t = wtPatokanDariTutup(d);\n  const K = ugSaldoDenganSusulan(akhir, t);", "  const t = Object.assign(wtPatokanDariTutup(d), { dipasangPada: String(d.diubahPada || '') });\n  const K = ugSaldoDenganSusulan(akhir, t);"),
     ('Tambal 31 Des · susulan juga untuk patokan yang dipasang hari lain (dihitung dua kali)', 'baru/js/layar/waktu-tutup-logika.js', "if (!d || !isFinite(d.getTime()) || hariIniIso(d) !== t.tanggal) return () => false;", "if (!d || !isFinite(d.getTime())) return () => false;"),
     # ---- Tahap 6 (owner 25 Nov 2026, "bawa berat asli"): saldo pembuka membawa berat asli karung sisa kedatangan ikut timbang
-    ('Tahap 6 · saldo pembuka tanpa berat asli (karung sisa dianggap 50 kg lagi)', 'baru/js/layar/tutup-buku-logika.js', "baris(x.sisaKg, x.sisaKg * x.hppPerKg, 0), ba ? { beratAsli: ba } : {}));", "baris(x.sisaKg, x.sisaKg * x.hppPerKg, 0), {}));"),
+    ('Tahap 6 · saldo pembuka tanpa berat asli (karung sisa dianggap 50 kg lagi)', 'baru/js/layar/tutup-buku-logika.js', "baris(x.sisaKg, x.sisaKg * x.hppPerKg, 0), ba ? { beratAsli: ba } : {}, tAsal(0)));", "baris(x.sisaKg, x.sisaKg * x.hppPerKg, 0), {}, tAsal(0)));"),
     # ---- modal FIFO menyeberang tahun (owner 25 Nov 2026: "bangun per kedatangan" + "simpan apa adanya")
     ('Modal per kedatangan · saldo pembuka satu baris rata-rata (cara lama)', 'baru/js/layar/tutup-buku-logika.js', "const ir = bkIrisanModal(stokK[x.merk]);", "const ir = null;"),
     ('Modal per kedatangan · irisan terbaru dulu', 'baru/js/layar/tutup-buku-logika.js', "return out.length > 1 ? out : null;\n}", "return out.length > 1 ? out.reverse() : null;\n}"),
