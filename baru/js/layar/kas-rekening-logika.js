@@ -193,14 +193,21 @@ export function crSusunCentang(baris, nyala, w, cara, m) {
 // ---------- membaca berkas mutasi (CSV / TSV / teks tempelan) ----------
 const CR_BULAN = { jan: 1, feb: 2, mar: 3, apr: 4, mei: 5, may: 5, jun: 6, jul: 7, agu: 8, agt: 8, aug: 8, sep: 9, okt: 10, oct: 10, nov: 11, des: 12, dec: 12 };
 /** Tanggal dari teks: yyyy-mm-dd · dd/mm/yyyy · dd-mm-yy · dd/mm (tahun bawaan) · "26 Nov 2026" · "26-Nov-26". urut 'dmy' (bawaan) | 'mdy' | 'ymd'. → iso | ''. */
+// UK-8 (paket E, 3 Des 2026): tahunBawaan boleh berupa TANGGAL hari ini ('YYYY-MM-DD'). Tanggal tanpa tahun ("29/12", "29 Des") lalu diberi tahun yang membuatnya
+// ≤ hari ini dan paling dekat — mutasi akhir Desember yang ditempel 3 Jan 2027 = 2026-12-29, bukan 2027-12-29 (dulu cocok Desember di bulan Januari gagal semua).
+// Angka tahun saja (bentuk lama) tetap dipakai apa adanya.
 export function crTanggal(teks, urut, tahunBawaan) {
-  const s = String(teks || '').trim(); if (!s) return ''; const th = (y) => (y === undefined || y === null || y === '' ? Number(tahunBawaan) || 0 : String(y).length === 2 ? 2000 + Number(y) : Number(y));
-  const jadi = (y, m, d) => { y = Number(y); m = Number(m); d = Number(d); if (!(y >= 2000 && y <= 2100 && m >= 1 && m <= 12 && d >= 1 && d <= 31)) return ''; const iso = y + '-' + String(m).padStart(2, '0') + '-' + String(d).padStart(2, '0');
+  const s = String(teks || '').trim(); if (!s) return ''; const hari = /^\d{4}-\d{2}-\d{2}$/.test(String(tahunBawaan || '')) ? String(tahunBawaan) : '';
+  const tanpaTahun = (y) => y === undefined || y === null || y === '';
+  const th = (y) => (tanpaTahun(y) ? (hari ? Number(hari.slice(0, 4)) : Number(tahunBawaan) || 0) : String(y).length === 2 ? 2000 + Number(y) : Number(y));
+  const jadi0 = (y, m, d) => { y = Number(y); m = Number(m); d = Number(d); if (!(y >= 2000 && y <= 2100 && m >= 1 && m <= 12 && d >= 1 && d <= 31)) return ''; const iso = y + '-' + String(m).padStart(2, '0') + '-' + String(d).padStart(2, '0');
     const x = new Date(iso + 'T00:00:00Z'); return isFinite(x.getTime()) && x.toISOString().slice(0, 10) === iso ? iso : ''; };
-  let m = s.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/); if (m) return jadi(m[1], m[2], m[3]);
-  m = s.match(/^(\d{1,2})[\s\-/.]+([A-Za-z]{3,})[a-z]*\.?[\s\-/.,]*(\d{2,4})?/); if (m && CR_BULAN[m[2].slice(0, 3).toLowerCase()]) return jadi(th(m[3]), CR_BULAN[m[2].slice(0, 3).toLowerCase()], m[1]);
+  // tanpa tahun + tahunBawaan = tanggal hari ini: lewat hari ini → tahun lalu
+  const jadi = (y, m, d, yAsli) => { const iso = jadi0(y, m, d); return iso && hari && tanpaTahun(yAsli) && iso > hari ? jadi0(Number(y) - 1, m, d) : iso; };
+  let m = s.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/); if (m) return jadi0(m[1], m[2], m[3]);
+  m = s.match(/^(\d{1,2})[\s\-/.]+([A-Za-z]{3,})[a-z]*\.?[\s\-/.,]*(\d{2,4})?/); if (m && CR_BULAN[m[2].slice(0, 3).toLowerCase()]) return jadi(th(m[3]), CR_BULAN[m[2].slice(0, 3).toLowerCase()], m[1], m[3]);
   m = s.match(/^(\d{1,2})[-/.](\d{1,2})(?:[-/.](\d{2,4}))?(?!\d)/);
-  if (m) return urut === 'mdy' ? jadi(th(m[3]), m[1], m[2]) : urut === 'ymd' ? '' : jadi(th(m[3]), m[2], m[1]);
+  if (m) return urut === 'mdy' ? jadi(th(m[3]), m[1], m[2], m[3]) : urut === 'ymd' ? '' : jadi(th(m[3]), m[2], m[1], m[3]);
   return '';
 }
 /** Rupiah dari teks: "1.234.567,00" · "1,234,567.00" · "Rp 50.000" · "(25.000)" · "-25000" · "25.000 DB" / "CR". desimal ',' | '.' | '' (tebak). → { n, tanda: -1|1|0 } | null. */
@@ -253,7 +260,8 @@ const crArahSel = (c) => (/^(cr|k|kr|kredit|credit|masuk|in)\b/i.test(String(c |
  * dua angka atau lebih = nominal lalu saldo). → { mode, bentuk, dikenali (bentuk tersimpan), sel (kepala), contoh, baris: [{ no, tanggal, ket, n, arah, saldo }], lewat: [{ no, teks, sebab }] }
  */
 export function crBacaMutasi(teks, bentuk, kini) {
-  const tahun = Number(hariIniIso(kini || new Date()).slice(0, 4)); const semua = String(teks || '').replace(/^\uFEFF/, '').split(/\r?\n/); const A = crAtur();
+  const tahun = hariIniIso(kini || new Date());   // UK-8: TANGGAL hari ini (crTanggal memberi tahun yang ≤ hari ini)
+  const semua = String(teks || '').replace(/^\uFEFF/, '').split(/\r?\n/); const A = crAtur();
   const p = crPemisah(semua); const baris = [], lewat = [];
   if (!p) {   // teks bebas
     semua.forEach((b, i) => { const t = b.trim(); if (!t) return; const tg = crTanggal(t, (bentuk && bentuk.urut) || 'dmy', tahun); if (!tg) { if (/\d/.test(t)) lewat.push({ no: i + 1, teks: t.slice(0, 80), sebab: 'tanpa tanggal di depan' }); return; }
