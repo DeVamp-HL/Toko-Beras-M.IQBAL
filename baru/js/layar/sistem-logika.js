@@ -236,6 +236,7 @@ const SS_MODE_HEMAT = { delta: 'dengar ubahan', total: 'baca penuh', penuh: 'den
  * Panel Menu › Toko ini › Perangkat & antrean › Hemat baca (HB_TEMPAT). K = keadaan hemat perangkat ini (firebase.js hematKeadaan), siap = daftar siap-nyala (hbSiapNyala).
  * Angka baca = PERKIRAAN (catatan yang datang dari server ke perangkat), bukan tagihan — tagihan dibaca di tab Usage Console. Kalimat toko.
  */
+export const HB_PENSIUN = 'Hemat baca dipensiunkan sejak toko memakai Blaze (9 Okt 2026) — perangkat ini membaca semua catatan dari server tiap dibuka.';
 export function ssHemat(K, siap) {
   const H = K || {};
   const daftar = (H.koleksi || []).map((x) => ({ k: x.k, nama: ssNamaKoleksi(x.k), mode: x.bacaJalan ? 'sedang dibaca penuh' : SS_MODE_HEMAT[x.mode] || 'menunggu', ok: !!x.terperiksa,
@@ -254,11 +255,11 @@ export function ssHemat(K, siap) {
     harianBelum: H.nyala && Object.keys(grupH).length ? Object.keys(grupH).map((s) => grupH[s] + ' jenis catatan ' + s).join('; ') + '. Kartu pemeriksaan sesudah tutup buku, kunci bulan, Laporan › Pajak & dokumen Laporan menunggu sampai lengkap.' : '',
     judul: 'Hemat baca: ' + status + ' di perangkat ini',
     ket: H.nyala ? 'Perangkat ini memakai simpanannya sendiri dan hanya menarik catatan yang berubah (bercap jam server). Sekali sehari satu perangkat owner membaca penuh untuk toko, sesudah kuota baca Firebase direset (' + (H.jamReset || '14.00/15.00') + ' WIB); tiap perangkat membaca penuh paling lambat 14 hari sekali.'
-      : 'Mati = tiap kali aplikasi dibuka, semua catatan toko dibaca dari server (±7 rb baca; kuota gratis 50 rb sehari). Nyalakan HANYA sesudah daftar siap-nyala hijau 3 hari berturut-turut.',
+      : 'Mati = tiap kali aplikasi dibuka, semua catatan toko dibaca dari server (±7 rb baca). Toko memakai Blaze sejak 9 Okt 2026 — hemat baca dimatikan selamanya (keputusan owner).',
     koleksi: daftar, nBelum: daftar.filter((x) => !x.ok).length, tertua: kapan.length ? Math.min.apply(null, kapan) : null, terbaru: kapan.length ? Math.max.apply(null, kapan) : null,
     harian: !kl ? 'belum ada baca penuh harian toko' : kl.selesai ? 'baca penuh harian ' + kl.hari + ' selesai oleh ' + (kl.nama || kl.perangkat || 'perangkat owner') + (tundaToko ? ' · ' + tundaToko + ' ubahan tanpa cap belum bisa sampai ke perangkat lain (perangkat lain diminta baca penuh sendiri)' : '') : 'baca penuh harian ' + kl.hari + ' sedang dikerjakan ' + (kl.nama || kl.perangkat || 'perangkat owner'),
     klaimKabar: H.klaimKabar || '', baca: H.baca || null, siap: S, siapOk: S.length > 0 && S.every((x) => x.ok),
-    bolehNyala: !H.saklar && !!H.owner && !!H.nisanSah, alasanTidak: !H.owner ? 'hanya owner yang bisa menyalakan' : !H.nisanSah ? 'aturan server v7 belum terbukti di perangkat ini (owner menerbitkan rules v7 lewat Console dulu)' : '',
+    bolehNyala: false, alasanTidak: HB_PENSIUN,   // KDM-3 / DL-6: hemat baca pensiun (owner 9 Okt 2026) — hanya boleh DIMATIKAN
     kabar: [H.kabarMati, H.kabar, H.nisanKabar, H.ayunan, H.jalurPenuh, H.berhenti].filter((x) => !!x) };
 }
 

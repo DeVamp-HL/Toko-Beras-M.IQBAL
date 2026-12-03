@@ -1387,15 +1387,14 @@ if (__MODE === 'mati') {
   ok('C2 riwayat setelan: aturanToko/struk yang dikirim membawa riwayatUbah {baru, ubah a: kosong → 1, oleh}; penjualan & pesanan tanpa riwayatUbah',
     (function () { var r = (op('set', 'aturanToko', 'struk')[3] || {}).riwayatUbah; return Array.isArray(r) && r.length === 1 && r[0].baru === true && J(r[0].ubah) === J([{ k: 'a', dari: null, ke: 1 }]) && !!r[0].pada; })()
     && !('riwayatUbah' in op('set', 'penjualan', 'n2')[3]) && !('riwayatUbah' in op('set', 'pesanan', 'ps1')[3]), J(op('set', 'aturanToko', 'struk')[3]));
-  ok('C2: aturan v7 BELUM terbukti di perangkat ini → hapus TANPA batu nisan (persis sebelum 7 Okt — aman bila rules v6 masih terbit)', !ops.some(function (o) { return o[1] === 'batuNisan'; }) && !!op('delete', 'stokBahanLiteran', 's9'));
+  ok('C2 saklar MATI (hemat baca pensiun 9 Okt): hapus TANPA batu nisan — kasus aturan v7 belum terbukti diuji di cabang NYALA', !ops.some(function (o) { return o[1] === 'batuNisan'; }) && !!op('delete', 'stokBahanLiteran', 's9'));
   var salinan = JSON.parse(__ls.miqbal_baru_antre_v1 || '[]'); var sal = (salinan[salinan.length - 1] || {}).dokumen || [];
   ok('C2: salinan antre lokal TANPA sentinel cap (bisa ditulis ulang / dibandingkan apa adanya)', sal.length >= 1 && sal.every(function (x) { return !('capServer' in (x.data || {})); }), J(sal).slice(0, 300));
   // ---- C3 · aturan v7 terbukti: batu nisan di batch YANG SAMA dengan hapusnya (koleksi hemat saja)
   _nisanSah = true; __rek.tulis = [];
   tulisBerkas([], [{ koleksi: 'stokBahanLiteran', id: 's10' }, { koleksi: 'aturanToko', id: 'lama2' }]); drainMicrotasks();
   var ops3 = __rek.tulis[0] || []; var nis = ops3.find(function (o) { return o[1] === 'batuNisan'; });
-  ok('C3 aturan v7 terbukti: hapus koleksi hemat + batu nisan "<koleksi>|<id>" bercap jam server di batch yang sama; hapus koleksi tetap tanpa nisan',
-    !!nis && nis[2] === 'stokBahanLiteran|s10' && CAP(nis[3]) && nis[3].koleksi === 'stokBahanLiteran' && nis[3].idDok === 's10' && nis[3].olehUid === 'uid-owner' && ops3.filter(function (o) { return o[1] === 'batuNisan'; }).length === 1, J(ops3));
+  ok('C3 saklar MATI (hemat baca pensiun 9 Okt): walau aturan v7 terbukti, hapus koleksi hemat TANPA batu nisan', !nis && !!ops3.find(function (o) { return o[0] === 'delete' && o[1] === 'stokBahanLiteran' && o[2] === 's10'; }), J(ops3));
   __rek.tulis = []; perbaruiBerkas([[{ koleksi: 'pelangganCatatan', id: 'pc1', kolom: { ciri: [] } }, { koleksi: 'aturanToko', id: 'pelanggan', kolom: { ciri: [] } }]], 'uji'); drainMicrotasks();
   var ops4 = __rek.tulis[0] || [];
   ok('C3 perbaruiBerkas (bersihkan ciri): ubah kolom koleksi hemat bercap, setelan tidak', CAP(ops4[0][3]) && !CAP(ops4[1][3]) && ops4[0][3].ciri !== undefined, J(ops4));
@@ -1423,6 +1422,16 @@ if (__MODE === 'mati') {
     vV.length === hbKoleksiHemat().length && penuh.map(function (L) { return L.ref.nama; }).sort().join(',') === KOLEKSI.filter(function (k) { return k.kelas; }).map(function (k) { return k.nama; }).sort().join(','),
     J({ v: vV.length, penuh: penuh.map(function (L) { return L.ref.nama; }) }));
   ok('C5 nyala: simpanan Firestore TANPA GC (cacheSizeBytes = CACHE_SIZE_UNLIMITED) — tidak bisa diuji sesudah mulai(); diperiksa statis', true);
+  // penyanggah paket D+F (3 Des 2026): sejak KDM-3 cabang MATI tidak pernah menulis nisan, jadi gerbang _nisanSah diuji di sini (dulu di C2 mati)
+  _nisanSah = false; __rek.tulis = [];
+  tulisBerkas([], [{ koleksi: 'stokBahanLiteran', id: 's11' }]); drainMicrotasks();
+  var ops2n = __rek.tulis[0] || [];
+  ok('C2 NYALA + aturan v7 BELUM terbukti di perangkat ini: hapus koleksi hemat TANPA batu nisan (aman bila rules v6 masih terbit)', !ops2n.some(function (o) { return o[1] === 'batuNisan'; }) && !!ops2n.find(function (o) { return o[0] === 'delete' && o[1] === 'stokBahanLiteran' && o[2] === 's11'; }), J(ops2n));
+  _nisanSah = true; __rek.tulis = [];
+  tulisBerkas([], [{ koleksi: 'stokBahanLiteran', id: 's10' }, { koleksi: 'aturanToko', id: 'lama2' }]); drainMicrotasks();
+  var ops3n = __rek.tulis[0] || []; var nisN = ops3n.find(function (o) { return o[1] === 'batuNisan'; });
+  ok('C3 NYALA + aturan v7 terbukti: hapus koleksi hemat + batu nisan "<koleksi>|<id>" bercap jam server di batch yang sama; hapus koleksi tetap tanpa nisan',
+    !!nisN && nisN[2] === 'stokBahanLiteran|s10' && CAP(nisN[3]) && nisN[3].koleksi === 'stokBahanLiteran' && nisN[3].idDok === 's10' && nisN[3].olehUid === 'uid-owner' && ops3n.filter(function (o) { return o[1] === 'batuNisan'; }).length === 1, J(ops3n));
   var HKn = hematKeadaan(); var blN = HKn.belumLengkap || {};
   ok('C11 saklar NYALA: hematKeadaan().belumLengkap = SATU sumber (sesi hemat) — sebelum simpanan terbaca SEMUA koleksi hemat belum lengkap ("periksa"), koleksi tetap tidak disebut',
     HKn.nyala === true && Object.keys(blN).sort().join(',') === hbKoleksiHemat().slice().sort().join(',') && Object.keys(blN).every(function (k) { return blN[k].jenis === 'periksa' && /simpanan perangkat/.test(blN[k].sebab); }) && !blN.tutupBukuAcara && !blN.aturanToko,
@@ -1612,7 +1621,7 @@ def statis(t):
        and re.search(r"const nisanDok = \(koleksi, id, uid\) => \(\{ id: nisanId\(koleksi, id\), koleksi, idDok: String\(id\), capServer: serverTimestamp\(\), olehUid: uid \}\);", fb))
     tb = fungsi(fb, 'tulisBerkas')
     ok('tulisBerkas: cap dipasang SESUDAH penjaga kiriman; salinan antre (`ditulis`) tanpa sentinel; batu nisan di batch yang sama hanya bila aturan v7 terbukti; penjaga tab & uang-kritis sebelum batch',
-       tb.find('periksaKiriman(akun, isi, H') < tb.find("b.set(doc(db, x.koleksi, String(d.id)), pasangCap(x.koleksi, d)); ditulis.push({ koleksi: x.koleksi, data: d });") and 'const pakaiNisan = _nisanSah && ' in tb
+       tb.find('periksaKiriman(akun, isi, H') < tb.find("b.set(doc(db, x.koleksi, String(d.id)), pasangCap(x.koleksi, d)); ditulis.push({ koleksi: x.koleksi, data: d });") and 'const pakaiNisan = _hematNyala && _nisanSah && ' in tb
        and 'if (pakaiNisan && hbHemat(x.koleksi)) b.set(doc(db, HB_KOLEKSI_NISAN' in tb and tb.find('jagaTulisHemat()') < tb.find('const b = writeBatch(db)') and tb.find('kirimanUangKritis(daftar)') < tb.find('const b = writeBatch(db)'), tb[:200])
     mu = fungsi(fb, 'mulai')
     ok('simpanan Firestore TANPA GC hanya saat saklar nyala (pendengar simpanan tidak menahan dokumennya); mati = bawaan', "const cacheOpsi = { tabManager: persistentMultipleTabManager() }; if (_hematNyala) cacheOpsi.cacheSizeBytes = CACHE_SIZE_UNLIMITED;" in mu
@@ -1649,6 +1658,8 @@ def statis(t):
     ok('app.js: tab yang kalah kunci (storage / terlihat lagi / detak gagal) menghentikan Firestore-nya (fb.berhenti) dan menyuruh muat ulang; pagehide melepas kunci; ?hemat=mati mematikan saklar',
        bool(kunci_tab) and "e.key === '" + kunci_tab.group(1) + "'" in jk and 'fb.berhenti(' in jk and "window.addEventListener('pagehide'" in jk and "setInterval(() => { if (!kalah && !dilepas && !kt.detak()) cek(); }, 4000);" in jk
        and "if (hematMatiDariAlamat) { fb.setelSaklarHemat(false); location.replace(location.pathname); }" in ap, jk[:200])
+    ok('KDM-3 / DL-6 hemat baca pensiun (owner 9 Okt 2026): Menu tidak menawarkan "nyalakan", penangan menolak selain "mati", daftar siap-nyala hanya saat masih menyala',
+       'bolehNyala: false, alasanTidak: HB_PENSIUN,' in t['baru/js/layar/sistem-logika.js'] and 'data-ke="nyala"' not in t['baru/js/layar/menu.js'] and "if (ke !== 'mati') return set(" in t['baru/js/layar/menu.js'] and "${HB.saklar ? h`<div class=\"kartu ${HB.siapOk ? '' : 'awas'}\" data-k=\"hemat-siap\"" in t['baru/js/layar/menu.js'])
     ok('saklar bawaan MATI: hbSaklar hanya "nyala" yang tersimpan', "export function hbSaklar(penyimpan) { try { return penyimpan.baca(HB_KUNCI_SAKLAR) === 'nyala'; } catch (e) { return false; } }" in t['baru/js/data/hemat-baca.js'])
     return out
 
@@ -1840,7 +1851,9 @@ KONTROL = [
     ('(v) tulisBerkas kehilangan pasangCap', {FB: [("b.set(doc(db, x.koleksi, String(d.id)), pasangCap(x.koleksi, d)); ditulis.push", "b.set(doc(db, x.koleksi, String(d.id)), d); ditulis.push")]}),
     ('(v) tulis SDK langsung dari layar (melewati penulis pusat)', {'baru/js/layar/menu-logika.js': [("export ", "const __tulisLiar = () => setDoc(doc(db, 'penjualan', 'x'), {});\nexport ", )]}),
     ('(w) saklar mati tetapi koleksi hemat lewat pendengar simpanan', {FB: [("const hemat = _hematNyala && akun.jenis === 'owner' && _nisanSah && !_berhenti && _kunciTab.milik();", "const hemat = akun.jenis === 'owner' && !_berhenti;")]}),
-    ('(x) batu nisan ditulis walau aturan v7 belum terbukti (rules v6 menolak seluruh batch hapus)', {FB: [("const pakaiNisan = _nisanSah && ", "const pakaiNisan = true && ")]}),
+    ('(x) batu nisan ditulis walau aturan v7 belum terbukti (rules v6 menolak seluruh batch hapus)', {FB: [("const pakaiNisan = _hematNyala && _nisanSah && ", "const pakaiNisan = _hematNyala && true && ")]}),
+    ('(x2) batu nisan ditulis walau saklar hemat MATI (hemat baca pensiun 9 Okt)', {FB: [("const pakaiNisan = _hematNyala && _nisanSah && ", "const pakaiNisan = _nisanSah && ")]}),
+    ('(x3) tombol nyalakan hemat baca hidup lagi', {'baru/js/layar/sistem-logika.js': [("bolehNyala: false, alasanTidak: HB_PENSIUN,", "bolehNyala: true, alasanTidak: HB_PENSIUN,")], 'baru/js/layar/menu.js': [("if (ke !== 'mati') return set(", "if (false) return set(")]}),
     ('(y) hari kuota & umur baca penuh dari jam PERANGKAT (bukan jam server)', {HB: [("const kiniS = () => (G.skew === null ? null : jam() + G.skew);", "const kiniS = () => jam();")]}),
     ('(gema) denyut LAMA dari sesi sebelumnya dipakai sebagai jam server (selisih jam salah berjam-jam)', {FB: [
         ("if (nama === KOLEKSI_PERANGKAT && !(snap.metadata && snap.metadata.fromCache) && _denyutKirim.pada) {", "if (nama === KOLEKSI_PERANGKAT && !(snap.metadata && snap.metadata.fromCache)) {"),

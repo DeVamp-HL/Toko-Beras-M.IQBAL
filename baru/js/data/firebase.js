@@ -560,7 +560,7 @@ export async function tulisBerkas(daftar, hapus, opsi) {
   });
   // owner 7 Okt: tiap hapus koleksi hemat + BATU NISAN di batch yang SAMA (kabar hapus untuk perangkat yang hemat baca) — hanya sesudah aturan v7 terbukti,
   // dan hanya kalau batch tetap muat (≤ 490 tulisan; batas Firestore 500): tidak muat = hapus seperti dulu, nisannya ditulis pendeteksi harian
-  const pakaiNisan = _nisanSah && isi.length * 2 + H.length * 2 + 1 + H.filter((x) => hbHemat(x.koleksi)).length <= 490;
+  const pakaiNisan = _hematNyala && _nisanSah && isi.length * 2 + H.length * 2 + 1 + H.filter((x) => hbHemat(x.koleksi)).length <= 490;
   H.forEach((x) => {   // hanya owner sampai di sini (periksaKiriman menolak hapus bukan-owner)
     b.delete(doc(db, x.koleksi, String(x.id)));
     if (pakaiNisan && hbHemat(x.koleksi)) b.set(doc(db, HB_KOLEKSI_NISAN, nisanId(x.koleksi, x.id)), nisanDok(x.koleksi, x.id, akun.uid));
