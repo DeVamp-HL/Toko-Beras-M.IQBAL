@@ -88,6 +88,11 @@ export function susunAturUpah(isi, w) {
   // yang masih punya upah belum dibayar atau kasbon belum lunas tidak boleh dihapus
   const hilang = A.orang.filter((o) => !orang.some((x) => upKunci(x.nama) === upKunci(o.nama)));
   for (const o of hilang) { const H = hitungUpah(o.nama, ugKiniDari(w), 'tidak'); if (H.upah > 0 || H.sisaKasbon > 0) return { tolak: o.nama + ' masih punya ' + (H.upah > 0 ? 'upah ' + RP(H.upah) + ' yang belum dibayar' : 'kasbon ' + RP(H.sisaKasbon)) + ' — bayar atau lunasi dulu sebelum dihapus' }; }
+  // penyanggah paket E (E-R2): upah TAHUN LALU yang belum dibayar per 31 Des (ditutup gajian Januari) masih dibaca tutup buku dari daftar ini (upahPada, tanggal &
+  // sampaiBayar yang sama) — selama tahun itu belum ditutup buku, orangnya tidak boleh hilang dari daftar (tarif pribadinya ikut hilang): tandai berhenti saja
+  const thLalu = Number(String(w.tanggal).slice(0, 4)) - 1;
+  if (!upTahunDitutup(thLalu + '-12')) for (const o of hilang) { const H31 = hitungUpah(o.nama, new Date(thLalu, 11, 31, 12, 0, 0), 'tidak', null, { sampaiBayar: thLalu + '-12-31' });
+    if (H31.upah > 0) return { tolak: o.nama + ' punya upah ' + RP(H31.upah) + ' yang belum dibayar per 31 Des ' + thLalu + ' — tutup buku ' + thLalu + ' masih membacanya dari daftar karyawan. Tandai berhenti dengan tanggal hari ini saja; hapus sesudah tutup buku ' + thLalu }; }
   const alasan = (Array.isArray(isi.alasan) ? isi.alasan : A.alasan).map((x) => String(x || '').trim()).filter(Boolean).slice(0, 8);
   const nBerhenti = orang.filter((o) => o.status === 'berhenti').length; const nSendiri = orang.filter((o) => o.upah.length).length;
   return { dokumen: [{ koleksi: 'aturanToko', data: { id: 'upah', tanggal: w.tanggal, jam: w.jam, tarif: Math.round(tarif), orang, alasan: alasan.length ? alasan : ATUR_UPAH_BAWAAN.alasan } }],
