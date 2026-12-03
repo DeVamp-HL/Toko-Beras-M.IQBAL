@@ -276,6 +276,35 @@ export function tpSusunPutus(id, keputusan, isi, w) {
 }
 
 // ---------- cetak (teks polos → printer tablet gaya teks / dialog cetak) ----------
+/**
+ * owner 3 Des 2026 ("lembar/struk titip uang keluar buat jauh lebih rapi, sertakan logo toko — lebih profesional"): slip satu titipan UANG dalam bentuk
+ * garis tanda terima (jenis tt*) → printer gaya gambar menggambarnya seperti Tanda terima barang (logo toko, kop, pita hiasan, kotak, paraf); printer gaya
+ * teks tetap mencetak baris-barisnya. Isi SAMA dengan tpTeksCetak (tidak ada angka baru). kop = setelan struk { nama, alamat, telp }.
+ */
+export function tpGarisCetak(b, kop, dicetak) {
+  const K = kop || {}; const C = dicetak || {}; const g = []; const brs = (kiri, kanan, o) => g.push(Object.assign({ kiri: String(kiri || ''), kanan: String(kanan || '') }, o || {}));
+  if (K.nama) brs(String(K.nama).toUpperCase(), '', { tebal: true, tengah: true, jenis: 'ttKop' }); if (K.alamat) brs(K.alamat, '', { tengah: true, jenis: 'ttAlamat' });
+  if (K.telp) brs('Telp ' + K.telp, '', { tengah: true, jenis: 'ttTelp', nilai: String(K.telp) });
+  g.push({ garis: true }); brs('TITIPAN UANG KELUAR', '', { tebal: true, tengah: true, jenis: 'ttJudul' });
+  const waktu = tanggalPendek(b.tanggal) + (b.jam ? ' ' + b.jam : '');
+  brs('Waktu: ' + waktu, '', { jenis: 'ttDatang', nilai: waktu, label: 'Waktu' }); brs('Dari: ' + b.dari, '', { tebal: true, jenis: 'ttDari', nilai: String(b.dari || ''), label: 'Dari' });
+  g.push({ garis: true });
+  brs('Jenis', b.namaJenis, { jenis: 'ttBayar' });
+  if (b.nama) brs(b.jenis === 'kasbon' ? 'Atas nama' : 'Untuk', b.nama, { jenis: 'ttBayar' });
+  if (b.pemasok) brs('Pemasok', b.pemasok, { jenis: 'ttBayar' });
+  if (b.teks) brs('Untuk apa: ' + b.teks, '', { jenis: 'ttBayarKet' });
+  brs('NOMINAL', RP(b.nominal), { tebal: true, jenis: 'ttNilai', label: 'Nominal' });
+  if (b.asli) brs('Diketik ' + RP(b.asli.nominal) + (b.asli.teks && b.asli.teks !== b.teks ? ' (' + b.asli.teks + ')' : ''), '', { jenis: 'ttBayarKet' });
+  brs('Status', b.namaStatus + (b.diputus ? ' ' + b.diputus : ''), { tebal: true, jenis: 'ttBayar' });
+  if (b.alasan) brs('Alasan owner: ' + b.alasan, '', { jenis: 'ttBayarKet' });
+  if (b.balasan) brs('Balasan owner: ' + b.balasan, '', { jenis: 'ttBayarKet' });
+  if (b.status === 'menunggu') brs('Laci di buku belum berkurang sampai owner menyetujui.', '', { jenis: 'ttBayarKet' });
+  if (C.tanggal) brs('Dicetak ' + tanggalPendek(C.tanggal) + (C.jam ? ' ' + C.jam : '') + (C.oleh ? ', ' + C.oleh : ''), '', { jenis: 'ttKeadaan' });
+  g.push({ garis: true });
+  brs('Yang jaga,', b.pemasok ? 'Penerima / supir,' : 'Penerima,', { jenis: 'ttTtd' }); brs('', '', { jenis: 'ttRuang' }); brs('', '', { jenis: 'ttRuang' }); brs('(............)', '(............)', { jenis: 'ttRuang' });
+  g.push({ garis: true }); brs('Arsip toko.', '', { tengah: true, jenis: 'ttKaki' });
+  return g;
+}
 /** Slip satu titipan / pesan. kop = { nama } setelan struk; dicetak = { tanggal, jam, oleh }. Baris "label  nilai" = dua spasi pemisah (epGarisDariTeks). */
 export function tpTeksCetak(b, kop, dicetak) {
   const K = kop || {}; const C = dicetak || {}; const g = [];

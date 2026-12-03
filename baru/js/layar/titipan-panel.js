@@ -6,6 +6,7 @@ import { RP, tanggalPendek } from '../inti/format.js';
 import * as TP from './titipan-logika.js';
 import * as ST from './struk-logika.js';
 import * as PR from '../inti/printer.js';
+import { gambarStruk, siapkanHuruf } from '../inti/struk-kanvas.js';
 import { asliAda, printerSibuk, masihMencetak, hasilTakDiketahui, KALIMAT_MASIH_MENCETAK, KALIMAT_TAK_DIKABARI } from '../inti/perangkat.js';
 import { hakAkun, hakTabletAkun } from './akses-layar.js';
 import { calonPemasok } from './stok-catat-logika.js';   // owner 22 Nov 2026: bayar bon pemasok lewat supir — nama pemasok yang pernah dipakai
@@ -46,11 +47,21 @@ export function aksiTitipan({ set, st, tulis, akun, waktu }) {
   const draf = () => Object.assign(TP_DRAF_KOSONG(), st().tp || {});
   const ubah = (p) => set({ tp: Object.assign(draf(), p) });
   const ak = () => (akun ? akun() : null);
-  function cetak(teks, nama) {
-    if (!asliAda()) { const pre = document.getElementById('cetakStruk'); if (pre) { pre.textContent = teks; pre.className = 'cetak-struk k' + (Number(ST.stAtur().kertas) === 58 ? 58 : 80); } try { window.print(); } catch (e) { /* abaikan */ } return; }
+  // owner 3 Des 2026: slip UANG berlogo (garis tanda terima) — printer gaya gambar & dialog cetak memuat gambarnya; printer gaya teks / Bluetooth / pesan = teks polos
+  const pakaiLogo = () => { const A = ST.stAtur(); return !(A.sertakan && A.sertakan.logo === false); };
+  function cetak(teks, nama, garis) {
+    const kertas = Number(ST.stAtur().kertas) === 58 ? 58 : 80;
+    if (!asliAda()) { const pre = document.getElementById('cetakStruk'); if (!pre) return;
+      const buka = () => { try { window.print(); } catch (e) { /* abaikan */ } };
+      const polos = () => { pre.textContent = teks; pre.className = 'cetak-struk k' + kertas; buka(); };
+      if (!garis || PR.prAtur().gaya === 'teks') return polos();
+      return siapkanHuruf().then(() => { pre.textContent = ''; const im = document.createElement('img'); im.alt = nama; im.src = gambarStruk(garis, { kertas, logoToko: pakaiLogo() }).kanvas.toDataURL('image/png'); pre.appendChild(im);
+        pre.className = 'cetak-struk gambar k' + kertas; buka(); }).catch(() => polos()); }
     if (printerSibuk()) return set({ kabar: KALIMAT_MASIH_MENCETAK, kabarAwas: true });
     set({ kabar: 'Mencetak ' + nama.toLowerCase() + '…', kabarAwas: false });
-    PR.cetakTeks(teks).then((r) => set({ kabar: nama + ' tercetak lewat ' + PR.namaJalur(r.jalur) + (r.cadanganDari ? ' — jalur yang dipilih tidak jalan (' + r.cadanganDari + ')' : ''), kabarAwas: !!r.cadanganDari }))
+    const jalan = garis ? PR.jalurCetak().then((j) => { if (j === 'dialog') return PR.cetakTeks(teks);
+      return PR.susunCetak(garis, j === 'sunmi-bt' ? { gaya: 'teks' } : null, { qr: '', logoToko: pakaiLogo() }).then((x) => PR.kirimCetak(x.byte, j)); }) : PR.cetakTeks(teks);
+    jalan.then((r) => set({ kabar: nama + ' tercetak lewat ' + PR.namaJalur(r.jalur) + (r.cadanganDari ? ' — jalur yang dipilih tidak jalan (' + r.cadanganDari + ')' : ''), kabarAwas: !!r.cadanganDari }))
       .catch((e) => {
         if (masihMencetak(e)) return set({ kabar: KALIMAT_MASIH_MENCETAK, kabarAwas: true });
         if (hasilTakDiketahui(e)) return set({ kabar: KALIMAT_TAK_DIKABARI, kabarAwas: true });
@@ -68,7 +79,7 @@ export function aksiTitipan({ set, st, tulis, akun, waktu }) {
     tpKirim: async () => { const d = draf(); if (await tulis(TP.tpSusunMinta(d, ak(), waktu()))) set({ tp: Object.assign(TP_DRAF_KOSONG(), { jenis: d.jenis }) }); },
     tpKirimPesan: async () => { const d = draf(); if (await tulis(TP.tpSusunPesan(d.pesan, ak(), waktu()))) set({ tp: Object.assign(TP_DRAF_KOSONG(), { tab: 'pesan' }) }); },
     tpCetak: ({ id }) => { const b = TP.tpMilikSaya(ak(), waktu().tanggal, 7, { lihatBeli: hakTabletAkun(ak(), 'hargaBeli') }).find((x) => x.id === String(id)); if (!b) return set({ kabar: 'Catatannya tidak ditemukan', kabarAwas: true });
-      cetak(TP.tpTeksCetak(b, ST.stAtur().kop, dicetak()), b.pesan ? 'Pesan' : 'Titipan'); },
+      cetak(TP.tpTeksCetak(b, ST.stAtur().kop, dicetak()), b.pesan ? 'Pesan' : 'Titipan', b.pesan ? null : TP.tpGarisCetak(b, ST.stAtur().kop, dicetak())); },   // owner 3 Des 2026: slip uang berlogo
     tpCetakRekap: () => { const w = waktu(); cetak(TP.tpTeksRekap(TP.tpMilikSaya(ak(), w.tanggal, 1, { lihatBeli: hakTabletAkun(ak(), 'hargaBeli') }), w.tanggal, ST.stAtur().kop, dicetak()), 'Rekap titipan'); },
   };
 }

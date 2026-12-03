@@ -52,16 +52,16 @@ export const stAdaTandaTerima = (garis) => (garis || []).some((g) => g && typeof
  */
 export function stModelTandaTerima(garis) {
   const M = { kop: '', kopBesar: '', kopKecil: '', alamat: '', telp: '', judul: '', no: '', lembar: '', datang: '', dari: '', barang: [], jumlah: '', nilai: '', bayar: [], bayarKet: [],
-    keadaan: '', catatan: [], ttd: null, namaSupir: false, kaki: '' };
+    keadaan: '', catatan: [], ttd: null, namaSupir: false, kaki: '', label: {} };   // label: judul isian pengganti (slip titipan: Waktu / Dari / NOMINAL)
   let kini = null; let kel = null;
   (garis || []).forEach((g) => {
     if (!g || g.garis || typeof g.jenis !== 'string') return; const kiri = String(g.kiri || ''); const kanan = String(g.kanan || ''); const j = g.jenis;
     if (j === 'ttKop') M.kop = kiri; else if (j === 'ttAlamat') M.alamat = kiri; else if (j === 'ttTelp') M.telp = String(g.nilai || kiri);
     else if (j === 'ttJudul') M.judul = kiri; else if (j === 'ttNo') M.no = String(g.nilai || ''); else if (j === 'ttLembar') M.lembar = String(g.nilai || '');
-    else if (j === 'ttDatang') M.datang = String(g.nilai || ''); else if (j === 'ttDari') M.dari = String(g.nilai || '');
+    else if (j === 'ttDatang') { M.datang = String(g.nilai || ''); if (g.label) M.label.datang = String(g.label); } else if (j === 'ttDari') { M.dari = String(g.nilai || ''); if (g.label) M.label.dari = String(g.label); }
     else if (j === 'ttBarang') { const v = g.nilai && typeof g.nilai === 'object' ? g.nilai : {}; kini = { nama: String(v.nama || kiri), rinci: String(v.rinci || ''), kg: String(v.kg || ''), timbang: '' }; M.barang.push(kini); }
     else if (j === 'ttTimbang') { if (kini) kini.timbang = kanan; }
-    else if (j === 'ttJumlah') M.jumlah = kanan; else if (j === 'ttNilai') M.nilai = kanan;
+    else if (j === 'ttJumlah') M.jumlah = kanan; else if (j === 'ttNilai') { M.nilai = kanan; if (g.label) M.label.nilai = String(g.label); }
     else if (j === 'ttBayar') M.bayar.push({ label: kiri, n: kanan, tebal: !!g.tebal });
     else if (j === 'ttBayarKet') M.bayarKet.push(kiri); else if (j === 'ttKeadaan') M.keadaan = kiri;
     else if (j === 'ttCatJudul') { kel = { judul: kiri, baris: [] }; M.catatan.push(kel); }

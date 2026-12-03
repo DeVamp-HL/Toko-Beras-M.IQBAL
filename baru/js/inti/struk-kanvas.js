@@ -323,7 +323,7 @@ function gambarTandaTerima(garis, opsi) {
     if (!nilai) return; const ku = String(kunci).toUpperCase(); const wk = lebarT(ku, F_LABEL, P(2)); const px = muatLebar(nilai, fBuat, px0, R - L - wk - P(30)); const f = fBuat(px); const wv = lebarT(nilai, f);
     tulis(ku, F_LABEL, L, y + P(18), 'left', P(2)); titik(y + P(16), L + wk + P(10), R - wv - P(10)); tulis(nilai, f, R, y + P(18), 'right'); y += P(32);
   };
-  isian('Datang', M.datang, (n) => F_SANS(500, n), P(19)); isian('Dari', M.dari, (n) => F_SANS(600, n), P(21)); y += P(8);
+  isian(M.label.datang || 'Datang', M.datang, (n) => F_SANS(500, n), P(19)); isian(M.label.dari || 'Dari', M.dari, (n) => F_SANS(600, n), P(21)); y += P(8);
 
   // tabel barang
   if (M.barang.length) {
@@ -343,7 +343,7 @@ function gambarTandaTerima(garis, opsi) {
   // jumlah & nilai nota
   if (M.jumlah) { const px = muatLebar(M.jumlah, (n) => F_SANS(600, n), P(19), R - L - P(150)); tulis('JUMLAH', F_LABEL, L + P(10), y + P(17), 'left', P(3)); tulis(M.jumlah, F_SANS(600, px), R - P(10), y + P(17), 'right'); y += P(32); }
   if (M.nilai) {
-    tulis('NILAI NOTA', F_CIN(700, P(20)), L + P(10), y + P(34), 'left', P(4));
+    tulis(String(M.label.nilai || 'NILAI NOTA').toUpperCase(), F_CIN(700, P(20)), L + P(10), y + P(34), 'left', P(4));
     const pxN = muatLebar(M.nilai, (n) => F_BOD(700, n), P(40), R - L - P(200)); tulis(M.nilai, F_BOD(700, pxN), R - P(10), y + P(38), 'right');
     y += P(50); const xg = Math.min(P(260), R - P(220)); garisH(xg, R, y, Math.max(2, P(2))); garisH(xg, R, y + P(6), Math.max(2, P(2))); y += P(26);
   }
