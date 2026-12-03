@@ -21,7 +21,7 @@ untuk akun tablet, juga kalau tabletnya dioprek dengan alat developer. Pendengar
 saringan ditolak utuh (★PG15). Dokumen lama yang ditulis sebelum tanda ini ada (tanpa kolom `tablet`) juga tertutup bagi tablet (★PG14); yang jenisnya untuk tablet
 diberi tanda lewat pembetulan data K35 sesudah kode tayang.
 
-**Terbitkan v28 SEBELUM kode K34 tayang** (cabang `wip/abc-k31-k34` digabung). Kalau urutannya meleset (kode tayang dulu), pendengar `pengingat` di tablet
+**Terbitkan v28 SEBELUM kode K34 tayang** (cabang `perbaikan/paket-abc`, PR #246, digabung). Kalau urutannya meleset (kode tayang dulu), pendengar `pengingat` di tablet
 Penjaga laci ditolak server dan itu **terlihat di layar Jual tablet**: di bawah judul Jual muncul **pita merah `koleksi ditolak server: pengingat`** (kalimat yang
 sama di baris bawah judul Jual dan di lembar akun), menetap tiap Jual dibuka sampai v28 terbit dan aplikasi tablet dimuat ulang; juga disebut di Menu › Toko ini ›
 Perangkat & antrean. **Pita itu bukan kerusakan penjualan**: nota tetap tercatat dan terkirim, hanya keadaan pengingat yang tidak terbaca (pengingat yang sudah
@@ -76,4 +76,12 @@ kontrol V28, tanpa emulator) dan `python3 alat-uji/periksa_rules.py` (bentuk, ce
 
 ## Hasil Playground & terbit
 
-(belum — diisi saat owner menerbitkan v28)
+**TERBIT 3 Des 2026 08.12 WIB** (Console › Firestore › Rules, riwayat versi "Today • 8:12 AM"), atas izin owner ("Lanjut terbitin"), sesudah CI commit `de71b7b`
+hijau semua (termasuk *Uji rules di emulator*: keenam belas kasus ★PG + kontrol V28).
+
+- Isi editor SEBELUM ditempel = v27 persis (SHA-256 berawalan `2bf063ec`, 100.631 byte = `firestore.rules.v27`).
+- Isi yang ditempel = `firestore.rules` commit `de71b7b` (SHA-256 berawalan `07ac71ab`, 102.639 byte), dicocokkan lagi di editor sebelum Playground dan sebelum Publish.
+- ★PG1 owner@ get `pengingat/pg-uji-1` → **Simulated read allowed** (LOLOS, sesuai Wajib).
+- ★PG2 owner@ create `pengingat/pg-uji-1` (dokumen kosong) → **Simulated write allowed** (LOLOS, sesuai Wajib).
+- Sesudah Publish halaman dimuat ulang: rules di server = `07ac71ab`, 102.639 byte, baris 2 `ATURAN FIRESTORE v28 FINAL`, tanpa "unpublished changes".
+- Kasus staf (★PG3–★PG16) tidak diulang di Playground (butuh akun uji staf & dokumen uji); dinilai emulator di CI.
