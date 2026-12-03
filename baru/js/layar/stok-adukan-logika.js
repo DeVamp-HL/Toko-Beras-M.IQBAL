@@ -23,7 +23,6 @@ import { khCekAdukan } from './kelas-het-logika.js';
 
 export const UKURAN_BAHAN_KEMASAN = [50, 25];          // kemasan jadi yang boleh dibongkar lagi (UKURAN_KEMASAN_BOLEH_JADI_BAHAN index.html)
 export const UKURAN_HASIL_PILIHAN = [5, 10, 20, 25, 50];
-export const KG_KARUNG_ADUKAN = 50;                     // satu ketukan "+1 karung" di baris bahan
 export const BATAS_SUSUT_ADUKAN = 0.15;                 // selisih kg masuk vs jadi > 15 % ditanya (simpanProduksi)
 // paket P5 (A50): timbang SAMPEL isi kemasan ("5 kg = 5 kg") per baris hasil — kurang isi bila rata-rata per kantong < ukuran − 0,005 kg (pembulatan timbangan 10 g).
 // Sampel di luar 50–150 % ukurannya = salah ketik (ditolak dengan kalimat). OPLOS_ALASAN_MIN = alasan owner saat menyimpan adukan oplos.
