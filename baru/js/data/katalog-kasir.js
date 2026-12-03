@@ -40,7 +40,6 @@ let _kkServer = { ada: null, dok: null, dariServer: false };   // ada: null = be
 let _kkTerbit = { pada: '', galat: '' };
 export function kkSetelServer(dok, dariServer) { _kkServer = { ada: !!dok, dok: dok || null, dariServer: !!dariServer }; }
 export function kkLupakanServer() { _kkServer = { ada: null, dok: null, dariServer: false }; }
-export function kkServer() { return Object.assign({}, _kkServer); }
 export function kkCatatTerbit(pada, galat) { _kkTerbit = { pada: pada || _kkTerbit.pada, galat: galat || '' }; }
 
 /** Isi katalog dari data sekarang — penyusun VERBATIM index.html. null = gagal disusun (tidak ada yang diterbitkan).

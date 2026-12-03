@@ -20,7 +20,6 @@ import { baAda, baKgKarung } from './berat-asli-logika.js';
 export const ATUR_HARGA_BAWAAN = { targetPerKg: 0, bulatLiter: 500, bulatKemasan: 1000, bulatKarung: 100, langkahRp: 50, ambangDampak: 50000, bongkarKg: 0, mdrPersen: 30, mdrBatas: 500000 };
 export const TAB_HARGA = [['papan', 'Papan'], ['literan', 'Literan'], ['kalimat', 'Kalimat'], ['dampak', 'Dampak'], ['pasar', 'Pasar'], ['belah', 'Belah'], ['label', 'Label']];
 export const HG_PERLU = ['lubang', 'rugi', 'dimakan', 'bawah'];
-export const HG_JUDUL = { lubang: 'Belum ada harganya', rugi: 'Dijual di bawah modal', dimakan: 'Modal naik sesudah harga disetel', bawah: 'Untungnya di bawah target', nol: 'Untung nol — harga sama dengan modal', tanpaModal: 'Modalnya belum tercatat', aman: 'Aman' };
 export const HG_CAP = { lubang: 'belum ada harga', rugi: 'rugi', dimakan: 'modal naik', bawah: 'di bawah target', nol: 'untung nol', tanpaModal: 'tanpa modal', aman: '' };
 const HG_HARI_LAKU = 30;
 const hgAngka = (v) => { const t = String(v === undefined || v === null ? '' : v).trim(); if (!t) return 0;
