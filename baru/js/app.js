@@ -12,7 +12,7 @@ import * as fb from './data/firebase.js';
 import { muatCadangan } from './data/cadangan.js';
 import { dengarkan, sumberData, tulisDokumen, dokDiCache, ingatPerVersi, cacheMentah, ingatStokKarung } from './data/toko.js';
 import { bolehLayar, bisaBekerja, teksMasukSebagai } from './data/akses.js';
-import { ssAtur, ssHakTablet } from './layar/sistem-logika.js';
+import { ssAtur, ssHakTablet, ssSerahLaci } from './layar/sistem-logika.js';
 // owner 7 Okt (JS2-C): jatah nego akun yang masuk ikut ke penjaga kiriman
 import { ngJatah } from './layar/nego-logika.js';
 import { terkunci, setelKunci } from './inti/kunci.js';
@@ -737,12 +737,16 @@ const _slMemori = {};
 function slWaktu() { const d = new Date(); const dua = (n) => String(n).padStart(2, '0'); return { tanggal: d.getFullYear() + '-' + dua(d.getMonth() + 1) + '-' + dua(d.getDate()), jam: dua(d.getHours()) + ':' + dua(d.getMinutes()) }; }
 function serahWajib() {
   const a = akunAsli(); if (!a || a.jenis === 'owner' || sumberData().jenis === 'cadangan') return null;
+  if (!ssSerahLaci()) return null;   // owner 3 Des 2026: saklar Menu › Peran & hak (bawaan MATI)
   return SLG.slMasihWajib(slBaca(SLG.SL_KUNCI_WAJIB) || _slMemori[SLG.SL_KUNCI_WAJIB] || null, slWaktu().tanggal);
 }
 function serahSelesai() { slTulis(SLG.SL_KUNCI_WAJIB, null); delete _slMemori[SLG.SL_KUNCI_WAJIB]; gambarChipDanNav(); }
 function cekSerahLaci(op) {
   try {
     const a = akunAsli(); if (!a || a.jenis === 'owner' || !op || sumberData().jenis === 'cadangan') return; const w = slWaktu();
+    // owner 3 Des 2026: saklar mati — ganti jaga langsung jualan. Penjaga terakhir tetap dicatat (penyanggah 3 Des) supaya saklar yang dinyalakan
+    // siang hari membandingkan dengan orang yang memang terakhir pegang laci, bukan catatan basi
+    if (!ssSerahLaci()) { slTulis(SLG.SL_KUNCI_TERAKHIR, SLG.slSesudahPin(null, op, w, null).terakhir); slTulis(SLG.SL_KUNCI_WAJIB, null); return; }
     const r = SLG.slSesudahPin(slBaca(SLG.SL_KUNCI_TERAKHIR), op, w, SLG.slMasihWajib(slBaca(SLG.SL_KUNCI_WAJIB), w.tanggal));
     slTulis(SLG.SL_KUNCI_TERAKHIR, r.terakhir); slTulis(SLG.SL_KUNCI_WAJIB, r.wajib);
     if (r.wajib) { pindah('menu'); menu.gambar(); kabarSebentar('Serah terima laci: hitung laci bersama ' + (r.wajib.dari || 'penjaga sebelumnya') + ' dulu, baru mulai jaga'); }

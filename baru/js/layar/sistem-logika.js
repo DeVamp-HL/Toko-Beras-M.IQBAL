@@ -78,7 +78,7 @@ export const SS_PENERIMA = ['Owner', 'Ben'];
 export const SS_ATUR_BAWAAN = {
   perangkat: { batasAntre: 30, batasDenyut: 15, pemegang: ['Owner', 'Ben'], cuaca: null },   // cuaca: lokasi langit gerbang { nama, lat, lon } (owner 26 Nov 2026)
   // owner 7 Okt (JS2-C): jatah nego per peran (% margin) + per akun (uid → %, kosong = ikut peran), siapa boleh di bawah modal ('owner' | peran | 'uid:…'), langkah batas
-  peran: { hak: SS_HAK_BAWAAN, batasSekaligus: 300000, jatahBen: NG_BAWAAN.ben, jatahKaryawan: NG_BAWAAN.karyawan, jatahAkun: {}, bawahModal: NG_BAWAAN.bawahModal.slice(), langkahNego: NG_BAWAAN.langkah, jejak: [],
+  peran: { serahLaci: false, hak: SS_HAK_BAWAAN, batasSekaligus: 300000, jatahBen: NG_BAWAAN.ben, jatahKaryawan: NG_BAWAAN.karyawan, jatahAkun: {}, bawahModal: NG_BAWAAN.bawahModal.slice(), langkahNego: NG_BAWAAN.langkah, jejak: [],
     operator: {}, ringkasOrang: '', intipDetik: 60, hakTablet: { ben: {}, karyawan: {} }, kabarTablet: { habis: true, menipis: true, bawahModal: true } },   // owner 28 Nov 2026: hak tablet per peran (SS_HAK_TABLET), bawaan semua mati   // owner 22 Nov 2026 (sidik jari Tahap A): intip uang tertutup sendiri sesudah intipDetik tidak disentuh · putaran T1 langkah 3 (owner 16 Nov): orang di tablet — tablet-logika.js · owner 21 Nov: orang yang membuka Ringkas hari ini (kode orang, '' = mati)
   cadangan: { simpanHari: 30, ambangKuota: 80, cadanganTiap: 7 },
   // owner 28 Nov 2026 (rules v27, tablet saat owner pergi): kabar ke HP owner dari fungsi server (functions/jaga.js ATUR_BAWAAN — bentuk & bawaan SAMA). Tiga kabar
@@ -148,6 +148,14 @@ export function ssHakTablet(peran, id) {
 /** paket C (SL-3 pembantu, 2 Des 2026): SATU gerbang hak tablet untuk sebuah AKUN — owner & mode cadangan (tanpa akun) selalu boleh, akun tablet menurut
  *  perannya (ssHakTablet). Layar memakainya lewat akses-layar.js hakTabletAkun. Nama sengaja beda dari hakAkun (kisi SS2 'sendiri' / 'owner' / 'tidak'). */
 export function ssHakTabletAkun(akun, id) { return !akun || akun.jenis === 'owner' || ssHakTablet(akun.peran, id); }
+/** owner 3 Des 2026 ("serah terima penjaga laci bisa di-off-kan"): serah terima laci saat ganti jaga di tablet — bawaan MATI (setelan aturanToko/peran, dibaca tablet). */
+export const ssSerahLaci = () => ssAtur('peran').serahLaci === true;
+/** Nyalakan / matikan serah terima laci (owner). */
+export function susunSerahLaci(nyala, w) {
+  const r = susunAturSistem('peran', { serahLaci: !!nyala }, w); if (r.tolak) return r;
+  r.patch = Object.assign({}, r.patch, { kabar: 'Serah terima laci saat ganti jaga — ' + (nyala ? 'DINYALAKAN: penjaga yang datang menghitung laci dulu' : 'DIMATIKAN: ganti jaga langsung jualan'), kabarAwas: false });
+  return r;
+}
 /** Nyalakan / matikan satu hak tablet untuk satu peran. fotoNota = juga tanda hakFotoNota di tiap akun tablet berperan Penjaga laci (rules v27). */
 export function susunHakTablet(peran, id, nyala, w) {
   if (SS_PERAN_TABLET.indexOf(peran) < 0) return { tolak: 'Peran tidak dikenal' };
@@ -176,6 +184,7 @@ export function susunAturSistem(id, isi, w) {
     const ot = ssBersihkanOrangTablet(isi.operator !== undefined ? isi.operator : A.operator); if (ot.tolak) tolak = tolak || ot.tolak; else o.operator = ot.peta;   // T1-3: dibawa utuh
     // owner 21 Nov 2026: Ringkas hari ini di tablet hanya untuk SATU orang pilihan owner — kode orang yang ada di daftar tablet, atau '' (mati). Dibawa utuh.
     o.hakTablet = ssBersihHakTablet(isi.hakTablet !== undefined ? isi.hakTablet : A.hakTablet);   // owner 28 Nov 2026: dibawa utuh
+    o.serahLaci = (isi.serahLaci !== undefined ? isi.serahLaci : A.serahLaci) === true;   // owner 3 Des 2026: serah terima laci saat ganti jaga — bawaan MATI, dibawa utuh
     const kt = isi.kabarTablet !== undefined ? isi.kabarTablet : A.kabarTablet; o.kabarTablet = {}; ['habis', 'menipis', 'bawahModal'].forEach((k) => { o.kabarTablet[k] = !kt || kt[k] !== false; });   // owner 28 Nov 2026: dibawa utuh
     const ro = String(isi.ringkasOrang !== undefined ? isi.ringkasOrang : (A.ringkasOrang || '')).trim(); if (ro && !(o.operator || {})[ro]) tolak = tolak || 'Orang pembuka Ringkas hari ini tidak ada di daftar tablet'; else o.ringkasOrang = ro;
     const h = isi.hak || {}; Object.keys(h).forEach((p) => { if (p === 'owner' || !SS_HAK_BAWAAN[p]) { tolak = tolak || 'Hak owner tidak diubah — owner selalu boleh semuanya'; return; } Object.keys(h[p]).forEach((t) => { if (SS_NILAI_HAK.indexOf(h[p][t]) < 0 || !SS_TINDAKAN.some((x) => x.id === t)) { tolak = tolak || 'Nilai hak tidak dikenal'; return; } o.hak[p][t] = h[p][t]; }); }); }
