@@ -258,6 +258,16 @@ ok('CR UK-8: dibaca 3 Jan 2027 — 29/12 · 30-12 · 31 Des = 2026-12-29..31, 02
   J(MJ.baris.map(function (b) { return b.tanggal; })) === J(['2026-12-29', '2026-12-30', '2026-12-31', '2027-01-02']) && crRentangBuku(MJ.baris).dari.slice(0, 4) === '2026'
   && crTanggal('29/12/2027', 'dmy', '2027-01-03') === '2027-12-29' && crTanggal('29/12', 'dmy', '2027-01-03') === '2026-12-29' && crTanggal('03/01', 'dmy', '2027-01-03') === '2027-01-03'
   && crTanggal('12/29', 'mdy', '2027-01-03') === '2026-12-29' && crTanggal('29/12', 'dmy', 2027) === '2027-12-29', J([MJ.baris.map(function (b) { return b.tanggal; }), MJ.lewat]));
+ok('CR E-R4a: angka sesudah nama bulan yang = nominal (15.000 · 250.000 · 50.000,00) / jam (14:05) BUKAN tahun — tanggal terdekat ≤ hari ini; tahun 4 angka / 2 angka tertulis tetap dibaca',
+  crTanggal('29 Des 15.000 CR', 'dmy', '2027-01-03') === '2026-12-29' && crTanggal('3 Jan 20.000 DB', 'dmy', '2027-01-03') === '2027-01-03' && crTanggal('29 Des 250.000 CR', 'dmy', '2027-01-03') === '2026-12-29'
+  && crTanggal('29 Des 50.000,00 CR', 'dmy', '2027-01-03') === '2026-12-29' && crTanggal('29 Des, 14:05 Rp15.000', 'dmy', '2027-01-03') === '2026-12-29' && crTanggal('26 Nov 2026 50.000', 'dmy') === '2026-11-26' && crTanggal('26-Nov-26', 'dmy') === '2026-11-26'
+  && J(crBacaMutasi('29 Des 15.000 CR\n31 Des 2026 TRANSFER 500.000,00 DB', null, J3).baris.map(function (b) { return b.tanggal + ':' + b.n; })) === J(['2026-12-29:15000', '2026-12-31:500000']),
+  J([crTanggal('29 Des 15.000 CR', 'dmy', '2027-01-03'), crTanggal('3 Jan 20.000 DB', 'dmy', '2027-01-03'), crTanggal('29 Des 250.000 CR', 'dmy', '2027-01-03')]));
+var CA = denganCacheSementara([{ koleksi: 'batchMasuk', data: { id: 'er4-tb', tanggal: '2027-01-01', jam: '00:00', pemasok: 'TUTUP BUKU 2026', stokAwal: true, tutupBuku: true, tahunDari: 2026, merkList: [] } }, { koleksi: 'tutupBukuAcara', data: { id: '2026', tahun: 2026, status: 'terkunci' } }],
+  function () { return crCocokkan(MJ.baris, [], crAtur()); });
+var CA0 = crCocokkan(MJ.baris, [], crAtur());
+ok('CR E-R4b: sesudah tutup buku 2026, mutasi Desember tanpa pasangan dipisah ("tahun itu sudah ditutup buku") — bukan "tidak ada di buku"; sebelum tutup buku tetap "tidak ada di buku"',
+  (CA.arsip || []).length === 3 && CA.mutasiSaja.length === 1 && MJ.baris[CA.mutasiSaja[0]].tanggal === '2027-01-02' && J(CA.arsipTahun) === J(['2026']) && (CA0.arsip || []).length === 0 && CA0.mutasiSaja.length === 4, J([CA.arsip, CA.mutasiSaja, CA0.mutasiSaja]));
 var M = crBacaMutasi(CSV, null, KINI);
 ok('CR: CSV berkepala dibaca: tanggal, keterangan (koma di dalam kutip), debet/kredit, saldo', M.mode === 'tabel' && M.baris.length === 6 && M.baris[0].tanggal === '2026-11-25' && M.baris[0].n === 346000 && M.baris[0].arah === 'masuk' && /GOPAY, MERCHANT/.test(M.baris[0].ket)
   && M.baris[4].arah === 'keluar' && M.baris[4].n === 2500 && M.baris[5].saldo === 17713500 && M.bentuk.kolom.keluar === 2 && M.bentuk.kolom.masuk === 3 && !M.lewat.length, J(M));
@@ -347,6 +357,8 @@ RUSAK = [
     ('rekening: hasil cocok tanpa bawaan sebelumnya', KR, "const bawaan = prev ? Number(prev.sisa) || 0 : 0;", "const bawaan = 0;"),
     ('rekening: hasil lama di bulan yang sama hilang', KR, "const riwayatHasil = (lama.hasil ? [lama.hasil] : []).concat(", "const riwayatHasil = [].concat("),
     ('rekening: desimal koma ditebak titik', KR, "d = /^\\d{1,3}(\\.\\d{3})+(,\\d{1,2})?$/.test(s) || /^\\d+,\\d{1,2}$/.test(s) ? ',' :", "d = false ? ',' :"),
+    ('E-R4a: angka sesudah nama bulan dibaca sebagai tahun', KR, "(?:[\\s\\-/.,]*(\\d{4}|\\d{2})(?!\\d|[.,]\\d|:))?/);", "[\\s\\-/.,]*(\\d{2,4})?/);"),
+    ('E-R4b: mutasi tahun diarsip ikut "tidak ada di buku"', KR, "const arsip = mutasiSaja.filter((i) => tahunDiarsip(mutasi[i].tanggal));", "const arsip = [];"),
     ('rekening: tanggal dd/mm dibaca mm/dd', KR, "jadi(th(m[3]), m[2], m[1], m[3]);\n", "jadi(th(m[3]), m[1], m[2], m[3]);\n"),   # UK-8: jadi() kini membawa tahun asli (m[3])
     ('rekening: bentuk tersimpan tidak dikenali', KR, "const ingat = !bentuk && tanda ? A.bentuk.find((b) => b.tanda === tanda) || null : null;", "const ingat = null;"),
     ('rekening: pengingat bulan lalu hilang', KR, "  if (!sudah(lalu.slice(0, 7))) out.push(", "  if (false) out.push("),

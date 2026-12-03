@@ -14,7 +14,7 @@
 // (uang pribadi · biaya bank · …, daftar owner) sebagai penjelasan. Tanpa rules baru: aturanToko/rekening (setelan & bentuk berkas, ikut riwayat setelan) +
 // aturanToko/cocokRek-YYYY-MM (centang & hasil satu bulan — catatan, dilewati riwayat setelan). Pola penyimpanan = tinjauan bulanan (aturanToko/pondasi).
 import { caraBayarKunci } from '../mesin/pembantu.js';
-import { ambilTutupHari, ambilTitikKas, ambilAmplopLaba, ambilPindahUang, ambilPenjualan, ambilPiutangMutasi, ambilKasbonMutasi, ambilPengeluaranHarian, ingatGerakanKas, cacheMentah, kunciNota } from '../data/toko.js';
+import { tahunDiarsip, ambilTutupHari, ambilTitikKas, ambilAmplopLaba, ambilPindahUang, ambilPenjualan, ambilPiutangMutasi, ambilKasbonMutasi, ambilPengeluaranHarian, ingatGerakanKas, cacheMentah, kunciNota } from '../data/toko.js';
 import { RP, hariIniIso, jamKini, tanggalPendek } from '../inti/format.js';
 import { saldoKantong, ugTambahHari, ugHariKe, ugSesudahTitik, kantongGerakan, ugAmplopLawan, ugNamaTempat, ugAngka, ugKosong, ugAturDok, adalahMdr, ugSetor, ugSusulan } from './uang-logika.js';
 import { wtSelisihMalam, wtPatokanDariTutup, wtPasangDari, wtSaatTutup, wtSaatCatatan, wtSesudahTitik, wtJamPasang, wtJamGerak } from './waktu-tutup-logika.js';
@@ -205,7 +205,8 @@ export function crTanggal(teks, urut, tahunBawaan) {
   // tanpa tahun + tahunBawaan = tanggal hari ini: lewat hari ini → tahun lalu
   const jadi = (y, m, d, yAsli) => { const iso = jadi0(y, m, d); return iso && hari && tanpaTahun(yAsli) && iso > hari ? jadi0(Number(y) - 1, m, d) : iso; };
   let m = s.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/); if (m) return jadi0(m[1], m[2], m[3]);
-  m = s.match(/^(\d{1,2})[\s\-/.]+([A-Za-z]{3,})[a-z]*\.?[\s\-/.,]*(\d{2,4})?/); if (m && CR_BULAN[m[2].slice(0, 3).toLowerCase()]) return jadi(th(m[3]), CR_BULAN[m[2].slice(0, 3).toLowerCase()], m[1], m[3]);
+  // penyanggah paket E (E-R4a): tahun sesudah nama bulan hanya 4 angka, atau 2 angka yang BUKAN awal nominal (15.000 · 50.000,00) / jam (14:05) / angka lebih panjang
+  m = s.match(/^(\d{1,2})[\s\-/.]+([A-Za-z]{3,})[a-z]*\.?(?:[\s\-/.,]*(\d{4}|\d{2})(?!\d|[.,]\d|:))?/); if (m && CR_BULAN[m[2].slice(0, 3).toLowerCase()]) return jadi(th(m[3]), CR_BULAN[m[2].slice(0, 3).toLowerCase()], m[1], m[3]);
   m = s.match(/^(\d{1,2})[-/.](\d{1,2})(?:[-/.](\d{2,4}))?(?!\d)/);
   if (m) return urut === 'mdy' ? jadi(th(m[3]), m[1], m[2], m[3]) : urut === 'ymd' ? '' : jadi(th(m[3]), m[2], m[1], m[3]);
   return '';
@@ -308,7 +309,8 @@ export function crSusunLupakanBentuk(tanda, w) {
  *  1. PERSIS: arah sama, |rupiah| ≤ toleransiRp, |hari| ≤ toleransiHari — yang harinya paling dekat.
  *  2. QRIS GABUNG (pencairan GoPay Merchant tiap jam = beberapa pindai sekaligus, sudah dipotong MDR): mutasi MASUK = Σ QRIS buku satu hari (belum terpakai),
  *     atau Σ itu − potongan QRIS yang tercatat hari itu, pada hari mutasi atau sebelumnya ≤ toleransiHari.
- * → { pasang: [{ m, kunci: [..], cara: 'persis'|'gabung' }], mutasiSaja: [m], bukuSaja: [kunci], rentang: { dari, sampai } }
+ * → { pasang: [{ m, kunci: [..], cara: 'persis'|'gabung' }], mutasiSaja: [m], arsip: [m], arsipTahun: ['YYYY'], bukuSaja: [kunci], rentang: { dari, sampai } }
+ *  arsip = mutasi tanpa pasangan yang bertanggal tahun yang SUDAH ditutup buku (catatannya diarsip — tidak dicocokkan di sini, E-R4b).
  */
 export function crCocokkan(mutasi, buku, atur) {
   const A = atur || crAtur(); const pakai = {}; const pasang = []; const mutasiSaja = []; const tol = A.toleransiHari, tolRp = A.toleransiRp;
@@ -324,7 +326,9 @@ export function crCocokkan(mutasi, buku, atur) {
     }
     mutasiSaja.push(m.i); });
   const dari = M.length ? M[0].tanggal : '', sampai = M.length ? M[M.length - 1].tanggal : '';
-  return { pasang, mutasiSaja, bukuSaja: buku.filter((b) => !pakai[b.kunci] && (!dari || (b.t >= dari && b.t <= sampai))).map((b) => b.kunci), rentang: { dari, sampai } };
+  // penyanggah paket E (E-R4b): mutasi tanpa pasangan bertanggal tahun yang SUDAH diarsip tutup buku dipisah, bukan "tidak ada di buku"
+  const arsip = mutasiSaja.filter((i) => tahunDiarsip(mutasi[i].tanggal)); const arsipTahun = [...new Set(arsip.map((i) => String(mutasi[i].tanggal).slice(0, 4)))];
+  return { pasang, mutasiSaja: mutasiSaja.filter((i) => arsip.indexOf(i) < 0), arsip, arsipTahun, bukuSaja: buku.filter((b) => !pakai[b.kunci] && (!dari || (b.t >= dari && b.t <= sampai))).map((b) => b.kunci), rentang: { dari, sampai } };
 }
 /** Rentang buku yang dibandingkan dengan sebuah berkas mutasi: tanggal pertama − toleransi … tanggal terakhir. */
 export function crRentangBuku(mutasi, atur) { const A = atur || crAtur(); const t = (mutasi || []).map((m) => m.tanggal).filter(khIsoSah).sort(); return t.length ? { dari: ugTambahHari(t[0], -A.toleransiHari), sampai: t[t.length - 1] } : null; }
