@@ -16,6 +16,7 @@ import { hariIniIso, RP, lebihBayarDari } from '../inti/format.js';
 import { smBawahDari } from './stok-minimum-logika.js';
 import { petaGulir, gulirBon, bpHariKe } from './bon-pemasok-logika.js';
 import { ingatPerVersi } from '../data/toko.js';
+import { rwTeksBaris } from './riwayat-logika.js';
 
 export const SKALA = [['langsung', 'Langsung'], ['menit', 'Menit'], ['jam', 'Jam'], ['hari', 'Hari'], ['minggu', 'Minggu'], ['bulan', 'Bulan'], ['tahun', 'Tahun']];
 const LAPISAN = { langsung: ['m15', 'menit', 'jam'], menit: ['menit', 'jam', 'hari'], jam: ['jam', 'hari', 'bulan'], hari: ['hari', 'minggu', 'bulan'], minggu: ['minggu', 'bulan', 'tahun'], bulan: ['bulan', 'tahun', null], tahun: ['tahun', null, null] };
@@ -29,13 +30,7 @@ const rkGeser = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); r
 const rkAwalMinggu = (d) => { const x = new Date(d); x.setHours(0, 0, 0, 0); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x; };   // Senin
 const rkPersen = (a, b) => (b > 0 ? (a >= b ? '+' : '−') + String(Math.abs(Math.round((a / b - 1) * 1000) / 10)).replace('.', ',') + '%' : '');
 const rkKunciNota = kunciNota;   // 39b no. 19/20: satu kunci nota di semua layar (dulu trxId didahulukan → nota bergrup terhitung dua)
-function rkTeksBaris(p) {
-  if (p.jenis === 'kemasan') return (p.namaProduk || '') + ' ' + (p.ukuranKemasan || '') + ' kg × ' + (p.jumlahUnit || '');
-  if (p.jenis === 'karung') return (p.merkSumber || '') + ' ' + (p.beratKarungAcuan || 50) + ' kg × ' + (p.jumlahKarung || '');
-  if (p.jenis === 'literan') return (p.merkSumber || '') + ' ' + String(p.jumlahLiter || 0).replace('.', ',') + ' L';
-  if (p.jenis === 'repacking') return 'Repack ' + (p.namaProduk || '') + ' ' + String(p.totalKg || 0).replace('.', ',') + ' kg';
-  return p.namaProduk || p.jenis || '';
-}
+// LL-11 (3 Des 2026): teks baris nota umpan "Nota hari ini" = teks baris Jual › Riwayat (rwTeksBaris) — dulu tulisan sendiri menyebut nama buku dalam ('Wadah …')
 
 /** Indeks penjualan berlaku: per hari, dan baris hari ini & kemarin dengan menit-ke-berapa. Dibangun sekali per perubahan data.
  *  39b no. 19: omzet = penjualan − uang retur hari itu (sama dengan Laporan & Pajak); retur disimpan terpisah supaya hari tanpa penjualan tidak jadi hari buka. */
@@ -250,7 +245,7 @@ export function susunRingkasan(skala, ix, kini) {
   const lapisan = LAPISAN[skala].filter(Boolean).map((p, i) => ({ lapis: p, nama: ['Luar', 'Induk', 'Kakek'][i] + ' · ' + nilaiLapis[p][0], nilai: nilaiLapis[p][1], ket: nilaiLapis[p][2] }));
 
   // umpan: nota hari ini, terbaru dulu
-  const petaNota = {}; barisHari.forEach((p) => { const k = rkKunciNota(p); const o = petaNota[k] || (petaNota[k] = { k, jam: p.jam || '', rp: 0, isi: [], cara: bakuCaraBayar(p.caraBayar), nama: p.namaPelanggan || '' }); o.rp += p.hargaTotal || 0; o.isi.push(rkTeksBaris(p)); if ((p.jam || '') > o.jam) o.jam = p.jam; });
+  const petaNota = {}; barisHari.forEach((p) => { const k = rkKunciNota(p); const o = petaNota[k] || (petaNota[k] = { k, jam: p.jam || '', rp: 0, isi: [], cara: bakuCaraBayar(p.caraBayar), nama: p.namaPelanggan || '' }); o.rp += p.hargaTotal || 0; o.isi.push(rwTeksBaris(p)); if ((p.jam || '') > o.jam) o.jam = p.jam; });
   const umpan = Object.values(petaNota).sort((a, b) => (b.jam || '').localeCompare(a.jam || '')).slice(0, 8)
     .map((o) => ({ k: o.k, jam: o.jam, isi: o.isi[0] + (o.isi.length > 1 ? ' +' + (o.isi.length - 1) : '') + (o.nama ? ' · ' + o.nama : '') + (o.cara !== 'Tunai' ? ' · ' + (o.cara === 'Kredit' ? 'BON' : o.cara) : ''), rp: o.rp }));
   const notaTerakhirMenit = barisHari.reduce((a, p) => { const m = rkMenitKe(p); return m !== null && m <= menitKini && m > a ? m : a; }, -1);   // nota berjam SESUDAH sekarang (jam perangkat lain maju) tidak dihitung

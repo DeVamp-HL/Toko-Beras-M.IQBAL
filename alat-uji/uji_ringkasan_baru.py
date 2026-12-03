@@ -74,6 +74,10 @@ ok('menit: pembanding = kemarin jendela yang sama (13:30 → 80.000, 1 nota, +27
 R = susunRingkasan('langsung', ix, KINI);
 ok('langsung: nota ke-6 hari ini · kemarin jam segini nota ke-2; lapis luar = 15 menit terakhir (13:55 + 14:05 → 100.000, 2 nota)', /Nota ke-6 hari ini · kemarin jam segini nota ke-2/.test(R.banding) && /15 menit terakhir/.test(R.lapisan[0].nama) && R.lapisan[0].nilai === 'Rp100.000' && R.lapisan[0].ket === '2 nota', R.banding + ' | ' + JSON.stringify(R.lapisan[0]));
 ok('langsung: umpan = nota hari ini terbaru dulu, nota dua baris digabung (+1), QRIS disebut', R.umpan.length === 6 && R.umpan[0].jam === '15:30' && R.umpan.some(function (u) { return /\+1/.test(u.isi) && u.rp === 75000; }) && R.umpan.some(function (u) { return /QRIS/.test(u.isi); }), JSON.stringify(R.umpan));
+var rowL = { id: 'll11', tanggal: '2026-09-19', jam: '14:06', caraBayar: 'Tunai', jenis: 'literan', merkSumber: 'Wadah Contoh', dariWadah: 'Contoh', jumlahLiter: 2.5, totalKg: 2.1, hargaTotal: 30000, hppTotalSaatJual: 27000 };
+var RL = denganCacheSementara([{ koleksi: 'penjualan', data: rowL }], function () { return susunRingkasan('langsung', bangunIndeks(), KINI); });
+var uL = RL.umpan.find(function (u) { return u.jam === '14:06'; });
+ok('LL-11 umpan "Nota hari ini" menulis baris nota seperti Jual › Riwayat (nama wadah, bukan nama buku dalam "Wadah …")', !!uL && uL.isi.indexOf(rwTeksBaris(rowL)) === 0 && !/Wadah Contoh/.test(uL.isi), JSON.stringify([uL, rwTeksBaris(rowL)]));
 ok('langsung: sejak nota terakhir = 2 menit (14:05), nota berjam 15:30 tidak membuatnya negatif', R.sejakNotaMenit === 2, String(R.sejakNotaMenit));
 R = susunRingkasan('hari', ix, KINI);
 ok('hari: angka = MINGGU INI berjalan (Sen 14 → Sab 19) = 1.000.000 + 880.000 + 1.474.000 = 3.354.000', R.angka === 3354000 && R.judul === 'Minggu ini · per hari · berjalan', String(R.angka));
@@ -410,6 +414,7 @@ if __name__ == '__main__':
     js = bundel_baru.bundel(MODUL)
     if '--kontrol' in sys.argv:
         rusak = {
+            'LL-11: umpan Ringkasan menulis nama buku dalam': js.replace("o.isi.push(rwTeksBaris(p))", "o.isi.push((p.merkSumber || '') + ' ' + String(p.jumlahLiter || 0) + ' L')"),
             'F1 / LL-9 Beranda: bon lama bergulir berumur dari tanggal bon asli': js.replace("const umurBon = (px, b) => { const g = gulirBon(G, px.pemasok, b);", "const umurBon = (px, b) => { const g = '';"),
             '39b-19: sel per jam tidak mengurangi retur': js.replace("rkReturMenit(ix, hari).forEach((x) => { if (x.m === null) return; const j = Math.floor(x.m / 60); isi[j] = (isi[j] || 0) - x.uang; });", ""),
             '39b-19: angka minus tanpa titik ribuan': js.replace("if (n < 0) g[0] = '−' + g[0]; return g; };", "return RP(n).replace(/^Rp\\s?/, 'Rp ').split(/[ .]/).map((t, i) => (i >= 2 ? '.' + t : t)); };"),
