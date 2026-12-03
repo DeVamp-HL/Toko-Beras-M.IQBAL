@@ -1532,6 +1532,8 @@ export function ikatTukar(s, ikat) {
 }
 export function batalTukar(s) { return s.tukar ? { tukar: null, kabar: s.tukar.susulanReturId ? 'Ikatan susulan dilepas — retur yatimnya tetap menunggu pengganti; barang di keranjang tetap' : 'Tukar dibatalkan — returnya TIDAK tercatat; barang di keranjang tetap', kabarAwas: false } : {}; }
 export function yakinLebihSusulan(s) { return s.tukar && s.tukar.susulanReturId ? { tukar: Object.assign({}, s.tukar, { yakinLebih: true }), kabar: 'Dicatat: nilai pengganti memang berubah — keranjang boleh melebihi yang belum tercatat', kabarAwas: false } : {}; }
+/** KDM-1: tombol "nilainya memang berubah" di lembar Bayar — hanya saat susulan tukar DITOLAK karena keranjang melebihi yang belum tercatat (cekSusulan). */
+export function perluYakinLebih(s) { return !!(s.tukar && s.tukar.susulanReturId && !s.tukar.yakinLebih && /MELEBIHI yang belum tercatat/.test(alasanTolak(s) || '')); }
 
 // ---------- wadah literan: tinggi isi, takar isi ulang, karung terbuka di belakangnya ----------
 const cap = (p) => (p.tanggal || '') + ' ' + (p.jam || '');

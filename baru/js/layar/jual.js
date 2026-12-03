@@ -1342,6 +1342,7 @@ export function pasangLayarJual(akar, opsi) {
           return h`<div class="kaca-btn ${s.ambilNanti ? 'aktif' : ''}" data-aksi="ambilNantiSaklar" data-k="ambil-nanti">${s.ambilNanti ? 'DIAMBIL NANTI — karung & kemasan dititip di toko, struk = karcisnya · ketuk untuk batal' : 'Barang diambil nanti (titip di toko)'}</div>`; })()}
         ${AP.gambarBayar(s, t)}
         ${akunOwner() ? h`<div class="label">Dilayani</div><div class="bendera" data-k="dilayani">${[''].concat(daftarPelayan()).map((nm) => h`<span class="pil ${dilayaniSah() === nm ? 'nyala' : ''}" data-aksi="pilihDilayani" data-n="${nm}" data-k="dl-${nm || 'owner'}">${nm || namaOwner()}</span>`)}</div>${daftarPelayan().length ? '' : h`<div class="ket">Belum ada karyawan aktif — atur di Uang › Orang & upah.</div>`}` : ''}
+        ${L.perluYakinLebih(s) ? h`<div class="kaca-btn awas" data-aksi="tkYakinLebih" data-k="tk-yakin-lebih">nilainya memang berubah</div>` : ''}
         ${pitaTolak(s, 'bayar')}${s.tembusTanya && s.tembusTanya.length && s.keranjang.length ? h`<div class="kaca-btn awas" data-aksi="simpanTembus" data-k="tembus-bayar">JUAL DULU, TANDAI</div>` : ''}
         <div class="utama ${tolak ? 'redup' : ''}" data-aksi="simpan">${tolak || 'CATAT NOTA · ' + RP(t.total) + (t.muka > 0 ? ' (bayar sekarang ' + RP(t.perlu) + ')' : '')}</div>
         <div class="ket" style="text-align: center;">${sumber.jenis === 'cadangan' ? 'SIMULASI — tidak ke Firestore' : 'masuk ke koleksi penjualan yang sama dengan sistem lama; bisa dibatalkan ' + L.BATAS_URUNGKAN_DETIK + ' detik sesudahnya'}</div>

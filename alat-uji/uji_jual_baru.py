@@ -727,13 +727,13 @@ mulaiNota(); var IS = ikatSusulan('ry1'); terap(ikatTukar(s, IS.ikat));
 ok('T: ikatan susulan: kredit 0, susulanReturId ry1, model gabung; kabar menyebut catat HANYA yang belum Rp730.000 & dibayar Tunai', s.tukar && s.tukar.kredit === 0 && s.tukar.susulanReturId === 'ry1' && s.tukar.model === 'kreditBarangGabung' && /HANYA yang belum: Rp730\.000/.test(IS.kabar) && /dibayar Tunai/.test(IS.kabar), IS.kabar);
 terap(ketukChip(s, chip('karung', 'IR64 Apex', 50))); terap({ ketik: '1' }); terap(masukkan(s)); t = hitungTagihan(s);
 ok('T: susulan gabung: pembulatan atas selisih yang dulu diterima (730.000 − 690.000 = 40.000 → 0), kredit 0 → total 730.000', t.kredit === 0 && t.bulat === 0 && t.total === 730000, JSON.stringify(t));
-terap(pilihCara(s, 'Kredit')); ok('T: susulan BON DITOLAK', /Susulan tukar tidak bisa BON/.test(alasanTolak(s)), alasanTolak(s)); terap(pilihCara(s, 'Tunai')); terap(uangPas(s)); ok('T: sah dicatat', alasanTolak(s) === '', alasanTolak(s));
+ok('KDM-1 susulan yang sah: tombol "nilainya memang berubah" TIDAK tampil', !perluYakinLebih(s)); terap(pilihCara(s, 'Kredit')); ok('T: susulan BON DITOLAK', /Susulan tukar tidak bisa BON/.test(alasanTolak(s)), alasanTolak(s)); terap(pilihCara(s, 'Tunai')); terap(uangPas(s)); ok('T: sah dicatat', alasanTolak(s) === '', alasanTolak(s));
 var SN = simpanNota(s, W); var rowsS = SN.dokumen.filter(function (d) { return d.koleksi === 'penjualan'; });
 ok('T: nota susulan: tiap baris membawa tukarReturId ry1; TIDAK ada dokumen retur baru; ringkas menyebut SUSULAN; notaTerakhir.retur null', rowsS.length === 1 && rowsS[0].data.tukarReturId === 'ry1' && !SN.dokumen.some(function (d) { return d.koleksi === 'retur'; }) && /SUSULAN tukar/.test(SN.ringkas) && SN.nota.retur === null, JSON.stringify(SN.dokumen));
 terapkanKeCache(SN.dokumen); terap(SN.patch); ok('T: sesudah dicatat: ry1 tidak yatim lagi', returYatim().length === 0);
 terapkanKeCache([{ koleksi: 'retur', data: { id: 'ry2', tanggal: '2026-09-19', jam: '09:00', jenisAsal: 'karung', merkSumber: 'Angsa', jumlahKarung: 1, beratKarungAcuan: 50, totalKg: 50, kondisi: 'utuh', penyelesaian: 'tukar', nominalRefund: 690000, selisihHargaTukar: 0, tukarModel: 'kreditBarangGabung', notaAsalId: 's2', catatan: 'x', hitunganTukarSistem: { pengganti: 72000, kredit: 690000, bersih: -618000, pembulatan: 0, caraBayar: 'Tunai' } } }]);
 mulaiNota(); terap(ikatTukar(s, ikatSusulan('ry2').ikat)); terap(ketukChip(s, chip('karung', 'Angsa', 50))); terap({ ketik: '1' }); terap(masukkan(s)); terap(uangPas(s));
-ok('T: keranjang 690.000 MELEBIHI yang belum tercatat (72.000) → DITOLAK sampai "nilainya memang berubah"', /MELEBIHI yang belum tercatat/.test(alasanTolak(s)) && (terap(yakinLebihSusulan(s)), alasanTolak(s) === ''), alasanTolak(s));
+ok('T + KDM-1: keranjang 690.000 MELEBIHI yang belum tercatat (72.000) → DITOLAK; tombol "nilainya memang berubah" TAMPIL, diketuk = sah, tombolnya hilang', /MELEBIHI yang belum tercatat/.test(alasanTolak(s)) && perluYakinLebih(s) && (terap(yakinLebihSusulan(s)), alasanTolak(s) === '' && !perluYakinLebih(s)), alasanTolak(s));
 ok('T: susulan untuk retur yang tidak yatim DITOLAK', /sudah punya pengganti tercatat/.test(ikatSusulan('ry1').tolak));
 terapkanKeCache([{ koleksi: 'retur', data: { id: 'ry3', tanggal: '2026-09-18', jam: '09:00', jenisAsal: 'kemasan', namaProduk: 'Kembang', ukuranKemasan: 5, jumlahUnit: 1, totalKg: 5, kondisi: 'utuh', penyelesaian: 'tukar', nominalRefund: 72000, selisihHargaTukar: 0, tukarModel: 'kreditBarang', notaAsalId: 's3', catatan: 'x' } }]);
 var CP = calonPengganti('ry3', s.sekarang);
@@ -1450,6 +1450,7 @@ if __name__ == '__main__':
     js = bundel_baru.bundel(MODUL)
     if '--kontrol' in sys.argv:
         rusak = {
+            'KDM-1: tombol "nilainya memang berubah" tidak pernah tampil (susulan macet)': js.replace("/MELEBIHI yang belum tercatat/.test(alasanTolak(s) || '')); }", "false); }"),
             # ---- Tahap 6 (owner 25 Nov 2026): "50 kg hanya tampilan" — berat asli karung per kedatangan
             'Tahap 6: baris karung memotong karung × 50 (bukan berat asli)': js.replace("const totalKg = baAda(chip.kunci) ? baKgKarung(chip.kunci, chip.berat, j, kgDipegangKarung(chip.kunci)) : j * chip.berat;", "const totalKg = j * chip.berat;"),
             'Tahap 6: nota memakai kg keranjang sementara (tidak dihitung ulang saat dicatat)': js.replace("if (t.jenis === 'karung' && t.merkSumber && baAda(t.merkSumber)) {", "if (false) {"),

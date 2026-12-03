@@ -149,6 +149,7 @@ def periksa(t):
     zp = [int(z) for m, s, isi in A['adegan'] if s.strip() == '.panggung' for z in re.findall(r'z-index:\s*(\d+)', isi)]
     c.append(('tetes emas digambar di atas panggung (terbang dari kartu panggung)', bool(zt) and bool(zp) and zt[-1] > zp[-1], (zt, zp)))
     app, jual = t['baru/js/app.js'], t['baru/js/layar/jual.js']
+    c.append(('Bayar: susulan tukar yang ditolak "melebihi" punya tombol "nilainya memang berubah" (KDM-1)', 'data-aksi="tkYakinLebih"' in jual and 'L.perluYakinLebih(s)' in jual, ''))
     # 1 Okt: takaran / MASUKKAN yang ditolak dulu cuma tergambar di kabar atas layar — di HP tertutup lembar jumlah, ketukannya terasa mati
     a, b = jual.find("if (s.lembar === 'jumlah' && s.pilih) {"), jual.find("if (s.lembar === 'nego')")
     LJ = jual[a:b] if 0 <= a < b else ''
@@ -181,6 +182,7 @@ def periksa(t):
 
 
 KONTROL = [
+    ('KDM-1: tombol nilainya memang berubah dicabut lagi', {'baru/js/layar/jual.js': [('data-aksi="tkYakinLebih"', 'data-aksi="tkX"')]}),
     ('tirai mewarisi lebar lagi', {'baru/css/kerangka.css': [('  .lembar:not(.tirai) { position: fixed; right: 28px;', '  .lembar { position: fixed; right: 28px;')]}),
     ('tirai tidak lagi selayar', {'baru/css/kerangka.css': [('.lembar.tirai { position: fixed; inset: 0;', '.lembar.tirai { position: fixed;')]}),
     ('row-gap kembali (celah ganda)', {'baru/css/kerangka.css': [('display: grid; row-gap: 0; column-gap: 12px;', 'display: grid; gap: 12px;')]}),
