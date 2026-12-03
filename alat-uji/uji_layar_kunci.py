@@ -147,7 +147,7 @@ SKENARIO_ISIAN = r"""<script>
   const baris = (id, label, harga) => ({ id, trx: { jenis: 'karung', label, merkSumber: 'Contoh', jumlah: 1, satuan: 'karung', hargaSatuan: harga, hargaTotal: harga, totalKg: 50 } });
   let HARI = '';
   const isi = () => { const J = LX();
-    J.jual.keadaan.setel({ keranjang: [baris(1, 'Beras Contoh 50 kg', 690000)], pelanggan: 'Pembeli Contoh', aktifId: 1, idBerikut: 8, psNama: 'Pesanan Contoh',
+    J.jual.keadaan.setel({ keranjang: [baris(1, 'Beras Contoh 50 kg', 690000)], pelanggan: 'Pembeli Contoh', aktifId: 1, idBerikut: 8, psJumlah: '3',
       antrean: [{ id: 7, beku: { items: [baris(2, 'Beras Contoh 25 kg', 345000)], pelanggan: 'Parkir Contoh', cara: 'Tunai', uang: 0, potongan: 0 } }] });
     localStorage.setItem('miqbal_baru_draf_masuk', JSON.stringify({ contoh: true, pemasok: 'PEMASOK CONTOH' })); J.stok.keadaan.setel({ kt: { jenis: '', jumlah: '5', harga: '', toko: '' } });
     J.pelanggan.keadaan.setel({ bayar: { nominal: '10000', cara: 'Tunai', catatan: 'contoh', pengantar: '' } });
@@ -159,7 +159,7 @@ SKENARIO_ISIAN = r"""<script>
   const potret = async () => { await tunggu(250); const J = LX(); const b = {}; ['stok', 'pelanggan', 'harga', 'uang', 'laporan', 'menu'].forEach((k) => { b[k] = J[k].belumDisimpan(); }); b.jual = J.jual.belumDisimpan().total > 0 || J.jual.adaIsianLain();
     const sj = J.jual.keadaan.baca();
     return { terkunci: B.classList.contains('terkunci'), belum: b, lokal: DRAF_LOKAL.filter((k) => localStorage.getItem(k) !== null),
-      nilai: { jualBaris: J.jual.belumDisimpan().total, psNama: sj.psNama, stokKt: J.stok.keadaan.baca().kt.jumlah, pelBayar: J.pelanggan.keadaan.baca().bayar.nominal, hargaKetik: J.harga.keadaan.baca().ketik,
+      nilai: { jualBaris: J.jual.belumDisimpan().total, psJumlah: sj.psJumlah, stokKt: J.stok.keadaan.baca().kt.jumlah, pelBayar: J.pelanggan.keadaan.baca().bayar.nominal, hargaKetik: J.harga.keadaan.baca().ketik,
         hargaPesan: Object.keys(J.harga.keadaan.baca().pesan || {}).length, uangKetik: J.uang.keadaan.baca().catat.ketik, lapSetor: J.laporan.keadaan.baca().drafSetor, menuCat: J.menu.keadaan.baca().catatanG },
       server: JSON.stringify(((window.__ujiData.aturanToko || []).find((d) => d.id === 'hargaDraf') || {}).draf || null), cache: JSON.stringify(H.drafHarga()), sentuhServer: (window.__ujiTulis || []).filter((t) => t[1] === 'aturanToko' && t[2] === 'hargaDraf').length,
       tanya: $('modalKeranjang').classList.contains('tampil') ? $('judulKeranjang').textContent : '', tombol: [$('keranjangSimpan').textContent, $('keranjangKosongkan').textContent] }; };
@@ -414,7 +414,7 @@ def periksa_isian(h):
         if x is None: c.append(langkah + ': langkah tidak tercapai'); return
         if not syarat(x): c.append(langkah + ': ' + kalimat(x))
     masih = lambda x: [k for k in LAYAR7 if x['belum'].get(k)]
-    kosong_nilai = lambda x: x['nilai']['jualBaris'] == 0 and x['nilai']['psNama'] == '' and x['nilai']['stokKt'] == '' and x['nilai']['pelBayar'] == '' and x['nilai']['hargaKetik'] == '' \
+    kosong_nilai = lambda x: x['nilai']['jualBaris'] == 0 and x['nilai']['psJumlah'] == '' and x['nilai']['stokKt'] == '' and x['nilai']['pelBayar'] == '' and x['nilai']['hargaKetik'] == '' \
         and x['nilai']['hargaPesan'] == 0 and x['nilai']['uangKetik'] == '' and x['nilai']['lapSetor'] is None and x['nilai']['menuCat'] == ''
     server_utuh = lambda x: x['server'] == awal and awal not in (None, 'null') and x['sentuhServer'] == 0
     owner_lihat = lambda x: x['cache'] == r.get('cacheAwal') and r.get('cacheAwal') not in (None, '{}')   # draf katalog tampil lagi untuk owner (dibaca ulang dari server)

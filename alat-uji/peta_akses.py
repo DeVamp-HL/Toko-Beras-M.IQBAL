@@ -532,7 +532,6 @@ OWNER_JALUR = {
     # owner 26 Nov 2026 (paket brankas & catatan susulan): Catat isi brankas = pola Catat isi rekening (satu penyusun susunTitikTempat)
     'susunTitikTempat': 'catat isi rekening / brankas: 1 dokumen pengaturan/titikKas bertanggal kemarin atau hari ini (pola susunTitikRekening)', 'susunTitikBrankas': 'catat isi brankas: 1 dokumen pengaturan/titikKas bertanggal kemarin atau hari ini (pola susunTitikRekening)',
     'susunTitikRekening': 'catat isi rekening (putaran 29): 1 dokumen pengaturan/titikKas bertanggal kemarin atau hari ini (nilai baru dinilai; tenggang 3 hari melindungi tanggal 1–3)',
-    'susunPesananBatal': 'B4 batal pesanan: 1 pesanan (tidak dikunci) + paling banyak 1 piutangMutasi pengembalian uang muka bertanggal hari ini (owner) — jumlah tetap',
     'susunBayarBon': 'terima bon: 1 piutangMutasi bertanggal hari ini', 'susunHapusBon': 'hapus buku piutang: 1 piutangMutasi bertanggal hari ini',
     'susunBayarSesudahHapus': 'dibayar sesudah dihapus buku (Paket F2): paling banyak 2 piutangMutasi (hapus buku minus + bayar) bertanggal hari ini',
     'susunBayarTagihan': '1 dokumen: biayaBulanan bulan INI atau pengeluaranHarian hari ini', 'susunBonus': '2 dokumen: biayaBulanan bulan INI + slipUpah hari ini',

@@ -254,9 +254,8 @@ p = togglePenggantiRetur(s, id); ok('J: hari ini ada tukar BERNOTA → ketukan p
 terap(togglePenggantiRetur(s, id)); ok('J: ketukan kedua pada baris yang sama → jadi pengganti', s.keranjang[0].trx.penggantiRetur === true && s.penggantiTanya === null);
 terapkanKeCache([{ koleksi: 'retur', hapus: 'rB' }]);
 // K. PESANAN: dipesan → diantar → JADI NOTA (data 'dibayar') hanya lewat nota; ikatan ikut parkir; batal nota memulihkan
-mulaiNota(); terap({ psNama: 'Bu Ani', psIsi: '2 karung Angsa', psAlamat: 'Jl. Melati 3', psNilai: '1.380.000' });
-var PS = susunPesananBaru(s, W); ok('K: pesanan baru = bentuk simpanPesanan: status dipesan, trxIdJual null, riwayatStatus [dipesan], nilaiPerkiraan 1.380.000', PS.dokumen && PS.dokumen[0].koleksi === 'pesanan' && PS.dokumen[0].data.status === 'dipesan' && PS.dokumen[0].data.trxIdJual === null && PS.dokumen[0].data.riwayatStatus.length === 1 && PS.dokumen[0].data.nilaiPerkiraan === 1380000 && PS.dokumen[0].data.alamat === 'Jl. Melati 3', JSON.stringify(PS));
-ok('K: tanpa isi ditolak', !!susunPesananBaru(Object.assign({}, s, { psIsi: '' }), W).tolak);
+// pesanan bentuk LAMA (isian teks; 5 dari 7 dokumen pesanan toko masih begini) — isian pesanan Jual lama dibuang (PRM-9), panel Pesanan B4 tetap membacanya
+mulaiNota(); var PS = { dokumen: [{ koleksi: 'pesanan', data: { id: W.idUnik(), tanggal: W.tanggal, jam: W.jam, namaPelanggan: 'Bu Ani', isi: '2 karung Angsa', alamat: 'Jl. Melati 3', nilaiPerkiraan: 1380000, status: 'dipesan', trxIdJual: null, riwayatStatus: [{ status: 'dipesan', pada: W.kini }] } }], patch: {} };
 terapkanKeCache(PS.dokumen); terap(PS.patch); var psId = PS.dokumen[0].data.id;
 ok('K: daftar pesanan aktif memuat Bu Ani; saring "dek" kosong', daftarPesanan('').length === 1 && daftarPesanan('')[0].nama === 'Bu Ani' && daftarPesanan('dek').length === 0);
 ok('K: pesanan BUKAN uang & BUKAN stok: omzet hari ini & stok Angsa tidak berubah', hariIni(s).omzet === 834000 && chip('karung', 'Angsa', 50).sisa === 14);
@@ -274,7 +273,7 @@ ok('K: sesudah dicatat: pesanan hilang dari daftar aktif, ikatan lepas, notaTera
 P = susunPembatalan(s.notaTerakhir, 'uji', W); var dpsB = P.dokumen.filter(function (x) { return x.koleksi === 'pesanan'; });
 ok('K: batalkan nota → pesanan kembali DIANTAR, trxIdJual null, riwayat 4', dpsB.length === 1 && dpsB[0].data.status === 'diantar' && dpsB[0].data.trxIdJual === null && dpsB[0].data.riwayatStatus.length === 4, JSON.stringify(dpsB));
 terapkanKeCache(P.dokumen); ok('K: pesanan aktif lagi', daftarPesanan('').length === 1 && daftarPesanan('')[0].status === 'diantar');
-terap(ikatPesanan(s, psId)); terapkanKeCache(susunPesananBatal(psId, W).dokumen || []); ok('K: pesanan dibatalkan orang lain saat terikat → nota DITAHAN', /sudah tuntas/.test(alasanTolak(Object.assign({}, s, { keranjang: [{ id: 'x', trx: bangunBaris(chip('kemasan', 'Kembang|5'), 1, s) }], uang: 72000 }))), alasanTolak(s));
+terap(ikatPesanan(s, psId)); terapkanKeCache(poSusunBatal(ambilPesananDoc(psId), '', '', W, {}).dokumen || []); ok('K: pesanan dibatalkan orang lain saat terikat → nota DITAHAN', /sudah tuntas/.test(alasanTolak(Object.assign({}, s, { keranjang: [{ id: 'x', trx: bangunBaris(chip('kemasan', 'Kembang|5'), 1, s) }], uang: 72000 }))), alasanTolak(s));
 ok('K: pesanan batal tidak bisa diikat lagi', /sudah tuntas/.test(ikatPesanan(s, psId).kabar));
 terap(lepasPesanan(s)); ok('K: lepas ikatan', s.pesananId === null);
 
@@ -781,7 +780,7 @@ terap(ketukChip(s, chip('karung', 'Angsa', 50))); terap(tekanTuts(s, '2')); tera
 terap(ketukChip(s, chip('karung', 'Angsa', 50))); terap(tekanTuts(s, '1')); terap(masukkan(s));
 var BD = barisBelumDisimpan(s), sisaDipegang = chip('karung', 'Angsa', 50).sisa;
 ok('23c: baris belum disimpan = keranjang aktif + yang diparkir (1 + 1); kalimat tanyanya persis kalimat owner', BD.aktif === 1 && BD.parkir === 1 && BD.total === 2 && kalimatKeranjangKeluar(2) === 'Keranjang berisi 2 baris belum disimpan — simpan atau kosongkan?', JSON.stringify(BD));
-var sPs = Object.assign(keadaanAwal(), { psNama: 'Pesanan Contoh' }), sRt = Object.assign(keadaanAwal(), { rtNominal: '5000' }), sStr = Object.assign(keadaanAwal(), { aturStruk: { kop: 'x' } });
+var sPs = Object.assign(keadaanAwal(), { psDp: '50000' }), sRt = Object.assign(keadaanAwal(), { rtNominal: '5000' }), sStr = Object.assign(keadaanAwal(), { aturStruk: { kop: 'x' } });
 ok('23d: isian Jual selain keranjang terdeteksi (pesanan yang diketik, retur, setelan struk terbuka); keadaan awal = tanpa isian; sesudah orang berikutnya = tanpa isian', adaIsianLain(sPs) && adaIsianLain(sRt) && adaIsianLain(sStr) && !adaIsianLain(keadaanAwal()) && !adaIsianLain(keadaanOrangBerikutnya(sPs)));
 var sLama = s; s = keadaanOrangBerikutnya(Object.assign({}, s, { isiW: 3 }));
 ok('23c: orang berikutnya — keranjang, parkir, nama pembeli kosong; kunci di luar keadaanAwal ikut dibuang; "sekarang" tetap; stok yang dipegang keranjang (3 karung) dilepas', s.keranjang.length === 0 && s.antrean.length === 0 && s.pelanggan === '' && s.isiW === undefined && s.sekarang === sLama.sekarang && barisBelumDisimpan(s).total === 0 && sisaDipegang === sisaAwal - 3 && chip('karung', 'Angsa', 50).sisa === sisaAwal, JSON.stringify([sisaAwal, sisaDipegang, chip('karung', 'Angsa', 50).sisa, s.antrean.length]));
@@ -1280,7 +1279,7 @@ Object.keys(k0.data || {}).forEach(function (k) { KUNCI.karantina[k] = 1; });
 })();
 // K2 · owner 18 Nov: layar tidak menyebut "DIBAYAR" — JADI NOTA + keadaan uang notanya (bon baru LUNAS sesudah dibayar). DI AKHIR: membayar lunas bon Deka.
 ok('K2: label status data dibayar = JADI NOTA', STATUS_PESANAN.dibayar === 'JADI NOTA' && STATUS_PESANAN.diantar === 'DIANTAR');
-mulaiNota(); terap({ psNama: 'Deka', psIsi: '1 Kembang 5', psAlamat: '', psNilai: '' }); var PS2 = susunPesananBaru(s, W); terapkanKeCache(PS2.dokumen); terap(PS2.patch); var ps2 = String(PS2.dokumen[0].data.id);
+mulaiNota(); var PS2 = { dokumen: [{ koleksi: 'pesanan', data: { id: W.idUnik(), tanggal: W.tanggal, jam: W.jam, namaPelanggan: 'Deka', isi: '1 Kembang 5', alamat: '', nilaiPerkiraan: 0, status: 'dipesan', trxIdJual: null, riwayatStatus: [{ status: 'dipesan', pada: W.kini }] } }] }; terapkanKeCache(PS2.dokumen); var ps2 = String(PS2.dokumen[0].data.id);
 terap(ikatPesanan(s, ps2)); terap(ketukChip(s, chip('kemasan', 'Kembang|5'))); terap({ ketik: '1' }); terap(masukkan(s)); terap(pilihCara(s, 'Kredit')); terap({ pelanggan: 'Deka', kreditDibuka: true });
 var R2 = simpanNota(s, W); ok('K2: nota bon untuk pesanan sah', !R2.tolak, R2.tolak);
 ok('K2: ringkasan nota bon: "pesanan Deka JADI NOTA · bon — lunas setelah dibayar", tanpa kata DIBAYAR', !R2.tolak && /pesanan Deka JADI NOTA · bon — lunas setelah dibayar/.test(R2.nota.ringkas) && !/DIBAYAR/.test(R2.nota.ringkas), R2.nota && R2.nota.ringkas);
@@ -1488,7 +1487,7 @@ if __name__ == '__main__':
             # ---- PUTARAN 23c: ganti orang
             'orang berikutnya mewarisi keranjang yang diparkir': js.replace("const baru = Object.assign(keadaanAwal(), { sekarang: (s && s.sekarang) || null });", "const baru = Object.assign(keadaanAwal(), { sekarang: (s && s.sekarang) || null, antrean: (s && s.antrean) || [] });"),
             'orang berikutnya: stok yang dipegang keranjang lama tidak dilepas': js.replace("  sinkronKeranjang(baru);\n  return baru;", "  return baru;"),
-            'isian pesanan Jual tidak terdeteksi': js.replace("const ISIAN_JUAL_LAIN = ['psNama', ", "const ISIAN_JUAL_LAIN = ["),
+            'isian pesanan Jual tidak terdeteksi': js.replace("'psDraf', 'psBuka', 'psDp', ", "'psDraf', 'psBuka', "),
             'baris belum disimpan lupa keranjang yang diparkir': js.replace("return { aktif, parkir, total: aktif + parkir };", "return { aktif, parkir, total: aktif };"),
             # ---- PUTARAN 21: belanja terakhir · saran benang · takar dari karung yang dipilih
             'belanja terakhir mencampur nota orang lain': js.replace("if (kunciPelanggan(p.namaPelanggan) !== k) return; const g = jlKunciNota(p);", "const g = jlKunciNota(p);"),

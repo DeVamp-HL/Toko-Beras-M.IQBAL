@@ -338,14 +338,8 @@ export function pasangLayarJual(akar, opsi) {
     penggantiRetur: ({ id }) => { const tb = tombolLuarKisi(opsi.akun ? opsi.akun() : null); if (!tb.boleh) return set({ kabar: tb.kalimat, kabarAwas: true }); set(L.togglePenggantiRetur(SBN(), id)); },
     bukaPesanan: ({ saring }) => set({ lembar: 'pesanan', psSaring: saring || '' }),
     psSaring: (v) => set({ psSaring: String(v || '').slice(0, 40) }),
-    psNama: (v) => set({ psNama: String(v || '').slice(0, 40) }),
-    psIsi: (v) => set({ psIsi: String(v || '').slice(0, 200) }),
-    psAlamat: (v) => set({ psAlamat: String(v || '').slice(0, 120) }),
-    psNilai: (v) => set({ psNilai: String(v || '').slice(0, 15) }),
-    simpanPesanan: () => tulisPesanan(L.susunPesananBaru(S(), L.waktuSekarang(S().sekarang || undefined))),
     antarPesanan: ({ id }) => { const tb = tombolAkun(opsi.akun ? opsi.akun() : null, 'pesanan'); if (!tb.boleh) return set({ kabar: tb.kalimat, kabarAwas: true });   // B4: owner + Ben
       return tulisPesanan(L.susunPesananAntar(id, L.waktuSekarang(S().sekarang || undefined))); },
-    batalPesanan: ({ id }) => aksi.psBatalBuka({ id }),   // B4: batal lewat panel Pesanan (uang muka → jadi saldo / dikembalikan owner)
     ikatPesanan: ({ id }) => set(L.ikatPesanan(SBN(), id)),   // B1: nego dihitung ulang dengan akun yang masuk
     lepasPesanan: () => set(L.lepasPesanan(S())),
     // ---- putaran 4: retur menunjuk nota ----

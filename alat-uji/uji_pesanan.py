@@ -166,7 +166,7 @@ ok('E: penjaga menolak pembayaran minus dari Ben (uang keluar laci = owner)', !!
 terapkanKeCache(B5.dokumen);
 ok('E: sesudah dikembalikan: DP pesanan 0, sisa bon kembali seperti sebelum DP', poUangMuka(P5.id).total === 0 && sisaBon('Bu Suti') === sb5 && sb5 === -28000, J([poUangMuka(P5.id), sisaBon('Bu Suti'), sb5]));
 var R7 = pesan({ nama: 'Bu Suti', baris: [bKembang(1)] });
-ok('E: tanpa DP batal seperti dulu (tanpa pilihan)', !susunPesananBatal(R7.pesanan.id, W).tolak);
+ok('E: tanpa DP batal seperti dulu (tanpa pilihan)', !poSusunBatal(poAmbil(R7.pesanan.id), '', '', W, {}).tolak);
 
 // ---- F · jadwal rutin = pengingat
 var JR = poSusunJadwal({ nama: 'Bu Suti', baris: [bKembang(2)], ulang: 'mingguan', hari: 5, mulai: '2026-11-18', alamat: 'Jl. Contoh 1' }, W); var J1 = JR.dokumen[0].data;

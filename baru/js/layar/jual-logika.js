@@ -14,7 +14,7 @@
 //  - PUTARAN 3 (paritas Jual lama): Repacking Dadakan (jenis 'repacking' = kg bebas dari kolam karung, harga per kg
 //    katalog, nama jual bebas — bangunTrxJualDariForm 19325); bonus kemasan +1 (bonusUnit: stok & HPP ikut, uang tidak —
 //    wzTambahItem 17633); pengganti retur (penggantiRetur + nilaiBarangPengganti, hargaTotal 0, tanpa pembulatan — 19383);
-//    Pesanan: dipesan → diantar → JADI NOTA hanya lewat nota (simpanPesanan 16219, tutupPesananDariJual 16272), ikatan ikut diparkir. Data tetap
+//    Pesanan: dipesan → diantar → JADI NOTA hanya lewat nota (dicatat di panel Pesanan B4; tutupPesananDariJual 16272), ikatan ikut diparkir. Data tetap
 //    status 'dibayar' (rules & pesananBelumTuntas beku); LAYAR menyebutnya "jadi nota" + keadaan uang notanya (owner 18 Nov: nota bon / bayar di tempat
 //    belum tentu uangnya masuk — "lunas" baru kalau uangnya sudah masuk, uangNotaPesanan).
 //  - PUTARAN 15 (wadah DIJUAL, keputusan owner 17 Sep): jalur Wadah = kantong kemasan & karung bekas sebagai BARANG (jenis 'wadah', baris nota
@@ -41,7 +41,7 @@ import { ajOngkir, ajAlasanTolak, ajBarisPembawa, ajDokumenSJ, ajNomorBaru, ajBa
 // owner 26 Nov 2026 (karcis ambil nanti, rules v23): catatan titipan ikut kiriman nota
 import { abIsiTitip, abSusunTitip } from './ambil-logika.js';
 // B4 (owner 18 Nov 2026): pesanan dari katalog, PO pelanggan, uang muka (DP) yang memotong nota pesanannya, jadwal rutin
-import { poUangMuka, poBarisSah, poChipCocok, poIsiTeks, poSusunBatal } from './pesanan-logika.js';
+import { poUangMuka, poBarisSah, poChipCocok, poIsiTeks } from './pesanan-logika.js';
 // owner 17 Nov (butir 5): berat 1 liter — penentu bersama (modul daun), diekspor ulang untuk layar
 import { wdSesudah, kglBaku, kgPerLiter, kgPerLiterBawaan, kglBaca, KG_LITER_MIN, KG_LITER_MAKS } from './kg-liter-logika.js';
 export { wdSesudah, kgPerLiter, kgPerLiterBawaan, kglBaca, KG_LITER_MIN, KG_LITER_MAKS };
@@ -93,7 +93,7 @@ export function keadaanAwal() {
     pulihPeriksa: [],   // tinjauan 7 Okt: id baris yang DIPULIHKAN sesudah halaman dimuat ulang — dibangun ulang dari katalog sekarang saat nota dicatat (periksaPulih)
     kreditDibuka: false, notaTerakhir: null,
     dilayani: '',   // owner 17 Nov 2026 (butir 1 & 6): nama yang MELAYANI pembeli (mode owner) — jual.js mengisinya dari pilihan terakhir perangkat; '' = yang mencatat
-    pesananId: null, psNama: '', psIsi: '', psAlamat: '', psNilai: '', psSaring: '',
+    pesananId: null, psSaring: '',
     // B4 (owner 18 Nov 2026): lembar Pesanan — form dari katalog (psDraf), cari & jumlah barang, kartu yang dibuka (uang muka / batal), daftar jadwal rutin
     psDraf: null, psCari: '', psPilih: null, psJumlah: '', psBuka: null, psDp: '', psDpCara: 'Tunai', psNasib: '', psAlasan: '', psRutinBuka: false,
     // B3 (owner 18 Nov 2026): { alamat, ongkir (teks), pengantar, kendaraan, cod, catatan } — nota ini DIANTAR (surat jalan lahir bersama notanya)
@@ -1010,7 +1010,7 @@ export function barisBelumDisimpan(s) {
 export const kalimatKeranjangKeluar = (n) => 'Keranjang berisi ' + n + ' baris belum disimpan — simpan atau kosongkan?';
 // putaran 23d: isian Jual SELAIN keranjang — pesanan yang sedang diketik, retur (tanpa/dengan nota), repack, setelan struk/wadah yang terbuka, karcis yang dirinci, tukar
 // owner 7 Okt (JS2-C): alasan nego di bawah modal & alasan owner menolak permintaan nego = isian ketik juga
-const ISIAN_JUAL_LAIN = ['psNama', 'psIsi', 'psAlamat', 'psNilai', 'aturStruk', 'aturWadah', 'karcis', 'kcBatal', 'bnBuka', 'tukar', 'namaRepack', 'rpWadah', 'rpLembar', 'rpUpah', 'setengahHarga',
+const ISIAN_JUAL_LAIN = ['aturStruk', 'aturWadah', 'karcis', 'kcBatal', 'bnBuka', 'tukar', 'namaRepack', 'rpWadah', 'rpLembar', 'rpUpah', 'setengahHarga',
   'rtNotaId', 'rtAlasan', 'rtNominal', 'rtAlasanTimpa', 'rtBarang', 'rtSelisih', 'rtPengganti', 'negoAlasan', 'ngAlasanTolak', 'ajTerima', 'ajAlasan', 'ajSetor', 'psDraf', 'psBuka', 'psDp', 'psAlasan', 'psJumlah', 'gpBuka', 'lbAtur', 'abIsi', 'abCatatan'];   // 27 Nov 2026: ketikan serah barang titipan   // 26 Nov 2026: draf Atur label (owner)   // B3: isian Antar · B4: isian Pesanan · 24 Nov: ganti pembeli
 export function adaIsianLain(s) { const a = keadaanAwal(); return ISIAN_JUAL_LAIN.some((k) => JSON.stringify(s[k] === undefined ? null : s[k]) !== JSON.stringify(a[k] === undefined ? null : a[k])); }
 /** Keadaan Jual untuk orang berikutnya: keranjang, parkir, nama pembeli, potongan, retur tukar, karcis, pesanan, isian — dibuang semua; yang tinggal cuma
@@ -1059,15 +1059,6 @@ export function daftarPesananJadiNota(saring, hariIso) {
     .filter((o) => !o.uang.lunas || String(o.uang.tanggal || '') >= batas)
     .sort((a, b) => String(b.uang.tanggal).localeCompare(String(a.uang.tanggal)) || b.id.localeCompare(a.id)).slice(0, 20);
 }
-/** Pesanan baru — bentuk simpanPesanan() index.html 16224. */
-export function susunPesananBaru(s, w) {
-  const nama = String(s.psNama || '').trim(); const isi = String(s.psIsi || '').trim();
-  if (!nama) return { tolak: 'Isi nama pemesannya' };
-  if (!isi) return { tolak: 'Isi pesanannya apa' };
-  const data = { id: w.idUnik(), tanggal: w.tanggal, jam: w.jam, namaPelanggan: nama, isi, alamat: String(s.psAlamat || '').trim(),
-    nilaiPerkiraan: angkaRupiah(s.psNilai), status: 'dipesan', trxIdJual: null, riwayatStatus: [{ status: 'dipesan', pada: w.kini }] };
-  return { dokumen: [{ koleksi: 'pesanan', data }], patch: { psNama: '', psIsi: '', psAlamat: '', psNilai: '', kabar: 'Pesanan ' + nama + ' dicatat — belum uang, belum stok; jadi NOTA begitu notanya dicatat (lunas kalau dibayar penuh; bon / bayar di tempat lunas setelah uangnya masuk)', kabarAwas: false } };
-}
 function pesananGanti(ps, status, w, trxId) {
   const d = Object.assign({}, ps, { status, riwayatStatus: (ps.riwayatStatus || []).concat([{ status, pada: w.kini }]) });
   if (trxId !== undefined) d.trxIdJual = trxId;
@@ -1078,12 +1069,6 @@ export function susunPesananAntar(id, w) {
   const ps = ambilPesananDoc(id); if (!ps) return { tolak: 'Pesanan tidak ditemukan' };
   if (ps.status !== 'dipesan') return { tolak: 'Pesanan ini sudah ' + (STATUS_PESANAN[ps.status] || ps.status) };
   return { dokumen: [pesananGanti(ps, 'diantar', w)], patch: { kabar: 'Pesanan ' + ps.namaPelanggan + ' → DIANTAR. Uang & stok baru bergerak saat notanya dicatat.', kabarAwas: false } };
-}
-/** B4: batal lewat pesanan-logika (uang muka → pilih jadi saldo / dikembalikan owner). Tanpa uang muka bentuknya sama dengan dulu. */
-export function susunPesananBatal(id, w, pilihan, alasan, opsi) {
-  const ps = ambilPesananDoc(id); if (!ps) return { tolak: 'Pesanan tidak ditemukan' };
-  if (!pesananBelumTuntas(ps)) return { tolak: 'Pesanan ini sudah ' + (STATUS_PESANAN[ps.status] || ps.status) };
-  return poSusunBatal(ps, pilihan, alasan, w, opsi);
 }
 /** Ikat keranjang ke pesanan (catatJualPesanan 16284): nama ikut, begitu nota dicatat pesanan JADI NOTA. */
 export function ikatPesanan(s, id) {

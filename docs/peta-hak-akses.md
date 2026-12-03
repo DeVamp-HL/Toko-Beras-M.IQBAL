@@ -304,8 +304,6 @@ server dan masuk daftar ditolak (`antre-lokal.js`), tidak hilang diam.
 | jual | `susunNotaDokumen` | karantina buat? · penjualan buat? · pesanan buat? · piutangMutasi buat? · retur buat? · stokBahanKemasan buat/buat? · stokBahanLiteran buat/buat? |
 | jual | `susunPembatalan` | karantina hapus · penjualan ubah · pesanan buat? · piutangMutasi hapus · retur hapus · stokBahanKemasan buat?/hapus · stokBahanLiteran buat?/hapus |
 | jual | `susunPesananAntar` | pesanan buat? |
-| jual | `susunPesananBaru` | pesanan buat? |
-| jual | `susunPesananBatal` | pesanan buat? |
 | jual | `susunRak` | stokBahanKemasan buat? · stokBahanLiteran buat? |
 | jual | `susunSamakanKarung` | wadahLiteran buat? |
 | jual | `susunTakarWadah` | produksiKemasan buat? · wadahLiteran buat? |
