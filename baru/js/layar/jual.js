@@ -1,10 +1,10 @@
 // LAYAR JUAL — GAMBAR & KETUKAN. Satu markup untuk tiga lebar; lebar diatur css/kerangka.css.
 // Logika (rak, tagihan, antrean, bayar) ada di jual-logika.js dan diuji tanpa peramban.
 import { nanti, segera } from '../inti/jadwal.js';   // owner 29 Sep: bunyi data/status digabung sekali per bingkai (lag & freeze)
-import { h, mentah, gabung, pasang, delegasi } from '../inti/dom.js';
+import { h, mentah, pasang, delegasi } from '../inti/dom.js';
 import { terkunci } from '../inti/kunci.js';
 import { buatKeadaan } from '../inti/keadaan.js';
-import { RP, ANGKA, DESIMAL, tanggalPendek, kalimatLebih, ringkasLebih } from '../inti/format.js';
+import { RP, DESIMAL, tanggalPendek, kalimatLebih, ringkasLebih } from '../inti/format.js';
 import * as L from './jual-logika.js';
 import * as RT from './retur-logika.js';
 import * as WJ from './wadah-jual-logika.js';
