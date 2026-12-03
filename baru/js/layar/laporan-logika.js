@@ -883,18 +883,21 @@ export function lebihNeraca(sampai, asetAda) {
  * dokumen tutupHari (isi tempat uang sesudah tutup malam itu; pola titikTahun tutup buku); catatan uang sesudahnya sampai akhir bulan ikut (saldoKantong). Bukan
  * kasPada: titik kas sekarang selalu lebih muda dari bulan final dan mesin tidak menghitung mundur. Bulan tanpa hitungan itu → kas null + kalimat tolak yang benar.
  */
-export function lpKasAkhirBulan(key) {
+export function lpKasAkhirBulan(key, draf) {
   // Paket B: bulan di tahun yang sudah ditutup buku — tutup harinya ikut arsip; kas akhir bulan itu dihitung fungsi ini juga saat kunci dan disimpan di potret
   if (lpTutup(key)) { const Pt = potretBulan(key); if (Pt && Pt.kas) return Object.assign({}, Pt.kas); const kenapa = 'catatan ' + String(key).slice(0, 4) + ' sudah diarsip (tutup buku) tanpa potret'; return { kas: null, kenapa, sumber: '', tolak: 'Kas akhir ' + lpNamaBulan(key) + ' belum bisa dihitung — ' + kenapa }; }
   const awal = key + '-01', akhir = akhirBulanIso(key); const nama = lpNamaBulan(key); const th = ambilTutupHari().filter((d) => d && d.tanggal && d.tanggal >= awal && d.tanggal <= akhir);
   const d = th.filter((x) => x.titik).sort((a, b) => String(b.tanggal).localeCompare(String(a.tanggal)))[0];
-  if (!d) { const kenapa = th.length ? 'tutup hari ' + nama + ' belum menyimpan isi tempat uang sesudah tutup (tutup hari lama)' : 'tidak ada tutup hari di ' + nama; return { kas: null, kenapa, sumber: '', tolak: 'Kas akhir ' + nama + ' belum bisa dihitung — ' + kenapa + '. Bulan final memakai hitungan fisik tutup hari akhir bulan, bukan titik kas sekarang' }; }
+  if (!d) { const kenapa = th.length ? 'tutup hari ' + nama + ' belum menyimpan isi tempat uang sesudah tutup (tutup hari lama)' : 'tidak ada tutup hari di ' + nama; return { kas: null, kenapa, sumber: '', tolak: 'Kas akhir ' + nama + ' belum bisa dihitung — ' + kenapa + (draf ? '. Bulan yang lebih tua dari titik kas memakai hitungan fisik tutup hari akhir bulan, bukan titik kas sekarang' : '. Bulan final memakai hitungan fisik tutup hari akhir bulan, bukan titik kas sekarang') }; }
   // owner 26 Nov 2026 ("tambal 31 Des"): + catatan susulan hitungan itu (dicatat sesudah tutup, bertanggal hari itu) — aturan ugSusulan, sama dengan tutup buku 31 Des
   // paket A (UK-11): jam pasang = tanggal + jam tutup (wtPatokanDariTutup), bukan diubahPada — dokumen yang ditulis ulang sesudahnya tidak menghapus susulannya
   const t = wtPatokanDariTutup(d);
   const K = ugSaldoDenganSusulan(akhir, t);
   return { kas: K.total, kenapa: '', sumber: 'hitungan fisik tutup hari ' + tanggalPendek(t.tanggal) + (t.tanggal < akhir || lpAdaSusulan(K) ? ' + catatan uang sesudahnya sampai ' + tanggalPendek(akhir) : ''), tolak: '' };
 }
+/** LH-3: kas akhir bulan DRAF yang sudah lewat dan lebih tua dari titik kas (mesin tidak bisa menghitung mundur) = hitungan fisik tutup hari akhir bulan itu —
+ *  angka yang sama dengan kas awal bulan berikutnya (lpKasPadaLintas). null = bukan akhir bulan / kasnya masih terhitung mesin / titik kas belum disetel. */
+function lpKasLampau(sampai, iso) { return sampai && sampai <= iso && sampai === akhirBulanIso(lpKey(sampai)) && ambilTitikKas() && ingatKasPada(sampai) === null ? lpKasAkhirBulan(lpKey(sampai), true) : null; }
 const lpAdaSusulan = (K) => !!(K && K.susulan) && ['laci', 'brankas', 'rekening', 'amplop'].some((k) => Math.abs(K.susulan[k]) >= 0.5);
 /**
  * Pondasi (owner 24 Nov 2026): uang toko pada SATU tanggal lampau. Titik kas sekarang maju tiap tutup hari, jadi mesin (kasPada) tidak menghitung mundur; yang
@@ -915,10 +918,13 @@ export function lpKasPadaTanggal(iso) {
  * benar, bukan "titik kas belum disetel". Hari ini / bulan draf = neracaPada apa adanya.
  */
 export function neracaTanggal(sampai, kini, final) {
-  if (!sampai || !final || lpTutup(sampai)) return neracaPada(sampai, kini);   // Paket B: tahun yang ditutup → neracaPada membaca potret / menolak dengan sebabnya
-  const key = String(sampai).slice(0, 7); if (sampai === akhirBulanIso(key)) return neracaPada(sampai, kini, lpKasAkhirBulan(key));
+  if (!sampai || lpTutup(sampai)) return neracaPada(sampai, kini);   // Paket B: tahun yang ditutup → neracaPada membaca potret / menolak dengan sebabnya
+  // LH-3: bulan DRAF — kalau mesin menghitung kasnya (atau titik kas belum disetel) apa adanya; kalau tanggal itu lebih tua dari titik kas, akhir bulan memakai
+  // hitungan fisik tutup hari (seperti bulan final) dan tanggal lain ditolak dengan sebab yang benar — dulu "titik kas belum disetel" padahal sudah
+  if (!final) { const NP0 = neracaPada(sampai, kini); if (NP0.N.kas !== null || !ambilTitikKas()) return NP0; }
+  const key = String(sampai).slice(0, 7); if (sampai === akhirBulanIso(key)) return neracaPada(sampai, kini, lpKasAkhirBulan(key, !final));
   const NP = neracaPada(sampai, kini); if (NP.N.kas !== null) return NP;
-  const nama = lpNamaBulan(key); const kenapa = 'bulan ' + nama + ' sudah final dan titik kas sekarang lebih muda';
+  const nama = lpNamaBulan(key); const kenapa = final ? 'bulan ' + nama + ' sudah final dan titik kas sekarang lebih muda' : 'titik kas sekarang (' + tanggalPendek(ambilTitikKas().tanggal) + ') lebih muda dari tanggal itu';
   return neracaPada(sampai, kini, { kas: null, kenapa, sumber: '', tolak: 'Kas per ' + tanggalPendek(sampai) + ' belum bisa dihitung — ' + kenapa + '. Neraca akhir ' + nama + ' (hitungan fisik tutup hari akhir bulan) ada di Dokumen → Laporan berkop' });
 }
 /** Catatan neraca untuk LAYAR: tanpa kalimat kelebihan bayar (layar memajangnya sebagai pita tersendiri, tetap tampil walau neraca ditolak). */
@@ -990,12 +996,12 @@ export function laporanBerkop(jenis, keKey, rentang, kini, bayaran) {
     catatan = 'Laba bersih ' + RP(L.labaBersih) + ' = laba kotor − biaya (upah kotor, termasuk potongan QRIS ' + RP(mdr) + ') − hapus buku ± susut' + (L.lebihKurangKas ? ' ± lebih/kurang kas (selisih laci tutup hari)' : '') + (L.penyusutan || L.asetDariBiaya ? ' − penyusutan aset tetap' + (L.asetDariBiaya ? ' + uang keluar yang dipindah jadi aset tetap' : '') : '') + '.' + (L.jumlahTanpaHpp ? ' ' + L.jumlahTanpaHpp + ' baris tanpa modal (' + RP(L.omzetTanpaHpp) + ') tidak ikut.' : '');
     if (pra.length) { const lbl = lpBulanPendek(pra[0], true) + (pra.length > 1 ? ' – ' + lpBulanPendek(pra[pra.length - 1], true) : ''); baris.unshift({ nama: lbl + ' · sebelum awal buku — tidak dijumlah', n: null }); catatan += ' ' + lpKetSebelumBuku(lbl, lpLabaRentang(dari, akhirBulanIso(pra[pra.length - 1]), B).labaBersih); }
   } else if (J[0] === 'neraca') {
-    const NP = neracaPada(sampai > iso ? iso : sampai, kini, final ? lpKasAkhirBulan(keKey) : null); sub = 'per ' + tanggalPendek(NP.sampai) + (bulan.length > 1 ? ' (akhir ' + periode + ')' : '');
+    const NP = neracaPada(sampai > iso ? iso : sampai, kini, final ? lpKasAkhirBulan(keKey) : lpKasLampau(sampai, iso)); sub = 'per ' + tanggalPendek(NP.sampai) + (bulan.length > 1 ? ' (akhir ' + periode + ')' : '');
     baris = [{ nama: 'Harta', kelas: 'kel' }].concat(NP.harta.map((r) => ({ nama: r.nama, n: r.n }))).concat([{ nama: 'Jumlah harta', n: NP.aset, kelas: 'jumlah' }, { nama: 'Kewajiban & modal', kelas: 'kel' }]).concat(NP.pasiva.map((r) => ({ nama: r.nama, n: r.n }))).concat([{ nama: 'Jumlah kewajiban & modal', n: NP.aset === null ? null : NP.kewajiban + NP.modal + NP.labaDitahan, kelas: 'jumlah' }]);
     catatan = catatanNeracaBerkop(NP); tolak = NP.tolak;
   } else {
     // 39b no. 36: bulan FINAL — kas awal & akhir dari hitungan fisik tutup hari akhir bulan (lpKasAkhirBulan), sama dengan kas neraca bulan itu
-    const KA = final ? lpKasAkhirBulan(keKey) : null, KW = final ? lpKasAkhirBulan(lpGeserBulan(bulan[0], -1)) : null;
+    const KA = final ? lpKasAkhirBulan(keKey) : lpKasLampau(sampai, iso), KW = final ? lpKasAkhirBulan(lpGeserBulan(bulan[0], -1)) : null;
     const K = lpArusRentang(dari, sampai, B); const sebelumIso = ugTambahHari(dari, -1); const kasAwal = KW ? KW.kas : lpKasPadaLintas(sebelumIso); const kasAkhir = KA ? KA.kas : ingatKasPada(sampai > iso ? null : sampai); const selisih = kasAwal === null || kasAkhir === null ? null : kasAkhir - (kasAwal + K.bersih);
     // tinjauan 39b UU36-1: bagian penyesuaian yang = selisih laci tutup hari di dalam periode bernama seperti di laba-rugi (Lebih/kurang kas, no. 38), bukan
     // "bukan uang yang bergerak"; sisanya (titik kas disetel ulang, mis. catat isi rekening) tetap penyesuaian titik kas. Angka kas tidak berubah.
