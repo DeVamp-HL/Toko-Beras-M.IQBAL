@@ -126,6 +126,9 @@ var SM1 = dbStokMin(KINI); var PE = smPeta();
 ok('5: per barang: Angsa minimum kg (sisa < minimum → di bawah) · Kembang hari = hari tersisanya (≤ → di bawah); isian rusak dibuang', SM1.daftar.some(function (x) { return x.nama === 'Angsa' && x.cek.kenapa === 'jumlah'; }) && SM1.daftar.some(function (x) { return x.nama === 'Kembang' && x.cek.kenapa === 'hari'; }) && !PE['karung|Rusak'] && !PE['karung|X'] && SM1.nSendiri === 2, J([SM1.daftar, PE]));
 var DS1 = dbStok(KINI);
 ok('5: kartu Stok per merek memakai batas yang sama (awas = di bawah stok minimum)', DS1.merek.filter(function (m) { return m.awas; }).map(function (m) { return m.nama; }).sort().join() === SM1.daftar.filter(function (x) { return x.jenis === 'karung'; }).map(function (x) { return x.nama; }).sort().join(), J(DS1.merek));
+var DS0k = denganCacheSementara([{ koleksi: 'penyesuaianStok', data: { id: 'db1k', tanggal: '2026-11-18', jam: '10:00', merk: 'Kembang', selisihKg: -39.4, alasan: 'uji DB-1' } }], function () { return { S: dbStok(KINI), P: smBawahDari(daftarBarang()).daftar.filter(function (x) { return x.jenis === 'karung'; }).map(function (x) { return x.nama; }) }; });
+var kem0 = DS0k.S.merek.find(function (m) { return m.nama === 'Kembang'; });
+ok('DB-1 kartu Stok per merek: merek yang habis (0 kg) tapi masih laku tetap tampil MERAH (sama dengan Perlu perhatian), bukan hilang', !!kem0 && Math.abs(kem0.kg) <= 0.004 && kem0.awas === true && DS0k.P.every(function (n) { return DS0k.S.merek.some(function (m) { return m.nama === n && m.awas; }); }), J([kem0, DS0k.P]));
 var Pp1 = susunPerhatian().find(function (x) { return /stok minimum/.test(x.teks); });
 ok('5: Perlu perhatian ikut angka per barang', !!Pp1 && Pp1.nilai === SM1.n + ' barang', J(Pp1));
 var sa = susunAturStokMinimum({ 'karung|Angsa': { cara: 'min', n: '1.250' }, 'karung|Kembang': { cara: 'hari', n: '5' }, 'kemasan|K': { cara: 'bawaan', n: '9' } }, W);
@@ -199,6 +202,8 @@ STATIS = [
     ('DB-2: tiap 5 menit Dasbor dihitung ulang (kpi/rapor berjam), bukan cuma dilukis', 'ringkasan', ["if (sebab === 'menit' && dbKunciJam !== dbKunciTambahan('banding', k) && !dasbor.sedangAtur()) dbHasil = null;"]),
     ('headline: bagian Perlu perhatian menggulir ke panelnya, atau menyebut bahwa ia disembunyikan', 'kisi', ["akar.querySelector('.pn[data-pn=\"kPerhatian\"]')", "Perlu perhatian disembunyikan dari Dasbor"]),
     ('Dasbor = kartu lama UTUH sebagai panel (kartuPenuh) di kisi · cap per kartu · Enam bulan · stok minimum', 'dasbor', ['pasangKisi(', 'akar.innerHTML = kisi.html(D, perhatianKini, capKini)', 'kHari: () => kartuHari(D.hari)', 'kartuPenuh(', 'db-cap', 'kartuEnam(', 'smTujuan']),
+    ('DB-1 (penyanggah 3 Des, pilihan owner): merek 0 kg yang masih laku dirangkum SATU baris merah, enam baris merah untuk merek yang masih ada', 'dasbor',
+     ["const awas = satuDaftar ? [] : S.merek.filter((m) => m.awas && !nolKg(m))", "const habisLaku = satuDaftar ? [] : S.merek.filter((m) => m.awas && nolKg(m))", 'data-k="db-stok-habis-laku"', "+ awas.map(baris).join('') + barisHabisLaku"]),
     ('app.js memberi Ringkasan keadaan data (cap)', 'app', ['dataPer:']),
     ('firebase.js mencatat jam terakhir tersambung', 'fb', ['dataPer', 'miqbal_baru_terakhir_tersambung']),
     ('Stok: lembar stok minimum per barang', 'stok', ['stokMin', 'kartuStokMinimum(']),
@@ -237,12 +242,14 @@ RUSAK = [
     ('tinggi otomatis tidak mengembalikan ke isi', WG, "export function wgTinggiOtomatis(daftar, i) { return daftar.map((x, n) => (n !== i ? x : { id: x.id, w: x.w, h: null })); }", "export function wgTinggiOtomatis(daftar, i) { return daftar.slice(); }"),
     ('Perlu perhatian: yang merah tidak didahulukan', WG, "baris: P.slice().sort((a, b) => (b.awas ? 1 : 0) - (a.awas ? 1 : 0)).slice(0, 4)", "baris: P.slice(0, 4)"),
     ('headline turun ditulis naik', DL, "(K.pct > 0 ? 'naik ' : 'turun ')", "('naik ')"),
+    ('DB-1: merek 0 kg yang masih laku hilang dari kartu Stok', DL, "(Math.abs(b.sisa) > 0.004 || b.laju > 0))", "Math.abs(b.sisa) > 0.004)"),
     ('DB-2: target omzet hari ini beku di jam catatan terakhir', DL, "const DB_BERJAM = ['banding', 'kpi', 'rapor'];", "const DB_BERJAM = ['banding'];"),
     ('headline paling mendesak = yang pertama, bukan yang awas', DL, "const top = P.find((x) => x.awas) || P[0];", "const top = P[0];"),
 ]
 RUSAK_STATIS = [
     ('widget tanpa tekan lama', 'kisi', 'TEKAN_LAMA', 'TAHAN_X'),
     ('Dasbor kembali ke kartu tetap (tanpa kisi)', 'dasbor', 'pasangKisi(', 'pasangKisiX('),
+    ('DB-1: merek 0 kg memenuhi enam baris merah lagi', 'dasbor', 'S.merek.filter((m) => m.awas && !nolKg(m))', 'S.merek.filter((m) => m.awas)'),
     ('HP memakai ukuran tarikan Mac', 'css', 'grid-column: auto !important; grid-row-end: auto !important;', ''),
     ('tanpa pegangan sudut', 'kisi', 'data-pn-tarik="wh"', 'data-pn-x="wh"'),
     ('Ringkasan tanpa dbTambahan', 'ringkasan', 'dbTambahan(', 'dbTambahanX('),

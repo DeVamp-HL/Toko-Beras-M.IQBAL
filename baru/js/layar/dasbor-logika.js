@@ -150,7 +150,8 @@ export function dbBulanIni(kini, SR) {
 /** STOK: kg per merek & perkiraan hari tersisa (Stok › Gudang), wadah literan (Stok › Wadah literan) + cek wadah hari tutup aktif (Tutup hari). */
 export function dbStok(kini) {
   const SMP = smPeta(); const SMB = smHariBawaan();
-  const merek = daftarBarang().filter((b) => b.jenis === 'karung' && !b.wadahStok && Math.abs(b.sisa) > 0.004)
+  // DB-1: merek yang habis (0 kg) tapi masih laku TETAP ikut — aturan buang baris yang sama dengan Perlu perhatian (smBawahDari)
+  const merek = daftarBarang().filter((b) => b.jenis === 'karung' && !b.wadahStok && (Math.abs(b.sisa) > 0.004 || b.laju > 0))
     .map((b) => { const C = smCek({ kunci: smKunci('karung', b.kunci), sisa: b.sisa, laju: b.laju }, SMP, SMB);   // owner 26 Nov 2026 (B127): batas = stok minimum per barang
       return { nama: b.nama, kg: b.sisa, laju: b.laju, hari: b.hariHabis, minus: b.sisa < 0, awas: C.bawah, batasTeks: C.batas.teks, urut: C.minus ? -1 : C.kenapa === 'hari' ? C.hari : C.kenapa === 'jumlah' ? 0.5 : 1e6 }; })
     .sort((a, b) => b.kg - a.kg || a.nama.localeCompare(b.nama));

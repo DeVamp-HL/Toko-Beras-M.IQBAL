@@ -213,15 +213,23 @@ export function pasangDasbor(akar, opsi) {
     // dua kelompok supaya 10 detik cukup: yang HAMPIR HABIS dulu (hari tersisa tersedikit), lalu yang TERBANYAK di gudang; bilah satu skala kg
     // P3 B97: urut "hampir habis" = dua kelompok lama (di bawah minimum dulu, lalu terbanyak); "terbanyak" / "nama" = satu daftar (12 teratas), yang awas tetap merah
     const cara = urut.stok; const satuDaftar = cara !== 'habis';
-    const awas = satuDaftar ? [] : S.merek.filter((m) => m.awas).sort((a, b) => a.urut - b.urut || a.kg - b.kg).slice(0, 6);   // owner 26 Nov 2026 (B127): di bawah stok minimum per barang
-    const banyak = satuDaftar ? dbUrutkan('stok', S.merek, cara).slice(0, 12) : S.merek.filter((m) => awas.indexOf(m) < 0).slice(0, 6);
+    // DB-1 (penyanggah 3 Des 2026, pilihan owner): merek 0 kg yang masih laku dirangkum SATU baris merah — dulu memenuhi 6 baris merah dan mendorong keluar
+    // merek yang benar-benar hampir habis (masih bisa dibelikan). Buku minus tetap di baris merah (kg < 0).
+    const nolKg = (m) => Math.abs(m.kg) <= 0.004;
+    const habisLaku = satuDaftar ? [] : S.merek.filter((m) => m.awas && nolKg(m)).sort((a, b) => b.laju - a.laju);
+    const awas = satuDaftar ? [] : S.merek.filter((m) => m.awas && !nolKg(m)).sort((a, b) => a.urut - b.urut || a.kg - b.kg).slice(0, 6);   // owner 26 Nov 2026 (B127): di bawah stok minimum per barang
+    const banyak = satuDaftar ? dbUrutkan('stok', S.merek, cara).slice(0, 12) : S.merek.filter((m) => awas.indexOf(m) < 0 && habisLaku.indexOf(m) < 0).slice(0, 6);
     const maks = Math.max(1, ...awas.concat(banyak).map((m) => Math.max(0, m.kg)));
-    const sisa = S.merek.length - awas.length - banyak.length;
-    const baris = (m, i) => '<div class="db-baris db-ketuk' + (m.awas ? ' awas-teks' : '') + '"' + daftar('stok:' + m.nama, { judul: m.nama, baris: [['Sisa menurut buku', dbKg(m.kg)], ['Laju jual', m.laju > 0 ? dbKg(m.laju) + '/hari' : 'tidak ada gerak keluar']].concat([['Perkiraan', m.minus ? 'buku MINUS — cocokkan' : dbHari(m.hari)]]).concat(m.batasTeks ? [['Stok minimum', m.batasTeks]] : []), tujuan: S.tujuan, ke: S.sumber }) + '>'
+    const sisa = S.merek.length - awas.length - banyak.length - habisLaku.length;
+    const barisHabisLaku = !habisLaku.length ? '' : '<div class="db-baris db-ketuk awas-teks" data-k="db-stok-habis-laku"' + daftar('stok:habisLaku', { judul: 'Habis (0 kg) tapi masih laku · ' + habisLaku.length + ' merek',
+        baris: habisLaku.map((m) => [m.nama, m.laju > 0 ? dbKg(m.laju) + '/hari' : 'tidak ada gerak keluar']), tujuan: S.tujuan, ke: S.sumber }) + '>'
+      + '<span class="db-nama">Habis (0 kg), masih laku</span><span class="ket">' + esc(habisLaku.slice(0, 3).map((m) => m.nama).join(', ') + (habisLaku.length > 3 ? ', …' : '')) + '</span>'
+      + '<span class="db-nilai">' + esc(habisLaku.length + ' merek') + ' ›</span></div>';
+    const baris = (m, i) => '<div class="db-baris db-ketuk' + (m.awas ? ' awas-teks' : '') + '"' + daftar('stok:' + m.nama, { judul: m.nama, baris: [['Sisa menurut buku', dbKg(m.kg)], ['Laju jual', m.laju > 0 ? dbKg(m.laju) + '/hari' : 'tidak ada gerak keluar']].concat([['Perkiraan', m.minus ? 'buku MINUS — cocokkan' : m.kg <= 0.004 ? 'sudah habis di buku' : dbHari(m.hari)]]).concat(m.batasTeks ? [['Stok minimum', m.batasTeks]] : []), tujuan: S.tujuan, ke: S.sumber }) + '>'
       + '<span class="db-nama">' + esc(m.nama) + '</span><svg class="db-bilah" viewBox="0 0 100 10" preserveAspectRatio="none"><rect class="db-rel" x="0" y="4" width="100" height="2"></rect><rect class="db-tumbuh-x db-stok-isi' + (m.awas ? ' awas' : '') + '" style="--i:' + i + '" x="0" y="1.5" width="' + dbPersen(Math.max(0, m.kg), maks).toFixed(2) + '" height="7"></rect></svg>'
-      + '<span class="db-nilai">' + esc(dbKg(m.kg) + ' · ' + (m.minus ? 'minus' : dbHari(m.hari))) + '</span></div>';
+      + '<span class="db-nilai">' + esc(dbKg(m.kg) + ' · ' + (m.minus ? 'minus' : m.kg <= 0.004 ? 'habis' : dbHari(m.hari))) + '</span></div>';
     const isi = !S.merek.length ? '<div class="menolak">Belum ada beras karung di buku gudang.</div>'
-      : (awas.length ? '<div class="db-sub awas-teks">Di bawah stok minimum · ' + esc(S.batasTeks || ('≤ ' + S.ambangHari + ' hari')) + ' · atau buku minus</div>' + awas.map(baris).join('') : '<div class="ket">Tidak ada merek di bawah stok minimum (' + esc(S.batasTeks || ('≤ ' + S.ambangHari + ' hari')) + ').</div>')
+      : (awas.length || habisLaku.length ? '<div class="db-sub awas-teks">Di bawah stok minimum · ' + esc(S.batasTeks || ('≤ ' + S.ambangHari + ' hari')) + ' · atau buku minus</div>' + awas.map(baris).join('') + barisHabisLaku : '<div class="ket">Tidak ada merek di bawah stok minimum (' + esc(S.batasTeks || ('≤ ' + S.ambangHari + ' hari')) + ').</div>')
         + (banyak.length ? '<div class="db-sub">' + (satuDaftar ? (cara === 'kg' ? 'Semua merek · terbanyak dulu' : 'Semua merek · menurut nama') + (S.merek.some((m) => m.awas) ? ' · merah = di bawah stok minimum' : '') : 'Terbanyak di gudang') + '</div>' + banyak.map((m, i) => baris(m, i + awas.length)).join('') : '');
     return '<div class="kartu db-kartu db-stok">' + kepala('Stok per merek', S.periode, 'sumber:stok', S.sumber, S.tujuan, tetap()) + (S.merek.length > 1 ? pitaUrut('stok') : '') + isi
       + (sisa > 0 ? '<div class="ket db-ketuk" data-db-ke="sumber:stok">' + esc('+' + sisa + ' merek lain di Stok › Gudang') + ' ›</div>' : '')
