@@ -33,7 +33,7 @@ import { rwTerbesar } from './riwayat-logika.js';
 import { ckHppLewat } from './stok-catat-logika.js';
 import { aturHarga } from './harga-logika.js';
 import { JAM_BUKA, JAM_TUTUP } from './ringkasan-logika.js';
-import { ambilPengeluaranHarian, cacheMentah, ingatStokKarung, ingatStokKemasan, ingatPerVersi, catatanPertama } from '../data/toko.js';
+import { ambilPengeluaranHarian, ingatStokKarung, ingatStokKemasan, ingatPerVersi, catatanPertama } from '../data/toko.js';
 import { RP, ANGKA, hariIniIso, tanggalPendek } from '../inti/format.js';
 import { akhirBulanIso } from '../mesin/pembantu.js';
 
@@ -331,8 +331,6 @@ export function klNotaTerbesar(rentang, kini, n) {
 // ---------- 15 · lama pemenuhan pesanan (ringkas untuk Dasbor) ----------
 export const klLamaPesanan = (kini) => poLamaPenuhi(kini, 90);
 export { bpHariTeks };
-/** Setelan owner tersimpan apa adanya (untuk lembar Atur). */
-export const klDokAtur = () => cacheMentah('aturan').find((d) => String(d.id) === KL_ID) || null;
 
 // ---------- A121 · modal tertahan di stok dalam rupiah (owner 27 Nov 2026, paket sisa sensus) ----------
 const KL_TITIK_MAKS = 62;   // rentang panjang (mis. Tahun ini) dirata-rata dari paling banyak 62 hari berjarak sama — disebut di kalimat, bukan diam-diam
