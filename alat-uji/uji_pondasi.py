@@ -536,6 +536,7 @@ STATIS = [
     ('Menu: owner menulis pembagian tugas, staf membacanya di tablet', 'menu', ['data-k="tgs-daftar"', 'tgsSimpan: () => tulis(S.susunTugas(st().tgsDraf || {}, waktu()))', 'function kartuTugas()', 'data-k="staf-tugas"', '${lembar}${daftar}${lembarT}${tugas}', '</div>${kartuTugas()}`;']),
     ('percobaan tidak masuk daftar baca staf (owner saja)', 'rules', ["'produkArsip', 'bukuPegangan', 'rutin'] && staf(['ben', 'karyawan'])"]),   # v25 (paket P6): + rutin
     ('Pondasi memasang kartu Upah & antar + Harta pribadi (paket kelima), dibungkus sendiri', 'laporan', ['data-k="pd-upah-antar"', 'data-k="pd-upah"', 'data-k="pd-antar"', 'data-k="pd-pribadi"', "aman('upah', () => PD.pdUpah(kini()))", "aman('antar', () => PD.pdAntar(kini()))", "aman('pribadi', () => PD.pdPribadi(kini()))", 'data-aksi="pdPribadiSimpan"', '${rantai}${janji}${upahAntar}${luar}']),
+    ('LL-6: SIMPAN harta pribadi tanpa mengetik tidak menghapus angka tersimpan', 'laporan', ["pdPribadiSimpan: ({ kunci }) => { const dp = st().drafPribadi; if (!dp || dp.key !== kunci) { set({ kabar: 'Tidak ada yang diubah', kabarAwas: true }); return; }"]),
     ('Pondasi memasang kartu Nilai tambah + skenario harga beli naik (paket keenam)', 'laporan', ['data-k="pd-nilai"', 'data-k="pdn-tambah"', 'data-k="pdn-r-${x.id}"', 'data-k="pdn-kemas"', "aman('nilai tambah', () => PD.pdNilaiTambah(kini()))", 'data-k="pd-beli"', 'data-k="pdh-${x.naikPct}"']),
     ('laporan-logika mengimpor geJenis yang dipakai jenisRentang (bundel uji tidak melihat impor yang hilang)', 'laporanL', ["import { geRingkas, geBaris, geJenis } from './grosir-ecer-logika.js';", 'lpNotaKeMerek(p, g[geJenis(p)], luar)']),
     ('Pondasi memasang kartu Pihak + Tinjauan bulanan (paket ketujuh), dibungkus sendiri', 'laporan', ['data-k="pd-pihak"', 'data-k="pd-tinjauan"', "aman('pihak', () => PD.pdPihak(kini()))", "aman('tinjauan', () => PD.pdTinjauan(kini()))", 'tjSimpan: () => tulis(PD.pdSusunTinjauan(st().tjDraf || {}, waktu(), kini()))', 'phSimpan: () => tulis(PD.pdSusunPihak(st().phDraf || {}, waktu()))', "'drafPribadi', 'phDraf', 'tjDraf'], []);", '${organisasi}${lembarPh}${pihak}${rantai}${janji}${upahAntar}${luar}', '${hero}${lembarTj}${tinjauan}${atur}']),
@@ -682,6 +683,7 @@ RUSAK = [
     ('Dasbor: pondasi dihitung ulang tiap ganti rentang', DL, "pondasi: lama.pondasi, tren: k('tren') };", "pondasi: k('pondasi'), tren: k('tren') };"),
 ]
 RUSAK_STATIS = [
+    ('LL-6: SIMPAN tanpa mengetik menghapus harta pribadi', 'laporan', "const dp = st().drafPribadi; if (!dp || dp.key !== kunci) { set({ kabar: 'Tidak ada yang diubah', kabarAwas: true }); return; } return tulis(PD.susunPribadi(kunci, dp.n, waktu())); },", "return tulis(PD.susunPribadi(kunci, st().drafPribadi && st().drafPribadi.key === kunci ? st().drafPribadi.n : '', waktu())); },"),
     ('Laporan tanpa kartu Pelanggan di layar lebar', 'laporan', 'h`${daftar}${risiko}${pelanggan}${nilaiTambah}`', 'h`${daftar}${risiko}${nilaiTambah}`'),
     ('Laporan tanpa tab Pondasi', 'laporan', "s.keluarga === 'pondasi' ? gambarPondasi(s, L) : ", ''),
     ('Dasbor tanpa kartu Pondasi', 'dasbor', 'kartuPondasi(D.pondasi)', "''"),

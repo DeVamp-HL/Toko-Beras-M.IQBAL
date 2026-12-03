@@ -176,7 +176,7 @@ export function pasangLayarLaporan(akar, opsi) {
     pcKetik: (v, el) => { const a = Object.assign({}, st().pcDraf || PD.pdDrafPercobaan('', iso())); const k = el.dataset.kolom; a[k] = k === 'mulai' || k === 'selesai' ? (/^\d{4}-\d{2}-\d{2}$/.test(v) ? v : '') : String(v).slice(0, PD.pdPercobaanMaks().teks + 50); set({ pcDraf: a }); },
     // paket kelima (owner 25 Nov 2026): harta pribadi owner per kuartal — isian owner, disimpan di aturanToko/pondasi
     pdPribadiKetik: (v, el) => set({ drafPribadi: { key: el.dataset.kunci, n: v } }),
-    pdPribadiSimpan: ({ kunci }) => tulis(PD.susunPribadi(kunci, st().drafPribadi && st().drafPribadi.key === kunci ? st().drafPribadi.n : '', waktu())),
+    pdPribadiSimpan: ({ kunci }) => { const dp = st().drafPribadi; if (!dp || dp.key !== kunci) { set({ kabar: 'Tidak ada yang diubah', kabarAwas: true }); return; } return tulis(PD.susunPribadi(kunci, dp.n, waktu())); },   // LL-6: kotak yang cuma berisi angka tersimpan ≠ dikosongkan
     // paket ketujuh (owner 25 Nov 2026): pihak yang berkepentingan (catatan owner per pihak) & tinjauan bulanan (catatan + potret lampu)
     phUbah: ({ kunci }) => set({ phDraf: PD.pdDrafPihak(kini(), kunci || ''), yakinPh: null, kabar: '' }), phBatal: () => set({ phDraf: null }),
     phKetik: (v, el) => { const a = Object.assign({}, st().phDraf || PD.pdDrafPihak(kini(), '')); a[el.dataset.kolom] = String(v).slice(0, PD.pdPihakMaks().teks + 50); set({ phDraf: a }); },
