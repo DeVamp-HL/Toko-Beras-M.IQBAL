@@ -16,8 +16,8 @@
 .adegan { width: 100%; height: auto; display: block; overflow: visible; }
 /* transform-box TIDAK dipasang menyeluruh: elemen ber-atribut transform (tangan yang dicerminkan) harus tetap berporos di titik asal gambar.
    Hanya yang diskalakan/diputar terhadap kotaknya sendiri yang memakai fill-box + poros eksplisit. */
-.adegan .isi-kantong, .adegan .ikatan, .adegan .kantong-isi, .adegan .grup-bayar, .adegan .jatuh, .adegan .keranjang-belanja, .adegan .ayun { transform-box: fill-box; }
-.adegan .jatuh, .adegan .ayun { transform-origin: 50% 50%; } .adegan .keranjang-belanja { transform-origin: 50% 100%; }
+.adegan .isi-kantong, .adegan .ikatan, .adegan .kantong-isi, .adegan .grup-bayar, .adegan .jatuh, .adegan .keranjang-belanja { transform-box: fill-box; }
+.adegan .jatuh { transform-origin: 50% 50%; } .adegan .keranjang-belanja { transform-origin: 50% 100%; }
 .adegan .badan, .adegan .kotak-adegan, .adegan .badan-keranjang, .adegan .ponsel, .adegan .kertas { fill: var(--seg-aktif); stroke: var(--emas-garis); stroke-width: 2; stroke-linejoin: round; }
 .adegan .leher { fill: var(--seg-aktif); stroke: var(--emas-garis); stroke-width: 2; stroke-linejoin: round; }
 .adegan .lipat, .adegan .anyam, .adegan .baris-bon, .adegan .ruas { fill: none; stroke: var(--emas-garis); stroke-width: 1.2; stroke-linecap: round; opacity: 0.55; }
@@ -91,21 +91,7 @@
 .adegan.terima.bon .alat-pindah { animation-name: alatBerpindahBon; }
 @keyframes alatBerpindahBon { 0% { transform: translateX(250px) rotate(8deg); opacity: 0; } 8% { opacity: 1; } 30%, 44% { transform: translateX(20px) rotate(8deg); } 60% { transform: translateX(-34px) rotate(-3deg) scale(1.08); } 72%, 100% { transform: translateX(-34px) rotate(0deg) scale(1); opacity: 1; } }
 
-/* ---- KARUNG diangkut → pembeli memberi → jadi alat bayar ---- */
-.adegan.angkut .grup-angkut, .adegan.angkut .grup-beri, .adegan.angkut .grup-terima { transform-box: view-box; will-change: transform, opacity; }
-.adegan.angkut .grup-angkut { animation: karungDiangkut var(--lama, 3100ms) cubic-bezier(.3,.1,.3,1) both; }
-@keyframes karungDiangkut { 0% { transform: translate(-220px, -6px); } 36% { transform: translate(-76px, -6px); } 44%, 100% { transform: translate(-76px, 4px); } }
-.adegan.angkut .ayun { animation: ayun 340ms ease-in-out 3 alternate both; }
-@keyframes ayun { from { transform: translateY(0) rotate(-1.5deg); } to { transform: translateY(-7px) rotate(1.5deg); } }
-.adegan.angkut .grup-angkut .tangan { animation: lepasTangan var(--lama, 3100ms) linear both; }
-@keyframes lepasTangan { 0%, 44% { opacity: 1; } 54%, 100% { opacity: 0; } }
-.adegan.angkut .grup-beri { animation: pembeliMemberi var(--lama, 3100ms) cubic-bezier(.3,.1,.3,1) both; }
-@keyframes pembeliMemberi { 0%, 42% { transform: translateX(220px); opacity: 0; } 58%, 72% { transform: translateX(84px); opacity: 1; } 88%, 100% { transform: translateX(230px); opacity: 0; } }
-.adegan.angkut .bawaan { animation: bawaanPindah var(--lama, 3100ms) linear both; }
-@keyframes bawaanPindah { 0%, 66% { opacity: 1; } 74%, 100% { opacity: 0; } }
-.adegan.angkut .grup-terima { animation: tokoMenerima var(--lama, 3100ms) cubic-bezier(.3,.1,.3,1) both; }
-@keyframes tokoMenerima { 0%, 46% { transform: translateX(-220px); opacity: 0; } 60%, 74% { transform: translateX(8px); opacity: 1; } 90%, 100% { transform: translateX(-220px); opacity: 0; } }
-.adegan.angkut .grup-bayar { animation-name: jadiUangKarung; }
+/* jadiUangKarung: alat bayar muncul (dipakai adegan muat — kendaraan pergi → jadi alat bayar) */
 @keyframes jadiUangKarung { 0%, 72% { opacity: 0; transform: scale(0.1) rotate(-20deg); } 84% { opacity: 1; transform: scale(1.2) rotate(4deg); } 92%, 100% { opacity: 1; transform: scale(1) rotate(0deg); } }
 
 /* buka karung: diangkat dari tumpukan gudang → mendarat & dibuka di belakang wadah; angka tumpukan berganti */
