@@ -663,6 +663,7 @@ ok('T: mengikat karcis kedua DITOLAK; parkir DITOLAK; catat nota biasa DITOLAK m
 ok('T: keranjang kosong → simpan rincian DITOLAK', /Tambahkan barangnya dulu/.test(susunRinciDokumen(s, W).tolak));
 terap(pakaiTebakan(s, tebakanKarcis(690000).find(function (t) { return t.label === 'Karung 50 kg Angsa × 1'; })));
 ok('T: tebakan mengisi keranjang: 1 baris karung Angsa 50 kg 690.000 → PAS', s.keranjang.length === 1 && s.keranjang[0].trx.hargaTotal === 690000 && hitungKarcis(s).pas, JSON.stringify(hitungKarcis(s)));
+ok('JI-12: kolom layar pakaiGrosir tidak ikut dokumen rincian karcis (satu daftar dengan nota)', !susunRinciDokumen(Object.assign({}, s, { keranjang: s.keranjang.map(function (b) { return Object.assign({}, b, { trx: Object.assign({}, b.trx, { pakaiGrosir: true }) }); }) }), W).dokumen.some(function (d) { return d.koleksi === 'penjualan' && 'pakaiGrosir' in d.data; }));
 var RR = susunRinciDokumen(s, W); var brs = RR.dokumen.filter(function (d) { return d.koleksi === 'penjualan' && d.data.asalDarurat; }); var asli = RR.dokumen[RR.dokumen.length - 1].data;
 ok('tinjauan no. 9: buka kredit SEKALI tidak menyeberang — SIMPAN RINCIAN, mengikat karcis, dan Pembeli lain dengan keranjang kosong melepasnya',
   RR.patch && RR.patch.kreditDibuka === false && ikatKarcis(Object.assign({}, s, { karcis: null, tukar: null, kreditDibuka: true }), 'k2', s.sekarang).kreditDibuka === false
@@ -1450,6 +1451,7 @@ if __name__ == '__main__':
     js = bundel_baru.bundel(MODUL)
     if '--kontrol' in sys.argv:
         rusak = {
+            'JI-12: rincian karcis membawa kolom layar pakaiGrosir': js.replace("const kcBersih = (t) => { const d = Object.assign({}, t); KOLOM_LAYAR_BARIS.forEach((k) => { delete d[k]; }); return d; };", "const kcBersih = (t) => { const d = Object.assign({}, t); ['label', 'satuan'].forEach((k) => { delete d[k]; }); return d; };"),
             'KDM-1: tombol "nilainya memang berubah" tidak pernah tampil (susulan macet)': js.replace("/MELEBIHI yang belum tercatat/.test(alasanTolak(s) || '')); }", "false); }"),
             # ---- Tahap 6 (owner 25 Nov 2026): "50 kg hanya tampilan" — berat asli karung per kedatangan
             'Tahap 6: baris karung memotong karung × 50 (bukan berat asli)': js.replace("const totalKg = baAda(chip.kunci) ? baKgKarung(chip.kunci, chip.berat, j, kgDipegangKarung(chip.kunci)) : j * chip.berat;", "const totalKg = j * chip.berat;"),
@@ -1610,7 +1612,7 @@ if __name__ == '__main__':
             'sisa nota ini = TOTAL (uang yang diterima tidak dikurangkan)': js.replace("sisaNota = nota.total - bb.nominal;", "sisaNota = nota.total;"),
             'saldo bon tanpa tanggal saat struk disusun': js.replace(" baris('  per ' + formatTanggal(sisaBonPer), '', { jenis: 'catatan' });", ""),
             'pembatalan tidak melepas pelunasan sebagian': js.replace("[].concat(notaTerakhir.piutangId || []).forEach((id) => hapus.push({ koleksi: 'piutangMutasi', id }));", ""),
-            'isian layar bocor ke dokumen (label/satuan)': js.replace("['label', 'satuan', 'jumlah', 'hargaSatuan', 'hargaAsli', 'nego', 'setengahDari', 'setengahHargaBaru', 'pecahan', '_takaran', 'pakaiGrosir'].forEach((k) => { delete d[k]; });", ""),   # putaran 27: + bendera ½ karung
+            'isian layar bocor ke dokumen (label/satuan)': js.replace("    KOLOM_LAYAR_BARIS.forEach((k) => { delete d[k]; });", ""),   # putaran 27: + bendera ½ karung
             # ---- owner 18 Nov: pesanan JADI NOTA, lunas dari notanya ----
             'label pesanan kembali DIBAYAR': js.replace("dibayar: 'JADI NOTA', batal: 'BATAL' };", "dibayar: 'DIBAYAR', batal: 'BATAL' };"),
             'pesanan bon dianggap lunas': js.replace("if (baris.every((p) => caraBayarKunci(p) !== 'kredit')) return lunas;", "return lunas;"),

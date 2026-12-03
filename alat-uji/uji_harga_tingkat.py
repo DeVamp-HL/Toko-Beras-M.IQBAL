@@ -267,7 +267,7 @@ RUSAK = [
     ('grosir ditumpuk / dipakai walau lebih mahal', JL, "  if (GR && GR.harga < hargaDasar) {", "  if (GR) {"),
     ('saran grosir muncul walau tidak lebih murah', JL, "if (!G || !(G.harga < b.trx.hargaAsli)) return null;", "if (!G) return null;"),
     ('jenjang terkecil yang dipakai (bukan terbesar yang tercapai)', HT, "return J.filter((x) => n >= x.min).sort((a, b) => b.min - a.min)[0] || null; }", "return J.filter((x) => n >= x.min).sort((a, b) => a.min - b.min)[0] || null; }"),
-    ('tanda keranjang ikut tersimpan di nota', JL, "'_takaran', 'pakaiGrosir'].forEach((k) => { delete d[k]; });", "'_takaran'].forEach((k) => { delete d[k]; });"),
+    ('tanda keranjang ikut tersimpan di nota', JL, "'_takaran', 'pakaiGrosir'];", "'_takaran'];"),
     ('rebuild melupakan tanda grosir', JL, "upahRepack: t.upahRepack, pakaiGrosir: !!t.pakaiGrosir },", "upahRepack: t.upahRepack },"),
     ('Ben boleh mengatur harga grosir', HT, "  if (u.jenis === 'grosir' && !owner) return { tolak: 'Harga grosir per jumlah karung diatur owner saja' };\n", ""),
     ('ubahan lain membuang harga grosir', HT, "    grosir: htSalin(A.grosir || {}),\n", ""),

@@ -588,6 +588,8 @@ export function tekanTuts(s, t) {
 }
 export const angkaKetik = (teks) => parseFloat(String(teks || '').replace(',', '.')) || 0;
 /** Rupiah yang diketik bebas ("1.380.000", "1380000", "Rp 1.380.000") → bilangan bulat. */
+/** Kolom LAYAR di baris keranjang yang tidak ikut dokumen nota (JI-12: satu daftar untuk nota & rincian karcis — dulu rincian karcis membawa pakaiGrosir). */
+export const KOLOM_LAYAR_BARIS = ['label', 'satuan', 'jumlah', 'hargaSatuan', 'hargaAsli', 'nego', 'setengahDari', 'setengahHargaBaru', 'pecahan', '_takaran', 'pakaiGrosir'];
 export const angkaRupiah = (teks) => Math.round(Number(String(teks || '').replace(/[^\d]/g, '')) || 0);
 
 /**
@@ -1321,7 +1323,7 @@ export function susunNotaDokumen(s, w) {
   const dokumen = []; let tolakPecah = ''; const takaranPertama = {};
   items.forEach((t) => {
     const d = Object.assign({}, t);
-    ['label', 'satuan', 'jumlah', 'hargaSatuan', 'hargaAsli', 'nego', 'setengahDari', 'setengahHargaBaru', 'pecahan', '_takaran', 'pakaiGrosir'].forEach((k) => { delete d[k]; });
+    KOLOM_LAYAR_BARIS.forEach((k) => { delete d[k]; });
     // putaran 27 (Bagian 4): ½ karung — 1 × 50 kg dipecah jadi 2 × 25 kg (penyusun Adukan) di kiriman yang sama; modal baris = modal 25 kg hasil pecahan
     if (t.setengahDari) { const pc = skPecah(t, w); if (pc.tolak) tolakPecah = tolakPecah || pc.tolak; else { d.dariSetengah = pc.idProduksi; d.hppTotalSaatJual = Math.round(pc.hppPerUnit); pc.dokumen.forEach((x) => dokumen.push(x)); } }
     d.id = w.idUnik(); d.trxId = trxId; d.tanggal = w.tanggal; d.jam = w.jam; d.caraBayar = cara; d.namaPelanggan = nama;
