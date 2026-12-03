@@ -83,7 +83,9 @@ const lpMdrRentang = (dari, sampai) => ambilPengeluaranHarian().reduce((a, h) =>
 // (potret untuk bulan yang ditutup, mesin untuk sisanya); uji_potret_tahun.py menjaga Σ bulan = rentang mesin sebelum arsip. Tahun yang ditutup TANPA potret
 // disebut (angkanya hanya di berkas arsip & cadangan), tidak digambar Rp0.
 const lpTutup = (key) => tahunDiarsip(key);   // tahun yang catatannya DIARSIP tutup buku sistem ini (toko.js)
-const lpBulanDari = (dari, sampai) => { const out = []; let k = lpKey(dari); const z = lpKey(sampai); while (k <= z && out.length < 600) { out.push(k); k = lpGeserBulan(k, 1); } return out; };
+// LH-6 (paket E): rentang yang dimulai sangat awal ('semua' = 0000-01-01) dulu berhenti di 600 bulan (0000-01…0049-12) — tahun yang ditutup buku tidak pernah terlihat.
+// Tidak ada catatan sebelum tahun 2000: mulai paling awal 2000-01, batas 1300 bulan (s.d. 2108).
+const lpBulanDari = (dari, sampai) => { const out = []; let k = lpKey(dari); if (k < '2000-01') k = '2000-01'; const z = lpKey(sampai); while (k <= z && out.length < 1300) { out.push(k); k = lpGeserBulan(k, 1); } return out; };
 /** Bulan di [dari, sampai] yang tahunnya sudah ditutup buku. */
 export const lpBulanDitutup = (dari, sampai) => lpBulanDari(dari, sampai).filter(lpTutup);
 /** Bulan di [dari, sampai] yang tahunnya ditutup TANPA potret (angkanya hanya di berkas arsip) — laporan yang menyentuhnya ditolak, bukan dicetak Rp0. */
@@ -403,7 +405,7 @@ function merekRentangHitung(awal, akhir) {
     if (r.kondisi === 'utuh') g.returHpp += hppTaksiranRetur(r, stokKrg, stokKem); });
   const merek = {}; Object.keys(per).forEach((n) => { merek[n] = lpJadiMerek(per[n], false, 0); });
   const semua = lpGabungMerek(Object.keys(per).map((n) => merek[n]).concat(Object.keys(luar).map((k) => lpJadiMerek(luar[k], false, 0))), 'Seluruh toko', false, 0, false);
-  return { awal, akhir, arsip: lpTutup(awal.slice(0, 7)) || lpTutup(akhir.slice(0, 7)), merek, semua };
+  return { awal, akhir, arsip: lpBulanDitutup(awal, akhir).length > 0, merek, semua };   // LH-6: SETIAP bulan di rentang, bukan dua ujungnya saja
 }
 /**
  * SATU pengumpul per merek untuk rentang tanggal (paket Susut, owner 26 Nov 2026 — dulu badan merekBulan; sekarang dipakai merekBulan DAN susutRentang, jadi
@@ -587,7 +589,7 @@ export function lpRentangHargaBeli(pilih, kini) {
   const nama = (LP_HB_RENTANG.find((x) => x[0] === p) || [])[1] || '';
   if (p === 'lalu') { const dari = awalBulan(y, m - 1); return { pilih: p, dari, sampai: akhirBulanIso(dari.slice(0, 7)), nama }; }
   if (p === '3' || p === '6') return { pilih: p, dari: awalBulan(y, m - Number(p) + 1), sampai: iso, nama };
-  if (p === 'semua') return { pilih: p, dari: '0000-01-01', sampai: iso, nama };
+  if (p === 'semua') return { pilih: p, dari: lpPertama() || iso, sampai: iso, nama };   // LH-6: dari catatan pertama (potret tetap mengingatnya sesudah arsip)
   return { pilih: p, dari: awalBulan(y, m), sampai: iso, nama };
 }
 /** Kartu "Harga beli per kelas mutu" (Stok › HPP) yang sama, ikut tampil di Laporan › Harga beli. */
@@ -608,7 +610,8 @@ export function lpHargaBeli(dari, sampai, urut) {
       const row = per[k] = per[k] || { kunci: k, nama: I.nama, kelas: I.kelas, varian: I.varian, beli: null, jual: null, anggota: [] };
       row.jual = lpBarisKg(G, T, total); row.anggota = I.daftar.map((x) => x.merek).sort((x, y) => x.localeCompare(y)); });
     luar = total - sum; const J = lpJagaRentang(R, a, b); menutup = J.menutup; kalimat = J.kalimat;
-  } else kalimat = 'Rentang ini menyentuh tahun yang sudah ditutup buku — notanya ikut arsip, jualan per varian tidak bisa disusun (harga beli tetap tampil).';
+  // paket E (penyanggah LH-6, 3 Des 2026): kedatangan tahun yang ditutup juga ikut arsip — dulu kalimatnya bilang "harga beli tetap tampil" padahal kosong
+  } else kalimat = 'Rentang ini menyentuh tahun yang sudah ditutup buku — nota DAN kedatangan tahun itu ikut arsip: jualan per varian tidak bisa disusun, harga beli & naik/turunnya hanya dihitung dari kedatangan sesudah tutup buku.';
   const u = LP_HB_URUT.some((x) => x[0] === urut) ? urut : 'laris';
   const om = (r) => (r.jual ? r.jual.omzet : 0); const naikRp = (r) => (r.beli && r.beli.ubah.arah ? r.beli.ubah.selisih : -Infinity);
   const baris = Object.keys(per).map((k) => per[k]).filter((r) => (r.beli && r.beli.semua.length) || (r.jual && (r.jual.omzet || r.jual.kg)))

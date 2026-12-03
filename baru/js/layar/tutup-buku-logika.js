@@ -38,6 +38,8 @@ import { susunPotret, ringkasPotret } from './potret-logika.js';
 import { lpBonTerbuka, LP_KALIMAT_MODAL_AWAL } from './laporan-logika.js';
 import { hbKalimatBelum, HB_TEMPAT } from '../data/hemat-baca.js';
 import { baSisaPada } from './berat-asli-logika.js';
+// paket E (SBW-2): tanggal masuk asal di saldo pembuka (modul daun umur-lapisan-logika)
+import { ulAsalPada } from './umur-lapisan-logika.js';
 // paket A (UK-11): patokan 31 Des dari salinan tutup hari — jam pasang sebenarnya + jejak koreksi patokan (modul daun waktu-tutup-logika)
 import { wtPatokanDariTutup } from './waktu-tutup-logika.js';
 
@@ -215,7 +217,9 @@ const bkTambahHari = (iso, n) => { const d = new Date(String(iso) + 'T00:00:00Z'
  */
 export function upahPada(sampai) {
   const [y, m, d] = String(sampai).split('-').map(Number); const kini = new Date(y, m - 1, d, 12, 0, 0);
-  const orang = aturUpah().orang.map((o) => { const H = hitungUpah(o.nama, kini, 'tidak'); const M = mulaiUpah(o.nama, sampai);
+  // paket E (TB-1, 3 Des 2026): slip yang dibayar SESUDAH `sampai` (gajian Januari) belum ada pada `sampai` — dulu upah 31 Des jadi Rp0 bila tutup buku
+  // dikerjakan sesudah gajian, dan Lanjutkan ditolak bila gajian jatuh di tengah ritual
+  const orang = aturUpah().orang.map((o) => { const H = hitungUpah(o.nama, kini, 'tidak', null, { sampaiBayar: sampai }); const M = mulaiUpah(o.nama, sampai, sampai);
     return { nama: o.nama, kunci: kunciPelanggan(o.nama), upah: Math.round(H.upah || 0), mulai: H.mulai, sampai: H.akhir, penuh: H.penuh, setengah: H.setengah, kosong: H.kosong, sumber: M.sumber, lama: M.sumber === 'lama' ? bkTambahHari(M.mulai, -1) : '' }; });
   return { orang, jumlah: orang.reduce((a, o) => a + o.upah, 0) };
 }
@@ -327,8 +331,11 @@ export function pembukaBuku(tahun, w) {
     // hargaPerKg tetap angka rata-rata buku (harga beli terakhir di layar tidak bergeser); baris tunggal = nilai sisa × modal per kg tanpa pembulatan
     const ir = bkIrisanModal(stokK[x.merk]); const pb = ir && ba ? bkPotongBerat(ir, ba) : null;
     const baris = (kg, rp, i) => ({ merk: x.merk, satuan: 'karung', beratKarung: beratUtama, jumlahKarung: i === 0 ? Math.floor(x.sisaKg / beratUtama) : 0, totalKg: kg, hargaPerKg: x.hppPerKg, subtotalHarga: rp });
-    if (!ir) merkList.push(Object.assign(baris(x.sisaKg, x.sisaKg * x.hppPerKg, 0), ba ? { beratAsli: ba } : {}));
-    else ir.forEach((s, i) => merkList.push(Object.assign(baris(s.kg, s.rp, i), pb && pb[i].length ? { beratAsli: pb[i] } : {})));
+    // paket E (SBW-2, 3 Des 2026): baris PERTAMA tiap buku membawa tanggalAsal = lapisan umur yang tersisa pada 31 Des (tanggal & kg kedatangan / pembukaan
+    // aslinya, umur-lapisan-logika) — sesudah catatan tahun ini diarsip, Stok › Umur & batas simpan tetap tahu beras mana yang paling tua
+    const asal = ulAsalPada(x.merk, c, x.sisaKg); const tAsal = (i) => (i === 0 && asal ? { tanggalAsal: asal } : {});
+    if (!ir) merkList.push(Object.assign(baris(x.sisaKg, x.sisaKg * x.hppPerKg, 0), ba ? { beratAsli: ba } : {}, tAsal(0)));
+    else ir.forEach((s, i) => merkList.push(Object.assign(baris(s.kg, s.rp, i), pb && pb[i].length ? { beratAsli: pb[i] } : {}, tAsal(i))));
     // siap 2027: "punya karung 50 kg" juga dari produksi jadi karung utuh (merkPunyaKarungBerat) — produksinya ikut diarsip, jadi barisnya dibawa ke sini
     const beratLain = beratUtama === 50 ? 25 : 50; if ((beratLain === 25 && x.punya25) || (beratLain === 50 && (x.punya50 || merkPunyaKarungBerat(x.merk, 50)))) merkList.push({ merk: x.merk, satuan: 'karung', beratKarung: beratLain, jumlahKarung: 0, totalKg: 0, hargaPerKg: x.hppPerKg, subtotalHarga: 0 }); });
   // putaran 28: buku STOK WADAH tetap dikenali sesudah tutup buku — barisnya membawa tanda stokWadah; yang sisanya nol ikut lahir lagi (baris 0 kg), karena

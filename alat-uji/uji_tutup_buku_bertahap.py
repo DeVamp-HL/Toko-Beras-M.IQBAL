@@ -809,9 +809,10 @@ coba('S-A1', function () { kotak(5); W = jam('2027-01-05T10:00:00+07:00'); var k
   ok('A1 putusan dicabut → g1 memblokir lagi (tanggal itu saja)', !P2.tolak && !gerbangBuku(2026, kini, {}, {}).daftar[0].ok && gerbangBuku(2026, kini, {}, {}).belumPutus.join() === H[1], J(P2.tolak)); });
 
 // ---- A3 · A4 · A6 · A7 · ritual penuh di kotak yang memuat buku khusus, modal, upah sistem lama, dan pelanggan langganan
-coba('S-RITUAL', function () { kotak(3);
+// kotak ritual S-RITUAL (dipakai juga S-UPAH-JAN): isi kotak 3 + Desember lengkap (dokumen yang diterapkan ke cache)
+function isiRitual() {
   var hari = function (dari, sampai) { var o = {}; for (var d = new Date(dari + 'T00:00:00Z'); d.toISOString().slice(0, 10) <= sampai; d.setUTCDate(d.getUTCDate() + 1)) o[d.toISOString().slice(0, 10)] = 1; return o; };
-  terapkanKeCache([
+  return [
     { koleksi: 'batchMasuk', data: { id: 'sb1', tanggal: '2026-12-01', jam: '08:00', pemasok: 'PEMASOK CONTOH', caraBayar: 'tunai', biayaBongkar: 0, merkList: [
       { merk: 'Bebek', satuan: 'karung', beratKarung: 50, jumlahKarung: 10, totalKg: 500, hargaPerKg: 12000, subtotalHarga: 6000000 },
       { merk: 'Bebek 25 kg', satuan: 'karung', beratKarung: 25, jumlahKarung: 8, totalKg: 200, hargaPerKg: 12100, subtotalHarga: 2420000, indukUkuran: 'Bebek' },
@@ -846,9 +847,25 @@ coba('S-RITUAL', function () { kotak(3);
     { koleksi: 'penjualan', data: { id: 'sk6', tanggal: '2026-12-26', jam: '12:00', caraBayar: 'Tunai', jenis: 'repacking', merkSumber: 'Bebek', namaProduk: 'Bebek', totalKg: 5, hargaTotal: 70000, hppTotalSaatJual: 60000 } },
     { koleksi: 'produksiKemasan', data: { id: 'sk-p1', tanggal: '2026-12-02', jam: '09:00', namaProduk: 'Kembang', ukuranKemasan: 5, jumlahUnit: 2, hppPerUnit: 62000, kgDipakai: 10, merkSumber: 'Bebek' } },
     { koleksi: 'penjualan', data: { id: 'sk-k1', tanggal: '2026-12-03', jam: '10:00', caraBayar: 'Tunai', jenis: 'kemasan', namaProduk: 'Kembang', ukuranKemasan: 5, jumlahUnit: 2, totalKg: 10, hargaTotal: 144000, hppTotalSaatJual: 124000 } },
-    { koleksi: 'katalogHargaKemasan', data: { id: 'hm-kembang5', merk: 'Kembang', ukuran: 5, hargaPerUnit: 72000 } }]);
+    { koleksi: 'katalogHargaKemasan', data: { id: 'hm-kembang5', merk: 'Kembang', ukuran: 5, hargaPerUnit: 72000 } }];
+}
+coba('S-RITUAL', function () { kotak(3);
+  var hari = function (dari, sampai) { var o = {}; for (var d = new Date(dari + 'T00:00:00Z'); d.toISOString().slice(0, 10) <= sampai; d.setUTCDate(d.getUTCDate() + 1)) o[d.toISOString().slice(0, 10)] = 1; return o; };
+  terapkanKeCache(isiRitual());
   putusSemua(); W = jam('2027-01-05T10:00:00+07:00'); var kini = new Date(__KINI);
   var G = gerbangBuku(2026, kini, {}, {}); ok('S gerbang: g1 (diputus) & g6 lolos di kotak ini', G.daftar[0].ok && G.daftar.filter(function (g) { return g.id === 'g6'; })[0].ok, J(G.daftar.filter(function (g) { return !g.ok; })));
+  // paket E (TB-1, 3 Des 2026): gajian Januari SEBELUM tutup buku dikerjakan / di tengah ritual — upah belum dibayar per 31 Des tetap, Lanjutkan tidak ditolak.
+  // Slip ditulis lalu dicabut lagi (kotak sesudahnya sama dengan sebelumnya).
+  var up0 = upahPada('2026-12-31'); var seb0 = bkBaris(barisBuku('2026-12-31', '2026-12-31')).map(function (b) { return { id: b.id, n: b.n }; });
+  var bbAda = {}; ambilBiayaBulanan().forEach(function (b) { bbAda[b.id] = JSON.parse(J(b)); });
+  var UB1 = susunBayarUpah('Gama', 'tidak', jam('2027-01-05T15:00:00+07:00')); var tulisUB1 = !UB1.tolak && kirim({ dokumen: UB1.dokumen });
+  var up1 = upahPada('2026-12-31'); var brb1 = bkBerubah({ tahun: 2026, sebelum: seb0 }); var mulaiKini = mulaiUpah('Gama', '2027-01-05');
+  kirim({ dokumen: (UB1.dokumen || []).filter(function (x) { return x.koleksi === 'biayaBulanan' && bbAda[x.data.id]; }).map(function (x) { return { koleksi: 'biayaBulanan', data: bbAda[x.data.id] }; }),
+    hapus: (UB1.dokumen || []).filter(function (x) { return !(x.koleksi === 'biayaBulanan' && bbAda[x.data.id]); }).map(function (x) { return { koleksi: x.koleksi, id: x.data.id }; }) });
+  W = jam('2027-01-05T10:00:00+07:00'); kini = new Date(__KINI);
+  ok('TB-1 gajian 5 Jan (slip menutup sampai 5 Jan) sebelum tutup buku: upah belum dibayar per 31 Des TETAP (bukan Rp0), Lanjutkan tidak ditolak; hari ini sudah tertutup slip; slip dicabut lagi',
+    tulisUB1 && up0.jumlah > 0 && up1.jumlah === up0.jumlah && J(up1) === J(up0) && brb1 === '' && mulaiKini.sumber === 'slip' && J(upahPada('2026-12-31')) === J(up0) && !ambilSlipUpah().length,
+    J([UB1.tolak, up0, up1, brb1, mulaiKini, ambilSlipUpah().length]));
   // A7 identitas SEBELUM ritual: tanpa ringkasan, pembaca lintas tahun = angka mesin apa adanya; salinan rumus per hari = mesin
   var kr0 = kreditLintas(infoKreditPelanggan('Pembeli Contoh'), 'Pembeli Contoh'); var lj0 = lajuLintas(hitungLajuPakai()); var org0 = orangRingkas(kini);
   var LH = lajuHarian(tanggalLokalIso(new Date(Date.now() - 14 * 86400000)), '9999-12-31'); var lajuSalin = { kgMerk: {}, unitKemasan: {}, pcsBahan: {} };
@@ -901,6 +918,16 @@ function potretBerat() { var o = {}; MEREK6.forEach(function (x) { var m = x[0],
   // tumpukan gudang DALAM sisa buku (karung yang dihitung melebihi buku = karung asal tak dikenal: sesudah tutup buku berfaktor potongan pertama — catatan BACA-DULU)
   var S = (hitungStokKarungPerMerk()[m] || {}).sisaKg || 0; var nom = N * b;
   o[m] = J({ ada: baAda(m), maks: mx, seq: seq, kembali: baKgKembali(m, b, 1), tumpukan: [baKarungTumpukan(m, S, b), baKarungTumpukan(m, S / 2, b)], kgTumpukan: [baKgTumpukan(m, nom), baKgTumpukan(m, Math.floor(N / 2) * b)], berikut: baBeratBerikut(m, b, 0) }); }); return o; }
+// paket E (penyanggah TB-1, 3 Des 2026): gajian Januari yang menutup hari Desember, dibayar SEBELUM ritual dan slipnya DIBIARKAN — hari Desember dibukukan ke
+// Januari (bulan bayar), jadi arsip Desember tidak membawa uang keluar Januari: laci sesudah ritual = sebelum, periksa ulang sama semua (dulu laci naik, kartu BEDA)
+coba('S-UPAH-JAN', function () { kotak(3); terapkanKeCache(isiRitual()); putusSemua(); W = jam('2027-01-05T10:00:00+07:00');
+  var UB = susunBayarUpah('Gama', 'tidak', jam('2027-01-05T15:00:00+07:00')); var t = !UB.tolak && kirim({ dokumen: UB.dokumen });
+  var bb = (UB.dokumen || []).filter(function (x) { return x.koleksi === 'biayaBulanan'; }).map(function (x) { return x.data.bulan; });
+  W = jam('2027-01-05T16:00:00+07:00'); var laci0 = saldoKantong().laci;
+  var R = ritualPenuh(2026, W, HPA); var laci1 = saldoKantong().laci; var PU = periksaUlangBuku(2026);
+  ok('TB-1b gajian 5 Jan (1 Des – 5 Jan) dibayar sebelum ritual, slip dibiarkan: hanya biaya Januari yang ditulis (hari Desember ikut bulan bayar), laci sesudah ritual = sebelum, periksa ulang SAMA semua',
+    t && J(bb) === J(['2027-01']) && !R.tolak && Math.round(laci1) === Math.round(laci0) && !!PU && PU.semuaSama, J([UB.tolak, bb, R.tolak, laci0, laci1, PU && PU.beda]));
+});
 coba('S-BERAT', function () { kotak(3);
   terapkanKeCache([BT6('bt6-0', '2026-11-01', [RB6('Timbang Contoh', 4, 50, 200, 0, 12000), RB6('Campur Contoh', 2, 50, 100, 0, 11000), RB6('Batas Contoh', 2, 50, 100, 0, 11500)]),
     BT6('bt6-1', '2026-12-02', [RB6('Timbang Contoh', 10, 50, 497, 497, 12000), RB6('Lebih Contoh', 8, 25, 202, 202, 13000)]),
@@ -935,8 +962,9 @@ coba('S-BERAT', function () { kotak(3);
     && utamaB('Timbang Contoh').subtotalHarga === utamaB('Timbang Contoh').totalKg * utamaB('Timbang Contoh').hargaPerKg && rb('Timbang Contoh').filter(function (x) { return x.totalKg > 0; }).length === 1
     && J(dk(utamaB('Batas Contoh').beratAsli)) === J([[99.6, 0.996, '2026-12-10']]) && utamaB('Batas Contoh').beratAsli[0].keluar === 1 && baKgKembali('Batas Contoh', 50, 1) === 50, J(tanda.merkList.filter(function (x) { return /Contoh/.test(x.merk); })));
   var kunciBaku = J(['merk', 'satuan', 'beratKarung', 'jumlahKarung', 'totalKg', 'hargaPerKg', 'subtotalHarga']);
-  ok('S-BERAT buku TANPA kedatangan ikut timbang (Angsa & semua buku kotak): baris pembuka tanpa kolom beratAsli — kolomnya persis seperti dulu', tanda.merkList.filter(function (x) { return !/Contoh/.test(x.merk) || x.totalKg === 0; }).every(function (x) { return !('beratAsli' in x); })
-    && utamaB('Angsa').merk === 'Angsa' && J(Object.keys(utamaB('Angsa'))) === kunciBaku, J(utamaB('Angsa')));
+  // paket E (SBW-2, 3 Des 2026): satu kolom baru — tanggalAsal (lapisan umur yang tersisa 31 Des) di baris pertama buku bersisa; kolom lain persis seperti dulu
+  ok('S-BERAT buku TANPA kedatangan ikut timbang (Angsa & semua buku kotak): baris pembuka tanpa kolom beratAsli — kolomnya persis seperti dulu + tanggalAsal (SBW-2)', tanda.merkList.filter(function (x) { return !/Contoh/.test(x.merk) || x.totalKg === 0; }).every(function (x) { return !('beratAsli' in x); })
+    && utamaB('Angsa').merk === 'Angsa' && J(Object.keys(utamaB('Angsa')).filter(function (k) { return k !== 'tanggalAsal'; })) === kunciBaku && Array.isArray(utamaB('Angsa').tanggalAsal) && utamaB('Angsa').tanggalAsal.length > 0, J(utamaB('Angsa')));
   ok('S-BERAT berat asli sebelum = sesudah ritual (karung berikutnya, n karung ½ demi ½, langit-langit, retur tanpa nota, tumpukan gudang) untuk Timbang, Campur, Lebih, Angsa', bedaObj(BA0, BA1).length === 0, J(bedaObj(BA0, BA1)));
   ok('S-BERAT rak Jual & 12 baris sebelum = sesudah (sisa karung Timbang tetap 14, bukan 13,5)', bedaObj(A.chip, B.chip).length === 0 && bedaObj(A.baris, B.baris).length === 0 && /\|14$/.test(B.chip['karung|Timbang Contoh|50'] || ''), J([bedaObj(A.chip, B.chip), B.chip['karung|Timbang Contoh|50']]));
   // tahun berikutnya: potongan pembuka ikut dipotong lagi (FIFO berlanjut; tanggal kedatangan asal terbawa)
@@ -1399,7 +1427,7 @@ RUSAK = [
     ('UK-11 · kas akhir bulan memakai diubahPada dokumen tutup hari', 'baru/js/layar/laporan-logika.js', "  const t = wtPatokanDariTutup(d);\n  const K = ugSaldoDenganSusulan(akhir, t);", "  const t = Object.assign(wtPatokanDariTutup(d), { dipasangPada: String(d.diubahPada || '') });\n  const K = ugSaldoDenganSusulan(akhir, t);"),
     ('Tambal 31 Des · susulan juga untuk patokan yang dipasang hari lain (dihitung dua kali)', 'baru/js/layar/waktu-tutup-logika.js', "if (!d || !isFinite(d.getTime()) || hariIniIso(d) !== t.tanggal) return () => false;", "if (!d || !isFinite(d.getTime())) return () => false;"),
     # ---- Tahap 6 (owner 25 Nov 2026, "bawa berat asli"): saldo pembuka membawa berat asli karung sisa kedatangan ikut timbang
-    ('Tahap 6 · saldo pembuka tanpa berat asli (karung sisa dianggap 50 kg lagi)', 'baru/js/layar/tutup-buku-logika.js', "baris(x.sisaKg, x.sisaKg * x.hppPerKg, 0), ba ? { beratAsli: ba } : {}));", "baris(x.sisaKg, x.sisaKg * x.hppPerKg, 0), {}));"),
+    ('Tahap 6 · saldo pembuka tanpa berat asli (karung sisa dianggap 50 kg lagi)', 'baru/js/layar/tutup-buku-logika.js', "baris(x.sisaKg, x.sisaKg * x.hppPerKg, 0), ba ? { beratAsli: ba } : {}, tAsal(0)));", "baris(x.sisaKg, x.sisaKg * x.hppPerKg, 0), {}, tAsal(0)));"),
     # ---- modal FIFO menyeberang tahun (owner 25 Nov 2026: "bangun per kedatangan" + "simpan apa adanya")
     ('Modal per kedatangan · saldo pembuka satu baris rata-rata (cara lama)', 'baru/js/layar/tutup-buku-logika.js', "const ir = bkIrisanModal(stokK[x.merk]);", "const ir = null;"),
     ('Modal per kedatangan · irisan terbaru dulu', 'baru/js/layar/tutup-buku-logika.js', "return out.length > 1 ? out : null;\n}", "return out.length > 1 ? out.reverse() : null;\n}"),
@@ -1447,7 +1475,10 @@ RUSAK = [
     ('A5 · bayar lebih ke pemasok tidak mengurangi baris utang', 'baru/js/layar/tutup-buku-logika.js', "const utangP = up.reduce((a, x) => a + x.totalUtang, 0) - tekorP,", "const utangP = up.reduce((a, x) => a + x.totalUtang, 0),"),
     ('A5 · baris pembuka beras minus dinilai minus (buta)', 'baru/js/layar/tutup-buku-logika.js', "{ if (Number(m.totalKg) > 0) rpMerek[m.merk] = (rpMerek[m.merk] || 0) + (Number(m.subtotalHarga) || 0); }", "{ rpMerek[m.merk] = (rpMerek[m.merk] || 0) + (Number(m.subtotalHarga) || 0); }"),
     ('A6 · patokan gaji sistem lama tidak dibawa berita acara', 'baru/js/layar/upah-logika.js', "  const k = upKunci(nama); let sampai = '';\n  ambilTutupBukuAcara()", "  const k = upKunci(nama); let sampai = ''; return sampai;\n  ambilTutupBukuAcara()"),
-    ('A6 · upah Desember menulis biaya 2026 sesudah tutup buku', 'baru/js/layar/upah-logika.js', "!(tolakKunciTanggal(b + '-01', '') || upTahunDitutup(b))", "!tolakKunciTanggal(b + '-01', '')"),
+    ('A6 · upah Desember menulis biaya 2026 sesudah tutup buku', 'baru/js/layar/upah-logika.js', "!(tolakKunciTanggal(b + '-01', '') || upTahunDitutup(b) || b.slice(0, 4) < bulanBayar.slice(0, 4))", "!tolakKunciTanggal(b + '-01', '')"),   # paket E: kedua aturan tahun (tutup buku & beda tahun) dicabut bersama
+    ('TB-1 · upah 31 Des membaca slip yang dibayar sesudahnya', 'baru/js/layar/tutup-buku-logika.js', "hitungUpah(o.nama, kini, 'tidak', null, { sampaiBayar: sampai }); const M = mulaiUpah(o.nama, sampai, sampai);", "hitungUpah(o.nama, kini, 'tidak'); const M = mulaiUpah(o.nama, sampai);"),
+    ('TB-1 · mulaiUpah mengabaikan batas tanggal bayar', 'baru/js/layar/upah-logika.js', "if (batas && String(s.tanggal || '') > batas) return;", ""),
+    ('TB-1b · hari Desember yang dibayar Januari tetap ditulis ke biaya Desember (ikut arsip, uang keluar hilang)', 'baru/js/layar/upah-logika.js', "upTahunDitutup(b) || b.slice(0, 4) < bulanBayar.slice(0, 4)", "upTahunDitutup(b)"),
     ('A6 · baris upah belum dibayar tidak dibandingkan', 'baru/js/layar/tutup-buku-logika.js', "{ id: 'upah', nama: 'Upah karyawan yang belum dibayar · '", "{ id: 'upahX', nama: 'Upah karyawan yang belum dibayar · '"),
     ('A7 · ringkasan tahun tidak ditulis di batch penanda', 'baru/js/layar/tutup-buku-logika.js', "  tanda.data.ringkasTahun = ringkasTahun(tahun);", ""),
     ('A7 · KR1 tidak memakai ringkasan', 'baru/js/data/toko.js', "if (Math.abs(ring - hidupLama) < 0.5) return info;", "return info;"),

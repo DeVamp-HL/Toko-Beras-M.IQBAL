@@ -252,6 +252,12 @@ ok('CR: rupiah 1.234.567,00 · 1,234,567.00 · Rp 50.000 · (25.000) · 2.500,00
   && crAngka('2.500,00 DB', '').tanda === -1 && crAngka('2.500,00 DB', '').n === 2500 && crAngka('750 CR', '').tanda === 1 && crAngka('abc', '') === null && crAngka('12,5', '').n === 12.5);
 ok('CR: tanggal 26/11/2026 · 2026-11-26 · 26-11-26 · 26 Nov 2026 · 26/11 (tahun bawaan) · mdy · tanggal mustahil ditolak', crTanggal('26/11/2026', 'dmy', 2026) === '2026-11-26' && crTanggal('2026-11-26', 'dmy') === '2026-11-26' && crTanggal('26-11-26', 'dmy') === '2026-11-26'
   && crTanggal('26 Nov 2026', 'dmy') === '2026-11-26' && crTanggal('26/11', 'dmy', 2026) === '2026-11-26' && crTanggal('11/26/2026', 'mdy') === '2026-11-26' && crTanggal('31/02/2026', 'dmy') === '' && crTanggal('Keterangan', 'dmy') === '');
+// UK-8 (paket E): tanggal TANPA tahun yang dibaca di bulan Januari = Desember TAHUN LALU (cocok akhir Desember dikerjakan di Januari); yang ≤ hari ini tetap tahun ini
+var J3 = new Date('2027-01-03T10:00:00+07:00'); var MJ = crBacaMutasi('29/12 SETOR TUNAI 1.250.000,00 CR\n30-12 BIAYA ADM 2.500,00 DB\n31 Des TRANSFER 500.000,00 DB\n02/01 SETOR 100.000,00 CR', null, J3);
+ok('CR UK-8: dibaca 3 Jan 2027 — 29/12 · 30-12 · 31 Des = 2026-12-29..31, 02/01 = 2027-01-02; rentang buku 2026; tahun tertulis tidak diubah; angka tahun saja (bentuk lama) apa adanya',
+  J(MJ.baris.map(function (b) { return b.tanggal; })) === J(['2026-12-29', '2026-12-30', '2026-12-31', '2027-01-02']) && crRentangBuku(MJ.baris).dari.slice(0, 4) === '2026'
+  && crTanggal('29/12/2027', 'dmy', '2027-01-03') === '2027-12-29' && crTanggal('29/12', 'dmy', '2027-01-03') === '2026-12-29' && crTanggal('03/01', 'dmy', '2027-01-03') === '2027-01-03'
+  && crTanggal('12/29', 'mdy', '2027-01-03') === '2026-12-29' && crTanggal('29/12', 'dmy', 2027) === '2027-12-29', J([MJ.baris.map(function (b) { return b.tanggal; }), MJ.lewat]));
 var M = crBacaMutasi(CSV, null, KINI);
 ok('CR: CSV berkepala dibaca: tanggal, keterangan (koma di dalam kutip), debet/kredit, saldo', M.mode === 'tabel' && M.baris.length === 6 && M.baris[0].tanggal === '2026-11-25' && M.baris[0].n === 346000 && M.baris[0].arah === 'masuk' && /GOPAY, MERCHANT/.test(M.baris[0].ket)
   && M.baris[4].arah === 'keluar' && M.baris[4].n === 2500 && M.baris[5].saldo === 17713500 && M.bentuk.kolom.keluar === 2 && M.bentuk.kolom.masuk === 3 && !M.lewat.length, J(M));
@@ -308,6 +314,8 @@ print(JSON.stringify({ galat: galat, akhir: akhir, hasil: hasil }));
 
 # kerusakan yang WAJIB membuat uji gagal (kontrol positif)
 RUSAK = [
+    ('UK-8: tanggal tanpa tahun tidak dimundurkan ke tahun lalu', KR, "return iso && hari && tanpaTahun(yAsli) && iso > hari ? jadi0(Number(y) - 1, m, d) : iso;", "return iso;"),
+    ('UK-8: crBacaMutasi memberi angka tahun (bentuk lama)', KR, "const tahun = hariIniIso(kini || new Date());", "const tahun = Number(hariIniIso(kini || new Date()).slice(0, 4));"),
     ('kas kecil: brankas ikut dihitung', UG, "String(h.dari || 'laci') === 'laci' && !h.mdr", "!h.mdr"),
     ('kas kecil: batas per catatan ≥ (150.000 lewat)', UG, "const lewatCatatan = A.batasCatatan > 0 && n > A.batasCatatan;", "const lewatCatatan = A.batasCatatan > 0 && n >= A.batasCatatan;"),
     ('kas kecil: nota tidak wajib', UG, "else if (ks.perluNota && !notaPilih) tolak =", "else if (false) tolak ="),
@@ -339,7 +347,7 @@ RUSAK = [
     ('rekening: hasil cocok tanpa bawaan sebelumnya', KR, "const bawaan = prev ? Number(prev.sisa) || 0 : 0;", "const bawaan = 0;"),
     ('rekening: hasil lama di bulan yang sama hilang', KR, "const riwayatHasil = (lama.hasil ? [lama.hasil] : []).concat(", "const riwayatHasil = [].concat("),
     ('rekening: desimal koma ditebak titik', KR, "d = /^\\d{1,3}(\\.\\d{3})+(,\\d{1,2})?$/.test(s) || /^\\d+,\\d{1,2}$/.test(s) ? ',' :", "d = false ? ',' :"),
-    ('rekening: tanggal dd/mm dibaca mm/dd', KR, "jadi(th(m[3]), m[2], m[1]);\n", "jadi(th(m[3]), m[1], m[2]);\n"),
+    ('rekening: tanggal dd/mm dibaca mm/dd', KR, "jadi(th(m[3]), m[2], m[1], m[3]);\n", "jadi(th(m[3]), m[1], m[2], m[3]);\n"),   # UK-8: jadi() kini membawa tahun asli (m[3])
     ('rekening: bentuk tersimpan tidak dikenali', KR, "const ingat = !bentuk && tanda ? A.bentuk.find((b) => b.tanda === tanda) || null : null;", "const ingat = null;"),
     ('rekening: pengingat bulan lalu hilang', KR, "  if (!sudah(lalu.slice(0, 7))) out.push(", "  if (false) out.push("),
     ('T1: riwayat setelan mencatat jejak koreksi patokan', RS, "'aturanToko/acuanTarik', 'aturanToko/koreksiPatokan'];", "'aturanToko/acuanTarik'];"),

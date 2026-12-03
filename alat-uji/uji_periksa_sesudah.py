@@ -233,6 +233,15 @@ coba('S3-tukar-merek', function () {
   var H = pstPeriksa(new Date(__KINI), M_OK); var c1 = baris(H, 'bukuMerek');
   ok('S3 (sanggahan) ritual menukar nama dua merek pembuka (kg & harga per baris tetap — kunci diterima, baris perbandingan sama) → "Buku beras per merek" BEDA: Kelas Contoh 200 → 100 kg, Tanpa Harga Contoh 100 → 200 kg',
     !R.tolak && baris(H, 'beras').status === 'sama' && c1.status === 'beda' && c1.rincian.indexOf('Kelas Contoh: 31 Des 200 kg → buku 100 kg') >= 0 && c1.rincian.indexOf('Tanpa Harga Contoh: 31 Des 100 kg → buku 200 kg') >= 0 && !H.beres, J([R.tolak, c1.rincian])); });
+// paket E (TB-3, 3 Des 2026): owner MENYATUKAN dua nama pelanggan sesudah kunci (sah, rupiah tidak berubah) → bukan BEDA "jangan menagih dulu"
+coba('S3-satukan', function () { var w = siapRitual(); var kini = new Date(__KINI);
+  var P = pembuka('piutang', function (x) { return x.tipe === 'saldoAwal'; }); var nA = P[0].namaPelanggan, nB = P[1].namaPelanggan;
+  var G = susunGabung(kini, kunciPelanggan(nA), kunciPelanggan(nB), jam('2027-01-20T10:00:00+07:00')); var tulisG = !G.tolak; if (tulisG) (G.kelompok || [{ dokumen: G.dokumen, hapus: G.hapus || [] }]).forEach(kirim);
+  var P2 = pembuka('piutang', function (x) { return x.tipe === 'saldoAwal'; }); var H = pstPeriksa(new Date(__KINI), M_OK); var o = baris(H, 'piutangNama');
+  ok('S3 TB-3 dua pelanggan ber-saldo pembuka DISATUKAN sesudah kunci: saldo pembuka nama lama membawa namaAsli; "Bon per pelanggan" SAMA (pembanding 31 Des dijumlah ke nama barunya) dan menyebut "disatukan owner"; saldo pembuka total sama',
+    P.length === 2 && tulisG && P2.length === 2 && P2.every(function (x) { return x.namaPelanggan === nA; }) && P2.filter(function (x) { return x.namaAsli === nB; }).length === 1 && P2.filter(function (x) { return 'namaAsli' in x; }).length === 1
+    && o.status === 'sama' && !o.rincian.length && o.a === o.b && o.ket.indexOf('disatukan owner sesudah kunci: "' + nB + '" → "' + nA + '"') >= 0 && baris(H, 'pembuka').status === 'sama',
+    J([G.tolak, P2.map(function (x) { return [x.namaPelanggan, x.namaAsli]; }), o.status, o.rincian, o.ket, baris(H, 'pembuka').status])); });
 coba('S3-tukar-orang', function () { siapRitual();
   var P = pembuka('piutang', function (x) { return x.tipe === 'saldoAwal'; }); var nA = P[0].namaPelanggan, nB = P[1].namaPelanggan;
   ubahDok('piutangMutasi', function (x) { return x.id === P[0].id; }, function (x) { x.namaPelanggan = nB; }); ubahDok('piutangMutasi', function (x) { return x.id === P[1].id; }, function (x) { x.namaPelanggan = nA; });
@@ -704,6 +713,7 @@ def asap(js, berkas):
 
 
 RUSAK = [
+    ('TB-3: kartu bon per pelanggan tidak melipat pembanding 31 Des ke nama baru (penyatuan owner jadi BEDA)', "pstLipat(peta(SB && SB.piutang, 'kunci'), satu)", "peta(SB && SB.piutang, 'kunci')"),
     ('kartu memakai hasil periksa HIDUP saja (bkPeriksaDipakai dilewati) — titik kas yang maju membuat ✓ jadi ?', "const PU = bkPeriksaDipakai(tahun); const H = a.hariIni || null;", "const PU = periksaUlangBuku(tahun); const H = a.hariIni || null;"),
     ('baris "?" dianggap sama (lulus palsu)', "    return pstBaris({ id: b.id, judul, ket, status: 'belum', a: b.a, b: b.b, sebab });\n", "    return pstBaris({ id: b.id, judul, ket, status: 'sama', a: b.a, b: b.b, sebab });\n"),
     ('data belum dimuat tidak ditahan (tanpa penjaga muat)', "const m = M || {}; if (m.siap === false) return", "const m = M || {}; if (false) return"),
@@ -748,6 +758,7 @@ RUSAK = [
     ('hemat (sanggahan 7 Okt): sebab satu jenis catatan dipinjamkan ke semua yang disebut (owner menunggu padahal yang lain butuh ketukan)', "if (hb) return 'data ' + pstKataRingkas(hb.utama) + ' ' + hb.sebab + hbEkorLain(hb);", "if (hb) return 'data ' + pstKataRingkas(hb.koleksi) + ' ' + hb.sebab;"),
 ]
 RUSAK_LAIN = [
+    ('TB-3: menyatukan pelanggan tidak menyimpan nama asli di saldo pembuka bon', 'baru/js/layar/pelanggan-logika.js', ", m.tutupBuku ? { namaAsli: m.namaAsli || m.namaPelanggan } : {})", ")"),
     ('ritual tidak menyimpan ringkasan saldo pembuka di berita acara', 'baru/js/layar/tutup-buku-logika.js', "  acara.pembukaRingkas = ringkasPembuka(P.dokumen, tahun);\n", ""),
     ('sanggahan: ritual tidak menyimpan pembanding dari catatan hidup 31 Des', 'baru/js/layar/tutup-buku-logika.js', "  if (R.versi === 2) R.sebelum = bkPembandingSebelum(tbCutoff(Number(tahun)));\n", ""),
     ('hasil yang dibekukan tidak bertanda (kartu tidak tahu sumbernya)', 'baru/js/layar/tutup-buku-logika.js', "{ beku: { tanggal: String(P.tanggal || ''), pada: String(P.pada || ''), susulan: Number(P.susulan) || 0, sesudahKunci: Number(P.sesudahKunci) || 0 } }", "{}"),

@@ -116,9 +116,12 @@ function upLamaTutupBuku(nama) {
 /** Bulan biaya `b` ('YYYY-MM') ada di tahun yang SUDAH ditutup buku (era) — laba tahun itu sudah dibekukan berita acara. */
 export const upTahunDitutup = (b) => { const era = eraBuku(); return era !== null && Number(String(b).slice(0, 4)) <= era; };
 /** Sejak kapan hari kerja belum dibayar: slip terakhir + 1 → tanggal bayar terakhir sistem lama + 1 → hari kerja pertama yang tercatat → hari ini;
- *  lalu dinaikkan oleh setelan owner per orang: "hitung upah sejak" / tanggal masuk (tidak pernah mundur ke hari yang sudah dibayar). */
-export function mulaiUpah(nama, iso) {
-  const k = upKunci(nama); let sampai = ''; ambilSlipUpah().forEach((s) => { if (s.jenis === 'bonus') return; if (upKunci(s.nama) === k && (s.sampai || '') > sampai) sampai = s.sampai; });   // slip bonus tidak menutup hari kerja
+ *  lalu dinaikkan oleh setelan owner per orang: "hitung upah sejak" / tanggal masuk (tidak pernah mundur ke hari yang sudah dibayar).
+ *  sampaiBayar ('YYYY-MM-DD', paket E TB-1): hitung PADA tanggal lampau — slip yang DIBAYAR sesudah tanggal itu belum ada (upah 31 Des yang dibayar gajian
+ *  Januari tetap "belum dibayar" per 31 Des). Kosong = semua slip (hari ini). */
+export function mulaiUpah(nama, iso, sampaiBayar) {
+  const k = upKunci(nama); const batas = String(sampaiBayar || ''); let sampai = '';
+  ambilSlipUpah().forEach((s) => { if (s.jenis === 'bonus') return; if (batas && String(s.tanggal || '') > batas) return; if (upKunci(s.nama) === k && (s.sampai || '') > sampai) sampai = s.sampai; });   // slip bonus tidak menutup hari kerja
   let M;
   if (sampai) M = { mulai: ugTambahHari(sampai, 1), sumber: 'slip', teks: 'sejak slip terakhir (' + tanggalPendek(sampai) + ')' };
   else {
@@ -142,9 +145,10 @@ export function potongLamaMenggantung(nama) {
 }
 export const ALASAN_BONUS = ['Rajin', 'Lembur', 'Hari raya', 'Bantu bongkar', 'Lain-lain'];
 const upBonus = (b) => { const n = Math.round(ugAngka(b && b.ketik !== undefined ? b.ketik : b)); return n > 0 ? n : 0; };
-/** Hitung satu orang — dibaca kartu, buku, panel bayar, dan slip (satu tempat). potongPilih = semua | separuh | tidak; bonus = {ketik, alasan} (owner 23 Sep: bonus karyawan) ikut DITERIMA & biaya gaji. */
-export function hitungUpah(nama, kini, potongPilih, bonusIsi) {
-  const iso = hariIniIso(kini); const A = aturUpah(); const M = mulaiUpah(nama, iso); const h = hariKerja(nama); const O = orangUpah(nama);
+/** Hitung satu orang — dibaca kartu, buku, panel bayar, dan slip (satu tempat). potongPilih = semua | separuh | tidak; bonus = {ketik, alasan} (owner 23 Sep: bonus karyawan) ikut DITERIMA & biaya gaji.
+ *  opsi.sampaiBayar = lihat mulaiUpah (upah belum dibayar PADA tanggal lampau, mis. 31 Des untuk tutup buku). */
+export function hitungUpah(nama, kini, potongPilih, bonusIsi, opsi) {
+  const iso = hariIniIso(kini); const A = aturUpah(); const M = mulaiUpah(nama, iso, opsi && opsi.sampaiBayar); const h = hariKerja(nama); const O = orangUpah(nama);
   // karyawan yang sudah berhenti: hari sesudah tanggal berhentinya tidak dihitung (upah yang tertinggal tetap bisa dibayar)
   const akhir = O.berhenti && O.berhenti < iso ? O.berhenti : iso;
   let penuh = 0, setengah = 0, absen = 0, kosong = 0, kosongLama = 0; const hariList = []; const rincianTarif = [];
@@ -263,7 +267,9 @@ export function susunBayarUpah(nama, potongPilih, w, bonusIsi) {
   // siap 2027 (owner 7 Okt, A6): aturan yang sama untuk bulan di tahun yang SUDAH DITUTUP BUKU — upah Desember yang dibayar Januari tidak menulis biaya tahun lama
   // sesudah laba tahun itu dibekukan berita acara (dulu menulis biayaBulanan Desember baru di buku hidup)
   const bulanBayar = String(w.tanggal).slice(0, 7); const pindahBulan = [];
-  Object.keys(perBulan).forEach((b) => { if (b === bulanBayar || !(tolakKunciTanggal(b + '-01', '') || upTahunDitutup(b))) return; const t = perBulan[bulanBayar] = perBulan[bulanBayar] || { hari: 0, penuh: 0, setengah: 0, absen: 0, upah: 0 };
+  // paket E (penyanggah TB-1, 3 Des 2026): juga bila hari kerjanya di TAHUN SEBELUM tanggal bayar (Desember dibayar Januari, sebelum / di tengah tutup buku) —
+  // prosedur owner: "kalau dibayar Januari, biayanya masuk Januari". Dulu biaya Desember membawa uang keluar Januari lalu ikut diarsip → laci sesudah ritual naik.
+  Object.keys(perBulan).forEach((b) => { if (b === bulanBayar || !(tolakKunciTanggal(b + '-01', '') || upTahunDitutup(b) || b.slice(0, 4) < bulanBayar.slice(0, 4))) return; const t = perBulan[bulanBayar] = perBulan[bulanBayar] || { hari: 0, penuh: 0, setengah: 0, absen: 0, upah: 0 };
     ['hari', 'penuh', 'setengah', 'absen', 'upah'].forEach((k) => { t[k] += perBulan[b][k]; }); pindahBulan.push(b); delete perBulan[b]; });
   const bulanAkhir = Object.keys(perBulan).sort().slice(-1)[0];
   // paket B (UP-1): kunci yang belum dipakai di SEMUA bulan yang akan ditulis (sesudah pemindahan bulan terkunci) — pembayaran kedua hari itu tidak menimpa yang pertama

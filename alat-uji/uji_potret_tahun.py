@@ -351,6 +351,53 @@ coba('P2b', function () {
   var sebelum = awal(); var R = ritual(w); var sesudah = R.tolak ? 'ritual ditolak: ' + R.tolak.slice(0, 200) : awal();
   ok('P2b arus kas Desember 2026, titik kas 15 Des: kas awal = hitungan tutup hari 30 Nov (Rp23.500.000) SEBELUM dan SESUDAH ritual', sebelum === sesudah && /^Kas awal periode=Rp23\.500\.000$/.test(sebelum), [sebelum, sesudah]);
 });
+// ---- P11 · LH-6 (paket E, 3 Des 2026): Laporan › Harga beli › "Semua" sesudah tutup buku. Dulu 'semua' = 0000-01-01 dan arsip hanya dicek di dua ujung rentang
+// (lpBulanDari berhenti di 600 bulan, 0000-01…0049-12) → hanya nota 2027 yang dihitung, tanpa pita arsip, dan penjaga menulis "menutup persis".
+coba('P11', function () {
+  var w = persiapkan(jam('2027-01-05T10:00:00+07:00')); var k = new Date(__KINI);
+  var hb = function (p) { var r = lpRentangHargaBeli(p, k); var H = lpHargaBeli(r.dari, r.sampai, 'laris'); return { r: r, H: H, M: merekRentang(r.dari, r.sampai) }; };
+  var S0 = hb('semua'); var R0 = ritual(w); var S1 = hb('semua'); var B6 = hb('6');
+  ok('P11 LH-6 Harga beli "Semua": dari catatan pertama (bukan 0000-01-01) sebelum & sesudah ritual; sebelum = tidak diarsip, sesudah = DIARSIP (pita, tanpa "menutup persis"); "6 bulan" diarsip; rentang lintas tahun yang kedua ujungnya di luar 2026 tetap diarsip; bulan ditutup dari 0000-01-01 = 12',
+    !R0.tolak && S0.r.dari === lpPertama() && S0.r.dari >= '2026-01-01' && S1.r.dari === S0.r.dari && !S0.M.arsip && S1.M.arsip === true && B6.M.arsip === true
+    && S1.H.diarsip === true && !/menutup persis/.test(S1.H.kalimat) && S0.H.diarsip === false && merekRentang('2025-12-01', '2027-01-05').arsip === true && lpBulanDitutup('0000-01-01', '2027-01-05').length === 12,
+    J([R0.tolak, S0.r, S1.r, S0.M.arsip, S1.M.arsip, B6.M.arsip, S1.H && [S1.H.diarsip, S1.H.kalimat], merekRentang('2025-12-01', '2027-01-05').arsip, lpBulanDitutup('0000-01-01', '2027-01-05').length]));
+  // paket E (penyanggah LH-6): kedatangan 2026 ikut arsip → kalimat tidak lagi bilang "harga beli tetap tampil" (dulu bohong: daftar kosong)
+  ok('P11b LH-6 sesudah ritual: kalimat menyebut kedatangan ikut arsip, bukan "harga beli tetap tampil"', S1.H.diarsip && !/harga beli tetap tampil/.test(S1.H.kalimat) && /kedatangan tahun itu ikut arsip/.test(S1.H.kalimat), S1.H.kalimat);
+});
+// ==================== P12 · SBW-2 umur stok & batas simpan sesudah ritual = tanpa ritual ====================
+coba('P12', function () {
+  var w = persiapkan(jam('2027-01-05T10:00:00+07:00'));
+  var um = function (iso) { jam(iso); var k = new Date(__KINI); var G = umRingkas(k); var P = umPapan(k, 'simpan');
+    return { buku: umBarang(k).filter(function (r) { return r.ada; }).map(function (r) { return [r.kunci, r.umurAcuan, r.lewatSimpan, r.kgLewat, r.umur.bertanggalKg, r.umur.tanpaTanggalKg, r.umur.tanggalTertua,
+      (r.umur.lapisan || []).map(function (x) { return x.tanggal + ':' + x.kg + '/' + x.kgMasuk + (x.utuh ? ':utuh' : ''); }).join(',')].join('|'); }),   // paket E: berat masuk asli lapisan (penyanggah SBW-2)
+      lewat: G.lewatSimpan.map(function (r) { return r.nama + ' ' + r.umurAcuan; }), tanpa: G.tanpaTanggalKg, kartu: P.kartu.filter(function (x) { return x.id === 'simpan' || x.id === 'umur' || x.id === 'tanpa'; }).map(function (x) { return x.id + '=' + x.a; }) }; };
+  var T20 = '2027-01-20T10:00:00+07:00', T31 = '2027-03-31T10:00:00+07:00';
+  var B20 = um(T20), B31 = um(T31); w = jam('2027-01-05T10:00:00+07:00');
+  ok('P12 sebelum ritual (bunyi karena sebab yang benar): Angsa kedatangan 4 Jun lewat batas simpan 120 hari pada 20 Jan, semua sisa bertanggal', B20.lewat.length >= 1 && /^Angsa \d+$/.test(B20.lewat[0]) && B20.tanpa === 0, J(B20));
+  // jendela: berita acara sudah terkunci (saldo pembuka terlihat) tapi catatan 2026 BELUM diarsip — lapisan 4 Jun asli diganti tanggalAsal, tidak dua kali
+  // (sisa buku di jendela ini urusan mesin & arsip, bukan lapisan umur — yang diuji di sini hanya lapisannya)
+  putusSemua(w); var RK = susunKunci(2026, D, w, LA); RK.kiriman.forEach(kirim); var LJ = ulLapisan('Angsa', '').map(function (x) { return x.tanggal + ':' + x.kg + ':' + (x.dariSaldo || 0); });
+  arsipkanDokumen(2026, arsipBuku(2026).daftar); var A20 = um(T20), A31 = um(T31); w = jam('2027-01-05T10:00:00+07:00');
+  var SB = ambilSemuaBatch().filter(function (b) { return b.tutupBuku && b.tahunDari === 2026; }); var asal = []; SB.forEach(function (b) { (b.merkList || []).forEach(function (r) { if (r.tanggalAsal) asal.push(r.merk + ':' + J(r.tanggalAsal)); }); });
+  ok('P12 SBW-2 saldo pembuka membawa tanggalAsal (tanggal & kg kedatangan asli per 31 Des) di baris pertama tiap merek bersisa, bentuk diterima Firestore', !RK.tolak && asal.length >= 2 && asal.some(function (x) { return /^Angsa:\[\{"tanggal":"2026-06-04"/.test(x); }) && !bentukFirestore(SB).length, J([RK.tolak, asal, bentukFirestore(SB).slice(0, 3)]));
+  ok('P12 SBW-2 umur stok, lewat batas simpan & kartu Stok › Umur sesudah ritual (20 Jan & 31 Mar) = tanpa ritual', J(A20) === J(B20) && J(A31) === J(B31), J([B20, A20, B31, A31]));
+  ok('P12 SBW-2 jendela sebelum arsip: lapisan Angsa = satu lapisan dari saldo pembuka (kedatangan 4 Jun asli tidak ikut dihitung lagi)', LJ.length === 1 && /^2026-06-04:\d+(\.\d+)?:2026$/.test(LJ[0]), J(LJ));
+  // saldo pembuka LAMA (tanpa tanggalAsal, mis. dari kode sebelum paket E): sisa jadi tanpa tanggal → kartu menyebut "belum bisa dihitung", bukan "tidak ada"
+  var bersih = SB.map(function (b) { return { koleksi: 'batchMasuk', data: Object.assign({}, b, { merkList: b.merkList.map(function (r) { var c = Object.assign({}, r); delete c.tanggalAsal; return c; }) }) }; }); terapkanKeCache(bersih);
+  var L20 = um(T20); w = jam('2027-01-05T10:00:00+07:00');
+  ok('P12 SBW-2 tanpa tanggal masuk: kartu "lewat batas simpan" = "belum bisa dihitung · N kg tanpa tanggal" (bukan "tidak ada")', L20.lewat.length === 0 && L20.tanpa > 0 && L20.kartu.some(function (x) { return /^simpan=belum bisa dihitung · [\d.,]+ kg tanpa tanggal$/.test(x); }), J(L20));
+});
+
+// ==================== P13 · stok-buku-wadah-T1 rencana beli tidak menghitung bulan yang sudah diarsip ====================
+coba('P13', function () {
+  var w = persiapkan(jam('2027-01-05T10:00:00+07:00')); var R0 = ritual(w);
+  jam('2027-01-20T10:00:00+07:00'); var J20 = sgRencanaBeli(new Date(__KINI));
+  jam('2027-03-10T10:00:00+07:00'); var M10 = sgRencanaBeli(new Date(__KINI)); w = jam('2027-01-05T10:00:00+07:00');
+  ok('P13 T1 20 Jan 2027 sesudah ritual: Okt–Des 2026 diarsip → belum bisa dihitung (bukan "stok cukup"); 10 Mar: hanya Jan & Feb 2027 dihitung, Des 2026 disebut diarsip',
+    !R0.tolak && J20.nHari === 0 && J(J20.diarsip) === J(['2026-10', '2026-11', '2026-12']) && /^Oktober – Desember 2026 sudah diarsip tutup buku — rencana beli belum bisa dihitung sampai Januari 2027 selesai$/.test(J20.kalimat) && !/cukup/.test(J20.kalimat)
+    && J(M10.bulan.map(function (b) { return b.key; })) === J(['2027-01', '2027-02']) && J(M10.diarsip) === J(['2026-12']) && /^Desember 2026 sudah diarsip tutup buku — tidak ikut dihitung · /.test(M10.rumus),
+    J([R0.tolak, J20.nHari, J20.diarsip, J20.kalimat, M10.bulan, M10.diarsip, M10.rumus.slice(0, 120)]));
+});
 """
 
 # ---------- P9 · laporan.js ASLI digambar di jsc (pasang/delegasi/jadwal diganti penangkap; tanpa DOM) ----------
@@ -370,7 +417,7 @@ coba('P9', function () {
   var layarUji = [['laba-des', { keluarga: 'laba', bulanL: '2026-12', bukaRugi: true, bukaTT: true, bukaSusut: true }], ['laba-jan', { keluarga: 'laba', bulanL: '2027-01' }],
     ['biaya-des', { keluarga: 'biaya', bulanK: '2026-12', bukaKb: { angkut: true } }], ['biaya-jan', { keluarga: 'biaya', bulanK: '2027-01' }],
     ['harian-des', { keluarga: 'harian', hariH: '2026-12-30' }], ['harian-kini', { keluarga: 'harian', hariH: null }], ['mingguan-lintas', { keluarga: 'mingguan', mingguM: lpSenin('2026-12-28') }],
-    ['bulanan-ringkas', { keluarga: 'bulanan', bulanB: '2026-12', tabB: 'ringkas' }], ['bulanan-tanda', { keluarga: 'bulanan', bulanB: '2026-12', tabB: 'tanda' }], ['bulanan-bukti', { keluarga: 'bulanan', bulanB: '2026-12', tabB: 'bukti', pilihBukti: { '2026-11': true, '2026-12': true } }],
+    ['bulanan-ringkas', { keluarga: 'bulanan', bulanB: '2026-12', tabB: 'ringkas' }], ['bulanan-tanda', { keluarga: 'bulanan', bulanB: '2026-12', tabB: 'tanda' }], ['bulanan-tanda-jul', { keluarga: 'bulanan', bulanB: '2026-07', tabB: 'tanda' }], ['bulanan-bukti', { keluarga: 'bulanan', bulanB: '2026-12', tabB: 'bukti', pilihBukti: { '2026-11': true, '2026-12': true } }],
     ['pajak-bawaan', { keluarga: 'pajak', tahunPj: null }], ['pajak-2026-form', { keluarga: 'pajak', tahunPj: 2026, drafSetor: { masaPajak: '2026-12', tanggalSetor: '2027-01-05', jumlah: '1', ntpn: '', atasNama: '', catatan: '' }, drafLuar: { bulan: '2026-12', sumber: 'catatanLama', jumlah: '', keterangan: '' }, drafPj: { wpAtasNama: '', jenisWp: 'belumDiketahui', statusPkp: 'belumDiketahui', statusPasangan: 'belumDiketahui', tahunMulaiTarifFinal: '', omzetTahunLalu: '', batasBebas: '', batasOmzet: '', tarifPerMil: '' } }],
     ['pajak-2027', { keluarga: 'pajak', tahunPj: 2027, drafSetor: null, drafLuar: null, drafPj: null }], ['tahunan-2026', { keluarga: 'tahunan', tahunT: 2026 }], ['tahunan-2027', { keluarga: 'tahunan', tahunT: 2027 }],
     ['neraca-31des', { keluarga: 'neraca', sampaiN: '2026-12-31' }], ['neraca-15des', { keluarga: 'neraca', sampaiN: '2026-12-15' }], ['neraca-kini', { keluarga: 'neraca', sampaiN: '' }],
@@ -380,6 +427,10 @@ coba('P9', function () {
   layarUji.forEach(function (x) { try { hasil[x[0]] = gambarL(x[1]); } catch (e) { jatuh.push(x[0] + ': ' + (e && e.message ? e.message : e)); hasil[x[0]] = ''; } });
   var rusak = Object.keys(hasil).filter(function (k) { return /NaN|undefined|\[object Object\]/.test(hasil[k].replace(/data-[a-z-]+="[^"]*"/g, '')); });
   ok('P9 laporan.js asli tergambar untuk ' + layarUji.length + ' keadaan sesudah ritual — tidak ada yang jatuh, tanpa NaN / undefined / [object Object]', !jatuh.length && !rusak.length && Object.keys(hasil).every(function (k) { return hasil[k].length > 500; }), J([jatuh, rusak, rusak.map(function (k) { var m = hasil[k].replace(/data-[a-z-]+="[^"]*"/g, '').match(/.{60}(NaN|undefined|\[object Object\]).{40}/); return m ? m[0] : ''; })]));
+  // LL-5 (paket E): Juli 2026 = bulan ke-7 dari 5 Jan 2027 — di luar 6 batang hero, di dalam grafik 12 bulan & pil "Tanda dilaporkan": tetap terbuka & bisa ditandai
+  var tj = hasil['bulanan-tanda-jul'];
+  ok('P9 LL-5 Laporan › Bulanan › Tanda dilaporkan: bulan ke-7 (Juli 2026) terbuka — hero "Omzet Juli 2026", tombol tanda untuk 2026-07 menyala (sudah tutup buku), bukan diam-diam kembali ke Januari 2027',
+    /Omzet Juli 2026/.test(tj) && /class="utama" data-aksi="blTandai" data-b="2026-07"/.test(tj) && !/data-aksi="blTandai" data-b="2027-01"/.test(tj), (tj.match(/data-aksi="blTandai" data-b="[^"]*"/) || [''])[0] + ' · ' + ((tj.match(/Omzet [A-Z][a-z]+ \d{4}/) || [''])[0]));
   var pj = hasil['pajak-2026-form'];
   ok('P9 Pajak 2026: pemilih tahun digambar — 2027 · berjalan, 2026 · tutup buku', /data-k="pj-pilih-tahun"/.test(pj) && /data-t="2027" data-k="pt-2027">2027 · berjalan</.test(pj) && /data-t="2026" data-k="pt-2026">2026 · tutup buku</.test(pj), (pj.match(/data-k="pt-\d+">[^<]*/g) || []).join(' | '));
   ok('P9 Pajak 2026 (lanjutan): 2026 menyala & "tutup buku", 12 masa (pb-2026-01…12) bertanda potret, 12 pil masa setoran, 12 pil bulan omzet luar, kalimat "sudah tutup buku — angka sistem dari potret"',
@@ -484,6 +535,17 @@ def asap(js, berkas):
 
 
 RUSAK = [
+    ('SBW-2: saldo pembuka tidak membawa tanggalAsal', 'baru/js/layar/tutup-buku-logika.js', "const tAsal = (i) => (i === 0 && asal ? { tanggalAsal: asal } : {});", "const tAsal = (i) => ({});"),
+    ('SBW-2: lapisan umur mengabaikan tanggalAsal saldo pembuka', 'baru/js/layar/umur-lapisan-logika.js', "const tb = ulSaldoAsal(kunci); if (!tb) return L;", "const tb = ulSaldoAsal(kunci); if (tb || !tb) return L;"),
+    ('SBW-2b: saldo pembuka tidak membawa berat masuk asli (karung separuh terbaca utuh)', 'baru/js/layar/umur-lapisan-logika.js', "kg: x.kg, kgMasuk: x.kgMasuk, asal:", "kg: x.kg, asal:"),
+    ('SBW-2: catatan <= 31 Des tetap dihitung di samping saldo pembuka', 'baru/js/layar/umur-lapisan-logika.js', "return L.filter((x) => String(x.tanggal) > c).concat(", "return L.concat("),
+    ('SBW-2: kartu lewat batas simpan menulis "tidak ada" padahal tanpa tanggal', 'baru/js/layar/stok-logika.js', "G.tanpaTanggalKg > 0 ? 'belum bisa dihitung · ' + KG(G.tanpaTanggalKg) + ' tanpa tanggal' : 'tidak ada'", "'tidak ada'"),
+    ('T1: rencana beli menghitung bulan yang sudah diarsip', 'baru/js/layar/stok-pantau-logika.js', "if (tahunDiarsip(k)) { diarsip.push(k); continue; }", ""),
+    ('T1: kalimat "stok cukup" walau bulan diarsip', 'baru/js/layar/stok-pantau-logika.js', "kalimat: !nHari ? (diarsip.length ? arsipTeks + ' — rencana beli belum bisa dihitung sampai ' + sgNamaBulan(key) + ' selesai' : ", "kalimat: !nHari ? (0 ? '' : "),
+    ('LH-6: Harga beli "Semua" mulai 0000-01-01 lagi', 'baru/js/layar/laporan-logika.js', "if (p === 'semua') return { pilih: p, dari: lpPertama() || iso, sampai: iso, nama };", "if (p === 'semua') return { pilih: p, dari: '0000-01-01', sampai: iso, nama };"),
+    ('LH-6b: kalimat arsip Harga beli kembali bilang "harga beli tetap tampil"', 'baru/js/layar/laporan-logika.js', "nota DAN kedatangan tahun itu ikut arsip: jualan per varian tidak bisa disusun, harga beli & naik/turunnya hanya dihitung dari kedatangan sesudah tutup buku.", "notanya ikut arsip, jualan per varian tidak bisa disusun (harga beli tetap tampil)."),
+    ('LH-6: merekRentang mengecek arsip di dua ujung saja', 'baru/js/layar/laporan-logika.js', "arsip: lpBulanDitutup(awal, akhir).length > 0, merek, semua };", "arsip: lpTutup(awal.slice(0, 7)) || lpTutup(akhir.slice(0, 7)), merek, semua };"),
+    ('LH-6: lpBulanDari berhenti di 600 bulan dari tahun 0000', 'baru/js/layar/laporan-logika.js', "if (k < '2000-01') k = '2000-01';", ""),
     ('ritual tidak menulis potret di berita acara', 'baru/js/layar/tutup-buku-logika.js', "  try { acara.potret = susunPotret(tahun, ugKiniDari(w)); } catch (e) {", "  try { susunPotret(tahun, ugKiniDari(w)); } catch (e) {"),
     ('potret gagal disusun tetap dikunci (diam)', 'baru/js/layar/tutup-buku-logika.js', "return { tolak: 'Potret ' + tahun + ' gagal disusun (' + String((e && e.message) || e).slice(0, 160) + ') — tahun TIDAK dikunci", "if (0) return { tolak: 'Potret ' + tahun + ' gagal disusun (' + String((e && e.message) || e).slice(0, 160) + ') — tahun TIDAK dikunci"),
     ('pembaca mengabaikan potret (Rp0 FINAL lagi)', 'baru/js/data/toko.js', "function potretBulan(key) { const P = potretTahun(key);", "function potretBulan(key) { const P = null && potretTahun(key);"),
@@ -536,6 +598,7 @@ RUSAK = [
     ('latihan tidak menyusun potret (gagal baru ketahuan saat ritual)', 'baru/js/layar/tutup-buku-logika.js', "function potretLatihan(tahun, kini) { try { const Pt = susunPotret(tahun, kini);", "function potretLatihan(tahun, kini) { try { const Pt = { tahun, bulan: {}, hari: {} };"),
 ]
 RUSAK_LAYAR_JSC = [
+    ('laporan.js LL-5: bulan Bulanan hanya divalidasi 6 batang hero (bulan ke-7..12 kembali ke bulan ini)', "(E.daftar.some((b) => b.key === s.bulanB) || R.daftar.some((b) => b.key === s.bulanB))", "E.daftar.some((b) => b.key === s.bulanB)"),
     ('laporan.js: Harian hari yang diarsip digambar seperti hari biasa (uang per cara bayar kosong)', "    if (R.diarsip) {   // Paket B", "    if (false) {   // Paket B"),
     ('laporan.js: Laba bulan diarsip menulis "tidak ada" untuk nota rugi / tanpa modal / susut', "const DA = B.diarsip ? (B.dalamArsip || {}) : null;", "const DA = null;"),
     ('laporan.js: Mingguan lintas tahun tanpa kalimat hari yang diarsip', "${R.diarsip || R.tanpaPotret ? h`<div class=\"pita-info\" data-k=\"minggu-arsip\">", "${false ? h`<div class=\"pita-info\" data-k=\"minggu-arsip\">"),

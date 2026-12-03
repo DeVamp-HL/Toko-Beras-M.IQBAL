@@ -24,7 +24,8 @@ _M = uji_laporan_baru.MODUL + ['baru/js/layar/stok-logika.js', 'baru/js/layar/va
                                 'baru/js/layar/titipan-logika.js',   # owner 21 Nov 2026: Uang & tutup hari memakai titipan-logika
                                 'baru/js/layar/grosir-ecer-logika.js',   # owner 24 Nov 2026: rekap Harian & tutup hari memakai grosir-ecer-logika
                                 'baru/js/layar/berat-asli-logika.js',   # Tahap 6 (owner 25 Nov 2026): berat asli karung per kedatangan (Barang masuk, Jual, Cocokkan)
-                                'baru/js/layar/kelas-het-logika.js']   # paket P5 (owner 27 Nov 2026): pemeriksa oplos Adukan (modul daun)
+                                'baru/js/layar/kelas-het-logika.js',   # paket P5 (owner 27 Nov 2026): pemeriksa oplos Adukan (modul daun)
+                                'baru/js/layar/umur-lapisan-logika.js']   # paket E (SBW-2, 3 Des 2026): lapisan umur stok & tanggal masuk asal saldo pembuka (modul daun)
 MODUL = [m for i, m in enumerate(_M) if m not in _M[:i]]
 JAM_TETAP = "var __KINI = new Date('2026-09-24T10:00:00+07:00').getTime(); Date.now = function () { return __KINI; };\n"
 
@@ -464,7 +465,7 @@ if __name__ == '__main__':
             'karantina layak jual bulan terkunci lolos': js.replace("const kunci = tolakKunci('retur', r, 'retur ini tidak bisa diubah jadi \"utuh\"; pilih \"Rework\" — barangnya kembali ke stok HARI INI'); if (kunci) return kunci;", ""),
             'SATUKAN menulis ulang nota bulan terkunci': js.replace("const penjualan = semuaJual.filter((p) => !tolakKunci('penjualan', p, '')); const tetap = semuaJual.length - penjualan.length; const pesanan", "const penjualan = semuaJual; const tetap = 0; const pesanan"),
             'SATUKAN memindah bon bulan terkunci': js.replace("  if (bonKunci) return { tolak:", "  if (false) return { tolak:"),
-            'upah menulis biaya bulan terkunci (K5)': js.replace("Object.keys(perBulan).forEach((b) => { if (b === bulanBayar || !(tolakKunciTanggal(b + '-01', '') || upTahunDitutup(b))) return;", "Object.keys(perBulan).forEach((b) => { if (true) return;"),
+            'upah menulis biaya bulan terkunci (K5)': js.replace("Object.keys(perBulan).forEach((b) => { if (b === bulanBayar || !(tolakKunciTanggal(b + '-01', '') || upTahunDitutup(b) || b.slice(0, 4) < bulanBayar.slice(0, 4))) return;", "Object.keys(perBulan).forEach((b) => { if (true) return;"),
             'bon lama tetap bertanggal bulan terkunci (K4)': js.replace("const keHariIni = !!sampai && (!D.tgl || D.tgl.slice(0, 7) <= sampai);", "const keHariIni = false;"),
             'tutup buku tidak peduli kunci (K8: tahun berbulan terkunci tanpa pintu tutup buku)': js.replace("const perluPintu = !!sampai;", "const perluPintu = false;"),
             # penjaga pusat & bertahap
