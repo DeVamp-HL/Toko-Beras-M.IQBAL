@@ -9,7 +9,7 @@ uji_arsip_audit_p8.py — Paket P8 · Arsip, audit & bagikan (owner 27 Nov 2026,
   JC log (B81): rentang satu hari SETEMPAT (WIB) dalam UTC, rentang 30 hari cadangan, saringan orang / jenis / kata / jejak kiriman staf, kalimat terpotong, log ikut berkas
      cadangan & terbaca lagi lewat isiDariCadangan.
   DPB tautan beku Dasbor (B103): pilihan sah (bagian ≥ 1, hari 1/7/30/90, catatan ≤ 40), dokumen = kode 22 huruf + `sampai` + HANYA bagian dicentang, tanpa nama orang,
-     angka = fungsi sumber (lpRekapRentang · klKgBulan · klMarginBulan · neracaPada · saldoKantong), aktif / lewat, cabut, bersihkan, tautan & pesan WhatsApp.
+     angka = fungsi sumber (lpRekapRentang · kbBiayaKgBulan · klMarginBulan · neracaPada · saldoKantong), aktif / lewat, cabut, bersihkan, tautan & pesan WhatsApp.
   ST statis: halaman dasbor-publik.html (CSP ketat, tanpa penyimpanan / tautan keluar, 403/404 = tidak berlaku), penulis pusat (dasborPublik tanpa atribusi, foto + tanda
      satu kiriman, tanda ikut terhapus, baca log & foto bulan owner saja), rules v26, koleksi.js, app.js / stok.js / menu.js / dasbor tersambung, index.html.
 
@@ -186,9 +186,9 @@ ok('DPB: berlaku 30 hari = sampai kini + 30 hari (pilihan owner, bukan bawaan)',
 ok('DPB: HANYA bagian dicentang yang ikut — tanpa stok / piutang / utang / kas / laba bersih', d1.bulan && d1.bulan.length === DPB_BULAN && !('stok' in d1) && !('piutang' in d1) && !('utangPemasok' in d1) && !('kas' in d1)
   && d1.bulan.every(function (b) { return !('labaBersih' in b); }) && J(d1.bagian) === J(['omzet', 'kg', 'laba']));
 ok('DPB: isinya angka saja — tanpa nama pelanggan / pemasok / perangkat', J(d1).indexOf('Bu Sari') < 0 && J(d1).indexOf('Pemasok') < 0 && J(d1).indexOf('Mac Owner') < 0 && J(d1).indexOf('Tablet') < 0);
-var b0 = d1.bulan[0]; var R0 = lpRekapRentang('2026-12-01', '2026-12-02'); var K0b = klKgBulan('2026-12', KINI); var M0 = klMarginBulan('2026-12', KINI);
-ok('DPB: angka bulan ini = fungsi sumber (lpRekapRentang · klKgBulan · klMarginBulan) apa adanya', b0.key === '2026-12' && b0.berjalan && b0.sampaiTanggal === '2026-12-02' && b0.omzet === Math.round(R0.omzet) && b0.nota === R0.n
-  && b0.kg === Math.round(K0b.kg * 10) / 10 && b0.labaKotor === Math.round(M0.labaKotor) && b0.marginPct === Math.round(M0.tangga[0].pct * 10) / 10, J([b0, R0.omzet, R0.n, K0b.kg, M0.labaKotor]));
+var b0 = d1.bulan[0]; var R0 = lpRekapRentang('2026-12-01', '2026-12-02'); var K0b = kbBiayaKgBulan('2026-12', KINI); var M0 = klMarginBulan('2026-12', KINI);
+ok('DPB: angka bulan ini = fungsi sumber (lpRekapRentang · kbBiayaKgBulan · klMarginBulan) apa adanya', b0.key === '2026-12' && b0.berjalan && b0.sampaiTanggal === '2026-12-02' && b0.omzet === Math.round(R0.omzet) && b0.nota === R0.n
+  && b0.kg === Math.round(K0b.kgTerjual * 10) / 10 && b0.kg === Math.round(kendaliBulan('2026-12', KINI).kgTerjual * 10) / 10 && b0.labaKotor === Math.round(M0.labaKotor) && b0.marginPct === Math.round(M0.tangga[0].pct * 10) / 10, J([b0, R0.omzet, R0.n, K0b.kg, M0.labaKotor]));
 var IS = dpbIsi(['bersih', 'stok', 'piutang', 'utang', 'kas'], KINI); var N0 = neracaPada(null, KINI).N; var SK = saldoKantong();
 ok('DPB: posisi = neraca (stok nilai · piutang · utang pemasok), kas = saldoKantong; laba bersih = klMarginBulan', IS.stok && IS.stok.nilai === Math.round(N0.stok) && IS.piutang === Math.round(N0.piutang) && IS.utangPemasok === Math.round(N0.utangPemasok)
   && IS.kas && IS.kas.ada === !!SK.ada && IS.bulan[0].labaBersih === Math.round(titikImpas(kendaliBulan('2026-12', KINI), KINI).labaSampai) && IS.bulan[0].bersihSampai === true && !('omzet' in IS.bulan[0]), J(IS).slice(0, 400));
@@ -257,6 +257,7 @@ RUSAK = [
     ('foto: berkas arsip tanpa escape nama', AF, ".replace(/&/g, '&amp;').replace(/</g, '&lt;')", ".replace(/&/g, '&amp;').replace(/@@@/g, '&lt;')"),
     ('LH-4: karcis darurat yang dirinci dihitung ke perangkat perinci', ORP, "const L = orpLabel(p, semua);", "const L = orpLabel(p);"),
     ('LH-4: kartu tidak membawa karcis asli ke label', ORP, "const J = orpJumlah(nota, semua);", "const J = orpJumlah(nota);"),
+    ('LBH-6: tautan beku kg beda dengan rapor bulanan', DPB, "x.kg = dpbSatuDesimal(K.kgTerjual)", "x.kg = dpbSatuDesimal(K.kgTerjual - 1)"),
     ('DB-4: laba bersih bulan berjalan dipotong tagihan sebulan penuh', DPB, "else if (x.berjalan) { const T = dpbCoba(", "else if (false) { const T = dpbCoba("),
     ('LBH-8: tautan beku tanpa nilai beras karung (kg dibagi nilai semua stok)', DPB, "nilaiBeras: okL ? dpbBulat(L.reduce((a, b) => a + (Number(b.nilai) || 0), 0)) : null, ", ""),
     ('DB-3: tautan beku tanpa amplop laba (rincian kas tidak menutup)', DPB, ", amplop: dpbBulat(S.amplop) }; }", " }; }"),

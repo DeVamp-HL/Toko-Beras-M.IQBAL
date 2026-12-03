@@ -5,15 +5,15 @@
 // (rules v26 dasborPublik: get hanya bila jam server < `sampai`; tulis hanya bila `sampai` ≤ jam server + 91 hari).
 // "BEKU" = angka DIHITUNG SEKALI saat tautan dibuat dan tidak pernah diperbarui (berbeda dengan cek bon yang ditulis ulang) — halaman menyebut jam bekunya.
 // Satu dokumen dasborPublik/<kode acak 22 huruf> (kode = bpKodeBaru cek bon: pembangkit acak kriptografis, tidak bisa ditebak, tidak bisa didaftar — list owner saja).
-// Angka = fungsi yang SUDAH dipakai Dasbor / Laporan (tanpa rumus baru): omzet & nota = lpRekapRentang (Laporan › Harian/rentang), kg = klKgBulan (Dasbor › Margin & target),
+// Angka = fungsi yang SUDAH dipakai Dasbor / Laporan (tanpa rumus baru): omzet & nota = lpRekapRentang (Laporan › Harian/rentang), kg = kbBiayaKgBulan (Laporan › Bulanan & Biaya, kg semua nota ber-kg — LBH-6),
 // laba kotor / margin / laba bersih = klMarginBulan (Laporan › Laba), stok nilai · piutang · utang pemasok = neracaPada (Laporan › Neraca), stok kg = daftarBarang (Stok ›
 // Gudang), kas = saldoKantong (Uang › Pindah uang). Satu bagian yang galat tidak menggagalkan yang lain (disebut "belum bisa dihitung").
-import { cacheMentah } from '../data/toko.js';
+import { cacheMentah, tahunDiarsip } from '../data/toko.js';
 import { hariIniIso, RP, tanggalPendek } from '../inti/format.js';
 import { akhirBulanIso } from '../mesin/pembantu.js';
 import { lpRekapRentang, neracaPada } from './laporan-logika.js';
-import { klKgBulan, klMarginBulan } from './kpi-laba-logika.js';
-import { kendaliBulan, titikImpas } from './kendali-biaya-logika.js';
+import { klMarginBulan } from './kpi-laba-logika.js';
+import { kendaliBulan, titikImpas, kbBiayaKgBulan } from './kendali-biaya-logika.js';
 import { saldoKantong } from './uang-logika.js';
 import { daftarBarang } from './stok-logika.js';
 import { bpKodeBaru, bpKodeSah } from './bon-publik-logika.js';
@@ -60,7 +60,8 @@ export function dpbIsi(bagian, kini) {
   if (perBulan) {
     out.bulan = []; for (let i = 0; i < DPB_BULAN; i++) { const key = dpbGeserBulan(iso.slice(0, 7), -i); const akhir = akhirBulanIso(key); const sampai = akhir < iso ? akhir : iso; const x = { key, nama: dpbNamaBulan(key), berjalan: key === iso.slice(0, 7), sampaiTanggal: sampai };
       if (pakai('omzet')) { const R = dpbCoba(() => lpRekapRentang(key + '-01', sampai)); if (R.galat || R.diarsip && (R.omzet === null || R.omzet === undefined)) x.omzetGalat = true; else { x.omzet = dpbBulat(R.omzet); x.nota = dpbBulat(R.n); } }
-      if (pakai('kg')) { const K = dpbCoba(() => klKgBulan(key, kini)); if (K.galat || K.diarsip) x.kgGalat = true; else x.kg = dpbSatuDesimal(K.kg); }
+      // LBH-6: kg = arti yang sama dengan rapor bulanan, target kg & biaya per kg (kbBiayaKgBulan); tahun diarsip tanpa potret = belum bisa dihitung (bukan 0 kg)
+      if (pakai('kg')) { const K = dpbCoba(() => kbBiayaKgBulan(key, kini)); if (K.galat || K.diarsip || tahunDiarsip(key)) x.kgGalat = true; else x.kg = dpbSatuDesimal(K.kgTerjual); }
       if (pakai('laba') || pakai('bersih')) { const M = dpbCoba(() => klMarginBulan(key, kini)); const ok = !M.galat && !M.tanpaCatatan; if (ok && M.diarsip) x.arsip = true;   // DB-7: bulan yang ditutup buku dari potretnya
         if (pakai('laba')) { if (!ok) x.labaGalat = true; else { x.labaKotor = dpbBulat(M.labaKotor); x.marginPct = dpbSatuDesimal(((M.tangga || []).find((t) => t.id === 'kotor') || {}).pct); } }
         // DB-4: bulan BERJALAN = laba bersih SAMPAI hari ini (tagihan bulanan dibagi rata per hari — sama dengan Dasbor owner, titikImpas); bulan lalu = sebulan penuh
