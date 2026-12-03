@@ -5,6 +5,7 @@
 (function () {
   'use strict';
   var PROYEK_TOKO = 'toko-beras-m-iqbal';
+  var PROYEK_SAH = [PROYEK_TOKO, 'contoh-toko-beras'];   // DB-6: hanya proyek ini yang boleh dibaca — tautan &p=<proyek lain> tidak bisa memajang angka orang lain di alamat toko
   var KUNCI_API = 'AIzaSyAQ0DL-RnOa4gwSpvaNf1FMVlSNWla3RzA';   // kunci web publik proyek toko (sama dengan baru/js/data/firebase.js) — bukan rahasia
   var isi = document.getElementById('isi');
   function el(tag, kelas, teks) { var e = document.createElement(tag); if (kelas) e.className = kelas; if (teks !== undefined) e.textContent = teks; return e; }
@@ -29,12 +30,13 @@
   function bacaHash() {
     var h = String(location.hash || '').replace(/^#/, ''); var o = {};
     h.split('&').forEach(function (p) { var i = p.indexOf('='); if (i > 0) o[p.slice(0, i)] = decodeURIComponent(p.slice(i + 1)); });
-    return { kode: /^[A-Za-z0-9]{20,64}$/.test(o.k || '') ? o.k : '', proyek: /^[a-z0-9-]{4,40}$/.test(o.p || '') ? o.p : PROYEK_TOKO };
+    return { kode: /^[A-Za-z0-9]{20,64}$/.test(o.k || '') ? o.k : '', proyek: !o.p ? PROYEK_TOKO : PROYEK_SAH.indexOf(o.p) >= 0 ? o.p : '' };
   }
   function baris(kartu, kiri, kanan, kelas) { var b = el('div', 'baris'); b.appendChild(el('div', '', kiri)); b.appendChild(el('div', 'kanan' + (kelas ? ' ' + kelas : ''), kanan)); kartu.appendChild(b); }
+  // DB-6: nama toko di kartu TIDAK dibaca dari dokumen (tautan dari proyek lain tidak bisa memajang nama lain); proyek contoh diberi label
   function tampil(d) {
     kosongkan(); var bagian = Array.isArray(d.bagian) ? d.bagian : []; var ada = function (id) { return bagian.indexOf(id) >= 0; };
-    var k = el('div', 'kartu'); k.appendChild(el('div', 'toko', String(d.toko || 'Toko Beras M.IQBAL'))); k.appendChild(el('h1', '', 'Ringkasan toko' + (d.untuk ? ' · untuk ' + String(d.untuk) : '')));
+    var k = el('div', 'kartu'); k.appendChild(el('div', 'toko', 'Toko Beras M.IQBAL' + (H.proyek !== PROYEK_TOKO ? ' · PROYEK CONTOH (bukan angka toko)' : ''))); k.appendChild(el('h1', '', 'Ringkasan toko' + (d.untuk ? ' · untuk ' + String(d.untuk) : '')));
     k.appendChild(el('p', 'redup', 'Angka DIBEKUKAN ' + jam(d.dibuat) + ' — tidak ikut berubah sesudahnya. Tautan berlaku sampai ' + jam(d.sampai) + '.'));
     isi.appendChild(k);
     (Array.isArray(d.bulan) ? d.bulan : []).forEach(function (b) {
@@ -58,6 +60,7 @@
   window.addEventListener('hashchange', function () { location.reload(); });
   var H = bacaHash();
   if (!H.kode) { pesan('Tautan tidak lengkap', 'Buka lagi tautan dari Toko Beras M.IQBAL. Kodenya ada di ujung tautan.'); return; }
+  if (!H.proyek) { pesan('Tautan tidak berlaku', 'Tautan ini tidak dibuat oleh Toko Beras M.IQBAL.'); return; }
   var url = 'https://firestore.googleapis.com/v1/projects/' + H.proyek + '/databases/(default)/documents/dasborPublik/' + encodeURIComponent(H.kode) + (H.proyek === PROYEK_TOKO ? '?key=' + KUNCI_API : '');
   fetch(url, { method: 'GET', credentials: 'omit', cache: 'no-store', referrerPolicy: 'no-referrer' }).then(function (r) {
     if (r.status === 403 || r.status === 404) { pesan('Tautan tidak berlaku', 'Tautan ini sudah lewat masa berlakunya atau dicabut toko. Minta tautan baru ke Toko Beras M.IQBAL.'); return null; }

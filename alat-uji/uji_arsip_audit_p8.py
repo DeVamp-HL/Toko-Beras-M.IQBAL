@@ -259,6 +259,8 @@ STATIS = [
     ('dasbor-publik.html: CSP ketat (skrip asal sendiri, sambungan hanya Firestore, tanpa base/form), tanpa skrip sebaris, noindex & no-referrer', 'html',
      ["content=\"default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src https://firestore.googleapis.com; base-uri 'none'; form-action 'none'\"",
       '<script src="js/dasbor-publik-halaman.js"></script>', '<meta name="robots" content="noindex, nofollow">', '<meta name="referrer" content="no-referrer">']),
+    ('DB-6: tautan beku Dasbor hanya membaca proyek toko / proyek contoh; nama toko tidak diambil dari dokumen', 'hal',
+     ["var PROYEK_SAH = [PROYEK_TOKO, 'contoh-toko-beras'];", "proyek: !o.p ? PROYEK_TOKO : PROYEK_SAH.indexOf(o.p) >= 0 ? o.p : '' };", "if (!H.proyek) { pesan('Tautan tidak berlaku'", "el('div', 'toko', 'Toko Beras M.IQBAL' + (H.proyek !== PROYEK_TOKO ?", "k.appendChild(el('h1', '', 'Ringkasan toko' + (d.untuk ?"]),
     ('halaman tamu: kode dari # (tidak ke server), satu GET tanpa kredensial, 403/404 = tidak berlaku, dokumen dasborPublik', 'hal',
      ["String(location.hash || '')", "credentials: 'omit'", "if (r.status === 403 || r.status === 404) { pesan('Tautan tidak berlaku'", "/documents/dasborPublik/' + encodeURIComponent(H.kode)", "'timestampValue' in v"]),
     ('penulis pusat: dasborPublik ditulis APA ADANYA (tanpa nama / uid / perangkat penulis)', 'fb', ["if (x.koleksi === 'dasborPublik') { b.set(doc(db, x.koleksi, String(x.data.id)), x.data);"]),
@@ -293,6 +295,8 @@ STATIS = [
 RUSAK_STATIS = [
     ('SL-9: fnLihat kembali owner saja', 'fnp', "      if (!fnBolehLihat(ak())) return; ubah(id, { muat: 'muat',", "      if (bukanOwner(ak())) return; ubah(id, { muat: 'muat',"),
     ('pages.yml tanpa uji ini', 'pages', 'python3 alat-uji/uji_arsip_audit_p8.py', 'true'),
+    ('DB-6: tautan beku Dasbor membaca proyek Firebase mana pun', 'hal', "proyek: !o.p ? PROYEK_TOKO : PROYEK_SAH.indexOf(o.p) >= 0 ? o.p : '' };", "proyek: /^[a-z0-9-]{4,40}$/.test(o.p || '') ? o.p : PROYEK_TOKO };"),
+    ('DB-6: tautan beku Dasbor memajang nama toko dari dokumen', 'hal', "el('div', 'toko', 'Toko Beras M.IQBAL' + (H.proyek !== PROYEK_TOKO ?", "el('div', 'toko', String(d.toko || 'Toko Beras M.IQBAL') + (H.proyek !== PROYEK_TOKO ?"),
     ('halaman tamu boleh menyambung ke mana saja', 'html', 'connect-src https://firestore.googleapis.com;', 'connect-src *;'),
     ('penulis pusat menempelkan atribusi ke dasborPublik', 'fb', "if (x.koleksi === 'dasborPublik') {", "if (x.koleksi === 'dasborPublikX') {"),
     ('foto staf dikirim tanpa penjaga bentuk', 'fb', "if (!owner0 && (!fotoNotaSah(d) || (t && !tandaFotoSah(t))))", "if (false)"),

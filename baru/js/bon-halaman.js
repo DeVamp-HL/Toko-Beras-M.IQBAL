@@ -4,6 +4,7 @@
 (function () {
   'use strict';
   var PROYEK_TOKO = 'toko-beras-m-iqbal';
+  var PROYEK_SAH = [PROYEK_TOKO, 'contoh-toko-beras'];   // DB-6: hanya proyek ini yang boleh dibaca — tautan &p=<proyek lain> tidak bisa memajang angka orang lain di alamat toko
   var KUNCI_API = 'AIzaSyAQ0DL-RnOa4gwSpvaNf1FMVlSNWla3RzA';   // kunci web publik proyek toko (sama dengan baru/js/data/firebase.js) — bukan rahasia
   var isi = document.getElementById('isi');
   function el(tag, kelas, teks) { var e = document.createElement(tag); if (kelas) e.className = kelas; if (teks !== undefined) e.textContent = teks; return e; }
@@ -27,11 +28,12 @@
   function bacaHash() {
     var h = String(location.hash || '').replace(/^#/, ''); var o = {};
     h.split('&').forEach(function (p) { var i = p.indexOf('='); if (i > 0) o[p.slice(0, i)] = decodeURIComponent(p.slice(i + 1)); });
-    return { kode: /^[A-Za-z0-9]{20,64}$/.test(o.k || '') ? o.k : '', proyek: /^[a-z0-9-]{4,40}$/.test(o.p || '') ? o.p : PROYEK_TOKO };
+    return { kode: /^[A-Za-z0-9]{20,64}$/.test(o.k || '') ? o.k : '', proyek: !o.p ? PROYEK_TOKO : PROYEK_SAH.indexOf(o.p) >= 0 ? o.p : '' };
   }
+  // DB-6: nama toko di kartu TIDAK dibaca dari dokumen (tautan dari proyek lain tidak bisa memajang nama lain); proyek contoh diberi label
   function tampil(d) {
     kosongkan();
-    var k = el('div', 'kartu'); k.appendChild(el('div', 'toko', String(d.toko || 'Toko Beras M.IQBAL'))); k.appendChild(el('h1', '', 'Sisa bon ' + String(d.nama || '')));
+    var k = el('div', 'kartu'); k.appendChild(el('div', 'toko', 'Toko Beras M.IQBAL' + (H.proyek !== PROYEK_TOKO ? ' · PROYEK CONTOH (bukan angka toko)' : ''))); k.appendChild(el('h1', '', 'Sisa bon ' + String(d.nama || '')));
     k.appendChild(el('div', 'angka' + (Number(d.sisa) > 0 ? '' : ''), rp(d.sisa)));
     k.appendChild(el('div', 'redup', 'Diperbarui ' + jam(d.diperbarui) + ' — pembayaran yang baru saja dicatat bisa belum masuk.'));
     isi.appendChild(k);
@@ -49,6 +51,7 @@
   window.addEventListener('hashchange', function () { location.reload(); });   // tautan lain dibuka di tab yang sama: cuma # yang berubah → baca ulang
   var H = bacaHash();
   if (!H.kode) { pesan('Tautan tidak lengkap', 'Buka lagi tautan dari Toko Beras M.IQBAL (pesan WhatsApp atau QR). Kodenya ada di ujung tautan.'); return; }
+  if (!H.proyek) { pesan('Tautan tidak berlaku', 'Tautan ini tidak dibuat oleh Toko Beras M.IQBAL.'); return; }
   var url = 'https://firestore.googleapis.com/v1/projects/' + H.proyek + '/databases/(default)/documents/bonPublik/' + encodeURIComponent(H.kode) + (H.proyek === PROYEK_TOKO ? '?key=' + KUNCI_API : '');
   fetch(url, { method: 'GET', credentials: 'omit', cache: 'no-store', referrerPolicy: 'no-referrer' }).then(function (r) {
     if (r.status === 404) { pesan('Tautan tidak berlaku', 'Tautan cek bon ini sudah dicabut toko atau salah ketik. Minta tautan baru ke Toko Beras M.IQBAL.'); return null; }
