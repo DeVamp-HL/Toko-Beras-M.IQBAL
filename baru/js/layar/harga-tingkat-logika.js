@@ -46,7 +46,6 @@ export function htAngka(v) {
   const n = Number(t.indexOf(',') >= 0 ? t.replace(/\./g, '').replace(',', '.') : /^-?\d{1,3}(\.\d{3})+$/.test(t) ? t.replace(/\./g, '') : t);
   return isFinite(n) ? n : NaN;
 }
-const htBulatRp = (n) => Math.round(n);
 /** Kunci barang yang boleh diberi harga tingkat / khusus (beras saja — wadah & kantong tidak). */
 export const htBarangSah = (k) => { const s = String(k || ''); const i = s.indexOf('|'); return i > 0 && HT_JENIS.indexOf(s.slice(0, i)) >= 0 && s.length > i + 1 && s.length <= 160; };
 export const htNamaBarang = (k) => ngNamaBarang(k);

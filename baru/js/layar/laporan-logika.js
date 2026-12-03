@@ -60,7 +60,6 @@ const lpGeserBulan = (key, n) => { const y = Number(key.slice(0, 4)), m = Number
 export const lpNamaBulan = (key) => namaBulanPanjang(key + '-01');
 export const lpBulanPendek = (key, tahun) => LP_BLN[Number(key.slice(5, 7)) - 1] + (tahun ? ' ' + key.slice(2, 4) : '');
 const lpDigit = (x) => String(x || '').replace(/\D/g, '');
-const lpBulat = (n) => Math.round(Number(n) || 0);
 /** Tanggal catatan pertama toko (nota atau kedatangan sungguhan) — awal buku. Paket B: catatan tahun yang sudah ditutup buku sudah diarsip → dari potretnya. */
 export function lpPertama() { return catatanPertama(); }   // satu sumber dengan Menu: toko.js catatanPertama (sanggahan Paket B)
 /** 39b no. 40 (owner 30 Sep): bulan awal buku ('' = belum ada catatan). Bulan SEBELUMNYA tetap tampil dengan keterangan, tetapi tidak dijumlah sebagai laba/rugi. */

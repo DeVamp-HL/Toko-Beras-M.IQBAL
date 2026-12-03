@@ -23,7 +23,6 @@ export const KH_TEMPAT = ['laci', 'brankas', 'rekening', 'amplop'];
 export const CR_NAMA = 'Rekening usaha';
 const khN = (v) => Number(v) || 0;
 const khIsoSah = (t) => /^\d{4}-\d\d-\d\d$/.test(String(t || ''));
-const khNol = () => ({ laci: 0, brankas: 0, rekening: 0, amplop: 0 });
 
 // ==================== BUKU KAS HARIAN · SEMUA TEMPAT (A55) ====================
 /** Patokan terbaru pada/sebelum iso: isi tempat uang sesudah tutup hari (tutupHari.titik) atau titik kas sekarang — tanggal terbaru, lalu jam pasang terbaru. */

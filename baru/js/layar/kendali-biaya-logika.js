@@ -53,7 +53,6 @@ export const ATUR_KENDALI_BAWAAN = { anggaran: {}, ambang: 10, ambangPemicu: 10,
 const KB_POS_TETAP = POS_BIAYA_BULANAN.map((p) => p.kunci);
 
 const kbPolos = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
-const kbBulat = (n) => Math.round(Number(n) || 0);
 const kbKey = (iso) => String(iso).slice(0, 7);
 const kbGeser = (key, n) => { const y = Number(key.slice(0, 4)), m = Number(key.slice(5, 7)) - 1 + n; const d = new Date(Date.UTC(y + Math.floor(m / 12), ((m % 12) + 12) % 12, 1)); return d.toISOString().slice(0, 7); };
 const kbPct = (a, b) => (b > 0 ? Math.round(a / b * 1000) / 10 : null);

@@ -67,7 +67,6 @@ export const RN_BAWAAN = [
   { id: 'tinjau-rutin', nama: 'Tinjau daftar rutin ini (tambah / buang)', ulang: 'bulanan', hari: 0, untuk: 'owner', ket: 'Menu › Toko ini › Rutin › Atur daftar' },
 ];
 
-const rnHariKe = (iso) => Math.round(new Date(String(iso) + 'T00:00:00Z').getTime() / 86400000);
 const rnTambah = (iso, n) => { const d = new Date(String(iso) + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 const rnTeks = (v) => String(v === undefined || v === null ? '' : v).replace(/\s+/g, ' ').trim();
 /** Hari ke-berapa dalam minggu (1 = Senin … 7 = Minggu). */

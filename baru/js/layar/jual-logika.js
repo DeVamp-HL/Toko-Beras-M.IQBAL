@@ -1538,7 +1538,6 @@ export function yakinLebihSusulan(s) { return s.tukar && s.tukar.susulanReturId 
 export function perluYakinLebih(s) { return !!(s.tukar && s.tukar.susulanReturId && !s.tukar.yakinLebih && /MELEBIHI yang belum tercatat/.test(alasanTolak(s) || '')); }
 
 // ---------- wadah literan: tinggi isi, takar isi ulang, karung terbuka di belakangnya ----------
-const cap = (p) => (p.tanggal || '') + ' ' + (p.jam || '');
 const wdAngka = (v) => Math.round(Number(String(v === undefined || v === null ? '' : v).replace(',', '.')) * 100) / 100;
 const wdKG = (n) => String(Math.round(n * 10) / 10).replace('.', ',') + ' kg';
 const wdB2 = (n) => Math.round(n * 100) / 100;

@@ -100,7 +100,6 @@ export function pasangLayarHarga(akar, opsi) {
   const stafKini = () => bukanOwner(AKUN());
   const hakStaf = (id) => hakTabletAkun(AKUN(), id);   // paket C (2 Des 2026): satu gerbang hak tablet (akses-layar.js), perilaku sama
   const ubahPesanStaf = (p) => { simpanLokal(KUNCI_DRAF_STAF, Object.keys(p).length ? p : null); set({ pesanStaf: p }); };
-  const rpStaf = (n) => (hakStaf('hargaBeli') ? RP(Math.round(n)) : '··');
   function usulHargaJual() {
     const s = st(); const a = AKUN(); const b = S1().baris.find((x) => x.k === s.hjPilih); if (!b) return { tolak: 'Pilih barangnya dulu' };
     const n = Math.round(Number(String(s.hjKetik || '').replace(/\./g, '').replace(',', '.')) || 0); if (!(n >= 100)) return { tolak: 'Ketik harga baru dalam rupiah (mis. 15.500)' };
@@ -466,7 +465,6 @@ export function pasangLayarHarga(akar, opsi) {
   }
   const tabBaris = (daftar, aktif, aksi, kls) => h`<div class="hg-tab ${kls || ''}" data-k="tab-${aksi}">${daftar.map(([id, nm]) => h`<div class="seg ${aktif === id ? 'aktif' : ''}" data-aksi="${aksi}" data-t="${id}" data-k="t-${id}">${nm}</div>`)}</div>`;
   const cap = (teks, kelas) => (teks ? h`<span class="hg-cap ${kelas || ''}">${teks}</span>` : '');
-  const kapKelas = (b) => (b.adaDraf ? 'draf' : b.sengaja ? '' : b.status);
 
   // ---------- H1 KATALOG ----------
   function gambarKatalog(s, L) {
