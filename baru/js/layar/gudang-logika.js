@@ -146,7 +146,7 @@ export function gdTugas(kini, w, o) {
     return { n: perlu ? 1 : 0, ket: G.teks, awas: G.sisa < 0, tujuan: { ke: 'sistem', sistem: 'pengingat' } }; });
   // paket P5 (A43): tanda KEDUA umur stok & hama per tumpukan (Cocokkan › Tumpukan gudang)
   baris('simpan', 'Stok lewat batas simpan', () => { const U = umRingkas(kini); const L = U.lewatSimpan;
-    return { n: L.length, ket: L.length ? KG(U.kgLewatSimpan) + ' · ' + L.slice(0, 3).map((r) => r.nama + ' ' + r.umurAcuan + ' hr').join(' · ') + ' — keluarkan / jual dulu' : 'tidak ada (batas ' + U.atur.batasSimpanHari + ' hari)', awas: L.length > 0, tujuan: { ke: 'stok', tab: 'umur' } }; });
+    return { n: L.length, ket: L.length ? KG(U.kgLewatSimpan) + ' · ' + L.slice(0, 3).map((r) => r.nama + ' ' + r.umurAcuan + ' hr').join(' · ') + ' — keluarkan / jual dulu' : U.tanpaTanggalKg > 0 ? 'belum bisa dihitung — ' + KG(U.tanpaTanggalKg) + ' tanpa tanggal masuk (batas ' + U.atur.batasSimpanHari + ' hari)' : 'tidak ada (batas ' + U.atur.batasSimpanHari + ' hari)', awas: L.length > 0, tujuan: { ke: 'stok', tab: 'umur' } }; });
   baris('hama', 'Tumpukan berhama', () => { const H = umHama(); const K = ingatStokKarung(iso); const d = Object.keys(H).filter((m) => H[m].ada && K[m] && (Number(K[m].sisaKg) || 0) > 0.05).sort();
     return { n: d.length, ket: d.length ? d.slice(0, 4).map((m) => m + ' (' + H[m].label + ', ' + tanggalPendek(H[m].tanggal) + ')').join(' · ') + ' — pisahkan & periksa' : 'tidak ada yang tercatat', awas: d.length > 0, tujuan: { ke: 'stok', lembar: 'cocok' } }; });
   baris('wadah', 'Wadah literan perlu diisi', () => { const S = susunWadah(null); const n = S.daftar.filter((x) => x.diketahui && x.perluIsi).length;

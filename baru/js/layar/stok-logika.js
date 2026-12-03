@@ -463,7 +463,9 @@ export function umPapan(kini, tanya, pilih) {
     { id: 'umur', q: TAB_UMUR[1][1], a: tua ? tua.umurAcuan + ' hari' : 'belum bisa dihitung', awas: !!tua && tua.umurAcuan > A.ambangUmurHari },
     { id: 'putaran', q: TAB_UMUR[2][1], a: G.putaranMerek !== null ? umKali(G.putaranMerek) + '× / ' + P.n + ' hari' : G.keluarMerek > 0 ? 'belum bisa dihitung' : 'belum ada laju', awas: false },
     { id: 'tanpa', q: TAB_UMUR[3][1], a: G.tanpaTanggalKg > 0 ? KG(G.tanpaTanggalKg) : 'tidak ada', awas: G.tanpaTanggalKg > 0 },
-    { id: 'simpan', q: TAB_UMUR[4][1], a: G.lewatSimpan.length ? G.lewatSimpan.length + ' barang · ' + KG(G.kgLewatSimpan) : 'tidak ada', awas: G.lewatSimpan.length > 0, merah: G.lewatSimpan.length > 0 },
+    // paket E (SBW-2): tidak ada yang lewat TAPI ada sisa tanpa tanggal masuk = belum bisa dihitung (pola 4: jangan digambar sama dengan 'tidak ada');
+    // warna kuning tetap hanya untuk yang lewat — sisa tanpa tanggal sudah dikuningkan kartu 'tanpa' (tidak dobel)
+    { id: 'simpan', q: TAB_UMUR[4][1], a: G.lewatSimpan.length ? G.lewatSimpan.length + ' barang · ' + KG(G.kgLewatSimpan) : G.tanpaTanggalKg > 0 ? 'belum bisa dihitung · ' + KG(G.tanpaTanggalKg) + ' tanpa tanggal' : 'tidak ada', awas: G.lewatSimpan.length > 0, merah: G.lewatSimpan.length > 0 },
   ];
   const tutup = 'Sisa di buku yang positif ' + KG(G.sisaKg) + ' = bertanggal ' + KG(G.bertanggalKg) + ' + tanpa tanggal masuk ' + KG(G.tanpaTanggalKg)
     + (G.minus.length ? ' · buku MINUS (tidak berumur, cocokkan): ' + G.minus.map((r) => r.nama + ' ' + KG(r.sisa)).join(', ') : '');
@@ -474,7 +476,7 @@ export function umPapan(kini, tanya, pilih) {
     tanpa: 'tanpa tanggal masuk = sisa yang melebihi semua kedatangan tercatat (stok awal, saldo pembuka, pindah buku, adukan jadi karung, retur, selisih cocokkan) — umurnya belum bisa dihitung · ' + nTanpa + ' buku',
     simpan: 'lewat batas simpan = umur stok (FIFO: lapisan tertua yang masih tersisa · wadah campuran: rata-rata) > ' + A.batasSimpanHari + ' hari (' + (A.dariOwner ? 'setelan owner' : 'bawaan') + ', tanda kedua sesudah lambat laku ' + A.ambangUmurHari + ' hari) — keluarkan / jual dulu, periksa mutu & hama. Hama dicatat per tumpukan di Cocokkan › Tumpukan gudang.',
   }[aktif];
-  const kosong = { lambat: 'Tidak ada yang lambat laku dengan ambang sekarang.', umur: 'Belum ada beras karung bersisa di buku.', putaran: 'Belum ada gerak keluar di periode ini.', tanpa: 'Semua sisa bertanggal masuk.', simpan: 'Tidak ada stok yang lewat batas simpan ' + A.batasSimpanHari + ' hari.' }[aktif];
+  const kosong = { lambat: 'Tidak ada yang lambat laku dengan ambang sekarang.', umur: 'Belum ada beras karung bersisa di buku.', putaran: 'Belum ada gerak keluar di periode ini.', tanpa: 'Semua sisa bertanggal masuk.', simpan: G.tanpaTanggalKg > 0 ? 'Tidak ada stok BERTANGGAL yang lewat batas simpan ' + A.batasSimpanHari + ' hari — tapi ' + KG(G.tanpaTanggalKg) + ' tanpa tanggal masuk belum bisa dihitung umurnya (lihat "' + TAB_UMUR[3][1] + '").' : 'Tidak ada stok yang lewat batas simpan ' + A.batasSimpanHari + ' hari.' }[aktif];
   return { atur: A, periode: P, kartu, aktif, judul: TAB_UMUR.find((t) => t[0] === aktif)[1], kelompok, rumus, kosong, tutup, banyak: R.length };
 }
 /** Baris ringkas untuk detail merek di lembar lain (Stok › HPP / modal): '' bila buku itu tidak punya sisa atau gerak. */

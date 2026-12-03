@@ -600,7 +600,7 @@ export function dbGudang5(kini) {
   const iso = hariIniIso(kini); const aman = (f) => { try { return f(); } catch (e) { if (typeof console !== 'undefined') console.error('dasbor gudang P5', e); return { galat: String((e && e.message) || e) }; } };
   const U = aman(() => umRingkas(kini));
   return { periode: 'Sekarang', sumber: 'Stok › Produksi · Laporan › Harian', masuk: aman(() => sgMasukHari(iso)), produksi: aman(() => sgProduksiDeret(kini, 6)), pesanan: aman(() => sgPesananRp(kini)),
-    simpan: U.galat ? U : { n: U.lewatSimpan.length, kg: U.kgLewatSimpan, batas: U.atur.batasSimpanHari, nama: U.lewatSimpan.slice(0, 3).map((r) => r.nama + ' ' + r.umurAcuan + ' hr'), tujuan: { ke: 'stok', tab: 'umur' } } };
+    simpan: U.galat ? U : { n: U.lewatSimpan.length, kg: U.kgLewatSimpan, tanpaKg: U.tanpaTanggalKg, batas: U.atur.batasSimpanHari, nama: U.lewatSimpan.slice(0, 3).map((r) => r.nama + ' ' + r.umurAcuan + ' hr'), tujuan: { ke: 'stok', tab: 'umur' } } };
 }
 DB_KELOMPOK.gudang5 = ['stok, gudang & produksi', dbGudang5]; DB_TAMBAHAN.push('gudang5'); DB_PANAS.push('gudang5');
 

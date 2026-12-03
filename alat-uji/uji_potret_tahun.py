@@ -379,6 +379,10 @@ coba('P12', function () {
   ok('P12 SBW-2 saldo pembuka membawa tanggalAsal (tanggal & kg kedatangan asli per 31 Des) di baris pertama tiap merek bersisa, bentuk diterima Firestore', !RK.tolak && asal.length >= 2 && asal.some(function (x) { return /^Angsa:\[\{"tanggal":"2026-06-04"/.test(x); }) && !bentukFirestore(SB).length, J([RK.tolak, asal, bentukFirestore(SB).slice(0, 3)]));
   ok('P12 SBW-2 umur stok, lewat batas simpan & kartu Stok › Umur sesudah ritual (20 Jan & 31 Mar) = tanpa ritual', J(A20) === J(B20) && J(A31) === J(B31), J([B20, A20, B31, A31]));
   ok('P12 SBW-2 jendela sebelum arsip: lapisan Angsa = satu lapisan dari saldo pembuka (kedatangan 4 Jun asli tidak ikut dihitung lagi)', LJ.length === 1 && /^2026-06-04:\d+(\.\d+)?:2026$/.test(LJ[0]), J(LJ));
+  // saldo pembuka LAMA (tanpa tanggalAsal, mis. dari kode sebelum paket E): sisa jadi tanpa tanggal → kartu menyebut "belum bisa dihitung", bukan "tidak ada"
+  var bersih = SB.map(function (b) { return { koleksi: 'batchMasuk', data: Object.assign({}, b, { merkList: b.merkList.map(function (r) { var c = Object.assign({}, r); delete c.tanggalAsal; return c; }) }) }; }); terapkanKeCache(bersih);
+  var L20 = um(T20); w = jam('2027-01-05T10:00:00+07:00');
+  ok('P12 SBW-2 tanpa tanggal masuk: kartu "lewat batas simpan" = "belum bisa dihitung · N kg tanpa tanggal" (bukan "tidak ada")', L20.lewat.length === 0 && L20.tanpa > 0 && L20.kartu.some(function (x) { return /^simpan=belum bisa dihitung · [\d.,]+ kg tanpa tanggal$/.test(x); }), J(L20));
 });
 
 // ==================== P13 · stok-buku-wadah-T1 rencana beli tidak menghitung bulan yang sudah diarsip ====================
@@ -531,6 +535,7 @@ RUSAK = [
     ('SBW-2: saldo pembuka tidak membawa tanggalAsal', 'baru/js/layar/tutup-buku-logika.js', "const tAsal = (i) => (i === 0 && asal ? { tanggalAsal: asal } : {});", "const tAsal = (i) => ({});"),
     ('SBW-2: lapisan umur mengabaikan tanggalAsal saldo pembuka', 'baru/js/layar/umur-lapisan-logika.js', "const tb = ulSaldoAsal(kunci); if (!tb) return L;", "const tb = ulSaldoAsal(kunci); if (tb || !tb) return L;"),
     ('SBW-2: catatan <= 31 Des tetap dihitung di samping saldo pembuka', 'baru/js/layar/umur-lapisan-logika.js', "return L.filter((x) => String(x.tanggal) > c).concat(", "return L.concat("),
+    ('SBW-2: kartu lewat batas simpan menulis "tidak ada" padahal tanpa tanggal', 'baru/js/layar/stok-logika.js', "G.tanpaTanggalKg > 0 ? 'belum bisa dihitung · ' + KG(G.tanpaTanggalKg) + ' tanpa tanggal' : 'tidak ada'", "'tidak ada'"),
     ('T1: rencana beli menghitung bulan yang sudah diarsip', 'baru/js/layar/stok-pantau-logika.js', "if (tahunDiarsip(k)) { diarsip.push(k); continue; }", ""),
     ('T1: kalimat "stok cukup" walau bulan diarsip', 'baru/js/layar/stok-pantau-logika.js', "kalimat: !nHari ? (diarsip.length ? arsipTeks + ' — rencana beli belum bisa dihitung sampai ' + sgNamaBulan(key) + ' selesai' : ", "kalimat: !nHari ? (0 ? '' : "),
     ('LH-6: Harga beli "Semua" mulai 0000-01-01 lagi', 'baru/js/layar/laporan-logika.js', "if (p === 'semua') return { pilih: p, dari: lpPertama() || iso, sampai: iso, nama };", "if (p === 'semua') return { pilih: p, dari: '0000-01-01', sampai: iso, nama };"),
