@@ -664,7 +664,8 @@ export const lpJenisBaris = (p) => LP_JENIS_DARI[String((p && p.jenis) || '')] |
 /** Jenis satu retur: jenis nota asalnya (peta id → baris) · tanpa nota asal: satuan nota (liter · unit · karung · kg) · kemasan / karung dari jenisAsal. */
 export function lpJenisRetur(r, peta) {
   const a = r && r.notaAsalId !== undefined && r.notaAsalId !== null ? peta[String(r.notaAsalId)] : null; if (a) return lpJenisBaris(a);
-  const s = String((r && r.satuanNota) || ''); if (s === 'liter') return 'literan'; if (s === 'unit') return 'kemasan'; if (s === 'kg') return 'repack'; if (s === 'karung') return 'karung';
+  // LH-15: retur karung bernota menyimpan satuanNota 'kg' (rtDasarNota) → karung, sama dengan jenisRentang; 'kg' tanpa jenisAsal karung = repack
+  const s = String((r && r.satuanNota) || ''); if (s === 'liter') return 'literan'; if (s === 'unit') return 'kemasan'; if (s === 'kg') return r.jenisAsal === 'karung' ? 'karung' : 'repack'; if (s === 'karung') return 'karung';
   return r && r.jenisAsal === 'kemasan' ? 'kemasan' : 'karung';
 }
 const lpJenisKosong = (id, nama) => ({ id, nama, nBaris: 0, kg: 0, omzetHitung: 0, hppHitung: 0, adaHitung: false, nTanpaHpp: 0, omzetTanpaHpp: 0, nRetur: 0, returUang: 0, returHpp: 0 });
