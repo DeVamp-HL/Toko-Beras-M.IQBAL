@@ -127,6 +127,8 @@ ok('39b-38 tanya laba & laci Laporan dengan LEBIH 40.000 (15 Sep): angka = laba 
   J(denganCacheSementara(TH38, function () { return susunTanya(KINI).find(function (x) { return x.id === 'laba'; }); })));
 ok('tanya piutang: angka = mesin; menyebut jumlah nama & macet; tanya lantai: merek paling tipis IR42 Select −Rp200/kg, 1 merek di bawah modal, AWAS', tq('piutang').angka === RP(totalPI) && /nama\./.test(tq('piutang').sub) && /macet/.test(tq('piutang').sub) && tq('lantai').angka === '−Rp200/kg' && /IR42 Select/.test(tq('lantai').sub) && /1 merek sudah berdiri di bawah modalnya/.test(tq('lantai').sub) && tq('lantai').awas, J([tq('piutang'), tq('lantai')]));
 ok('tanya jam: margin 30 hari terbesar jam 16 (160.000 + 90.000 + 80.000 + 130.000 = 460.000 dari 4 baris), kedua jam 09 (90.000)', tq('jam').angka === '16:00' && /Rp460.000 dari 4 baris/.test(tq('jam').sub) && /Kedua: 09:00 \(Rp90.000\)/.test(tq('jam').sub), J(tq('jam')));
+var tJ = denganCacheSementara([{ koleksi: 'penjualan', data: { id: 399, tanggal: '2026-09-18', jam: '10:05', jenis: 'kasir_darurat_nominal', hargaTotal: 900000, caraBayar: 'Tunai', namaPelanggan: '' } }], function () { return susunTanya(KINI).find(function (x) { return x.id === 'jam'; }); });
+ok('LBH-5 / PRM-6 tanya jam: karcis kasir darurat belum dirinci (tanpa modal) TIDAK dihitung untung penuh — jam 16 tetap teratas, disebut "1 baris tanpa modal (Rp900.000 …) tidak ikut"', tJ.angka === '16:00' && /Rp460\.000 dari 4 baris/.test(tJ.sub) && /1 baris tanpa modal \(Rp900\.000, mis\. karcis darurat belum dirinci\) tidak ikut\./.test(tJ.sub), J(tJ));
 ok('tanya rak & saksi: merek dengan nilai rak terbesar disebut dengan persennya (desimal KOMA); QRIS 130.000 dari omzet semua nota 5.475.000 = 2,4% → AWAS (< 10%)', /\d,\d% nilai rak beras di Angsa/.test(tq('rak').sub) && tq('saksi').angka === '2,4%' && tq('saksi').awas && /Rp130.000 dari Rp5.475.000/.test(tq('saksi').sub), J([tq('rak'), tq('saksi')]));
 // ---- 39b no. 4: kelebihan bayar pelanggan disebut di laci & jawaban (dulu disaring sisa > 0 dengan diam); angka bon tetap mesin
 (function () {
@@ -529,6 +531,7 @@ if __name__ == '__main__':
     js = bundel_baru.bundel(MODUL)
     if '--kontrol' in sys.argv:
         rusak = {
+            'LBH-5 / PRM-6: karcis tanpa modal ikut margin jam': js.replace("if (!hppTercatat(p)) { jamTanpaN += 1; jamTanpaRp += Number(p.hargaTotal) || 0; return; } ", ""),
             'LL-1: cadangan tanpa log tetap berkabar hijau': js.replace("kabarAwas: logGagal || logPotong } };", "kabarAwas: false } };"),
             'audit P2: cari "sistem" tidak menemukan Perangkat & antrean': js.replace("sub: 'sistem · siapa memegang alat mana,", "sub: 'siapa memegang alat mana,"),
             '39b-19: omzet lokasi tidak mengurangi retur': js.replace("omzetHari: hariIni.reduce((a, p) => a + (p.hargaTotal || 0), 0) - uangR((t) => t === iso),", "omzetHari: hariIni.reduce((a, p) => a + (p.hargaTotal || 0), 0),").replace("omzetBulan: bulanIni.reduce((a, p) => a + (p.hargaTotal || 0), 0) - uangR((t) => t.slice(0, 7) === bulan),", "omzetBulan: bulanIni.reduce((a, p) => a + (p.hargaTotal || 0), 0),"),
