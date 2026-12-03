@@ -35,7 +35,11 @@ KOTAK = {
       {'id': 'tutupHari', 'kembalian': 192500, 'diubahPada': '2026-11-20T23:30:00.000Z', 'diubahOleh': 'Owner'},
       {'id': 'karungBekas', 'nilai': 2000, 'diubahPada': '2026-10-07T03:00:00.000Z', 'diubahOleh': 'Owner', 'riwayat': [{'tanggal': '2026-10-07', 'jam': '10:00', 'dari': 1500, 'ke': 2000, 'bukuDari': 1500}]},
       {'id': 'hematHarian', 'gen': 3, 'diubahPada': '2026-10-09T01:00:00.000Z'},
-      {'id': 'hargaDraf', 'draf': {'NG|S': 14000}, 'diubahPada': '2026-11-21T01:00:00.000Z'}],
+      {'id': 'hargaDraf', 'draf': {'NG|S': 14000}, 'diubahPada': '2026-11-21T01:00:00.000Z'},
+      # SL-8 (3 Des 2026): dokumen yang pencatat riwayat SENGAJA lewati lewat awalan (RSD_LEWAT_AWALAN) — dulu tampil palsu "terakhir disimpan"
+      {'id': 'cocokRek-2026-11', 'diubahPada': '2026-11-30T01:00:00.000Z', 'diubahOleh': 'Owner'},
+      {'id': 'banding-2026-11', 'diubahPada': '2026-11-29T01:00:00.000Z', 'diubahOleh': 'Owner'},
+      {'id': 'koreksiPatokan', 'diubahPada': '2026-11-28T01:00:00.000Z', 'diubahOleh': 'Owner'}],
 }
 
 # Penghitung asap (satu-satunya; dipakai asap data toko DAN kotak pasir). Tiap dokumen setelan disimpan ulang apa adanya: riwayatUbah hasilnya WAJIB sama persis
@@ -107,6 +111,7 @@ cek('setelan tanpa catatan: "terakhir disimpan", tanggal setempat (23.30 UTC = 2
 cek('riwayat lama milik dokumen: nilai karung bekas Rp1.500 → Rp2.000 (golongan harga)', !!rk && rk.golong === 'harga' && J(rk.rinci) === J(['nilai per lembar: Rp1.500 → Rp2.000']) && !rk.akhir, rk);
 cek('harga wadah tanpa riwayatUbah: hargaSebelum → harga', !!rw && J(rw.rinci) === J(['harga: Rp1.500 → Rp2.000']), rw);
 cek('dokumen sistem (klaim baca) & draf katalog tidak tampil', !S.some(function (r) { return /hemat|draf/i.test(r.judul); }), S.map(function (r) { return r.judul; }));
+cek('SL-8: setelan yang pencatat lewati lewat awalan (cocok rekening, banding pemasok, koreksi patokan) tidak tampil sebagai "terakhir disimpan" palsu', !S.some(function (r) { return /^atur\|(cocokRek-|banding-|koreksiPatokan)/.test(r.id); }), S.map(function (r) { return r.id; }));
 cek('urut terbaru di atas', S.every(function (r, i) { return i === 0 || (S[i - 1].tanggal + S[i - 1].jam) >= (r.tanggal + r.jam); }), S.map(function (r) { return r.tanggal + ' ' + r.jam; }));
 cek('saring: harga = terbitan + wadah + karung bekas; setelan = sisanya; n membatasi', rsDaftar('harga', 40).total === 3 && rsDaftar('setelan', 40).total === S.length - 3 && rsDaftar('', 2).baris.length === 2 && rsDaftar('', 2).total === S.length);
 cek('nilai dibaca orang: ya/tidak, kosong, angka bertitik, daftar & peta', rsNilai(true) === 'ya' && rsNilai(null) === 'kosong' && rsNilai(192500) === '192.500' && rsNilai('[1,2]') === '1, 2' && rsNilai('[{"nama":"A"},{"nama":"B"}]') === '2 baris (A, B)' && rsNilai('{"harian":1}') === 'harian: 1');
@@ -214,6 +219,7 @@ def main():
             ('setelan tanpa catatan tidak tampil', RSL, L.replace("if (!R.length && !(Array.isArray(a.riwayat) && a.riwayat.length) && id !== 'kunciPeriode') {", "if (false) {")),
             ('jam UTC tidak digambar setempat', RSL, L.replace("return { tanggal: ok ? hariIniIso(d) : String(tgl || ''), jam: ok ? jamSetempat(pada) : rsJam(jam) };", "return { tanggal: String(tgl || (pada || '').slice(0, 10)), jam: rsJam(jam || String(pada || '').slice(11, 16)) };")),
             ('dokumen sistem tampil', RSL, L.replace("const RS_SISTEM = { hematHarian: true, acuanTarik: true };", "const RS_SISTEM = {};")),
+            ('SL-8: penyaring tampilan cuma daftar persis (awalan lewat pencatat diabaikan)', RSL, L.replace("(id !== 'kunciPeriode' && !rsdDicatat('aturanToko', id, true))", "(RSD_LEWAT['aturanToko/' + id] && id !== 'kunciPeriode')")),
             ('urut terlama di atas', RSL, L.replace("return out.sort((a, b) => (b.tanggal + ' ' + b.jam).localeCompare(a.tanggal + ' ' + a.jam) || b.id.localeCompare(a.id));", "return out.sort((a, b) => (a.tanggal + ' ' + a.jam).localeCompare(b.tanggal + ' ' + b.jam));")),
             ('terbitan baru tanpa harga lama tertulis Rp0', RSL, L.replace("const rsRp = (n) => (Number(n) > 0 ? RP(Number(n)) : 'belum ada');", "const rsRp = (n) => RP(Number(n) || 0);")),
             ('panel tab setelan hilang', MN, M.replace("    if (tab === 'setelan') {", "    if (false) {")),
