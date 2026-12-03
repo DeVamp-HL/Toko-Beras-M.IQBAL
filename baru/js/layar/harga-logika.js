@@ -8,7 +8,7 @@
 // RUGI hanya bila modal > harga (tegas `>`); harga = modal = "untung nol", keadaan yang boleh dipilih sadar (memori harga-karung-ir64-elevate-ditunda).
 // Target untung bawaan = rata-rata untung yang SEDANG berlaku, bukan angka karangan — layar yang menyalakan alarm di semua baris akan diabaikan.
 // Modal per kg = modal rata-rata di buku (mesin yang sama dengan laba & neraca; sama dengan layar HPP), harga beli terbaru dibawa sebagai pembanding.
-import { RASIO_DEFAULT, RASIO_KONVERSI, kunciKemasan } from '../mesin/pembantu.js';
+import { RASIO_DEFAULT, RASIO_KONVERSI, kunciKemasan, hargaKarungUtuh } from '../mesin/pembantu.js';
 import { ambilHargaKarung, ambilHargaKemasan, ambilHargaLiteran, ambilSemuaBatch, ambilPenjualan, ambilHargaPasar, ambilHargaTerbit, cacheMentah, stokMerekSaja, petaUkuran, ingatStokKarung, ingatStokKemasan } from '../data/toko.js';
 import { RP, hariIniIso } from '../inti/format.js';
 import { arPeta, arSembunyiHarga, arBeras } from './arsip-logika.js';
@@ -76,10 +76,14 @@ const hgDokDraf = (draf, w) => ({ koleksi: 'aturanToko', data: { id: 'hargaDraf'
 
 /** Terjual 30 hari terakhir per kunci harga, dalam SATUAN barisnya (liter · kantong · kg). */
 export function lakuHarga(kini) {
-  const mulai = hariIniIso(new Date((kini ? kini.getTime() : Date.now()) - HG_HARI_LAKU * 86400000)); const o = {};
+  const mulai = hariIniIso(new Date((kini ? kini.getTime() : Date.now()) - HG_HARI_LAKU * 86400000)); const o = {}; const uk = petaUkuran(); const tambah = (k, n) => { o[k] = (o[k] || 0) + n; };
   ambilPenjualan().forEach((p) => { if ((p.tanggal || '') < mulai) return;
     if (p.jenis === 'literan' && (p.dariWadah || p.merkSumber)) { const nm = p.dariWadah || p.merkSumber; o[kunciHarga(nm, 'L')] = (o[kunciHarga(nm, 'L')] || 0) + (Number(p.jumlahLiter) || 0); }   // putaran 27: literan wadah dihitung di wadahnya
-    else if ((p.jenis === 'karung' || p.jenis === 'repacking') && p.merkSumber) o[kunciHarga(p.merkSumber, 'S')] = (o[kunciHarga(p.merkSumber, 'S')] || 0) + (Number(p.totalKg) || 0);
+    // HG-3: karung utuh dihitung di baris yang MEMBERI harganya (mesin jual: harga karung kemasan dulu, kalau tidak ada per kg × berat) — dulu semuanya ke baris per kg,
+    // dan karung merek-ukuran ('Angsa 25 kg') ke kunci yatim yang tidak punya baris. Penjualan lama mengikuti katalog HARI INI (harga K yang baru disetel ikut menarik jualan sebelumnya).
+    else if (p.jenis === 'karung' && p.merkSumber) { const u = uk[p.merkSumber]; const induk = u ? u.induk : p.merkSumber; const berat = Number(p.beratKarungAcuan) || (u ? u.berat : 50); const hk = hargaKarungUtuh(induk, berat);
+      if (hk && hk.sumber === 'kemasan') tambah(kunciHarga(induk, 'K' + berat), Number(p.jumlahKarung) || 0); else tambah(kunciHarga(induk, 'S'), (Number(p.jumlahKarung) || 0) * berat || Number(p.totalKg) || 0); }
+    else if (p.jenis === 'repacking' && p.merkSumber) tambah(kunciHarga(p.merkSumber, 'S'), Number(p.totalKg) || 0);
     else if (p.jenis === 'kemasan' && p.namaProduk) { const u = Number(p.ukuranKemasan); if (isFinite(u) && u > 0) o[kunciHarga(p.namaProduk, 'K' + u)] = (o[kunciHarga(p.namaProduk, 'K' + u)] || 0) + (Number(p.jumlahUnit) || 0); } });
   return o;
 }
