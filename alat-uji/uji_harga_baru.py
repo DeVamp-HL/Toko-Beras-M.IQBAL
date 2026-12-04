@@ -253,6 +253,26 @@ var PF = penuhiTruk(HB, 'RODA CONTOH', PN); ok('penuhi truk: 2 karung ditambahka
 var PS2 = tulisPesan(PN, 'Angsa', 'SEJATI CONTOH', 4); HB = hitungBelanja(PS2, KINI); var RS = HB.perP.find(function (r) { return r.pemasok === 'SEJATI CONTOH'; });
 ok('Angsa 4 karung dari SEJATI (13.600): 200 kg · 2.720.000; TUNAI → perlu uang waktu datang, dibandingkan dengan uang toko (kas diketahui) → cukup/kurang disebut', RS.karung === 4 && RS.rp === 2720000 && /Biasanya TUNAI — perlu ±Rp2\.720\.000/.test(RS.uangTeks) && (/cukup\.$/.test(RS.uangTeks) || /KURANG/.test(RS.uangTeks)) && RS.uangAwas === (2720000 > kasPada()), RS.uangTeks + ' kas ' + kasPada());
 var KT = HB.kertas; ok('kertas: dua pemasok, tiap lembar isi yang dipilih + yang disarankan; lainnya (belum perlu) = Pandan Wangi', KT.length === 2 && KT[0].isi.length >= 1 && HB.lainnya.some(function (b) { return b.merk === 'Pandan Wangi'; }) && !HB.lainnya.some(function (b) { return b.merk === 'IR64 Apex'; }), J(KT.map(function (k) { return k.pemasok + ':' + k.isi.map(function (b) { return b.merk; }).join('/'); })));
+// owner 3 Des 2026: pesanan ikut pemasok yang DIPILIH — Angsa (harga terakhir dari SEJATI) dipindah ke RODA jadi satu pesanan RODA; SEJATI kosong
+var PS3 = pindahSemuaKe(PS2, 'RODA CONTOH'); var HB3 = hitungBelanja(PS3, KINI); var R3 = HB3.perP.find(function (r) { return r.pemasok === 'RODA CONTOH'; }), S3 = HB3.perP.find(function (r) { return r.pemasok === 'SEJATI CONTOH'; });
+ok('pindah semua ke RODA: Angsa 4 + Apex 8 = 12 karung di pesanan RODA (Angsa memakai harga terakhir RODA sendiri 13.500, bukan SEJATI 13.600), SEJATI 0 karung; Angsa ikut daftar RODA, bukan SEJATI',
+  R3.karung === 12 && S3.karung === 0 && R3.d.some(function (b) { return b.merk === 'Angsa' && b.pakai.harga === 13500; }) && R3.milik.some(function (b) { return b.merk === 'Angsa'; }) && !S3.milik.some(function (b) { return b.merk === 'Angsa' && b.k > 0; }),
+  J([R3.karung, S3.karung, R3.d.map(function (b) { return [b.merk, b.k, b.pakai && b.pakai.harga]; })]));
+var R4 = denganCacheSementara([{ koleksi: 'batchMasuk', data: { id: 'bKhusus', tanggal: '2026-09-18', jam: '09:00', pemasok: 'SEJATI CONTOH', caraBayar: 'tunai', biayaBongkar: 0,
+  merkList: [{ id: '1', merk: 'Khusus Sejati', satuan: 'karung', jumlahKarung: 2, beratKarung: 50, totalKg: 100, hargaPerKg: 15000, subtotalHarga: 1500000 }] } }], function () {
+  var HB4 = hitungBelanja(tulisPesan({}, 'Khusus Sejati', 'RODA CONTOH', 2), KINI); return { R: HB4.perP.find(function (r) { return r.pemasok === 'RODA CONTOH'; }), S: HB4.perP.find(function (r) { return r.pemasok === 'SEJATI CONTOH'; }) }; });
+ok('merek yang hanya dijual SEJATI (Khusus Sejati Rp15.000) tetap masuk pesanan RODA bila dipesan ke RODA — memakai harga terakhir yang ada; SEJATI 0 karung',
+  R4.R.d.some(function (b) { return b.merk === 'Khusus Sejati' && b.k === 2 && b.pakai && b.pakai.harga === 15000; }) && R4.S.karung === 0, J([R4.R.d.map(function (b) { return [b.merk, b.k]; }), R4.S.karung]));
+// penyanggah 3 Des: pemasok pilihan dengan EJAAN LAIN ('roda contoh') tetap masuk pesanan RODA; nama tak dikenal jatuh ke pemasok sumbernya — tidak hilang dari truk & WA
+var HB5 = hitungBelanja(tulisPesan(tulisPesan({}, 'IR64 Apex', 'roda contoh', 3), 'Angsa', 'TOKO HILANG', 2), KINI); var R5 = HB5.perP.find(function (r) { return r.pemasok === 'RODA CONTOH'; });
+ok('pemasok pilihan ejaan lain ("roda contoh") → Apex 3 karung tetap di pesanan RODA; pemasok tak dikenal → Angsa 2 karung ke pemasok harga termurahnya (RODA); total 5 karung, tidak ada yang hilang',
+  R5.karung === 5 && HB5.totKarung === 5 && R5.d.some(function (b) { return b.merk === 'IR64 Apex' && b.k === 3; }) && R5.d.some(function (b) { return b.merk === 'Angsa' && b.k === 2; }), J([R5.karung, HB5.totKarung, R5.d.map(function (b) { return [b.merk, b.k, b.ke]; })]));
+// baris WA per MEREK LALU: kelompok harga yang berbagi kode merek lalu digabung, harga berurutan (bentuk pesanan owner 3 Des; angka di sini angka contoh)
+var gk = function (harga, kode, k, o) { return Object.assign({ harga: harga, jenis: 'IR64', berat: 50, adaHarga: true, kode: kode, k: k, kg: k * 50, basi: false, tanggal: '2026-11-28', teks: '• IR64 Rp' + harga + '/kg' }, o || {}); };
+var GK = blGabungKode([gk(12200, ['XA'], 3), gk(12100, ['XA'], 2), gk(12300, ['XA'], 2), gk(12900, ['XB', 'XC'], 4), gk(12700, ['XD'], 1), gk(17100, ['XE'], 2, { jenis: 'Pandan Wangi', basi: true, tanggal: '2026-10-10' }), gk(17200, ['XE'], 1, { jenis: 'Pandan Wangi', basi: true, tanggal: '2026-10-05' })], '2026-11-30');
+ok('WA per merek lalu: XA tiga harga jadi SATU baris "IR64 Rp12.100/Rp12.200/Rp12.300/kg — 7 karung × 50 kg (merek lalu: XA)"; XB / XC & XD tetap baris sendiri; gabungan yang semua harganya lama bertanda tanggal terbarunya',
+  GK.length === 4 && GK[0].teks === '• IR64 Rp12.100/Rp12.200/Rp12.300/kg — 7 karung × 50 kg (merek lalu: XA)' && GK[1].teks === '• IR64 Rp12900/kg' && GK[2].teks === '• IR64 Rp12700/kg'
+  && GK[3].teks === '• Pandan Wangi Rp17.100/Rp17.200/kg (harga 10 Okt) — 3 karung × 50 kg (merek lalu: XE)', J(GK.map(function (g) { return g.teks; })));
 ok('tulisPesan 0 karung menghapus barisnya', !tulisPesan(PS2, 'Angsa', 'SEJATI CONTOH', 0).Angsa);
 var SP = susunPesanan(PS2, 'RODA CONTOH', W, false);
 var SPw = denganCacheSementara([{ koleksi: 'pemasokCatatan', data: { id: 'roda contoh', nama: 'RODA CONTOH', kontak: '812 3456 7890', catatan: 'antar tiap Jumat', tempo: 21 } }], function () { return susunPesanan(PS2, 'RODA CONTOH', W, false).tautan; });
@@ -550,6 +570,7 @@ def periksa_layar(hg, idx):
     if 'HET.hetSatuHarga(b, ' not in hg: c.append('lembar ubah tidak menilai harga ketikan terhadap HET')
     if "pasangIsian(K, awal, ['ketik', 'aturH', 'aturHet'," not in hg: c.append('isian setelan HET (aturHet) tidak dijaga penjaga isian')
     if 'HET.susunPetaHet(unit, ' not in hg or 'HET.susunAturHet(' not in hg: c.append('Atur HET tidak menulis lewat susunAturHet / susunPetaHet')
+    if 'BL.tulisPesan(st().pesan, merk, b.ke || b.sumber.pemasok, ' not in hg: c.append('tombol ± Kapan habis menulis ke pemasok harga terakhir, bukan pemasok tujuan (pesanan terbelah lagi)')
     if '${HT.judul}' not in hg or '${HT.hit[id]}' not in hg: c.append('kartu HET tanpa judul keadaan / lima bagian yang menutup')
     return c
 
@@ -589,6 +610,9 @@ if __name__ == '__main__':
             'label rak: tugas dibuat untuk draf (belum terbit)': js.replace("  const tugas = daftarLabel().filter((t) => tampil(t.k)).map((t) => {", "  const tugas = daftarLabel().filter((t) => tampil(t.k)).concat(S.baris.filter((b) => b.adaDraf).map((b) => ({ k: b.k, lama: b.lamaN, tanggal: '' }))).map((t) => {"),   # putaran 27: daftar label disaring arsip dulu
             'label rak: angka yang diingat = harga lama terakhir, bukan yang masih tertulis': js.replace("const tertulis = ada ? Number(ada.lama) || 0 : b.lamaN;", "const tertulis = b.lamaN;"),
             'atur harga: langkah nol diterima': js.replace("|| baca('langkahRp', (n) => n > 0 && n <= 10000, 'Langkah naik-turun per kg harus 1–10.000 (tidak boleh nol)')", "|| baca('langkahRp', (n) => n >= 0 && n <= 10000, 'Langkah naik-turun per kg harus 1–10.000 (tidak boleh nol)')"),
+            'pesanan: kembali terbelah ke pemasok harga terakhir': js.replace("    const ke = pk ? pk.nama : sumber ? sumber.pemasok : '';", "    const ke = sumber ? sumber.pemasok : '';"),
+            'pesanan: o.p dipakai mentah (ejaan lain / nama tak dikenal hilang dari truk)': js.replace("    const ke = pk ? pk.nama : sumber ? sumber.pemasok : '';", "    const ke = o && o.p ? String(o.p) : sumber ? sumber.pemasok : '';"),
+            'pesanan WA: kelompok merek lalu tidak digabung': js.replace("const cocok = g.adaHarga && g.kode.length ? grup.find(", "const cocok = false ? grup.find("),
             'HG-8: terukur ikut menghitung ongkos kirim': js.replace("const upah = semua - Math.max(0, Math.min(Math.round(Number(b.ongkosKirim) || 0), semua));", "const upah = semua;"),
             'HG-8: ongkos bongkar kosong dibekukan ke angka kini': js.replace("if (k !== 'bongkarKg') data[k] = kini[k];", "data[k] = kini[k];"),
             'ongkos bongkar per kg angka mati (bukan terukur)': js.replace("bongkarKg: bk === null ? bongkarTerukur() : bk, bongkarTerukur: bk === null,", "bongkarKg: bk === null ? 40 : bk, bongkarTerukur: bk === null,"),
@@ -619,7 +643,7 @@ if __name__ == '__main__':
             'uang belanja tunai tidak dibandingkan dengan kas': js.replace("(kas === null ? 'Uang toko belum bisa dihitung (titik kas belum disetel).' : 'Uang toko sekarang ' + RP(kas) + (rp > kas ? ' — KURANG ' + RP(rp - kas) + '.' : ' — cukup.'))", "''"),
             'nomor WhatsApp pemasok tidak dipakai': js.replace("const nomor = nomorWa(R.kontak);", "const nomor = '';"),
             # ---- owner 7 Okt: belanja per harga beli terakhir
-            '7 Okt: pesan WA kembali per nama merek': js.replace(".concat(R.g.map((g) => g.teks))", ".concat(R.d.map((b) => '• ' + b.merk + ' — ' + b.k + ' karung × ' + b.berat + ' kg'))"),
+            '7 Okt: pesan WA kembali per nama merek': js.replace(".concat(blGabungKode(R.g, R.terakhir).map((g) => g.teks))", ".concat(R.d.map((b) => '• ' + b.merk + ' — ' + b.k + ' karung × ' + b.berat + ' kg'))"),
             '7 Okt: merek seharga tidak digabung': js.replace("const kunci = harga ? berat + '|' + harga + '|' + jenis : 'x|' + b.merk;", "const kunci = 'x|' + b.merk;"),
             '7 Okt: jenis beras beda tapi seharga ikut digabung': js.replace("const kunci = harga ? berat + '|' + harga + '|' + jenis : 'x|' + b.merk;", "const kunci = harga ? berat + '|' + harga : 'x|' + b.merk;"),
             '7 Okt: berat karung beda tapi seharga ikut digabung': js.replace("const kunci = harga ? berat + '|' + harga + '|' + jenis : 'x|' + b.merk;", "const kunci = harga ? harga + '|' + jenis : 'x|' + b.merk;"),
@@ -679,6 +703,7 @@ if __name__ == '__main__':
         # layar (statis): HET wajib tergambar di papan, kartu HET, lembar ubah & sebelum terbit
         HG0, IX0 = baca('baru/js/layar/harga.js'), baca('baru/index.html')
         layar = {
+            'layar: tombol ± menulis ke pemasok harga terakhir': (HG0.replace('BL.tulisPesan(st().pesan, merk, b.ke || b.sumber.pemasok, ', 'BL.tulisPesan(st().pesan, merk, b.sumber.pemasok, '), IX0),
             'layar: kartu HET tidak digambar': (HG0.replace('${gambarHet(s, HT)}', ''), IX0),
             'layar: papan tanpa tanda di atas HET': (HG0.replace("HT.per[k].status === 'atas'", "HT.per[k].status === 'xx'"), IX0),
             'layar: sebelum terbit tanpa peringatan HET': (HG0.replace('${HD.teks ? h`<div class="pita-info', '${false ? h`<div class="pita-info'), IX0),

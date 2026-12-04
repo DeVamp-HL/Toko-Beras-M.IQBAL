@@ -14,10 +14,11 @@
 // Nilai rupiah DIKUNCI saat menulis (selisih × modal saat itu) — sejak 1 Sep 2026 selisih KURANG memotong laba lewat baris "Susut & selisih stok",
 // selisih LEBIH menaikkan stok tanpa mengubah modal (memori opname-tanpa-rupiah, susut-laba).
 // Koleksi BARU milik sistem baru: aturanToko (angka kebijakan owner, id tetap) dan bukuHapus (jejak kedatangan yang dihapus, beralasan).
-import { hitungStokKarungPerMerk, hitungStokBahanKemasan, hitungStokBahanLiteran, hitungHppMerkDalamBatch, hitungUtangPemasok } from '../mesin/beku.js';
+import { hitungStokKarungPerMerk, hitungStokBahanKemasan, hitungStokBahanLiteran, hitungHppMerkDalamBatch, hitungUtangPemasok, hitungLajuPakai } from '../mesin/beku.js';
 import { LABEL_BAHAN_KEMASAN, LABEL_BAHAN_LITERAN, MULAI_SUSUT_LABA, kunciKemasan, merkPunyaKarungBerat, batchDiutang, kunciPelanggan } from '../mesin/pembantu.js';
 import { dokDiCache, potonganMenunggu, potonganTerpakai, ambilSemuaBatch, ambilUtangPemasokMutasi, ambilHargaKarung, ambilProduksi, ambilPenyesuaianStok, ambilPenyesuaianKemasan, ambilBahanKemasan, ambilBahanLiteran, ambilWadahLiteran, cacheMentah, tolakKunci, tolakKunciTanggal, stokMerekSaja, petaBukuWadah, ambilProduksiBerlaku, kunciUkuran, petaUkuran, indukTerpisah, ukuranDigabung, namaSistemPemasok, ingatStokKarung, ingatStokKemasan, ambilTitikKas } from '../data/toko.js';
 import { RP, hariIniIso, tanggalPendek, angkaTokoKetik } from '../inti/format.js';
+import { lajuLintas } from '../data/toko.js';
 import { hppKeluarPerKg, nilaiSelisihKg } from '../mesin/modal-fifo.js';
 // paket A (UK-3): patokan kas yang dikoreksi membawa jam pasang aslinya (modul daun waktu-tutup-logika)
 import { wtTitikKoreksi } from './waktu-tutup-logika.js';
@@ -32,7 +33,7 @@ import { arBeras, arKunciBeras, arDokPulihBanyak, arPeta } from './arsip-logika.
 // putaran 30: kelas mutu merek (harga lalu per kelas, merek baru → kelas, kelas tanpa wadah)
 // paket P5 (owner 27 Nov 2026, A43): daftar hama per tumpukan — satu sumber dengan Stok › Umur & putaran
 import { UM_HAMA, umLabelHama } from './stok-logika.js';
-import { kmKelasMerk, kmKelasSendiri, kmCalonKelas, kmHargaLaluKelas, kmHargaLaluMerk, kmArah, kmKalimatKelas, kmDokKelas, kmBandingVarian } from './kelas-merek-logika.js';
+import { kmKelasMerk, kmKelasSendiri, kmCalonKelas, kmHargaLaluKelas, kmHargaLaluMerk, kmArah, kmKalimatKelas, kmDokKelas, kmBandingVarian, kmRiwayatVarian } from './kelas-merek-logika.js';
 
 // paket brief 9 Okt (butir 7): ambang mutu saat terima — kadar air maks 14 % & butir patah maks 25 % = angka bawaan (perkiraan), owner mengubahnya di Atur Barang masuk
 export const ATUR_CATAT_BAWAAN = { minKarung: 60, tempoHari: 21, batasSelisih: 3, ambangSusutPositif: 250000, jendelaGandaMenit: 10, batasVarian: VR_BATAS_BAWAAN, kadarAirMaks: 14, patahMaks: 25 };
@@ -171,7 +172,7 @@ export function susunHapusUkuran(nilai, w) {
 const ukBawaan = () => { const L = ukuranKarungPilihan(); return L.indexOf(50) >= 0 ? 50 : L[0]; };
 // paket brief 9 Okt: + isian timbang & mutu (opsional, kosong = belum ditimbang / tidak dicek)
 export function barisMasukKosong() { return { masuk: '', merk: '', jumlahKarung: '', beratKarung: ukBawaan(), hargaPerKg: '', kgPotong: '', timbangKg: '', kadarAir: '', kutu: '', bau: '', butirPatah: '', sampelKarung: '', sampelKg: '', kelasMutu: '', menir: '', kuning: '', butirLain: '', gabah: '' }; }
-export function drafMasukKosong(w) { return { id: null, tanggal: w.tanggal, pemasok: '', caraBayar: 'tunai', bongkar: '', ongkir: '', catatanBebas: '', alasanPotong: '', baris: [barisMasukKosong()], alasan: '' }; }
+export function drafMasukKosong(w) { return { id: null, tanggal: w.tanggal, pemasok: '', caraBayar: 'tunai', bayarSebagian: '', bayarDari: 'laci', bongkar: '', ongkir: '', catatanBebas: '', alasanPotong: '', baris: [barisMasukKosong()], alasan: '' }; }
 export const ccFondasi = (b) => !!(b && (b.stokAwal || b.tutupBuku));
 /** Nama pemasok yang pernah dipakai, yang terbaru dulu (stok awal / tutup buku tidak ikut). */
 export function calonPemasok() {
@@ -207,10 +208,48 @@ export function ckSaranVarian(merkKetik) {
   const variannya = (m) => !berVarian && m.indexOf(' \u00b7 ') > 0 && kunci(m.split(' \u00b7 ')[0]) === k;   // varian berinduk nama itu
   return Object.keys(nama).filter((m) => (sama(m) || variannya(m)) && !arsip[arKunciBeras(m)] && !bw[m] && !uk[m])
     .map((m) => ({ nama: m, bukuKg: ckB2(((st[m] || {}).sisaKg) || 0), s: sama(m) ? 1 : 0 })).sort((a, b) => b.s - a.s || b.bukuKg - a.bukuKg || a.nama.localeCompare(b.nama))
-    .map((x) => ({ nama: x.nama, bukuKg: x.bukuKg }));
+    // penyanggah 3 Des: buku yang namanya SAMA dengan ketikan tidak pernah dilipat ke "varian lama" — ia tetap tombol pertama (tinjauan 30 Sep)
+    .map((x) => Object.assign(ckIsiSaran(x.nama, x.bukuKg), x.s ? { lama: false, sama: true } : {}));
+}
+// paket varian (owner 3 Des 2026, patokan belanja = HARGA): tiap pilihan membawa kelas, harga beli TERAKHIR (tanggal & pemasok) dan tanda "lama"
+// (buku 0 kg & tidak laku — laju pakai 14 hari = 0, sama dengan Dasbor › Stok per merek) — supaya owner memilih varian dari harganya tanpa menyalin nama. Tanda saja; tidak ada angka uang baru.
+function ckIsiSaran(nama, bukuKg) {
+  const L = kmHargaLaluMerk(nama); const kelas = kmKelasMerk(nama).kelas || '';
+  const i = nama.lastIndexOf(' \u00b7 '); const mutu = i > 0 ? nama.slice(i + 3) : nama;
+  const lama = !(bukuKg > 0.004) && !(((lajuLintas(hitungLajuPakai()) || {}).kgMerk || {})[nama] > 0);
+  // varian yang LAHIR dari buku lain (pindah buku, tanpa kedatangan sendiri): pembandingnya modal per kg bukunya, ditandai modal — bukan harga beli
+  const modal = !L ? Math.round(((ingatStokKarung()[nama] || {}).hppTerakhirPerKg) || 0) : 0;
+  return { nama, bukuKg, mutu, kelas, harga: L ? L.harga : 0, modal, tanggalTeks: L ? L.tanggalTeks : '', pemasok: L && !L.fondasi ? L.pemasok || '' : '', lama };
+}
+
+/**
+ * paket varian (owner 3 Des 2026): MEREK BARU berkelas → mutu (varian) yang sudah dipakai di kelas itu + harga beli terakhirnya (kmRiwayatVarian, pemasok mana pun),
+ * termurah dulu. Owner memilih satu → nama baris jadi "<merek> · <mutu>", jadi di Laporan › Harga beli ia masuk kelompok kelas + mutu yang sama (sinkron).
+ */
+export function ckMutuDiKelas(kelas) {
+  const k = String(kelas || '').trim(); if (!k) return []; const R = kmRiwayatVarian(); const out = [];
+  Object.keys(R).forEach((x) => { const g = R[x]; if (g.kelas !== k || !g.varian || !g.garis.length) return; const l = g.garis[g.garis.length - 1];
+    out.push({ mutu: g.varian, harga: l.harga, tanggalTeks: l.tanggalTeks, merk: l.merk, pemasok: l.pemasok || '' }); });
+  return out.sort((a, b) => a.harga - b.harga || a.mutu.localeCompare(b.mutu));
 }
 /** Harga beli per kg terakhir nama itu (dari buku) — pembanding saat mengetik harga. */
 export function hargaSebelumnya(merk) { const s = ingatStokKarung()[merk]; return s ? (s.hargaTerakhirPerKg || 0) : 0; }
+/** Tempat uang pembayaran saat datang (sama dengan Bon pemasok › Bayar). */
+export const CK_BAYAR_DARI = [['laci', 'Laci'], ['brankas', 'Brankas'], ['rekening', 'Transfer (rekening)']];
+/** Nilai bon kedatangan baru (Σ subtotal baris yang tertulis) — dipakai pita "sebagian dibayar" & penjaga simpan. */
+export const ckNilaiBon = (merkList) => Math.round((merkList || []).reduce((a, m) => a + (Number(m && m.subtotalHarga) || 0), 0));
+/** Pembayaran SEBAGIAN saat barang datang: dokumen bayar bon (utangPemasokMutasi) bertunjuk ke kedatangan baru ini. Tolak = sebabnya. */
+export function ckBayarSaatDatang(draf, data, w, adaPotongan) {
+  const nilai = ckNilaiBon(data.merkList); const n = Math.round(angkaTokoKetik(String(draf.bayarSebagian || '').replace(/^\s*rp\s*/i, ''))); const dari = String(draf.bayarDari || 'laci');
+  if (adaPotongan) return { tolak: 'Kedatangan ini memakai potongan pemasok — pilih Bon pemasok, lalu bayar sisanya di Bon pemasok' };
+  if (!(n > 0)) return { tolak: 'Ketik jumlah yang dibayar sekarang (sisanya jadi bon)' };
+  if (n >= nilai) return { tolak: 'Yang dibayar sekarang ' + RP(n) + ' tidak kurang dari nilai nota ' + RP(nilai) + ' — pilih Tunai' };
+  if (!CK_BAYAR_DARI.some((x) => x[0] === dari)) return { tolak: 'Uangnya dari mana — laci, brankas, atau transfer?' };
+  const tempat = CK_BAYAR_DARI.find((x) => x[0] === dari)[1].toLowerCase();
+  return { dokumen: { koleksi: 'utangPemasokMutasi', data: { id: w.idUnik(), tanggal: data.tanggal, jam: data.jam || w.jam, tipe: 'bayar', pemasok: data.pemasok, nominal: n,
+    catatan: 'Dibayar saat barang datang', bonId: data.id, bonTanggal: data.tanggal, dari, saatDatang: true } },
+    n, sisa: nilai - n, kabar: 'dibayar sekarang ' + RP(n) + ' dari ' + tempat + ', sisa bon ' + RP(nilai - n) };
+}
 // ---------- TIMBANG & MUTU SAAT TERIMA (paket brief 9 Okt, butir 6 & 7 — keputusan owner: isian OPSIONAL, catatan tetap bisa disimpan) ----------
 // Per baris merek kedatangan: berat timbang = hasil timbang SELURUH baris itu; kg nota = jumlahKarung × beratKarung (totalKg); selisih = timbang − nota.
 // Cek mutu: kadar air (%), kutu (ada/tidak), bau (normal/apek/lain), butir patah (%). Kosong = "belum ditimbang" / "tidak dicek" — BUKAN selisih 0 / mutu baik.
@@ -449,7 +488,7 @@ export function hitungMasuk(draf) {
     return { ke: i + 1, merk, merkSimpan, indukUkuran, merkAsal: asalKoreksi, varian: pilih, namaMutu: String(b.namaMutu || ''), vr, jumlahKarung: jumlah, beratKarung: berat, hargaPerKg: harga, totalKg: kgBuku, kgNota, kgPotong: potong, kgTagih, subtotalHarga: Math.round(kgTagih * harga), terisi, masalah, ditolak, alasanTolak, sah: terisi && !masalah && !ditolak,
       ikutTimbang: ikut, kgTerima, kgRetur, belumTimbang,
       hargaLalu: merk ? hargaSebelumnya(merk) : 0,
-      merkKetik, baru, saranVarian, varianInduk, kelas: kelasBaris, kelasAsal, kelasPilih, keSendiri, merkPemasok, lalu, laluKelas, arah, arahVarian, kelasTanya, calonKelas: baru ? calonKelas : [], cek }; });
+      merkKetik, baru, saranVarian, varianInduk, kelas: kelasBaris, kelasAsal, kelasPilih, keSendiri, merkPemasok, lalu, laluKelas, arah, arahVarian, kelasTanya, calonKelas: baru ? calonKelas : [], mutuKelas: baru && kelasBaris && !keSendiri ? ckMutuDiKelas(kelasBaris) : [], cek }; });
   const sah = baris.filter((b) => b.sah); const tolakDatang = baris.filter((b) => b.terisi && !b.masalah && b.ditolak);
   const bal = ckBarisBal(lamaB); const nilaiBal = bal.reduce((a, m) => a + (Number(m.subtotalHarga) || 0), 0);
   const kms = baris.filter((b) => b.kemasanSah); const nilaiKemasan = kms.reduce((a, b) => a + b.subtotalHarga, 0);
@@ -533,9 +572,8 @@ export function susunSimpanMasuk(draf, w, yakin) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(draf.tanggal || ''))) return { tolak: 'Tanggal datangnya belum benar' };
   if (h.bermasalah.length) return { tolak: 'Baris ' + h.bermasalah.map((b) => b.ke + (b.merk ? ' (' + b.merk + ')' : '')).join(', ') + ': ' + h.bermasalah[0].masalah + ' — lengkapi atau kosongkan barisnya' };
   if (!h.sah.length && !h.kemasan.length && !(lama && ckBarisBal(lama).length)) return { tolak: 'Isi minimal satu baris: nama beras, jumlah karung, dan harga per kg' };
-  // Tahap 6 (keputusan owner 25 Nov 2026: "wajib timbang / sampel"): tiap baris karung kedatangan yang ikut timbang harus ditimbang — seluruh baris, atau
-  // timbang SAMPEL beberapa karung. Stoknya dibukukan dari hasil timbang itu. Baris ditolak & kemasan jadi tidak ditimbang. Kedatangan lama tidak diwajibkan.
-  if (h.ikutTimbang.belum.length) { const x = h.ikutTimbang.belum; return { tolak: 'Baris ' + x.map((b) => b.ke + (b.merk ? ' (' + b.merk + ')' : '')).join(', ') + ' belum ditimbang — timbang seluruh baris, atau timbang SAMPEL beberapa karung (jumlah karung yang ditimbang + berat semuanya). Stok dibukukan dari hasil timbang; uang ke pemasok tetap sesuai nota.', perluTimbang: x.map((b) => b.ke) }; }
+  // Tahap 6 (owner 25 Nov 2026) DIUBAH owner 3 Des 2026 ("kasian supir pemasok nunggu terlalu lama … klaim bisa belakangan"): timbang TIDAK wajib lagi.
+  // Baris yang belum ditimbang disimpan dengan kg nota; timbang & klaim diisi belakangan lewat Koreksi kedatangan → "Betulkan jadi kg timbang" (hitungBetulTimbang).
   if (h.bongkar < 0) return { tolak: 'Upah bongkar tidak boleh minus' };
   if (h.ongkir < 0) return { tolak: 'Ongkos kirim tidak boleh minus' };
   if (h.tanyaVarian.length && h.tanyaVarian[0].vr.arsip) { const x = h.tanyaVarian[0]; return { tolak: 'Baris ' + x.ke + ': ' + x.merk + ' sudah DIARSIPKAN — pilih dulu: PULIHKAN ' + x.merk + ' (sama barangnya, namanya tampil lagi) atau BEDA MUTU (jadi varian sendiri)', perluVarian: x.ke }; }
@@ -578,7 +616,10 @@ export function susunSimpanMasuk(draf, w, yakin) {
   // tinjauan E1 (no. 3): koreksi yang memindah kg antar nama di buku yang sudah bergerak → ditolak + jalan lain (pindah buku / Cocokkan); tidak boleh stok hantu
   const geser = lama ? ckGeserKoreksi(lama, ckBarisGeser(h)) : null;
   if (geser && geser.tolak) return { tolak: geser.tolak, pembalik: geser.pindah.length ? 'pindahNama' : 'cocok', pindahTeks: geser.pindahTeks };
-  const cara = draf.caraBayar === 'utang' ? 'utang' : 'tunai';
+  // owner 3 Des 2026 (kejadian 30 Nov): SEBAGIAN DIBAYAR saat barang datang — kedatangan dicatat BON, pembayarannya ditulis di kiriman yang sama (bayar bon
+  // bertunjuk ke kedatangan ini, dari laci / brankas / rekening). Hanya kedatangan baru; sisanya tetap bon di buku Bon pemasok.
+  const sebagian = !lama && draf.caraBayar === 'sebagian';
+  const cara = draf.caraBayar === 'utang' || sebagian ? 'utang' : 'tunai';
   const bb = lama ? ckBayarBon(lama) : null;   // audit 39b no. 2: bon yang sudah dibayar (pembayaran bertunjuk) — cara bayar, pemasok, tanggal & nilai minimal dikunci
   if (bb && bb.dibayar <= 0 && bb.dibayarMesin > 0 && String(draf.tanggal) !== String(lama.tanggal || '')) return { tolak: 'Bon kedatangan ini sudah terbayar ' + RP(bb.dibayarMesin) + ' menurut buku bon (aliran pembayaran pemasok ini) — tanggal datangnya (' + tanggalPendek(lama.tanggal) + ') tidak bisa diubah: urutan bon tertua & neraca per tanggal ikut bergeser.' + CK_BETUL_BAYAR };
   if (bb && bb.dibayar > 0) {
@@ -607,6 +648,9 @@ export function susunSimpanMasuk(draf, w, yakin) {
         hargaPerBal: Math.round(b.beratKarung * b.hargaPerKg), hargaPerKg: b.hargaPerKg, subtotalHarga: b.subtotalHarga })))
       .concat(ckBarisBal(lama).map((m, j) => Object.assign({}, m, { id: String(h.sah.length + h.kemasan.length + j + 1) }))) };   // putaran 30: merkPemasok = keterangan merek pemasok pada kelas tanpa wadah; audit 39b no. 30: baris bal di belakang, apa adanya
   if (h.ongkir > 0) data.ongkosKirim = h.ongkir;
+  // penyanggah 3 Des: kedatangan yang disimpan IKUT TIMBANG (semua kedatangan baru) bertanda — yang belum ditimbang sama sekali pun nanti dibukukan
+  // dari hasil timbang lewat Koreksi kedatangan, bukan jatuh ke bentuk lama (timbang = catatan saja, perlu "betulkan jadi kg timbang")
+  if (h.ikutTimbang.ikut && h.sah.length) data.ikutTimbang = true;
   // Tahap 2: baris yang ditolak saat datang (tidak di merkList → tidak masuk stok / bon); catatan bebas owner untuk pemasok
   if (h.ditolak.length) data.ditolak = h.ditolak.map((b) => ({ merk: b.merkKetik || b.merk, jumlahKarung: b.jumlahKarung, beratKarung: b.beratKarung, kg: b.kgNota, hargaPerKg: b.hargaPerKg, nilai: Math.round(b.kgNota * b.hargaPerKg), alasan: b.alasanTolak.slice(0, 160) }));
   const bebas = String(draf.catatanBebas || '').replace(/\r\n/g, '\n').trim().slice(0, CP_MAKS.bebas); if (bebas) data.catatanBebas = bebas;
@@ -625,6 +669,7 @@ export function susunSimpanMasuk(draf, w, yakin) {
   h.kemasan.forEach((b) => dokumen.push({ koleksi: 'produksiKemasan', data: { id: w.idUnik(), tanggal: draf.tanggal, jam: w.jam, namaProduk: b.merk, ukuranKemasan: b.beratKarung, jumlahUnit: b.jumlahKarung, hppPerUnit: b.hppPerUnit, modalPerUnit: b.hppPerUnit,
     merkSumber: 'BELI JADI', kgDipakai: 0, hppSumberPerKgDipakai: 0, kantongJenis: null, kantongJumlah: 0, biayaKemasan: 0, upahRepacking: 0, beliJadi: true, dariBatch: data.id } }));
   const sp = lama ? null : ptSusunPakai(h, data, draf, cara, pemasok, w); if (sp && sp.tolak) return { tolak: sp.tolak }; if (sp) sp.dokumen.forEach((x) => dokumen.push(x));
+  const BS = sebagian ? ckBayarSaatDatang(draf, data, w, !!sp) : null; if (BS && BS.tolak) return { tolak: BS.tolak }; if (BS) dokumen.push(BS.dokumen);
   const dj = vrDokJenis(beda.map((b) => ({ varian: b.merkSimpan, induk: b.merk })), w); if (dj) dokumen.push(dj);
   // nama arsip yang dijawab "sama barangnya" dipulihkan di kiriman yang sama (juga varian yang pernah diarsipkan lalu datang lagi)
   const arsip = arPeta(); const pulih = h.sah.filter((b) => arsip[arKunciBeras(b.merkSimpan)]).map((b) => arKunciBeras(b.merkSimpan)); const dp = arDokPulihBanyak(pulih, w); if (dp) dokumen.push(dp);
@@ -636,7 +681,7 @@ export function susunSimpanMasuk(draf, w, yakin) {
   return { dokumen, hitung: h, varianBaru,
     patch: { varianTawar: varianBaru.length ? varianBaru : null, kabar: (lama ? 'Koreksi tersimpan: ' : 'Barang masuk tersimpan: ') + pemasok + (pemasok !== pemasokKetik ? ' (ditulis dengan ejaan yang sudah dipakai, bukan "' + pemasokKetik + '")' : '') + ' · ' + h.karung + ' karung · ' + (h.ikutTimbang.baris ? 'nota ' + ckKG(h.ikutTimbang.kgNota) + ' → dibukukan ' + ckKG(h.kg) + ' (hasil timbang' + (h.ikutTimbang.selisihKg ? ', ' + (h.ikutTimbang.selisihKg < 0 ? 'kurang ' : 'lebih ') + ckKG(Math.abs(h.ikutTimbang.selisihKg)) : ', pas') + '; uang tetap sesuai nota)' : ckKG(h.kg)) + ' · beras ' + RP(h.nilaiBeras) + (h.kemasan.length ? ' + kemasan jadi ' + h.kemasan.map((b) => b.jumlahKarung + ' × ' + b.merk + ' ' + ukD(b.beratKarung) + ' kg').join(', ') + ' ' + RP(h.nilaiKemasan) + ' (masuk buku Kemasan, dijual per kemasan)' : '') + (h.nilaiBal ? ' + baris bal ' + RP(h.nilaiBal) + ' (tidak diubah)' : '') + (h.bongkar ? ' + bongkar ' + RP(h.bongkar) : '') + (h.ongkir ? ' + ongkos kirim ' + RP(h.ongkir) : '')
       + (!lama && h.potongKg > 0 ? ' · sudah dipotong ' + ukD(h.potongKg) + ' kg (' + RP(h.potongRp) + ') karena kurang — yang dibukukan kg yang benar-benar datang' : '')
-      + (sp ? ' · ' + sp.kabar : '')
+      + (sp ? ' · ' + sp.kabar : '') + (BS ? ' · ' + BS.kabar : '')
       + (cara === 'utang' ? ' — jadi bon pemasok' + tempo : ' — tunai, keluar dari laci hari ini') + (h.bongkar || h.ongkir ? '; bongkar & ongkos kirim selalu tunai dari laci' : '') + '. Stok & modal tiap nama ikut berubah.'
       + (varianBaru.length ? ' Varian: ' + varianBaru.map((x) => x.merk + (x.baru ? ' (nama baru, jenis beras ikut ' + x.induk + ')' : ' (gabung ke varian yang sudah ada)')).join(', ') + ' — kolam lama tidak disentuh.' : '')
       + (dp ? ' Dipulihkan dari arsip: ' + pulih.map((k) => k.slice(2)).join(', ') + '.' : '') + (ketKelas.length ? ' Kelas: ' + ketKelas.join('; ') + '.' : ''), kabarAwas: false } };
@@ -764,7 +809,7 @@ export function drafDariKedatangan(id) {
     ikutTimbang: kedatanganIkutTimbang(b), biayaBongkarAwal: Math.round(Number(b.biayaBongkar) || 0) };   // paket C (SCM-2): biayaBongkarAwal = penjaga draf basi (hanya di draf); merkAsal: hanya di draf, tidak ditulis; paket brief 9 Okt: isian timbang & mutu ikut (tmDraf); Tahap 6: kedatangan ikut timbang tetap ikut timbang saat dikoreksi
 }
 /** Tahap 6: kedatangan ini membukukan stok dari hasil timbang (ada baris ber-kgTerima)? */
-export function kedatanganIkutTimbang(b) { return !!b && (b.merkList || []).some((m) => m && m.bentuk !== 'bal' && Number(m.kgTerima) > 0); }
+export function kedatanganIkutTimbang(b) { return !!b && (b.ikutTimbang === true || (b.merkList || []).some((m) => m && m.bentuk !== 'bal' && Number(m.kgTerima) > 0)); }
 // ---------- Tahap 6: PEMBETULAN kedatangan yang tersimpan SEBELUM stok ikut timbang (keputusan owner 25 Nov 2026, butir 5) ----------
 // Kedatangan lama yang sudah ditimbang (seluruh baris / sampel) tapi bukunya masih ikut nota → owner mengetuk sendiri "betulkan jadi kg timbang" sesudah
 // melihat pratinjau angkanya. Jalan bukunya = koreksi kedatangan (susunSimpanMasuk, semua penjaga ikut) dengan draf ikut timbang: kg buku tiap baris =

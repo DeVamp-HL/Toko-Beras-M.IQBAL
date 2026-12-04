@@ -107,6 +107,22 @@ ok('banding varian: Ikan Mas · Royal 14.600 di IR64 Apex → ▲ naik Rp100 dar
 var HM = hitungMasuk({ id: null, tanggal: '2026-11-28', pemasok: 'RODA MAS', caraBayar: 'tunai', bongkar: '', alasan: '', baris: [{ merk: '55 · Royal', jumlahKarung: '2', beratKarung: 50, hargaPerKg: '14600' }] });
 ok('hitungMasuk: baris 55 · Royal 14.600 membawa arahVarian ▲100 dari IR64 Apex · Royal terakhir (AJ 25 Nov)', HM.baris[0].arahVarian && HM.baris[0].arahVarian.arah === 'naik' && HM.baris[0].arahVarian.lalu.tanggal === '2026-11-25', J(HM.baris[0].arahVarian));
 
+// ---- paket varian (owner 3 Des 2026: patokan belanja = HARGA, bukan merek) ----
+var SV = ckSaranVarian('AJ'); var svR = SV.find(function (v) { return v.nama === 'AJ · Royal'; });
+ok('varian: ketik "AJ" → pilihan AJ · Royal membawa mutu Royal, kelas IR64 Apex & harga beli terakhir Rp14.500 (25 Nov)', !!svR && svR.mutu === 'Royal' && svR.kelas === 'IR64 Apex' && svR.harga === 14500 && !!svR.tanggalTeks, J(SV));
+var SVs = denganCacheSementara([{ koleksi: 'katalogHargaKarung', data: { id: 'aj-polos', merk: 'AJ', hargaPerKg: 15000 } }], function () { return ckSaranVarian('aj'); });
+ok('varian: buku "AJ" (0 kg, tidak laku) yang namanya SAMA dengan ketikan "aj" tetap paling depan dan TIDAK dilipat ke varian lama (tinjauan 30 Sep)', SVs.length >= 2 && SVs[0].nama === 'AJ' && SVs[0].lama === false, J(SVs.map(function (v) { return [v.nama, v.bukuKg, v.lama]; })));
+var MK = ckMutuDiKelas('IR64 Apex');
+ok('varian: merek baru berkelas IR64 Apex ditawari mutu yang dipakai di kelas itu + harga beli terakhir, termurah dulu (Royal Rp14.500); tanpa kelas = kosong',
+  MK.length >= 2 && MK.some(function (v) { return v.mutu === 'Royal' && v.harga === 14500; }) && MK.every(function (v, i) { return i === 0 || MK[i - 1].harga <= v.harga; }) && ckMutuDiKelas('').length === 0 && ckMutuDiKelas('IR64 Tidak Ada').length === 0, J(MK));
+var MK2 = denganCacheSementara([{ koleksi: 'batchMasuk', data: { id: 'bvMurah', tanggal: '2026-11-27', jam: '09:00', pemasok: 'RODA MAS', caraBayar: 'tunai', biayaBongkar: 0,
+  merkList: [{ id: '1', merk: 'AJ · Royal', jumlahKarung: 1, beratKarung: 50, hargaPerKg: 13000, totalKg: 50, subtotalHarga: 650000 }] } }], function () { return ckMutuDiKelas('IR64 Apex'); });
+ok('varian: Royal turun jadi Rp13.000 (kedatangan 27 Nov) → pindah ke urutan pertama walau urutan bukunya di belakang Grand (harga terakhir, termurah dulu)', MK2.length === MK.length && MK2[0].mutu === 'Royal' && MK2[0].harga === 13000, J(MK2));
+var brK = function (m) { return hitungMasuk({ id: null, tanggal: '2026-11-28', pemasok: 'RODA MAS', caraBayar: 'tunai', bongkar: '', alasan: '', baris: [{ merk: m, jumlahKarung: '2', beratKarung: 50, hargaPerKg: '14600', kelas: 'IR64 Apex', kelasPilih: true }] }).baris[0]; };
+var bKLJ = brK('KLJ'), bKLJR = brK('KLJ · Royal');
+ok('varian: baris merek baru KLJ (kelas IR64 Apex) membawa pilihan mutu kelas itu; sesudah dipilih "KLJ · Royal" harganya dibanding IR64 Apex · Royal (sinkron dengan Harga beli)',
+  bKLJ.baru && J(bKLJ.mutuKelas) === J(MK) && !!bKLJR.arahVarian && bKLJR.arahVarian.kunci === 'IR64 Apex · Royal' && bKLJR.arahVarian.arah === 'naik', J([bKLJ.mutuKelas, bKLJR.arahVarian]));
+
 // ---- 5 · Laporan › Harga beli
 // patokan 'hari ini' DIBEKUKAN 28 Nov 2026 siang WIB (dulu new Date() → bom waktu: gagal sejak 29 Nov)
 var KINI = new Date(2026, 10, 28, 12, 0, 0);
@@ -120,6 +136,9 @@ ok('laba kotor per varian = Σ anggota (omzet − modal tersimpan di nota): IR64
 ok('penjaga: Σ kelompok + di luar varian (karung bekas 15.000) = omzet mesin; menutup; Okt (SB · Royal) tidak ikut', HB.menutup === true && HB.luar === 15000 && HB.total === 2360000 + 850000 + 760000 + 400000 + 15000 && /menutup persis/.test(HB.kalimat), J([HB.total, HB.luar, HB.kalimat]));
 var HN = lpHargaBeli('2026-11-01', '2026-11-28', 'naik');
 ok('urut naik terbesar: Grand (+50 di rentang) paling atas; jumlah naik 1, turun 1 (IR42 Select · Royal)', HN.baris[0].kunci === 'IR64 Apex · Grand' && HN.nNaik === 1 && HN.nTurun === 1, J(HN.baris.map(function (x) { return [x.kunci, x.beli && x.beli.ubah.arah]; })));
+var HH = lpHargaBeli('2026-11-01', '2026-11-28', 'harga'); var hh = HH.baris.filter(function (x) { return x.beli && x.beli.terakhir; }).map(function (x) { return x.beli.terakhir.harga; });
+ok('varian: urut "Harga beli" = harga beli terakhir termurah dulu; kelompok tanpa harga beli paling bawah', HH.urut === 'harga' && hh.length >= 2 && hh.every(function (h, i) { return i === 0 || hh[i - 1] <= h; })
+  && HH.baris.slice(0, hh.length).every(function (x) { return x.beli && x.beli.terakhir; }), J(HH.baris.map(function (x) { return [x.kunci, x.beli && x.beli.terakhir && x.beli.terakhir.harga]; })));
 ok('kartu Per kelas ikut tampil dari sumber yang sama (kmKartuKelas)', J(lpKartuKelas().kartu.map(function (k) { return k.kelas; })) === J(kmKartuKelas().kartu.map(function (k) { return k.kelas; })));
 print(J({ lulus: lulus, gagal: gagal }));
 """
@@ -146,6 +165,9 @@ def jalan(t):
 def statis(t):
     out = []; ok = lambda n, c: out.append(('statis · ' + n, bool(c)))
     lg, lj, sk, km = t[LG], t[LJ], t[SK], t[KM]
+    ok('paket varian: Barang masuk menggambar pilihan mutu kelas (mPilihMutu) & harga beli terakhir tiap varian', 'data-aksi="mPilihMutu"' in sk and 'mPilihMutu: ({ i, mutu, kelas }) =>' in sk and "'beli terakhir ' + RP(v.harga)" in sk)
+    ok('paket varian: memilih mutu mengunci kelas tempat mutu itu ditawarkan (nama baru "KLJ · Royal" tidak kehilangan kelas)', 'data-mutu="${v.mutu}" data-kelas="${b.kelas}"' in sk and 'if (kelas) { b.kelas = String(kelas); b.kelasPilih = true; }' in sk)
+    ok('paket varian: Laporan › Harga beli punya urut Harga beli', "['harga', 'Harga beli']" in lg)
     ok('Laporan punya tab "Harga beli" sesudah Kuartal', "['kuartal', 'Kuartal'], ['hargabeli', 'Harga beli'], ['pajak', 'Pajak']" in lg)
     ok('Laporan menggambar tab itu dari lpHargaBeli + lpRentangHargaBeli (tanpa rumus di layar)', "s.keluarga === 'hargabeli' ? gambarHargaBeli(s, L) :" in lj and 'LP.lpHargaBeli(RG.dari, RG.sampai, s.hbUrut)' in lj and 'LP.lpRentangHargaBeli(s.hbRentang, kini())' in lj)
     ok('Laporan: rentang, urutan, buka riwayat, lihat semua punya aksi', all(x in lj for x in ['hbRentang: ({ r }) =>', 'hbUrut: ({ u }) =>', 'hbBuka: ({ kunci }) =>', 'hbSemua: () =>', 'data-aksi="hbBuka" data-kunci="${r.kunci}"']))
@@ -162,6 +184,13 @@ def semua(ganti=None):
 
 
 RUSAK = [
+    ('varian: saran tanpa harga beli terakhir', 'baru/js/layar/stok-catat-logika.js', "harga: L ? L.harga : 0, modal,", "harga: 0, modal,"),
+    ('varian: mutu kelas tidak diurut harga', 'baru/js/layar/stok-catat-logika.js', "return out.sort((a, b) => a.harga - b.harga || a.mutu.localeCompare(b.mutu));", "return out;"),
+    ('varian: merek baru tidak ditawari mutu kelasnya', 'baru/js/layar/stok-catat-logika.js', "mutuKelas: baru && kelasBaris && !keSendiri ? ckMutuDiKelas(kelasBaris) : [],", "mutuKelas: [],"),
+    ('varian: memilih mutu tidak mengunci kelas', SK, 'if (kelas) { b.kelas = String(kelas); b.kelasPilih = true; }', ''),
+    ('varian: buku sama-nama ikut dilipat ke varian lama', 'baru/js/layar/stok-catat-logika.js', "x.s ? { lama: false, sama: true } : {}", "{}"),
+    ('varian: tombol mutu kelas tidak dipasang di Barang masuk', SK, 'data-aksi="mPilihMutu"', 'data-aksi="mPilihMutuX"'),
+    ('varian: urut Harga beli diabaikan', LG, "u === 'harga' ? hbHarga(x) - hbHarga(y) :", "u === 'harga' ? 0 :"),
     ('kelompok tanpa kelas (Royal IR64 & IR42 digabung)', KM, "const depan = kelas || 'tanpa kelas';", "const depan = 'semua';"),
     ('buku per ukuran tidak ikut induk', KM, "const uk = petaUkuran(); if (uk[n] && uk[n].induk) n = kmBersih(uk[n].induk);", "const uk = petaUkuran();"),
     ('stok awal (fondasi) ikut riwayat', KM, "if (r.jenis !== 'kedatangan' || r.fondasi || !(r.totalKg > 0)", "if (r.jenis !== 'kedatangan' || !(r.totalKg > 0)"),

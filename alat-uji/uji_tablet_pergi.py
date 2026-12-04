@@ -68,6 +68,12 @@ ok('foto nota & catat harga beli hanya Penjaga laci (Karyawan ditolak)', !!susun
 var rF = susunHakTablet('ben', 'fotoNota', true, W);
 ok('menyalakan foto nota menulis aksesAkun.hakFotoNota = true untuk akun Penjaga laci SAJA (server membuka fotoBon per akun)', rF.dokumen.filter(function (d) { return d.koleksi === 'aksesAkun'; }).map(function (d) { return d.data.uid + ':' + d.data.hakFotoNota; }).join(',') === 'uTab:true', J(rF.dokumen));
 terap(rF);
+// owner 3 Des 2026: serah terima laci saat ganti jaga bisa dimatikan — bawaan MATI; menyalakan menulis aturanToko/peran.serahLaci, hak tablet tetap terbawa
+var sl0 = ssSerahLaci(); var rSL = susunSerahLaci(true, W); terap(rSL); var sl1 = ssSerahLaci(); var rSL0 = susunSerahLaci(false, W);
+ok('serah terima laci: bawaan MATI; dinyalakan = aturanToko/peran.serahLaci true dengan hak tablet lama tetap terbawa; dimatikan lagi = false',
+  sl0 === false && !rSL.tolak && sl1 === true && rSL.dokumen[0].data.id === 'peran' && rSL.dokumen[0].data.serahLaci === true && rSL.dokumen[0].data.hakTablet.ben.harga === true && rSL0.dokumen[0].data.serahLaci === false,
+  J([sl0, rSL.dokumen && rSL.dokumen[0].data, sl1]));
+terap(rSL0);
 ok('setelan peran lain dibawa utuh saat hak diputar (orang di tablet, jatah nego, hak harga)', ssHakTablet('ben', 'harga') && ssHakTablet('ben', 'fotoNota') && J(ssAtur('peran').operator) === J({}));
 var rD = susunDaftarkan('uBaru', 'ben', W);
 ok('akun Penjaga laci yang baru didaftarkan ikut hak foto nota yang sudah menyala', rD.dokumen[0].data.hakFotoNota === true && susunDaftarkan('uBaru', 'karyawan', W).dokumen[0].data.hakFotoNota === undefined, J(rD.dokumen[0].data));
@@ -226,6 +232,7 @@ def jalan(t):
 def statis(t):
     out = []; ok = lambda n, c: out.append(('statis · ' + n, bool(c)))
     app, hg, mn, ug, lc, to, fb, fi = t[APP], t[HG], t[MN], t[UG], t[LC], t[TO], t[FB], t[FI]
+    ok('serah terima laci: app.js memeriksa saklar (bawaan mati) sebelum mewajibkan hitung laci — penjaga terakhir tetap dicatat saat saklar mati; Menu punya saklarnya', "if (!ssSerahLaci()) return null;" in app and "if (!ssSerahLaci()) { slTulis(SLG.SL_KUNCI_TERAKHIR, SLG.slSesudahPin(null, op, w, null).terakhir); slTulis(SLG.SL_KUNCI_WAJIB, null); return; }" in app and 'data-aksi="serahLaciPutar"' in mn)
     ok('Harga & Pemasok terbuka untuk staf ber-hak (pindah, chip & nav, pemulihan tab)', "(t === 'harga' && !!a && bisaBekerja(a) && a.jenis !== 'owner' && ssHakTablet(a.peran, 'harga'))" in app and app.count('!bolehLayarIni(a, ') == 3 and '!bolehLayar(a, ' not in app.replace('bolehLayar(a, t) ||', ''))
     nav = t[IDX][t[IDX].index('<nav class="nav"'):t[IDX].index('</nav>')]
     ok('nav bawah tablet: petak Harga di antara Pelanggan dan Menu (Menu tetap paling pojok), hanya akun staf ber-hak; petak Menu tidak ikut menyala',
@@ -258,6 +265,8 @@ def semua(ganti=None):
 
 
 RUSAK = [
+    ('serah terima laci bawaan menyala', SL, "peran: { serahLaci: false, hak: SS_HAK_BAWAAN,", "peran: { serahLaci: true, hak: SS_HAK_BAWAAN,"),
+    ('serah terima laci: hak tablet hilang saat saklar disimpan', SL, "    o.hakTablet = ssBersihHakTablet(isi.hakTablet !== undefined ? isi.hakTablet : A.hakTablet);", "    o.hakTablet = ssBersihHakTablet(isi.hakTablet);"),
     ('hak tablet bawaan menyala', SL, "hakTablet: { ben: {}, karyawan: {} }, kabarTablet", "hakTablet: { ben: { harga: true }, karyawan: {} }, kabarTablet"),
     ('foto nota boleh untuk Karyawan', SL, "if (H.hanya && H.hanya !== peran) return { tolak: H.nama + ' hanya untuk Penjaga laci' };", ""),
     ('tanda foto nota tidak ditulis ke akun', SL, "if (id === 'fotoNota') cacheMentah('aksesAkun')", "if (id === 'fotoNotaX') cacheMentah('aksesAkun')"),
@@ -290,6 +299,7 @@ RUSAK = [
     ('tablet: Harga tetap tertutup untuk staf ber-hak', APP, "(t === 'harga' && !!a && bisaBekerja(a) && a.jenis !== 'owner' && ssHakTablet(a.peran, 'harga'))", "false"),
     ('nav: petak Harga tampil juga di HP owner', APP, "|| (el.dataset.staf === '1' && (!a || a.jenis === 'owner'));", ";"),
     ('nav: petak Harga sesudah Menu', IDX, '<div data-tujuan="harga" data-staf="1" hidden>', '<div data-tujuan="hargaX" data-staf="1" hidden>'),
+    ('serah terima laci: saklar mati tidak mencatat penjaga terakhir (catatan basi saat dinyalakan)', APP, "slTulis(SLG.SL_KUNCI_TERAKHIR, SLG.slSesudahPin(null, op, w, null).terakhir); slTulis(SLG.SL_KUNCI_WAJIB, null); return; }", "slTulis(SLG.SL_KUNCI_WAJIB, null); return; }"),
     ('tablet: saklar kabar diabaikan', APP, ".filter((x) => KT[x.data.jenis] !== false)", ""),
     ('firebase: foto nota tertutup untuk akun bertanda', FB, "status.akun.hakFotoNota === true", "false"),
     # paket C (2 Des 2026): satu gerbang hak tablet
