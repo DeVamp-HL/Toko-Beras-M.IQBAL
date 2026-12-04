@@ -488,7 +488,7 @@ var J = JSON.stringify; var kel = { merek: 0, baris: 0, pemasok: 0 }; var WB = {
     var nm = []; r.g.forEach(function (g) { g.merk.forEach(function (b) { nm.push(b.merk); if (g.adaHarga && (!b.pakai || b.pakai.harga !== g.harga || b.berat !== g.berat || (b.pakai.lalu ? !(b.pakai.tanggal > b.pakai.lalu.tanggal) : b.pakai.harga !== b.sumber.harga))) salah.push('harga/berat campur di kelompok: ' + b.merk); }); });
     if (J(nm.slice().sort()) !== J(r.d.map(function (b) { return b.merk; }).sort())) salah.push('merek hilang/ganda di kelompok: ' + r.pemasok);
     var P = susunPesanan(pes, r.pemasok, WB, false); if (P.tolak) { salah.push('pesanan ditolak: ' + P.tolak); return; }
-    if (P.baris.filter(function (t) { return /^Jumlah /.test(t); })[0] !== 'Jumlah ' + r.karung + ' karung · ' + blKG(r.kg) || P.baris.length !== r.g.length + 3) salah.push('pesan WA: ' + r.pemasok);
+    if (P.baris.filter(function (t) { return /^Jumlah /.test(t); })[0] !== 'Jumlah ' + r.karung + ' karung · ' + blKG(r.kg) || P.baris.length !== blGabungKode(r.g, r.terakhir).length + 3) salah.push('pesan WA: ' + r.pemasok);   // owner 3 Des: baris WA digabung per merek lalu
     if (ke === 1) { kel.merek += r.d.length; kel.baris += r.g.length; kel.pemasok += 1; } }); }); })();
 // tinjauan E1: perlu & saran per BARIS HARGA di data toko — tiap kelompok: Σ sisa merek = sisa gabungan, Σ bagian saran = saran gabungan (kecuali tak ada merek yang bisa
 // menerima), perlu = hari gabungan ≤ ambang & saran > 0 & tidak ada yang dipesan; tidak ada nama arsip; merek yang stok sendirinya tipis tapi ditutup seharganya dihitung
