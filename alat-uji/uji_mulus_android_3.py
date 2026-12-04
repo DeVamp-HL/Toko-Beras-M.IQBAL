@@ -238,7 +238,7 @@ RUSAK = [
     ('rincian hari ini tidak diingat', {KC: [("{ return ingatPerVersi('kcRinciHari|' + iso, () => riwayatRinciHitung(iso)); }", "{ return riwayatRinciHitung(iso); }")]}, None),
     ('rtHitung tidak diingat', {RT: [("return ingatPerVersi('rtHitung|' + iso + '|' + K.st + '|' + K.teks, () => rtHitungIsi(iso, K));", "return rtHitungIsi(iso, K);")]}, None),
     ('rtHitung tidak membedakan keadaan data uang', {RT: [("ingatPerVersi('rtHitung|' + iso + '|' + K.st + '|' + K.teks,", "ingatPerVersi('rtHitung|' + iso,")]}, None),
-    ('kartu Kelancaran hilang dari Menu staf', {'baru/js/layar/menu.js': [("      ${ntAplikasi() ? h`${gambarNotifTablet(s)}${gambarLayarPenuh(s)}` : ''}\n      ${gambarLancar(s)}", "      ${ntAplikasi() ? h`${gambarNotifTablet(s)}${gambarLayarPenuh(s)}` : ''}")]}, None),
+    ('kartu Kelancaran hilang dari Menu staf', {'baru/js/layar/menu.js': [("      ${gambarAnimasi(s)}\n      ${gambarLancar(s)}\n      <div class=\"pita-info\" data-k=\"staf-ket\">", "      ${gambarAnimasi(s)}\n      <div class=\"pita-info\" data-k=\"staf-ket\">")]}, None),
     ('jarum detik kembali di dalam SVG cincin', {RG: [('</svg><svg class="rk-detik" id="rkDetik" viewBox="-6 -6 212 212" aria-hidden="true"><line x1="100" y1="34" x2="100" y2="24"></line></svg></div></div>',
                                                      '<line class="jarum-detik" id="rkDetik" x1="100" y1="34" x2="100" y2="24"></line></svg></div></div>')]}, None),
     ('kaca buram ringan hanya sebagian', None, [('baru/css/kinerja.css', 'html.ringan *, html.ringan *::before, html.ringan *::after { backdrop-filter', 'html.ringan .nav { backdrop-filter')]),

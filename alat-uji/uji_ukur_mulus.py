@@ -107,7 +107,7 @@ def periksa_statis(t):
     ok('kartu "Kelancaran perangkat ini" di Sistem › Perangkat (tab Perangkat), dengan lihat / salin rincian & mulai dari nol',
        "import { ukurMulusRingkas, ukurMulusSalin, ukurMulusKosongkan } from '../inti/ukur-mulus.js';" in mn and mn.count('${gambarLancar(s)}') == 2 and '<div style="font-weight: 700;">Kelancaran perangkat ini</div>' in mn
        and 'data-aksi="lcBuka"' in mn and 'data-aksi="lcSalin"' in mn and 'data-aksi="lcNol"' in mn and 'lcNol: () => { ukurMulusKosongkan();' in mn)
-    ok('mulus Android paket 3: kartu juga di Menu akun tablet (staf) — owner minta kartunya dari CPad', "${ntAplikasi() ? h`${gambarNotifTablet(s)}${gambarLayarPenuh(s)}` : ''}\n      ${gambarLancar(s)}" in mn)
+    ok('mulus Android paket 3: kartu juga di Menu akun tablet (staf) — owner minta kartunya dari CPad', "${ntAplikasi() ? h`${gambarNotifTablet(s)}${gambarLayarPenuh(s)}` : ''}\n      ${gambarAnimasi(s)}\n      ${gambarLancar(s)}" in mn)
     ok('mulus Android paket 3: penyebab bingkai dari long-animation-frame (peramban tanpa → tidak diukur)', "jenisAda.indexOf('long-animation-frame') >= 0" in um and "observe({ type: 'long-animation-frame', buffered: false })" in um and 'lcTerimaBingkai(e)' in um)
     ok('kartu menyebut apa yang dicatat & bahwa tidak dikirim ke server', 'Isi nota, nama, dan rupiah tidak ikut dicatat, dan tidak ada yang dikirim ke server.' in mn)
     ok('modul dipramuat index.html', '<link rel="modulepreload" href="js/inti/ukur-mulus.js">' in ix)
@@ -149,8 +149,8 @@ KONTROL = [
     ('susulan kejadian yang sudah dicatat dihitung lagi', {UM: [("if (e.mulai - batas <= LC_JARAK_KETUK_MS) { batas = e.mulai; return; }", "")]}, ('jsc',)),
     ('tempat terberat diurut menurut nama, bukan jumlah waktu', {UM: [(".sort((a, b) => b.total - a.total || b.n - a.n || a.nama.localeCompare(b.nama)).slice(0, 3);", ".sort((a, b) => b.nama.localeCompare(a.nama)).slice(0, 3);")]}, ('jsc',)),
     ('pencatat tidak dipasang di app.js', {AP: [("pasangUkurMulus({ tempat: () => {", "(() => 0)({ tempat: () => {")]}, ('statis',)),
-    ('kartu kelancaran hilang dari Sistem › Perangkat', {MN: [("      ${gambarNotifHp(s)}\n      ${gambarLancar(s)}\n", "      ${gambarNotifHp(s)}\n")]}, ('statis',)),
-    ('kartu kelancaran hilang dari Menu staf', {MN: [("${gambarLayarPenuh(s)}` : ''}\n      ${gambarLancar(s)}\n", "${gambarLayarPenuh(s)}` : ''}\n")]}, ('statis',)),
+    ('kartu kelancaran hilang dari Sistem › Perangkat', {MN: [("      ${gambarAnimasi(s)}\n      ${gambarLancar(s)}\n      ${pintuAtur(", "      ${gambarAnimasi(s)}\n      ${pintuAtur(")]}, ('statis',)),
+    ('kartu kelancaran hilang dari Menu staf', {MN: [("${gambarLayarPenuh(s)}` : ''}\n      ${gambarAnimasi(s)}\n      ${gambarLancar(s)}\n", "${gambarLayarPenuh(s)}` : ''}\n      ${gambarAnimasi(s)}\n")]}, ('statis',)),
     ('bingkai: skrip melebihi lama bingkai', {UM: [("skrip: lama.skrip + Math.min(ms, lcBulat(e.skrip))", "skrip: lama.skrip + lcBulat(e.skrip)")]}, ('jsc',)),
     ('bingkai: catatan ketuk/macet membuang penyebab', {UM: [("  if (dasar.bingkai) out.bingkai = dasar.bingkai;", "")]}, ('jsc',)),
     ('bingkai: tempat tumbuh tanpa batas', {UM: [("if (!bk[nama] && Object.keys(bk).length >= LC_MAKS_TEMPAT) return dasar;", "")]}, ('jsc',)),
