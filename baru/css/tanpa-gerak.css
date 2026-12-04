@@ -1,0 +1,110 @@
+/* DIBENTUK alat-uji/buat_tanpa_gerak.py — JANGAN diubah tangan. Saklar animasi per perangkat (owner 4 Des 2026): <html class="tanpa-gerak">
+   = tampilan "kurangi gerakan". Sumber: semua blok @media (prefers-reduced-motion: reduce) di baru/css/*.css. */
+/* penjepit umum: gerak yang tidak punya blok "kurangi gerakan" sendiri langsung ke keadaan akhirnya, putaran berhenti sesudah satu kali */
+html.tanpa-gerak *, html.tanpa-gerak *::before, html.tanpa-gerak *::after {
+  animation-duration: 0.001ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important; transition-delay: 0s !important; scroll-behavior: auto !important;
+}
+/* adegan.css */
+html.tanpa-gerak .panggung { display: none !important; }
+/* gerak.css */
+html.tanpa-gerak .nav > .penanda, html.tanpa-gerak .side > .penanda { transition: opacity 1ms !important; }
+html.tanpa-gerak .kaca-btn:active, html.tanpa-gerak .seg:active, html.tanpa-gerak .tab-antre:active, html.tanpa-gerak .pil:active, html.tanpa-gerak .nav > div:active, html.tanpa-gerak .side .item:active .ikon { transform: none; }
+html.tanpa-gerak .koin-omzet, html.tanpa-gerak .cincin-omzet, html.tanpa-gerak .kilau-omzet { display: none !important; }
+html.tanpa-gerak .omzet-pil.tampil { animation: none; opacity: 1; transform: translate(-50%, 0); }
+/* gerbang.css */
+html.tanpa-gerak .gerbang-masuk *, html.tanpa-gerak .gerbang-masuk *::before, html.tanpa-gerak .gerbang-masuk *::after { animation-duration: 1ms !important; animation-delay: 0ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; transition-delay: 0ms !important; }
+/* harga.css */
+html.tanpa-gerak .layar-harga section, html.tanpa-gerak .layar-harga .hg-bilah, html.tanpa-gerak .layar-harga .kartu { animation: none; }
+html.tanpa-gerak .layar-harga .kr-isi > div, html.tanpa-gerak .layar-harga .bl-bak > div, html.tanpa-gerak .layar-harga .bl-rel i, html.tanpa-gerak .layar-harga .bl-rel u, html.tanpa-gerak .layar-harga .hg-rel2 i, html.tanpa-gerak .layar-harga .hg-dampak .bt i { transition: none; }
+html.tanpa-gerak .layar-harga .hg-saran-baris { animation: none; }
+html.tanpa-gerak .layar-harga .hg-saran .kaca-btn { transition: none; }
+html.tanpa-gerak .layar-harga .hg-pita-hari i { transition: none; animation: none; }
+html.tanpa-gerak .layar-harga .sh-minimum .het-baris, html.tanpa-gerak .layar-harga .sh-hitung .sh-hasil > div { animation: none; }
+html.tanpa-gerak .layar-harga .bd-kelas, html.tanpa-gerak .layar-harga .bd-rapor, html.tanpa-gerak .layar-harga .bd-tren .bt i { animation: none; transition: none; }
+html.tanpa-gerak .layar-harga .bn-umur-bilah i { animation: none; }
+html.tanpa-gerak .layar-harga .jawab { animation: none; }
+/* identitas.css */
+html.tanpa-gerak .bola, html.tanpa-gerak .seg, html.tanpa-gerak .tetes-terbang, html.tanpa-gerak .kartu, html.tanpa-gerak .angka-besar .klp, html.tanpa-gerak .angka-besar, html.tanpa-gerak .chip-naik, html.tanpa-gerak .umpan .u, html.tanpa-gerak .pil { transition: none; animation: none; }
+html.tanpa-gerak .lembar, html.tanpa-gerak .keranjang .b, html.tanpa-gerak .gelembung, html.tanpa-gerak .struk .baris-struk, html.tanpa-gerak .utama.pegas, html.tanpa-gerak .hari .r.baru, html.tanpa-gerak .tab-meja .r.baru, html.tanpa-gerak .umpan .u.baru { animation: none; }
+html.tanpa-gerak .chip .isian, html.tanpa-gerak .cincin-keranjang .sektor, html.tanpa-gerak .cincin-mini .sektor, html.tanpa-gerak .urung .garis, html.tanpa-gerak .chip, html.tanpa-gerak .utama { transition: none; }
+/* jual.css */
+html.tanpa-gerak .chip, html.tanpa-gerak .kelompok-rak, html.tanpa-gerak .keranjang .b, html.tanpa-gerak .kabar-kotak > .pita-info, html.tanpa-gerak .jual-keranjang.pegas, html.tanpa-gerak .tetes-gerak.terbang { animation: none; }
+html.tanpa-gerak .gb .isi-dalam, html.tanpa-gerak .gb .gunung, html.tanpa-gerak .gb.tumpuk .lapis, html.tanpa-gerak .gb.tumpuk .bekas, html.tanpa-gerak .seg, html.tanpa-gerak .kaca-btn, html.tanpa-gerak .tuts .k { transition: none; }
+html.tanpa-gerak .st-gambar { animation: none; }
+html.tanpa-gerak .omzet-naik.tampil, html.tanpa-gerak .omzet-toast.tampil { animation: none; opacity: 1; }
+html.tanpa-gerak .isi-tiga, html.tanpa-gerak .pita-tandai, html.tanpa-gerak .baris-cek, html.tanpa-gerak .baris-cek-wadah { animation: none; }
+html.tanpa-gerak .pita-info.tingkat-pita { animation: none; }
+html.tanpa-gerak .kartu-kemasan, html.tanpa-gerak .km-uk { animation: none; transition: none; }
+html.tanpa-gerak .lb-atur { animation: none; }
+/* kerangka.css */
+html.tanpa-gerak .nav > div > svg { transition: none; }
+html.tanpa-gerak .nav > div.aktif > svg { transform: none; }
+html.tanpa-gerak .kabar-baru.masuk { animation: none; }
+html.tanpa-gerak .jual-keranjang, html.tanpa-gerak .lembar { transition: none; animation: none; }
+html.tanpa-gerak .lembar-akun, html.tanpa-gerak .lembar-akun.buka { transition: none; }
+html.tanpa-gerak .nav, html.tanpa-gerak .dock-buka, html.tanpa-gerak .nav > .nav-lipat svg { transition: none; }
+html.tanpa-gerak .lonceng, html.tanpa-gerak .lonceng svg, html.tanpa-gerak .lonceng-n, html.tanpa-gerak .lembar-lonceng, html.tanpa-gerak .ll-baris, html.tanpa-gerak .lo-gel, html.tanpa-gerak .ll-tab-n, html.tanpa-gerak .lo-kirim svg { animation: none !important; transition: none; }
+html.tanpa-gerak .ll-tab-garis { transition: none; }
+/* langit.css */
+html.tanpa-gerak .lg-bintang svg, html.tanpa-gerak .lg-pendar, html.tanpa-gerak .lg-bulan-pendar, html.tanpa-gerak .lg-sinar, html.tanpa-gerak .lg-pancar, html.tanpa-gerak .lg-kilau, html.tanpa-gerak .lg-awan, html.tanpa-gerak .lg-kabut i, html.tanpa-gerak .lg-hujan, html.tanpa-gerak .lg-luncur { animation: none; }
+html.tanpa-gerak .gerbang-masuk.lg-ada-petir .lg-kilat, html.tanpa-gerak .gerbang-masuk.lg-ada-petir .lg-kilas, html.tanpa-gerak .gerbang-masuk.lg-ada-petir .lg-sambar { display: none; }
+html.tanpa-gerak .lg-satwa, html.tanpa-gerak .lg-meteor { display: none !important; }
+/* laporan.css */
+html.tanpa-gerak .layar-laporan .pj-b, html.tanpa-gerak .layar-laporan .pj-form, html.tanpa-gerak .layar-laporan .pj-rel i.proyeksi { animation: none; }
+html.tanpa-gerak .layar-laporan .lp-mr-baris { animation: none; }
+html.tanpa-gerak .layar-laporan .lp-mr-pita span { transition: none; }
+html.tanpa-gerak .layar-laporan .lp-pg-porsi i { animation: none; transition: none; }
+html.tanpa-gerak .layar-laporan .lp-kl-rinci { animation: none; }
+html.tanpa-gerak .layar-laporan .lp-kl-nota { transition: none; }
+html.tanpa-gerak .layar-laporan .lp-pd-titik, html.tanpa-gerak .layar-laporan .lp-pd-titik.merah { animation: none; }
+html.tanpa-gerak .layar-laporan .lp-sh-target > div, html.tanpa-gerak .layar-laporan .lp-sh-tren i { animation: none; }
+html.tanpa-gerak .layar-laporan .pt-baris, html.tanpa-gerak .layar-laporan .pt-centang, html.tanpa-gerak .layar-laporan .pt-atur { animation: none; }
+html.tanpa-gerak .layar-laporan .as-baris, html.tanpa-gerak .layar-laporan .as-calon-baris, html.tanpa-gerak .layar-laporan .as-lembar { animation: none; }
+html.tanpa-gerak .layar-laporan .jr-akun, html.tanpa-gerak .layar-laporan .jr-entri, html.tanpa-gerak .layar-laporan .jr-buku, html.tanpa-gerak .layar-laporan .jr-pecah, html.tanpa-gerak .layar-laporan .jr-lembar, html.tanpa-gerak .layar-laporan .jr-lampu .merah i { animation: none; }
+html.tanpa-gerak .layar-laporan .lp-deret, html.tanpa-gerak .layar-laporan .lp-kg-mini i, html.tanpa-gerak .layar-laporan .lp-kg-pita, html.tanpa-gerak .layar-laporan .lp-batang.delapan i { animation: none; }
+/* menu.css */
+html.tanpa-gerak .pr-titik::after { animation: none; opacity: 0; }
+html.tanpa-gerak .mn-baris, html.tanpa-gerak .mn-tanya, html.tanpa-gerak .mn-baris > .mn-j, html.tanpa-gerak main.layar-menu.masuk > header, html.tanpa-gerak main.layar-menu.masuk > .mn-gulir > .jalur, html.tanpa-gerak main.layar-menu.masuk > .mn-gulir > .mn-cari { animation: none; }
+html.tanpa-gerak .mn-panah, html.tanpa-gerak .cd-bar > div, html.tanpa-gerak .pg-saklar, html.tanpa-gerak .pg-saklar::after { transition: none; }
+html.tanpa-gerak .pr-titik { animation: none; }
+html.tanpa-gerak .layar-menu .rt-baris { animation: none; }
+html.tanpa-gerak .mn-cek-gudang .cg-hal, html.tanpa-gerak .mn-cek-gudang.perlu > .label::after { animation: none; }
+html.tanpa-gerak .mn-cek-gudang .seg { transition: none; }
+html.tanpa-gerak .mn-bpg-isi { animation: none; }
+html.tanpa-gerak .pt-centang { animation: none; }
+html.tanpa-gerak .layar-menu .ts-baris, html.tanpa-gerak .layar-menu .rn-baris, html.tanpa-gerak .layar-menu .rn-cap.sudah { animation: none; }
+html.tanpa-gerak .layar-menu .aa-batang i { animation: none; }
+html.tanpa-gerak .layar-menu .cw-baris.pegas { animation: none; }
+/* pelanggan.css */
+html.tanpa-gerak .layar-pelanggan .tp, html.tanpa-gerak .layar-pelanggan .jd-orang.harap, html.tanpa-gerak .layar-pelanggan .polaroid { animation: none; }
+html.tanpa-gerak .layar-pelanggan .tg-rel i { transition: none; }
+html.tanpa-gerak .layar-pelanggan .ht-tingkat, html.tanpa-gerak .layar-pelanggan .ht-ubah, html.tanpa-gerak .layar-pelanggan .ht-pilih, html.tanpa-gerak .layar-pelanggan .ht-usul { animation: none; }
+html.tanpa-gerak .layar-pelanggan .ht-barang .n { transition: none; }
+html.tanpa-gerak .layar-pelanggan .jd-orang.harap::after { animation: none; }
+html.tanpa-gerak .layar-pelanggan .hn-halaman, html.tanpa-gerak .layar-pelanggan .hn-bulan i, html.tanpa-gerak .layar-pelanggan .ul-baris { animation: none; }
+/* ringkasan.css */
+html.tanpa-gerak .layar-ringkasan .sektor, html.tanpa-gerak .layar-ringkasan .rk-detik, html.tanpa-gerak .layar-ringkasan .kartu.hero, html.tanpa-gerak .layar-ringkasan .lapis > div, html.tanpa-gerak .layar-ringkasan .pita .seg { transition: none; }
+html.tanpa-gerak .layar-ringkasan .kilau.sapu, html.tanpa-gerak .layar-ringkasan .ganti-teks, html.tanpa-gerak .layar-ringkasan .kartu.hero.mendarat, html.tanpa-gerak .layar-ringkasan .umpan .u.baru, html.tanpa-gerak main.layar-ringkasan.masuk > * { animation: none; }
+html.tanpa-gerak .layar-ringkasan .rk-dasbor.masuk .db-tumbuh-y, html.tanpa-gerak .layar-ringkasan .rk-dasbor.masuk .db-tumbuh-x, html.tanpa-gerak .layar-ringkasan .rk-dasbor.masuk > .db-kartu, html.tanpa-gerak .layar-ringkasan .rk-dasbor.masuk > .db-lajur > .db-kartu, html.tanpa-gerak .layar-ringkasan .db-tip { animation: none; }
+html.tanpa-gerak .layar-ringkasan .db-ketuk { transition: none; }
+html.tanpa-gerak .layar-ringkasan .db-pita-b2b i { animation: none; }
+html.tanpa-gerak .layar-ringkasan .db-lampu { animation: none; transition: none; }
+html.tanpa-gerak .layar-ringkasan .rk-dasbor.masuk .pn, html.tanpa-gerak .layar-ringkasan .rk-dasbor.masuk .wg-bilah i, html.tanpa-gerak .layar-ringkasan .pn.wg-angkat, html.tanpa-gerak .layar-ringkasan .wg-katalog-isi, html.tanpa-gerak .layar-ringkasan .db-cap.hidup i { animation: none; transition: none; }
+html.tanpa-gerak .layar-ringkasan .db-aksi-btn, html.tanpa-gerak .layar-ringkasan .db-urut-pil, html.tanpa-gerak .layar-ringkasan .db-geser-btn { transition: none; }
+html.tanpa-gerak .layar-ringkasan .db-laci-titik i { animation: none; }
+/* stok.css */
+html.tanpa-gerak .layar-stok section, html.tanpa-gerak .layar-stok .jawab, html.tanpa-gerak .layar-stok .kapur { animation: none; }
+html.tanpa-gerak .layar-stok .isi-batang, html.tanpa-gerak .layar-stok .kartu-t { transition: none; }
+html.tanpa-gerak .layar-stok .tumpuk-mini i { animation: none; }
+html.tanpa-gerak .layar-stok .ad-timbang .panah { animation: none; }
+html.tanpa-gerak .layar-stok .kt-tumpuk .isi, html.tanpa-gerak .layar-stok .hp-garis .bar, html.tanpa-gerak .layar-stok .tp-zona, html.tanpa-gerak .layar-stok .hp-kartu { transition: none; animation: none; }
+html.tanpa-gerak .layar-stok .iso-toko .lantai-zona { transition: none; }
+html.tanpa-gerak .layar-stok .ak-baris, html.tanpa-gerak .layar-stok .pita-tandai { animation: none; }
+html.tanpa-gerak .layar-stok .lbp-baris { animation: none; }
+html.tanpa-gerak .layar-stok .sm-baris { animation: none; }
+/* uang.css */
+html.tanpa-gerak .layar-uang .cw-baris.pegas { animation: none; }
+html.tanpa-gerak .layar-uang section, html.tanpa-gerak .layar-uang .kartu, html.tanpa-gerak .layar-uang .ug-baris.baru { animation: none; }
+html.tanpa-gerak .layar-uang .ow-batang, html.tanpa-gerak .layar-uang .or-kal .kl, html.tanpa-gerak .layar-uang .tb-progres i { transition: none; }
+html.tanpa-gerak .layar-uang .lh-b { animation: none; }

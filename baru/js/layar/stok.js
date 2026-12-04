@@ -45,6 +45,7 @@ import * as SG from './stok-pantau-logika.js';   // paket P5 (owner 27 Nov 2026)
 import { kartuLabelAdukan, kartuLabelMasuk, aksiPanelLabel } from './label-panel.js';
 // owner 26 Nov 2026 (Dasbor sensus B127, "Hari + kg per barang"): lembar stok minimum per barang (Stok › Gudang; Dasbor & Belanja membaca angka yang sama)
 import { kartuStokMinimum, aksiPanelStokMinimum } from './stok-minimum-panel.js';
+import { saldoKantong } from './uang-logika.js';   // pengaman isi laci/brankas/rekening untuk "Sebagian dibayar" (owner 4 Des)
 
 const IKON = {
   gelap: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>',
@@ -291,7 +292,7 @@ export function pasangLayarStok(akar, opsi) {
     mBaru: () => { simpanLokal(KUNCI_DRAF_MASUK, null); set({ masuk: drafKosongMasuk(), yakinM: false, yakinHapus: false, kabar: '', tbm: null }); },
     mSimpan: async () => { const d = st().masuk; if (!d) return; const akM = opsi.akun ? opsi.akun() : null;
       // owner 22 Nov 2026 (paket ③): akun tablet = Penjaga laci → kedatangan bon + titipan bongkar & bayar supir + kabar owner (masuk-tablet-logika, rules v15)
-      const r = bukanOwner(akM) ? MT.mtSusunSimpan(d, akM, waktu(), st().yakinM) : C.susunSimpanMasuk(d, waktu(), st().yakinM);
+      const r = bukanOwner(akM) ? MT.mtSusunSimpan(d, akM, waktu(), st().yakinM) : C.susunSimpanMasuk(d, waktu(), st().yakinM, saldoKantong());
       // tinjauan E1: tolakan koreksi membawa jalan lainnya (r.pembalik: 'cocok' → Cocokkan hari ini · 'pindahNama' → pindah buku sisa nama lama ke nama baru)
       if (r.tolak) { set({ kabar: r.tolak, kabarAwas: true, yakinM: !!r.perluYakin, kpPembalik: r.pembalik || null, kpTeks: r.pindahTeks || '', kpYakin: false }); return; }
       // owner 21 Nov 2026: kedatangan yang baru tersimpan langsung menawarkan tanda terimanya (untuk supir pemasok)

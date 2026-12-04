@@ -307,6 +307,9 @@ jobs:
       - name: "Surat jalan & antar (B3, owner 18 Nov 2026): ongkir baris sendiri (menempel di nota, sesudah potongan, sebelum pembulatan; Laporan per merek memisahkannya & tetap menutup; retur tanpa ongkir), surat jalan lahir bersama nota (nomor per perangkat), bayar di tempat = bon sementara bebas batas hari itu + pelunasan ber-untukSJ + merah di Dasbor & tutup hari, tanda terima (tanda tangan wajib, foto boleh dilewati), penjaga = rules v10 (jsc + statis + kontrol)"
         if: matrix.bagian == 2
         run: python3 alat-uji/uji_antar.py && python3 alat-uji/uji_antar.py --kontrol
+      - name: "Saklar animasi per perangkat (owner 4 Des 2026): Menu > Animasi Nyala/Mati, css/tanpa-gerak.css dibentuk dari semua blok kurangi gerakan, gerak JS lewat kurangiGerak (jsc + statis + kontrol)"
+        if: matrix.bagian == 2
+        run: python3 alat-uji/buat_tanpa_gerak.py --periksa && python3 alat-uji/uji_tanpa_gerak.py && python3 alat-uji/uji_tanpa_gerak.py --kontrol
       - name: "Pesanan, PO & order rutin (B4, owner 18 Nov 2026): isi dari katalog (keranjang terisi sendiri), PO di nota / struk / surat jalan, uang muka = pelunasan bon ber-untukPesanan yang memotong nota pesanannya (bukan omzet; KR1 hanya utang baru; bayar di tempat menagih total − DP), batal ber-DP jadi saldo / dikembalikan owner, jadwal rutin = pengingat (hari diatur owner), cek stok + laju jual, penjaga = rules v11 (kotak pasir + statis + kontrol)"
         if: matrix.bagian == 1
         run: python3 alat-uji/uji_pesanan.py && python3 alat-uji/uji_pesanan.py --kontrol

@@ -88,6 +88,13 @@ ok('sebagian dibayar: kedatangan dicatat BON + satu bayar bon Rp1.000.000 dari l
 var bonS = denganCacheSementara(rS.dokumen, function () { var px = hitungUtangPemasok().find(function (p) { return p.pemasok === bS.pemasok; }) || { bon: [] }; return px.bon.find(function (b) { return String(b.id) === String(bS.id); }) || null; });
 ok('sebagian dibayar: buku Bon pemasok membaca kedatangan itu SUDAH DIBAYAR Rp1.000.000, sisa = nota − 1.000.000 (mesin utang yang sama dengan Bon pemasok)',
   !!bonS && Math.round(bonS.dibayar) === 1000000 && Math.round(bonS.sisa) === nilaiT - 1000000, J(bonS));
+// owner 4 Des 2026 (usul penyanggah): isi tempat uang dijaga seperti Bon pemasok › Bayar — S diserahkan layar (saldoKantong); dari laci, bongkar 60.000 ikut keluar
+var Sk = function (o) { return Object.assign({ ada: true, laci: 5000000, brankas: 5000000, rekening: 5000000, titik: { rekening: 1 } }, o || {}); };
+var bsL = _ssm(pas(dS({ bayarSebagian: '1.000.000' })), W, true, Sk({ laci: 1000000 })), bsL2 = _ssm(pas(dS({ bayarSebagian: '1.000.000' })), W, true, Sk({ laci: 1060000 }));
+var bsR = _ssm(pas(dS({ bayarSebagian: '1.000.000', bayarDari: 'rekening' })), W, true, Sk({ rekening: 200000, titik: { rekening: 0 } })), bsB = _ssm(pas(dS({ bayarSebagian: '1.000.000', bayarDari: 'brankas' })), W, true, Sk({ laci: 0 }));
+ok('sebagian dibayar: isi tempat uang dijaga — laci Rp1.000.000 tidak cukup untuk 1.000.000 + bongkar 60.000 (ditolak, kalimat menyebut bongkar); laci Rp1.060.000 pas = boleh; rekening yang belum pernah dicatat disebut; dari brankas tidak terganggu laci kosong; tanpa saldo (pemanggil lama) tidak dijaga',
+  /Laci cuma Rp1\.000\.000 — tidak cukup untuk Rp1\.060\.000 \(Rp1\.000\.000 dibayar sekarang \+ Rp60\.000 bongkar/.test(bsL.tolak || '') && !bsL2.tolak && /Rekening cuma Rp200\.000.*catat isi rekening dulu/.test(bsR.tolak || '') && !bsB.tolak && !rS.tolak,
+  J([bsL.tolak, bsL2.tolak, bsR.tolak, bsB.tolak]));
 ok('sebagian dibayar: kosong / tidak kurang dari nota / tempat tidak dikenal DITOLAK dengan kalimatnya; koreksi kedatangan tidak bisa memilih sebagian (jadi Tunai/Bon biasa)',
   /Ketik jumlah yang dibayar sekarang/.test(_ssm(dS({ bayarSebagian: '' }), W, true).tolak || '') && /pilih Tunai/.test(_ssm(dS({ bayarSebagian: String(nilaiT) }), W, true).tolak || '')
   && /dari mana/.test(_ssm(dS({ bayarSebagian: '1000', bayarDari: 'dompet' }), W, true).tolak || ''), '');
@@ -650,6 +657,7 @@ POT = [('Tahap 6: isian timbang baris ikut timbang selalu terbuka (tidak bisa di
        ('sebagian dibayar (penyanggah 3 Des): kartu Jumlah menyebut bon + dibayar sekarang, bukan tunai penuh', "d.caraBayar === 'sebagian' ? 'jadi bon pemasok, sebagian dibayar sekarang (lihat di atas)' : 'tunai dari laci'"),
        ('sebagian dibayar: potong langsung menyebut bon pemasok, bukan laci keluar', "${d.caraBayar === 'utang' || d.caraBayar === 'sebagian' ? 'bon pemasok dicatat ' + RP(hm.nilaiBeras)"),
        ('sebagian dibayar: pakai potongan menyebut tidak bisa', "d.caraBayar === 'sebagian' ? '— tidak bisa dengan Sebagian dibayar, pilih Bon pemasok'"),
+       ('sebagian dibayar: layar menyerahkan isi tempat uang (saldoKantong) ke simpan', "C.susunSimpanMasuk(d, waktu(), st().yakinM, saldoKantong())"),
        ('sebagian dibayar: sisa bon menyebut jatuh tempo', "${(d.caraBayar === 'utang' || d.caraBayar === 'sebagian') && a.tempoHari ?"),
        ('Tahap 1: isian ongkos kirim di kepala lembar', 'data-ketik="mKetik" data-kolom="ongkir"'),
        ('Tahap 1: isian timbang sampel (jumlah karung)', 'data-kolom="sampelKarung" data-i="${i}"'),
@@ -800,6 +808,9 @@ RUSAK = {
     'Tahap 6: kedatangan LAMA dipaksa ikut timbang saat dikoreksi': ("const ikut = !draf.id || !!draf.ikutTimbang;", "const ikut = true;"),
     'timbang belakangan: kedatangan baru tanpa timbang tidak bertanda ikut timbang': ("  if (h.ikutTimbang.ikut && h.sah.length) data.ikutTimbang = true;", ""),
     'timbang belakangan: tanda ikut timbang tidak dibaca': ("return !!b && (b.ikutTimbang === true || (b.merkList", "return !!b && (false || (b.merkList"),
+    'sebagian dibayar: isi tempat uang tidak dijaga': ("  if (kantong !== null && n + ikutLaci > kantong + 0.5) return", "  if (false) return"),
+    'sebagian dibayar: bongkar dari laci tidak ikut dihitung': ("const ikutLaci = dari === 'laci' ? Math.round(Number(data.biayaBongkar) || 0) : 0;", "const ikutLaci = 0;"),
+    'sebagian dibayar: saldo dari layar tidak diteruskan': ("ckBayarSaatDatang(draf, data, w, !!sp, S)", "ckBayarSaatDatang(draf, data, w, !!sp)"),
     'sebagian dibayar: pembayaran tidak ditulis': ("if (BS) dokumen.push(BS.dokumen);", ""),
     'sebagian dibayar: bayar tidak bertunjuk ke kedatangan': ("bonId: data.id, bonTanggal: data.tanggal, dari, saatDatang: true", "bonId: '', bonTanggal: data.tanggal, dari, saatDatang: true"),
     'sebagian dibayar: boleh sama dengan nota': ("  if (n >= nilai) return { tolak:", "  if (n > nilai) return { tolak:"),

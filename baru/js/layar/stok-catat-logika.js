@@ -239,13 +239,20 @@ export const CK_BAYAR_DARI = [['laci', 'Laci'], ['brankas', 'Brankas'], ['rekeni
 /** Nilai bon kedatangan baru (Σ subtotal baris yang tertulis) — dipakai pita "sebagian dibayar" & penjaga simpan. */
 export const ckNilaiBon = (merkList) => Math.round((merkList || []).reduce((a, m) => a + (Number(m && m.subtotalHarga) || 0), 0));
 /** Pembayaran SEBAGIAN saat barang datang: dokumen bayar bon (utangPemasokMutasi) bertunjuk ke kedatangan baru ini. Tolak = sebabnya. */
-export function ckBayarSaatDatang(draf, data, w, adaPotongan) {
+// Pengaman isi tempat uang (usul penyanggah 3 Des, owner 4 Des "kerjakan"): S = saldoKantong() yang DISERAHKAN layar (modul ini tidak mengimpor uang-logika —
+// uang-logika → titipan-logika → modul ini). Penjaganya sama dengan Bon pemasok › Bayar: isi tempat itu tidak cukup → ditolak; rekening yang belum pernah dicatat disebut.
+// Dari laci: upah bongkar & ongkos kirim kedatangan ini juga keluar dari laci saat itu, jadi ikut dihitung. Tanpa S (pemanggil lama / uji) tidak dijaga.
+export function ckBayarSaatDatang(draf, data, w, adaPotongan, S) {
   const nilai = ckNilaiBon(data.merkList); const n = Math.round(angkaTokoKetik(String(draf.bayarSebagian || '').replace(/^\s*rp\s*/i, ''))); const dari = String(draf.bayarDari || 'laci');
   if (adaPotongan) return { tolak: 'Kedatangan ini memakai potongan pemasok — pilih Bon pemasok, lalu bayar sisanya di Bon pemasok' };
   if (!(n > 0)) return { tolak: 'Ketik jumlah yang dibayar sekarang (sisanya jadi bon)' };
   if (n >= nilai) return { tolak: 'Yang dibayar sekarang ' + RP(n) + ' tidak kurang dari nilai nota ' + RP(nilai) + ' — pilih Tunai' };
   if (!CK_BAYAR_DARI.some((x) => x[0] === dari)) return { tolak: 'Uangnya dari mana — laci, brankas, atau transfer?' };
   const tempat = CK_BAYAR_DARI.find((x) => x[0] === dari)[1].toLowerCase();
+  const kantong = S && S.ada && S[dari] !== undefined && S[dari] !== null ? S[dari] : null; const ikutLaci = dari === 'laci' ? Math.round(Number(data.biayaBongkar) || 0) : 0;
+  const rekKosong = dari === 'rekening' && !!(S && S.ada && !(Number((S.titik || {}).rekening) > 0));
+  if (kantong !== null && n + ikutLaci > kantong + 0.5) return { tolak: (dari === 'laci' ? 'Laci' : dari === 'brankas' ? 'Brankas' : 'Rekening') + ' cuma ' + RP(kantong) + ' — tidak cukup untuk ' + RP(n + ikutLaci)
+    + (ikutLaci ? ' (' + RP(n) + ' dibayar sekarang + ' + RP(ikutLaci) + ' bongkar & ongkos kirim)' : '') + (rekKosong ? '. Isi rekening di aplikasi belum pernah dicatat — catat isi rekening dulu di Uang › Pindah uang' : '') + '. Pilih tempat lain atau kurangi yang dibayar sekarang' };
   return { dokumen: { koleksi: 'utangPemasokMutasi', data: { id: w.idUnik(), tanggal: data.tanggal, jam: data.jam || w.jam, tipe: 'bayar', pemasok: data.pemasok, nominal: n,
     catatan: 'Dibayar saat barang datang', bonId: data.id, bonTanggal: data.tanggal, dari, saatDatang: true } },
     n, sisa: nilai - n, kabar: 'dibayar sekarang ' + RP(n) + ' dari ' + tempat + ', sisa bon ' + RP(nilai - n) };
@@ -560,7 +567,7 @@ export function ckEjaanPemasok(nama, kecualiId) {
   if (!calon.length || calon.some((c) => c[0] === t)) return t;
   calon.sort((a, b) => b[1] - a[1]); return calon[0][0];
 }
-export function susunSimpanMasuk(draf, w, yakin) {
+export function susunSimpanMasuk(draf, w, yakin, S) {
   const atur = aturCatat(); const h = hitungMasuk(draf); const pemasokKetik = String(draf.pemasok || '').trim();
   const lama = draf.id ? ambilSemuaBatch().find((b) => String(b.id) === String(draf.id)) : null;
   const pemasok = ckEjaanPemasok(pemasokKetik, lama ? lama.id : null);   // audit 39b no. 2: satu ejaan per pemasok (mesin utang memisah per ejaan)
@@ -669,7 +676,7 @@ export function susunSimpanMasuk(draf, w, yakin) {
   h.kemasan.forEach((b) => dokumen.push({ koleksi: 'produksiKemasan', data: { id: w.idUnik(), tanggal: draf.tanggal, jam: w.jam, namaProduk: b.merk, ukuranKemasan: b.beratKarung, jumlahUnit: b.jumlahKarung, hppPerUnit: b.hppPerUnit, modalPerUnit: b.hppPerUnit,
     merkSumber: 'BELI JADI', kgDipakai: 0, hppSumberPerKgDipakai: 0, kantongJenis: null, kantongJumlah: 0, biayaKemasan: 0, upahRepacking: 0, beliJadi: true, dariBatch: data.id } }));
   const sp = lama ? null : ptSusunPakai(h, data, draf, cara, pemasok, w); if (sp && sp.tolak) return { tolak: sp.tolak }; if (sp) sp.dokumen.forEach((x) => dokumen.push(x));
-  const BS = sebagian ? ckBayarSaatDatang(draf, data, w, !!sp) : null; if (BS && BS.tolak) return { tolak: BS.tolak }; if (BS) dokumen.push(BS.dokumen);
+  const BS = sebagian ? ckBayarSaatDatang(draf, data, w, !!sp, S) : null; if (BS && BS.tolak) return { tolak: BS.tolak }; if (BS) dokumen.push(BS.dokumen);
   const dj = vrDokJenis(beda.map((b) => ({ varian: b.merkSimpan, induk: b.merk })), w); if (dj) dokumen.push(dj);
   // nama arsip yang dijawab "sama barangnya" dipulihkan di kiriman yang sama (juga varian yang pernah diarsipkan lalu datang lagi)
   const arsip = arPeta(); const pulih = h.sah.filter((b) => arsip[arKunciBeras(b.merkSimpan)]).map((b) => arKunciBeras(b.merkSimpan)); const dp = arDokPulihBanyak(pulih, w); if (dp) dokumen.push(dp);

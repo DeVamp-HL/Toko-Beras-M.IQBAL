@@ -45,6 +45,7 @@ import { kartuOmzetPerangkat, kartuCariLog, gambarArsipFoto, gambarTautanDasbor,
 import { kartuCentang, aksiPanelPatuh } from './patuh-panel.js';
 // owner 19 Nov 2026 (lag di Android): kelancaran PERANGKAT INI — dicatat perangkat sendiri, dibaca di Sistem › Perangkat
 import { ukurMulusRingkas, ukurMulusSalin, ukurMulusKosongkan } from '../inti/ukur-mulus.js';
+import { tgMati, kurangiGerak, setelTanpaGerak } from '../inti/tanpa-gerak.js';   // owner 4 Des 2026: saklar Animasi per perangkat
 // owner 7 Okt (sisa pensiun #103): tab "Kasir & PIN" (25c) DICABUT dari layar — setelan operator kasir (pengaturan/aksesKasir) tidak dibaca aplikasi
 // yang tayang sejak kasir.html & sistem lama pensiun 3 Okt (kasir darurat tidak pernah membacanya). PIN owner (pengaturan/keamanan) juga tidak dibaca
 // aplikasi yang tayang; satu-satunya pembacanya = gerbang sistem lama kalau prosedur pulih darurat menjalankannya dari tag di komputer
@@ -180,6 +181,7 @@ export function pasangLayarMenu(akar, opsi) {
       try { await navigator.clipboard.writeText(teks); set({ kabar: 'Rincian kelancaran disalin — tinggal ditempel', kabarAwas: false }); }
       catch (e) { set({ lcBuka: true, kabar: 'Perangkat ini tidak mengizinkan menyalin otomatis — rinciannya ditampilkan di bawah; tekan lama untuk menyalin, atau potret layarnya', kabarAwas: true }); } },
     lcNol: () => { ukurMulusKosongkan(); set({ lcBuka: false, kabar: 'Catatan kelancaran dimulai dari nol', kabarAwas: false }); },
+    animasiSetel: ({ n }) => { const mati = setelTanpaGerak(String(n) === '0'); set({ kabar: mati ? 'Animasi MATI di perangkat ini — layar langsung ke hasilnya' : 'Animasi menyala lagi di perangkat ini', kabarAwas: false }); },
     namaiPerangkat: (v) => set({ namaBaru: String(v).slice(0, 30) }), namaiSimpan: () => { if (!opsi.namaiPerangkat) return; opsi.namaiPerangkat(st().namaBaru || ''); set({ kabar: 'Perangkat ini kini bernama ' + (st().namaBaru || '(tanpa nama)') + ' — jejak & denyut memakai nama itu', kabarAwas: false, namaBaru: '' }); },
     peran: ({ id }) => set({ peran: id, kabar: '' }), putarHak: async ({ peran, t }) => { await tulis(S.susunPutarHak(peran, t, waktu())); },
     mintaKe: ({ id }) => set({ mintaKe: st().mintaKe === id ? null : id, alasan: '' }), alasan: (v) => set({ alasan: String(v).slice(0, 80) }),
@@ -491,6 +493,7 @@ export function pasangLayarMenu(akar, opsi) {
       <div class="kartu" data-k="staf-antre" style="gap: 4px;"><div class="label">Catatan dari perangkat ini</div>
         <div class="k2">${(L.antre || []).length ? (L.antre || []).length + ' menunggu server' : 'semua sudah sampai server'} · ${AL.ditolak.length ? AL.ditolak.length + ' DITOLAK server — menunggu owner memutuskan' : 'tidak ada yang ditolak'}</div></div>
       ${ntAplikasi() ? h`${gambarNotifTablet(s)}${gambarLayarPenuh(s)}` : ''}
+      ${gambarAnimasi(s)}
       ${gambarLancar(s)}
       <div class="pita-info" data-k="staf-ket">Laci menu owner (uang, laporan, harga, setelan) tidak termasuk hak ${namaP}. Server menegakkan: baca & catat baru; uang keluar dari tablet jadi titipan yang disetujui owner; koreksi & hapus tetap owner.</div>
     </section>`;
@@ -594,6 +597,7 @@ export function pasangLayarMenu(akar, opsi) {
         <div class="label">Yang mencatat di perangkat ini</div><div class="pita-info" data-k="masuk-sebagai">Masuk sebagai: <b>${(() => { const a = opsi.akun ? opsi.akun() : null; return a ? (a.jenis === 'owner' ? 'Owner' : a.nama + ' (' + ((S.SS_PERAN.find((p) => p.id === a.peran) || {}).nama || a.peran) + ')') : 'Owner'; })()}</b></div>
         <div class="k2">Catatan membawa nama & uid akun yang MASUK — bukan pilihan di perangkat. Ganti orang = Keluar lalu masuk dengan akunnya sendiri (tombol Keluar di pojok atas).</div></div>` : pilih ? h`<div class="kartu" data-k="panel-lain" style="gap: 4px;"><div style="font-weight: 700;">${pilih.nama}</div><div class="k2">${pilih.denyutTeks} · ${pilih.aplikasi}</div><div class="k2">Antrean & pemegang perangkat lain hanya bisa diubah dari perangkat itu sendiri.</div></div>` : ''}
       ${gambarNotifHp(s)}
+      ${gambarAnimasi(s)}
       ${gambarLancar(s)}
       ${pintuAtur('Atur batas antrean, denyut & pencatat', 'antrean lama ' + P.atur.batasAntre + ' menit · denyut lama ' + P.atur.batasDenyut + ' menit · ' + P.atur.pemegang.length + ' pencatat')}`;
   }
@@ -624,6 +628,14 @@ export function pasangLayarMenu(akar, opsi) {
       <div class="pita-info ${T && D.ok ? 'emas' : D.ok ? '' : 'awas'}" data-k="nt-status">${status}</div>
       ${D.ok ? h`<div class="tombol-baris rapat">${T ? h`<div class="kaca-btn" data-aksi="ntNyala">${s.ntSibuk ? 'menunggu…' : 'Perbarui'}</div><div class="kaca-btn putus" data-aksi="ntMati">Matikan</div>` : h`<div class="kaca-btn aktif emas" data-aksi="ntNyala">${s.ntSibuk ? 'menunggu…' : 'Nyalakan notifikasi tablet'}</div>`}</div>` : ''}
       <div class="k2" style="font-size: 11px;">Butuh rules v17 terbit & fungsi server kabarTablet terpasang (sekali, oleh owner — docs/notifikasi-tablet.md). Isi notifikasi lewat layanan push Google.</div></div>`;
+  }
+  // owner 4 Des 2026: "Animasi tolong bisa dimatikan, buatkan tombol On/Off. Terutama di tablet." — saklar PER PERANGKAT (owner & tablet), bawaan nyala
+  function gambarAnimasi(s) {
+    const mati = tgMati(); const sistem = !mati && kurangiGerak();
+    return h`<div class="kartu" data-k="animasi" style="gap: 6px;"><div style="font-weight: 700;">Animasi</div>
+      <div class="k2">Gerak layar: adegan bayar, koin omzet, langit gerbang, angka bergulir, lembar yang naik. Dimatikan = layar langsung ke hasilnya, lebih ringan untuk tablet. Hanya untuk perangkat ini.</div>
+      <div class="pita-info ${mati ? '' : 'emas'}" data-k="an-status">${mati ? 'MATI di perangkat ini — layar diam' : sistem ? 'Nyala, tetapi perangkat ini disetel "kurangi gerakan" — gerak tetap diam' : 'NYALA di perangkat ini'}</div>
+      <div class="tombol-baris rapat">${mati ? h`<div class="kaca-btn aktif emas" data-aksi="animasiSetel" data-n="1" data-k="an-nyala">Nyalakan animasi</div>` : h`<div class="kaca-btn putus" data-aksi="animasiSetel" data-n="0" data-k="an-mati">Matikan animasi</div>`}</div></div>`;
   }
   function gambarLayarPenuh(s) {
     const ada = layarPenuhAda(); const nyala = !!(s.ntInfo && s.ntInfo.layarPenuh);

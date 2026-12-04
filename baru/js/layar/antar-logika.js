@@ -377,10 +377,8 @@ export function ajGarisCetak(sj, kop, lembar) {
   else if (lembar === 'pembeli') { g.push({ garis: true }); b('Disimpan pembeli.', '', { tengah: true }); }
   return g;
 }
-/** Dua lembar cetak surat jalan (keputusan owner 18 Nov): [LEMBAR PEMBELI, LEMBAR TOKO]. WhatsApp tetap satu teks tanpa nama lembar. */
-export function ajLembarCetak(sj, kop) {
-  return [ajGarisCetak(sj, kop, 'pembeli'), ajGarisCetak(sj, kop, 'toko')];
-}
+// Dua kertas cetak surat jalan disusun struk-logika stLembarSuratJalan (owner 4 Des 2026: NOTA berlogo menggantikan LEMBAR PEMBELI · LEMBAR TOKO);
+// lembar 'pembeli' di atas tinggal cadangan untuk nota yang tidak terbaca. WhatsApp tetap satu teks tanpa nama lembar.
 /** Teks satu garis cetak selebar kolom kertas (32 = 58 mm, 48 = 80 mm) — dialog cetak & WhatsApp. Angka rata kanan, tidak pernah terpenggal. */
 export function ajTeksCetak(garis, lebar) {
   const L = Number(lebar) || 32; const out = [];

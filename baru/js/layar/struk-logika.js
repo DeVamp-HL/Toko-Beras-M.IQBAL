@@ -11,7 +11,7 @@ import { RP, hariIniIso, LEBIH_AMBANG, pecahLebih } from '../inti/format.js';
 // B2 (owner 17 Nov 2026): alamat pembeli di faktur dibaca dari kartu pelanggan
 import { fkKartu } from './faktur-logika.js';
 // B3 (owner 18 Nov 2026): ongkir antar = baris struk sendiri (kolom ongkirAntar menempel di satu baris nota), surat jalan & bayar di tempat
-import { ajOngkirNota, ajPelunasan, ajUntukNota } from './antar-logika.js';
+import { ajOngkirNota, ajPelunasan, ajUntukNota, ajGarisCetak } from './antar-logika.js';
 // owner 26 Nov 2026 (QR satu pintu): nomor WhatsApp toko di setelan struk dibakukan sekali di sini, dipakai QR struk & surat jalan
 import { tkWaNomor } from './tanda-kenal-logika.js';
 // owner 26 Nov 2026: cap langganan di struk
@@ -289,6 +289,19 @@ export function susunStruk(nota, atur, pilih) {
   });
   const waBaris = g.map((x) => (x.garis ? '------------------------------' : x.kanan ? (x.tebal ? '*' + x.kiri + '   ' + x.kanan + '*' : x.kiri + '   ' + x.kanan) : x.tebal && x.kiri ? '*' + x.kiri + '*' : x.kiri));
   return { garis: g, kertas: kertasBaris, teks: kertasBaris.join('\n'), wa: waBaris.join('\n'), total: nota.total, lebar, kertasMm: kertas, logo: S.logo !== false, sisaBon, sisaBonPer, lebihBayar, dibayarBeli, sisaNota, pot, bulat, upah };
+}
+/**
+ * Kertas cetak surat jalan (owner 4 Des 2026: "Lembar pembeli diganti nota berlogo, jadi totalnya tetap 2 kertas tapi yang ditinggal di pembeli kelihatan
+ * lebih resmi"): [NOTA notanya — struk berlogo yang sama dengan Jual, ditinggal di pembeli · LEMBAR TOKO — ditandatangani penerima & dibawa pulang].
+ * Nota tidak terbaca / sudah tidak berlaku (batal, dikoreksi, belum termuat) → LEMBAR PEMBELI teks lama tetap dipakai, supaya pembeli tetap memegang bukti.
+ * → [{ jenis: 'nota' | 'pembeli' | 'toko', garis, st?, nota?, logo? }].
+ */
+export function stLembarSuratJalan(sj, atur) {
+  const A = atur || stAtur(); const toko = { jenis: 'toko', garis: ajGarisCetak(sj, A.kop, 'toko') };
+  const nota = sj && sj.trxIdJual ? notaDari({ trxId: sj.trxIdJual }) : null;
+  const st = nota && nota.berlaku && !nota.dibatalkan ? susunStruk(nota, A, null) : null;
+  if (!st) return [{ jenis: 'pembeli', garis: ajGarisCetak(sj, A.kop, 'pembeli') }, toko];
+  return [{ jenis: 'nota', garis: st.garis, st, nota, logo: st.logo }, toko];
 }
 // gaya struk SERTIFIKAT (owner 17 Nov 2026, butir 3): model gambarnya di inti/struk-model.js (stModelSertifikat) — murni, tanpa data toko
 export const tautanWa = (teks) => 'https://wa.me/?text=' + encodeURIComponent(String(teks || ''));

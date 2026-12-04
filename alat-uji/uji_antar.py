@@ -221,10 +221,17 @@ ok('H: karyawan (pengantar) menandai diterima cara kertas + uang pulang → dite
 var BK = ajSusunBukti(sj2, 'foto', { jenis: 'image/jpeg', base64: '/9j/AAAA', lebar: 900, tinggi: 1200 }, W, 'kertas');
 ok('H: bukti foto lembar: jenisBukti foto + isiBukti kertas (bentuk buktiSah tetap); tanda tangan layar = isiBukti layar', !!BK.data && BK.data.jenisBukti === 'foto' && BK.data.isiBukti === 'kertas' && BK.data.idSJ === String(sj2.id) && BT.data.isiBukti === 'layar'
   && ajSusunBukti(sj2, 'foto', { jenis: 'image/jpeg', base64: '/9j/AAAA' }, W).data.isiBukti === 'barang', J([BK, BT.data.isiBukti]));
-var LB = ajLembarCetak(sj2, { nama: 'Toko Contoh', alamat: 'Jl. Contoh', telp: '0800' }); var L1 = ajTeksCetak(LB[0], 32), L2 = ajTeksCetak(LB[1], 32), L2b = ajTeksCetak(LB[1], 48);
-ok('H: cetak 2 lembar: LEMBAR PEMBELI lalu LEMBAR TOKO (WAJIB ditandatangani, bawa pulang & foto); tiap baris ≤ 32 / 48 kolom', LB.length === 2 && /LEMBAR PEMBELI/.test(L1) && !/LEMBAR TOKO/.test(L1) && /LEMBAR TOKO/.test(L2)
-  && /WAJIB ditandatangani/.test(L2) && /Bawa pulang ke toko/.test(L2) && /Diterima oleh/.test(L1) && /Diterima oleh/.test(L2) && (L1 + '\n' + L2).split('\n').every(function (l) { return l.length <= 32; })
-  && L2b.split('\n').every(function (l) { return l.length <= 48; }), L1 + '\n=====\n' + L2);
+// owner 4 Des 2026: lembar pembeli diganti NOTA berlogo (struk yang sama dengan Jual); nota tak terbaca → lembar pembeli teks lama
+var atC = Object.assign({}, stAtur(), { kop: { nama: 'Toko Contoh', alamat: 'Jl. Contoh', telp: '0800', wa: '' } });
+var LB = stLembarSuratJalan(sj2, atC); var L1 = LB[0] && LB[0].st ? LB[0].st.teks : '', L2 = ajTeksCetak(LB[1].garis, 32), L2b = ajTeksCetak(LB[1].garis, 48);
+var LBx = stLembarSuratJalan(Object.assign({}, sj2, { trxIdJual: 'tidak-ada' }), atC), L1x = ajTeksCetak(LBx[0].garis, 32);
+ok('H (owner 4 Des): cetak 2 kertas: NOTA berlogo notanya (kop, nomor surat jalan, total = struk Jual) lalu LEMBAR TOKO (WAJIB ditandatangani, bawa pulang & foto); nota tak terbaca → LEMBAR PEMBELI teks lama; tiap baris ≤ 32 / 48 kolom',
+  LB.length === 2 && LB[0].jenis === 'nota' && LB[0].logo === true && LB[0].st.teks === susunStruk(notaDari({ trxId: sj2.trxIdJual }), atC, null).teks && /TOKO CONTOH/.test(L1) && L1.indexOf(sj2.noSJ) >= 0 && !/LEMBAR/.test(L1)
+  && LB[1].jenis === 'toko' && /LEMBAR TOKO/.test(L2) && /WAJIB ditandatangani/.test(L2) && /Bawa pulang ke toko/.test(L2) && /Diterima oleh/.test(L2)
+  && LBx.length === 2 && LBx[0].jenis === 'pembeli' && /LEMBAR PEMBELI/.test(L1x) && LBx[1].jenis === 'toko'
+  && (L1x + '\n' + L2).split('\n').every(function (l) { return l.length <= 32; }) && L2b.split('\n').every(function (l) { return l.length <= 48; }), L1 + '\n=====\n' + L2 + '\n=====\n' + L1x);
+var LBb = denganCacheSementara(notaDari({ trxId: sj2.trxIdJual }).baris.map(function (r) { return { koleksi: 'penjualan', data: Object.assign({}, r, { dibatalkan: true }) }; }), function () { return stLembarSuratJalan(sj2, atC); });
+ok('H (owner 4 Des): nota yang sudah DIBATALKAN tidak dicetak sebagai nota — surat jalannya kembali ke LEMBAR PEMBELI teks', LBb[0].jenis === 'pembeli' && LBb[1].jenis === 'toko', J(LBb.map(function (x) { return x.jenis; })));
 ok('H: WhatsApp tetap satu teks tanpa nama lembar', !/LEMBAR/.test(TX));
 
 // ---- I · yang mengantar BUKAN pegawai tetap (owner 18 Nov): "+ orang lain" = ketik nama; nama itu muncul lagi sebagai pilihan 60 hari (bagian TERAKHIR — cache surat jalan ditimpa)
@@ -279,8 +286,8 @@ STATIS = [
      "AJ.ajCaraTerima(x) === 'kertas' ? ' · tanda tangan di kertas (foto lembar)'", "d.isiBukti === 'kertas' ? 'foto lembar bertanda tangan'"]),
     ('panel: yang mengantar = daftar + pernah mengantar + "orang lain" (ketik nama)', 'panel', ['const P = AJ.ajPilihanPengantar(hari());', 'data-aksi="ajPengantarLain"', 'data-kolom="pengantar" data-k="aj-pengantar-ketik"',
      "!(k === 'pengantar' && s.antar.pengantarKetik)", "if (kolom === 'pengantar') o.pengantarKetik = false;", '${gambarPengantar(a, A)}']),
-    ('panel: cetak surat jalan = 2 lembar berurutan di printer & dialog', 'panel', ['const lembar = AJ.ajLembarCetak(sj, atur.kop);', 'return lembar.reduce((p, g, i) => p.then(() => PR.susunCetak(garisLembar(g, i), { gaya: \'teks\' }, { qr: qrLembar(i) }))',
-     "lembar.map((g) => AJ.ajTeksCetak(g, kertas === 58 ? 32 : 48)).join("]),
+    ('panel: cetak surat jalan = 2 kertas berurutan (NOTA berlogo + LEMBAR TOKO) di printer & dialog', 'panel', ['const lembar = ST.stLembarSuratJalan(sj, atur);', 'return lembar.reduce((p, x) => p.then(() => susun(x))',
+     "x.jenis === 'nota' ? PR.susunCetak(x.garis, null, { qr: qrLembar(x), logoToko: x.logo })", "el.textContent = lembar.map(teksLembar).join(", "const teksLembar = (x) => (x.jenis === 'nota' ? x.st.teks : AJ.ajTeksCetak(x.garis, L));"]),
     ('modul baru di-modulepreload', 'index', ['<link rel="modulepreload" href="js/layar/antar-logika.js">', '<link rel="modulepreload" href="js/layar/antar-panel.js">']),
     ('Pelanggan › Atur: tarif ongkir, pengantar, kendaraan', 'pelanggan', ['data-kolom="tarifOngkir"', "daftar('pengantarAntar',", "daftar('kendaraanAntar',"]),
     ('Dasbor & tutup hari memerah untuk bayar di tempat belum disetor', 'dasbor', ['data-k="db-cod"']),
@@ -303,6 +310,9 @@ def kolom_sama(src):
 
 
 RUSAK = [
+    ('surat jalan kembali mencetak lembar pembeli teks (nota berlogo hilang)', STK, "  if (!st) return [{ jenis: 'pembeli', garis: ajGarisCetak(sj, A.kop, 'pembeli') }, toko];", "  return [{ jenis: 'pembeli', garis: ajGarisCetak(sj, A.kop, 'pembeli') }, toko];"),
+    ('nota tak terbaca membuat surat jalan tanpa lembar pembeli', STK, "  if (!st) return [{ jenis: 'pembeli', garis: ajGarisCetak(sj, A.kop, 'pembeli') }, toko];", "  if (!st) return [toko];"),
+    ('nota batal / dikoreksi tetap dicetak sebagai nota', STK, "const st = nota && nota.berlaku && !nota.dibatalkan ? susunStruk(nota, A, null) : null;", "const st = nota ? susunStruk(nota, A, null) : null;"),
     ('ongkir tidak masuk tagihan', JL, "  const ongkir = s.antar && !s.tukar ? ajOngkir(s.antar) : 0;\n", "  const ongkir = 0;\n"),
     ('ongkir dipotong potongan nota (ditambah sebelum potongan)', JL, "  const bersih = subtotal - potongan - kredit + ongkir;", "  const bersih = subtotal + ongkir - Math.min(potongan + ongkir, subtotal + ongkir) + Math.min(ongkir, 0) - kredit;"),
     ('ongkir tidak menempel di baris nota', JL, "  if (ongkir > 0) { const ip = ajBarisPembawa(items); if (ip >= 0) { items[ip].ongkirAntar = ongkir; items[ip].hargaTotal += ongkir; } }", ""),
@@ -318,7 +328,6 @@ RUSAK = [
     ('riwayat tidak mencatat cara tanda terima', AJ, "ajRiwayat(sj, 'diterima', w, { bukti: kertas ? 'kertas' : 'layar' })", "ajRiwayat(sj, 'diterima', w)"),
     ('pilihan pengantar melupakan kurir lepas', AJ, "if (!kenal[k] && lain.length < 6) { kenal[k] = 1; lain.push(n); }", "if (false) { kenal[k] = 1; lain.push(n); }"),
     ('pilihan pengantar tidak membatasi 60 hari', AJ, "String(x.tanggal || '') >= batas)", "String(x.tanggal || '') >= '')"),
-    ('cetak surat jalan cuma satu lembar', AJ, "  return [ajGarisCetak(sj, kop, 'pembeli'), ajGarisCetak(sj, kop, 'toko')];", "  return [ajGarisCetak(sj, kop, 'toko')];"),
     ('lembar toko tanpa perintah bawa pulang', AJ, "b('Bawa pulang ke toko, lalu foto');", ""),
     ('uang di tempat tanpa alamat surat jalan', AJ, "      untukSJ: String(sj.noSJ), catatan: 'Bayar di tempat — surat jalan ' + sj.noSJ };", "      catatan: 'Bayar di tempat — surat jalan ' + sj.noSJ };"),
     ('uang di tempat melebihi tagihan diterima', AJ, "    if (n > K.sisaTagih) return { tolak: 'Uang yang diterima '", "    if (false) return { tolak: 'Uang yang diterima '"),
@@ -341,7 +350,8 @@ RUSAK_STATIS = [
     ('panel menerima tanda tangan kertas tanpa foto lembar', 'panel', "if (kertas) { if (!foto) return set(", "if (kertas) { if (false) return set("),
     ('layar Terima bawaan tanda tangan di layar', 'panel', "caraUang: 'Tunai', cara: 'kertas' }, ajTtdN", "caraUang: 'Tunai', cara: 'layar' }, ajTtdN"),
     ('nama orang lain tidak bisa diketik', 'panel', "!(k === 'pengantar' && s.antar.pengantarKetik)", "false"),
-    ('printer tablet cuma mencetak satu lembar', 'panel', 'const lembar = AJ.ajLembarCetak(sj, atur.kop);', 'const lembar = [AJ.ajGarisCetak(sj, atur.kop)];'),
+    ('printer tablet cuma mencetak satu lembar', 'panel', 'const lembar = ST.stLembarSuratJalan(sj, atur);', 'const lembar = ST.stLembarSuratJalan(sj, atur).slice(1);'),
+    ('nota surat jalan dicetak tanpa logo toko', 'panel', "PR.susunCetak(x.garis, null, { qr: qrLembar(x), logoToko: x.logo })", "PR.susunCetak(x.garis, null, { qr: qrLembar(x), logoToko: false })"),
     ('akses.js berbeda kolom tandai dengan rules', 'akses', "'uangDiterima', 'caraUang', 'pelunasanId', 'alasanGagal', 'ditandaiOleh'];", "'uangDiterima', 'caraUang', 'pelunasanId', 'alasanGagal', 'ditandaiOleh', 'tagihRp'];"),
 ]
 

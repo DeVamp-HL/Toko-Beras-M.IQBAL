@@ -285,8 +285,9 @@ def periksa_statis(logika, jual, app):
        "if (panelOrang.hidden && tabKini === 'jual') hapusKetikanScan(x && x.data);" in app and "if (v.length <= p.nilai.length || (p.nilai + kode).indexOf(v) !== 0) return;" in app
        and app.index('hapusKetikanScan(x && x.data)') < app.index('layar.pindai(x && x.data)'))
     ap = baca('baru', 'js', 'layar', 'antar-panel.js')
-    ok('antar-panel QR1: QR per lembar surat jalan hanya bila setelan printer menyertakan QR; lembar pertama pembeli, kedua toko',
-       "const qrLembar = (i) => (PR.prAtur().qr ? TK.tkQrSJ(sj, { wa: atur.kop.wa }, i === 0 ? 'pembeli' : 'toko') : '');" in ap and "{ gaya: 'teks' }, { qr: qrLembar(i) })" in ap)
+    ok('antar-panel QR1: QR per kertas surat jalan hanya bila setelan printer menyertakan QR; NOTA berlogo = QR struk yang sama dengan Jual (owner 4 Des), lembar toko = kunci surat jalan',
+       "const qrLembar = (x) => (!PR.prAtur().qr ? '' : x.jenis === 'nota' ? TK.tkQrStruk(x.nota, { wa: atur.kop.wa, no: ST.stNoNota(x.nota), tgl: x.nota.tanggal })" in ap
+       and ": TK.tkQrSJ(sj, { wa: atur.kop.wa }, x.jenis === 'toko' ? 'toko' : 'pembeli'));" in ap and "PR.susunCetak(garisLembar(x), { gaya: 'teks' }, { qr: qrLembar(x) })" in ap)
     stl = baca('baru', 'js', 'layar', 'struk-logika.js')
     ok('struk-logika QR3: nomor WA toko disimpan dalam bentuk wa.me; salah ketik ditolak dengan kalimat', "const waKetik = String(kop.wa || '').trim(); const wa = waKetik ? tkWaNomor(waKetik) : '';" in stl
        and "if (waKetik && !wa) return { tolak: 'Nomor WhatsApp toko" in stl and "telp: String(kop.telp || '').trim().slice(0, 30), wa }," in stl and "telp: '', wa: '' }" in stl)

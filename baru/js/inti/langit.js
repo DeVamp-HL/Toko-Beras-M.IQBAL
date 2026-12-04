@@ -8,12 +8,13 @@
 // bila berubah. Lapisan yang tidak dipakai cuaca saat ini display: none. Gerbang tersembunyi = tidak ada yang berjalan (jam & ambil cuaca berhenti).
 // prefers-reduced-motion: langit & cuaca tetap tampil, tanpa gerak. Tidak ada data toko yang dikirim ke mana pun — hanya koordinat lokasi ke Open-Meteo.
 import * as L from './langit-logika.js';
+import { kurangiGerak } from './tanpa-gerak.js';   // owner 4 Des 2026: saklar Animasi per perangkat
 
 const NS = 'http://www.w3.org/2000/svg';
 const benih = (n) => { let s = n >>> 0; return () => { s = (Math.imul(s ^ (s >>> 15), 2246822507) + 0x9e3779b9) >>> 0; s ^= s >>> 13; return (s >>> 0) / 4294967296; }; };
 const baca = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
 const tulis = (k, v) => { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { /* simpanan perangkat penuh / dilarang: langit tetap ikut jam */ } };
-const diam = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+const diam = () => kurangiGerak();   // owner 4 Des 2026: saklar Animasi per perangkat atau "kurangi gerakan"
 
 /** Lokasi toko dari setelan (Menu › Sistem › Perangkat › Atur) → simpanan perangkat, supaya gerbang SEBELUM masuk akun tahu cuaca di mana. Dipanggil app.js
  *  tiap data berubah; menulis hanya bila berbeda. null = owner mencabut lokasi → cuaca berhenti diambil. */
