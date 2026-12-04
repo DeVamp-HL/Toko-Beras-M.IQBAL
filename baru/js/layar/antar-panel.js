@@ -1,6 +1,6 @@
 // PANEL ANTAR — B3 surat jalan & antar (owner 18 Nov 2026). Dipakai layar Jual: bagian Antar di lembar Bayar, lembar daftar Antar, lembar Terima (tanda
 // tangan di KERTAS + foto lembar toko — cara utama, tablet tetap di toko — ATAU tanda tangan di layar + foto boleh dilewati; + uang bayar di tempat).
-// Cetak surat jalan = 2 lembar (LEMBAR PEMBELI · LEMBAR TOKO). Logika & angka di antar-logika.js (tanpa DOM) — panel ini hanya menggambar & meneruskan ketukan.
+// Cetak surat jalan = 2 kertas (NOTA berlogo ditinggal di pembeli — owner 4 Des 2026, dulu LEMBAR PEMBELI · LEMBAR TOKO). Logika & angka di antar-logika.js (tanpa DOM) — panel ini hanya menggambar & meneruskan ketukan.
 // Gambar tanda tangan & foto TIDAK masuk keadaan layar (bisa ratusan KB): disimpan di memori panel sampai SIMPAN, lalu dikirim ke koleksi buktiTerima.
 import { h } from '../inti/dom.js';
 import { RP, tanggalPendek, hariIniIso } from '../inti/format.js';
@@ -67,24 +67,32 @@ export function buatPanelAntar(ctx) {
 
   // ---------- cetak & WhatsApp surat jalan ----------
   function cetakSJ(sj) {
-    const atur = ST.stAtur(); const lembar = AJ.ajLembarCetak(sj, atur.kop); const kertas = Number(atur.kertas) === 58 ? 58 : 80;
+    // owner 4 Des 2026: 2 kertas = NOTA berlogo (ditinggal di pembeli, menggantikan LEMBAR PEMBELI) + LEMBAR TOKO (ditandatangani & dibawa pulang);
+    // nota yang tidak terbaca / tidak berlaku → lembar pembeli teks lama (ST.stLembarSuratJalan)
+    const atur = ST.stAtur(); const lembar = ST.stLembarSuratJalan(sj, atur); const kertas = Number(atur.kertas) === 58 ? 58 : 80;
+    const L = kertas === 58 ? 32 : 48; const pertama = lembar[0].jenis === 'nota' ? 'NOTA' : 'LEMBAR PEMBELI';
+    const teksLembar = (x) => (x.jenis === 'nota' ? x.st.teks : AJ.ajTeksCetak(x.garis, L));
     // di aplikasi tablet dialog cetak hanya berkelebat lalu hilang (uji owner 20 Nov 2026): katakan terus terang surat jalannya tidak keluar
     const dialog = () => { if (asliAda()) return set({ kabar: 'Surat jalan TIDAK tercetak: di tablet ini hanya keluar lewat printer tablet — periksa di Jual › Struk › "Printer tablet ini", lalu cetak lagi', kabarAwas: true });
       const el = document.getElementById('cetakStruk'); if (!el) return set({ kabar: 'Dialog cetak tidak tersedia di layar ini', kabarAwas: true });
-      el.textContent = lembar.map((g) => AJ.ajTeksCetak(g, kertas === 58 ? 32 : 48)).join('\n\n' + '- - potong di sini - -' + '\n\n'); el.className = 'cetak-struk k' + kertas;
+      el.textContent = lembar.map(teksLembar).join('\n\n' + '- - potong di sini - -' + '\n\n'); el.className = 'cetak-struk k' + kertas;
       try { window.print(); } catch (e) { set({ kabar: 'Dialog cetak tidak bisa dibuka: ' + (e && e.message ? e.message : e), kabarAwas: true }); } };
     // satu cetakan pada satu waktu: selama cetakan lain belum dikabari printer, surat jalan tidak dikirim (ketukan kedua dulu memutus yang pertama)
     if (printerSibuk()) return set({ kabar: KALIMAT_MASIH_MENCETAK, kabarAwas: true });
-    PR.jalurCetak().then((j) => {
+    return PR.jalurCetak().then((j) => {
       if (j === 'dialog') return dialog();
-      // dua lembar berurutan, masing-masing dipotong printer: lembar pembeli dulu, lalu lembar toko (yang ditandatangani & dibawa pulang)
+      // dua kertas berurutan, masing-masing dipotong printer: yang ditinggal di pembeli dulu, lalu lembar toko (yang ditandatangani & dibawa pulang)
       let n = 0;
-      // owner 26 Nov 2026 (QR satu pintu): QR per lembar bila setelan printer perangkat ini menyertakan QR — LEMBAR TOKO = kunci surat jalan (dibawa pulang,
-      // di-scan di tablet → tanda terimanya terbuka), LEMBAR PEMBELI = chat WhatsApp toko berpesan nomor surat jalan (hanya bila nomor WA toko diisi)
-      const qrLembar = (i) => (PR.prAtur().qr ? TK.tkQrSJ(sj, { wa: atur.kop.wa }, i === 0 ? 'pembeli' : 'toko') : '');
-      const garisLembar = (g, i) => (i === 1 && qrLembar(i) ? g.concat([{ kiri: 'Atau scan QR ini di tablet.', kanan: '' }]) : g);
-      return lembar.reduce((p, g, i) => p.then(() => PR.susunCetak(garisLembar(g, i), { gaya: 'teks' }, { qr: qrLembar(i) })).then((x) => PR.kirimCetak(x.byte, j)).then(() => { n += 1; }), Promise.resolve())
-        .then(() => set({ kabar: 'Surat jalan ' + sj.noSJ + ' dicetak 2 lembar: LEMBAR PEMBELI ditinggal, LEMBAR TOKO ditandatangani penerima & dibawa pulang', kabarAwas: false }))
+      // owner 26 Nov 2026 (QR satu pintu): QR per kertas bila setelan printer perangkat ini menyertakan QR — LEMBAR TOKO = kunci surat jalan (dibawa pulang,
+      // di-scan di tablet → tanda terimanya terbuka); NOTA = QR struk yang sama dengan Jual; LEMBAR PEMBELI = chat WhatsApp toko berpesan nomor surat jalan
+      const qrLembar = (x) => (!PR.prAtur().qr ? '' : x.jenis === 'nota' ? TK.tkQrStruk(x.nota, { wa: atur.kop.wa, no: ST.stNoNota(x.nota), tgl: x.nota.tanggal })
+        : TK.tkQrSJ(sj, { wa: atur.kop.wa }, x.jenis === 'toko' ? 'toko' : 'pembeli'));
+      const garisLembar = (x) => (x.jenis === 'toko' && qrLembar(x) ? x.garis.concat([{ kiri: 'Atau scan QR ini di tablet.', kanan: '' }]) : x.garis);
+      // NOTA memakai gaya struk printer perangkat ini + logo toko (sama dengan cetak struk di Jual); surat jalan tetap gaya teks
+      const susun = (x) => (x.jenis === 'nota' ? PR.susunCetak(x.garis, null, { qr: qrLembar(x), logoToko: x.logo }) : PR.susunCetak(garisLembar(x), { gaya: 'teks' }, { qr: qrLembar(x) }));
+      return lembar.reduce((p, x) => p.then(() => susun(x)).then((s) => PR.kirimCetak(s.byte, j)).then(() => { n += 1;
+        if (x.jenis === 'nota' && ctx.waktu) tulisDokumen([ST.susunStrukKeluar(x.nota, 'cetak', ctx.waktu(), 'surat jalan ' + sj.noSJ + ' · ' + PR.namaPrinter(j) + PR.namaJalur(j))]).catch((e) => console.error('catat struk', e)); }), Promise.resolve())
+        .then(() => set({ kabar: 'Surat jalan ' + sj.noSJ + ' dicetak 2 kertas: ' + pertama + ' ditinggal di pembeli, LEMBAR TOKO ditandatangani penerima & dibawa pulang', kabarAwas: false }))
         .catch((e) => {
           // uji owner 20 Nov 2026: printer diam sesudah data dikirim = hasil lembar itu TIDAK DIKETAHUI, bukan "gagal". Kertasnya dilihat dulu;
           // dialog cetak tidak dibuka sendiri — tombol "cetak" surat jalan tetap ada untuk mengulang.
@@ -131,7 +139,7 @@ export function buatPanelAntar(ctx) {
     // ---- daftar antar
     ajBukaDaftar: () => set({ lembar: 'antar', ajSaring: '', ajAlasan: null, ajSetor: null, kabar: '' }),
     ajSaring: (v) => set({ ajSaring: String(v || '').slice(0, 40) }),
-    ajCetak: ({ id }) => { const sj = AJ.ajCari(id); if (sj) cetakSJ(sj); },
+    ajCetak: ({ id }) => { const sj = AJ.ajCari(id); return sj ? cetakSJ(sj) : undefined; },
     ajWa: ({ id }) => { const sj = AJ.ajCari(id); if (sj) waSJ(sj); },
     // ---- terima
     ajTerimaBuka: ({ id }) => { const tb = tombolAkun(akun(), 'terimaAntar'); if (!tb.boleh) return set({ kabar: tb.kalimat, kabarAwas: true }); const sj = AJ.ajCari(id); if (!sj) return;
