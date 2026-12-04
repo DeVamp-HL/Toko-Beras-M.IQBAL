@@ -15,13 +15,14 @@ import { esc } from '../inti/dom.js';
 import { RP, DESIMAL, tanggalPendek, hariIniIso } from '../inti/format.js';
 import { DB_PERIODE, dbHeadline, dbPeriode, dbSaring, DB_SARING_TETAP } from './dasbor-logika.js';
 import { WG_KOLOM, WG_BARIS_PX, WG_BAWAAN, wgAtur, wgSusun, wgPindah, wgHapus, wgTambah, wgUkur, wgTinggiOtomatis, wgBelumDipasang, wgSama } from './dasbor-widget-logika.js';
+import { kurangiGerak } from '../inti/tanpa-gerak.js';   // owner 4 Des 2026: saklar Animasi per perangkat
 
 const KUNCI_PERIODE = 'miqbal_baru_dasbor_periode';
 const TEKAN_LAMA = 520;   // ms: tekan lama = mode atur (seperti layar HP)
 const GESER_BATAL = 9;    // px: jari bergeser sebelum tekan lama = menggulir, bukan mengatur
 const JARAK = 10;         // px: jarak antar panel (margin bawah panel; kolom memakai column-gap yang sama)
 const dkPct = (x) => (x === null || x === undefined || !isFinite(x) ? '' : (x < 0 ? '−' : x > 0 ? '+' : '') + DESIMAL(Math.round(Math.abs(x) * 10) / 10) + '%');
-const gerakDiam = () => { try { return document.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return true; } };
+const gerakDiam = () => { try { return document.hidden || kurangiGerak(); } catch (e) { return true; } };   // owner 4 Des 2026: + saklar Animasi per perangkat
 const sempit = () => { try { return matchMedia('(max-width: 719px)').matches; } catch (e) { return false; } };
 
 /** opsi: { kini(), ingat(kunci, f), simpanWidget(daftar) → { ok, kabar }, keTujuan(t), daftar(id, isi) → atribut tooltip Dasbor, kartuPenuh(id) → html, gambarUlang() } */

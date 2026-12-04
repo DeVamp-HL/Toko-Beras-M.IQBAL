@@ -74,6 +74,8 @@ loncengPengingat({ ambil: (a) => pengingatLonceng(a), buka: () => { pindah('menu
 // owner 19 Nov 2026 ("masih berat di Android, terutama tablet"): pencatat tersendat DI PERANGKAT ini — dibaca di Menu › Sistem › Perangkat
 import { pasangUkurMulus } from './inti/ukur-mulus.js';
 import * as AF from './layar/arsip-foto-logika.js';   // paket P8 (owner 27 Nov 2026, A94): tanda ringan tiap foto nota / bon (hitungan belum berfoto Dasbor)
+import { kurangiGerak, pasangTanpaGerak } from './inti/tanpa-gerak.js';   // owner 4 Des 2026: saklar Animasi per perangkat
+pasangTanpaGerak();   // owner 4 Des 2026: saklar Animasi per perangkat dipasang sebelum layar pertama digambar
 
 const q = new URLSearchParams(location.search);
 const KUNCI_MODE = 'miqbal_baru_mode';
@@ -372,7 +374,7 @@ pasangUkurMulus({ tempat: () => { const el = LAYAR_ADA[tabKini]; if (!el) return
 const DATANG_KECUALI = '.latar-bola, .jual-keranjang, .lembar, .tetes-terbang, input';
 function datangkan(el, dari, ke) {
   if (!el || dari === ke || !dari || typeof el.animate !== 'function') return;
-  if (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  if (kurangiGerak()) return;   // owner 4 Des 2026: saklar Animasi per perangkat (inti/tanpa-gerak.js) atau "kurangi gerakan"
   const geser = URUT_TAB.indexOf(ke) > URUT_TAB.indexOf(dari) ? 26 : -26; let i = 0;
   Array.from(el.children).forEach((c) => {
     if (c.matches(DATANG_KECUALI)) return;

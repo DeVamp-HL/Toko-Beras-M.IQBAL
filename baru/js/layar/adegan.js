@@ -15,8 +15,9 @@
 // Teknis: hanya transform & opacity (dikomposit GPU → mulus), tidak menghalangi ketukan (pointer-events: none),
 // dilewati bila tab tersembunyi atau pemakai meminta "kurangi gerakan".
 import { esc } from '../inti/dom.js';
+import { kurangiGerak } from '../inti/tanpa-gerak.js';   // owner 4 Des 2026: saklar Animasi per perangkat
 
-const adeganDiam = () => document.hidden || (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches);
+const adeganDiam = () => document.hidden || kurangiGerak();   // owner 4 Des 2026: saklar Animasi per perangkat atau "kurangi gerakan"
 let jamTutup = 0;
 
 function panggung() {

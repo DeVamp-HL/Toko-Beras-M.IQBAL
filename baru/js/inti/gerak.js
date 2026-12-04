@@ -1,7 +1,8 @@
 // GERAK — pembantu kecil untuk layar yang HIDUP (permintaan owner 13 Sep: "lebih interaktif, lebih hidup, ada animasi motion").
 // Aturan papan: gerak = kejadian (bukan putaran tanpa henti), kurva tenggelam, tab tersembunyi & "kurangi gerakan" dihormati.
+import { kurangiGerak } from './tanpa-gerak.js';   // owner 4 Des 2026: saklar Animasi per perangkat
 const tenggelam = (t) => 1 - Math.pow(1 - t, 3);
-const diam = () => document.hidden || (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches);
+const diam = () => document.hidden || kurangiGerak();   // owner 4 Des 2026: saklar Animasi per perangkat atau "kurangi gerakan"
 
 /** Jalankan satu animasi-kelas sekali (dipicu ulang walau kelasnya sama). */
 export function sekali(el, kelas, lamaMs) { if (!el) return; el.classList.remove(kelas); void el.offsetWidth; el.classList.add(kelas); setTimeout(() => el.classList.remove(kelas), lamaMs); }

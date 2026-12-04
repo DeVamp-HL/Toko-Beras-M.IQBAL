@@ -27,6 +27,7 @@ import { pasangDasbor } from './dasbor.js';
 import { dbTambahan, dbCapData, dbKunciTambahan, dbSaring } from './dasbor-logika.js';   // B94 (owner 27 Nov 2026): satu saringan untuk semua kartu
 import { susunAturDasbor } from './dasbor-widget-logika.js';
 import { tulisDokumen, kabarKiriman } from '../data/toko.js';
+import { kurangiGerak } from '../inti/tanpa-gerak.js';   // owner 4 Des 2026: saklar Animasi per perangkat
 
 const IKON = {
   gelap: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>',
@@ -185,7 +186,7 @@ export function pasangLayarRingkasan(akar, opsi) {
     const tulis = (n) => { el.innerHTML = R.kelompokAngka(n).map((t) => '<span class="klp">' + esc(t) + '</span>').join(''); };
     clearTimeout(jagaAngka);
     // tab tersembunyi = requestAnimationFrame tidak pernah jalan → angka tidak boleh tertahan di nilai lama: tulis langsung
-    if (dari === ke || document.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches) { angkaTampil = ke; tulis(ke); return; }
+    if (dari === ke || document.hidden || kurangiGerak()) { angkaTampil = ke; tulis(ke); return; }   // owner 4 Des 2026: + saklar Animasi per perangkat
     const langkah = (kinim) => { const t = Math.max(0, Math.min(1, (kinim - mulai) / lama)); const n = Math.round(dari + (ke - dari) * tenggelam(t)); angkaTampil = n; tulis(n); if (t < 1) rafAngka = requestAnimationFrame(langkah); };
     rafAngka = requestAnimationFrame(langkah);
     jagaAngka = setTimeout(() => { if (angkaTampil !== ke) { cancelAnimationFrame(rafAngka); angkaTampil = ke; tulis(ke); } }, lama + 200);   // penjaga: nilai AKHIR selalu benar

@@ -11,6 +11,7 @@
 import { GM_SAWAH, GM_PADI } from './gerbang-hiasan.js';
 // owner 26 Nov 2026: langit di balik kaca ikut jam & cuaca sungguhan (js/inti/langit.js)
 import { pasangLangit } from './langit.js';
+import { kurangiGerak } from './tanpa-gerak.js';   // owner 4 Des 2026: saklar Animasi per perangkat
 
 const HARI = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
 const BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
@@ -19,7 +20,7 @@ const KEL = { detik: 2 * Math.PI * 138, email: 2 * Math.PI * 116, sandi: 2 * Mat
 const LAMA = { buka: 2050, bukaCepat: 900, tutup: 1700, fase2: 850 };
 const emailSah = (e) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(e || '').trim());
 const kelipatan = (x) => Math.ceil(x / 360) * 360;
-const diam = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+const diam = () => kurangiGerak();   // owner 4 Des 2026: saklar Animasi per perangkat atau "kurangi gerakan"
 const IKON_STATUS = {
   belum: '<circle cx="10" cy="8" r="3.5"/><path d="M3.5 19.5c.7-3.6 3.3-5.5 6.5-5.5 1.6 0 3 .4 4.1 1.2"/><path d="M18 14v6M15 17h6"/>',
   terkirim: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
