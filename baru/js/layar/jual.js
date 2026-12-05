@@ -158,6 +158,8 @@ export function pasangLayarJual(akar, opsi) {
     // owner 7 Okt (JS2-C): NEGO harga per baris terbuka bagi yang punya jatah (% margin, setelan owner per orang) — lebih dalam dari jatah minta owner
     nego: ({ id }) => { const a = opsi.akun ? opsi.akun() : null; const tb = NG.ngBolehNego(a, hakAkun(a, 'nego'), undefined, !!(bolehMintaOwner(a) || {}).boleh); if (!tb.boleh) return set({ kabar: tb.kalimat, kabarAwas: true }); set({ negoId: id, lembar: 'nego', ketik: '', negoAlasan: '', negoMinta: null }); },
     terapkanNego: () => set(L.terapkanNego(SBN(), S().negoId, L.angkaKetik(S().ketik))),
+    // owner 5 Des 2026: satu ketukan = harga katalog + Rp n per karung (setelan Menu › Peran & hak)
+    negoNaikCepat: ({ harga }) => set(L.terapkanNego(SBN(), S().negoId, Number(harga))),
     negoAlasan: (v) => set({ negoAlasan: String(v || '').slice(0, 80) }),
     pakaiBatasNego: () => { const m = S().negoMinta; if (m && m.batas) set(L.terapkanNego(SBN(), m.id, m.batas)); },
     mintaOwnerNego: () => { const a = opsi.akun ? opsi.akun() : null; const mb = bolehMintaOwner(a) || {}; if (!mb.boleh) return set({ kabar: mb.kalimat || 'Minta owner belum bisa dari perangkat ini', kabarAwas: true }); return tulisUmum(L.susunMintaNego(SBN(), L.waktuSekarang(S().sekarang || undefined))); },
@@ -1145,6 +1147,7 @@ export function pasangLayarJual(akar, opsi) {
       return h`${L1}<div class="lembar ${muncul}" data-k="lembar-${s.lembar}">
         ${kepala('Nego ' + b.trx.label, 'harga sekarang ' + RP(b.trx.hargaSatuan) + sat + (b.trx.nego ? ' (' + (NG.NG_LABEL[b.trx.negoStatus] || 'nego') + ')' : '') + ' · ketik harga barunya')}
         <div class="ket" data-k="ng-tangga">${tangga}</div>
+        ${(() => { const NC = NG.ngNaikCepat(b.trx, A); return NC.length ? h`<div class="tombol-baris rapat" data-k="ng-naik">${NC.map((x) => h`<div class="kaca-btn aktif" data-aksi="negoNaikCepat" data-harga="${x.harga}" data-k="ng-naik-${x.naik}">+${RP(x.naik)} → ${RP(x.harga)}${sat}</div>`)}</div>` : ''; })()}
         <div class="angka">${s.ketik ? RP(ketik) : 'Rp0'}</div>
         ${p ? h`<div class="pita-info ${kelas}" data-k="ng-putus">${RP(p.harga)}${sat} · ${p.teks}</div>` : ''}
         ${p && owner ? gambarHetNego(b.trx, p.harga) : ''}

@@ -19,7 +19,7 @@ import { bonusDalamBatas } from '../data/akses.js';
 import { htHarga, htKgBarang } from './harga-tingkat-logika.js';
 
 // owner 7 Okt: bawaan = angka rancangan JS2 (owner 100 tetap, Ben 50, karyawan giliran 0, owner boleh di bawah modal dengan alasan, langkah Rp500)
-export const NG_BAWAAN = { ben: 50, karyawan: 0, langkah: 500, bawahModal: ['owner'] };
+export const NG_BAWAAN = { ben: 50, karyawan: 0, langkah: 500, bawahModal: ['owner'], naikCepat: [5000, 10000] };   // naikCepat: owner 5 Des 2026, Rp per karung 50 kg
 export const NG_JATAH_OWNER = 100;
 // kolom nego yang dibawa baris keranjang & ditulis ke dokumen penjualan (selain nego + negoSelisih yang sudah ada sejak putaran 2)
 export const NG_KOLOM = ['negoStatus', 'negoBatas', 'negoJatah', 'negoAlasan', 'negoSetujuId'];
@@ -39,7 +39,19 @@ export function ngAtur() {
   if (d.jatahAkun && typeof d.jatahAkun === 'object') Object.keys(d.jatahAkun).forEach((u) => { const n = ngPersen(d.jatahAkun[u], null); if (n !== null) jatahAkun[u] = n; });
   return { jatah: { owner: NG_JATAH_OWNER, ben: ngPersen(d.jatahBen, NG_BAWAAN.ben), karyawan: ngPersen(d.jatahKaryawan, NG_BAWAAN.karyawan) }, jatahAkun,
     bawahModal: Array.isArray(d.bawahModal) ? d.bawahModal.map(String) : NG_BAWAAN.bawahModal.slice(),
-    langkah: Number(d.langkahNego) > 0 ? Math.round(Number(d.langkahNego)) : NG_BAWAAN.langkah };
+    langkah: Number(d.langkahNego) > 0 ? Math.round(Number(d.langkahNego)) : NG_BAWAAN.langkah,
+    naikCepat: [1, 2].map((i, k) => { const v = d['naikCepat' + i]; return v === undefined || v === null || v === '' || !(Number(v) >= 0) ? NG_BAWAAN.naikCepat[k] : Math.round(Number(v)); }) };
+}
+/**
+ * Tombol NAIKKAN CEPAT di lembar nego (owner 5 Des 2026: "bukan langganan +Rp10.000/karung … buat lebih mudah agar transaksi lebih cepat"):
+ * harga katalog karung + Rp n per karung 50 kg (karung 25 kg = separuhnya, dibulatkan Rp100). Angkanya setelan owner (0 = tombol itu hilang).
+ * Ketukan = nego naik biasa (status 'naik', tercatat di nota & buku nego); struk tidak menyebut selisih naik. Hanya baris karung.
+ */
+export function ngNaikCepat(trx, A0) {
+  const A = A0 || ngAtur(); if (!trx || trx.jenis !== 'karung' || !(Number(trx.hargaAsli) > 0)) return [];
+  const f = (Number(trx.beratKarungAcuan) || 50) / 50; const out = [];
+  A.naikCepat.forEach((n) => { if (!(n > 0)) return; const naik = Math.round(n * f / 100) * 100; if (naik > 0 && !out.some((x) => x.naik === naik)) out.push({ naik, harga: Math.round(Number(trx.hargaAsli)) + naik }); });
+  return out;
 }
 /** Jatah nego (persen margin) akun ini: owner 100; akun yang diatur sendiri; selain itu menurut perannya. */
 export function ngJatah(akun, A) {
