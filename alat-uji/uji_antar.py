@@ -232,6 +232,11 @@ ok('H (owner 4 Des): cetak 2 kertas: NOTA berlogo notanya (kop, nomor surat jala
   && (L1x + '\n' + L2).split('\n').every(function (l) { return l.length <= 32; }) && L2b.split('\n').every(function (l) { return l.length <= 48; }), L1 + '\n=====\n' + L2 + '\n=====\n' + L1x);
 var LBb = denganCacheSementara(notaDari({ trxId: sj2.trxIdJual }).baris.map(function (r) { return { koleksi: 'penjualan', data: Object.assign({}, r, { dibatalkan: true }) }; }), function () { return stLembarSuratJalan(sj2, atC); });
 ok('H (owner 4 Des): nota yang sudah DIBATALKAN tidak dicetak sebagai nota — surat jalannya kembali ke LEMBAR PEMBELI teks', LBb[0].jenis === 'pembeli' && LBb[1].jenis === 'toko', J(LBb.map(function (x) { return x.jenis; })));
+// owner 5 Des 2026: harga yang dinaikkan tidak disebut di struk; harga turun = potongan
+var brsN = function (sel) { return { id: 'sn1', trxId: 'tN', tanggal: '2026-10-07', jam: '10:00', jenis: 'karung', namaProduk: 'Angsa (karung utuh)', merkSumber: 'Angsa', jumlahKarung: 0.5, beratKarungAcuan: 50, totalKg: 25, hargaTotal: 365000 + sel / 2, hargaAsliSatuan: 730000, negoSelisih: sel, nego: true, caraBayar: 'Tunai' }; };
+var stNaik = susunStruk(notaDariBaris([brsN(10000)]), null, null).teks, stTurun = susunStruk(notaDariBaris([brsN(-10000)]), null, null).teks;
+ok('N: struk harga NAIK tidak menyebut selisih (tanpa "harga tawar", tanpa +Rp10.000); harga TURUN tertulis "potongan Rp10.000/karung"',
+  !/tawar|potongan|Rp10\.000\//.test(stNaik) && /0,5 karung × 740\.000/.test(stNaik) && /potongan Rp10\.000\/karung/.test(stTurun) && !/tawar/.test(stTurun), stNaik + '\n====\n' + stTurun);
 ok('H: WhatsApp tetap satu teks tanpa nama lembar', !/LEMBAR/.test(TX));
 
 // ---- I · yang mengantar BUKAN pegawai tetap (owner 18 Nov): "+ orang lain" = ketik nama; nama itu muncul lagi sebagai pilihan 60 hari (bagian TERAKHIR — cache surat jalan ditimpa)
@@ -310,6 +315,8 @@ def kolom_sama(src):
 
 
 RUSAK = [
+    ('struk kembali menyebut harga naik', STK, "if (p.negoSelisih < 0) baris('  potongan '", "if (p.negoSelisih) baris('  potongan '"),
+    ('struk harga turun tidak lagi tertulis', STK, "if (p.negoSelisih < 0) baris('  potongan '", "if (false) baris('  potongan '"),
     ('surat jalan kembali mencetak lembar pembeli teks (nota berlogo hilang)', STK, "  if (!st) return [{ jenis: 'pembeli', garis: ajGarisCetak(sj, A.kop, 'pembeli') }, toko];", "  return [{ jenis: 'pembeli', garis: ajGarisCetak(sj, A.kop, 'pembeli') }, toko];"),
     ('nota tak terbaca membuat surat jalan tanpa lembar pembeli', STK, "  if (!st) return [{ jenis: 'pembeli', garis: ajGarisCetak(sj, A.kop, 'pembeli') }, toko];", "  if (!st) return [toko];"),
     ('nota batal / dikoreksi tetap dicetak sebagai nota', STK, "const st = nota && nota.berlaku && !nota.dibatalkan ? susunStruk(nota, A, null) : null;", "const st = nota ? susunStruk(nota, A, null) : null;"),
