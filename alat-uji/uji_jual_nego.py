@@ -99,6 +99,18 @@ ok('E: karyawan (jatah 0 %, kisi "tidak") → tombol nego MATI dengan kalimat ja
   && (pasok('aturanToko', [{ id: 'peran', jatahKaryawan: 10 }]), ngBolehNego(KRY, 'tidak').boleh) && (pasok('aturanToko', []), true));
 ok('E: karyawan menurunkan harga sedikit pun (jatah 0) → DITOLAK', ngPutus(KRG(), 689500, KRY, { hakNego: 'tidak' }).status === 'tolak');
 
+// ---- N · NAIKKAN CEPAT (owner 5 Des 2026): tombol +Rp n per karung 50 kg (25 kg separuh), satu ketukan = nego naik; struk tidak menyebut selisih naik
+var sN = keadaanAwal(); sN.sekarang = new Date('2026-10-07T10:00:00+07:00'); var terapN = function (p) { sN = Object.assign({}, sN, p || {}); sinkronKeranjang(sN); return p; };
+terapN({ negoAkun: BEN, negoHak: 'owner' }); var cN = susunRak(sN).karung.filter(function (c) { return c.kunci === 'Angsa' && c.berat === 50; })[0];
+terapN(masukkan(Object.assign({}, sN, { pilih: cN }), 1)); var tN = sN.keranjang[0].trx; var NC = ngNaikCepat(tN);
+terapN(terapkanNego(sN, sN.keranjang[0].id, NC[1].harga)); var tN2 = sN.keranjang[0].trx;
+ok('N: karung 50 kg → tombol +5.000 & +10.000 dari harga katalog; Ben mengetuk +10.000 → harga katalog + 10.000, status naik (tanpa minta owner)',
+  NC.length === 2 && NC[0].naik === 5000 && NC[1].naik === 10000 && NC[1].harga === tN.hargaAsli + 10000 && tN2.hargaSatuan === tN.hargaAsli + 10000 && tN2.negoStatus === 'naik', JSON.stringify([NC, tN2.hargaSatuan, tN2.negoStatus]));
+var N25 = ngNaikCepat({ jenis: 'karung', hargaAsli: 365000, beratKarungAcuan: 25 });
+ok('N: karung 25 kg = separuhnya (+2.500 / +5.000); bukan karung → tidak ada tombol', N25.length === 2 && N25[0].naik === 2500 && N25[1].naik === 5000 && N25[1].harga === 370000 && ngNaikCepat({ jenis: 'kemasan', hargaAsli: 70000 }).length === 0, JSON.stringify(N25));
+pasok('aturanToko', [{ id: 'peran', naikCepat1: 0, naikCepat2: 15000 }]); var NCo = ngNaikCepat(tN); pasok('aturanToko', []);
+ok('N: angka tombol setelan owner (Menu › Peran & hak): 0 = tombol hilang, 15.000 dipakai', NCo.length === 1 && NCo[0].naik === 15000, JSON.stringify(NCo));
+
 // ---- F · alur di keranjang (logika Jual): Ben menawar, minta owner, owner memutus, dipakai sekali
 var s = keadaanAwal(); s.sekarang = new Date('2026-10-07T10:00:00+07:00');
 var terap = function (p) { s = Object.assign({}, s, p || {}); sinkronKeranjang(s); return p; };
@@ -328,6 +340,8 @@ def muat():
 
 NG = 'baru/js/layar/nego-logika.js'; JL = 'baru/js/layar/jual-logika.js'; AK = 'baru/js/data/akses.js'; SL = 'baru/js/layar/sistem-logika.js'; KC = 'baru/js/layar/karcis-logika.js'
 RUSAK = [
+    ('naikkan cepat: karung 25 kg ikut +10.000 penuh', 'baru/js/layar/nego-logika.js', "const f = (Number(trx.beratKarungAcuan) || 50) / 50;", "const f = 1;"),
+    ('naikkan cepat: setelan owner diabaikan', 'baru/js/layar/nego-logika.js', "? NG_BAWAAN.naikCepat[k] : Math.round(Number(v)); }) };", "? NG_BAWAAN.naikCepat[k] : NG_BAWAAN.naikCepat[k]; }) };"),
     ('batas dibulatkan ke BAWAH (melewati jatah)', NG, "return Math.min(harga, Math.ceil(x / L - 1e-9) * L);", "return Math.min(harga, Math.floor(x / L) * L);"),
     ('jatah per akun tidak menang atas peran', NG, "if (u && a.jatahAkun[u] !== undefined) return a.jatahAkun[u];", ""),
     ('bawaan Ben bukan 50 % (bawaan rancangan dilanggar)', NG, "export const NG_BAWAAN = { ben: 50,", "export const NG_BAWAAN = { ben: 100,"),

@@ -214,7 +214,9 @@ export function susunStruk(nota, atur, pilih) {
       baris(namaBaris(p), j && bulatSatuan ? '' : RP(kotor), { jenis: 'barang' });
       if (j && bulatSatuan) baris('  ' + String(j.nilai).replace('.', ',') + ' ' + j.satuan + ' × ' + RP(Math.round(satuan)).replace(/^Rp/, ''), RP(kotor), { jenis: 'rinci', jumlah: true });
       else if (j) baris('  ' + String(j.nilai).replace('.', ',') + ' ' + j.satuan, '', { jenis: 'rinci' });
-      if (p.negoSelisih) baris('  harga tawar ' + (p.negoSelisih < 0 ? '−' : '+') + RP(Math.abs(p.negoSelisih)) + '/' + (j ? j.satuan : 'satuan'), '', { jenis: 'rinci' });
+      // owner 5 Des 2026: harga yang DINAIKKAN tidak disebut di struk (pembeli cukup melihat harganya); yang DITURUNKAN tetap tertulis sebagai potongan.
+      // Jejak nego (negoSelisih) tetap tersimpan di nota untuk Laporan & buku nego.
+      if (p.negoSelisih < 0) baris('  potongan ' + RP(Math.abs(p.negoSelisih)) + '/' + (j ? j.satuan : 'satuan'), '', { jenis: 'rinci' });
       if (p.upahRepack) baris('  upah repack', RP(p.upahRepack), { jenis: 'rinci' });
       if (p.bonusUnit) baris('  +' + p.bonusUnit + ' bonus (gratis)', '', { jenis: 'rinci' });
     });
