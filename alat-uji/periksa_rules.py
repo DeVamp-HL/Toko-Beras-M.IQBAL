@@ -3003,7 +3003,10 @@ PG_DOK_OWNER = dict(PG_DOK, id=PG_ID2, jenis='pajak', kunci='2026-10', jatuh='20
 PG_DOK_LAMA = dict((k, v) for k, v in dict(PG_DOK, id=PG_ID3).items() if k != 'tablet')
 DB_PG = {'pengingat/' + PG_ID: PG_DOK, 'pengingat/' + PG_ID2: PG_DOK_OWNER, 'pengingat/' + PG_ID3: PG_DOK_LAMA}
 # kasus yang di emulator dijalankan sebagai KUERI BERSARING (pendengar tablet: where tablet == true); model penafsir mini menilai dokumen bertanda itu
-SARING_V28 = {'★PG4': ('tablet', True)}
+SARING_V28 = {'★PG4': ('tablet', True),
+              # v29 (ARS-3): daftar absen jaga MILIK SENDIRI (where olehUid == uid staf) — tetap DITOLAK karena v29 hanya membuka get; kueri tanpa saringan selalu
+              # ditolak emulator apa pun rules-nya, jadi kontrol "get jadi read" baru berbunyi dengan kueri bersaring ini (CI rules PR #253)
+              '★AR4': ('olehUid', 'uid-uji-b')}
 WAJIB_V28 = ['★PG1', '★PG2']
 KASUS_V28 = [
     ('★PG1', 'owner membaca keadaan pengingat', 'owner', 'get', 'pengingat', PG_ID, None, DB_PG, True, 0),
