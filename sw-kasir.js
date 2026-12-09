@@ -17,7 +17,7 @@
 // v9 (9 Agustus 2026): panel tuts nama produk dibuang dari kasir owner.
 // v10 (9 Agustus 2026): layar KEMBALIAN — sebut lembar uang yang harus diambil.
 // v11 (9 Agustus 2026): kasir darurat mencatat PER BARANG (tombol +), bukan satu total —
-// supaya tiap harga bisa dicocokkan ke produk tanpa mengandalkan ingatan Gono.
+// supaya tiap harga bisa dicocokkan ke produk tanpa mengandalkan ingatan penjaga.
 // v12 (9 Agustus 2026): tuts harga cepat di kasir darurat — sekali ketuk jadi satu barang.
 // v13 (10 Agustus 2026): karung bekas dihitung 1 lembar tiap 65 liter, bukan 1 lembar
 // berapa pun liternya.
@@ -56,7 +56,7 @@
 // sementara layar owner menagih Rp52.000 untuk barang yang sama — dua pintu beda angka,
 // persis penyakit yang perubahan ini dibuat untuk menyembuhkan, dan diamnya sempurna.
 // v24 (6 September 2026): DENYUT PERANGKAT di KEDUA berkas — kasir-darurat-nominal.html
-// (dipegang Gono & Hasan sejak pembagian 9 Agu 2026) DAN kasir.html (alat owner) menulis
+// (dipegang para penjaga HP sejak pembagian 9 Agu 2026) DAN kasir.html (alat owner) menulis
 // perangkatStatus/{id} tiap 5 menit selagi layarnya terlihat, membawa cacah antrean
 // tertahan. Yang menentukan adalah berkas DARURAT: itu satu-satunya cara owner tahu DARI
 // JAUH bahwa penjualan di HP pegawai berhenti diam-diam. Tanpa ini HP pegawai tidak
@@ -72,7 +72,7 @@
 // dilewati dengan alasan "kasir darurat mencatat nominal ketikan" — benar untuk jalur
 // angka polos, salah untuk berkasnya, karena tuts bernama (13 Agu) menghasilkan dokumen
 // jual berharga katalog yang tidak pernah lewat hargaPas. WAJIB NAIK, dan alasannya sama
-// persis dengan v23 di bawah: dengan cache lama, HP Gono & Hasan tetap menjalankan berkas
+// persis dengan v23 di bawah: dengan cache lama, HP para penjaga tetap menjalankan berkas
 // TANPA pembulatan sementara layar owner sudah membulatkan — Rp51.750 lawan Rp52.000
 // untuk barang yang sama, di dua pintu yang dipakai bersamaan, dan diamnya sempurna.
 // Berkas ini sudah ada di FILES, jadi satu kenaikan versi menyegarkannya.
@@ -124,7 +124,11 @@
 // v34 (3 Desember 2026, paket D/F): kasir darurat — tuts bernama yang stoknya habis di buku diberi tanda "stok habis" & butuh ketukan kedua (KD-4); bacaan nama
 // penjaga lama (kasir_operator_v1, penulisnya sudah pensiun) dibuang — karcis tetap "(darurat tanpa nama)" (KD-8). LABEL 'versi 3 Des'. FILES tidak berubah.
 // WAJIB naik: tanpa itu HP penjaga terus menyajikan berkas v33 dari cache.
-const VERSI = 'kasir-v34';
+// v35 (8 Desember 2026, temuan perburuan bug kasir darurat): nota di atas Rp5.000.000 butuh ketukan SIMPAN kedua (KD-1, batas keputusan owner 4 Des);
+// denyut sesudah kiriman antrean langsung melapor angka antrean/ditolak yang baru (KD-3); activate hanya menghapus simpanan kasir lama (awalan 'kasir-'),
+// salinan aplikasi /baru/ di perangkat yang sama tidak ikut terhapus (KD-6).
+// LABEL 'versi 8 Des'. FILES tidak berubah. WAJIB naik: tanpa itu HP penjaga terus menyajikan berkas v34 dari cache.
+const VERSI = 'kasir-v35';
 const FILES = ['kasir-darurat-nominal.html', 'icon-kasir-180.png', 'icon-kasir-32.png'];
 const HTML_SWR = ['kasir-darurat-nominal.html'];
 
@@ -133,8 +137,10 @@ self.addEventListener('install', (e) => {
 });
 
 self.addEventListener('activate', (e) => {
+  // KD-6 (v35): yang dihapus HANYA simpanan kasir versi lama (awalan 'kasir-' — semua VERSI sejak kasir-v2). CacheStorage satu asal dipakai bersama
+  // salinan aplikasi /baru/ (baru-salinan-…, baru-luar-v1, baru-huruf-v1); dulu ikut terhapus tiap kasir naik versi di perangkat yang memegang keduanya.
   e.waitUntil(
-    caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== VERSI).map((k) => caches.delete(k))))
+    caches.keys().then((ks) => Promise.all(ks.filter((k) => k.indexOf('kasir-') === 0 && k !== VERSI).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });

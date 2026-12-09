@@ -46,14 +46,18 @@ KOTAK = {
 # dengan riwayatUbah dokumen itu sebelumnya (riwayat lama dibawa, tidak ada entri baru) — beda sedikit saja = catatan palsu. Dulu dihitung "ada riwayatUbah =
 # palsu", sehingga setelan yang sudah punya riwayat ASLI (23 Nov: satu setelan yang diubah owner) terhitung palsu padahal riwayatnya cuma dibawa — celah alat
 # uji, bukan cacat pencatat. Lalu tambah satu kolom: tepat satu entri baru {ujiAsap: kosong → 1} di ujung, riwayat lama tetap utuh di depannya.
+# sistem-lonceng-T1 · betulkan (tinjauan 9 Des 2026): dokumen yang disimpan ulang disusun dengan urutan kunci peta TERBALIK dari salinan cache — Firestore
+# mengembalikan peta dengan urutan kuncinya sendiri, penyusun setelan menulis dengan urutan bawaan. Dulu disimpan ulang dengan urutan yang sama persis, jadi
+# pencatat yang peka urutan kunci (hak.ben, hakTablet.ben, operator.<orang> di Peran tercatat "berubah" tiap simpan) lolos dari asap.
 HITUNG = r"""
+function balikKunci(x) { return Array.isArray(x) ? x.map(balikKunci) : x && typeof x === 'object' ? Object.keys(x).reverse().reduce(function (o, k) { o[k] = balikKunci(x[k]); return o; }, {}) : x; }
 function hitungAsap(CAD, catat) {
   var J = JSON.stringify, kini = '2026-12-31T16:00:00.000Z', palsu = 0, baru = 0, dibawa = 0, galat = [], contoh = [];
   var semua = (CAD.aturanToko || []).map(function (d) { return ['aturanToko', d]; }).concat((CAD.hargaWadah || []).map(function (d) { return ['hargaWadah', d]; }));
   semua.forEach(function (p) { var k = p[0], d = p[1];
     try {
       var lamaR = Array.isArray(d.riwayatUbah) ? d.riwayatUbah : [];
-      var x = Object.assign({}, d, { tanggal: '2026-12-31', jam: '23:00', diubahPada: kini }); var r = catat(k, x, d, true, kini);
+      var x = Object.assign(balikKunci(d), { tanggal: '2026-12-31', jam: '23:00', diubahPada: kini }); var r = catat(k, x, d, true, kini);
       if (J((r && r.riwayatUbah) || []) !== J(lamaR)) { palsu++; contoh.push(k + '/' + d.id + ': ' + lamaR.length + ' → ' + (((r && r.riwayatUbah) || []).length) + ' entri'); }
       else if (lamaR.length) dibawa++;
       if (!rsdDicatat(k, d.id, true)) return;
@@ -90,8 +94,45 @@ var b3 = rsdSertakan('aturanToko', cap({ id: 'catatStok', minKarung: 50, tempoHa
 cek('simpan tanpa perubahan isi: tidak ada entri baru, riwayat tetap', (b3.riwayatUbah || []).length === 2 && J(b3.riwayatUbah) === J(b2.riwayatUbah), b3.riwayatUbah);
 var p0 = cap({ id: 'upah', tarif: { harian: 100000, lembur: 20000 } }); var p1 = rsdSertakan('aturanToko', cap({ id: 'upah', tarif: { harian: 110000, lembur: 20000 } }), p0, true, KINI);
 cek('peta di dalam dokumen: yang dicatat cuma anak yang berubah (tarif.harian)', J(p1.riwayatUbah[0].ubah) === J([{ k: 'tarif.harian', dari: 100000, ke: 110000 }]), p1.riwayatUbah);
+// sistem-lonceng-T1 (4 Des 2026): aturanToko/peran.pengingatTablet = SALINAN Aturan pengingat untuk tablet — perubahannya tercatat di dokumen Pengingat saja
+var pr0 = cap({ id: 'peran', jatahBen: 10, pengingatTablet: { nyala: { kemasan: true }, ke: { kemasan: ['Owner', 'Ben'] } } });
+var pr1 = rsdSertakan('aturanToko', cap({ id: 'peran', jatahBen: 10, pengingatTablet: { nyala: { kemasan: false }, ke: { kemasan: ['Owner'] } } }), Object.assign({}, pr0, { riwayatUbah: [] }), true, KINI);
+var pr2 = rsdSertakan('aturanToko', cap({ id: 'peran', jatahBen: 12, pengingatTablet: { nyala: { kemasan: false }, ke: { kemasan: ['Owner'] } } }), pr0, true, KINI);
+cek('sistem-lonceng-T1: salinan Aturan pengingat untuk tablet di dokumen Peran TIDAK jadi baris "Peran & persetujuan" (owner tidak mengubah Peran); kolom Peran lain tetap tercatat',
+  !(pr1.riwayatUbah || []).length && (pr2.riwayatUbah || []).length === 1 && J(pr2.riwayatUbah[0].ubah) === J([{ k: 'jatahBen', dari: 10, ke: 12 }]), [pr1.riwayatUbah, pr2.riwayatUbah]);
+// sistem-lonceng-T1 · betulkan (tinjauan 9 Des 2026): dokumen lama = salinan cache dari server (urutan kunci peta milik Firestore), dokumen baru = disusun ulang
+// penyusun setelan (urutan bawaan). Isi sama → TIDAK ada entri; dulu hak.*, hakTablet.*, operator.* tercatat "berubah" di tiap simpan dan ±11 simpan menggeser
+// riwayat Peran yang asli keluar dari 30 entri. Perubahan sungguhan di dalam peta tetap tercatat (kolom itu saja); urutan isi DAFTAR tetap dihitung.
+var tanpaR = function (d) { var o = Object.assign({}, d); delete o.riwayatUbah; return o; };
+var ur0 = cap({ id: 'peran', jatahBen: 10, hak: { ben: { jual: 'sendiri', nego: 'owner', hapus: 'tidak' }, karyawan: { jual: 'sendiri', nego: 'tidak' } }, hakTablet: { ben: { harga: true, fotoNota: true } },
+  operator: { ocontoh1: { nama: 'Contoh Satu', peran: 'ben', aktif: true, dibuat: '2026-11-01' } }, kabarTablet: { habis: true, menipis: false },
+  riwayatUbah: [{ pada: '2026-11-26T02:00:00.000Z', tanggal: '2026-11-26', jam: '09:00', oleh: 'Owner', perangkat: 'HP owner', ubah: [{ k: 'hakTablet.ben', dari: '{}', ke: '{"fotoNota":true}' }] }] });
+var urSrv = balikKunci(ur0);
+var ur1 = rsdSertakan('aturanToko', cap(tanpaR(ur0)), urSrv, true, KINI);
+var ur2 = rsdSertakan('aturanToko', cap(Object.assign(tanpaR(ur0), { hak: { ben: { jual: 'sendiri', nego: 'tidak', hapus: 'tidak' }, karyawan: ur0.hak.karyawan } })), urSrv, true, KINI);
+cek('sistem-lonceng-T1 betulkan: Peran yang isinya sama tetapi urutan kunci petanya beda (salinan dari server) → TIDAK ada entri baru; ubah satu hak → hanya hak.ben yang tercatat',
+  (ur1.riwayatUbah || []).length === 1 && ur2.riwayatUbah.length === 2 && J(ur2.riwayatUbah[1].ubah.map(function (u) { return u.k; })) === J(['hak.ben']), [ur1.riwayatUbah, ur2.riwayatUbah]);
+var pg0 = cap({ id: 'perangkat', pemegang: ['Owner', 'Contoh'], batasAntre: 30 }); var pg1 = rsdSertakan('aturanToko', cap({ id: 'perangkat', pemegang: ['Contoh', 'Owner'], batasAntre: 30 }), pg0, true, KINI);
+cek('sistem-lonceng-T1 betulkan: urutan isi daftar tetap dihitung perubahan (pemegang Owner, Contoh → Contoh, Owner)', (pg1.riwayatUbah || []).length === 1 && J(pg1.riwayatUbah[0].ubah.map(function (u) { return u.k; })) === J(['pemegang']), pg1.riwayatUbah);
 var L = { id: 'tempat', daftar: [] }; for (var i = 0; i < 35; i++) { L = rsdSertakan('aturanToko', cap({ id: 'tempat', daftar: [{ nama: 'T' + i }], batasTumpuk: 50 }), L, true, KINI); }
 cek('paling banyak 30 entri (yang tertua dibuang); daftar disimpan sebagai teks ≤ 300 huruf', L.riwayatUbah.length === 30 && /T34/.test(L.riwayatUbah[29].ubah[0].ke) && String(L.riwayatUbah[29].ubah[0].ke).length <= 300, L.riwayatUbah.length);
+// data-lapisan T1 (perburuan bug 4 Des): salinan cache Firestore berurutan kunci ACAK, susunan layar berurutan tetap — isi sama = BUKAN perubahan
+var perC = cap({ id: 'peran', lokasi: 'toko', intipDetik: 5, operator: { o1: { garam: 'g1', diubah: '2026-11-20', aktif: true, peran: 'ben', acak: 'a1', nama: 'Orang Contoh', iterasi: 1000 } },
+  hak: { ben: { nego: 'owner', jualTunai: 'sendiri', daftar: [{ b: 2, a: 1 }] }, karyawan: { jualTunai: 'sendiri', nego: 'tidak' } } });
+var perL = cap({ id: 'peran', lokasi: 'gudang', intipDetik: 5, operator: { o1: { nama: 'Orang Contoh', peran: 'ben', aktif: true, garam: 'g1', acak: 'a1', iterasi: 1000, diubah: '2026-11-20' } },
+  hak: { karyawan: { nego: 'tidak', jualTunai: 'sendiri' }, ben: { jualTunai: 'sendiri', daftar: [{ a: 1, b: 2 }], nego: 'owner' } } });
+var t1a = rsdSertakan('aturanToko', perL, perC, true, KINI), t1u = (t1a.riwayatUbah || [])[0] || {};
+cek('T1: setelan Peran — PIN & hak yang isinya sama tetapi urutan kuncinya beda TIDAK tercatat berubah; yang sungguh berubah (lokasi) saja yang tercatat',
+  (t1a.riwayatUbah || []).length === 1 && J((t1u.ubah || []).map(function (u) { return u.k; })) === J(['lokasi']) && t1u.ubah[0].dari === 'toko' && t1u.ubah[0].ke === 'gudang', t1a.riwayatUbah);
+var t1b = rsdSertakan('aturanToko', cap(Object.assign({}, perL, { lokasi: 'toko' })), perC, true, KINI);
+cek('T1: simpan ulang Peran tanpa perubahan isi (urutan kunci beda) → tidak ada entri riwayat', t1b.riwayatUbah === undefined, t1b.riwayatUbah);
+var perG = cap(Object.assign({}, perL, { lokasi: 'toko', operator: { o1: Object.assign({}, perL.operator.o1, { garam: 'g2' }) }, hak: { karyawan: perL.hak.karyawan, ben: { nego: 'sendiri', jualTunai: 'sendiri', daftar: [{ b: 2, a: 1 }] } } }));
+var t1c = rsdSertakan('aturanToko', perG, perC, true, KINI), t1v = (t1c.riwayatUbah || [])[0] || {};
+cek('T1: isi peta yang SUNGGUH berubah (PIN diganti, hak nego Ben) tetap tercatat; nilai yang disimpan berkunci terurut',
+  J((t1v.ubah || []).map(function (u) { return u.k; })) === J(['hak.ben', 'operator.o1']) && /"garam":"g1"/.test(t1v.ubah[1].dari) && /"garam":"g2"/.test(t1v.ubah[1].ke)
+  && t1v.ubah[0].ke === '{"daftar":[{"a":1,"b":2}],"jualTunai":"sendiri","nego":"sendiri"}', t1c.riwayatUbah);
+var t1d = rsdSertakan('aturanToko', cap({ id: 'urutTempat', susunan: ['gudang', 'toko'] }), cap({ id: 'urutTempat', susunan: ['toko', 'gudang'] }), true, KINI);
+cek('T1: urutan DAFTAR tetap berarti — daftar yang urutannya diubah tetap tercatat', J(((t1d.riwayatUbah || [])[0] || {}).ubah) === J([{ k: 'susunan', dari: '["toko","gudang"]', ke: '["gudang","toko"]' }]), t1d.riwayatUbah);
 var hw = rsdSertakan('hargaWadah', cap({ id: 'karungbekas', jenis: 'karungbekas', harga: 2500, hargaSebelum: 2000 }), KOTAK.hargaWadah[0], true, KINI);
 cek('harga wadah dicatat juga (harga 2.000 → 2.500)', hw.riwayatUbah && hw.riwayatUbah[0].ubah.some(function (u) { return u.k === 'harga' && u.dari === 2000 && u.ke === 2500; }), hw.riwayatUbah);
 // penghitung asap yang sama dengan asap data toko, dijalankan atas KOTAK (catatStok sudah ber-riwayat; 5 dokumen dicatat: 4 setelan + 1 harga wadah, draf dilewati)
@@ -208,12 +249,17 @@ def main():
         rusak = [
             ('riwayat lama tidak dibawa (penulis dari nol menghapusnya)', RSD, D.replace("const dulu = Array.isArray(lama && lama.riwayatUbah) ? lama.riwayatUbah : Array.isArray(d.riwayatUbah) ? d.riwayatUbah : [];", "const dulu = Array.isArray(d.riwayatUbah) ? d.riwayatUbah : [];")),
             ('jam simpan dihitung perubahan', RSD, D.replace("tanggal: 1, jam: 1, pada: 1,", "pada: 1,")),
+            ('sistem-lonceng-T1: salinan pengingat untuk tablet dicatat sebagai perubahan Peran', RSD, D.replace(", pencatatAsli: 1, pengingatTablet: 1 };", ", pencatatAsli: 1 };")),
+            ('sistem-lonceng-T1 betulkan: peta dibandingkan dengan JSON apa adanya (urutan kunci dari server = "berubah")', RSD, D.replace("kunci.filter((k) => rsdJ(a[k]) !== rsdJ(b[k]))", "kunci.filter((k) => JSON.stringify(a[k]) !== JSON.stringify(b[k]))")),
+            ('sistem-lonceng-T1 betulkan: urutan isi daftar ikut diurutkan (daftar yang ditata ulang tidak tercatat)', RSD, D.replace("(Array.isArray(v) ? v.map(rsdUrut) :", "(Array.isArray(v) ? v.map(rsdUrut).sort() :")),
             ('bukan owner ikut dicatat', RSD, D.replace("export const rsdDicatat = (koleksi, id, owner) => !!owner && ", "export const rsdDicatat = (koleksi, id, owner) => ")),
             ('katalog harga ikut dicatat', RSD, D.replace("export const RSD_KOLEKSI = { aturanToko: true, hargaWadah: true };", "export const RSD_KOLEKSI = { aturanToko: true, hargaWadah: true, katalogHargaKarung: true };")),
             ('draf katalog ikut dicatat', RSD, D.replace("'aturanToko/hargaDraf': true, ", "")),
             ('riwayat tanpa batas', RSD, D.replace("dulu.concat(entri).slice(-RSD_MAKS)", "dulu.concat(entri)")),
             ('simpan ulang tanpa perubahan menambah entri kosong', RSD, D.replace("const entri = ubah.length ? [", "const entri = true ? [")),
             ('riwayat lama tidak dibawa saat tidak ada perubahan', RSD, D.replace("if (!ubah.length && !dulu.length) return d;", "if (!ubah.length) return Object.assign({}, d, { riwayatUbah: [] });")),
+            ('T1: pembanding tanpa bentuk kanonik (urutan kunci cache dihitung perubahan)', RSD, D.replace("const rsdJ = (v) => (v === undefined ? undefined : JSON.stringify(rsdUrut(v)));", "const rsdJ = (v) => (v === undefined ? undefined : JSON.stringify(v));")),
+            ('T1: urutan isi daftar ikut diurutkan (daftar yang sungguh berubah urutannya tak tercatat)', RSD, D.replace("const rsdUrut = (v) => (Array.isArray(v) ? v.map(rsdUrut) :", "const rsdUrut = (v) => (Array.isArray(v) ? v.map(rsdUrut).sort() :")),
             ('peta dibandingkan utuh (bukan per anak)', RSD, D.replace("if (rsdPeta(v) && Object.keys(v).length) Object.keys(v).forEach((s) => { o[k + '.' + s] = v[s]; }); else o[k] = v;", "o[k] = v;")),
             ('penulis owner tidak memanggil pencatat', FB, F.replace("const d = rsdSertakan(x.koleksi, beriAtribusiAkun(x.data, akun, k, x.ada), x.lama, owner, k.kini);", "const d = beriAtribusiAkun(x.data, akun, k, x.ada);")),
             ('setelan tanpa catatan tidak tampil', RSL, L.replace("if (!R.length && !(Array.isArray(a.riwayat) && a.riwayat.length) && id !== 'kunciPeriode') {", "if (false) {")),

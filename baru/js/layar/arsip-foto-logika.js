@@ -44,6 +44,10 @@ export function afTandaDari(foto) {
 export function afBerfoto() {
   const m = {}; (cacheMentah(AF_KOLEKSI) || []).forEach((t) => { if (t && t.idBon) m[String(t.idBon)] = (m[String(t.idBon)] || 0) + 1; }); return m;
 }
+/** SL-5: id foto bertanda milik satu kedatangan / bon (koleksi fotoTanda — dibaca owner; tablet tidak membacanya menurut rules, jadi di sana kosong). */
+export function afIdFoto(idBon) {
+  return (cacheMentah(AF_KOLEKSI) || []).filter((t) => t && String(t.idBon) === String(idBon) && t.id !== undefined && t.id !== null && t.id !== '').map((t) => String(t.id));
+}
 /** Satu kedatangan untuk kartu foto: { id, tanggal, pemasok, jenis bon|tunai, noBon, nFoto } atau null. */
 export function afKedatangan(id) {
   const b = ambilSemuaBatch().find((x) => String(x.id) === String(id)); if (!b || !afKedatanganNyata(b)) return null;
@@ -82,11 +86,25 @@ export function afBulan(kini, n) {
       perJenis: ['tunai', 'bon', 'kas', 'saldoAwal', 'lain'].map((j) => ({ jenis: j, n: tk.filter((t) => (t.jenis || 'lain') === j).length })).filter((x) => x.n) }); }
   return out;
 }
-/** Tanda foto lama yang belum ada (foto dari arsip yang baru dibaca) → dokumen fotoTanda, paling banyak AF_TANDA_MAKS sekali kirim. Owner (lewat penulis pusat). */
+/**
+ * Tanda foto lama yang belum ada (foto dari arsip yang baru dibaca) → dokumen fotoTanda, paling banyak AF_TANDA_MAKS sekali kirim. Owner (lewat penulis pusat).
+ * TB-8: sisa di atas AF_TANDA_MAKS disebut di kalimatnya (ikut pada unduhan berikutnya — yang sudah bertanda disaring).
+ */
 export function afSusunTandaKurang(fotos) {
   const ada = {}; (cacheMentah(AF_KOLEKSI) || []).forEach((t) => { if (t && t.id !== undefined) ada[String(t.id)] = true; });
-  const dok = (fotos || []).filter((f) => f && f.id !== undefined && !ada[String(f.id)]).map(afTandaDari).filter(Boolean).slice(0, AF_TANDA_MAKS).map((t) => ({ koleksi: AF_KOLEKSI, data: t }));
-  return dok.length ? { dokumen: dok, patch: { kabar: dok.length + ' foto lama didaftarkan — kini ikut hitungan "belum berfoto" di Dasbor', kabarAwas: false } } : { kosong: true };
+  const semua = (fotos || []).filter((f) => f && f.id !== undefined && !ada[String(f.id)]).map(afTandaDari).filter(Boolean); const sisa = Math.max(0, semua.length - AF_TANDA_MAKS);
+  const dok = semua.slice(0, AF_TANDA_MAKS).map((t) => ({ koleksi: AF_KOLEKSI, data: t }));
+  return dok.length ? { dokumen: dok, sisa, patch: { kabar: dok.length + ' foto lama didaftarkan — kini ikut hitungan "belum berfoto" di Dasbor'
+    + (sisa ? ' · ' + sisa + ' foto lama lagi belum didaftarkan — unduh arsip bulan ini sekali lagi' : ''), kabarAwas: false } } : { kosong: true };
+}
+/**
+ * TB-8: kabar sesudah unduh arsip foto. T = afSusunTandaKurang; tulis = { ok, kabar } dari penulis pusat — ok false = ditolak / gagal (kabarnya "DITOLAK: …" /
+ * "GAGAL menyimpan: …"); kiriman yang masih antre membawa "menunggu server". Tanda yang tidak tersimpan TIDAK disebut "didaftarkan".
+ */
+export function afKabarSesudahUnduh(kabarBerkas, T, tulis) {
+  if (!T || T.kosong) return { kabar: kabarBerkas, kabarAwas: false };
+  if (!tulis || !tulis.ok) return { kabar: kabarBerkas + ' · tanda foto lama BELUM terdaftar, hitungan "belum berfoto" di Dasbor belum memasukkannya — ' + String((tulis && tulis.kabar) || 'tidak tersimpan'), kabarAwas: true };
+  return { kabar: kabarBerkas + ' · ' + String(tulis.kabar || T.patch.kabar), kabarAwas: false };
 }
 const afEsc = (s) => String(s === undefined || s === null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const AF_NAMA_JENIS = { tunai: 'nota kedatangan tunai', bon: 'bon pemasok', kas: 'nota kas kecil', saldoAwal: 'bon lama', lain: 'foto' };

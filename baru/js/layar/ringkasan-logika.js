@@ -17,6 +17,8 @@ import { smBawahDari } from './stok-minimum-logika.js';
 import { petaGulir, gulirBon, bpHariKe } from './bon-pemasok-logika.js';
 import { ingatPerVersi } from '../data/toko.js';
 import { rwTeksBaris } from './riwayat-logika.js';
+// 3b (owner 8 Des 2026): stok minimum tanpa nama yang dihapus permanen
+import { arSaringBukuKarung, arSaringBukuKemasan } from './arsip-logika.js';
 
 export const SKALA = [['langsung', 'Langsung'], ['menit', 'Menit'], ['jam', 'Jam'], ['hari', 'Hari'], ['minggu', 'Minggu'], ['bulan', 'Bulan'], ['tahun', 'Tahun']];
 const LAPISAN = { langsung: ['m15', 'menit', 'jam'], menit: ['menit', 'jam', 'hari'], jam: ['jam', 'hari', 'bulan'], hari: ['hari', 'minggu', 'bulan'], minggu: ['minggu', 'bulan', 'tahun'], bulan: ['bulan', 'tahun', null], tahun: ['tahun', null, null] };
@@ -281,7 +283,8 @@ export function susunPerhatian() {
   if (totalUp > 0) out.push({ teks: 'Utang ke pemasok · ' + up.filter((x) => x.totalUtang > 0).length + ' pemasok' + (bonTertua ? ' · bon tertua ' + bonTertua + ' hari' : ''), nilai: RP(totalUp), awas: false });
   // owner 26 Nov 2026 (sensus B127, "Hari + kg per barang"): menipis = di bawah STOK MINIMUM per barang (stok-minimum-logika smBawahDari — penghitung yang SAMA
   // dengan Dasbor). Bawaan = angka hari Belanja (dulu konstanta ≤ AMBANG_HARI_KRITIS 4 hari); buku minus & minimum jumlah ikut.
-  const laju = lajuLintas(hitungLajuPakai()); const stokK = stokMerekSaja(ingatStokKarung()); const stokM = ingatStokKemasan();
+  // 3b (owner 8 Des 2026): nama yang DIHAPUS PERMANEN dari daftar Arsip (bukunya nol) tidak ditagih "di bawah stok minimum"
+  const laju = lajuLintas(hitungLajuPakai()); const stokK = arSaringBukuKarung(stokMerekSaja(ingatStokKarung())); const stokM = arSaringBukuKemasan(ingatStokKemasan());
   const baris = Object.keys(stokK).map((m) => ({ jenis: 'karung', kunci: m, nama: m, sisa: stokK[m].sisaKg || 0, laju: (laju.kgMerk || {})[m] || 0 }))
     .concat(Object.keys(stokM).map((k) => ({ jenis: 'kemasan', kunci: k, nama: stokM[k].namaProduk + ' ' + stokM[k].ukuranKemasan + ' kg', sisa: stokM[k].sisaUnit || 0, laju: (laju.unitKemasan || {})[k] || 0 })));
   const SM = smBawahDari(baris);

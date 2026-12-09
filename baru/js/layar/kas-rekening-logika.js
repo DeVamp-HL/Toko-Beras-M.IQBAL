@@ -16,7 +16,7 @@
 import { caraBayarKunci } from '../mesin/pembantu.js';
 import { tahunDiarsip, ambilTutupHari, ambilTitikKas, ambilAmplopLaba, ambilPindahUang, ambilPenjualan, ambilPiutangMutasi, ambilKasbonMutasi, ambilPengeluaranHarian, ingatGerakanKas, cacheMentah, kunciNota } from '../data/toko.js';
 import { RP, hariIniIso, tanggalPendek } from '../inti/format.js';
-import { saldoKantong, ugTambahHari, ugHariKe, ugSesudahTitik, kantongGerakan, ugAmplopLawan, ugNamaTempat, ugAngka, ugKosong, ugAturDok, adalahMdr, ugSetor, ugSusulan } from './uang-logika.js';
+import { saldoKantong, ugIsiSekarang, ugTambahHari, ugHariKe, ugSesudahTitik, kantongGerakan, ugAmplopLawan, ugNamaTempat, ugAngka, ugKosong, ugAturDok, adalahMdr, ugSetor, ugSusulan } from './uang-logika.js';
 import { wtSelisihMalam, wtPatokanDariTutup, wtPasangDari, wtSaatTutup, wtSaatCatatan, wtSesudahTitik, wtJamPasang, wtJamGerak } from './waktu-tutup-logika.js';
 
 export const KH_TEMPAT = ['laci', 'brankas', 'rekening', 'amplop'];
@@ -287,6 +287,26 @@ export function crBacaMutasi(teks, bentuk, kini) {
     baris.push({ no: i + 1, tanggal: tg, ket: K.ket >= 0 ? String(r[K.ket] || '').slice(0, 80) : '', n, arah: arah > 0 ? 'masuk' : 'keluar', saldo: sv ? sv.n * (sv.tanda < 0 ? -1 : 1) : null }); });
   return { mode: 'tabel', bentuk: Object.assign({}, B, { mode: 'tabel', kolom: K, tanda }), dikenali: ingat ? ingat.nama || 'bentuk tersimpan' : null, sel, contoh: tabel.filter((r) => r.some((c) => c)).slice(0, 6), baris, lewat };
 }
+/**
+ * UK-16 (perburuan bug 2 Des 2026): "saldo terakhir berkas" = saldo transaksi TERAKHIR menurut tanggal — bukan baris terakhir berkas (banyak m-banking menaruh
+ * yang terbaru di ATAS; dulu yang terambil saldo transaksi pertama bulan itu). Dari baris bersaldo diambil tanggal terbesar; bila beberapa baris jatuh di
+ * tanggal itu, arah berkas dibaca dari rantai saldo (saldo[i] = saldo[i−1] ± n[i] → urut naik; saldo[i−1] = saldo[i] ± n[i−1] → urut turun; pasangan yang
+ * salah satunya tanpa saldo dilewati, beda ≤ 0,5 dimaafkan), bila rantai tidak menentukan dari tanggal baris pertama vs terakhir. Tidak ada yang menentukan →
+ * baris bersaldo terakhir di berkas (seperti dulu) dan urutTakTerbaca = true supaya layar menyebutnya.
+ * → { baris, arah: 'naik' | 'turun' | '', urutTakTerbaca } | null (tidak ada baris bersaldo)
+ */
+export function crSaldoAkhirBerkas(baris) {
+  const B = Array.isArray(baris) ? baris : []; const bersaldo = (m) => !!m && m.saldo !== null && m.saldo !== undefined && isFinite(Number(m.saldo)) && khIsoSah(m.tanggal);
+  const ada = B.map((m, i) => ({ m, i })).filter((x) => bersaldo(x.m)); if (!ada.length) return null;
+  const tAkhir = ada.reduce((a, x) => (x.m.tanggal > a ? x.m.tanggal : a), ''); const calon = ada.filter((x) => x.m.tanggal === tAkhir);
+  if (calon.length === 1) return { baris: calon[0].m, arah: '', urutTakTerbaca: false };
+  const d = (m) => (m.arah === 'keluar' ? -1 : 1) * (Number(m.n) || 0); let naik = 0, turun = 0;
+  for (let i = 1; i < B.length; i++) { const a = B[i - 1], b = B[i]; if (!bersaldo(a) || !bersaldo(b)) continue; const beda = Number(b.saldo) - Number(a.saldo);
+    if (Math.abs(beda - d(b)) <= 0.5) naik += 1; if (Math.abs(beda + d(a)) <= 0.5) turun += 1; }
+  const tgl = B.map((m) => (m && khIsoSah(m.tanggal) ? m.tanggal : '')).filter(Boolean);
+  const arah = naik > turun ? 'naik' : turun > naik ? 'turun' : tgl.length && tgl[0] < tgl[tgl.length - 1] ? 'naik' : tgl.length && tgl[0] > tgl[tgl.length - 1] ? 'turun' : '';
+  return { baris: (arah === 'turun' ? calon[0] : calon[calon.length - 1]).m, arah, urutTakTerbaca: !arah };
+}
 /** Simpan bentuk berkas (kolom per arti) supaya berkas berkepala sama langsung terbaca berikutnya — setelan owner (aturanToko/rekening.bentuk, paling banyak 8). */
 export function crSusunBentuk(B, nama, w) {
   if (!B || B.mode !== 'tabel' || !B.tanda) return { tolak: 'Bentuk ini tidak punya baris kepala — tidak bisa diingat (teks tempelan selalu dibaca baris bebas)' };
@@ -332,33 +352,63 @@ export function crCocokkan(mutasi, buku, atur) {
 export function crRentangBuku(mutasi, atur) { const A = atur || crAtur(); const t = (mutasi || []).map((m) => m.tanggal).filter(khIsoSah).sort(); return t.length ? { dari: ugTambahHari(t[0], -A.toleransiHari), sampai: t[t.length - 1] } : null; }
 
 // ---------- hasil cocok saldo per bulan ----------
-/** Semua hasil cocok yang tersimpan (terbaru dulu): { bulan, tanggal, saldoBank, saldoBuku, selisih, sisa, … }. */
+/**
+ * Semua hasil cocok yang tersimpan (terbaru dulu): { bulan, tanggal, saldoBank, saldoBuku, selisih, sisa, … }. Urut menurut tanggal cocok; tanggal yang sama (selalu
+ * satu dokumen bulan) menurut urutan SIMPAN di dokumen: `hasil` yang berlaku dulu, lalu `riwayatHasil` (terbaru dulu). UK-7 susulan (tinjauan 9 Des): dulu
+ * diurutkan menurut jam simpan saja — cocok yang diulang & disimpan esok pagi berjam lebih pagi dari simpanan lama, jadi kalah urut, dan cocok berikutnya membawa
+ * penjelasan simpanan LAMA (crHasilSebelum → crPangkal) sehingga penjelasan terakhir owner muncul lagi sebagai "belum terjelaskan".
+ */
 export function crSemuaHasil() {
-  const out = []; cacheMentah('aturan').forEach((d) => { if (!d || String(d.id).indexOf('cocokRek-') !== 0) return; [d.hasil].concat(Array.isArray(d.riwayatHasil) ? d.riwayatHasil : []).forEach((h) => { if (h && khIsoSah(h.tanggal)) out.push(Object.assign({ bulan: d.bulan || String(d.id).slice(9) }, h)); }); });
-  return out.sort((a, b) => String(b.tanggal + ' ' + (b.jam || '')).localeCompare(String(a.tanggal + ' ' + (a.jam || ''))));
+  const out = []; cacheMentah('aturan').forEach((d) => { if (!d || String(d.id).indexOf('cocokRek-') !== 0) return; [d.hasil].concat(Array.isArray(d.riwayatHasil) ? d.riwayatHasil : []).forEach((h, urut) => { if (h && khIsoSah(h.tanggal)) out.push({ h: Object.assign({ bulan: d.bulan || String(d.id).slice(9) }, h), urut }); }); });
+  return out.sort((a, b) => String(b.h.tanggal).localeCompare(String(a.h.tanggal)) || a.urut - b.urut).map((x) => x.h);
 }
-/** Hasil cocok terakhir sebelum tanggal T (untuk "bawaan dari cocok sebelumnya"). */
+/** Hasil cocok terakhir sebelum tanggal T (pangkal "penjelasan dibawa dari cocok sebelumnya"). */
 export const crHasilSebelum = (T) => crSemuaHasil().find((h) => h.tanggal < T) || null;
+// UK-7 (perburuan bug 2 Des 2026): penjelasan berjenis ini SEMENTARA — kalau barisnya belum dibukukan juga, selisihnya muncul lagi sebagai pengingat, jadi
+// tidak dibawa. Dicocokkan dengan nama bawaannya (CR_JENIS_BAWAAN[3]); jenis yang diganti nama oleh owner ikut dibawa seperti penjelasan lain.
+export const CR_JENIS_SEMENTARA = CR_JENIS_BAWAAN[3];
+/**
+ * UK-7: pangkal cocok pada tanggal T. Selisih bank − buku MENUMPUK sejak buku terakhir disamakan dengan bank, jadi yang dibawa = PENJELASAN yang sudah tercatat
+ * (bawaan cocok sebelumnya + penjelasannya, kecuali jenis sementara) — bukan sisa yang belum terjelaskan (itu muncul lagi sendiri sampai dijelaskan) dan bukan
+ * baris buku bulan lalu yang tidak dicentang. Dulu yang dibawa sisa: penjelasan bulan lalu (uang pribadi, biaya bank) muncul lagi sebagai "belum terjelaskan".
+ * Pangkal = yang paling akhir di antara (a) cocok sebelumnya — saat yang lebih awal di antara ia DICATAT dan akhir hari tanggalnya — dan (b) hitungan rekening
+ * terakhir (Pindah uang › Catat isi rekening: patokan.dihitungPada.rekening, dibawa terus oleh tutup hari). Sesudah (b) buku = bank, penjelasan lama sudah
+ * terserap: bawaan 0, baris buku mulai hari hitungan itu (cocok pertama: paling awal awal bulan T). Penjelasan bertanggal SEBELUM hari hitungan = terserap.
+ * → { prev, bawaan, dari, patokanRek: { tanggal, pada } | null (hanya bila (b) yang menang atas cocok sebelumnya), hitungRek: tanggal hitungan rekening | '' }
+ */
+export function crPangkal(T, P) {
+  const prev = crHasilSebelum(T); const awalBulan = T.slice(0, 7) + '-01';
+  const pada = String((((P && P.patokan) || {}).dihitungPada || {}).rekening || ''); const hMs = Date.parse(pada); const hitungRek = isFinite(hMs) ? hariIniIso(new Date(hMs)) : '';
+  if (!prev) return { prev, bawaan: 0, dari: hitungRek > awalBulan ? hitungRek : awalBulan, patokanRek: null, hitungRek };
+  const catat = khIsoSah(prev.dicatat) && /^\d\d:\d\d/.test(String(prev.jam || '')) ? khMs(prev.dicatat, String(prev.jam).slice(0, 5)) : Infinity;
+  const prevMs = Math.min(khMs(ugTambahHari(prev.tanggal, 1), '00:00'), catat);
+  if (hitungRek && hMs > prevMs) return { prev, bawaan: 0, dari: hitungRek, patokanRek: { tanggal: hitungRek, pada }, hitungRek };
+  const sementara = (Array.isArray(prev.tambahan) ? prev.tambahan : []).filter((x) => x && x.jenis === CR_JENIS_SEMENTARA).reduce((a, x) => a + (Number(x.n) || 0), 0);
+  const bawaan = Math.round(((Number(prev.bawaan) || 0) + (Number(prev.rpTambah) || 0) - sementara) * 100) / 100;
+  return { prev, bawaan, dari: ugTambahHari(prev.tanggal, 1), patokanRek: null, hitungRek };
+}
 /**
  * Hitung cocok saldo pada tanggal T. D = { tanggal, saldoBank (teks), tambahan: [{ ket, n (teks; minus = keluar), jenis }] }. Persamaan:
- *   selisih (bank − buku) = bawaan (sisa cocok sebelumnya) + Σ baris mutasi yang tidak ada di buku (masuk +, keluar −) − Σ baris buku yang BELUM ada di mutasi
- * → sisa = selisih − bawaan − Σ tambahan + Σ belum dicek = yang belum terjelaskan. Baris buku = (tanggal cocok sebelumnya, T]; cocok pertama = sejak awal bulan T.
+ *   selisih (bank − buku) = bawaan (penjelasan yang dibawa, crPangkal) + Σ baris mutasi yang tidak ada di buku (masuk +, keluar −) − Σ baris buku yang BELUM ada di mutasi
+ * → sisa = selisih − bawaan − Σ tambahan + Σ belum dicek = yang belum terjelaskan. Baris buku = (pangkal, T]; cocok pertama = sejak awal bulan T.
  */
 export function crHitungHasil(D, kini) {
   const T = khIsoSah(D && D.tanggal) ? D.tanggal : hariIniIso(kini || new Date()); const P = khPosisi(T);
   if (ugKosong(D && D.saldoBank)) return { tolak: 'Ketik saldo ' + CR_NAMA.toLowerCase() + ' menurut bank pada ' + tanggalPendek(T), T };
   const vb = crAngka(D.saldoBank, ''); if (!vb) return { tolak: 'Saldo bank "' + String(D.saldoBank).slice(0, 20) + '" tidak terbaca sebagai rupiah', T }; const bank = vb.tanda < 0 ? -vb.n : vb.n;
   if (!P.ada) return { tolak: 'Saldo buku rekening pada ' + tanggalPendek(T) + ' belum bisa dihitung — ' + P.sebab, T };
-  const prev = crHasilSebelum(T); const dari = prev ? ugTambahHari(prev.tanggal, 1) : T.slice(0, 7) + '-01';
+  const PK = crPangkal(T, P); const prev = PK.prev; const dari = PK.dari;
   const baris = crBarisCek(dari, T); const belum = baris.filter((b) => !b.cek); const rpBelum = belum.reduce((a, b) => a + (b.arah === 'masuk' ? b.n : -b.n), 0);
   const tambahan = []; let salah = '';
   (Array.isArray(D.tambahan) ? D.tambahan : []).forEach((x, i) => { const ket = String((x && x.ket) || '').trim(); const v = x && !ugKosong(x.n) ? crAngka(x.n, '') : null; if (!ket && !v) return; if (!v || !(v.n > 0)) { salah = salah || 'Penjelasan ke-' + (i + 1) + ': nominalnya belum terbaca'; return; }
     tambahan.push({ ket: ket.slice(0, 60) || '(tanpa keterangan)', n: v.tanda < 0 || (x && x.arah === 'keluar') ? -v.n : v.n, jenis: String((x && x.jenis) || '').slice(0, 40), tanggal: khIsoSah(x && x.tanggal) ? x.tanggal : '' }); });
   if (salah) return { tolak: salah, T };
-  const rpTambah = tambahan.reduce((a, x) => a + x.n, 0); const buku = Math.round(P.rekening * 100) / 100; const selisih = Math.round((bank - buku) * 100) / 100; const bawaan = prev ? Number(prev.sisa) || 0 : 0;
+  const rpTambah = tambahan.reduce((a, x) => a + x.n, 0); const buku = Math.round(P.rekening * 100) / 100; const selisih = Math.round((bank - buku) * 100) / 100; const bawaan = PK.bawaan;
   const sisa = Math.round((selisih - bawaan - rpTambah + rpBelum) * 100) / 100;
   const perJenis = {}; tambahan.forEach((x) => { const j = x.jenis || 'tanpa jenis'; perJenis[j] = (perJenis[j] || 0) + x.n; });
-  return { tolak: '', T, bank, buku, selisih, bawaan, prev, dari, baris, nBaris: baris.length, nCek: baris.length - belum.length, belum, rpBelum, tambahan, rpTambah, perJenis, sisa, pas: Math.abs(selisih) < 0.5, terjelaskan: Math.abs(sisa) < 0.5, sumberBuku: P.sumber };
+  // UK-7: penjelasan untuk uang yang lewat SEBELUM rekening dihitung (Catat isi rekening) sudah terserap patokan — disebut, tidak diam-diam dihitung dua kali
+  const terserap = PK.hitungRek ? tambahan.filter((x) => x.tanggal && x.tanggal < PK.hitungRek) : [];
+  return { tolak: '', T, bank, buku, selisih, bawaan, prev, dari, patokanRek: PK.patokanRek, hitungRek: PK.hitungRek, terserap, baris, nBaris: baris.length, nCek: baris.length - belum.length, belum, rpBelum, tambahan, rpTambah, perJenis, sisa, pas: Math.abs(selisih) < 0.5, terjelaskan: Math.abs(sisa) < 0.5, sumberBuku: P.sumber };
 }
 /** Simpan hasil cocok ke dokumen bulan T (hasil sebelumnya di bulan yang sama turun ke riwayatHasil, paling banyak 5). Titik kas TIDAK disentuh. */
 export function crSusunHasil(D, w, kini) {
@@ -373,7 +423,7 @@ export function crSusunHasil(D, w, kini) {
 /** Ringkasan untuk Dasbor & hero Uang: cocok terakhir, baris yang belum dicek sejak awal bulan lalu, buku rekening sekarang. */
 export function crRingkas(kini) {
   const iso = hariIniIso(kini || new Date()); const awal = ugTambahHari(iso.slice(0, 7) + '-01', -1).slice(0, 7) + '-01'; const B = crBarisCek(awal, iso); const belum = B.filter((b) => !b.cek);
-  const akhir = crSemuaHasil()[0] || null; const S = saldoKantong();
+  const akhir = crSemuaHasil()[0] || null; const S = ugIsiSekarang();
   return { iso, dari: awal, nBaris: B.length, nBelum: belum.length, rpBelumMasuk: belum.filter((b) => b.arah === 'masuk').reduce((a, b) => a + b.n, 0), rpBelumKeluar: belum.filter((b) => b.arah === 'keluar').reduce((a, b) => a + b.n, 0),
     akhir, bukuSekarang: S.ada ? S.rekening : null,
     teks: (akhir ? 'Terakhir dicocokkan ' + tanggalPendek(akhir.tanggal) + ' · ' + (Math.abs(akhir.selisih) < 0.5 ? 'pas' : 'selisih ' + (akhir.selisih < 0 ? '−' : '') + RP(Math.abs(akhir.selisih))) : 'Rekening belum pernah dicocokkan')

@@ -9,6 +9,7 @@ import { tumpukanGudang, pindahNama, semuaKarungTerbuka } from './jual-logika.js
 import { wbBagianMerk } from './wadah-bernama-logika.js';
 import { cacheMentah, stokMerekSaja, ingatStokKarung, ingatStokKemasan } from '../data/toko.js';
 import { RP, ANGKA } from '../inti/format.js';
+import { arSaringBukuKarung, arSaringBukuKemasan } from './arsip-logika.js';
 
 export const ATUR_TEMPAT_BAWAAN = { batasTumpuk: 50 };
 /* DENAH dari foto toko 23 Sep (ruko memanjang; pintu depan = jalan di BAWAH denah, pintu belakang/rumah di ATAS): lorong ubin di tengah, tumpukan karung di kiri & kanan
@@ -42,13 +43,16 @@ export function aturTempat() {
   const susunan = a && a.susunan && typeof a.susunan === 'object' ? a.susunan : {};
   return { daftar, batasTumpuk: batas, susunan, dariOwner: !!a, sejak: a ? (a.tanggal || '') : '' };
 }
-/** Barang yang punya tempat: tiap nama beras (karung) & kemasan jadi yang bersisa, atau yang sudah punya tempat di peta. */
-export function barangTempat() {
+/** Barang yang punya tempat: tiap nama beras (karung) & kemasan jadi yang bersisa, atau yang sudah punya tempat di peta.
+ *  3b: nama yang dihapus permanen & bukunya nol tidak ikut (arSaringBukuKarung/Kemasan) — semua=true memuatnya juga (Atur tempat: tempat yang dibuang
+ *  tetap membersihkan peta nama itu; kalau tidak, aturTempat menghidupkan lagi nama tempatnya dari peta). */
+export function barangTempat(semua) {
   const peta = petaTempat(); const stokK = ingatStokKarung(); const stokM = ingatStokKemasan(); const out = [];
+  const lihatK = semua ? stokK : arSaringBukuKarung(stokK); const lihatM = semua ? stokM : arSaringBukuKemasan(stokM);
   // putaran 28: stok wadah tempatnya di wadah itu
-  Object.keys(stokMerekSaja(stokK)).sort().forEach((m) => { const k = kunciTempat('K', m); const sisa = stokK[m].sisaKg || 0; if (sisa <= 0.05 && !peta[k]) return;
+  Object.keys(stokMerekSaja(lihatK)).sort().forEach((m) => { const k = kunciTempat('K', m); const sisa = stokK[m].sisaKg || 0; if (sisa <= 0.05 && !peta[k]) return;
     out.push({ kunci: k, jenis: 'karung', nama: m, sisa, satuan: 'kg', teksSisa: tpKG(sisa), nilai: Math.max(0, sisa) * (stokK[m].hppTerakhirPerKg || 0), tempat: String(peta[k] || '') }); });
-  Object.keys(stokM).sort().forEach((kk) => { const st = stokM[kk]; const k = kunciTempat('M', kunciKemasan(st.namaProduk, st.ukuranKemasan)); const sisa = st.sisaUnit || 0; if (sisa <= 0 && !peta[k]) return;
+  Object.keys(lihatM).sort().forEach((kk) => { const st = stokM[kk]; const k = kunciTempat('M', kunciKemasan(st.namaProduk, st.ukuranKemasan)); const sisa = st.sisaUnit || 0; if (sisa <= 0 && !peta[k]) return;
     out.push({ kunci: k, jenis: 'kemasan', nama: st.namaProduk + ' ' + String(st.ukuranKemasan).replace('.', ',') + ' kg', sisa, satuan: 'unit', teksSisa: ANGKA(sisa) + ' unit', nilai: Math.max(0, sisa) * (st.hppRataRataPerUnit || 0), tempat: String(peta[k] || '') }); });
   return out;
 }
@@ -84,9 +88,11 @@ export function susunAturTempat(isi, w) {
   if (daftar.some((t) => !t.nama)) return { tolak: 'Nama tempat tidak boleh kosong — isi atau lepas barisnya' };
   const kembar = daftar.find((t, i) => daftar.findIndex((x) => x.nama.toLowerCase() === t.nama.toLowerCase()) !== i); if (kembar) return { tolak: 'Tempat "' + kembar.nama + '" tertulis dua kali' };
   const dobel = daftar.find((t, i) => t.posisi && daftar.findIndex((x) => x.posisi === t.posisi) !== i); if (dobel) return { tolak: 'Kotak "' + (POSISI_DENAH.find((p) => p[0] === dobel.posisi) || [])[1] + '" dipakai dua tempat — pilih kotak lain' };
-  const berisi = barangTempat().filter((b) => b.tempat && !daftar.some((t) => t.nama === b.tempat));
+  const berisi = barangTempat(true).filter((b) => b.tempat && !daftar.some((t) => t.nama === b.tempat));
+  // 3b: nama yang dihapus permanen (bukunya nol) tidak disebut & tidak ditanyakan — petanya tetap ikut dibersihkan di bawah
+  const lihat = barangTempat(); const tampak = berisi.filter((b) => lihat.some((x) => x.kunci === b.kunci));
   // tempat yang masih berisi: ketukan pertama DITANYA, ketukan kedua barangnya jadi TANPA TEMPAT (owner 23 Sep: tempat coba-coba "atas" harus bisa dihapus; stok & modal tidak berubah)
-  if (berisi.length && !isi.yakin) { const nm = berisi[0].tempat; return { tolak: 'Tempat "' + nm + '" masih berisi ' + berisi.filter((b) => b.tempat === nm).length + ' barang (' + berisi.filter((b) => b.tempat === nm).map((b) => b.nama).slice(0, 3).join(', ') + ') — ketuk SIMPAN sekali lagi: barangnya jadi tanpa tempat (stok tidak berubah), atau pindahkan dulu', perluYakin: true }; }
+  if (tampak.length && !isi.yakin) { const nm = tampak[0].tempat; return { tolak: 'Tempat "' + nm + '" masih berisi ' + tampak.filter((b) => b.tempat === nm).length + ' barang (' + tampak.filter((b) => b.tempat === nm).map((b) => b.nama).slice(0, 3).join(', ') + ') — ketuk SIMPAN sekali lagi: barangnya jadi tanpa tempat (stok tidak berubah), atau pindahkan dulu', perluYakin: true }; }
   const batas = tpKosong(isi.batasTumpuk) ? aturTempat().batasTumpuk : Number(String(isi.batasTumpuk).replace(',', '.'));
   if (!(batas > 0 && batas <= 100)) return { tolak: 'Batas menumpuk harus 1–100 %' };
   const susunan = Object.assign({}, aturTempat().susunan, isi.susunan && typeof isi.susunan === 'object' ? isi.susunan : {});
@@ -94,7 +100,7 @@ export function susunAturTempat(isi, w) {
   if (berisi.length) { const peta = petaTempat(); berisi.forEach((b) => { delete peta[b.kunci]; dokumen.push({ koleksi: 'pindahTempat', data: { id: w.idUnik(), tanggal: w.tanggal, jam: w.jam, kunci: b.kunci, barang: b.nama, dari: b.tempat, ke: '', tempatDihapus: true } }); });
     dokumen.push({ koleksi: 'pengaturan', data: { id: 'tempatSimpan', peta, diubahPada: w.kini || new Date().toISOString() } }); }
   return { dokumen,
-    patch: { aturTp: null, kabar: 'Daftar tempat disimpan — ' + daftar.length + ' tempat (' + daftar.filter((t) => t.posisi).length + ' berkotak di denah) · menumpuk di atas ' + batas + ' %' + (berisi.length ? ' · ' + berisi.length + ' barang jadi tanpa tempat' : ''), kabarAwas: false } };
+    patch: { aturTp: null, kabar: 'Daftar tempat disimpan — ' + daftar.length + ' tempat (' + daftar.filter((t) => t.posisi).length + ' berkotak di denah) · menumpuk di atas ' + batas + ' %' + (tampak.length ? ' · ' + tampak.length + ' barang jadi tanpa tempat' : ''), kabarAwas: false } };
 }
 /** Pindahan pada satu hari, terbaru dulu. */
 export function riwayatPindah(iso, n) { return cacheMentah('pindahTempat').filter((x) => !iso || x.tanggal === iso).sort((a, b) => (Number(b.id) || 0) - (Number(a.id) || 0)).slice(0, n || 12); }

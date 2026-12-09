@@ -3,7 +3,7 @@
 // (data-gulir), pita nilai buku tiap barang menyusut (lebar ber-transisi), batang 12 bulan ke depan tumbuh, baris masuk bergiliran (--urut), asLembar meluncur masuk.
 import { h } from '../inti/dom.js';
 import { RP, tanggalPendek } from '../inti/format.js';
-import { AST_JENIS, AST_MULAI_BAWAAN, astAtur, astBacaDraf, astCalon, astHabis, astJenis, astPerBulan, astRingkas, astNamaBulan, susunAset, susunAturAset, susunHapusAset } from './aset-tetap-logika.js';
+import { AST_JENIS, AST_MULAI_BAWAAN, astAtur, astBacaDraf, astCalon, astHabis, astJenis, astKataTunjuk, astPerBulan, astRingkas, astTunjukDiarsip, susunAset, susunAturAset, susunHapusAset } from './aset-tetap-logika.js';
 
 const asDrafKosong = () => ({ id: '', nama: '', jenis: 'kecil', harga: '', tanggalBeli: '', umurBulan: '', sisa: '', dariKeluar: '', catatan: '', bayar: 'owner' });
 const asDrafDari = (a) => ({ id: a.id, nama: a.nama, jenis: a.jenis, harga: String(a.harga), tanggalBeli: a.tanggalBeli, umurBulan: String(a.umurBulan), sisa: a.sisa ? String(a.sisa) : '', dariKeluar: a.dariKeluar || '', catatan: a.catatan || '', bayar: a.dariKeluar ? 'toko' : 'owner' });
@@ -12,8 +12,11 @@ const asPersen = (a, b) => (b > 0 ? Math.max(0, Math.min(100, Math.round(a / b *
 /** Lembar catat / ubah satu barang. */
 function asLembar(s, kini) {
   const d = s.drafAs; const J = astJenis(d.jenis); const R = astBacaDraf(Object.assign({}, d, { dariKeluar: d.bayar === 'toko' ? d.dariKeluar : '' }), kini);
-  const calon = d.bayar === 'toko' ? astCalon(s.cariAs, d.id, 24) : []; const pilih = d.bayar === 'toko' && d.dariKeluar ? calon.concat(astCalon('', d.id, 400)).find((c) => c.id === String(d.dariKeluar)) || null : null;
-  const a = R.aset || null; const pratinjau = a ? 'Susut ±' + RP(astPerBulan(a)) + ' sebulan · habis disusutkan ' + tanggalPendek(astHabis(a)) + (a.sisa ? ' (sisa ' + RP(a.sisa) + ')' : '') + (R.tunjuk ? ' · laba ' + astNamaBulan(R.tunjuk.tanggal) + ' naik ' + RP(Math.min(a.harga, Math.round(Number(R.tunjuk.nominal) || 0))) + ' karena uang keluar itu bukan biaya lagi' : '') : R.tolak;
+  // T1: catatan uang keluar barang lama yang sudah diarsip tutup buku tidak ada di daftar calon — tetap tergambar terpilih (tanpa diminta memilih ulang)
+  const arsip = d.bayar === 'toko' && d.dariKeluar ? astTunjukDiarsip(d) : null;
+  const calon = d.bayar === 'toko' ? astCalon(s.cariAs, d.id, 24) : []; const pilih = d.bayar === 'toko' && d.dariKeluar ? calon.concat(astCalon('', d.id, 400)).find((c) => c.id === String(d.dariKeluar))
+    || (arsip ? { id: arsip.id, tanggal: arsip.tanggal, keterangan: 'catatannya sudah diarsip tutup buku ' + arsip.tanggal.slice(0, 4), nominal: arsip.nominal, dompet: false, arsip: true } : null) : null;
+  const a = R.aset || null; const pratinjau = a ? 'Susut ±' + RP(astPerBulan(a)) + ' sebulan · habis disusutkan ' + tanggalPendek(astHabis(a)) + (a.sisa ? ' (sisa ' + RP(a.sisa) + ')' : '') + (R.tunjuk ? ' · ' + astKataTunjuk(R.tunjuk, a.harga) + (R.tunjuk.diarsip ? '' : ' karena uang keluar itu bukan biaya lagi') : '') : R.tolak;
   return h`<div class="kartu lp-lembar as-lembar" data-k="as-lembar" style="gap: 8px;"><div class="kepala-lembar"><div class="serif" style="font-size: 18px;">${d.id ? 'Ubah aset' : 'Catat aset tetap'}</div><div class="kaca-btn" data-aksi="asTutup">tutup</div></div>
     <div class="lp-kb-form" data-k="as-form">
       <label for="asNama"><div>Nama barang</div><div class="k2">mis. timbangan duduk 150 kg, motor antar</div></label><input id="asNama" class="ketik-nama" type="text" maxlength="60" value="${d.nama}" data-ketik="asKetik" data-kolom="nama">
@@ -28,7 +31,7 @@ function asLembar(s, kini) {
       ${pilih ? h`<div class="pita-info emas" data-k="as-pilihan">Dipilih: ${tanggalPendek(pilih.tanggal)} · ${pilih.keterangan} · ${RP(pilih.nominal)}${pilih.dompet ? ' · dompet owner' : ''}</div>` : ''}
       <div class="as-calon" data-k="as-calon">${calon.length ? calon.map((c, i) => h`<div class="as-calon-baris ${String(d.dariKeluar) === c.id ? 'aktif' : ''} ${c.terkunci || c.dipakai ? 'redup' : ''}" style="--urut: ${Math.min(i, 12)};" data-k="asc-${c.id}" ${c.terkunci || c.dipakai ? '' : h`data-aksi="asTunjuk" data-id="${c.id}" data-n="${c.nominal}"`}><span>${tanggalPendek(c.tanggal)} · ${c.keterangan}${c.terkunci ? ' · bulan terkunci' : c.dipakai ? ' · sudah aset "' + c.dipakai + '"' : ''}</span><b>${RP(c.nominal)}</b></div>`) : h`<div class="k2">Tidak ada uang keluar untuk toko yang cocok.</div>`}</div>` : ''}
     <div class="lp-kb-form" data-k="as-form2">
-      <label for="asHarga"><div>Harga beli (rupiah)</div><div class="k2">${pilih ? 'paling besar ' + RP(pilih.nominal) + ' (nominal catatannya)' : 'harga saat dibeli, bukan harga sekarang'}</div></label><input id="asHarga" class="ketik-nama" type="text" inputmode="numeric" value="${d.harga}" data-ketik="asKetik" data-kolom="harga">
+      <label for="asHarga"><div>Harga beli (rupiah)</div><div class="k2">${pilih ? 'paling besar ' + RP(pilih.nominal) + (pilih.arsip ? ' (harga yang sudah tercatat — catatannya diarsip)' : ' (nominal catatannya)') : 'harga saat dibeli, bukan harga sekarang'}</div></label><input id="asHarga" class="ketik-nama" type="text" inputmode="numeric" value="${d.harga}" data-ketik="asKetik" data-kolom="harga">
       <label for="asTanggal"><div>Tanggal beli</div><div class="k2">${pilih ? 'ikut tanggal catatan uang keluarnya' : 'boleh sebelum sistem mencatat'}</div></label><input id="asTanggal" class="ketik-nama" type="date" max="${s.hariAs}" value="${pilih ? pilih.tanggal : d.tanggalBeli}" ${pilih ? 'disabled' : ''} data-ketik="asKetik" data-kolom="tanggalBeli">
       <label for="asUmur"><div>Umur (bulan)</div><div class="k2">kosong = bawaan ${J.umurBulan} bulan (${J.umurBulan / 12} tahun)</div></label><input id="asUmur" class="ketik-nama" type="text" inputmode="numeric" placeholder="${J.umurBulan}" value="${d.umurBulan}" data-ketik="asKetik" data-kolom="umurBulan">
       <label for="asSisa"><div>Nilai sisa di akhir umur</div><div class="k2">kosong = bawaan 0 · garis lurus (rata tiap hari)</div></label><input id="asSisa" class="ketik-nama" type="text" inputmode="numeric" placeholder="0" value="${d.sisa}" data-ketik="asKetik" data-kolom="sisa">
@@ -57,7 +60,7 @@ export function gambarAset(s, L, kini, grid, asetLama) {
   const daftar = h`<div class="kartu" data-k="as-daftar" style="gap: 2px;"><div class="label">Daftar aset · ketuk untuk mengubah</div>
     ${P.daftar.length ? P.daftar.map((a) => h`<div class="as-baris" style="--urut: ${Math.min(urut++, 14)};" data-aksi="asUbah" data-id="${a.id}" data-k="as-${a.id}">
       <div><div style="font-weight: 600;">${a.nama}</div><div class="k2">${astJenis(a.jenis).nama} · dibeli ${tanggalPendek(a.tanggalBeli)} · umur ${a.umurBulan} bulan${a.habis ? ' · sudah habis disusutkan' : ' · habis ' + tanggalPendek(astHabis(a))}</div>
-        <div class="k2">${a.tunjuk ? 'dari uang keluar ' + tanggalPendek(a.tunjuk.tanggal) + ' (' + RP(a.tunjuk.n) + ') — bukan biaya lagi' : 'dibawa owner / dibeli sebelum sistem'} · ±${RP(a.perBulan)}/bulan</div>
+        <div class="k2">${a.tunjuk ? 'dari uang keluar ' + tanggalPendek(a.tunjuk.tanggal) + ' (' + RP(a.tunjuk.n) + (a.tunjuk.diarsip ? ' · catatannya sudah diarsip tutup buku ' + a.tunjuk.tanggal.slice(0, 4) : '') + ') — bukan biaya lagi' : 'dibawa owner / dibeli sebelum sistem'} · ±${RP(a.perBulan)}/bulan</div>
         <div class="lp-pita" data-k="asp-${a.id}"><span style="width: ${asPersen(a.buku, a.harga)}%;"></span></div></div>
       <div class="n"><b data-gulir="${a.buku}">${RP(a.buku)}</b><div class="k2">dari ${RP(a.harga)}</div></div></div>`)
       : h`<div class="k2">Belum ada barang. Ketuk "+ catat aset".</div>`}

@@ -77,6 +77,10 @@ var L = { data: 'AAA', iv: 'BBB', uid: 'uid-tablet', dipasang: '2026-11-23T01:00
 cek('simpanan perangkat: rusak / tanpa data / iv / uid = null; menyala hanya untuk akun tablet yang menyalakannya', owBaca('{x') === null && owBaca(J({ data: 'a', iv: 'b' })) === null && J(owBaca(J(L))) === J(L)
   && owNyala(L, { uid: 'uid-tablet' }) && !owNyala(L, { uid: 'lain' }) && !owNyala(null, { uid: 'uid-tablet' }));
 cek('keadaan kartu: APK lama = tidak, mati, menyala', owKeadaan(L, { uid: 'uid-tablet' }, false).st === 'tidak' && owKeadaan(null, { uid: 'uid-tablet' }, true).st === 'mati' && owKeadaan(L, { uid: 'uid-tablet' }, true).st === 'nyala');
+// SJ-1: dipasang = ISO UTC (new Date().toISOString()); '2026-11-23T01:00:00.000Z' = 23 Nov 08.00 WIB. Dulu dipotong "2026-11-23" (format mesin; 00.00–06.59 WIB mundur sehari)
+cek('SJ-1: "Menyala sejak" jam SETEMPAT — 23 Nov 01.00 UTC → "23 Nov 2026 08:00"; dinyalakan 23 Nov 06.00 WIB (22 Nov 23.00 UTC) → "23 Nov 2026 06:00", bukan "2026-11-22"; tanpa cap waktu = "waktu tidak tercatat"',
+  owKeadaan(L, { uid: 'uid-tablet' }, true).teks.indexOf('Menyala sejak 23 Nov 2026 08:00 — ') === 0 && owKeadaan(Object.assign({}, L, { dipasang: '2026-11-22T23:00:00.000Z' }), { uid: 'uid-tablet' }, true).teks.indexOf('Menyala sejak 23 Nov 2026 06:00 — ') === 0
+  && owKeadaan(Object.assign({}, L, { dipasang: '' }), { uid: 'uid-tablet' }, true).teks.indexOf('Menyala sejak waktu tidak tercatat — ') === 0, [owKeadaan(L, { uid: 'uid-tablet' }, true).teks, owKeadaan(Object.assign({}, L, { dipasang: '2026-11-22T23:00:00.000Z' }), { uid: 'uid-tablet' }, true).teks]);
 cek('tolakan plugin: hangus = buang simpanan + tandai hangus; kunci berganti / rusak = buang; batal tempel jari = simpanan tetap',
   owArtiGagal({ code: 'BIOMETRIK_HANGUS' }).matikan && owArtiGagal({ code: 'BIOMETRIK_HANGUS' }).hangus && owArtiGagal({ code: 'PENANDA_GAGAL' }).matikan && owArtiGagal({ code: 'RAHASIA_RUSAK' }).matikan
   && !owArtiGagal({ code: 'BIOMETRIK_13' }).matikan && !owArtiGagal({ code: 'BIOMETRIK_10' }).matikan);
@@ -177,6 +181,7 @@ def main():
             ('jenis lain boleh diputus di tablet', OWL, O.replace("  return { setuju: false, tolak: false, dibaca: false };\n}", "  return { setuju: true, tolak: true, dibaca: false };\n}")),
             ('putusan tanpa cap tablet', OWL, O.replace("data: Object.assign({}, d.data, { diputusDi: OW_DI })", "data: Object.assign({}, d.data)")),
             ('alasan menolak tidak diteruskan ke jalur HP', OWL, O.replace("aksi === 'dibaca' ? String(alasan || '') : alasan, w)", "aksi === 'dibaca' ? String(alasan || '') : '', w)")),
+            ('SJ-1: "Menyala sejak" memotong cap waktu UTC', OWL, O.replace("teks: 'Menyala sejak ' + (waktuSetempat(lokal.dipasang) || 'waktu tidak tercatat') + ' — tiap putusan", "teks: 'Menyala sejak ' + String(lokal.dipasang || '').slice(0, 10) + ' — tiap putusan")),
             ('batal tempel jari membuang simpanan', OWL, O.replace("return { matikan: false, kalimat: '' };", "return { matikan: true, kalimat: '' };")),
             ('auth owner tersimpan di tablet (bukan memori)', FB, F.replace('A.initializeAuth(a2, { persistence: A.inMemoryPersistence })', 'A.initializeAuth(a2, { persistence: A.browserLocalPersistence })')),
             ('sesi owner tidak keluar sesudah kiriman', FB, F.replace('    try { await A.signOut(au); } catch (e) {', '    try { } catch (e) {')),

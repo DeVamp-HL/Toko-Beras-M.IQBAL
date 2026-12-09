@@ -6,13 +6,17 @@
 // hanya KELEBIHAN (barang > uang yang masuk) — aturan owner 9 Agu 2026 ([[rinci-darurat-fleksibel-scope]]). Tanggal & jam baris = tanggal & jam karcisnya (uangnya masuk hari itu).
 // Rapikan (perluKoreksi): bentuk koreksi (koreksiDari + alasanKoreksi, tanpa asalDarurat) dan jumlahnya harus menutup nominal PERSIS (uang tetap).
 // Tarik balik (urungkanRinciTrx): seluruh grup dibatalkan, catatan kantong id+1 dihapus, karcis asli dipulihkan — hanya bila grupnya masih utuh.
-import { penjualanMasihBerlaku, bakuCaraBayar, hargaKarungUtuh, namaSingkatTrx, kunciKemasan, caraBayarKunci } from '../mesin/pembantu.js';
-import { ambilPenjualan, ambilPenjualanSemua, ambilHargaLiteran, ambilHargaKemasan, ambilPiutangMutasi, tolakKunci, butuhGet, ingatStokKarung , ingatPerVersi, ingatGerakanKas } from '../data/toko.js';
+import { penjualanMasihBerlaku, bakuCaraBayar, namaSingkatTrx, caraBayarKunci } from '../mesin/pembantu.js';
+import { ambilPenjualan, ambilPenjualanSemua, ambilHargaLiteran, ambilPiutangMutasi, tolakKunci, butuhGet, ingatPerVersi, ingatGerakanKas } from '../data/toko.js';
 import { KP_BATAS_GET } from '../data/kunci-periode.js';
 import { RP, hariIniIso, tanggalPendek, jamSetempat } from '../inti/format.js';
-import { susunRak, masukkan, terapkanNego, periksaStokKeranjang, pecahItemsWadah, aturWadah, angkaRupiah, KOLOM_LAYAR_BARIS } from './jual-logika.js';
+import { susunRak, rakBarang, masukkan, terapkanNego, periksaStokKeranjang, pecahItemsWadah, aturWadah, angkaRupiah, KOLOM_LAYAR_BARIS } from './jual-logika.js';
 import { wbLiteranLangsung } from './wadah-bernama-logika.js';
 import { koleksiWadah } from './wadah-jual-logika.js';
+// paket 8 Des (owner 5 Des 2026): kantong literan pilihan kasir — kantong kemasan dipotong / dipulihkan di buku kantongnya (stokBahanKemasan)
+import { koleksiKantongLiteran } from './wadah-jual-logika.js';
+// paket 9 Des (owner 9 Des 2026): kantong toko untuk liter BONUS baris karung ikut dicabut (pemeriksa yang sama dengan batal nota Jual)
+import { barisBerkantong } from './wadah-jual-logika.js';
 import { skPecah, skHapusPemecah } from './setengah-logika.js';
 import { tolakBatalReturBon } from './retur-logika.js';
 import { ngAtur } from './nego-logika.js';
@@ -48,18 +52,26 @@ function daftarKarcisHitung(iso) {
 export function tebakanKarcis(nominal) { const n = Math.round(Number(nominal) || 0); if (!(n > 0)) return []; return ingatPerVersi('kcTebak|' + n, () => tebakanKarcisHitung(n)); }
 function tebakanKarcisHitung(n) {
   // putaran 27: harga liter yang dipakai rak = wadah + merek literan langsung
-  const hasil = []; const stokK = ingatStokKarung(); const lk = aturWadah().daftar.concat(wbLiteranLangsung().daftar); const literan = ambilHargaLiteran().filter((h) => h.hargaPerLiter > 0 && lk.indexOf(h.merk) >= 0); const kemasan = ambilHargaKemasan().filter((h) => h.hargaPerUnit > 0);
+  // JI-10 (sisa bug 4 Des 2026): calon KARUNG = chip karung rak (rakBarang: rak identitas yang sama dengan pencari chip pakaiTebakan, diingat per versi) —
+  // dulu kunci buku mentah × [50, 25]: karung 25 kg merek yang bukunya dipisah ('Merek 25 kg') ditebak dari buku induk lalu buntu "tidak ada di rak", dan
+  // ukuran yang tidak pernah dibeli ikut ditebak. Tidak disaring stok (sama dengan literan): "yang bebas dijual …" di pakaiTebakan memberi tahu bukunya kurang.
+  const karung = rakBarang().karung.filter((c) => c.harga > 0);
+  // jual-inti-T1 (sisa bug 4 Des 2026): calon KEMASAN juga chip rak (kemasan yang punya buku stok & harga) — dulu seluruh katalog harga kemasan, termasuk entri
+  // yang sebenarnya harga karung utuh tanpa buku kemasan ("Merek 50 kg × 1" sebagai kemasan → "tidak ada di rak"). Stok 0 tetap ditebak (sama dengan karung &
+  // literan): pesan "yang bebas dijual sekarang …" di pakaiTebakan memberi tahu bukunya kurang.
+  const kemasan = rakBarang().kemasan.filter((c) => c.harga > 0);
+  const hasil = []; const lk = aturWadah().daftar.concat(wbLiteranLangsung().daftar); const literan = ambilHargaLiteran().filter((h) => h.hargaPerLiter > 0 && lk.indexOf(h.merk) >= 0);
   literan.forEach((h) => { const L = Math.round(n / h.hargaPerLiter * 2) / 2; if (!(L >= 0.5 && L <= 40)) return; const katalog = Math.round(L * h.hargaPerLiter); const selisih = n - katalog;
     if (selisih === 0) hasil.push({ tepat: true, label: h.merk + ' ' + String(L).replace('.', ',') + ' L', isi: [{ jalur: 'literan', kunci: h.merk, jumlah: L }] });
     else if (Math.abs(selisih) < KC_TOLERANSI_BULAT) hasil.push({ tepat: false, label: h.merk + ' ' + String(L).replace('.', ',') + ' L · bulat ' + (selisih > 0 ? '+' : '−') + RP(Math.abs(selisih)), isi: [{ jalur: 'literan', kunci: h.merk, jumlah: L, hargaPas: n }] }); });
-  kemasan.forEach((h) => { const u = Math.round(n / h.hargaPerUnit); if (u >= 1 && u <= 6 && u * h.hargaPerUnit === n) hasil.push({ tepat: true, label: h.merk + ' ' + h.ukuran + ' kg × ' + u, isi: [{ jalur: 'kemasan', kunci: kunciKemasan(h.merk, h.ukuran), jumlah: u }] }); });
-  Object.keys(stokK).forEach((merk) => { [50, 25].forEach((b) => { const hu = (hargaKarungUtuh(merk, b) || {}).perUnit || 0; if (!(hu > 0)) return; const k = Math.round(n / hu); if (k >= 1 && k <= 4 && k * hu === n) hasil.push({ tepat: true, label: 'Karung ' + b + ' kg ' + merk + ' × ' + k, isi: [{ jalur: 'karung', kunci: merk, berat: b, jumlah: k }] }); }); });
+  kemasan.forEach((c) => { const u = Math.round(n / c.harga); if (u >= 1 && u <= 6 && u * c.harga === n) hasil.push({ tepat: true, label: c.nama + ' ' + c.ukuranKg + ' kg × ' + u, isi: [{ jalur: 'kemasan', kunci: c.kunci, jumlah: u }] }); });
+  karung.forEach((c) => { const k = Math.round(n / c.harga); if (k >= 1 && k <= 4 && k * c.harga === n) hasil.push({ tepat: true, label: 'Karung ' + c.berat + ' kg ' + c.nama + ' × ' + k, isi: [{ jalur: 'karung', kunci: c.kunci, berat: c.berat, jumlah: k }] }); });
   hasil.sort((a, b) => (b.tepat ? 1 : 0) - (a.tepat ? 1 : 0));
   // kolam untuk kombinasi (penjaga kasir darurat mencatat total per pembeli, bukan per barang — aturan lapangan 8 Agu 2026)
   const kolam = [];
   literan.forEach((h) => { for (let L = 1; L <= 25; L++) kolam.push({ jalur: 'literan', kunci: h.merk, jumlah: L, harga: h.hargaPerLiter * L, label: h.merk + ' ' + L + ' L', jangkar: false }); });
-  kemasan.forEach((h) => { for (let u = 1; u <= 3; u++) kolam.push({ jalur: 'kemasan', kunci: kunciKemasan(h.merk, h.ukuran), jumlah: u, harga: h.hargaPerUnit * u, label: h.merk + ' ' + h.ukuran + ' kg × ' + u, jangkar: true }); });
-  Object.keys(stokK).forEach((merk) => { [50, 25].forEach((b) => { const hu = (hargaKarungUtuh(merk, b) || {}).perUnit || 0; if (!(hu > 0)) return; for (let k = 1; k <= 2; k++) kolam.push({ jalur: 'karung', kunci: merk, berat: b, jumlah: k, harga: hu * k, label: 'Karung ' + b + ' ' + merk + ' × ' + k, jangkar: true }); }); });
+  kemasan.forEach((c) => { for (let u = 1; u <= 3; u++) kolam.push({ jalur: 'kemasan', kunci: c.kunci, jumlah: u, harga: c.harga * u, label: c.nama + ' ' + c.ukuranKg + ' kg × ' + u, jangkar: true }); });
+  karung.forEach((c) => { for (let k = 1; k <= 2; k++) kolam.push({ jalur: 'karung', kunci: c.kunci, berat: c.berat, jumlah: k, harga: c.harga * k, label: 'Karung ' + c.berat + ' ' + c.nama + ' × ' + k, jangkar: true }); });
   const isiDari = (x) => ({ jalur: x.jalur, kunci: x.kunci, berat: x.berat, jumlah: x.jumlah });
   const kecil = kolam.filter((x) => x.harga < n); const kombo = [];
   for (let i = 0; i < kecil.length && kombo.length < 6; i++) for (let j = i + 1; j < kecil.length && kombo.length < 6; j++) { if (kecil[i].harga + kecil[j].harga === n && (kecil[i].jalur + kecil[i].kunci + (kecil[i].berat || '')) !== (kecil[j].jalur + kecil[j].kunci + (kecil[j].berat || ''))) kombo.push({ tepat: true, label: kecil[i].label + ' + ' + kecil[j].label, isi: [isiDari(kecil[i]), isiDari(kecil[j])] }); }
@@ -100,7 +112,11 @@ export function pakaiTebakan(s, t) {
     const p = masukkan(Object.assign({}, st, { pilih: chip, ketik: '' }), x.jumlah); if (p.kabarAwas) return p;
     st = Object.assign(st, p);
     // owner 7 Okt (JS2-C): harga PAS karcis = penjualan yang SUDAH terjadi di kasir darurat — di bawah modal pun dicatat apa adanya, alasannya tertulis
-    if (x.hargaPas) { const b = st.keranjang[st.keranjang.length - 1]; const q = terapkanNego(Object.assign({}, st, { negoAlasan: 'harga pas karcis kasir darurat', negoAtur: aturPas }), b.id, Math.round(x.hargaPas / x.jumlah)); if (q.keranjang) { st = Object.assign(st, q); const bb = st.keranjang[st.keranjang.length - 1]; if (bb.trx.hargaTotal !== x.hargaPas) bb.trx.hargaTotal = x.hargaPas; }
+    // JI-6: harga pas dipasang sebagai bendera baris (hargaPas) SEBELUM nego, jadi selesaikanHarga memakainya sekarang dan tiap kali baris dibangun ulang
+    // (ganti pembeli dll.). Dulu hargaTotal ditimpa sesudah nego, lalu baris yang dibangun ulang kembali ke harga satuan × jumlah (lebih Rp1).
+    if (x.hargaPas) { const b = st.keranjang[st.keranjang.length - 1]; const pas = Math.round(Number(x.hargaPas));
+      const kr = st.keranjang.slice(0, -1).concat([{ id: b.id, trx: Object.assign({}, b.trx, { hargaPas: pas }) }]);
+      const q = terapkanNego(Object.assign({}, st, { keranjang: kr, negoAlasan: 'harga pas karcis kasir darurat', negoAtur: aturPas }), b.id, Math.round(pas / x.jumlah)); if (q.keranjang) st = Object.assign(st, q);
       else gagalPas.push(b.trx.label + ' ' + RP(x.hargaPas) + ': ' + String(q.kabar || 'tidak bisa dipasang')); }
   }
   return { keranjang: st.keranjang, urutBaris: st.urutBaris, pilih: null, lembar: null, ketik: '', kcPilih: null,
@@ -209,7 +225,7 @@ export function pilihSisaBon(s, nyala) { const k = s.karcis; if (!k) return {}; 
 
 const kcBersih = (t) => { const d = Object.assign({}, t); KOLOM_LAYAR_BARIS.forEach((k) => { delete d[k]; }); return d; };   // JI-12: daftar yang sama dengan nota
 const kcPasangan = (d, w, dokumen) => {
-  if (d.kemasanLiteran && d.jumlahKemasanLiteranDipakai > 0) dokumen.push({ koleksi: 'stokBahanLiteran', data: { id: d.id + 1, tipe: 'pakai', jenis: d.kemasanLiteran, jumlah: d.jumlahKemasanLiteranDipakai, hargaTotal: 0, tanggal: d.tanggal, catatan: 'Otomatis dari rincian darurat id ' + d.id } });
+  if (d.kemasanLiteran && d.jumlahKemasanLiteranDipakai > 0) dokumen.push({ koleksi: koleksiKantongLiteran(d.kemasanLiteran), data: { id: d.id + 1, tipe: 'pakai', jenis: d.kemasanLiteran, jumlah: d.jumlahKemasanLiteranDipakai, hargaTotal: 0, tanggal: d.tanggal, catatan: (d.kantongDipilih ? 'Kantong dipilih kasir (gratis) di rincian darurat ' + (d.jenis === 'karung' ? 'karung untuk bonus liter ' : '') + 'id ' : 'Otomatis dari rincian darurat id ') + d.id } });
   if (d.jenis === 'wadah' && d.jenisWadah && d.jumlahUnit > 0) dokumen.push({ koleksi: koleksiWadah(d.jenisWadah), data: { id: d.id + 1, tipe: 'pakai', jenis: d.jenisWadah, jumlah: d.jumlahUnit, hargaTotal: 0, tanggal: d.tanggal, catatan: 'Dijual sebagai barang di rincian id ' + d.id } });
   if (d.kemasanRepack && d.jumlahKemasanRepackDipakai > 0) dokumen.push({ koleksi: koleksiWadah(d.kemasanRepack), data: { id: d.id + 1, tipe: 'pakai', jenis: d.kemasanRepack, jumlah: d.jumlahKemasanRepackDipakai, hargaTotal: 0, tanggal: d.tanggal, catatan: 'Otomatis dari rincian repack id ' + d.id + ' (wadah ditanggung toko)' } });
 };
@@ -301,7 +317,7 @@ export function susunUrungRinci(rinci, w) {
   // putaran 28b: ½ karung di rincian — pemecahnya ikut dicabut kalau sisa 25 kg-nya belum terpakai (sama dengan membatalkan nota Jual)
   const hapusPecah = skHapusPemecah(grup); hapusPecah.forEach((x) => hapus.push(x));
   grup.forEach((g) => { dokumen.push({ koleksi: 'penjualan', data: Object.assign({}, g, { dibatalkan: true, alasanKoreksi: 'Rincian diurungkan', dikoreksiPada: kini, dibatalkanPada: kini }) });
-    if (g.jenis === 'literan' && g.kemasanLiteran) hapus.push({ koleksi: 'stokBahanLiteran', id: g.id + 1 }); if (g.jenis === 'wadah' && g.jenisWadah) hapus.push({ koleksi: koleksiWadah(g.jenisWadah), id: g.id + 1 }); if (g.kemasanRepack && g.jumlahKemasanRepackDipakai > 0) hapus.push({ koleksi: koleksiWadah(g.kemasanRepack), id: g.id + 1 }); });
+    if (barisBerkantong(g)) hapus.push({ koleksi: koleksiKantongLiteran(g.kemasanLiteran), id: g.id + 1 }); if (g.jenis === 'wadah' && g.jenisWadah) hapus.push({ koleksi: koleksiWadah(g.jenisWadah), id: g.id + 1 }); if (g.kemasanRepack && g.jumlahKemasanRepackDipakai > 0) hapus.push({ koleksi: koleksiWadah(g.kemasanRepack), id: g.id + 1 }); });
   // owner 17 Nov: rincian yang sisanya jadi bon membawa SATU pelunasan saat beli (notaTrxId = grupNota) — ikut dicabut, kalau tidak uangnya tercatat dua kali
   const hapusBayar = G.bayar.map((m) => ({ koleksi: 'piutangMutasi', id: m.id }));
   hapusBayar.forEach((x) => hapus.push(x));
@@ -344,7 +360,7 @@ export function susunBatalKarcis(id, alasan, w) {
   const a = String(alasan || '').trim(); if (a.length < 3) return { tolak: 'Tulis alasannya dulu (mis. "salah ketik, harusnya 39.000") — barisnya tetap tersimpan dan ditandai dibatalkan' };
   const kini = (w && w.kini) || new Date().toISOString();
   const data = Object.assign({}, p, { dibatalkan: true, alasanKoreksi: a.slice(0, 120), dikoreksiPada: kini, dibatalkanPada: kini });
-  const hapus = p.jenis === 'literan' && p.kemasanLiteran ? [{ koleksi: 'stokBahanLiteran', id: p.id + 1 }] : [];
+  const hapus = barisBerkantong(p) ? [{ koleksi: koleksiKantongLiteran(p.kemasanLiteran), id: p.id + 1 }] : [];   // paket 9 Des: + kantong liter bonus karung
   // paket A (JI-2): karcis di hari yang sudah ditutup — laci seharusnya malam itu turun sebesar uang lacinya, selisihnya dibetulkan (jejak koreksiKarcis)
   const K = kcKoreksiBatal(p, kini); if (K && K.tolak) return { tolak: K.tolak }; const akibat = kcAkibat(K, p);
   return { dokumen: [{ koleksi: 'penjualan', data }].concat(K ? K.dokumen : []), hapus, patch: { kcBatal: null, kabar: 'Karcis ' + kcEkor(p.id) + ' ' + RP(p.hargaTotal || 0) + ' (' + tanggalPendek(p.tanggal) + ' ' + (p.jam || '') + ') DIBATALKAN — ' + a + '. Barisnya tetap ada, ditandai dibatalkan; '

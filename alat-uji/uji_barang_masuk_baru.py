@@ -7,7 +7,8 @@ uji_barang_masuk_baru.py — paket brief 9 Okt (butir 6 & 7): TIMBANG & MUTU SAA
     Kosong = "belum ditimbang" (BUKAN selisih 0). totalKg, stok, modal, HPP, dan bon TIDAK berubah karena timbang — catatan pemeriksaan saja.
   · Butir 7 CEK MUTU: kadar air (%), kutu (ada/tidak), bau (normal/apek/lain), butir patah (%). Ambang di Atur Barang masuk (aturanToko/catatStok):
     kadar air maks 14 %, butir patah maks 25 % = angka bawaan (perkiraan). Lewat ambang / ada kutu / bau tidak normal → AWAS; ambang diubah → tanda ikut.
-  · Rekap per pemasok (rekapTimbangMutu): ditimbang dari berapa kedatangan, selisih kg, rata-rata % (tertimbang kg), nilai kg kurang (perkiraan, tidak dibukukan).
+  · Rekap per pemasok (rekapTimbangMutu): ditimbang dari berapa kedatangan, selisih kg, rata-rata % (tertimbang kg), nilai kg kurang — baris yang ikut timbang:
+    dibayar tanpa barangnya (stok & modal dari hasil timbang, uang menurut nota); baris lain: perkiraan, tidak dibukukan (SL-6).
   · Koreksi kedatangan membawa & bisa mengubah isian; kedatangan lama tanpa isian tetap berbentuk lama; koreksi HPP tidak menghapus isian.
 KOTAK PASIR (ANGKA CONTOH), jam dikunci 20 Sep 2026 10:00 WIB. Cadangan toko di _privat/ (asap): rekap menutup, isian baru tidak menggeser stok/utang/laba,
 kolom baris kedatangan yang ditulis = kolom yang dikenal cadangan + lima kolom baru.
@@ -609,7 +610,14 @@ if (b25) { var HB = hitungBetulTimbang(b25.id); betul = { ada: true, tolak: HB.t
       if (denganCacheSementara(SB.dokumen, function () { return J(ambilPenjualan().map(function (p) { return [p.id, p.totalKg]; })); }) !== jualSebelum) cacat.push('pembetulan 25 Nov mengubah nota jual');
       var lagi = denganCacheSementara(SB.dokumen, function () { return hitungBetulTimbang(b25.id).tolak || ''; }); if (!/sudah dibukukan dari hasil timbang/.test(lagi)) cacat.push('pembetulan 25 Nov bisa diulang');
       betul.kabar = SB.patch.kabar.slice(0, 200); } }
-  if (HB.tolak) cacat.push('pembetulan 25 Nov: ' + HB.tolak); else if (HB.kgLama !== 3000 || HB.kgBaru !== 2984.6 || HB.selisih !== -15.4 || HB.baris.length !== 7) cacat.push('pembetulan 25 Nov: angka pratinjau ' + J([HB.kgLama, HB.kgBaru, HB.selisih, HB.baris.length]) + ' (tangan 3.000 → 2.984,6, −15,4, 7 baris)'); }
+  // cadangan sesudah owner MENJALANKAN pembetulan ini di toko: kedatangan 25 Nov sudah berbentuk "sesudah dibetulkan" (ditolak diulang) — yang diperiksa kini
+  // bentuk tersimpannya: 7 baris, kg buku = kg terima, Σ 2.984,6 kg, tanda betulTimbang 3.000 → 2.984,6 (angka tangan yang sama dengan pratinjau di bawah)
+  var sudahBetul = !!HB.tolak && /sudah dibukukan dari hasil timbang/.test(HB.tolak);
+  if (sudahBetul) { var kgS = Math.round(b25.merkList.reduce(function (a, m) { return a + (Number(m.totalKg) || 0); }, 0) * 1000) / 1000, BT = b25.betulTimbang || {};
+    betul.sudah = true; betul.kgLama = BT.kgLama; betul.kgBaru = kgS; betul.selisih = Math.round((kgS - (Number(BT.kgLama) || 0)) * 1000) / 1000; betul.n = b25.merkList.length;
+    if (kgS !== 2984.6 || b25.merkList.length !== 7 || !b25.merkList.every(function (m) { return m.kgTerima === m.totalKg; }) || BT.kgLama !== 3000 || BT.kgBaru !== 2984.6)
+      cacat.push('pembetulan 25 Nov sudah dijalankan tetapi bentuk tersimpannya salah: ' + J([kgS, b25.merkList.length, BT.kgLama, BT.kgBaru]) + ' (tangan 2.984,6, 7 baris, kg buku = kg terima, 3.000 → 2.984,6)'); }
+  else if (HB.tolak) cacat.push('pembetulan 25 Nov: ' + HB.tolak); else if (HB.kgLama !== 3000 || HB.kgBaru !== 2984.6 || HB.selisih !== -15.4 || HB.baris.length !== 7) cacat.push('pembetulan 25 Nov: angka pratinjau ' + J([HB.kgLama, HB.kgBaru, HB.selisih, HB.baris.length]) + ' (tangan 3.000 → 2.984,6, −15,4, 7 baris)'); }
 print(J({ betul: betul, pemasok: R.pemasok.map(function (p) { return { p: p.pemasok, k: p.kedatangan, t: p.ditimbang, s: p.sebagian, b: p.belumTimbang, dicek: p.dicek, awas: p.kedatanganAwas }; }), total: R.total, lewatBal: R.lewatBal,
   atur: R.atur, koreksi: koreksi, cacat: cacat }));
 """
@@ -648,7 +656,8 @@ POT = [('Tahap 6: isian timbang baris ikut timbang selalu terbuka (tidak bisa di
        ('kartu Jumlah: timbang tidak mengubah kg/stok/modal/bon', 'catatan pemeriksaan saja: ${KG(hm.kg)} di atas, stok, modal, HPP &amp; bon tetap menurut nota.'),
        ('rekap per pemasok dipasang di lembar', '${gambarRekapTimbang()}'),
        ('rekap memakai fungsi logika (satu sumber)', 'const R = C.rekapTimbangMutu();'),
-       ('rekap: nilai kurang berlabel perkiraan, tidak dibukukan', 'perkiraan nilai, tidak dibukukan: stok, modal, HPP, dan bon tetap menurut nota.'),
+       ('SL-6 rekap: baris ikut timbang = stok & modal dari hasil timbang, nilai kurang dibayar tanpa barangnya; baris lain = perkiraan, tidak dibukukan',
+        'Baris yang ikut timbang (berat terima dicatat): stok &amp; modal dibukukan dari hasil timbang, uang ke pemasok tetap menurut nota — nilai itu dibayar tanpa barangnya (modal per kg naik). Baris lain: perkiraan nilai, tidak dibukukan'),
        ('rekap: belum ditimbang digambar "—", bukan 0', "<span class=\"n\">${p.barisTimbang ? (p.kgKurang ? '−' + KG(p.kgKurang) : 'tidak kurang') : '—'}</span>"),
        ('Atur: isian ambang kadar air', 'data-ketik="cKetikAtur" data-kolom="kadarAirMaks"'),
        ('Atur: isian ambang butir patah', 'data-ketik="cKetikAtur" data-kolom="patahMaks"'),
@@ -657,7 +666,7 @@ POT = [('Tahap 6: isian timbang baris ikut timbang selalu terbuka (tidak bisa di
        ('sebagian dibayar (penyanggah 3 Des): kartu Jumlah menyebut bon + dibayar sekarang, bukan tunai penuh', "d.caraBayar === 'sebagian' ? 'jadi bon pemasok, sebagian dibayar sekarang (lihat di atas)' : 'tunai dari laci'"),
        ('sebagian dibayar: potong langsung menyebut bon pemasok, bukan laci keluar', "${d.caraBayar === 'utang' || d.caraBayar === 'sebagian' ? 'bon pemasok dicatat ' + RP(hm.nilaiBeras)"),
        ('sebagian dibayar: pakai potongan menyebut tidak bisa', "d.caraBayar === 'sebagian' ? '— tidak bisa dengan Sebagian dibayar, pilih Bon pemasok'"),
-       ('sebagian dibayar: layar menyerahkan isi tempat uang (saldoKantong) ke simpan', "C.susunSimpanMasuk(d, waktu(), st().yakinM, saldoKantong())"),
+       ('sebagian dibayar: layar menyerahkan isi tempat uang SEKARANG (ugIsiSekarang, uang-kas-T2) ke simpan', "C.susunSimpanMasuk(d, waktu(), st().yakinM, ugIsiSekarang())"),
        ('sebagian dibayar: sisa bon menyebut jatuh tempo', "${(d.caraBayar === 'utang' || d.caraBayar === 'sebagian') && a.tempoHari ?"),
        ('Tahap 1: isian ongkos kirim di kepala lembar', 'data-ketik="mKetik" data-kolom="ongkir"'),
        ('Tahap 1: isian timbang sampel (jumlah karung)', 'data-kolom="sampelKarung" data-i="${i}"'),
@@ -703,8 +712,12 @@ POT = [('Tahap 6: isian timbang baris ikut timbang selalu terbuka (tidak bisa di
        ('buku kedatangan menandai timbang & mutu', "${k.cek && k.cek.teks ? ' · ' + k.cek.teks : ''}")]
 
 
+# SL-6: kalimat lama rekap ("tidak dibukukan" untuk SEMUA baris, padahal baris yang ikut timbang dibukukan dari hasil timbang) tidak boleh kembali
+POT_TIDAK = [('SL-6 rekap: kalimat lama menyamaratakan semua baris "tidak dibukukan"', 'barisnya — perkiraan nilai, tidak dibukukan: stok, modal, HPP, dan bon tetap menurut nota.')]
+
+
 def statis(teks):
-    return [n for n, pot in POT if pot not in teks]
+    return [n for n, pot in POT if pot not in teks] + [n for n, pot in POT_TIDAK if pot in teks]
 
 
 RUSAK = {
@@ -869,6 +882,13 @@ if __name__ == '__main__':
             g = statis(sk.replace(pot, ''))
             print(('BERBUNYI ' if g else 'DIAM!!   ') + 'statis: ' + nama)
             if not g: kode = 3
+        # SL-6: kalimat lama rekap dikembalikan → statis berbunyi
+        baru6 = 'barisnya. Baris yang ikut timbang (berat terima dicatat): stok &amp; modal dibukukan dari hasil timbang, uang ke pemasok tetap menurut nota — nilai itu dibayar tanpa barangnya (modal per kg naik). Baris lain: perkiraan nilai, tidak dibukukan (stok, modal, HPP, bon tetap menurut nota).'
+        if sk.count(baru6) != 1: print('KONTROL BASI  SL-6 kalimat rekap'); kode = 3
+        else:
+            g = statis(sk.replace(baru6, POT_TIDAK[0][1]))
+            print(('BERBUNYI ' if g else 'DIAM!!   ') + 'statis: SL-6 kalimat lama rekap dikembalikan')
+            if not g: kode = 3
         sys.exit(kode)
     l, g = utama(js)
     gs = statis(sk); g = g + ['statis stok.js: ' + x for x in gs]
@@ -884,7 +904,7 @@ if __name__ == '__main__':
                      t['kedatangan'], t['ditimbang'], t['sebagian'], t['belumTimbang'], t['dicek'], asap['koreksi']['ok'] or 'TIDAK ADA (' + '; '.join(asap['koreksi']['tolak'][:3]) + ')',
                      asap['atur']['kadarAirMaks'], asap['atur']['patahMaks'], ' (angka bawaan)' if asap['atur']['mutuBawaan']['kadarAirMaks'] else ''))
             b = asap.get('betul') or {}
-            print('ASAP TAHAP 6 — pembetulan kedatangan 25 Nov: ' + ('%s baris · buku %s → %s kg (%s) · uang Rp%s tetap · %s' % (b.get('n'), b.get('kgLama'), b.get('kgBaru'), b.get('selisih'), '{:,}'.format(b.get('nilai') or 0).replace(',', '.'), b.get('kabar', b.get('tolak', ''))) if b.get('ada') else 'tidak ada di cadangan ini'))
+            print('ASAP TAHAP 6 — pembetulan kedatangan 25 Nov: ' + ('%s baris · buku %s → %s kg (%s) · uang Rp%s tetap · %s' % (b.get('n'), b.get('kgLama'), b.get('kgBaru'), b.get('selisih'), '{:,}'.format(b.get('nilai') or 0).replace(',', '.'), ('SUDAH DIJALANKAN owner di toko (bentuk tersimpan diperiksa) — ' if b.get('sudah') else '') + b.get('kabar', b.get('tolak', ''))) if b.get('ada') else 'tidak ada di cadangan ini'))
             if asap['cacat']: g.append('asap data toko: ' + '; '.join(asap['cacat'])[:600]); print('   ✗ ' + g[-1])
             if not asap['koreksi']['ok']: g.append('asap: tidak ada kedatangan toko yang bisa dikoreksi untuk uji isian'); print('   ✗ ' + g[-1])
     sys.exit(2 if g else 0)

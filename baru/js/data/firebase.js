@@ -5,14 +5,14 @@
 // diserahkan ke cache tetap Firestore (tulisan mengantre sendiri, terkirim begitu tersambung).
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.13.0/firebase-app.js';
 import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, onSnapshot, writeBatch, doc, setDoc, query, orderBy, limit, where, getDocs, waitForPendingWrites, connectFirestoreEmulator,
-  getDocsFromServer, getCountFromServer, serverTimestamp, Timestamp, CACHE_SIZE_UNLIMITED, terminate }
+  getDocsFromServer, getDocFromServer, getCountFromServer, serverTimestamp, Timestamp, CACHE_SIZE_UNLIMITED, terminate }
   from 'https://www.gstatic.com/firebasejs/10.13.0/firebase-firestore.js';
 import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, setPersistence, browserLocalPersistence, signOut, connectAuthEmulator }
   from 'https://www.gstatic.com/firebasejs/10.13.0/firebase-auth.js';
 import { KOLEKSI } from './koleksi.js';
 import { pasok, setelSumber, setelPenulis, dokDiCache, jagaKunci, dengarkan, sumberData, setelTertunda, setelDariCache, setelHapusTertunda, hapusTertunda, cacheMentah, tolakKunci } from './toko.js';
-import { EMAIL_OWNER, keadaanAkun, bisaBekerja, pendengarPeran, pendengarUang, bacaUangAkun, BACA_UANG, DOK_UANG, periksaKiriman, beriAtribusiAkun, jejakKiriman, ringkasDok, susunPermintaan, kalimatPermintaanGagal } from './akses.js';
-import { buatAntre, cekDariCache, susunTulisUlang, jejakTulisUlang } from './antre-lokal.js';
+import { EMAIL_OWNER, keadaanAkun, bisaBekerja, aksesDicabut, pendengarPeran, pendengarUang, bacaUangAkun, BACA_UANG, DOK_UANG, periksaKiriman, beriAtribusiAkun, jejakKiriman, ringkasDok, susunPermintaan, kalimatPermintaanGagal, batasDokumenKirim } from './akses.js';
+import { buatAntre, cekDariCache, susunTulisUlang, jejakTulisUlang, nilaiKirimanDitolak, entriAkunLain, entriMenunggu, kalimatAkunLain, turunanSinkron, kalimatSambungan, hitungLokal } from './antre-lokal.js';
 import { KP_BATAS_GET, kpPecahBiaya } from './kunci-periode.js';
 import { KK_KOLEKSI, KK_ID, KK_JEDA_MS, kkSetelServer, kkLupakanServer, kkIsi, kkDokumen, kkTertinggal, kkBolehTerbit, kkMentah, kkCatatTerbit, kkPasangGerbang, kkKanon } from './katalog-kasir.js';
 import { HB_VERSI, HB_LIMIT_F, HB_KOLEKSI_NISAN, HB_ID_KLAIM, HB_MULAI_MS, hbHemat, hbKoleksiHemat, hbKupas, hbSaklar, hbSetelSaklar, hbNisanSah, hbTandaiNisanSah, hbBacaRekam, hbSimpanRekam,
@@ -67,7 +67,7 @@ export function tolakServerTiruan() { const t = bacaTiruan(); return t && t.tola
 let app = null, db = null, auth = null;
 // antre = catatan yang sudah tersimpan di perangkat ini tapi BELUM diakui server (hasPendingWrites) — putaran 14, layar Sistem → Perangkat
 // akun = keadaanAkun() dari akses.js; ditolak = koleksi yang pendengarnya ditolak rules (disebut di SS1, aplikasi tetap jalan); lokal = salinan antre (antre-lokal.js)
-const status = { masuk: false, email: '', akun: null, koleksiSiap: 0, koleksiTotal: KOLEKSI.length, galat: '', ditolak: [], offline: false, menunggu: 0, antre: [], lokal: { belum: 0, ditolak: 0 },
+const status = { masuk: false, email: '', akun: null, koleksiSiap: 0, koleksiTotal: KOLEKSI.length, galat: '', ditolak: [], offline: false, menunggu: 0, antre: [], lokal: { belum: 0, akunLain: 0, ditolak: 0 },
   uang: { nyala: false, siap: 0, total: 0, ditolak: [] } }   // rules v14: data uang Ringkas hari ini (tablet, selama orang pilihan owner jaga);
 const _antrePerKoleksi = {};
 const _dariCache = {};   // 25c: koleksi yang jawaban terakhirnya dari SALINAN PERANGKAT (belum dijawab server) — katalog kasir tidak terbit dari data itu
@@ -75,7 +75,8 @@ const OLEH_TETAP = 'Owner';                 // sama dengan index.html (alat owne
 const SESI = 's-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 6);   // salinan antre sesi ini masih ditunggu jawabannya oleh tab ini
 const _penyimpan = { baca: (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } }, tulis: (k, v) => localStorage.setItem(k, v) };
 const antre = buatAntre(_penyimpan, SESI);
-const segarkanLokal = () => { status.lokal = { belum: antre.belumTerkirim().length, ditolak: antre.ditolak().length }; };
+// DL-7 dibetulkan (tinjauan): belum = kiriman AKUN YANG MASUK saja (pil, pertanyaan Keluar, lembar akun "dari akun ini"); kiriman akun lain dihitung terpisah
+const segarkanLokal = () => { status.lokal = hitungLokal(antre.semua(), String((status.akun && status.akun.uid) || '')); };
 let _sumberHak = () => ({});   // kisi SS2 peran yang masuk ({ tindakan: 'sendiri'|'owner'|'tidak' }) — disetel app.js dari sistem-logika
 export function setelSumberHak(f) { _sumberHak = typeof f === 'function' ? f : () => ({}); }
 // Putaran T1 langkah 3 (owner 16 Nov 2026): satu akun tablet + PIN per orang. app.js menyetel siapa yang sedang jaga; penulis pusat & denyut memakai
@@ -147,7 +148,7 @@ export function mulai(saatAkun) {
   setPersistence(auth, browserLocalPersistence).catch(() => {});
   segarkanLokal();
   const terapkan = (akun) => {
-    const tadi = status.akun; status.akun = akun; status.masuk = bisaBekerja(akun); status.email = akun.email || '';
+    const tadi = status.akun; status.akun = akun; status.masuk = bisaBekerja(akun); status.email = akun.email || ''; segarkanLokal();   // DL-7: hitungan salinan antre per akun
     if (status.masuk) {
       if (!tadi || tadi.uid !== akun.uid || tadi.peran !== akun.peran) { cabutPendengar(); pasangPendengar(akun); }
       setelSumber('firestore', 'Firestore toko'); setelPenulis({ tulis: tulisBerkas, arsipkan: arsipkanBerkas, bacaArsip: bacaArsipBerkas, pulihkan: pulihkanBerkas, perbarui: perbaruiBerkas });
@@ -207,7 +208,9 @@ function pasangPendengar(akun) {
   status.koleksiSiap = 0; status.koleksiTotal = daftarP.length; status.ditolak = []; status.galat = '';
   const tandaiSiap = (nama) => { if (!siap[nama]) { siap[nama] = true; status.koleksiSiap += 1; } };
   let ulangAcara = null;   // pasang ulang pendengar berita acara tutup buku (dipakai sesi hemat saja — lensa jalan keluar, audit PR #122)
-  const tolak = (nama, err) => { const kode = String((err && err.code) || err); if (status.ditolak.indexOf(nama) < 0) status.ditolak.push(nama); status.galat = nama + ': ' + kode; tandaiSiap(nama);
+  // B1 betulkan: pendengar DOKUMEN yang ditolak bernama '<koleksi>/<dokumen>' di daftar ditolak, tapi hitungan siap per KOLEKSI (kunciSiap) — dulu kunci sendiri
+  // membuat koleksiSiap melewati koleksiTotal (data "lengkap" & patokan kabar baru menyala sebelum koleksi terakhir termuat)
+  const tolak = (nama, err, kunciSiap) => { const kode = String((err && err.code) || err); if (status.ditolak.indexOf(nama) < 0) status.ditolak.push(nama); status.galat = nama + ': ' + kode; tandaiSiap(kunciSiap || nama);
     // lensa jalan keluar (audit PR #122): pendengar berita acara tutup buku MATI saat hemat baca nyala → sesi hemat menyebutnya & memasangnya ulang (jeda 1/2/5 menit).
     // Saklar MATI: seperti dulu (ditolak, tidak dipasang ulang)
     if (_hemat && nama === 'tutupBukuAcara' && ulangAcara) _hemat.acaraTerputus(kode, ulangAcara);
@@ -224,7 +227,7 @@ function pasangPendengar(akun) {
         const lepas = onSnapshot(doc(db, p.nama, id), (snap) => {
           if (snap.exists()) { const x = snap.data(); hbKupas(x); perDok[p.nama][id] = x; } else delete perDok[p.nama][id];   // owner 7 Okt: cap jam server tidak masuk memori
           pasok(p.nama, Object.keys(perDok[p.nama]).map((x) => perDok[p.nama][x])); tandaiSiap(p.nama); beriTahu();
-        }, (err) => tolak(p.nama + '/' + id, err));
+        }, (err) => tolak(p.nama + '/' + id, err, p.nama));
         _pendengarKoleksi.push(lepas);
       });
       return;
@@ -431,14 +434,28 @@ function cabutUang(kabari) {
   if (kabari && ada) beriTahu();
 }
 // ---- salinan antre: sesudah semua pendengar siap, online, dan tidak ada tulisan tertunda — kiriman sesi lain dicocokkan ke server ----
+// data-lapisan DL-2 (perburuan bug 4 Des): antrean tulisan Firestore per AKUN — kiriman akun lain yang masih tertahan di perangkat ini tidak dicap ditolak
+// (antre-lokal cocokkanSesudahSinkron menerima uid yang sedang masuk); pencocokan hanya dipicu kiriman AKUN INI dari sesi lain.
+// DL-1: koleksi yang TIDAK didengar akun ini (pendengarPeran) tidak ikut menilai kiriman akun sendiri — absen jaga tablet (jagaLog, dibaca owner saja) yang
+// sudah diterima server dulu dicap "ditolak server saat sinkron". Akun belum bisa bekerja = tidak menilai apa pun.
+// DL-1 dibetulkan: pendengar yang DITOLAK rules (status.ditolak) TETAP dihitung didengar. Ditolak = rules server belum sesuai kode (mis. koleksi staf baru tayang
+// sebelum rules-nya terbit), dan tulisan ke koleksi itu ikut ditolak — dianggap turunan berarti kirimannya dikonfirmasi lalu salinannya dihapus tanpa bukti.
+// Tetap menilai: cache kosong → "ditolak", owner melihat "sudah ada di data toko: n dari m" lalu memutuskan.
 let _cocokJalan = false;
+const uidKini = () => String((status.akun && status.akun.uid) || '');
+// DL-2 dibetulkan (tinjauan): kiriman akun yang sudah DINONAKTIFKAN owner tidak pernah sampai (rules menolak antreannya begitu terkirim, akunnya tidak menilai
+// karena tanpa pendengar) — dulu tertahan "menunggu akun X masuk lagi" selamanya, tanpa tulis ulang / buang. Daftar akun (aksesAkun) hanya didengar owner, jadi
+// hanya sesi owner yang mengenalinya; kirimannya dinilai seperti kiriman akun sendiri. Sesi bukan-owner = cache tanpa daftar akun = tetap menunggu.
+const akunMati = (uid) => aksesDicabut(dokDiCache('aksesAkun', uid));
 function cocokkanAntre() {
-  if (_cocokJalan || !antre.belumTerkirim().some((x) => x.sesi !== SESI)) return;
+  if (_cocokJalan || !antre.belumTerkirim().some((x) => x.sesi !== SESI && !entriMenunggu(x, uidKini(), akunMati))) return;
   _cocokJalan = true;
-  waitForPendingWrites(db).then(() => { antre.cocokkanSesudahSinkron(cekDariCache(dokDiCache, kkMentah), new Date().toISOString()); segarkanLokal(); beriTahu(); })
+  waitForPendingWrites(db).then(() => { const akun = status.akun; if (!akun || !bisaBekerja(akun)) return;
+    const didengar = pendengarPeran(akun).map((x) => x.nama);
+    antre.cocokkanSesudahSinkron(cekDariCache(dokDiCache, turunanSinkron(kkMentah, didengar)), new Date().toISOString(), String(akun.uid || ''), akunMati); segarkanLokal(); beriTahu(); })
     .catch(() => {}).finally(() => { _cocokJalan = false; });
 }
-export function antreLokal() { return { belum: antre.belumTerkirim(), ditolak: antre.ditolak() }; }
+export function antreLokal() { const belum = antre.belumTerkirim(); return { belum, ditolak: antre.ditolak(), akunLain: kalimatAkunLain(belum, uidKini(), akunMati) }; }
 export function buangDitolak(id) { const ok = antre.buang(id); segarkanLokal(); beriTahu(); return ok; }
 /** Owner menulis ulang kiriman yang ditolak ATAS NAMANYA (audit 39b no. 45): pencatat asli IKUT — kolom pencipta dibiarkan + pencatatAsli (susunTulisUlang);
  *  owner = penulis ulang (diubah* dari penulis pusat + baris jejak yang menyebut pencatat aslinya); salinannya dihapus bila berhasil. */
@@ -448,8 +465,9 @@ export async function tulisUlangDitolak(id, ubah) {
   const x = antre.ditolak().find((y) => y.id === id); if (!x) return { gagal: true, pesan: 'Kiriman itu sudah tidak ada' };
   const T = susunTulisUlang(x); let bersih = T.dokumen;
   if (typeof ubah === 'function') bersih = ubah(bersih);
-  const j = jagaKunci(bersih, []); if (j) return j;   // bulan terkunci / terlalu banyak pemeriksaan → tidak dikirim
-  const r = await tulisBerkas(bersih, [], { pencatatAsli: T.asli }); if (r && r.gagal) return r;
+  // DL-3: daftar HAPUS kiriman itu ikut (T.hapus) — juga diperiksa penjaga bulan terkunci; tanpa itu pembatalan nota tertulis ulang setengah jalan
+  const j = jagaKunci(bersih, T.hapus); if (j) return j;   // bulan terkunci / terlalu banyak pemeriksaan → tidak dikirim
+  const r = await tulisBerkas(bersih, T.hapus, { pencatatAsli: T.asli, jejakHapus: 'dicabut bersama kiriman yang ditulis ulang' }); if (r && r.gagal) return r;
   antre.buang(id); segarkanLokal(); beriTahu(); return r;
 }
 
@@ -471,13 +489,19 @@ export function akunSekarang() { return status.akun; }
 void KUNCI_PEMEGANG;
 export function lokasiPerangkat() { try { return localStorage.getItem(KUNCI_LOKASI) || ''; } catch (e) { return ''; } }
 export function setelLokasi(id) { try { if (id) localStorage.setItem(KUNCI_LOKASI, String(id)); else localStorage.removeItem(KUNCI_LOKASI); } catch (e) { /* abaikan */ } kirimDenyut(true); }
-/** Sudahkah semua catatan perangkat ini diakui server? Menunggu paling lama `ms`; jawabannya jujur: sampai / masih menunggu / belum tersambung. */
+/** Sudahkah semua catatan perangkat ini diakui server? Menunggu paling lama `ms`; jawabannya jujur: sampai / masih menunggu / belum tersambung.
+ *  data-lapisan DL-7: waitForPendingWrites selesai juga untuk tulisan yang DITOLAK (dan hanya gagal saat akun berganti) — kalimatnya (kalimatSambungan)
+ *  menyebut kiriman perangkat ini yang ditolak server. nilai `hasil` tetap (gladi_tutup_buku membacanya). */
 export async function periksaSambungan(ms) {
-  if (!db || !status.masuk) return { hasil: 'belum', teks: 'Belum masuk / belum tersambung ke Firestore' };
+  if (!db || !status.masuk) return { hasil: 'belum', nDitolak: 0, teks: kalimatSambungan('belum', 0) };
   const tunggu = waitForPendingWrites(db).then(() => 'sampai').catch(() => 'gagal');
   const habis = new Promise((r) => setTimeout(() => r('menunggu'), ms || 4000));
   const hasil = await Promise.race([tunggu, habis]);
-  return { hasil, teks: hasil === 'sampai' ? 'Semua catatan perangkat ini sudah sampai server' : hasil === 'menunggu' ? 'Masih menunggu server — catatan aman di perangkat, dikirim sendiri begitu tersambung' : 'Server menolak — cek jejak' };
+  // tanda 'ditolak' dipasang di .catch janji commit tulisBerkas — urutannya terhadap waitForPendingWrites tidak dijamin; satu giliran (macrotask) dulu, baru dihitung
+  await new Promise((r) => setTimeout(r, 0));
+  const nDitolak = antre.ditolak().length;
+  // DL-7 dibetulkan: waitForPendingWrites hanya menunggu antrean akun yang masuk — kiriman akun lain yang tertahan di perangkat ini disebut, bukan "semua sampai"
+  return { hasil, nDitolak, teks: kalimatSambungan(hasil, nDitolak, kalimatAkunLain(antre.belumTerkirim(), uidKini(), akunMati)) };
 }
 // ---- denyut perangkat: dokumen perangkatStatus yang sama dengan sistem lama (denyut HP kasir), ditambah aplikasi 'baru', pemegang & lokasi ----
 const KOLEKSI_PERANGKAT = 'perangkatStatus';
@@ -570,20 +594,41 @@ export async function tulisBerkas(daftar, hapus, opsi) {
     b.set(doc(db, KOLEKSI_LOG, String(log.id)), log);
   });
   if (!owner) { const log = jejakKiriman(akun, ditulis, Object.assign({ idJejak: idUnik() }, k)); b.set(doc(db, KOLEKSI_LOG, String(log.id)), log); }   // SATU baris per kiriman, memuat daftar dokumennya
-  // salinan antre SEBELUM dikirim; penuh = tidak dikirim (tidak ada salinan lama yang dibuang)
-  const idKiriman = 'k-' + idUnik(); const s0 = antre.tambah({ id: idKiriman, pada: k.kini, akunUid: akun.uid, akunNama: akun.nama, peran: akun.peran, dokumen: ditulis });
+  // salinan antre SEBELUM dikirim; penuh = tidak dikirim (tidak ada salinan lama yang dibuang) · DL-3: daftar hapus ikut disalin (tulis ulang owner mengirimnya lagi)
+  // DL-2: akunTablet = nama AKUN tablet saat orang jaga ber-PIN (akunNama = orangnya) — kartu Antrean kirim menyebut akun yang harus masuk lagi
+  const idKiriman = 'k-' + idUnik(); const s0 = antre.tambah({ id: idKiriman, pada: k.kini, akunUid: akun.uid, akunNama: akun.nama, akunTablet: akun.operatorId ? String(akun.akunNama || '') : '', peran: akun.peran, dokumen: ditulis, hapus: H.map((x) => ({ koleksi: x.koleksi, id: String(x.id) })) });
   if (s0.tolak) return { gagal: true, pesan: s0.tolak };
   // putaran 3 AAL5: hapus di kiriman ini dicatat menunggu server sampai commit selesai (dokumennya sudah hilang dari cache — tutup buku menghitungnya 'tunggu')
   setelHapusTertunda(idKiriman, H); segarkanLokal(); status.menunggu += 1; beriTahu();
+  let dijawab = false;   // ARS-3 susulan: server SUDAH menjawab (menolak) — kirimannya mungkin sedang dibaca ulang dari server
   const janji = b.commit().then(() => { antre.konfirmasi(idKiriman); return { ok: true }; })
-    .catch((e) => { const kode = String((e && e.code) || e); antre.tandaiDitolak(idKiriman, kode, new Date().toISOString()); status.galat = 'tulis ditolak: ' + kode; beriTahu(); return { gagal: true, pesan: status.galat + ' — salinannya ada di Menu › Toko ini › Perangkat & antrean › Antrean kirim (ditolak server)' }; })
+    .catch(async (e) => {
+      dijawab = true;
+      const kode = String((e && e.code) || e);
+      // ARS-3: kiriman staf yang SUDAH MASUK lalu dikirim ulang Firebase (jawaban pertama hilang saat internet putus-sambung) ditolak sebagai UBAH. Sebelum
+      // dicap ditolak, dokumennya dibaca langsung dari server: semuanya ada dan isinya sama persis → kiriman itu sudah tersimpan, bukan ditolak.
+      if (!owner && kode === 'permission-denied' && (await nilaiKirimanDitolak(ditulis, bacaDokServer, turunanKiriman, batasDokumenKirim(akun)).catch(() => 'ditolak')) === 'masuk') { antre.konfirmasi(idKiriman); return { ok: true }; }
+      antre.tandaiDitolak(idKiriman, kode, new Date().toISOString()); status.galat = 'tulis ditolak: ' + kode; beriTahu(); return { gagal: true, pesan: status.galat + ' — salinannya ada di Menu › Toko ini › Perangkat & antrean › Antrean kirim (ditolak server)' };
+    })
     .finally(() => { setelHapusTertunda(idKiriman, null); segarkanLokal(); status.menunggu = Math.max(0, status.menunggu - 1); beriTahu(); });
   // tutup buku bertahap (opsi.tunggu): kiriman berikutnya hanya sesudah server MENGAKU yang ini — 30 detik tanpa jawaban = berhenti (kirimannya tetap di antrean
   // perangkat; kalau belakangan masuk, "Lanjutkan" melihatnya dari id-nya dan tidak mengirim ulang)
   if (opsi && opsi.tunggu) return Promise.race([janji, new Promise((r) => setTimeout(() => r({ antre: true, pesan: 'server belum mengaku dalam 30 detik' }), 30000))]);
-  // tunggu sebentar: kalau server mengaku dalam 1,5 detik → ok; kalau tidak → antre (offline / lambat), bukan gagal
-  return Promise.race([janji, new Promise((r) => setTimeout(() => r({ antre: true }), 1500))]);
+  // tunggu sebentar: kalau server mengaku dalam 1,5 detik → ok; kalau tidak → antre (offline / lambat), bukan gagal.
+  // ARS-3 susulan: server sudah MENOLAK dalam 1,5 detik tetapi kirimannya masih dibaca ulang dari server → hasil baca itu ditunggu paling lama
+  // JEDA_PERIKSA_TOLAK_MS lagi. Penolakan sungguhan tetap sampai ke layar sebagai { gagal } (Jual mempertahankan keranjang), bukan { antre }.
+  // Baca ulang yang lebih lama → { antre } (nasibnya belum pasti); salinan antre tetap ditandai sesudah bacanya selesai.
+  const jeda = (ms, isi) => new Promise((r) => setTimeout(() => r(isi), ms));
+  return Promise.race([janji, jeda(1500).then(() => (dijawab ? Promise.race([janji, jeda(JEDA_PERIKSA_TOLAK_MS, { antre: true })]) : { antre: true }))]);
 }
+const JEDA_PERIKSA_TOLAK_MS = 3500;
+// ARS-3: dokumen turunan (katalog kasir, ringkasan cek bon, tautan beku Dasbor) tidak ikut menilai nasib kiriman — sama dengan cocokkanSesudahSinkron.
+// BATAS (tinjauan ARS-3): koleksi yang dibaca owner SAJA (rules v27: absen jaga jagaLog, foto bukti fotoBukti, tanda foto fotoTanda) tidak bisa dibaca
+// akun staf → bacanya ditolak → kiriman itu tetap dicap ditolak seperti dulu, walau sebenarnya sudah masuk. Menutupnya butuh keputusan owner: usul rules
+// v29 stafMilikSendiri (staf aktif boleh get SATU dokumen jagaLog / fotoBukti buatannya sendiri) — sesudah terbit, kode ini menutupnya tanpa diubah.
+// Jangan dianggap masuk tanpa bukti, jangan dijadikan turunan (alat-uji/uji_hemat_baca.py "ARS-3 batas").
+const turunanKiriman = (koleksi) => kkMentah(koleksi) || koleksi === 'bonPublik' || koleksi === 'dasborPublik';
+const bacaDokServer = (koleksi, id) => getDocFromServer(doc(db, koleksi, String(id))).then((s) => (s.exists() ? s.data() : null));
 // ---- hemat baca: cap jam server, batu nisan, penjaga tulis (owner 7 Okt 2026, siap 2027) ----
 // CAP: hanya koleksi HEMAT (koleksi.js tanpa `kelas`). Koleksi tetap TIDAK dicap: tutupBukuAcara (kirim ulang identik SDK wajib lolos tulisUlangSama v6),
 // pesanan, pesananPemasok & perangkatStatus staf (rules membatasi kolomnya; pesananPemasok = janji dari tablet, rules v24 stafJanjiPemasok),
@@ -853,6 +898,14 @@ export async function tulisSebagaiOwner(sandi, daftar, hapus) {
 // hitungan "belum berfoto" Dasbor) dalam SATU kiriman. Owner: satu baris jejak per foto (seperti dulu). Penjaga laci: bentuk dijaga fotoNotaSah / tandaFotoSah (= rules),
 // SATU baris jejak kiriman (stafJejak). tanda = dokumen fotoTanda dari arsip-foto-logika afTandaDari (null = tanpa tanda, mis. foto lama).
 const KOLEKSI_TANDA_FOTO = 'fotoTanda';
+// ARS-3 susulan (tinjauan 9 Des 2026): foto yang SUDAH MASUK lalu dikirim ulang Firebase (jawaban pertama hilang saat internet putus-sambung) ditolak sebagai
+// UBAH — fotoBon & fotoBukti tanpa izin ubah, owner pun. Penolakan permission-denied → dokumen fotonya dibaca dari server (owner; Penjaga laci bertanda
+// hakFotoNota untuk fotoBon): ada & isinya sama persis → kiriman itu sudah tersimpan, bukan ditolak. Tanda foto & baris jejak di kiriman yang sama tidak
+// dibaca: satu kiriman = satu writeBatch, fotonya membuktikan nasib seluruhnya. Tak terbaca (foto bukti dari tablet: dibaca owner saja) → ditolak seperti dulu.
+const commitFoto = (b, koleksi, d) => b.commit().catch(async (e) => {
+  if (String((e && e.code) || '') === 'permission-denied' && (await nilaiKirimanDitolak([{ koleksi, data: d }], bacaDokServer, null, 1).catch(() => 'ditolak')) === 'masuk') return undefined;
+  throw e;
+});
 export async function simpanFotoBon(data, tanda) {
   if (!db) throw new Error('belum tersambung');
   const akun0 = status.akun; const owner0 = !!akun0 && akun0.jenis === 'owner';
@@ -864,7 +917,7 @@ export async function simpanFotoBon(data, tanda) {
   const log = owner0 ? { id: idUnik(), pada: k.kini, aksi: 'tulis', koleksi: KOLEKSI_FOTO_BON, idDok: String(d.id), oleh: akun.nama, olehUid: akun.uid, perangkat: k.perangkat, ringkas: 'foto bon ' + String(d.idBon) + ' · ' + Math.round((Number(d.byte) || 0) / 1024) + ' KB' }
     : jejakKiriman(akun, [{ koleksi: KOLEKSI_FOTO_BON, data: d }].concat(t ? [{ koleksi: KOLEKSI_TANDA_FOTO, data: t }] : []), Object.assign({ idJejak: idUnik() }, k));
   b.set(doc(db, KOLEKSI_LOG, String(log.id)), log);
-  const janji = b.commit();
+  const janji = commitFoto(b, KOLEKSI_FOTO_BON, d);
   try { const h = await tungguServer(janji, 20000); return h.lewat ? { antre: true, data: d, selesai: janji.then(() => ({ ok: true }), (e) => ({ gagal: true, pesan: String((e && (e.code || e.message)) || e) })) } : { ok: true, data: d }; }
   catch (e) { return { gagal: true, pesan: String((e && (e.code || e.message)) || e) }; }
 }
@@ -892,7 +945,7 @@ export async function simpanFotoBukti(data) {
   const log = owner0 ? { id: idUnik(), pada: k.kini, aksi: 'tulis', koleksi: KOLEKSI_FOTO_BUKTI, idDok: String(d.id), oleh: akun.nama, olehUid: akun.uid, perangkat: k.perangkat, ringkas: 'foto bukti tugas ' + String(d.tugasId) }
     : jejakKiriman(akun, [{ koleksi: KOLEKSI_FOTO_BUKTI, data: d }], Object.assign({ idJejak: idUnik() }, k));
   b.set(doc(db, KOLEKSI_LOG, String(log.id)), log);
-  const janji = b.commit();
+  const janji = commitFoto(b, KOLEKSI_FOTO_BUKTI, d);
   try { const h = await tungguServer(janji, 20000); return h.lewat ? { antre: true, data: d, selesai: janji.then(() => ({ ok: true }), (e) => ({ gagal: true, pesan: String((e && (e.code || e.message)) || e) })) } : { ok: true, data: d }; }
   catch (e) { return { gagal: true, pesan: String((e && (e.code || e.message)) || e) }; }
 }

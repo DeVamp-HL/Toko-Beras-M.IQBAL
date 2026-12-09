@@ -204,3 +204,26 @@ main.layar-harga.masuk > header, main.layar-harga.masuk > .jalur { animation: rk
 .layar-harga .jawab .nm { font-weight: 600; font-size: 14px; } .layar-harga .jawab .w { font-size: 11.5px; color: var(--redup); }
 .layar-harga .jawab .n { font-family: 'Bodoni Moda', Georgia, serif; font-size: 15px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 @media (prefers-reduced-motion: reduce) { .layar-harga .jawab { animation: none; } }
+/* 3b (owner 8 Des 2026): PRODUK ARSIP — centang banyak → "Hapus permanen N" → "YAKIN hapus N nama? KETUK LAGI". Baris masuk bergiliran (pola .jawab), baris
+   tercentang menyala emas, tombol yakin berdenyut SEKALI (gerak = kejadian), kabar hasil mendarat dari atas. Hanya transform & opacity yang dianimasikan. */
+.layar-harga .ar-baris { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 7px 6px; border-top: 1px solid var(--garis); border-radius: 10px; cursor: pointer;
+  animation: masukChip 420ms cubic-bezier(.2,.8,.2,1) backwards; animation-delay: calc(var(--urut, 0) * 26ms); transition: background-color 220ms ease, box-shadow 220ms ease, transform 160ms cubic-bezier(.2,.8,.2,1); }
+.layar-harga .ar-baris:active { transform: scale(0.985); }
+.layar-harga .ar-baris.dipilih { background: var(--seg-aktif); box-shadow: inset 0 0 0 1px var(--emas-garis); }
+.layar-harga .ar-baris.terhalang { cursor: default; } .layar-harga .ar-baris.terhalang .ar-centang { opacity: 0.45; }
+.layar-harga .ar-baris .ar-centang { min-width: 30px; text-align: center; }
+.layar-harga .ar-baris .ar-isi { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.layar-harga .ar-hp-tombol.yakin { animation: arYakin 760ms cubic-bezier(.34,1.56,.64,1) 1; }
+@keyframes arYakin { 0% { transform: scale(1); } 30% { transform: scale(1.05); } 55% { transform: scale(0.985); } 100% { transform: scale(1); } }
+.layar-harga .ar-lega { animation: arLega 520ms cubic-bezier(.2,.8,.2,1) both; }
+@keyframes arLega { from { opacity: 0; transform: translateY(-8px) scale(0.98); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .layar-harga .ar-baris, .layar-harga .ar-hp-tombol.yakin, .layar-harga .ar-lega { animation: none; } .layar-harga .ar-baris { transition: none; } }
+/* keputusan owner 9 Des 2026: Rencana beli PER KELAS — baris kelas masuk bergiliran (--i, pola kartu Banding), pita kg tumbuh (hg-pita-hari), rincian anggota
+   meluncur turun saat baris diketuk; "kurangi gerakan" & saklar Animasi = diam (tanpa-gerak.css dibentuk ulang) */
+.layar-harga .rb-kelas { display: flex; flex-direction: column; gap: 2px; animation: bd-masuk 480ms cubic-bezier(.2,.8,.2,1) both; animation-delay: calc(min(var(--i, 0), 8) * 45ms); }
+.layar-harga .rb-kelas > .hg-daftar[data-aksi] { cursor: pointer; border-radius: 10px; transition: background-color 220ms ease; } .layar-harga .rb-kelas.buka > .hg-daftar { background: var(--seg); }
+.layar-harga .rb-kelas .rb-panah { white-space: nowrap; }
+.layar-harga .rb-rinci { display: flex; flex-direction: column; gap: 3px; margin: 4px 0 8px; padding: 8px 10px; border-radius: 12px; background: var(--seg); border: 1px solid var(--kaca-tepi); transform-origin: 50% 0; animation: rbRinciBuka 360ms cubic-bezier(.2,.8,.2,1) both; }
+.layar-harga .rb-rinci .hg-daftar.tiga { min-height: 30px; }
+@keyframes rbRinciBuka { from { opacity: 0; transform: translateY(-4px) scaleY(0.96); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .layar-harga .rb-kelas, .layar-harga .rb-rinci { animation: none; } .layar-harga .rb-kelas > .hg-daftar[data-aksi] { transition: none; } }

@@ -73,6 +73,8 @@ Keputusan owner 13 Sep 2026: desain ulang termasuk UI **tanpa mengubah data toko
   - nota dicatat (literan/kemasan) → **serah terima**: dua tangan toko (lengan emas, atas & bawah kemasan) → dua tangan pembeli (lengan platina) → berubah jadi alat bayarnya.
   - nota dicatat (karung terbesar nilainya) → karung **diangkut** dua tangan → tangan pembeli memberi → tangan toko menerima → jadi alat bayarnya. *(Diganti adegan muat putaran 9b; `adeganKarung` & CSS `.adegan.angkut` dibuang 3 Des 2026 — tak dipanggil siapa pun.)*
   - Kejujuran: hanya **Tunai** yang jadi uang; **QRIS** = ponsel ber-centang; **BON** = kertas bon bertulis "belum ada uang". Adegan nota hanya main sesudah tulisan SUNGGUH berhasil.
+    **SL-7 (8 Des 2026)**: **Transfer** = ponsel + gedung bank tanpa centang, pita "Transfer masuk rekening — dicocokkan saat tutup hari" (dulu jatuh ke uang tunai);
+    sisa pesanan ber-uang muka yang dibayar QRIS / Transfer digambar dengan alat bayar aslinya (`nota.caraAsli` dari `simpanNota`), bukan uang tunai.
 
 ## Putaran 7 (19 Sep 2026) — layar STOK: Beranda S9 + Wadah literan
 - **Gudang** (papan S9 yang dikunci owner): empat pertanyaan, dijawab dari mesin yang sama —
@@ -140,7 +142,7 @@ Tombol ketiga di Stok → Gudang (Adukan) dan tab Karantina kini sungguhan. Logi
 
 ## Putaran 13 (23 Sep 2026) — layar PELANGGAN: Kenali (PL1) · Bon (PL2) · THR (PL3)
 Layar keempat hidup: `layar/pelanggan.js` + `css/pelanggan.css`; logika di `pelanggan-logika.js` (Kenali + THR) dan `bon-logika.js` (Bon), tanpa DOM, dijaga `uji_pelanggan_baru.py`. Orang = nama yang diketik di nota (`kunciPelanggan`, sama dengan sistem berjalan); "sekarang" = jam perangkat (mode cadangan: saat unduh).
-- **Kenali** (dikunci owner 18 Sep: Sketsa · Tampah · Belanja · Jam · Minggu · Benang · Hafalan): tiap orang punya SKETSA dari cip ciri di kartunya (kerudung/peci/kacamata/uban; lencana = naik apa & beli apa); Tampah bertanya ciri yang membelah sisa paling rata; Belanja menebak orang dari nota besar tanpa nama hari ini (≥ batas owner) → "ini dia" menulis ulang `namaPelanggan` di semua baris nota itu (satu nota = `grupNota` → `trxId` → satu baris; nota sistem baru & keranjang index.html hanya ber-`trxId` — sebelum putaran 25 terpecah per baris); Jam dinding & Minggu dari kedatangan nyata (selang = median hari antar-kedatangan, ≥ 3 hari; bangku kosong = ≥ N× selangnya sendiri); Benang = koleksi baru `pelangganTitip` (yang datang bukan orangnya; bukan penyatuan nama); Hafalan = kuis dari yang bercip (nilai per HP di localStorage). **Kartu** = `pelangganCatatan` {id = kunci, nama, catatan, ciri, rute} persis simpanCatatanPelanggan — `ciri` ditulis gabungan cip, `rute` = arah → gerbang KR1 sistem lama membaca "dikenali" yang sama; kolom baru cip[], arah, asli, kontak, biasa. Nama kembar hanya DITAWARKAN; SATUKAN = owner memutuskan → semua dokumen bernama itu ditulis ulang atas satu nama (batas 180 dokumen = satu writeBatch), kartu lama dihapus; "bukan kembar" dicatat di `aturanToko/pelangganKembar`.
+- **Kenali** (dikunci owner 18 Sep: Sketsa · Tampah · Belanja · Jam · Minggu · Benang · Hafalan): tiap orang punya SKETSA dari cip ciri di kartunya (kerudung/peci/kacamata/uban; lencana = naik apa & beli apa); Tampah bertanya ciri yang membelah sisa paling rata; Belanja menebak orang dari nota besar tanpa nama hari ini (≥ batas owner) → "ini dia" menulis ulang `namaPelanggan` di semua baris nota itu (satu nota = `grupNota` → `trxId` → satu baris; nota sistem baru & keranjang index.html hanya ber-`trxId` — sebelum putaran 25 terpecah per baris); Jam dinding & Minggu dari kedatangan nyata (selang = median hari antar-kedatangan, ≥ 3 hari; bangku kosong = ≥ N× selangnya sendiri); Benang = koleksi baru `pelangganTitip` (yang datang bukan orangnya; bukan penyatuan nama); Hafalan = kuis dari yang bercip (nilai per HP di localStorage). **Kartu** = `pelangganCatatan` {id = kunci, nama, catatan, ciri, rute} persis simpanCatatanPelanggan — `ciri` ditulis gabungan cip, `rute` = arah → gerbang KR1 sistem lama membaca "dikenali" yang sama; kolom baru cip[], arah, asli, kontak, biasa. Nama kembar hanya DITAWARKAN; SATUKAN = owner memutuskan → semua dokumen bernama itu ditulis ulang atas satu nama (batas 180 dokumen = satu writeBatch), kartu lama dihapus sesudah isinya ikut ke kartu yang dipakai (bon dihentikan, batas bon, tempo faktur, alamat, NPWP — bila keduanya punya, yang lebih ketat; PBP-2) dan tautan cek bon nama lama ikut menunjuk nama yang dipakai; DITOLAK dengan kalimatnya selama tingkat harga / harga khusus, kartu NFC, atau order rutin masih atas nama lama; sesudah tutup buku, ringkasan tahun yang diarsip TETAP bernama lama (tidak ditulis ulang): nama yang hanya hidup di ringkasan ditolak, selain itu pratinjau & kabar menyebutnya (PBP-10); "bukan kembar" dicatat di `aturanToko/pelangganKembar`.
 - **Bon** (Buku · Papan · Umur): angka dari mesin beku `hitungPiutang`; rincian FIFO = rincianBelumLunas index.html; status menurut aturan owner (tagih sesudah N hari, macet = tertua > M hari DAN tanpa pembayaran selama itu; janji bayar dari tagihan). Tagih = kalimat kirimTagihanPiutang + salam owner, nomor dari kartu (0812… → wa.me/62812…), dicatat ke koleksi baru `tagihPelanggan` {kunci, nama, tanggal, jam, janji, sisa}. Bayar = `piutangMutasi` {tipe bayar, namaPelanggan, nominal, tanggal, jam, caraBayar Tunai|QRIS, catatan, dicatatDi} persis simpanBayarPiutang (+ `dibawaOleh` bila pengantarnya orang lain); tidak boleh melebihi sisa; LUNAS hanya bila nol. Hapus buku = {tipe hapusBuku, alasan, …} persis simpanHapusBuku: alasan wajib + dua ketukan, kalimat jujur "bukan uang masuk — kerugian bulan ini".
 - **THR** (Daftar setia · Meja bingkisan · Amplop): `thrPelanggan` {tahun, kunci, nama, bentuk, nilai, tanggal, jam} (kolom catatThrPelanggan) + `serah`/`serahTanggal`; satu THR per orang per tahun; usulan dari sisa amplop; catatan siapa dapat apa — bukan catatan uang.
 - **Atur** (`aturanToko/pelanggan`): bangku kosong (× selang), nota yang perlu nama, waktunya ditagih, macet, anggaran THR, salam tagihan, cip ciri (+ kelompoknya), arah, urusan titipan, alasan hapus, bentuk THR — baris yang masih dipakai tidak bisa dihapus.
@@ -181,7 +183,7 @@ Tiga lembar baru dari tombol baris kedua di Stok → Gudang (juga dari kotak car
 
 ## Putaran 17 (23 Sep 2026) — layar HARGA & PEMASOK: KATALOG (H1) · BON PEMASOK (H2) · BELANJA (H3)
 Layar keenam, `layar/harga.js` + `css/harga.css`; logika `harga-logika.js` (`hg`), `bon-pemasok-logika.js` (`bp`), `belanja-logika.js` (`bl`), tanpa DOM, dijaga `uji_harga_baru.py`. Dibuka dari Menu (baris Pemasok & utang · Katalog harga · pita jam · Tanya · Orang → pemasok · Tertutup · cari) dan Stok → Gudang → "Apa yang harus dibeli" → "Susun belanja"; di Mac ada di menu samping. Petak nav bawah tetap lima (petak Menu yang menyala = pintunya). Mesin beku tidak disentuh.
-- **Katalog harga** (dikunci owner 18 Sep: gabungan Papan Kapur · Satu Kalimat · Timbang Dampak · Modal dan Pasar · Karung Dibelah · Label Rak): katalog = TIGA koleksi sistem lama (`katalogHargaKarung` per kg · `katalogHargaKemasan` per unit · `katalogHargaLiteran` per liter) — dokumen persis `simpanHarga*` index.html + kolom baru `modalSaatSetel` (harga beli terbaru saat harga disetel; dokumen lama membacanya dari kedatangan terakhir sebelum `diubahPada`). Baris = tiap merek × satuan yang ada di katalog atau di buku stok. **Perubahan = DRAF** (`aturanToko/hargaDraf`, ikut ke semua perangkat) sampai **TERBIT = satu writeBatch** untuk semuanya (katalog + draf kosong + label rak + `hargaTerbit`) — kasir tidak pernah melihat katalog separuh baru separuh lama; draf rugi → dua ketukan. Modal = modal rata-rata buku (sama dengan laba, neraca, layar HPP; kemasan = dari adukan: beras + kantong + upah), harga beli terbaru = pembanding. RUGI hanya bila modal > harga (tegas); harga = modal = "untung nol"; "modal naik sesudah harga disetel" = dimakan. Target untung bawaan = rata-rata untung katalog karung yang berlaku (bukan angka karangan). **Papan** = papan kapur (sisi owner: draf/rugi/lubang ditandai; sisi pembeli: hanya yang terbit) + teks daftar harga WhatsApp; **Kalimat** = perintah massal dari harga SEKARANG, dibulatkan searah; **Dampak** = selisih × terjual 30 hari (anggapan pembeli tidak berkurang DISEBUT); **Pasar** = catatan owner harga toko lain (`hargaPasar`, tak pernah ke kasir); **Belah** = modal sampai toko (beras + bongkar & ongkir kedatangan, sudah di modal per kg — HG-4 3 Des: tidak dipotong lagi) / kantong+upah / potongan QRIS di atas batas / tinggal di toko (menutup); **Label** = harga terbit meninggalkan tugas ganti label (yang diingat = angka yang masih tertulis). "Biarkan — ini sengaja" diingat (`aturanToko/hargaSengaja`), gugur sendiri saat modal/harga berubah. Atur `aturanToko/harga` {targetPerKg, bulatLiter 500, bulatKemasan 1000, bulatKarung 100, langkahRp 50, ambangDampak 50000, bongkarKg (terukur), mdrPersen 30 = 0,30 %, mdrBatas 500000}. `ringkasanKasir` (ringkasan kasir HP) TIDAK diterbitkan ulang dari sini — itu urusan sistem lama. **25c:** sekarang ikut di kiriman terbit yang sama (lihat Putaran 25c).
+- **Katalog harga** (dikunci owner 18 Sep: gabungan Papan Kapur · Satu Kalimat · Timbang Dampak · Modal dan Pasar · Karung Dibelah · Label Rak): katalog = TIGA koleksi sistem lama (`katalogHargaKarung` per kg · `katalogHargaKemasan` per unit · `katalogHargaLiteran` per liter) — dokumen persis `simpanHarga*` index.html + kolom baru `modalSaatSetel` (harga beli terbaru saat harga disetel; dokumen lama membacanya dari kedatangan terakhir sebelum `diubahPada`). Baris = tiap merek × satuan yang ada di katalog atau di buku stok. **Perubahan = DRAF** (`aturanToko/hargaDraf`, ikut ke semua perangkat) sampai **TERBIT = satu writeBatch** untuk semuanya (katalog + draf kosong + label rak + `hargaTerbit`) — kasir tidak pernah melihat katalog separuh baru separuh lama; draf rugi → dua ketukan. Modal = modal rata-rata buku (sama dengan laba, neraca, layar HPP; kemasan = dari adukan: beras + kantong + upah), harga beli terbaru = pembanding. RUGI hanya bila modal > harga (tegas); harga = modal = "untung nol"; "modal naik sesudah harga disetel" = dimakan. Target untung bawaan = rata-rata untung katalog karung yang berlaku (bukan angka karangan). **Papan** = papan kapur (sisi owner: draf/rugi/lubang ditandai; sisi pembeli: hanya yang terbit) + teks daftar harga WhatsApp; **Kalimat** = perintah massal dari harga SEKARANG, dibulatkan searah; **Dampak** = selisih × terjual 30 hari (anggapan pembeli tidak berkurang DISEBUT); **Pasar** = catatan owner harga toko lain (`hargaPasar`, tak pernah ke kasir); **Belah** = modal sampai toko (beras + bongkar & ongkir kedatangan, sudah di modal per kg — HG-4 3 Des: tidak dipotong lagi) / kantong+upah / potongan QRIS di atas batas / tinggal di toko (menutup); **Label** = harga terbit meninggalkan tugas ganti label (yang diingat = angka yang masih tertulis). "Biarkan — ini sengaja" diingat (`aturanToko/hargaSengaja`), gugur sendiri saat modal/harga berubah; "Memang tidak dijual" (belum ada harga) gugur hanya saat harganya diisi — modal bergeser tidak menagihnya lagi (HG-9, 9 Des). Atur `aturanToko/harga` {targetPerKg, bulatLiter 500, bulatKemasan 1000, bulatKarung 100, langkahRp 50, ambangDampak 50000, bongkarKg (terukur), mdrPersen 30 = 0,30 %, mdrBatas 500000}. `ringkasanKasir` (ringkasan kasir HP) TIDAK diterbitkan ulang dari sini — itu urusan sistem lama. **25c:** sekarang ikut di kiriman terbit yang sama (lihat Putaran 25c).
 - **Bon pemasok** (dikunci 18 Sep: Tusukan bon · Jatuh tempo · Buku bon): bon dari mesin beku `hitungUtangPemasok` (sisa = nilai − Σ bayar; yang dibayar sebagian TETAP di daftar). Bayar = `utangPemasokMutasi {tipe bayar, pemasok, nominal, catatan, bonId, bonTanggal}` persis `simpanBayarBon` + kolom baru `dari` (laci/brankas/rekening), `biayaAdmin`, `adminNama`; biaya admin transfer = `pengeluaranHarian {kategori toko, dariBayarBon}` dalam batch yang sama (biaya toko → laba berkurang segitu; bayar bonnya sendiri tidak menyentuh laba). Satu pembayaran = satu bon, ≤ sisa bon; bon tertua cuma saran. Uang toko = TOTAL `kasPada` (sistem lama tidak memisahkan saldo per kantong; tanpa titik kas tidak dibandingkan). Urungkan ≤ 90 detik menghapus bayar + adminnya. Bon lama = `{tipe saldoAwal, bonTanggal|null}` (utang bertambah; uang/stok/laba tidak). **Tempo** = kartu pemasok > tempo umum (`aturanToko/catatStok.tempoHari`, bawaan 21 = angka Atur Barang masuk) — dipakai juga Menu & Pengingat (satu kebenaran); bon tanpa tanggal tidak diramal. Kartu = `pemasokCatatan {id kunci, nama, kontak, catatan}` + kolom baru `orang`, `tempo`. Atur `aturanToko/bonPemasok` {dekatHari 7, admin [{nama, n}]}.
 - **Belanja** (dikunci 18 Sep: Isi truk · Kapan habis · Daftar): rumus `hitungSaranBelanja` sistem lama (habis ≤ ambang hari → butuh laju × target − sisa, ke atas ke karung yang biasa dipakai merek itu; laju = `hitungLajuPakai`; tanpa laju tidak ditebak). Harga = harga terakhir per pemasok dari kedatangan (tanggalnya selalu ditulis); kebiasaan bayar pemasok = 3 kedatangan terakhir (bon vs tunai → "jadi utang, jatuh tempo ±…" vs "perlu uang, dibandingkan kas"). Muatan truk bawaan = **median berat 12 kedatangan terakhir** (terukur, disebut), owner boleh mengubah. "Penuhi truknya" menambah karung ke merek yang paling cepat habis sesudah pesanan (tanpa laju tidak ikut). Daftar yang disusun = localStorage perangkat; **kirim** = WhatsApp (nomor dari kartu pemasok; tanpa nomor WhatsApp yang bertanya) + dokumen `pesananPemasok {pemasok, baris, karung, kg, rp, status menunggu, teks, keNomor}`; "sudah datang" dibaca dari kedatangan pemasok itu SESUDAH pesanan (Barang masuk), atau ditandai/dibatalkan tangan. Atur `aturanToko/belanja` {ambangHari 7, targetHari 14, muatanKg}.
 - Koleksi baru: `hargaPasar`, `hargaTerbit`, `pesananPemasok` (owner saja). Belum: pesan WA otomatis/terjadwal, bon pemasok di tablet karyawan, harga tetangga sebagai data (tetap catatan).
@@ -197,7 +199,7 @@ Bentuk dari kanvas Layar Kerja Uang yang dikunci owner 17–18 Sep: K1 Pita Laci
 - **K2**: `absenKaryawan` (hari kerja per orang per bulan) · upah SEJAK TERAKHIR DIBAYAR (slip terakhir → bulan lama yang dibayar → hari kerja pertama) · bayar = baris `rincianGaji` berkunci **"Nama · tanggal bayar"** di `biayaBulanan` bulan-bulan tercakup (kunci bertanggal supaya mesin lama tidak mengalokasikan potongan "Potong gaji" lama ke baris ini dan dua pembayaran sebulan tidak saling menimpa) + kasbon `bayar` **'Dipotong upah'** (kas MASUK sebesar potongan, sehingga kas bersih = yang diterima) + `slipUpah`. AWAS: layar Bulanan sistem lama menimpa `rincianGaji` dengan nama tetapnya bila dipakai menyimpan bulan yang sama.
 - **K3**: setor/tarik = `modalOwner` + `tempat`; pinjaman owner = `modalOwner` setor `pinjaman: true` (uang masuk) + `utangOwnerMutasi` saldoAwal `pinjaman: true` (utang timbul tanpa laba) — modal tertanam sistem baru tidak menghitung dokumen pinjaman (sistem lama menghitungnya sebagai setoran, tidak diperbaiki); kasbon → prive & saling lunaskan memakai `caraBayar 'Potong gaji'` + `alih` (mesin: bukan uang masuk) dan `utangOwnerMutasi` saldoAwal NEGATIF.
 - **K4**: `pindahUang {dari, ke, nominal, alasan, biayaAdmin}` + admin = `pengeluaranHarian` toko `dari` sumber (`dariPindah`); daftar biaya admin = `aturanToko/bonPemasok.admin` (satu daftar dengan Bon pemasok). Rutin dari isi SAAT INI (`aturanToko/pindahUang.jaga`).
-- **K5**: SEMUA langkah ditulis sekaligus saat "Tutup hari": `tutupHari` (bentuk lama + `sistemBaru`, `dihitung`, `mdr`, `sisihJadi`, `amankanJadi`, `timbang`), `amplopLaba am-`, `setoranKas st-` & `modalOwner mo-st-` nol, `pengeluaranHarian mdr-` (potongan QRIS jadi biaya; perkiraan tarif Atur harga atau sebenarnya), `penyesuaianStok dariTutup`, `pindahUang pd-`, `pengaturan/titikKas` = isi SESUDAH tutup. kasFisik* = isi saat dihitung (Σ fisik − seharusnya = selisih laci). Tutup ulang: sisihan/amankan yang sudah ditulis TETAP (uangnya sudah pindah), yang dikerjakan lagi menambah, MDR diganti. Draf per hari di localStorage `miqbal_baru_draf_tutup`.
+- **K5**: SEMUA langkah ditulis sekaligus saat "Tutup hari": `tutupHari` (bentuk lama + `sistemBaru`, `dihitung`, `mdr` {`kira`, `jadi`, `nyata`, `pilih` · potongan yang dibawa tutup ulang + `dibawa`, `kiraTadi`}, `sisihJadi`, `amankanJadi`, `timbang`), `amplopLaba am-`, `setoranKas st-` & `modalOwner mo-st-` nol, `pengeluaranHarian mdr-` (potongan QRIS jadi biaya; perkiraan tarif Atur harga atau sebenarnya), `penyesuaianStok dariTutup`, `pindahUang pd-`, `pengaturan/titikKas` = isi SESUDAH tutup. kasFisik* = isi saat dihitung (Σ fisik − seharusnya = selisih laci). Tutup ulang: sisihan/amankan yang sudah ditulis TETAP (uangnya sudah pindah), yang dikerjakan lagi menambah; merek yang tidak ditimbang ulang DIBAWA (TH-5: penyesuaiannya tetap, baris `timbang` bertanda `dibawa`); MDR diganti HANYA bila langkah Uang QRIS dipilih lagi (belum / beda / sudah masuk) — tidak dipilih = potongan tadi DIBAWA (T2): `pengeluaranHarian mdr-` lama dibiarkan (tidak ditulis ulang, tidak dihapus), titik rekening tetap, Uang QRIS tidak masuk "tidak dikerjakan", `tutupHari.mdr.dibawa` = jam tutup asal (ikut ke tutup ulang berikutnya), `mdr.kiraTadi` = perkiraan potongan saat itu; QRIS yang berubah sejak itu DISEBUT di lembar, rekap & kabar, angkanya tidak diganti diam-diam. Draf per hari di localStorage `miqbal_baru_draf_tutup`.
 - **K6**: tujuh langkah berurut; LATIHAN tidak menulis apa pun; SUNGGUHAN hanya bila tahun sudah lewat 31 Des. Langkah 4 MENYUSUN saldo pembuka (dokumen persis `tulisSaldoPembuka`; `hppPerUnit` kemasan tidak dibulatkan) dan membandingkan 12 baris sebelum vs sesudah; KUNCI = tulis pembuka + `pengaturan/titikKas` 31 Des + `pengaturan/tutupBuku` + `tutupBukuAcara` DULU, lalu pindahkan dokumen tahun (tbDaftarKoleksi) ke koleksi **arsipTahun** per 200 (`arsipkanBerkas`, langsung ke server, bukan dihapus), lalu dibandingkan lagi dari mesin (1 Jan). "Batalkan" (sampai selesai) = `bacaArsip` + `pulihkanBerkas` + cabut pembuka + titik sebelumnya. arsipTahun sengaja TIDAK di KOLEKSI (ribuan dokumen).
 - Koleksi baru: `pindahUang`, `absenKaryawan`, `slipUpah`, `tutupBukuAcara` (+ `arsipTahun` tak dimuat); aturan owner: `aturanToko/{uangKeluar, upah, pindahUang, tutupHari, tutupBuku}`. Uji `alat-uji/uji_uang_baru.py` 120 skenario / 40 kontrol positif (identitas kantong = kasPada di tiap langkah), masuk CI. Yang dilihat di peramban hanya SIMULASI cadangan 22 Sep (titik kas disetel tangan di localStorage).
 
@@ -412,6 +414,21 @@ Peta Tahap 0 & keputusan owner: `docs/peta-stok-merek.md` (§13 = keputusan 27 S
 - **Bagian 3 — Arsip produk** (`arsip-logika.js`, dokumen `aturanToko/produkArsip`): nama/kemasan yang habis → Isi / Arsipkan / Hapus (hapus hanya kalau
   tidak pernah bertransaksi). Arsip hilang dari rak Jual, katalog harga, label, dan katalog HP kasir (`kkIsi` = `susunIsiKatalogKasir` lalu disaring —
   fungsi salinannya tidak diubah); riwayat & laporan tetap. Harga › Produk arsip untuk memulihkan; barang masuk atas nama arsip bertanya pulihkan / varian.
+  **3b (owner 8 Des 2026) — HAPUS PERMANEN dari daftar Arsip**: Produk arsip bisa dicentang banyak → "Hapus permanen N" → "YAKIN hapus N nama? KETUK LAGI"
+  (owner saja; rules tidak berubah). Entri arsipnya DITANDAI `hapus: true` + `hapusTanggal/hapusJam/hapusOleh` di dokumen yang sama (bukan dibuang), jadi
+  semua saringan arsip tetap menyembunyikannya (tablet ikut — `produkArsip` sudah terbaca staf sejak rules v8). Saringan tambahan khusus nama dihapus
+  (`arPemeriksaHapus`, `arSaringBukuKarung/Kemasan` — buku NOL saja; buku yang berisi lagi tetap tampil): Laporan › Harga beli (kelompok yang semua namanya
+  dihapus; jualannya tetap ikut omzet & disebut), daftar Stok (`daftarBarang` → Gudang, Dasbor, stok minimum, cek pesanan), Stok › HPP, Stok › Cocokkan
+  (tumpukan & kemasan), Stok › Kartu stok, Stok › Tempat (Atur tempat tetap membersihkan peta nama tersembunyi bila tempatnya dibuang), Jual › Retur tanpa
+  nota (retur atas nama itu: pulihkan dulu), Beranda, Kelas mutu, Jenis beras, Cari di Menu, pemetaan HET yatim. Dibuang: harga katalognya +
+  draf/label/"sengaja" (bukan jenis beras & kelas mutu); dokumen katalog kemasan ukuran u = juga harga karung utuh beras senama, jadi dibuang hanya bila tidak
+  ada pemilik hidup lagi (`arPemilikKemasanHidup`: kemasan senama belum dihapus permanen, atau beras senama yang masih punya buku / buku per ukuran / harga
+  per kg). Ditolak SELURUHNYA bila satu saja belum diarsip, bukunya belum nol (juga buku per ukuran, karung belakang wadah, kemasan adukan dibuka), di
+  keranjang / nota parkir perangkat ini, pesanan pelanggan belum selesai, order rutin jalan, pesanan ke pemasok menunggu, atau wadah aktif (isi wadah /
+  literan langsung tanda owner / nama wadah — dibaca layar lewat `arKonteks` harga.js); keranjang, parkir, pesanan, order rutin, dan isi wadah dicocokkan
+  dengan SEMUA buku milik nama itu (`arBukuMilik`: juga 'Merek 25 kg'). Tiap sebab menyebut jalan keluarnya (nama wadah: ganti nama wadahnya, atau biarkan
+  di arsip). Centang yang basi dilepas (`arPilihHapusSah`: N di tombol = yang dikirim; di ketukan YAKIN berhenti dulu dengan kabar). Paling banyak 120 harga
+  katalog sekali kirim. Daftar & Pulihkan (kembali ke Produk arsip, harga tidak kembali): Menu › Toko ini › Riwayat & batal › **Nama dihapus**.
 - **Bagian 4 — ½ karung** (`setengah-logika.js`): kemasan 50 kg hasil campuran → "jual ½ (25 kg)"; buku lewat jalur pemecah Adukan (1 × 50 → 2 × 25) di
   kiriman yang sama dengan notanya (putaran 28b: juga saat merinci karcis kasir — pemecah bertanggal & berjam karcis, tarik balik rincian mencabutnya); harga 25 kg = katalog, belum ada → usul ½ harga 50 kg dibulatkan ke atas ke Rp100 (owner boleh ubah, ikut disimpan).
 - **Bagian 5 — Wadah bernama** (`wadah-bernama-logika.js`): wadah = tempat bernama, harga per liter melekat pada wadah. Literan wadah dipecah jadi baris
@@ -420,7 +437,7 @@ Peta Tahap 0 & keputusan owner: `docs/peta-stok-merek.md` (§13 = keputusan 27 S
   menggantikan Putaran 10). Katalog: baris liter hanya wadah + merek **literan langsung** (aturan wadah `literanLangsung`, terbaca karyawan);
   tab **Literan** (harga liter yang tidak dipakai bisa DIHAPUS di sana: dokumen katalognya saja, riwayat terbit & nota tetap). Barang masuk & varian menolak nama wadah/kelas kecuali `merekKarung` (Aturan wadah). Ganti nama wadah membawa isi, karung terbuka &
   harga liter. Peralihan: isi & baris lama tanpa komposisi tetap milik nama wadahnya (nama lama dijual sampai habis, lalu diarsipkan).
-- Uji: `uji_cocokkan_terpisah.py`, `uji_varian_merek.py`, `uji_arsip_produk.py`, `uji_setengah_karung.py`, `uji_wadah_bernama.py` (+ kontrol, CI).
+- Uji: `uji_cocokkan_terpisah.py`, `uji_varian_merek.py`, `uji_arsip_produk.py`, `uji_arsip_hapus.py` (3b), `uji_setengah_karung.py`, `uji_wadah_bernama.py` (+ kontrol, CI).
 
 ## Putaran 28 — wadah punya stok sendiri (28 Sep 2026, PR #47 dan #48 di-merge ke main)
 
@@ -665,6 +682,10 @@ logika tanpa DOM di `js/layar/kendali-biaya-logika.js`. Lima bagian dalam satu l
 4. **Pemicu biaya** per satuan, bulan ini vs bulan lalu: biaya toko/kg terjual · HPP/kg · harga jual/kg · margin/kg (arah dibalik: turun = buruk) · harga beli/kg
    kedatangan · bongkar/kg kedatangan (tertanam di HPP, disebut supaya kelihatan) · potongan QRIS % omzet QRIS · biaya karyawan/hari kerja (dibayar + belum
    dibayar + di luar upah, ÷ hari gaji + hari menggantung) · harga kantong/lembar · susut/kg. Naik di atas ambang pemicu → disebut.
+   lintas-beda-hitung-T1 (4 Des 2026): bulan BERJALAN, biaya PER KG (pemicu biaya toko/kg, "per kg terjual" Laporan › Biaya, upah/kg & tagihan/kg per baris)
+   memakai biaya sampai hari ini (`ugLabaBersih` awal bulan → hari ini: jatah gaji & tagihan dibagi rata per hari), bukan jatah sebulan penuh ÷ kg yang baru
+   beberapa hari terjual — dulu awal bulan selalu berbunyi "biaya per kg NAIK" palsu. Kolomnya (`biayaTokoKg` · `semuaBiayaKg` · `jatahKg`) hanya ada di bulan
+   berjalan sebelum hari terakhirnya dan tidak ikut potret tutup buku; laba, biaya sebulan, lampu anggaran, tren, titik impas & `kbBiayaKgBulan` tidak berubah.
 5. **Titik impas & peringatan** — omzet impas = biaya di bawah margin ÷ rasio margin (margin ÷ omzet ber-HPP, nota tanpa modal disebut tidak ikut); per bulan &
    per hari vs omzet nyata per hari; "sampai hari ini" dari mesin (awal bulan → hari ini): menutup atau kurang berapa & omzet tambahan yang dibutuhkan.
    Peringatan berurutan (awas dulu): lampu, pos tetap belum dicatat, upah belum dibayar, susut ≥ 20 % margin (tanpa toleransi), > 25 % harian belum dipilah,
@@ -778,6 +799,8 @@ peringatan kalau karung di belakangnya habis ("ambil dari tumpukan gudang?").
   Karung baru dari tumpukan baru ditanya (ketukan kedua) sesudah karungnya bersih 0. Berlaku di `hitungTakar` / `susunTakarWadah` (− / +, termasuk karung lama bernama
   merek yang masih bersisa) dan `wbSusunIsiUlangTiga` (tiga ketukan: pilihan merek & takaran dipertahankan sesudah tuang seadanya supaya ketukan berikutnya langsung
   bertanya karung baru; takaran kg dikurangi yang sudah dituang).
+  **SBW-5 (8 Des 2026)**: di tiga ketukan (logika & panel `blokTiga`) seadanya dihitung DULU, lalu batas menggunung diperiksa dengan kg yang benar-benar dituang — wadah
+  berisi + sisa karung di belakang < 1 karung tidak lagi ditolak "melebihi" karena dihitung 1 karung penuh.
 - Uji: `uji_wadah_satu_buku.py` bagian 15–16 (12 pemeriksaan) + 6 kontrol + 3 pemeriksaan statis layar/CSS; skenario lama `uji_jual_baru` (P, O, R) & `uji_wadah_satu_buku` (§9)
   yang dulu mengunci "karung baru dibuka otomatis untuk menambal" ditulis ulang mengikuti aturan habiskan-dulu; `uji_stok_baru`, `uji_wadah_stok_sendiri` tidak berubah
   (deretanKarung lama tetap dipakai panel − / + di Jual).
@@ -1112,7 +1135,8 @@ baru/
                         2026 atas izin owner ("boleh mesin"); sidik tetap 26/26 & 91/91
   js/layar/jual-logika.js   logika Jual tanpa DOM (diuji di jsc); wadah-jual-logika.js (wadah dijual, harga jual wadah), struk-logika.js (struk kertas/WA + aturan otomatis)
   js/layar/jual.js          gambar & ketukan
-  js/layar/wadah-panel.js   panel isi ulang wadah bersama Jual & Stok (takar demi takar sejak putaran 8; 39: tiga ketukan, kepala buku, pita tandai)
+  js/layar/wadah-panel.js   panel isi ulang wadah bersama Jual & Stok (takar demi takar sejak putaran 8; 39: tiga ketukan, kepala buku, pita tandai; 3c: blok sisa buku)
+  js/layar/sisa-buku-logika.js   sisa buku karung (< 1 karung) → taruh di belakang wadah / tuang ke wadah literan, lalu bisa diarsipkan (owner 8 Des 2026, 3c), tanpa DOM
   js/layar/stok-logika.js, stok-catat-logika.js (ST1/ST3), stok-adukan-logika.js (ST2), stok-karantina-logika.js, stok-kantong-logika.js (ST4), stok-tempat-logika.js (ST5), stok-hpp-logika.js (ST6)   logika Stok tanpa DOM
   js/layar/wadah-bernama-logika.js (komposisi wadah per merek asal, literan langsung, ganti nama wadah; putaran 28: stok wadah sendiri, pindahan awal, katalog kasir; putaran 39: karung belakang = buku sendiri, isi ulang tiga ketukan, aktivasi per wadah, komposisi turunan, cek wadah, selisih dua angka) · varian-logika.js · arsip-logika.js · setengah-logika.js   putaran 27, tanpa DOM
   js/layar/stok.js          gambar & ketukan layar Stok
@@ -1173,6 +1197,7 @@ Tanpa `?cadangan=`, halaman memakai Firestore toko dan meminta sandi owner (dite
 | `alat-uji/uji_cocokkan_terpisah.py` (+ `--kontrol`) | 27·1: 23 skenario cocokkan tumpukan vs wadah (selisih ke merek asal, susut wajar, isi ulang lupa, rantai stok tidak bergeser) + 16 kontrol; asap: 8 wadah di cadangan dicocokkan |
 | `alat-uji/uji_varian_merek.py` (+ `--kontrol`) | 27·2: 21 skenario varian (batas owner, sama/beda mutu, kolam lama byte-sama, jenis ikut induk, harga varian, induk tanpa nama kelas; owner 7 Okt: varian dari Harga saat induk berstok — ikut / kosong, koreksi kedatangan atau pindah buku, pita Barang masuk; tinjauan E1: buku induk lahir 0 kg di jalur koreksi, koreksi / hapus kedatangan di buku yang sudah bergerak ditolak + pindah buku sisa) + kontrol; asap: tiap merek bermodal jadi varian, nama kelas ditolak, tiap merek berstok "ikut" → nilai stok sama, koreksi/hapus kedatangan nyata yang lolos tanpa stok hantu |
 | `alat-uji/uji_arsip_produk.py` (+ `--kontrol`) | 27·3: 19 skenario arsip (hanya yang habis, hilang dari rak/katalog/label/katalog HP kasir = penyusun sistem lama (pembantu.js, terkunci sidik) minus arsip, hapus tanpa transaksi, pulihkan) + 13 kontrol |
+| `alat-uji/uji_arsip_hapus.py` (+ `--kontrol`) | 3b (owner 8 Des 2026): hapus permanen nama arsip — penjaga (buku, keranjang, parkir, pesanan, order rutin, pesanan pemasok, wadah — kode `arKonteks` harga.js dijalankan), tanda di dokumen arsip, harga katalog dibuang (jenis beras tetap), dua ketukan, batas sekali kirim, nama hilang dari Jual/katalog/kasir/Stok/HPP/Cocokkan/Kartu stok/Tempat/Retur tanpa nota/Laporan › Harga beli/Kelas mutu/Jenis beras/Cari/Beranda/HET, kemasan senama beras hidup tidak membuang harga karungnya, centang basi, laba & neraca byte-sama, pulihkan dari Menu + statis layar/gerak/rules; asap cadangan: semua yang lolos dihapus, laba Agu–Des & neraca tiap akhir bulan byte-sama |
 | `alat-uji/uji_setengah_karung.py` (+ `--kontrol`) | 27·4: 18 skenario ½ karung (harga, langit-langit 50 kg, pemecah Adukan satu kiriman, modal dipindah utuh, batal; 28b: saat merinci karcis — pemecah bertanggal & berjam karcis, tarik balik mencabutnya) + 14 kontrol |
 | `alat-uji/uji_wadah_bernama.py` (+ `--kontrol`) | 27·5: 28 skenario wadah bernama (NG 30 + Kumala 20 → 5 L memotong buku 3 : 2, HPP tertimbang, tanpa buku nama wadah, identitas, struk satu baris, karcis, katalog, kelas ditolak, ganti nama, hapus harga liter tidak dipakai) + 21 kontrol; asap cadangan + ASAP GLOBAL omzet/laba/neraca tiap bulan byte-sama dengan main |
 | `alat-uji/uji_buku_ukuran.py` (+ `--kontrol`) | 28: 19 skenario buku per ukuran (barang masuk memisah 25 kg merek dua ukuran, nama ukuran tak boleh diketik, koreksi tetap, rak/retur/katalog kasir/harga dari buku ukuran, pisah stok lama dengan hitungan + dua ketukan, nilai & laba tetap, karung terbuka 25 kg, jenis ikut induk) + 14 kontrol; asap cadangan: merek dua ukuran dipisah tanpa menggeser nilai stok & laba |
@@ -1325,6 +1350,8 @@ sisa lama tercatat lebih/susut lewat jalur isi ulang, hapus karung habis, kembal
   lagi → tekan tombolnya dulu. Ketuk dari SATU perangkat (dua perangkat bersamaan = dua kali pindah; id dokumen acak).
 - Σ nilai stok bisa bergeser sedikit saat pindah balik ke merek yang sudah terjual (rata-rata modal mesin) — keputusan owner no. 42; laba tetap.
   Data toko 1 Okt: 8 karung, 231 kg; geser nilai kecil (di bawah batas asap), laba tetap (asap uji_wadah_satu_buku).
+  Itu cara rata-rata (saklar FIFO mati). Saklar FIFO nyala (toko sejak 11 Okt; buku wadah ikut sejak SBW-3, 8 Des) = pindah masuk jadi lapisan baru, Σ nilai
+  stok tidak bergeser — kecuali buku minus / pindahan bertanggal mundur (`docs/peta-wadah-satu-buku.md` §8.5 butir Nilai stok).
 - Uji `uji_wadah_satu_buku.py` blok 12t (tertutup, hanya sisa lama, berdiri, keadaan sebelum tombol ditekan, Cocokkan & kalimat, Papan Kapur) + asap data toko; kontrol +11;
   `uji_cocokkan_terpisah.py` asap membereskan kartu dulu sebelum mencocokkan semua wadah.
 
@@ -2407,18 +2434,21 @@ awal (`hitungStokKarungPerMerk.hppTerakhirPerKg`); keputusan 13 Sep "harga beli 
   dihitung sampai hari ≥ hari mulai (`mfMasaBerlaku`: masa berjalan ATAU masa yang sudah ditutup di `modalFifoMasa`). Merek karung dijejer jadi lapisan: sisa sehari sebelum mulai bernilai rata-rata saat itu (nilai rak
   TIDAK melompat) + kedatangan & adukan sesudahnya, urut tanggal lalu id. Sisa = lapisan terbaru → `hppTerakhirPerKg` = NILAI sisa per kg (neraca,
   nilai rak, tutup buku tetap `sisa × hppTerakhirPerKg`); `hppKeluarPerKg` / `hppKeluar(st, kg, sudah)` = modal barang yang keluar berikutnya.
-  `hppRataPerKg` = angka lama (pembanding). Kunci `Wadah …` tetap rata-rata.
+  `hppRataPerKg` = angka lama (pembanding). Kunci `Wadah …` ikut FIFO sejak SBW-3 (owner 8 Des 2026: "Literan FIFO jangan pakai average"): lapisannya =
+  isi ulang wadah (takar / tuang balik, berurutan) — dulu rata-rata seumur buku.
 - **Titik keluar** yang memakai `hppKeluar` / `nilaiSelisihKg`: nota Jual & rinci karcis (`pecahItemsWadah`, dua baris merek sama berurutan, kantong
   literan & wadah repack tetap ditambah), adukan, takar ke wadah (`wbDokPindah`), cocokkan tumpukan & wadah, karung habis di deretan, karantina kembali,
   untung tipis di Menu, kartu modal (margin = harga jual − modal keluar berikutnya; koreksi harga dihitung ulang lewat mesin di cache sementara).
-  Pecahan wadah model lama (`dariWadah` ke merek asal) = `modalRataPerKg` (wadah campuran = rata-rata).
+  Literan dari wadah (buku `Wadah …` maupun pecahan model lama ke merek asal) = isi yang paling lama masuk dulu, berurutan dengan baris lain di nota /
+  keranjang (SBW-3; dulu `modalRataPerKg` = rata-rata, kini dibuang); modal wadah di rak & Harga (`wbModalPerKg`) dan bongkar wadah membaca depan antrean yang sama.
 - **Saklar mati = angka lama persis** (semua uji lama lulus; asap data toko: mesin sama persis dengan tanpa setelan).
 - Uji: `alat-uji/uji_modal_fifo_baru.py` (+ `--kontrol`). Asap cadangan 9 Okt: saklar dijadwalkan besok → 56 merek karung, nilai rak Rp81.701.784 →
   Rp81.701.784 (tidak bergeser); pembanding seandainya FIFO sejak 15 Sep: Rp81.684.858. Ritual tutup buku dengan FIFO menyala
   (`uji_tutup_buku_bertahap.py --asap` atas salinan cadangan bersaklar 15 Sep): LULUS, 14 baris sama persis.
 - **Tinjauan adversarial 9 Okt (workflow, 24 temuan lolos sanggah) — FIFO yang ditambal:** (1) retur karung utuh saat FIFO menyimpan `hppKembali`
   (irisan depan antrean SAAT retur, `capModalKembali` di retur-logika) dan `hppTaksiranRetur` (pembantu, MEMBEKUKAN ULANG) membacanya — laba bulan retur
-  tidak bergeser oleh penjualan sesudahnya; retur tanpa kolom itu = modal rata-rata (`hppRataPerKg`), saklar mati = rumus lama persis. (2) mematikan
+  tidak bergeser oleh penjualan sesudahnya; retur tanpa kolom itu = modal rata-rata (`hppRataPerKg`) menurut buku SAMPAI hari retur (SBW-7, owner 8 Des 2026: dulu buku hari ini — laba bulan
+  retur bergeser tiap adukan / kedatangan baru; retur kemasan utuh kini juga menyimpan `hppKembali`), saklar mati = rumus lama persis. (2) mematikan
   saklar yang sudah berjalan MENUTUP masanya (`catatStok.modalFifoMasa [{mulai, selesai}]`, selesai = hari mematikan) — mesin (`mfMasaBerlaku`) tetap
   FIFO untuk buku sampai hari di dalam masa itu, jadi neraca bulan lalu / terkunci tidak dihitung ulang; mulai besok rata-rata. (3) katalog HP kasir
   darurat, timbang cepat tutup hari, beberapa pindah buku merek sama dalam satu kiriman (aktivasi / pindahan awal wadah, pindah nama), modal baris
@@ -3455,7 +3485,9 @@ Owner 26 Nov 2026 memilih satu paket (A + B + C). Halaman saja — tanpa APK, ta
   Lembar berisi isian yang sedang dikerjakan tidak ditimpa.
 - **B · keadaan nota saat struk di-scan.** Struk yang dibuka DARI SCAN (`bukaStruk({ …, scan: true })` → `strukScan`) menampilkan pita `pita-scan`
   (`pindai-logika.js` › `spKeadaanNota`, angka dari penyusun yang sudah ada — tidak ada angka baru): NOTA ASLI & berlaku / SUDAH DIBATALKAN / SUDAH DIKOREKSI,
-  tanggal + umur + nama, total menurut data ("kalau angka di kertas beda, yang benar angka ini"), retur yang sudah terjadi (`notaAsalId`), lunas saat beli /
+  NOTA ASLI · sebagian (JLC-1: sebagian baris dibatalkan / dikoreksi — total, bon, retur & titipan dari baris yang masih berlaku, sama dengan Riwayat; struknya
+  menjumlah baris hidup saja + "(N baris sudah … — tidak dihitung)"; bila uang diterima − kembali ≠ TOTAL tercetak "Total saat beli" = baris yang lahir saat beli
+  (tanpa `koreksiDari`) supaya struknya tetap menutup, `notaDariBaris` › `barisHidup` / `totalAsli` / `totalSaatBeli` / `sebagian`), tanggal + umur + nama, total menurut data ("kalau angka di kertas beda, yang benar angka ini"), retur yang sudah terjadi (`notaAsalId`), lunas saat beli /
   sisa bon nota ini (`pnNota`, menutup ke mesin) + lewat jatuh tempo / sisa faktur (`fkNota`), surat jalan + uang bayar di tempat yang belum pulang. Awas
   (merah) = tidak berlaku, lewat jatuh tempo, atau uang bayar di tempat belum pulang. Tombol **Bayar bon / Bayar faktur ›** (hak `terimaBon` diperiksa dulu)
   → Pelanggan › Bon orang itu dengan lembar bayar terbuka (`pelanggan.buka('bon', orang, null, { bayar })`): faktur nota itu terpilih + nominal = sisa
@@ -3599,7 +3631,8 @@ Owner: "gimana gua kirim pesan lewat mac/HP ke tablet?" → "Ya, bangun". Dulu o
   `kbSidik`/`kbBanding`: tablet berbunyi "Pesan dari owner"; `kbLonceng`: tablet = kabar baru (semua akun bukan-owner), owner = tiga pesan `terkirim`.
 - `lonceng.js` `lcKirim`: kotak "Kirim pesan ke tablet" di lembar lonceng owner (owner saja), lewat `tulisDokumen`.
 - `functions/index.js` **`kabarDariOwner`** (onDocumentCreated persetujuan) + `pesan.js` `pesanDariOwner`: push ke token `notifPerangkat` (semua, atau satu akun
-  bila `untukUid`). Rules tetap v17. Pasang ulang fungsi di Cloud Shell sesudah merge.
+  bila `untukUid`). Rules tetap v17. Pasang ulang fungsi di Cloud Shell sesudah merge. ARS-8 (4 Des 2026): `kabarDariOwner` & `kabarTablet` hanya mengirim
+  ke token akun tablet yang MASIH AKTIF (`uidAktif` = aksesAkun `aktif == true`, `pesan.js` `saringPenerima`) — akun yang dinonaktifkan (tablet hilang) tidak dikirimi.
 Alat uji: `uji_tablet_tampilan.py` (96, kontrol 32/32), `uji_titipan.py` (fungsi server: tiga pemicu, hanya membuang token mati).
 
 ## Obrolan di lonceng, logo M, kartu wadah ringkas (23 Nov 2026, cabang `paket/obrolan-logo-wadah`)
@@ -3629,7 +3662,7 @@ Setelan owner = satu dokumen `aturanToko/kpiLaba` (target harian, kas minimum, t
 |---|---|---|
 | 1 margin laba kotor % per bulan & per jenis | `laporan-logika.js` `jenisBulan` / `lpJenisRentang` (baris mesin laba; retur ikut jenis NOTA ASAL; ongkir → "lain"; penjaga: Σ jenis = laba kotor, omzet ber-HPP, omzet tanpa modal, jumlah baris) | Laporan › Laba › kartu Margin & mark-up · Dasbor |
 | 2 margin laba usaha % | `keManaLabaKotor`: laba kotor − biaya toko − biaya karyawan − potongan QRIS + susut; **identitas dijaga**: laba usaha − hapus buku ± lebih/kurang kas = laba bersih mesin | sama |
-| 3 margin laba bersih % + "sesudah perkiraan PPh final" | laba bersih mesin; `pjPerkiraanBulan` − uang keluar toko bertulis pajak/PPh bulan itu (sudah di biaya → tidak terpotong dua kali) | sama |
+| 3 margin laba bersih % + "sesudah perkiraan PPh final" | laba bersih mesin; `pjPerkiraanBulan` − uang keluar toko bertulis pajak/PPh bulan itu (sudah di biaya → tidak terpotong dua kali); pajak yang jelas bukan PPh (PBB, pajak rumah/tanah, kendaraan, reklame, restoran/hotel — `KL_BUKAN_PPH`, kecuali bertulis "PPh") tidak dihitung, dan keduanya disebut di baris PPh & kartu PPh (T3, perburuan bug 2 Des) | sama |
 | 4 saran harga & mark-up | `klSaranBaris`: modal satuan katalog (`hgSemua`) ÷ (1 − target), dibulatkan ke atas seperti usul; target per jenis = owner atau BAWAAN margin terwujud 3 bulan (`klTargetMargin` = `lpJenisRentang`); hanya saran | Harga › Katalog (lembar ubah + kartu Target margin) |
 | 5 pembanding BPS 9,84 % / 11,35 % (2016, termasuk angkut) | konstanta `KL_BPS` + sumber; grosir = karung utuh, ecer = kemasan · literan · repack | Laporan, Harga, Dasbor |
 | 6 GMROI per merek | `merekBulan` ÷ `stok-logika.js` `umNilaiRata` (sisa akhir hari × modal per kg buku, buku per tanggal = Umur & putaran) | Laporan › Laba › kartu GMROI |
@@ -4101,7 +4134,8 @@ bon eceran = **paket saran** (jatuh tempo per nota, hari tagih Sabtu, syarat bon
   (disalin dari PDF: tanggal di depan, angka sebelum saldo, DB/CR); PDF tidak dibaca langsung. Bentuk berkas diingat per tanda kepala (`crSusunBentuk`, paling banyak 8,
   di `aturanToko/rekening.bentuk`). Isi berkas TIDAK disimpan. `crCocokkan`: persis (arah sama, rupiah ≤ toleransi, hari ≤ toleransi; terdekat) lalu QRIS GABUNG
   (pencairan GoPay Merchant = Σ QRIS satu hari, atau Σ itu − potongan QRIS yang tercatat hari itu). Cocok saldo (`crHitungHasil` / `crSusunHasil`): bank − buku =
-  bawaan cocok sebelumnya + Σ baris mutasi yang tidak ada di buku (penjelasan berjenis: uang pribadi owner, biaya bank, … daftar owner) − Σ baris buku yang belum
+  penjelasan yang dibawa (UK-7: bawaan + penjelasan cocok sebelumnya, kecuali jenis sementara "Belum dicatat di buku" — BUKAN sisanya; hitungan rekening
+  lewat Catat isi rekening yang lebih akhir dari cocok itu = pangkal baru, bawaan 0, penjelasan bertanggal sebelumnya disebut terserap — `crPangkal`; cocok sebelumnya = `crSemuaHasil` terbaru menurut tanggal cocok, tanggal yang sama menurut urutan simpan di dokumen — `hasil` yang berlaku, lalu `riwayatHasil` — BUKAN jam simpan: cocok yang diulang esok pagi tetap yang terakhir) + Σ baris mutasi yang tidak ada di buku (penjelasan berjenis: uang pribadi owner, biaya bank, … daftar owner) − Σ baris buku yang belum
   dicek → sisa = belum terjelaskan. Hasil DISIMPAN di dokumen bulan itu (`hasil`, hasil lama turun ke `riwayatHasil` ≤ 5); **titik kas TIDAK ditulis** (yang mau
   menyetel buku: Pindah uang › Catat isi rekening). Pengingat `rekening` (bulan lalu belum dicocokkan · akhir bulan ini), Dasbor "N transaksi belum dicek · terakhir
   dicocokkan". Setelan `aturanToko/rekening` (toleransi hari 3, rupiah 0, jenis penjelasan) ikut riwayat setelan; `cocokRek-` DILEWATI riwayat setelan (`RSD_LEWAT_AWALAN`).
@@ -4170,7 +4204,10 @@ Label) · kalender = semua usulan + tambahan yang masuk akal (owner: "belum kepi
 
 - **Gudang — `baru/js/layar/gudang-logika.js` (awalan gd, BACA SAJA, tanpa sistem-logika).** `gdMinus` = buku minus dengan ambang yang SAMA dengan `minusBuku`
   (gerbang tutup buku: beras termasuk buku wadah ≤ −0,01 kg, kemasan & kantong < −0,001), rupiah = sisa × nilai per satuan neraca (`barisBuku`), urut terdalam,
-  yang belum bisa dinilai di belakang, 10 teratas (B49 B50). `gdBuang(bulan)` = baris `merekBulan` (susut & selisih kurang/lebih) dikelompokkan per JENIS beras
+  yang belum bisa dinilai di belakang, 10 teratas (B49 B50). **SBW-8 (8 Des 2026)**: daftar beras & kemasan minus kini SATU sumber `bukuMinusStok(sampai)`
+  (toko.js; `MINUS_BERAS_KG` −0,01 · `MINUS_KEMASAN_UNIT` −0,001) — dibaca `gdMinus`, `minusBuku`, kalimat tolak Neraca (`neracaPada`), tombol "cocokkan stok"
+  (`minusNeraca`), HPP periode (`shHppPeriode`) & Menu "kaya". Dulu Neraca memakai daftar mesin (sackMinus < −0,05 kg) sehingga buku −0,03 kg menahan tutup buku
+  tetapi tidak disebut Neraca. Kantong minus tetap BUKAN alasan Neraca menolak; objek `neracaPada` & rupiahnya tidak berubah (ASAP GLOBAL byte-sama). `gdBuang(bulan)` = baris `merekBulan` (susut & selisih kurang/lebih) dikelompokkan per JENIS beras
   (`jenisUntukMerk`) + kantong & bahan + retur tidak layak jual (kg + taksiran modal `hppTaksiranRetur`, nasibnya di karantina); penjaga: Σ rupiah = "Susut &
   selisih stok" Laporan (B53). `gdTugas` = sepuluh jenis tugas terbuka dengan tujuan layarnya (kabar barang masuk menunggu, pesanan ke pemasok belum datang,
   pesanan pelanggan belum dikirim, antar di jalan/gagal, karantina, opname rutin, cek mingguan, wadah perlu diisi, buku minus, kemasan lewat/dekat); pindah antar
@@ -4339,6 +4376,13 @@ buku tempat itu begitu tutup berikutnya menulis titik baru. Laci sudah aman seja
   `aturanToko` hanya terbaca owner, jadi di tablet buku uang membaca salinan lama apa adanya; koreksi patokan dari Barang masuk (uang kembali & potongan pemasok,
   `stok-catat-logika`) BELUM menulis jejak ini (pola sama, di luar butir ini); jejak batal 27 Nov (sebelum paket ini) tidak ditulis mundur — pertanyaan owner.
   Uji: `uji_kas_rekening` (UK-11 & T1), `uji_riwayat_uang` (T1), `uji_brankas_susulan` (penanda), `uji_laporan_baru` & `uji_tutup_buku_bertahap` (TS8).
+- **Isi tempat uang SEKARANG** (perburuan bug 2 Des 2026, uang-kas-T2): `ugIsiSekarang()` (uang-logika) = `ugSaldoDenganSusulan()` = titik kas sekarang + gerakan
+  sesudahnya + catatan susulan titik itu. Dipakai SEMUA pemeriksaan "cukup" (uang keluar, bayar tagihan, pindah uang, rutin, setor ke bank, kasbon / upah / bonus
+  karyawan, kas owner, Bon pemasok › Bayar, Barang masuk dibayar sebagian) dan tampilan isi tiap tempat (hero Uang, Pindah uang, Dasbor, Menu "uang toko di mana" —
+  angkanya kini jumlah rinciannya, kas minimum, dasbor publik, buku rekening cocok rekening). Dulu `saldoKantong()`: sesudah Tutup hari mengamankan laci (laci 0),
+  laci yang diisi lagi dari brankas malam itu tetap Rp0 → uang keluar dari laci ditolak "Laci cuma Rp0" sampai tutup berikutnya; uang keluar sesudah tutup tidak
+  mengurangi. `saldoKantong()` TIDAK diubah (identitas total = kas mesin; `cocok`/`mesin` tetap miliknya). Pengecualian yang tetap `saldoKantong`: cocok kas mesin
+  buku kas harian (`khBukuHari`) dan Catat isi tempat (`hitungTitikTempat`, menambah susulan sendiri). Uji: blok T2 `alat-uji/uji_brankas_susulan.py`.
 
 ## Paket sisa sensus — B94 · B68 · A74 · B35 · A47 · A121 (owner 27 Nov 2026, "Gua mau kelar semuanya"; cabang `claude/paket-kecil-sensus-23eb85`; tanpa rules baru, mesin beku tidak diubah)
 
@@ -4440,6 +4484,8 @@ per bulan** · arus kas **dua-duanya** (kartu arus kas + saklar Laba | Kas di ra
   terukur) · Dasbor — kartu **Rapor bulan** (`kRapor`, saklar Laba | Kas, diingat per perangkat) & **Arus kas bulan ini** (`kArusKas`), angka `penjualanKotor` &
   `kasBulan` (katalog, ikut saringan bulan); lampu target owner di kartu lama Hari ini (laba kotor hari ini: target sebulan ÷ hari, laju jam; karcis), Margin & target
   (margin kotor), Piutang — dan widget `marginBulan` / `piutangTotal` / `karcis` / `labaKotorHari` (`wgTempelAmbang`). Tanpa target = tampilan seperti dulu.
+  lintas-beda-hitung-T2 (4 Des 2026): rincian baris laba bersih bulan berjalan (Rapor bulan, Laba & Kas) = dua baris — "<bulan> (gaji & tagihan sebulan penuh)"
+  (`iniTeks`, angka kendaliBulan) dan "Sampai hari ini" (`sampaiTeks` = `labaSampai` titik impas); dulu angka sebulan penuh berlabel "(sampai hari ini)". Angka tetap.
 - Uji: `alat-uji/uji_rapor_bulan.py` (kotak pasir + statis + kontrol + asap cadangan toko). Riwayat setelan menamai dua dokumen baru.
 
 ## Paket P1 · KPI per kg, per minggu & deret bulanan — A3 · A112 · A113 · A114 · A115 · A116 · A130 · B6 · B7 · B133 (owner 27 Nov 2026, sensus ulang 27 Nov; tanpa rules baru, mesin beku tidak diubah)
@@ -4552,6 +4598,31 @@ akun staf tidak bisa menyimpan, owner dua ketukan + alasan · opname **didamping
   selisih cocokkan bukan pemakaian) ÷ hari tercatat 3 bulan selesai terakhir; bulan terakhir berubah tajam (< ½ / > 2× rata-rata) = laju bulan terakhir; tanpa pemakaian
   bulan terakhir & bulan ini = berhenti dipakai (tidak diramal, disebut). Beli = laju × hari bulan depan + cadangan (batas bawah hari stok P1, bawaan 7 hari) − perkiraan sisa
   awal bulan depan, dibulatkan ke karung penuh; rupiah = perkiraan × harga beli terakhir. Tanpa musim (kalimatnya tampil). Harga › Belanja kartu **Rencana beli <bulan>**.
+  **SBW-1 (8 Des 2026)**: nama IR64 berganti tiap kiriman, jadi berhenti dipakai = JUGA buku habis (≤ 0,004 kg) & tak ada beras KELUAR (terjual / diaduk / dipindah ke
+  wadah) `JENDELA_LAJU_HARI` (14) hari terakhir — angka yang sama dengan tanda 'lama' varian & laju Gudang, bukan angka baru. Nama tanpa pemakaian di
+  bulan acuan yang sudah dipakai bulan ini = arah `baru`, laju = pemakaian bulan ini ÷ hari berjalan. Karung yang dibuka ke belakang wadah lalu DIKEMBALIKAN ke tumpukan (baris
+  kartu `karung` ber-`dari` buku karung belakang / wadah) mengurangi pemakaian. Retur pembeli & karung kembali bukan tanda "masih dipakai".
+  **Rencana beli per KELAS (keputusan owner 9 Des 2026)**: patokan belanja owner = HARGA, bukan merek — nama merek / varian dari pemasok berganti tiap kiriman, jadi
+  ramalan per nama menyarankan nama yang tidak akan datang lagi. Tiap buku dikelompokkan `kmKelasMerk` (nama wadah, kelas tanpa wadah, peta owner, tebakan — tebakan
+  dipakai & DITANDAI di rincian); buku per ukuran ("Merek 25 kg") ikut kelas induknya tetapi jadi baris SENDIRI (karung 25 & 50 kg datang & dibeli terpisah) — kecuali
+  yang sudah DIGABUNG balik ke induknya (`ukuranDigabung`): pemakaiannya ikut baris induk (kelas, atau nama induk bila tanpa kelas), kedatangannya tidak menentukan
+  berat & patokan induk. Nama tanpa kelas berupa buku ukuran dibulatkan dengan karung ukurannya & "pilih kelas induknya (X) ›" membuka lembar induk. Pemakaian
+  kelas = Σ SEMUA anggota (nama yang bukunya sudah habis / berganti tetap ikut — pemakaian kelas bersambung), sisa = Σ sisa buku anggota; laju / arah / butuh /
+  cadangan / kurang = rumus yang sama di tingkat kelas (`hitung`, satu rumus untuk kelas & nama). Aturan 14 hari SBW-1 hanya untuk NAMA tanpa kelas; kelas berhenti =
+  bulan selesai terakhir & bulan ini tanpa pemakaian. Karung = berat yang PALING SERING datang di kelas itu dalam bulan acuan s.d. hari ini (seri → yang terakhir;
+  `sgBeratLazim`), disebut bila bukan 50 kg. Patokan harga = harga beli terakhir kelas (kedatangan nyata terbaru — riwayatModal anggota, kedatangan yang sama dengan
+  `kmHargaLaluKelas`; stok awal / saldo pembuka bukan patokan — kecuali kelas / nama tanpa kedatangan nyata sama sekali: "harga stok awal …" / "modal saldo pembuka 1 Jan
+  — bukan harga beli: kedatangan <tahun> sudah diarsip tutup buku"; kedatangan yang membawa beberapa nama sekelas = rata-rata tertimbang kg, disebut "rata-rata N baris")
+  per kg & per karung + tanggal, nama asal, pemasok, ▲▼ rata-rata vs rata-rata kedatangan SEBELUMNYA + pemasok lain; baris
+  ukuran = kedatangan buku ukurannya (tanpa kedatangan sendiri → harga kelas induk). Rupiah = karung × berat × patokan. Nama yang belum punya kelas (atau owner
+  memilih tanpa kelas) tetap per nama di bagian "Belum punya kelas" + "pilih kelas ›" / "Petakan kelasnya di Katalog › Kelas mutu ›". Kalimat
+  "Rencana beli <Bulan>: N karung · X kg · ±Rp… (K kelas + M nama)" — K = kelas UNIK (kelas yang juga dibeli karung per ukuran disebut di judul "N juga karung 25 kg").
+  Bentuk kembalian diperluas (`daftar` = baris kelas lalu nama, `kelas`, `nama`, `tanpaKelas`, `total.kelas/barisKelas/ukuranTeks/nama`, `patokan.nBaris/baris/
+  saldoPembuka`, `petakanKe`; field lama tetap), diingat per versi data & hari; riwayatModal membaca baris kedatangan dari satu lintasan per versi
+  (`hpKedatanganPerMerk`, stok-hpp-logika) — rencana tidak memanggil kmHargaLaluKelas / kmRiwayatKelas / kmAnggota. Kartu: baris kelas dilipat bawaan (juga sesudah
+  "tutup rincian", pindah keluarga, ke Kelas mutu), ketuk = rincian (anggota dipakai bulan acuan & bulan ini, buku ada / habis / sudah digabung, tebakan, 3 baris
+  kedatangan terakhir — kg terbesar dulu, pemasok lain); baris masuk bergiliran & rincian meluncur, diam bila "kurangi gerakan" / saklar Animasi.
+  Dijaga `alat-uji/uji_rencana_kelas.py` (logika + kartu harga.js ASLI di jsc + statis + kontrol + asap cadangan).
 - **Stok yang dipesan (B51)** `sgPesananRp(kini)`: pesanan pelanggan belum jadi nota (`pesananBelumTuntas`) ber-baris katalog × modal di buku (karung `hppTerakhirPerKg`,
   kemasan `hppRataRataPerUnit` = nilai neraca), sisa & kurang; pesanan tanpa barang katalog disebut. Tugas gudang baris pesanan + angka katalog `pesananRp`.
   "Dipegang" keranjang / struk parkir tetap per perangkat (bukan pesanan).
@@ -4796,9 +4867,14 @@ Termasuk mencatat, mengatur, ubah harga jika gua izinkan dari notifikasi. Semua 
   `susunTerbitSatu` (dokumen katalog sama dengan terbit owner; DI BAWAH modal ditolak); daftar belanja disetujui muncul di Harga › Belanja (kartu "Dari tablet").
 - **Kabar toko dari tablet** (`kabar-baru-logika` `kbKabarToko`, dipanggil `app.js` sesudah nota BARU akun itu): habis (stok buku ≤ 0,5 kg) · perlu dipesan (kelompok awas
   Belanja) · di bawah modal (harga baris < `hppTotalSaatJual`). Satu kabar per barang per jenis per hari; saklar owner di `aturanToko/peran.kabarTablet`.
+  SL-7 (4 Des 2026): buku yang sudah MINUS ditulis apa adanya ("… buku MINUS 12,4 kg sesudah nota … — perlu dicocokkan (Stok › Cocokkan)"), tidak dijepit jadi
+  "sisa 0 kg"; jenis & id tetap `habis` (minus sepele ≥ −0,05 kg = pembulatan, tetap "HABIS … sisa 0 kg").
+  SL-6 (4 Des 2026): owner menandainya dibaca TANPA balasan = tablet diam (`kbDibacaDiam`, aturan yang sama dengan push server `pesanPutus`): tidak berbunyi,
+  angka lonceng tidak naik, barisnya tetap tampil "dibaca owner". Dengan balasan tetap berbunyi; jawaban tugas tetap berbunyi (server masih mengirim push-nya).
 - **Kabar dari server** (`functions/jaga.js`, `functions/index.js`): `kabarJaga` (jagaLog dibuat → "Toko dibuka" / "Ganti jaga"), `periksaToko` tiap 15 menit 06.00–23.45
   WIB (belum dibuka lewat jam buka + telat · belum ditutup lewat jam tutup · tablet berdenyut lalu diam > menit putus · ditolak server · antrean menunggu dua pemeriksaan).
-  Sekali sehari per kejadian (`notifStatus/{tanggal}`, ditulis fungsi saja); tablet berdenyut lagi = putus berikutnya dikabarkan lagi. Kabar hitungan laci menyebut omzet
+  Sekali sehari per kejadian (`notifStatus/{tanggal}`, ditulis fungsi saja); tablet berdenyut lagi = putus berikutnya dikabarkan lagi. ARS-5 (4 Des 2026): yang dicatat
+  hanya kabar yang SAMPAI ke HP owner (`tandaiTerkirim`, hasil kirim per kabar) — tanpa token owner / Google gagal = dinilai ulang 15 menit lagi. Kabar hitungan laci menyebut omzet
   kotor & jumlah nota hari itu. Setelan: `aturanToko/kabarToko` (bawaan `SS_ATUR_BAWAAN.kabarToko` = `ATUR_BAWAAN` functions/jaga.js — dijaga uji).
 - **Absen jaga** (`app.js` `catatJaga`): satu `jagaLog` tiap PIN / sidik jari berhasil (akun staf, Firestore saja). Rekap 7 hari di Uang › Orang & upah (`jaga-logika`
   `jgRekapOrang`): "sampai" = jam orang berikutnya masuk; jaga terakhir = "tutup" (tidak ditebak); tanpa PIN ≠ tidak masuk. Hanya tampil, upah tidak berubah.
@@ -5019,6 +5095,30 @@ yang sudah dibereskan owner tidak hilang di tablet: tablet tidak boleh membaca k
   - Uji: `uji_menu_baru.py` L1a2 L1b L1c L3c L4b L10 (cek gudang lewat 23 Sep disimpan tablet) + logika kalimat per jenis & akun + statis `menu.css`; kontrol
     +13 (82/82). `periksa_rules.py` `periksa_v28_pita`: kepala rules & docs menyebut pita `koleksi ditolak server: pengingat` persis seperti `app.js` statusTeks yang
     digambar `jual.js`; kontrol +5.
+- **sistem-lonceng-T1 (sisa bug 4 Des 2026; keputusan owner 4 Des: "salinan kecil tanpa rules"):** Aturan pengingat owner (saklar, siapa yang diingatkan, hari
+  sebelum) dulu tidak berlaku di tablet — rules tidak memberi staf `aturanToko/pengingat`, `ssAtur('pengingat')` di tablet jatuh ke bawaan, jadi lonceng tablet tetap
+  berbunyi untuk jenis yang owner matikan dan untuk Penjaga laci yang owner cabut dari penerima (mis. kemasan dekat "baik dipakai sebelum"). Kini `susunAturSistem('pengingat')` mengirim DUA
+  dokumen dalam satu kiriman: dokumen pengingat + `aturanToko/peran` (sudah dibaca tablet) dengan kolom `pengingatTablet` = `ssSalinanPengingatTablet` — jenis
+  `SS_PENGINGAT_TABLET` saja: nyala, siapa, hari sebelum, selang opname & cek gudang (`SS_PENGINGAT_SALINAN_SELANG`); jenis khusus owner (pajak, setor, rekening,
+  peringatan uang, laci, kejutan) & tunda tidak ikut, tanpa rupiah. `ssAtur('pengingat')` tanpa dokumen pengingat (tablet) membaca salinan itu (disaring lagi);
+  `gudang-logika` `gdAturPengingat` (Rutin tablet: cek gudang & opname) membaca salinan yang sama, jadi tetap satu sumber dengan lonceng.
+  `susunAturSistem('peran')` (dokumen DITIMPA utuh) selalu membawa salinannya, disusun ulang dari aturan pengingat yang terbaca di perangkat owner — dokumen Peran
+  lama tanpa salinan ikut terisi pada simpan Peran berikutnya. Setelan Peran yang ditolak = Aturan pengingat tidak disimpan setengah (sebabnya disebut). Riwayat
+  setelan (`data/riwayat-setelan.js` `RSD_ABAI`) tidak mencatat salinan itu sebagai perubahan Peran. Tanpa rules baru, mesin beku tidak disentuh. **Owner:**
+  sekali sesudah tayang buka Menu › Toko ini › Pengingat › Aturan › Atur lalu SIMPAN (tanpa mengubah apa pun) supaya salinan tertulis; sampai itu tablet tetap
+  memakai bawaan seperti dulu. Uji: `uji_menu_baru.py` (kemasan mati & Penjaga laci dicabut → lonceng Penjaga laci di tablet diam; salinan kecil; simpan Peran membawa salinan;
+  Peran ditolak; salinan kotor disaring; L9b satu kiriman dua dokumen; asap data toko) + 7 kontrol; `uji_riwayat_setelan.py` + 1 kontrol;
+  `uji_gudang_label_patuh.py` (selang dari salinan = ssAtur) + 1 kontrol.
+  - **Betulkan (tinjauan 9 Des 2026):** tiap simpan Aturan pengingat (juga saklar jenis khusus owner seperti pajak) dulu menimpa `aturanToko/peran` utuh, dan
+    pencatat riwayat membandingkan nilai dengan JSON apa adanya — peta yang kembali dari server berurutan kunci lain dari susunan penyusun, jadi `hak.*`,
+    `hakTablet.*`, `operator.*` tercatat "berubah" di tiap simpan (baris "Peran & persetujuan" palsu; ±11 simpan menggeser riwayat Peran yang asli keluar dari 30
+    entri). Kini (1) `rsdBeda` membandingkan nilai dengan JSON berkunci DIURUTKAN (`rsdJ` kanonik — di cabang gabungan paket 8 Des satu pembanding dengan data-lapisan T1; urutan isi daftar tetap dihitung) — juga menghapus baris palsu
+    pada simpan Peran biasa; (2) `susunAturSistem('pengingat')` menulis Peran HANYA bila salinan yang tersimpan beda dengan salinan baru (`ssSalinanPengingatSama`,
+    kunci diurutkan) atau belum ada. Tinggal satu hal sekali jalan: simpan Peran PERTAMA sesudah kolom bawaan baru ada (mis. naik cepat, serah laci) mencatat
+    kolom itu muncul (kosong → nilai bawaan) — sama seperti simpan Peran biasa. Uji: `uji_menu_baru.py` (kotak pasir: salinan sama → pajak / hari pajak /
+    simpan ulang = dokumen pengingat saja, kemasan dimatikan = Peran ikut tanpa riwayat palsu, perubahan hak sungguhan tetap tercatat; asap data toko: tanpa kolom
+    lama palsu, sesudah kembali dari server pajak = pengingat saja, simpan ulang Peran = 0 entri) + 4 kontrol; `uji_riwayat_setelan.py` (urutan kunci beda = tanpa
+    entri, urutan daftar tetap dihitung; asap menyimpan ulang tiap setelan dengan urutan kunci terbalik) + 2 kontrol.
 
 ## Tinjauan gabungan K31–K34 & tinjauan ulang K29 (3 Des 2026; cabang wip/abc-k31-k34)
 Temuan tinjauan dibuktikan dulu di kotak pasir (angka CONTOH), lalu dibetulkan + uji + kontrol. Mesin beku tidak disentuh (sidik beku2 91/91).
@@ -5079,3 +5179,174 @@ Asap cadangan 2 Des: 9 malam yang akan ditanya — jumlah catatannya sama dengan
 - **Laporan › Harga beli** punya urut **Harga beli** (`LP_HB_URUT`): harga beli terakhir termurah dulu, kelompok tanpa harga beli paling bawah.
 - Nama varian lama TIDAK diganti (buku, nota, riwayat aman). Tablet staf belum diubah (harga beli tidak ditampilkan ke staf).
 - Dijaga `alat-uji/uji_harga_varian.py` (+ kontrol) & `uji_varian_merek.py`.
+
+## Sisa buku karung ke wadah literan (owner 8 Des 2026, butir 3c)
+- **Masalahnya:** merek yang bukunya tinggal kurang dari satu karung (chip "habis", panel "cocokkan dulu sebelum diarsipkan") tidak bisa diarsipkan, dan
+  isi ulang wadah menolaknya ("kurang") karena `wbDokBukaKB` selalu membuka n × berat karung.
+- **Logika** `sisa-buku-logika.js` (awalan `sbk`): `sbkSisa` (syarat: buku > 0 dan < berat satu karung, SELURUHNYA di tumpukan gudang, tidak dipegang keranjang /
+  nota parkir — `kgDipegangMerk` di jual-logika, bukan merek literan langsung; `kurangSatu` = memang sisa tapi tertahan → layar menyebut sebabnya), `sbkPintu`
+  (wadah AKTIF; taruh = slot deretan KOSONG dan sisa > 0,5 kg; tuang = tidak melewati batas menggunung), `sbkSusun` (satu kiriman):
+  - **taruh di belakang W**: [cocokkan?] + lahir buku `Karung belakang W · M` + pindah buku M → buku itu (`bukaKarung`, `sisaBuku`) + catatan `karung`
+    berkolom `kg` = sisa dan `penuhKg` = berat karungnya (digambar sebagian; karung bekasnya seukuran karung — `karungBelakang` & `wbKarungBekasKiriman`);
+  - **tuang ke W**: [cocokkan?] + `takar` bertakaran `sisa` dengan sumber TANPA nama kolam (`merk: ''`, `merkAsal: M` — kolam karung lama bernama M tidak ikut
+    turun) + pindah buku M → `Wadah W` (`takarId`, `sisaBuku`) + **karung bekas +1** seukuran karungnya (karungnya kosong saat itu juga — sama dengan
+    karung sisa yang ditaruh di deretan lalu dituang habis; `wbKarungBekasKiriman`: karungId = id catatan takar, tanpa kolam, catatan "Karung sisa M dituang
+    habis langsung ke wadah W"; akun bukan-owner = titipan `sisaTuang` di catatan takar). Kabar tidak menyebut "laba tidak berubah" bila karung bekas itu
+    bernilai di buku (ikut laba sebagai selisih stok).
+  Hasil timbang boleh diketik ulang: selisihnya lewat COCOKKAN tumpukan yang sudah ada (`susunSimpanCocok`: alasan di atas batas, ketukan kedua aneh / stok
+  bertambah / baru saja dicocokkan diteruskan ke layar; akun bukan-owner ditolak — pindahkan sebesar buku). Modal ikut dari buku SESUDAH cocokkan (FIFO).
+  Sesudahnya buku M = 0 → panel habis menawarkan Arsipkan. Mesin beku, pembantu & rules tidak disentuh.
+- **Layar** (blok `blokSisaBuku` di `wadah-panel.js`; tiga pintu): panel habis Jual (`sisaPanelHabis`: pilih wadah → taruh / tuang → timbang → simpan),
+  slot kosong "?" di Stok › Wadah literan (`blokSisaSlot` + `sbkCalonSlot`: "Atau taruh SISA BUKU di sini" — sisa ≤ 0,5 kg TIDAK jadi chip karena taruhnya pasti
+  ditolak, cukup disebut "terlalu kecil untuk ditaruh di deretan — tuang langsung ke wadahnya"; batasnya satu dengan penyusun, `sbkKecilDitaruh`; pita kabarnya
+  `pitaKabarSisa`), isi ulang tiga ketukan (merek bersisa
+  ditawarkan "sisa X kg · kurang dari 1 karung"; langkah 2 = takaran "sisa X kg · semua" menyala sebagai bawaan → TUANG SISA, tapi 1 karung / ½ / kg TETAP ada
+  untuk karung baru yang belum dicatat masuk → pita TANDAI UNTUK DICOCOKKAN, putaran 39 d). jual.js & stok.js tinggal memanggil pintunya.
+  Riwayat barang & Papan Kapur menyebut "Sisa buku M … ditaruh di belakang wadah W / dituang langsung ke wadah W".
+- Dijaga `alat-uji/uji_sisa_buku.py` (+ kontrol): logika di kotak pasir; panel wadah, pintu Jual & pintu Stok DIJALANKAN di jsc (`h` murni string) dan logikanya
+  dirusak di kontrol; jual.js & stok.js dijaga jangkar KABEL (impor + pemanggilan pintu; impor yang hilang juga `periksa_impor.py`).
+
+## Paket 8 Des 2026 bagian A — kantong literan bebas & bonus bebas (keputusan owner 5 Des 2026)
+- **Kantong literan** (tombol kantong di baris literan → lembar Kantong): tanpa memilih = aturan lama PERSIS (mesin beku `tentukanKemasanLiteran`, gratis,
+  `stokBahanLiteran` pakai id+1). Kasir boleh memilih paper bag 5/10 L, kantong kemasan dari SEMUA merek yang bukunya berisi, atau karung bekas; lembar bebas.
+  GRATIS → melekat di baris literan (`kemasanLiteran`, `jumlahKemasanLiteranDipakai`, `biayaKemasanLiteran` masuk `hppTotalSaatJual`) + tanda `kantongDipilih`;
+  buku dipotong di koleksinya sendiri (`koleksiKantongLiteran`: kantong kemasan → `stokBahanKemasan`). DIJUAL → baris `jenis 'wadah'` sendiri (harga katalog
+  `hargaWadah`, omzet), terikat di keranjang lewat kolom layar `kantongUntuk`. `kantongPilih` = kolom layar (tidak ditulis). Batal nota / tarik balik rincian /
+  batal karcis mencabut dokumen kantong dari koleksi yang sama.
+- **Bonus bebas** (lembar Bonus; ketuk cepat "+1 bonus" kemasan tetap): kemasan `bonusUnit` n · literan `bonusLiter` (L) · karung `bonusKarung` (karung) ATAU
+  `bonusLiter` + `bonusKg` (liter dari kolam merek yang sama). Jumlah fisik (`jumlahUnit` / `jumlahLiter` / `jumlahKarung`, `totalKg`) = bayar + bonus → stok &
+  modal ikut, uang = harga × yang dibayar. Rumus satu `format.js bonusBaris` (bayar & bonus; liter di karung = pecahan karung) dipakai jatah nego, penjaga kiriman
+  (per takaran wadah utuh, `gabungTakaranKirim`), Buku Nego, HET, struk. Bonus staf tetap jatah nego; minta owner membawa `bonus` (banyak) + `bonusSatuan`;
+  nota memutus ulang bonus "jatah" dengan modal pasti. Nota karung berbonus tidak diretur lewat nota (seperti kemasan berbonus) — retur ketik tangan.
+- Struk: "10 L × 13.500" (yang dibayar) + "+2 L bonus (gratis)" + "Kantong Kembang 10 kg (gratis)"; kantong otomatis tidak ditulis. Riwayat ikut menyebutnya
+  (`rwTeksBaris` memanggil `stBonus` / `stKantongTeks` struk-logika — Beranda juga). Bundel uji jsc: riwayat-logika menarik struk-logika (`bundel_baru.py` ST_PEMAKAI).
+- Dijaga `alat-uji/uji_kantong_bonus_bebas.py` (+ `--kontrol`, logika + layar asli di jsc). Mesin beku & rules tidak berubah.
+
+## B16 · Penawaran harga (owner 4 Des 2026, "Bikin yang sederhana"; cabang `fitur/b16-penawaran`; RULES v29, mesin beku tidak diubah)
+Penawaran (quotation) per pelanggan — terutama pelanggan usaha — dari KATALOG + HARGA pembeli itu, menumpang form Pesanan (B4). OWNER SAJA.
+- **Membuat:** Jual › lembar Pesanan › form pesanan (isi nama & barang seperti pesanan biasa) → tombol kedua **"simpan sebagai penawaran"** di sebelah CATAT
+  PESANAN (hanya digambar untuk owner; tidak ada di form ubah pesanan / dari jadwal rutin / dari penawaran). `penawaran-logika.js` `pwSusun`: nama & ≥ 1 barang
+  wajib, barang tanpa harga ditolak DENGAN namanya. Harga = harga pembeli itu saat itu (`ctx.hargaBaris` = `bangunBaris` Jual: eceran / tingkat / khusus) —
+  **dibekukan** per baris (`hargaSatuan`, `subtotal`, `hargaEceranSatuan` pembanding), `total`, `tingkat { id, nama } | null`. Setelan harga yang berubah sesudahnya
+  tidak mengubah penawaran.
+- **Nomor** `Q<yy>-<kode perangkat>-<n>` (kode = `fkKodePerangkat` faktur, urut 4 angka per perangkat per tahun, tidak pernah dipakai ulang) — dua perangkat
+  tidak bentrok tanpa internet.
+- **Masa berlaku** = setelan owner `berlakuPenawaranHari` di dokumen `aturanToko/pelanggan` (sama dengan hari pengingat order rutin; Pelanggan › Atur, kotak
+  "Penawaran harga berlaku (hari)", bawaan 7, 1–60; `pesanan-logika` `poBerlakuPenawaran` / `poBacaAtur(teks, teksBerlaku)`). `berlakuSampai` = tanggal + hari
+  (hari terakhir masih berlaku). **Lewat masa berlaku** (status dibuat / terkirim, hari > berlakuSampai) dihitung saat dibaca (`pwKeadaan`), tidak ditulis; kartu
+  menulisnya merah. Penawaran yang lewat tetap boleh ditandai diterima — kabarnya mengingatkan untuk memeriksa harga.
+- **Status** (`pwSusunStatus`, transisi sah saja): dibuat → terkirim → diterima | ditolak | batal; diterima → batal; ditolak / batal / jadi pesanan = akhir.
+  **Kirim WA** (`pwTeksWa`: kop toko dari setelan struk, PENAWARAN HARGA, nomor, untuk, tiap baris "2 karung X 50 kg × Rp… = Rp…", TOTAL, berlaku sampai,
+  catatan; `wa.me` ke nomor kartu pelanggan kalau ada — `tkWaNomor`, kalau tidak WhatsApp menanyakan tujuannya) dan **Cetak** (`pwGarisCetak` bentuk tanda terima
+  `tt*` → printer gaya gambar & dialog cetak menggambarnya berlogo, pola slip titipan; `pwTeksCetak` untuk printer gaya teks) — yang PERTAMA menandai TERKIRIM
+  (`pwSusunKirim`), kirim / cetak ulang tidak menulis apa pun. WA untuk yang sudah ditolak / batal / jadi pesanan ditolak; cetak arsip tetap boleh.
+  **Ditolak** & **Batal** = dua ketukan (form alasan ≤ 120 huruf, lalu TANDAI DITOLAK / BATALKAN PENAWARAN; memakai `psBuka` mode pwTolak / pwBatal + `psAlasan`).
+- **Jadi pesanan:** "diterima → jadikan pesanan" menandai DITERIMA lalu membuka form pesanan terisi (`pwDrafPesanan`: nama, alamat, barang, catatan "Harga sesuai
+  penawaran No. … (total Rp…)", `dariPenawaran`); kartu yang sudah diterima punya "jadikan pesanan →". CATAT PESANAN menulis pesanan + penawaran **JADI PESANAN
+  (`pesananId`) di KIRIMAN YANG SAMA** (`pwSimpanPesanan` di `psSimpan`; akun bukan owner ditolak). Sekali saja: yang sudah jadi pesanan / ditolak / batal tidak bisa
+  dijadikan pesanan lagi. Nota pesanannya tetap memakai harga saat dicatat (jalur B4 apa adanya; harga penawaran ada di catatan pesanan).
+- **Layar** (`pesanan-panel.js`, owner saja — `owner()`): bagian **Penawaran harga** di lembar Pesanan sesudah pesanan aktif: kartu aktif (dibuat / terkirim /
+  diterima; nomor, isi, total, tingkat, berlaku sampai), lipatan **penawaran lalu** (jadi pesanan · ditolak · batal, 20 terbaru) dan satu baris **rekap 30 hari**
+  (`pwRekap` / `pwKataRekap`: jumlah, nilai, jadi pesanan & persen — yang batal tidak dihitung — ditolak, lewat masa berlaku, teratas per pelanggan menurut jumlah
+  penawaran lalu nilai jadi pesanan). Penangan `pw*` menolak akun bukan owner sebagai langkah pertama ("Penawaran diurus owner saja").
+- **Data & akses:** koleksi `penawaran` (koleksi.js, kelas `tetap`; `toko.js` `ambilPenawaran`). Dokumen: `{ id, nomor, tanggal, jam, namaPelanggan, tingkat,
+  alamat, catatan, tanggalKirim, noPO, baris[], total, berlakuHari, berlakuSampai, status, riwayatStatus[{ status, tanggal, jam, cara?, pesananId? }], alasan?, pesananId? }`
+  (`tanggalKirim` & `noPO` boleh kosong; dokumen sebelum tinjauan B16-4 tidak punya keduanya = kosong).
+  `akses.js` `KOLEKSI_OWNER_SAJA = ['penawaran']`: tidak di `BACA_STAF` / `BUAT_STAF` / `UBAH_STAF` — tablet tidak mendengarkannya, kirimannya ditolak penjaga
+  (kalimat "membuat & mengubah penawaran harga (owner saja)"). Bukan uang & bukan stok: tidak ada kunci periode, tidak diarsip tutup buku.
+- **Rules v29** (`docs/uji-rules-v29.md`): v28 + satu blok `match /penawaran/{id} { allow read, write: if owner(); }`, tanpa fungsi baru. Owner MENERBITKAN v29 di
+  Console SEBELUM kode ini tayang — tanpa v29 pendengar `penawaran` di HP / Mac owner ditolak server: Jual owner memasang pita merah "koleksi ditolak server:
+  penawaran" tiap dibuka sampai v29 terbit & aplikasi dimuat ulang (bukan kerusakan penjualan), dan simpan penawaran DITOLAK dengan kabar "… rules v29 belum
+  terbit …" (`KABAR_PERMISI_PW`). Tablet tidak kena. Sidik `firestore.rules` di `docs/prosedur-pulih-darurat.md` ikut v29.
+- **Uji:** `alat-uji/uji_penawaran.py` — kotak pasir jsc (susun & tolakan, harga beku, nomor, masa berlaku & lewat, setelan Atur, status sah, WA & garis cetak,
+  draf & jadi pesanan sekiriman, penjaga & pendengar owner saja, aktif / lalu / rekap), LAYAR ASLI Jual › Pesanan di jsc (modul ES + delegasi asli, harness
+  `uji_ketuk_ganda`: ketuk ganda, WA, diterima → form, CATAT PESANAN satu kiriman, ditolak dua ketukan, server menolak, tablet tanpa tombol / bagian), statis;
+  `--kontrol` 75 kerusakan (43 logika, 24 layar, 8 statis) berbunyi semua. `periksa_rules.py` (v29: bentuk, cermin akses.js, model ★PW1–★PW15, beda v28 tepat ★PW1–★PW5; kontrol),
+  `uji_rules_emulator.py` V29 (+ model di `--periksa`), `uji_akses_baru.py` (owner saja + 2 kontrol). CI bagian 2.
+- **Belum:** pratinjau tampilan ke owner (tidak ada peramban di sesi pembuatnya — pakai tangkapan layar sebelum digabung); kop / logo cetak memakai setelan struk.
+- **Tinjauan (9 Des 2026):**
+  - **B16-1** Kirim WA memakai pola `bukaWa` (jual.js): jendela WhatsApp yang **ditahan peramban** (`window.open` → null) TIDAK menandai TERKIRIM —
+    kabar "WhatsApp ditahan peramban — penawaran No. … BELUM ditandai terkirim …". Dulu tetap ditandai (status bohong).
+    **Betulkan (tinjauan kedua):** "BELUM ditandai terkirim" hanya untuk penawaran yang memang akan ditandai (masih DIBUAT); yang sudah terkirim / diterima
+    cukup "WhatsApp ditahan peramban — izinkan jendela baru …" (dulu kalimatnya dipasang tanpa syarat — kabar bohong).
+  - **B16-2** Cetak: `cetak()` panel selalu mengembalikan janji `{ ok, kabar, awas }`; TERKIRIM ditulis **sesudah** cetakan jalan (printer tablet
+    tercetak, atau dialog cetak peramban terbuka). Printer gagal / masih mencetak / hasil tak dikabari / halaman tanpa tempat cetak = BELUM terkirim
+    (kabar menyebutnya). Penangan `pwCetak` mengembalikan janji itu → penahan ketukan ganda `dom.js` menahan ketukan kedua selama mencetak.
+    **Betulkan (tinjauan kedua):** tulisan TERKIRIM disusun ULANG dari cache sesudah printer selesai (`pwSusunKirim(pwAmbil(id), 'cetak', …)`). Penahan
+    berkunci `pwCetak|id`, jadi ditolak / batal / diterima di kartu yang sama tetap bisa diketuk selama mencetak — susunan saat ketukan dulu menimpanya
+    kembali ke TERKIRIM (riwayat & alasan hilang). Status yang sudah bukan DIBUAT = tidak ada tulisan.
+  - **B16-3** Pendengar `penawaran` **ditolak server** (v29 belum terbit, atau terbit sesudah aplikasi dibuka): `app.js` `koleksiDitolak` (statusFb.ditolak)
+    → `jual.js` ctx `ditolak` → panel `pwTerbaca()`. Bagian Penawaran harga memasang pita `PW_KABAR_TAK_TERBACA` (bukan "Belum ada penawaran aktif"), form
+    pesanan menyebut penawaran belum bisa disimpan, dan `pwSusun(…, { terbaca: false })` MENOLAK sebelum menulis — nomor lama tidak terbaca, jadi nomor baru
+    bisa kembar (Q..-0001 lagi). Selama ditolak, katalog harga kasir juga tidak terbit otomatis (`kkBolehTerbit`) — terbitkan v29 dulu.
+  - **B16-4** Isian form pesanan tidak lagi HILANG diam-diam saat "simpan sebagai penawaran": **tanggal kirim** & **No. PO** ikut penawaran (diperiksa seperti
+    pesanan: tanggal rusak / sudah lewat dan PO > 30 huruf ditolak), tampil di kartu ("rencana kirim …" · "PO …"), di teks WA ("No. PO:", "Rencana kirim:"),
+    di gambar & teks cetak, dan kembali ke form pesanan saat penawaran dijadikan pesanan (`pwDrafPesanan`). Centang **"ulangi sebagai order rutin"** membuat
+    simpan penawaran DITOLAK beralasan (penawaran tidak membawa jadwal; jadwalnya dipasang waktu dijadikan pesanan) — dulu jadwalnya dibuang tanpa kabar.
+    Rules tidak berubah (blok penawaran tidak membatasi kolom).
+    **Betulkan (tinjauan kedua):** jadwal rutin yang dipasang di form pesanan-dari-penawaran TIDAK membawa awalan "Harga sesuai penawaran No. … (total …)"
+    (`pwCatatanJadwal`, dipakai `pwSimpanPesanan` pada dokumen `orderRutin` di kiriman yang sama) — awalan itu hanya untuk pesanan pertama. Dulu ikut ke SETIAP
+    pesanan dari jadwal itu (`poDrafDariJadwal`), lama sesudah masa berlaku penawaran lewat, padahal notanya memakai harga saat dicatat. Catatan penawaran &
+    ketikan owner tetap ikut jadwal. Form (`ps-f-rutin-penawaran`) dan kabar simpan menyebutnya. Harga penawaran yang berlaku untuk order rutin = keputusan owner
+    (belum ada; sekarang tidak ada harga penawaran yang dipakai nota).
+  - **B16-5** Catatan penawaran yang panjang tidak lagi terpotong DIAM-DIAM saat dijadikan pesanan: catatan pesanan paling panjang 120 huruf dan awalan
+    "Harga sesuai penawaran No. … (total …)" sudah memakai ±60 huruf. `pwCatatanTakMuat(draf)` → catatan penawaran yang belum ada utuh di catatan form;
+    form pesanan menulisnya (keterangan peringatan `ps-f-catatan-pw`) sampai owner meringkas catatan sehingga isinya ikut. Data & rules tidak berubah.
+
+## Rules v29 GABUNGAN (paket 8 Des 2026, cabang `perbaikan/paket-8-des-gabung`) — satu kali terbit
+- `firestore.rules` v29 = `firestore.rules.v28` + **tepat tiga potongan**, sisanya sama huruf demi huruf (dijaga `alat-uji/periksa_rules.py`, yang mencabut
+  baliknya v29 → v28):
+  - **(v29-1) B16** blok `penawaran` — `allow read, write: if owner();` (owner saja; tablet tidak mendengarnya, `akses.js` `KOLEKSI_OWNER_SAJA`).
+  - **(v29-2) KD-2** karcis kasir@ hanya bentuk karcis HP penjaga: fungsi `hariNilai`, `besokWib`, `kasirBuatJual` (tepat sebelum `stafJejak`) + baris create
+    penjualan `(owner() && tglBaru) || (kasir() && kasirBuatJual() && tglBaru) || …` — disalin PERSIS (komentar ikut) dari `alat-uji/uji_rules_kasir_karcis.py`
+    (`POTONGAN_FUNGSI`, `CREATE_V29`); `periksa_rules.py` mengimpor potongan itu dan menuntut salinan huruf demi huruf di berkas mentah.
+  - **(v29-3) B1** baca `pengaturan`: `id in ['tempatSimpan', 'jenisBeras']` untuk `staf(['ben', 'karyawan'])` (= `akses.js` `DOK_STAF`; rak Jual tablet per
+    jenis beras). Tulis tetap owner.
+- Kasus server: `docs/uji-rules-v29.md` (★PW1–15, ★KD1–13, ★JB1–7; Wajib owner ★PW1, ★PW2, ★KD1, ★KD9). Model di `periksa_rules.py` (`KASUS_V29`,
+  `BEDA_V28` = ★PW1–5, ★KD8–12, ★JB1–2) dan emulator (`uji_rules_emulator.py` bagian V29, kontrol per potongan; tanggal karcis besok / lusa / bulan depan
+  digeser ke jam runner lewat `KD_GESER`). ★A1 (v7) & S-A1 kini berisi karcis berbentuk HP penjaga (`jenis`, `caraBayar`) — hasil v6/v7 sama.
+- Urutan: terbitkan v29 SEBELUM kode paket 8 Des tayang (pita merah `koleksi ditolak server: penawaran` di Jual HP owner sampai terbit — bukan kerusakan
+  penjualan; rak Jual tablet memakai tebakan nama jenis beras sampai terbit).
+- **(v29-4) ARS-3 — commit TERPISAH** (bisa dibuang bila owner menolak): `stafMilikSendiri` (sesudah `hakDari`) + `allow get: if stafMilikSendiri(['ben',
+  'karyawan'])` di `jagaLog` & `fotoBukti` — staf aktif membaca SATU absen jaga / foto bukti buatannya sendiri, jadi kiriman ulang absen yang sudah masuk tidak
+  dicap "ditolak server" (kode `firebase.js` ARS-3 sudah siap). `periksa_rules.py` & emulator menerima v29 dengan atau tanpa potongan ini (kasus ★AR1–10 dan
+  kontrolnya hanya berlaku bila terpasang); membalik commit ini mengembalikan v29 tiga potongan tanpa ubahan lain.
+
+## Paket 9 Des 2026 — kantong untuk liter BONUS di baris karung (keputusan owner 9 Des 2026: "bisa keduanya")
+- Baris **karung** yang diberi bonus **liter** (lembar Bonus → Bonus liter) punya tombol kantong; tombolnya hanya ada selama bonus liternya > 0 (bonus karung /
+  tanpa bonus = tanpa tombol). **Bawaan = TANPA kantong toko** (liter bonusnya dituang ke wadah / karung pembeli): baris karung tanpa satu pun kolom kantong, HPP &
+  dokumen nota persis seperti sebelumnya, buku kantong tidak berkurang.
+- Dengan kantong toko = lembar Kantong yang SAMA dengan baris literan (`pasangKantong`, `pilihanKantongBaris`, `kantongBaris(k, liter bonus, bawaanTanpa)`):
+  **Otomatis** (`KANTONG_OTOMATIS`, aturan lama mesin beku `tentukanKemasanLiteran` atas LITER BONUS — dihitung ulang tiap liter bonusnya berubah), atau pilih
+  sendiri paper bag 5/10 L, kantong kemasan merek apa pun yang bukunya berisi, karung bekas, lembar bebas. GRATIS → melekat di baris karung (`kemasanLiteran`,
+  `jumlahKemasanLiteranDipakai`, `biayaKemasanLiteran` masuk `hppTotalSaatJual`, tanda `kantongDipilih` — selalu, karena bawaan karung tanpa kantong), dokumen
+  pakai id+1 di `koleksiKantongLiteran`. DIJUAL → baris `wadah` sendiri (harga `hargaWadah`, omzet; tanpa harga = ditolak, disarankan gratis) bertanda
+  `kantongBonusLiter` (ikut nota) dan terikat lewat kolom layar `kantongUntuk`.
+- Bonus liter dilepas / diganti bonus karung → pilihan kantong lepas & baris kantong dijual yang terikat dibuang (`buangKantongYatim`, juga di ganti pembeli &
+  periksa keranjang pulihan bila bonus lewat jatah ikut dilepas). Kantong gratis = biaya → bonus staf diputus ulang dengan modal itu (lewat jatah = ditolak,
+  jalan keluarnya disebut: dijual / tanpa kantong). Kalimat tolaknya (tinjauan 9 Des) utuh tentang KANTONGNYA — "Kantong gratis 30 × … (biaya toko Rp…)
+  membuat bonus +5 L … lewat jatah — kantongnya tidak dipasang, bonusnya tetap. Berikan kantongnya dijual, atau tanpa kantong toko." (literan: "tanpa
+  kantong") — bukan kalimat negoUlang "tidak berlaku lagi … minta owner … lepas bonusnya dulu" (minta owner tidak ada jalannya dari lembar Kantong). Hanya
+  bila bonusnya memang masih sah tanpa kantong itu (dicek ulang); bonus yang sendiri sudah tidak sah tetap kalimat lama.
+- **Persetujuan bonus hanya dengan kantong otomatis (owner 10 Des 2026: "Batasi ke otomatis", jawaban atas tinjauan 9 Des).** Persetujuan bonus owner
+  (`ngSetujuBonusUntuk`) tidak melihat kantong. Akun staf di baris berbonus `disetujui` hanya boleh memakai kantong GRATIS yang biayanya tidak melebihi kantong
+  otomatis (aturan lama atas liternya: liter bonus karung / liter fisik literan). Lebih mahal → hanya boleh bila bonus + kantongnya muat di jatah orangnya
+  (`ngPutusBonus` memberi `jatah` lebih dulu); kalau tidak, lembar Kantong menolak kantongnya ("… disetujui owner hanya dengan kantong otomatis. Kantongnya tidak
+  dipasang, bonusnya tetap. Pakai Otomatis, berikan kantongnya dijual, atau tanpa kantong"). Kantong DIJUAL & tanpa kantong selalu boleh; owner tidak dibatasi.
+  Rumus satu: `kantongLewatOtomatis` (inti/format.js) dipakai `putusBonusBaris` (jual-logika) dan penjaga kiriman `bonusDalamJatah` (akses.js); patokannya kolom
+  nota `biayaKantongOtomatis`, ditulis bersama `kantongDipilih` (karung: aturan lama atas liter bonus; literan: atas liter fisik). Literan TANPA bonus tetap bebas
+  memilih kantong gratis (keputusan owner 5 Des: kantong boleh diberikan gratis). Uji: uji_kantong_bonus_bebas.py KB13, KB13b, KB13c, HAK + 6 kontrol.
+- Liter bonus diubah: Otomatis ikut dihitung ulang; kantong PILIHAN SENDIRI (gratis / dijual) sengaja tetap (sama dengan literan), dan kabar `setelBonus`
+  mengingatkan "kantong bonus tetap 1 × Paper bag 5 liter gratis (pilihan sendiri, tidak ikut liter bonusnya) — ketuk tombol kantong bila tidak muat" (hanya bila
+  banyak liternya berubah). Keterangan kantong di lembar Bonus (`teksKantongLembarBonus`) menyebut kantong yang sedang dipakai, bukan selalu bawaannya. Rincian
+  baris karung: bonus dulu, baru kantongnya (`teksBonusKantongBaris`; literan tetap kantong lalu bonus).
+- Batal nota (90 detik & Riwayat), tarik balik rincian, batal karcis: `barisBerkantong` (wadah-jual-logika) = literan ATAU karung yang membawa kantong. Struk &
+  Riwayat: "+5 L bonus (gratis)" lalu "Paper bag 5 liter (gratis)" (`stKantongTeks`, kalimat literan). Ulangi nota: bonus tidak diulang → kantong dijual untuk
+  bonus liter (`kantongBonusLiter`) dilewati & disebut. Retur: nota karung berbonus tetap ditolak lewat nota (cabang dasar). Modal pasti nota berat asli
+  (rata-rata) membawa biaya kantongnya. Adegan serok (karung → kantong → ikat) saat liter bonus diberi kantong toko — diam bila saklar Animasi mati.
+- Dijaga `alat-uji/uji_kantong_bonus_bebas.py` bagian KB (logika), layar karung (jsc), hak tablet + `--kontrol`; `peta_akses.py
+  --kiriman` mengukur 7 baris karung berkantong (ben 17/20, karyawan 16/20). Mesin beku, rules & kasir*.html tidak berubah.
+  Hak tablet (tinjauan 9 Des): nota SUNGGUHAN Ben & karyawan dari jual-logika (4 cara kantong liter bonus: kemasan gratis, otomatis, kemasan dijual, paper bag
+  dijual) diberi atribusi `beriAtribusiAkun`, lalu tiap dokumennya (penjualan, pakai di `stokBahanKemasan` & `stokBahanLiteran`) dinilai TEKS `firestore.rules`
+  lewat `alat-uji/rules_mini.py` (bukan pencocok teks — isi stafBuatTipe / aktifDengan / tglStaf yang berubah ikut ketahuan); penjaga perangkat akses.js
+  dinilai di jsc yang sama (periksaKiriman), kontrolnya lewat RUSAK.

@@ -12,11 +12,12 @@ uji_wadah_stok_sendiri.py — putaran 28: WADAH PUNYA STOK SENDIRI (owner 28 Sep
   · Buku wadah tidak bocor ke daftar MEREK (rak karung, gudang, harga karung, barang masuk, adukan, tempat, belanja, HPP).
 KOTAK PASIR (ANGKA CONTOH), jam dikunci 20 Sep 2026 10:00 WIB. Cadangan toko di _privat/: pindahan awal semua wadah tidak menggeser nilai stok, laba
 September, maupun tumpukan tiap merek; tiap wadah berharga bisa dijual 1 L dari bukunya sendiri.
+Penjaga JI-8: berat 1 liter CONTOH di kotak tidak boleh sama dengan setelan wadah toko untuk nama yang sama (cadangan dibaca saja; tanpa cadangan dilewati).
 
     python3 alat-uji/uji_wadah_stok_sendiri.py            → N lulus · 0 gagal
     python3 alat-uji/uji_wadah_stok_sendiri.py --kontrol  → logika yang dirusak wajib ketahuan (keluar 3 kalau ada yang diam)
 """
-import os, sys, json
+import os, re, sys, json
 SINI = os.path.dirname(os.path.abspath(__file__)); AKAR = os.path.abspath(os.path.join(SINI, '..'))
 sys.path.insert(0, SINI)
 import bundel_baru  # noqa: E402
@@ -102,6 +103,23 @@ terapkanKeCache([{ koleksi: 'penjualan', data: { id: 7002, tanggal: '2026-09-20'
 var tA = tinggiWadah('Angsa', null);
 ok('satu kebenaran: literan dari HP kasir (tanpa dariWadah, merkSumber buku wadah) ikut menurunkan tinggi wadah — isi wadah = buku wadah',
   tA.stokSendiri === true && B2(tA.sisaNyataKg) === 38.36 && B2(buku('Wadah Angsa')) === 38.36, J([tA.stokSendiri, tA.sisaNyataKg, buku('Wadah Angsa')]));
+
+// ---- JI-8 (sisa bug 4 Des 2026) · "jual dulu, tandai": kg yang kurang dari literan wadah berstok sendiri = liter kurang × berat 1 liter WADAH itu
+// (setelan owner, sama dengan langit-langitnya) — dulu berat liter nama buku 'Wadah <nama>' yang tidak punya setelan → bawaan 0,82
+var aturKgl = Object.assign({}, KOTAK.wadahLiteran[0], { id: 109, tanggal: '2026-09-20', jam: '09:50', kgPerLiter: { bawaan: null, merek: { 'Angsa': 0.86 } } });
+var T8 = denganCacheSementara([{ koleksi: 'wadahLiteran', data: aturKgl }], function () {
+  var c = chipL('Angsa'); var sT = masuk(s0(), c, 10); var kgSisa = 3.44;
+  var habis = { id: 7009, tanggal: '2026-09-20', jam: '09:55', jenis: 'literan', merkSumber: 'Wadah Angsa', namaProduk: 'Wadah Angsa', jumlahLiter: 40, totalKg: B2(buku('Wadah Angsa') - kgSisa), hargaTotal: 0, hppTotalSaatJual: 0, caraBayar: 'Tunai' };
+  return denganCacheSementara([{ koleksi: 'penjualan', data: habis }], function () {
+    sinkronKeranjang(sT); var bt = barisTembus(sT); var R = simpanNota(Object.assign({}, sT, { cara: 'QRIS', tembusBoleh: true }), W);
+    var R2 = R.perluTembus ? simpanNota(Object.assign({}, sT, { cara: 'QRIS', tembusBoleh: true, tembusYakin: true, tembusTanya: R.perluTembus }), W) : {};
+    sinkronKeranjang(s0()); return { rasio: c && c.rasio, tolak: sT.tolak || '', bt: bt, nota: dok(R2, 'penjualan').map(function (p) { return [p.merkSumber, p.perluCocokkan, p.selisihKg]; }), kbr: R.tolak || '' };
+  });
+});
+var bt8 = T8.bt[0] || {};
+ok('JI-8: wadah Angsa (berat 1 liter setelan contoh 0,86), 10 L di keranjang, buku wadah tinggal 3,44 kg → kurang 6 L = 5,16 kg (bukan 6 × 0,82 = 4,92); pita & nota menulis 5,16',
+  T8.rasio === 0.86 && !T8.tolak && T8.bt.length === 1 && bt8.selisih === 6 && bt8.selisihKg === 5.16 && /kurang 5,2 kg/.test(T8.kbr)
+  && T8.nota.length === 1 && T8.nota[0][0] === 'Wadah Angsa' && T8.nota[0][1] === true && T8.nota[0][2] === 5.16, J(T8));
 
 // ---- TAKAR = pindah buku karung → wadah
 var kmT = buku('Kumala'), wT = buku('Wadah IR64 Apex'), krT = karungBelakang('Kumala', 'IR64 Apex').sisaKg, tmT = tump('Kumala');
@@ -296,6 +314,32 @@ def utama(js, pakai_cadangan):
     return h['lulus'], h['gagal'], asap
 
 
+# JI-8 (tinjauan 9 Des 2026) · repo PUBLIK: berat 1 liter CONTOH di kotak pasir (kgPerLiter) tidak boleh menyalin setelan wadah toko — nama dan angka
+# yang sama. Contoh sebelumnya ternyata persis setelan wadah toko. Cadangan di _privat/ hanya dibaca; angka toko tidak pernah dicetak.
+def kgl_contoh(skenario):
+    """{nama: angka} setiap berat 1 liter contoh (kgPerLiter.merek) yang ditulis skenario kotak pasir."""
+    out = {}
+    for isi in re.findall(r"kgPerLiter:\s*\{\s*bawaan:\s*[^,]+,\s*merek:\s*\{([^}]*)\}", skenario):
+        for n, v in re.findall(r"'([^']+)':\s*([0-9.]+)", isi): out[n] = float(v)
+    return out
+
+
+def kgl_toko(p):
+    """{nama: [angka]} setiap berat 1 liter per nama yang PERNAH disetel di aturan wadah cadangan toko."""
+    out = {}
+    for d in json.load(open(p, encoding='utf-8')).get('wadahLiteran') or []:
+        k = d.get('kgPerLiter') if isinstance(d, dict) else None
+        merek = k.get('merek') if isinstance(k, dict) else None
+        for n, v in (merek.items() if isinstance(merek, dict) else []):
+            if isinstance(v, (int, float)): out.setdefault(str(n), []).append(float(v))
+    return out
+
+
+def kgl_salin_toko(contoh, toko):
+    """Nama contoh yang angkanya sama dengan setelan toko untuk nama itu (kosong = aman)."""
+    return sorted(n for n, v in contoh.items() if any(abs(v - t) < 1e-9 for t in toko.get(n, [])))
+
+
 def bundel():
     """Bundel satu lingkup: harga-logika & stok-hpp-logika sama-sama punya `const teksMargin` — di bagian stok-hpp diganti nama (khusus uji ini)."""
     js = bundel_baru.bundel(MODUL); tanda = '// ===== baru/js/layar/stok-hpp-logika.js ====='
@@ -335,6 +379,8 @@ RUSAK = {
     'ganti nama meninggalkan karung wadah': ("if (KWL && KWL.lahir && (KWL.bukuKg > 0.004 || KWL.sisaKg > 0.004)) {", "if (false) {"),
     'karung wadah dijual dari HP kasir': ("const merkKarung = isi.merkKarung.filter((m) => !(bw[m.merk] && bw[m.merk].jenis !== 'wadah') &&", "const merkKarung = isi.merkKarung.filter((m) =>"),
     'angka "disisihkan saat tutup" owner diabaikan': ("const sisihKg = a && Number(a.sisihKg) > 0 ? Number(a.sisihKg) : WADAH_SISIH_KG;", "const sisihKg = WADAH_SISIH_KG;"),
+    # JI-8 (sisa bug 4 Des 2026): kg yang kurang dari literan wadah = berat 1 liter wadah itu, bukan berat nama buku 'Wadah <nama>'
+    'JI-8: kekurangan literan wadah memakai berat liter nama buku (bawaan 0,82)': ("sel * (Number(t.rasioPakai) || Number(chip.rasio) || rasioMerk(t.merkSumber || chip.kunci))", "sel * rasioMerk(t.merkSumber || chip.kunci)"),
 }
 
 if __name__ == '__main__':
@@ -346,11 +392,25 @@ if __name__ == '__main__':
             l, g, _ = utama(js.replace(a, b), False)
             print(('BERBUNYI ' if g else 'DIAM!!   ') + nama + ' → ' + (g[0][:140] if g else '-'))
             if not g: kode = 3
+        # JI-8 (tinjauan 9 Des): contoh kotak diganti setelan toko SENDIRI (dibaca dari cadangan saat jalan, tidak ditulis ke mana pun) → penjaga wajib berbunyi
+        p = uji_wadah_bernama.cadangan_toko(); contoh = kgl_contoh(SKENARIO)
+        toko = kgl_toko(p) if p else {}; n = next((x for x in sorted(contoh) if toko.get(x)), None)
+        if not contoh: print('DIAM!!   JI-8: penjaga contoh berat 1 liter tidak menemukan kgPerLiter di skenario'); kode = 3
+        elif n is None: print('LEWAT    JI-8: contoh berat 1 liter menyalin setelan wadah toko (tidak ada cadangan / setelan untuk nama contoh)')
+        else:
+            sk = re.sub(r"(merek:\s*\{[^}]*'" + re.escape(n) + r"':\s*)[0-9.]+", lambda m: m.group(1) + repr(toko[n][-1]), SKENARIO, count=1)
+            bunyi = kgl_salin_toko(kgl_contoh(sk), toko)
+            print(('BERBUNYI ' if bunyi else 'DIAM!!   ') + 'JI-8: contoh berat 1 liter menyalin setelan wadah toko → ' + (', '.join(bunyi) if bunyi else '-'))
+            if not bunyi: kode = 3
         sys.exit(kode)
     l, g, asap = utama(js, True)
+    p = uji_wadah_bernama.cadangan_toko(); contoh = kgl_contoh(SKENARIO)
+    if not contoh: g.append('JI-8: penjaga contoh berat 1 liter tidak menemukan kgPerLiter di skenario kotak pasir')
+    elif p:
+        sama = kgl_salin_toko(contoh, kgl_toko(p))
+        if sama: g.append('JI-8: berat 1 liter contoh ' + ', '.join(sama) + ' sama dengan setelan wadah toko — repo publik, ganti dengan angka rekaan')
     print('STOK WADAH SENDIRI (kotak pasir): %d lulus · %d gagal' % (l, len(g)))
     for x in g: print('   ✗ ' + x)
-    p = uji_wadah_bernama.cadangan_toko()
     if asap:
         if 'jatuh' in asap: g.append('asap data toko JATUH: ' + asap['jatuh']); print('   ✗ ' + g[-1])
         else:

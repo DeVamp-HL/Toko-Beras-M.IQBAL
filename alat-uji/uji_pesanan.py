@@ -22,11 +22,11 @@ sys.path.insert(0, SINI)
 import bundel_baru, uji_antar, uji_jual_baru  # noqa: E402
 JSC = uji_antar.JSC
 PO = 'baru/js/layar/pesanan-logika.js'; JL = 'baru/js/layar/jual-logika.js'; AK = 'baru/js/data/akses.js'; STK = 'baru/js/layar/struk-logika.js'
-FK = 'baru/js/layar/faktur-logika.js'; AJ = 'baru/js/layar/antar-logika.js'; PL = 'baru/js/layar/pelanggan-logika.js'
+FK = 'baru/js/layar/faktur-logika.js'; AJ = 'baru/js/layar/antar-logika.js'; PL = 'baru/js/layar/pelanggan-logika.js'; BN = 'baru/js/layar/batal-nota-logika.js'
 MODUL = list(dict.fromkeys([m for m in uji_antar.MODUL if m != PO] + [PO]))
 SUMBER = {'jual': 'baru/js/layar/jual.js', 'panel': 'baru/js/layar/pesanan-panel.js', 'index': 'baru/index.html', 'pages': '.github/workflows/pages.yml', 'rules': 'firestore.rules',
           'koleksi': 'baru/js/data/koleksi.js', 'akses': AK, 'po': PO, 'pelanggan': 'baru/js/layar/pelanggan.js', 'dasbor': 'baru/js/layar/dasbor.js',
-          'dasborL': 'baru/js/layar/dasbor-logika.js', 'sistem': 'baru/js/layar/sistem-logika.js', 'toko': 'baru/js/data/toko.js'}
+          'dasborL': 'baru/js/layar/dasbor-logika.js', 'sistem': 'baru/js/layar/sistem-logika.js', 'toko': 'baru/js/data/toko.js', 'adegan': 'baru/js/layar/adegan.js'}
 
 SKENARIO = r"""
 var lulus = 0, gagal = [];
@@ -115,6 +115,11 @@ ok('C: nama pembeli lain dari pemesan ber-DP ditolak', /atas nama Bu Suti/.test(
 // owner 24 Nov 2026: sisa pesanan ber-DP dibayar lewat TRANSFER → pelunasan saat beli ber-caraBayar Transfer (masuk rekening)
 var ST = Object.assign({}, s, pilihCara(s, 'Transfer')); var PBT = dok(susunNotaDokumen(ST, W), 'piutangMutasi');
 ok('C: sisa pesanan ber-DP dibayar Transfer → satu pelunasan 1.296.000 ber-caraBayar Transfer, tanpa ketik uang', alasanTolak(ST) === '' && PBT.length === 1 && PBT[0].nominal === 1296000 && PBT[0].caraBayar === 'Transfer', J([alasanTolak(ST), PBT]));
+// SL-7: nota pesanan ber-DP dibayar QRIS / Transfer → cara nota Kredit, tetapi nota membawa cara yang DIPILIH (caraAsli) — adegan terima uang tidak menggambar uang tunai
+var NT7 = simpanNota(ST, W), NQ7 = simpanNota(Object.assign({}, s, pilihCara(s, 'QRIS')), W), NK7 = simpanNota(s, W);
+ok('SL-7: nota ber-DP dibayar Transfer / QRIS / Tunai → nota.cara Kredit, bayar sebagian 1.296.000, nota.caraAsli = Transfer / QRIS / Tunai',
+  !NT7.tolak && NT7.nota.cara === 'Kredit' && NT7.nota.bayarSebagian === 1296000 && NT7.nota.caraAsli === 'Transfer' && !NQ7.tolak && NQ7.nota.cara === 'Kredit' && NQ7.nota.caraAsli === 'QRIS'
+  && !NK7.tolak && NK7.nota.caraAsli === 'Tunai', J([NT7.tolak || [NT7.nota.cara, NT7.nota.bayarSebagian, NT7.nota.caraAsli], NQ7.tolak || NQ7.nota.caraAsli, NK7.tolak || NK7.nota.caraAsli]));
 var N1 = susunNotaDokumen(s, W); var PJ1 = dok(N1, 'penjualan'); var PB1 = dok(N1, 'piutangMutasi'); var PS1 = dok(N1, 'pesanan')[0];
 ok('C: nota = BON sebesar total (semua baris Kredit), PO-78 di semua baris, DP di baris pertama', PJ1.every(function (p) { return p.caraBayar === 'Kredit' && p.noPO === 'PO-78'; }) && PJ1[0].uangMukaPesanan === 300000
   && PJ1.filter(function (p) { return p.uangMukaPesanan; }).length === 1 && N1.totalBayar === 1596000, J(PJ1.map(function (p) { return [p.caraBayar, p.noPO, p.uangMukaPesanan, p.hargaTotal]; })));
@@ -204,6 +209,20 @@ ok('G: Angsa: pesanan 100 kg dalam 3 hari, sisa 100, laju 10/hari → KURANG ±3
 var CS2 = poCekStok('2026-11-18', [{ jenis: 'karung', kunci: 'Angsa', nama: 'Angsa', sisa: 500, laju: 10 }]);
 ok('G: stok cukup → tidak awas', CS2.length === 1 && !CS2[0].awas && /cukup/.test(poKataStok(CS2[0])), J(CS2));
 
+// ---- PRM-5 (sisa bug 4 Des 2026) · pesanan TANPA tanggal kirim + "ulangi sebagai order rutin" pada hari ini (panel memilih hari = hari ini): pesanan itu =
+// kejadian hari ini → diikat. Dulu tidak diikat → lembar Pesanan "kirim HARI INI — buat pesanannya" untuk pesanan yang sama & cek stok menghitung dua kali
+pasok('pesanan', []); pasok('orderRutin', []);
+var R5a = pesan({ nama: 'Warung Contoh', baris: [bAngsa], jadwal: { nyala: true, ulang: 'mingguan', hari: poHariMinggu('2026-11-18') } });
+var P5a = R5a.dokumen ? dok(R5a, 'pesanan')[0] : null, J5a = R5a.dokumen ? dok(R5a, 'orderRutin')[0] : null;
+var K5a = (poKebutuhan('2026-11-18')['karung|Angsa'] || []).filter(function (x) { return x.hari === 0; });
+ok('PRM-5: tanpa tanggal kirim + jadwal mingguan hari ini → pesanan diikat ke kejadian hari ini; tidak ada "kirim HARI INI"; cek stok hari ini 100 kg (bukan 200); minggu depan tetap diingatkan',
+  P5a && J5a && P5a.jadwalId === String(J5a.id) && P5a.jadwalTanggal === '2026-11-18' && !P5a.tanggalKirim && poPengingat('2026-11-18', 2).length === 0 && K5a.length === 1 && K5a[0].n === 100
+  && poPengingat('2026-11-23', 2).length === 1 && poPengingat('2026-11-23', 2)[0].tanggal === '2026-11-25', J([R5a.tolak, P5a, K5a, poPengingat('2026-11-18', 2)]));
+pasok('pesanan', []); pasok('orderRutin', []);
+var R5b = pesan({ nama: 'Warung Contoh', baris: [bAngsa], jadwal: { nyala: true, ulang: 'mingguan', hari: 5 } }); var P5b = R5b.dokumen ? dok(R5b, 'pesanan')[0] : null;
+ok('PRM-5 pembanding: tanpa tanggal kirim + jadwal hari Jumat → tidak diikat (bukan kejadian hari ini); pengingat Jumat 20 Nov tetap muncul', P5b && !P5b.jadwalId && poPengingat('2026-11-18', 2).length === 1 && poPengingat('2026-11-18', 2)[0].tanggal === '2026-11-20', J([P5b, poPengingat('2026-11-18', 2)]));
+pasok('pesanan', []); pasok('orderRutin', []);
+
 // ---- H · Pelanggan › Atur: hari pengingat order rutin
 ok('H: bawaan 2 hari', poHariIngat() === 2 && aturPelanggan().hariIngatRutin === 2);
 var SA = susunAturPelanggan(Object.assign({}, aturPelanggan(), { kosongKali: '30', hariIngatRutin: '5' }), W);
@@ -211,12 +230,77 @@ ok('H: simpan Atur menulis hariIngatRutin 5; 20 ditolak', SA.dokumen && SA.dokum
   && !!susunAturPelanggan(Object.assign({}, aturPelanggan(), { kosongKali: '30', hariIngatRutin: '20' }), W).tolak, J(SA.patch || SA));
 pasok('aturanToko', [JSON.parse(J(SET)), { id: 'pelanggan', hariIngatRutin: 5 }]);
 ok('H: aturan dibaca: poHariIngat 5', poHariIngat() === 5);
+
+// ---- JI-4 (sisa bug 4 Des 2026) · BATAL NOTA DARI RIWAYAT untuk nota pesanan ber-DP: uang muka yang dipotong nota itu bukan bon yang "sudah ikut dibayar" —
+// uangnya memang dipegang toko dan sesudah batal kembali jadi uang muka pesanannya. Dulu nota ber-DP yang LUNAS selalu ditolak "bon … minus".
+var R8 = pesan({ nama: 'Toko Contoh A', baris: [bKembang(2)] }); var P8 = R8.pesanan; dp(P8, 50000);
+mulai(); terap(ikatPesanan(s, P8.id)); terap({ uang: hitungTagihan(s).perlu });
+var N8 = susunNotaDokumen(s, W); terapkanKeCache(N8.dokumen); var sb8 = sisaBon('Toko Contoh A');
+var BP8 = bnPeriksa({ trxId: N8.trxId }); var ak8 = function (re) { return !!(BP8.akibat || []).some(function (t) { return re.test(t); }); };
+ok('JI-4: nota pesanan ber-DP yang lunas (DP 50.000 + bayar 94.000, sisa bon 0) BOLEH dibatalkan; akibat: pelunasan saat beli dicabut, DP tetap dipegang toko, tanpa "bon berkurang"',
+  sb8 === 0 && !BP8.tolak && BP8.jalur === 'nota' && ak8(/^Uang muka Rp50\.000 tetap dipegang toko — kembali jadi uang muka pesanan Toko Contoh A$/) && ak8(/Pelunasan saat beli Rp94\.000 ikut dicabut/)
+  && ak8(/Pesanan Toko Contoh A kembali ke dipesan/) && !ak8(/^Bon .* berkurang/), J([sb8, BP8.tolak || BP8.akibat]));
+var BS8 = bnSusun({ trxId: N8.trxId }, 'salah catat', W);
+if (!BS8.tolak) { terapkanKeCache(BS8.dokumen); BS8.hapus.forEach(function (x) { terapkanKeCache([{ koleksi: x.koleksi, hapus: x.id }]); }); }
+ok('JI-4: sesudah dibatalkan: sisa bon −50.000 (DP dipegang toko), uang muka pesanan tetap 50.000, pesanan kembali "dipesan" dan bisa dicatat jual lagi',
+  !BS8.tolak && sisaBon('Toko Contoh A') === -50000 && poUangMuka(P8.id).total === 50000 && poAmbil(P8.id).status === 'dipesan' && pesananBelumTuntas(poAmbil(P8.id)),
+  J([BS8.tolak, sisaBon('Toko Contoh A'), poUangMuka(P8.id), poAmbil(P8.id) && poAmbil(P8.id).status]));
+// pembanding: nota ber-DP yang sisanya jadi bon, lalu bon itu dilunasi TERPISAH → tetap ditolak (bagian bon itu memang sudah dibayar)
+var R9 = pesan({ nama: 'Toko Contoh B', baris: [bKembang(4)] }); var P9 = R9.pesanan; dp(P9, 50000);
+mulai(); terap(ikatPesanan(s, P9.id)); terap(pilihCara(s, 'Kredit')); terap({ kreditDibuka: true });
+var N9 = susunNotaDokumen(s, W); terapkanKeCache(N9.dokumen); var sb9 = sisaBon('Toko Contoh B');
+terapkanKeCache([{ koleksi: 'piutangMutasi', data: { id: 'bayar-contoh-b', tipe: 'bayar', namaPelanggan: 'Toko Contoh B', nominal: 238000, tanggal: '2026-11-18', jam: '11:00', caraBayar: 'Tunai' } }]);
+var BP9 = bnPeriksa({ trxId: N9.trxId });
+ok('JI-4 pembanding: nota DP 50.000 + bon 238.000 yang bonnya sudah dilunasi terpisah TETAP ditolak (yang disebut bon 238.000, bukan 288.000)',
+  sb9 === 238000 && /Bon Toko Contoh B tinggal Rp0 — nota ini \(Rp238\.000 bon\) sudah ikut dibayar/.test(BP9.tolak || ''), J([sb9, BP9.tolak || BP9.akibat]));
+// ---- B2 betulkan (ganti nama = nama TAMPIL, owner 8 Des 2026): pesanan, order rutin, dan uang muka yang diketik dengan nama BARU masuk buku orang yang sama.
+// Dulu pesanan ditulis apa adanya → uang muka lahir di buku kedua bernama baru, dan Jual (yang memegang nama tercatat) menolak notanya terus-menerus.
+pasok('pesanan', []); pasok('orderRutin', []);
+terapkanKeCache([{ koleksi: 'pelangganCatatan', data: { id: 'pak contoh', nama: 'Pak Contoh', namaTampil: 'Pak Contoh Baru', catatan: 'langganan contoh' } }]);
+var nOrangB2 = semuaOrang(KINI).length; var sbB2 = sisaBon('Pak Contoh');
+var RB2 = pesan({ nama: 'pak contoh baru', baris: [bKembang(1)] }); var PB2 = RB2.pesanan || {}; var DB2 = dp(PB2, 20000);
+var JB2 = poSusunJadwal({ nama: 'Pak Contoh Baru', baris: [bKembang(1)], ulang: 'mingguan', hari: 5 }, W);
+ok('B2: pesanan, uang muka, dan order rutin yang diketik dengan nama baru ditulis atas nama TERCATAT; kabarnya menyebut nama baru',
+  PB2.namaPelanggan === 'Pak Contoh' && !DB2.tolak && DB2.dokumen[0].data.namaPelanggan === 'Pak Contoh' && !JB2.tolak && JB2.dokumen[0].data.namaPelanggan === 'Pak Contoh'
+  && /Pesanan Pak Contoh Baru dicatat/.test(RB2.patch.kabar) && /pesanan Pak Contoh Baru/.test(DB2.patch.kabar) && /Jadwal rutin Pak Contoh Baru/.test(JB2.patch.kabar),
+  J([PB2.namaPelanggan, DB2.tolak || DB2.dokumen[0].data.namaPelanggan, JB2.tolak || JB2.dokumen[0].data.namaPelanggan, RB2.patch && RB2.patch.kabar]));
+mulai(); terap(ikatPesanan(s, PB2.id));
+ok('B2: catat jual pesanan ber-uang muka atas nama baru: pembeli = nama tercatat, lanjut ke "Ketuk uang" (bukan "nama pembelinya harus …")', s.pelanggan === 'Pak Contoh' && /Ketuk uang/.test(alasanTolak(s)), J([s.pelanggan, alasanTolak(s)]));
+terap(uangPas(s)); var NB2 = susunNotaDokumen(s, W);
+ok('B2: notanya sah dan atas nama tercatat', alasanTolak(s) === '' && !NB2.tolak && dok(NB2, 'penjualan').length > 0 && dok(NB2, 'penjualan').every(function (p) { return p.namaPelanggan === 'Pak Contoh'; }), J([alasanTolak(s), NB2.tolak]));
+if (NB2.dokumen) terapkanKeCache(NB2.dokumen);
+ok('B2: tetap SATU orang (tidak ada buku bon "Pak Contoh Baru"); bon kembali seperti sebelum pesanan (uang muka memotong notanya)', semuaOrang(KINI).length === nOrangB2 && !hitungPiutang().some(function (r) { return r.kunci === 'pak contoh baru'; }) && sisaBon('Pak Contoh') === sbB2,
+  J([semuaOrang(KINI).length, nOrangB2, sisaBon('Pak Contoh'), sbB2]));
+// pesanan lama yang terlanjur bernama tampil (dicatat aplikasi yang belum membaca nama tampil): uang muka baru masuk buku tercatat, notanya tetap bisa dicatat
+var LB2 = { id: 'ps-lama-b2', tanggal: '2026-11-18', jam: '09:00', namaPelanggan: 'Pak Contoh Baru', baris: [bKembang(1)], isi: '1 kemasan Kembang 5 kg', status: 'dipesan', trxIdJual: null, riwayatStatus: [] };
+terapkanKeCache([{ koleksi: 'pesanan', data: LB2 }]); var DL2 = dp(LB2, 15000); var UL2 = poSusunPesanan(Object.assign(poDrafDariPesanan(poAmbil(LB2.id)), { noPO: 'PO-B2' }), W, {});
+var KL2 = poSusunBatal(poAmbil(LB2.id), 'kembali', '', W, { owner: true }); var KL2m = KL2.dokumen ? dok(KL2, 'piutangMutasi')[0] : null;
+mulai(); terap(ikatPesanan(s, LB2.id)); terap(uangPas(s));
+ok('B2: pesanan lama bernama tampil: uang mukanya & pengembaliannya masuk buku tercatat, bisa diubah (bukan "nama tidak bisa diganti"), notanya sah',
+  !DL2.tolak && DL2.dokumen[0].data.namaPelanggan === 'Pak Contoh' && !UL2.tolak && !!KL2m && KL2m.namaPelanggan === 'Pak Contoh' && s.pelanggan === 'Pak Contoh' && alasanTolak(s) === '', J([DL2.tolak, UL2.tolak, KL2m, s.pelanggan, alasanTolak(s)]));
+var NL2 = susunNotaDokumen(s, W); if (NL2.dokumen) terapkanKeCache(NL2.dokumen);
+ok('B2: sesudah notanya dicatat tetap satu orang, bon kembali', semuaOrang(KINI).length === nOrangB2 && sisaBon('Pak Contoh') === sbB2, J([semuaOrang(KINI).length, sisaBon('Pak Contoh')]));
+// uang muka yang terlanjur tercatat di buku TERPISAH bernama tampil: nota tidak boleh masuk buku tercatat (bon palsu di sana, uang lebih di buku hantu) —
+// ditahan dengan jalan keluar SATUKAN; uang muka berikutnya ikut buku yang sudah ada
+var GB2 = { id: 'ps-hantu-b2', tanggal: '2026-11-18', jam: '09:10', namaPelanggan: 'Pak Contoh Baru', baris: [bKembang(1)], isi: '1 kemasan Kembang 5 kg', status: 'dipesan', trxIdJual: null, riwayatStatus: [] };
+terapkanKeCache([{ koleksi: 'pesanan', data: GB2 }, { koleksi: 'piutangMutasi', data: { id: 'dp-hantu-b2', tipe: 'bayar', namaPelanggan: 'Pak Contoh Baru', nominal: 10000, tanggal: '2026-11-18', jam: '09:30', caraBayar: 'Tunai', dicatatDi: 'sistem', untukPesanan: 'ps-hantu-b2' } }]);
+mulai(); terap(ikatPesanan(s, GB2.id)); terap(uangPas(s)); var tolakG2 = alasanTolak(s);
+ok('B2: uang muka di buku terpisah bernama tampil → nota ditahan, kalimatnya menunjuk SATUKAN (bukan "nama pembelinya harus" yang tidak bisa dipilih); uang muka berikutnya ke buku yang sama',
+  /SATUKAN/.test(tolakG2) && !/nama pembelinya harus/.test(tolakG2) && poNamaBuku(poAmbil(GB2.id)) === 'Pak Contoh Baru', J([tolakG2, poNamaBuku(poAmbil(GB2.id))]));
+var SG2 = susunGabung(KINI, 'pak contoh', 'pak contoh baru', W); if (SG2.dokumen) terapkanKeCache(SG2.dokumen); if (SG2.hapus) terapkanKeCache(SG2.hapus.map(function (x) { return { koleksi: x.koleksi, hapus: x.id }; }));
+mulai(); terap(ikatPesanan(s, GB2.id)); terap(uangPas(s));
+ok('B2: sesudah owner SATUKAN, nota pesanan itu sah', !SG2.tolak && alasanTolak(s) === '' && poNamaBuku(poAmbil(GB2.id)) === 'Pak Contoh', J([SG2.tolak, alasanTolak(s)]));
+pasok('pesanan', []); pasok('orderRutin', []);
 print(JSON.stringify({ lulus: lulus, gagal: gagal }));
 """
 
 STATIS = [
     ('koleksi orderRutin terdaftar, kelas tetap (Ben mengubah tanpa cap jam server)', 'koleksi', ["{ nama: 'orderRutin',          urut: 'id',    cache: 'orderRutin', kelas: 'tetap' }"]),
     ('cache jadwal di lapisan data', 'toko', ['export function ambilOrderRutin() { return _cache.orderRutin || []; }']),
+    ('SL-7 adegan terima uang: Transfer = ponsel + gedung bank (bukan uang), kepala "Transfer masuk rekening — dicocokkan saat tutup hari", kelas svg transfer', 'adegan',
+     ["(cara === 'Transfer' ? transfer() : uang())", "cara === 'Transfer' ? 'transfer' : 'tunai'", "cara === 'Transfer' ? 'Transfer masuk rekening — dicocokkan saat tutup hari' : "]),
+    ('SL-7 Jual: bayar sebagian lewat QRIS / Transfer digambar dengan alat bayar aslinya (nota.caraAsli), bukan dipaksa Tunai', 'jual',
+     ["cara: nota.bayarSebagian ? (nota.caraAsli === 'QRIS' || nota.caraAsli === 'Transfer' ? nota.caraAsli : 'Tunai') : cara"]),
     ('Jual memasang panel Pesanan', 'jual', ['const PP = buatPanelPesanan(', 'Object.assign(aksi, PP.aksi);', "if (s.lembar === 'pesanan') return PP.gambarLembar(s, muncul, kepala, L1);", 'data-k="uang-muka-tagih"']),
     ('panel: form katalog, uang muka, batal pilih saldo / kembali, pengingat & jadwal', 'panel', ['data-aksi="psPilihChip"', 'data-aksi="psDpSimpan"', 'data-aksi="psNasib" data-n="saldo"', 'data-aksi="psNasib" data-n="kembali"',
      'data-aksi="psDariJadwal"', 'data-aksi="psLewati"', 'data-aksi="psJadwalAktif"', 'data-aksi="psRutin"', "tombolAkun(akun(), 'pesanan')"]),
@@ -243,6 +327,7 @@ def kolom_sama(src):
 
 RUSAK = [
     ('uang muka tidak memotong tagihan', JL, "  const dp = uangMukaKeranjang(s).dp;", "  const dp = 0;"),
+    ('SL-7: nota tidak membawa cara yang dipilih (adegan menggambar uang tunai)', JL, "  n.caraAsli = bakuCaraBayar(s.cara);", "  n.caraAsli = n.cara;"),
     ('sisa pesanan ber-DP lewat Transfer tidak tercatat dibayar', JL, "else if (cara === 'QRIS' || cara === 'Transfer') bayarSebagian = perlu; }", "else if (cara === 'QRIS') bayarSebagian = perlu; }"),
     ('nota pesanan ber-DP dicatat tunai penuh (tanpa bon & pelunasan)', JL, "    if (!(antar && antar.cod)) { if (cara === 'Tunai') { bayarSebagian = Math.min(uang, perlu); kembaliMuka = Math.max(0, uang - perlu); } else if (cara === 'QRIS' || cara === 'Transfer') bayarSebagian = perlu; }\n    cara = 'Kredit';",
      "    if (!(antar && antar.cod)) { if (cara === 'Tunai') { kembaliMuka = Math.max(0, uang - perlu); } }"),
@@ -255,9 +340,10 @@ RUSAK = [
     ('batal ber-DP tanpa pilihan lolos', PO, "    if (pilihan !== 'saldo' && pilihan !== 'kembali') return", "    if (false) return"),
     ('Ben boleh mengembalikan uang muka', PO, "    if (pilihan === 'kembali' && !o.owner) return", "    if (false) return"),
     ('pengembalian uang muka bernilai positif', PO, "nominal: -U.total,", "nominal: U.total,"),
-    ('nama pemesan boleh diganti', PO, "    if (kunciPelanggan(lama.namaPelanggan) !== kunciPelanggan(nama)) return", "    if (false) return"),
+    ('nama pemesan boleh diganti', PO, "    if (kunciPelanggan(lama.namaPelanggan) !== kunciPelanggan(nama) && kunciPelanggan(ntSimpan(lama.namaPelanggan)) !== kunciPelanggan(nama)) return", "    if (false) return"),
     ('pengingat tidak melihat pesanan yang sudah dibuat', PO, "      if (j.lewati.indexOf(t) >= 0 || poSudahDibuat(j.id, t)) return;", "      if (j.lewati.indexOf(t) >= 0) return;"),
     ('lewati sekali diabaikan', PO, "      if (j.lewati.indexOf(t) >= 0 || poSudahDibuat(j.id, t)) return;", "      if (poSudahDibuat(j.id, t)) return;"),
+    ('PRM-5: pesanan tanpa tanggal kirim tidak diikat ke kejadian jadwal hari ini', PO, "    const tIkat = tk || w.tanggal;", "    const tIkat = tk;"),
     ('jadwal 2 minggu jadi mingguan', PO, "const langkah = j.ulang === 'duaMinggu' ? 14 : 7;", "const langkah = 7;"),
     ('jadwal berhenti tetap mengingatkan', PO, "  poJadwalSemua().filter((j) => j.aktif).forEach((j) => {\n    poKejadian(j, poIso(h - PO_TERLEWAT_HARI)", "  poJadwalSemua().forEach((j) => {\n    poKejadian(j, poIso(h - PO_TERLEWAT_HARI)"),
     ('cek stok tanpa laju jual', PO, "const sisaHari = sisa - laju * x.hari - jalan;", "const sisaHari = sisa - jalan;"),
@@ -268,11 +354,26 @@ RUSAK = [
     ('surat jalan bayar di tempat menagih penuh walau ada DP', AJ, "Math.max(0, ajBulat(c.total) - ajBulat(c.uangMuka))", "ajBulat(c.total)"),
     ('struk menyebut DP sebagai kelebihan bayar', STK, "    const muka = Math.round(Number(nota.uangMuka) || 0);", "    const muka = 0;"),
     ('Atur tidak menyimpan hari pengingat', PL, ", hariIngatRutin: pi.hariIngatRutin },", " },"),
+    ('JI-4: batal nota menghitung uang muka pesanan sebagai bon yang sudah dibayar', BN,
+     "const bonBerkurang = nota.cara === 'Kredit' ? Math.max(0, nota.total - (bb ? bb.nominal : 0) - muka) : 0;", "const bonBerkurang = nota.cara === 'Kredit' ? nota.total - (bb ? bb.nominal : 0) : 0;"),
+    ('JI-4: akibat batal tidak menyebut uang muka yang tetap dipegang toko', BN, "  if (muka > 0) akibat.push(", "  if (false) akibat.push("),
+    # ---- B2 betulkan (ganti nama = nama tampil): pesanan, jadwal & uang muka atas nama tercatat; nota dicocokkan dengan buku uang mukanya
+    ('B2: pesanan baru ditulis atas nama yang diketik (orang kedua)', PO, "const nama = ntSimpan(poTeks(d.nama, 40));", "const nama = poTeks(d.nama, 40);"),
+    ('B2: order rutin ditulis atas nama yang diketik', PO, "const x = isi || {}; const nama = ntSimpan(poTeks(x.nama, 40));", "const x = isi || {}; const nama = poTeks(x.nama, 40);"),
+    ('B2: uang muka pesanan lama bernama tampil masuk buku baru', PO, "return ada ? String(ada.namaPelanggan).trim() : ntSimpan(poTeks(ps.namaPelanggan, 40));", "return ada ? String(ada.namaPelanggan).trim() : poTeks(ps.namaPelanggan, 40);"),
+    ('B2: uang muka mengabaikan buku uang muka yang sudah ada', PO, "  const ada = (ambilPiutangMutasi() || []).find((m) => m && m.tipe === 'bayar' && String(m.untukPesanan || '') === String(ps.id)", "  const ada = [].find((m) => m && m.tipe === 'bayar' && String(m.untukPesanan || '') === String(ps.id)"),
+    ('B2: pengembalian uang muka ke nama pesanan apa adanya', PO, "namaPelanggan: poNamaBuku(ps), nominal: -U.total,", "namaPelanggan: poTeks(ps.namaPelanggan, 40), nominal: -U.total,"),
+    ('B2: ubah pesanan lama bernama tampil ditolak "nama tidak bisa diganti"', PO, " && kunciPelanggan(ntSimpan(lama.namaPelanggan)) !== kunciPelanggan(nama)) return { tolak: 'Nama pemesan", ") return { tolak: 'Nama pemesan"),
+    ('B2: nota dicocokkan dengan nama di pesanan apa adanya (cara lama)', JL, "return { dp: poUangMuka(ps.id).total, nama: poNamaBuku(ps), id: String(ps.id) };", "return { dp: poUangMuka(ps.id).total, nama: String(ps.namaPelanggan || '').trim(), id: String(ps.id) };"),
+    ('B2: buku uang muka terpisah disuruh memilih nama yang tidak bisa dipilih', JL, "return kunciPelanggan(ntSimpan(UM.nama)) === kunciPelanggan(s.pelanggan)\n", "return false\n"),
 ]
 RUSAK_STATIS = [
     ('panel tanpa tombol uang muka', 'panel', 'data-aksi="psDpSimpan"', 'data-aksi="psDpX"'),
     ('panel tidak menahan karyawan', 'panel', "tombolAkun(akun(), 'pesanan')", "tombolAkun(akun(), 'jualTunai')"),
     ('akses.js berbeda kolom ubah pesanan dengan rules', 'akses', "'catatan', 'alasanBatal', 'nasibUangMuka'];", "'catatan', 'alasanBatal', 'nasibUangMuka', 'namaPelanggan'];"),
+    ('SL-7: cabang Transfer dibuang dari alat bayar (Transfer digambar uang)', 'adegan', "(cara === 'Transfer' ? transfer() : uang())", "uang()"),
+    ('SL-7: kepala Transfer dibuang (Transfer = "Uang diterima")', 'adegan', "cara === 'Transfer' ? 'Transfer masuk rekening — dicocokkan saat tutup hari' : ", ""),
+    ('SL-7: Jual kembali memaksa Tunai untuk bayar sebagian', 'jual', "cara: nota.bayarSebagian ? (nota.caraAsli === 'QRIS' || nota.caraAsli === 'Transfer' ? nota.caraAsli : 'Tunai') : cara", "cara: nota.bayarSebagian ? 'Tunai' : cara"),
     ('rules membuka kolom jadwal lain', 'rules', "affectedKeys().hasOnly(['namaPelanggan', 'baris',", "affectedKeys().hasOnly(['olehUid', 'namaPelanggan', 'baris',"),
 ]
 

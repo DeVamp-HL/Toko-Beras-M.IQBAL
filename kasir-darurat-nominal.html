@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <!-- CSP (3 Okt 2026, kasir-v32): script HANYA yang hash-nya tercantum (tanpa 'unsafe-inline' — tombol memakai data-aksi), koneksi HANYA Firestore &
      Auth Firebase (REST), service worker dari situs sendiri. Ubah isi script sebaris → python3 alat-uji/uji_csp.py --pasang (hash baru). -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-gkebEkCDbypg9NZFO6wi7F/X8Ebo5M/XqGH4+yOyE9k='; style-src 'self' 'unsafe-inline'; img-src 'self'; connect-src 'self' https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-aEixl648haKzZf9nw5sgwr5y0K3j9+LsmyQNYCBKdFY='; style-src 'self' 'unsafe-inline'; img-src 'self'; connect-src 'self' https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Kasir Darurat — Toko Beras M.IQBAL</title>
 <meta name="description" content="Catat nominal uang masuk saat darurat. Cuma omzet — tanpa produk, tanpa stok.">
@@ -90,11 +90,11 @@
   }
   /* ===== DAFTAR BARANG SATU TRANSAKSI (9 Agu 2026) =====
      Dulu kasir darurat menyimpan SATU total (mis. Rp174.000) — barang apa saja yang ada
-     di dalamnya cuma tersimpan di kepala Gono, dan hilang dalam hitungan hari. Waktu owner
+     di dalamnya cuma tersimpan di kepala penjaga HP, dan hilang dalam hitungan hari. Waktu owner
      hendak merinci, tidak ada lagi yang ingat. Sekarang tiap barang diketik harganya
      sendiri lalu ditekan +, jadi tiap baris tersimpan terpisah dan harganya bisa
      dicocokkan sistem ke produk (39.000 -> Angsa 3 L) tanpa perlu bertanya siapa pun.
-     Beban Gono TIDAK bertambah — malah berkurang, karena tidak perlu menjumlah di kepala. */
+     Beban penjaga HP TIDAK bertambah — malah berkurang, karena tidak perlu menjumlah di kepala. */
   /* flex:1 + min-height:0 = daftar ini yang mengalah & menggulir kalau barangnya banyak,
      bukan mendorong tombol SIMPAN keluar layar (temuan uji 9 Agu 2026: 6 barang bikin
      isi halaman 1014px di layar 844px). */
@@ -109,7 +109,7 @@
   }
   #daftarBaris .br .no { color: #9aa3ab; font-size: .8rem; flex: 0 0 auto; }
   /* Baris pembulatan (8 Sep 2026). Sengaja BUKAN baris barang: tanpa nomor, tanpa tombol
-     hapus, warnanya lebih redup — ia hasil aturan toko, bukan sesuatu yang Gono ketuk. */
+     hapus, warnanya lebih redup — ia hasil aturan toko, bukan sesuatu yang penjaga ketuk. */
   #daftarBaris .br.bulat { background: #23272c; border-style: dashed; padding-left: 12px; }
   #daftarBaris .br.bulat .lbl { color: #9aa3ab; font-style: italic; }
   #daftarBaris .br.bulat .nilai { color: #cfd6dc; }
@@ -357,8 +357,8 @@ var K_DITOLAK_ARSIP = 'darurat_ditolak_arsip_v1';   // ditolak yang sudah dicata
 // VERSI yang BENAR-BENAR berjalan: SAMA dengan VERSI di sw-kasir.js (uji_antrean_kasir.py
 // memeriksanya). Dikirim di denyut dan tampil di bilah atas. Sampai 25b denyut berkata
 // 'kasir-v24' padahal cache sudah v25 — owner membaca versi yang salah tanpa tahu.
-var VERSI_APLIKASI = 'kasir-v34';
-var LABEL_VERSI = 'versi 3 Des';
+var VERSI_APLIKASI = 'kasir-v35';
+var LABEL_VERSI = 'versi 8 Des';
 var K_LOG = 'darurat_log_v1';           // catatan lokal per HP untuk daftar "hari ini"
 var K_RINGKASAN = 'kasir_ringkasan_v1';  // BERSAMA kasir.html — katalog beku untuk tuts bernama barang
 var K_SEGAR = 'kasir_ringkasan_disegarkan';
@@ -489,7 +489,7 @@ function dariFs(v) {
 
 // ---------- antrean offline ----------
 // ============ DENYUT PERANGKAT (perangkatStatus) ============
-// BERKAS INILAH yang dipegang staf (Gono/Hasan) sejak keputusan 9 Agu 2026 — kasir.html
+// BERKAS INILAH yang dipegang staf (penjaga HP) sejak keputusan 9 Agu 2026 — kasir.html
 // jadi alat owner. Tanpa denyut dari sini, layar Akun & Perangkat milik owner TIDAK
 // AKAN PERNAH memperlihatkan HP pegawai, dan cacah antrean tertahan di HP mereka —
 // satu-satunya cara owner tahu dari jauh bahwa penjualan berhenti diam-diam — mustahil
@@ -505,6 +505,10 @@ function dariFs(v) {
 // ada yang tergoda memindahkannya ke antrean supaya "tidak hilang saat offline":
 // jangan. Denyut yang hilang tidak berbahaya; penjualan yang beku berbahaya.
 var denyutTerakhirD = 0;
+// KD-3 (8 Des 2026): angka antrean & ditolak yang dibawa denyut TERAKHIR. Kiriman antrean yang selesai dengan angka berbeda memaksa denyut baru
+// (lihat selesai di kirimAntrean) — dulu denyut sesudah kirim tertahan penahan satu menit: owner melihat "2 antre" padahal sudah terkirim, kunci
+// bulan menolak, dan karcis yang ditolak server baru terlapor di denyut berikutnya.
+var laporD = null;
 function kirimDenyutD() {
   if (!navigator.onLine || !sudahLogin()) return;
   var sekarang = Date.now();
@@ -521,6 +525,7 @@ function kirimDenyutD() {
     versi: VERSI_APLIKASI,
     katalog: katalogDipegangD()     // 25c: cap terbit katalog yang dipegang HP ini — Beranda /baru/ tahu HP penjaga sudah memegang harga terbaru
   };
+  laporD = { antrean: isi.antrean, gagal: isi.gagal };
   var f = {}; for (var k in isi) f[k] = keFs(isi[k]);
   denganAuth({ method: 'PATCH', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ fields: f }) })
@@ -593,7 +598,13 @@ function kirimAntrean(manual) {
   // bukan penolakan aturan — karcisnya tidak boleh masuk daftar ditolak gara-gara itu.
   if (!sudahLogin()) { setStatus(navigator.onLine); return; }
   sedangKirim = true;
-  var selesai = function (online) { sedangKirim = false; setStatus(online); kirimDenyutD(); };
+  // KD-3: antrean / ditolak sesudah kiriman ini berbeda dari denyut terakhir = denyut dipaksa (penahan satu menit dilewati). Angka yang sama tetap
+  // kena penahan, jadi kiriman yang gagal berulang tidak membanjiri server dengan denyut.
+  var selesai = function (online) {
+    sedangKirim = false; setStatus(online);
+    if (!laporD || laporD.antrean !== ambilAntrean().length || laporD.gagal !== ambilGagal().length) denyutTerakhirD = 0;
+    kirimDenyutD();
+  };
   var kirimSatu = function () {
     var a2 = ambilAntrean();
     if (a2.length === 0) { selesai(true); return; }
@@ -747,13 +758,16 @@ function totalBaris() { return barisItems.reduce(function (a, b) { return a + b.
 // antrean rinci — jadi tidak pernah lewat hargaPas. Akibatnya HP staf menagih Rp51.750
 // untuk keranjang yang di layar owner berbunyi Rp52.000: penyakit yang sama persis dengan
 // yang kasir-v23 dibangun untuk menyembuhkan, masih hidup di berkas yang justru dipegang
-// Gono dan Hasan.
+// penjaga HP.
 //
 // SYARAT SEMPIT, DAN SENGAJA. Nota dibulatkan HANYA kalau SETIAP barisnya datang dari
 // tuts bernama. Satu saja angka ketikan di dalamnya dan nota itu dibiarkan apa adanya —
 // angka ketikan adalah uang yang sudah dihitung orang, dan membulatkannya berarti
-// mengarang Rp250-450 yang tidak pernah diterima siapa pun. QRIS membayar angka persis;
-// Kredit masuk piutang. Keduanya tidak dibulatkan, sama dengan dua berkas kasir lainnya.
+// mengarang Rp250-450 yang tidak pernah diterima siapa pun. Hanya TUNAI yang dibulatkan: QRIS
+// membayar angka persis, Kredit masuk piutang apa adanya. Jual di /baru/ membulatkan bon juga
+// (pembulatanTagihan); bedanya DISENGAJA — owner 2 Okt 2026 membuang usulan menyamakan bon kasir
+// darurat dengan /baru/ (docs/audit-39b-temuan.md no. 44: "Kredit di kasir darurat tidak dibulatkan").
+// Mengubahnya butuh keputusan owner yang baru.
 function bulatKeAtas500(n) { return Math.ceil(Math.round(n) / 500) * 500; }
 function semuaDariTuts(daftar) {
   if (!daftar.length) return false;
@@ -772,9 +786,9 @@ function pembulatanDaftar(daftar) {
 function pembulatanNotaD() { return nominalDiketik !== '' ? 0 : pembulatanDaftar(barisItems); }
 function gambarLcd() {
   // Yang diketik menang di layar; kalau tidak ada, tampilkan total yang sudah terkumpul —
-  // supaya Gono tidak perlu menjumlah sendiri untuk tahu berapa yang harus ditagih.
+  // supaya penjaga tidak perlu menjumlah sendiri untuk tahu berapa yang harus ditagih.
   // LCD WAJIB menampilkan yang benar-benar ditagih, termasuk pembulatannya — kalau tidak,
-  // Gono menagih jumlah mentahnya dan selisihnya hilang di laci tanpa tercatat di mana pun.
+  // Penjaga menagih jumlah mentahnya dan selisihnya hilang di laci tanpa tercatat di mana pun.
   var angka = nominalDiketik !== '' ? parseInt(nominalDiketik, 10) : (totalBaris() + pembulatanNotaD());
   $('lcdAngka').textContent = rupiah(angka);
 }
@@ -782,7 +796,7 @@ function gambarBaris() {
   var wadah = $('daftarBaris');
   // Kotak petunjuk disembunyikan begitu transaksi dimulai. Ia berguna saat layar kosong,
   // tapi di tengah transaksi yang WAJIB terlihat adalah daftar barangnya — kalau tidak,
-  // Gono tidak bisa memeriksa atau menghapus barang yang salah ketik. Ruangnya persis
+  // Penjaga tidak bisa memeriksa atau menghapus barang yang salah ketik. Ruangnya persis
   // cukup untuk itu (temuan uji 9 Agu 2026: dengan petunjuk tetap tampil, daftar barang
   // terhimpit sampai tidak kelihatan sama sekali).
   // Rekap "hari ini" ikut disembunyikan dengan alasan yang sama: itu bacaan untuk saat
@@ -926,6 +940,7 @@ function gambarTutsCepat() {
 function tambahProdukD(i) {
   var q = daftarProdukD[i];
   if (!q) return;
+  lupakanYakinD();
   if (q.habis && habisDiketukD !== i) { habisDiketukD = i; tolakEntri(); gambarTutsCepat(); return; }   // KD-4: ketukan pertama pada barang habis = tanya
   var tadi = habisDiketukD; habisDiketukD = -1;
   // Angka yang terlanjur diketik jangan hilang gara-gara menekan tuts.
@@ -936,6 +951,7 @@ function tambahProdukD(i) {
   gambarLcd(); gambarBaris(); if (tadi >= 0) gambarTutsCepat();
 }
 function tambahHargaCepat(h) {
+  lupakanYakinD();
   // Angka yang terlanjur diketik jangan hilang gara-gara menekan tuts cepat.
   var sisa = parseInt(nominalDiketik || '0', 10);
   if (sisa > 0) barisItems.push({ h: sisa, p: null });
@@ -945,6 +961,7 @@ function tambahHargaCepat(h) {
 }
 
 function tambahBaris() {
+  lupakanYakinD();
   var n = parseInt(nominalDiketik || '0', 10);
   if (n <= 0) { tolakEntri(); return; }
   barisItems.push({ h: n, p: null });
@@ -952,16 +969,18 @@ function tambahBaris() {
   gambarLcd(); gambarBaris();
 }
 function hapusBaris(i) {
+  lupakanYakinD();
   barisItems.splice(i, 1);
   gambarLcd(); gambarBaris();
 }
 function tekanAngka(d) {
+  lupakanYakinD();
   if ((nominalDiketik + d).length > 10) return;
   if (nominalDiketik === '' && d === '000') return;
   nominalDiketik += d;
   gambarLcd();
 }
-function hapusAngka() { nominalDiketik = nominalDiketik.slice(0, -1); gambarLcd(); }
+function hapusAngka() { lupakanYakinD(); nominalDiketik = nominalDiketik.slice(0, -1); gambarLcd(); }
 function tolakEntri() {
   var lcd = $('lcd');
   lcd.classList.add('lcd-tolak');
@@ -972,7 +991,7 @@ function tolakEntri() {
 // ---------- catatan lokal "hari ini" (per HP) ----------
 function ambilLog() { try { return JSON.parse(localStorage.getItem(K_LOG) || '[]'); } catch (e) { return []; } }
 // Catatan disimpan 30 hari, bukan cuma hari ini — dari sinilah tuts harga cepat belajar
-// kebiasaan Gono. Harga TIAP barang ikut disimpan (bukan cuma totalnya), karena yang
+// kebiasaan penjaga. Harga TIAP barang ikut disimpan (bukan cuma totalnya), karena yang
 // perlu dihitung frekuensinya adalah harga per barang. Daftar "hari ini" di layar tetap
 // disaring per tanggal, jadi tampilannya tidak berubah.
 var HARI_RIWAYAT_HARGA = 30;
@@ -1011,6 +1030,7 @@ function bakuCaraBayar(c) {
   return String(c || '').trim() || 'Tunai';
 }
 function pilihBayarD(c) {
+  lupakanYakinD();
   bayarDAktif = bakuCaraBayar(c);
   ['Tunai', 'Qris', 'Kredit'].forEach(function (x) {
     $('bayarD-' + x).classList.toggle('pilih', bakuCaraBayar(x) === bayarDAktif);
@@ -1031,10 +1051,23 @@ function tandaiNamaD() {
 }
 
 // ---------- simpan ----------
+// KD-1 (keputusan owner 4 Des 2026: batas Rp5.000.000): nota yang totalnya DI ATAS batas ini butuh ketukan SIMPAN KEDUA. Dulu angka berapa pun
+// langsung masuk — jari penjaga pernah terus mengetik sesudah harga dua karung, dan karcis bernilai miliaran rupiah tercatat sebagai omzet & kas.
+// Ketukan pertama hanya menggoyang LCD dan mengubah tulisan tombol jadi "YAKIN Rp…? KETUK LAGI". Angka berubah apa pun (ketik, hapus, barang
+// ditambah/dihapus, cara bayar diganti) = ditanya lagi. Nota di bawah batas tetap sekali ketuk.
+var BATAS_YAKIN_D = 5000000;
+var yakinBesarD = 0;   // total nota yang sudah ditanyakan; 0 = belum ada yang ditanyakan
+function gambarTombolSimpanD() {
+  var b = $('btnSimpan');
+  if (b) b.textContent = yakinBesarD ? 'YAKIN ' + rupiah(yakinBesarD) + '? KETUK LAGI' : 'SIMPAN';
+}
+function lupakanYakinD() { if (yakinBesarD) { yakinBesarD = 0; gambarTombolSimpanD(); } }
 function simpanNominal() {
   // Angka yang masih diketik ikut disimpan tanpa perlu menekan + dulu — kalau tidak,
   // barang terakhir tiap transaksi akan sering hilang karena lupa ditambahkan.
-  var daftar = barisItems.slice();
+  // SALINAN tiap baris, bukan baris yang sama: pembulatan di bawah menambah harga baris terakhir, dan simpan yang berhenti di tengah (nama Kredit
+  // kosong, nota besar yang ditanyakan dulu) tidak boleh meninggalkan pembulatan itu di keranjang yang masih terpajang (KD-1).
+  var daftar = barisItems.map(function (x) { return { h: x.h, p: x.p }; });
   var sisa = parseInt(nominalDiketik || '0', 10);
   if (sisa > 0) daftar.push({ h: sisa, p: null });
   if (daftar.length === 0) { tolakEntri(); return; }
@@ -1058,6 +1091,12 @@ function simpanNominal() {
     elN.focus();
     return;
   }
+  var totalNota = daftar.reduce(function (x, y) { return x + y.h; }, 0);
+  if (totalNota > BATAS_YAKIN_D && yakinBesarD !== totalNota) {
+    yakinBesarD = totalNota; tolakEntri(); gambarTombolSimpanD();
+    return;
+  }
+  lupakanYakinD();
   var ket = ($('ketNegoD') ? ($('ketNegoD').value || '') : '').trim();
   // TIAP BARANG jadi dokumennya sendiri, disatukan oleh grupNota — sejak v11.
   // Sejak tuts bernama (13 Agu 2026) ada DUA bentuk dokumen:
@@ -1100,7 +1139,7 @@ function simpanNominal() {
     a.push({ koleksi: 'penjualan', docId: String(trx.id), data: trx });
   });
   simpanAntrean(a);
-  // Log harian tetap SATU baris per pembeli (bukan per barang) — yang ingin dilihat Gono
+  // Log harian tetap SATU baris per pembeli (bukan per barang) — yang ingin dilihat penjaga
   // adalah "pembeli tadi bayar berapa", bukan pecahannya. Yang diajarkan ke tuts angka
   // cadangan hanya harga KETIKAN — harga tuts bernama sudah punya tombolnya sendiri.
   catatLog({ id: grup, tanggal: tanggal, jam: jam,

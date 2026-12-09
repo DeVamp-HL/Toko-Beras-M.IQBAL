@@ -539,7 +539,7 @@ def periksa_peramban(berkas, u, m, versi_sw):
     ok('Tutup DIKETUK → daftar ditolak tertutup', m.get('sesudahTutup') is False, m.get('sesudahTutup'))
     ok('"sudah dicatat ulang": satu ketukan TIDAK memindah apa pun', len(m['sesudahSatuKetuk']['ditolak']) == 1 and not m['sesudahSatuKetuk']['arsip'], m['sesudahSatuKetuk'])
     ok('ketukan kedua MEMINDAH ke arsip (tidak dihapus), pita hilang', not m['sesudahDuaKetuk']['ditolak'] and m['sesudahDuaKetuk']['arsip'] == [5200] and not m['sesudahDuaKetuk']['pita'], m['sesudahDuaKetuk'])
-    ok('versi yang berjalan tampil di layar ("versi 3 Des" — naik bersama kasir-v34)', m.get('versiLayar') == 'versi 3 Des', m.get('versiLayar'))
+    ok('versi yang berjalan tampil di layar ("versi 8 Des" — naik bersama kasir-v35)', m.get('versiLayar') == 'versi 8 Des', m.get('versiLayar'))
     return out
 
 
@@ -717,7 +717,7 @@ KONTROL = [
     # tinjauan hemat baca 7 Okt: kirim ulang :commit yang ditolak rules v6 / v3 wajib jatuh ke cara lama — kalau tidak, nota yang SUDAH masuk jadi "ditolak" (omzet dobel)
     ('nota yang :commit-nya ditolak langsung "ditolak" (tanpa cara lama)', {DARURAT: [("          if (bercap) { kirimItem(item, false, true); return; }   // :commit ditolak → cara lama sekali (lihat kirimItem), baru dinyatakan ditolak\n", "")]}, None, ['peramban']),
     ('cara lama tanpa updateMask (PATCH utuh membuang capServer → rules v6 menolak)', {DARURAT: [("+ (caraLama ? kolomLama(fields) : '')", "+ ''")]}, None, ['peramban']),
-    ('sw-kasir.js naik tanpa kasir ikut (VERSI beda)', {'sw-kasir.js': [("const VERSI = 'kasir-v34';", "const VERSI = 'kasir-v35';")]}, None, ['statis']),
+    ('sw-kasir.js naik tanpa kasir ikut (VERSI beda)', {'sw-kasir.js': [("const VERSI = 'kasir-v35';", "const VERSI = 'kasir-v36';")]}, None, ['statis']),
     ('service worker memakai cache HTTP lama', {'sw-kasir.js': [("c.addAll(FILES.map((f) => new Request(f, { cache: 'reload' })))", "c.addAll(FILES)")]}, None, ['statis']),
     ('meta CSP kasir darurat tanpa script-src (salinan uji tidak bisa menambah hash skenario)', {DARURAT: [("script-src 'sha256-", "script-sumber 'sha256-")]}, None, ['statis']),
     # owner 3 Okt (perkuat): salinan uji memakai CSP halaman (bukan 'unsafe-inline'), tombol diketuk lewat klik DOM, pelanggaran CSP dihitung (+ kanari)

@@ -116,6 +116,41 @@ export function saranLembar(kg, jenis) {
   return Math.max(1, Math.ceil(Math.round(k / d.ukuranKg * 1000) / 1000));
 }
 
+// ---- KANTONG LITERAN PILIHAN KASIR (owner 5 Des 2026, paket 8 Des bagian A) ----
+// Dulu kantong literan dipilih OTOMATIS (mesin beku tentukanKemasanLiteran: 5 L paper bag 5 L, ≤ 12 L paper bag 10 L, ≥ 13 L karung bekas) dan selalu biaya toko.
+// Kini kasir BEBAS memilih: paper bag 5 / 10 L, kantong kemasan 5/10/20/25 kg dari SEMUA merek yang ada stoknya (buku kantong per merek), atau karung bekas;
+// jumlahnya bisa diubah; tiap kantong GRATIS (biaya toko: masuk HPP baris literan, seperti dulu) atau DIJUAL (baris nota wadah sendiri, omzet). Dua-duanya
+// memotong buku kantong yang dipilih. Tanpa memilih apa pun = aturan lama persis (mesin beku tidak disentuh).
+/** Koleksi buku tempat kantong literan `jenis` dipotong: kantong kemasan → stokBahanKemasan; paper bag / karung bekas / yang tidak dikenal → stokBahanLiteran
+ *  (catatan lama hanya pernah memakai paper bag & karung bekas, jadi yang tidak dikenal tetap ke tempat lamanya). */
+export function koleksiKantongLiteran(jenis) { const d = jenisWadah(jenis); return d && d.koleksi === 'stokBahanKemasan' ? 'stokBahanKemasan' : 'stokBahanLiteran'; }
+/** Paket 9 Des (owner 9 Des 2026): baris nota yang membawa kantong literan MELEKAT (gratis, dokumen pakai id+1 di koleksiKantongLiteran) — literan, dan KARUNG yang
+ *  liter bonusnya diberi kantong toko. Batal nota, tarik balik rincian & batal karcis mencabut dokumen kantongnya lewat pemeriksa yang sama ini. */
+export const barisBerkantong = (p) => !!p && (p.jenis === 'literan' || p.jenis === 'karung') && !!p.kemasanLiteran;
+/** Kantong yang DIBATASI buku saat dipilih: kantong kemasan saja (paper bag tidak pernah dibatasi aturan lama; karung bekas hasil samping). */
+export const kantongDibatasi = (jenis) => koleksiKantongLiteran(jenis) === 'stokBahanKemasan' && !!jenisWadah(jenis);
+/**
+ * Pilihan kantong untuk satu baris literan. dipegang(jenis) = lembar yang sudah dipegang keranjang & struk parkir (di luar baris ini).
+ * Paper bag 5 / 10 L & karung bekas selalu ada; kantong kemasan hanya yang bukunya masih berisi (gabungan lama selama sisanya belum dipecah).
+ * Tiap pilihan: sisa (null = tidak dibatasi) bila GRATIS, sisaDijual bila DIJUAL (barang dagangan → dibatasi buku seperti jalur Wadah, paper bag ikut; karung
+ * bekas hasil samping tidak = null; sama dengan batas pasangKantong), modal per lembar (null = belum pernah dibeli), harga jual (0 = belum disetel → tidak bisa dijual).
+ */
+export function pilihanKantongLiteran(dipegang) {
+  const harga = hargaJualWadah();
+  return daftarJenisWadah().filter((d) => d.koleksi === 'stokBahanLiteran' || stokWadah(d.jenis).sisaBuku > 0).map((d) => {
+    const st = stokWadah(d.jenis); const dp = dipegang ? dipegang(d.jenis) || 0 : 0; const batas = kantongDibatasi(d.jenis);
+    return { jenis: d.jenis, nama: d.nama, ukuran: d.ukuran, ukuranKg: d.ukuranKg, label: d.label, koleksi: d.koleksi, lama: d.lama, sisaBuku: st.sisaBuku,
+      sisa: batas ? Math.max(0, st.sisaBuku - dp) : null, sisaDijual: bebasWadah(d.jenis, dp), modal: st.modal, adaModal: st.adaModal, harga: harga[d.jenis] ? harga[d.jenis].harga : 0 };
+  });
+}
+/** Keterangan sisa buku satu pilihan kantong di lembar Kantong — menurut cara yang sedang dipilih (Gratis: sisa · Dijual ke pembeli: sisaDijual). */
+export function teksSisaKantong(d, dijual) {
+  const n = d ? (dijual ? d.sisaDijual : d.sisa) : null;
+  return n === null || n === undefined ? 'tidak dibatasi buku' : 'buku ' + n + ' lembar';
+}
+/** Biaya kantong GRATIS (biaya toko) untuk baris literan: modal per lembar × lembar; tanpa modal = Rp0 (dan disebut "modal belum ada"). */
+export function biayaKantongLiteran(jenis, lembar) { return biayaWadahRepack(jenis, lembar); }
+
 /** Daftar untuk lembar Atur harga jual wadah & pilihan wadah repack: semua jenis (gabungan lama hanya selama sisanya ada), dengan stok, modal, harga jual sekarang. */
 export function daftarAturWadah() {
   const harga = hargaJualWadah();

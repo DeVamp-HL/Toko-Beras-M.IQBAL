@@ -367,7 +367,7 @@ ok('riwayat tutup: 19 Sep, sistem baru, selisih −30.000, sisih 10.000, amankan
 (function () {
   var dk = ambilTutupHari().find(function (x) { return x.id === '2026-09-19'; }); var HD = tdHitungDariDok(dk); var TX = teksRekap(HD, '2026-09-19', dk.jam);
   ok('UK-12 rekap dari dokumen: laci dihitung Rp2.450.000, selisih −30.000 + alasannya, potongan QRIS sebenarnya −2.000, laba 81.600, disisihkan 10.000, diamankan 1.940.000, timbang kurang 0,5 kg, tinggal di laci 500.000; tanpa "Tidak dikerjakan"',
-    !!HD && /Laci dihitung\s+Rp2\.450\.000/.test(TX) && /Selisih laci\s+−Rp30\.000 · Salah kasih kembalian/.test(TX) && /Potongan QRIS \(MDR\) · sebenarn−Rp2\.000/.test(TX) && /Laba hari ini · sudah dipotongRp81\.600/.test(TX)
+    !!HD && /Laci dihitung\s+Rp2\.450\.000/.test(TX) && /Selisih laci\s+−Rp30\.000 · Salah kasih kembalian/.test(TX) && /\nPotongan QRIS \(MDR\) · sebenarnya\n {30}−Rp2\.000\n/.test(TX) && /\nLaba hari ini · sudah dipotong MDR\n {30}Rp81\.600\n/.test(TX)
     && /Disisihkan ke amplop laba\s+Rp10\.000/.test(TX) && /Diamankan ke brankas\s+Rp1\.940\.000/.test(TX) && /Timbang cepat\s+kurang 0,5 kg/.test(TX) && /Tinggal di laci\s+Rp500\.000/.test(TX) && !/Tidak dikerjakan/.test(TX), TX);
   ok('UK-12 rekap dari dokumen = rekap yang ditulis saat tutup (selain alasan selisih yang kini ikut disebut)', TX.replace(' · Salah kasih kembalian', '') === R5.teks, [TX, R5.teks]);
   var dkT = Object.assign({}, dk, { kasFisikLaci: 2450000, dariTablet: { id: 'hl-uji', oleh: 'Penjaga A', jam: '19:30', hitung: 2400000, sesudah: 50000, amankan: 0, tglTulis: '2026-09-19' } });
@@ -387,6 +387,55 @@ ok('riwayat tutup: 19 Sep, sistem baru, selisih −30.000, sisih 10.000, amankan
   ok('K17 tinjauan: langkah timbang "dilewati" tanpa baris timbang → "dilewati"', barisTimbang(TL) === 'dilewati', TL);
   var TK = teksRekap(tdHitungDariDok(dokTimbang('belum', [], '2026-09-18')), '2026-09-18', dk.jam);
   ok('K17 tinjauan: hari tanpa beras karung/literan keluar (18 Sep) dengan langkah timbang "belum" → tetap "tidak ada beras karung/literan keluar" (sama dengan hitungTutup)', barangTimbang('2026-09-18').length === 0 && barisTimbang(TK) === 'tidak ada beras karung/literan keluar', TK);
+})();
+// TH-8: teks rekap (Kirim WA / Cetak) TIDAK memotong label. Label ≤ 29 huruf: angkanya sebaris di kolom 30; label lebih panjang ditulis utuh di barisnya
+// sendiri dan angkanya di baris berikut (kolom 30). Dulu dipotong di 30: nama pengantar bayar di tempat, jumlah titipan, "belum dicatat" potongan QRIS, dan jam
+// hitungan tablet hilang, lalu label menempel ke angkanya. Nama & angka contoh.
+(function () {
+  var Hp = Object.assign({}, H5, { R: Object.assign({}, H5.R, { transferJual: 100000, transferBon: 0 }), mdrDicatat: false, rekNyata: null,
+    cod: [{ pengantar: 'Pengantar Satu', sisa: 50000 }, { pengantar: 'Pengantar Dua', sisa: 25000 }, { pengantar: 'Pengantar Satu', sisa: 5000 }], titipan: { n: 2, rp: 30000 },
+    tablet: { oleh: 'Penjaga Contoh Panjang', jam: '23:46', sesudah: { n: 0, net: 0 } } });
+  var RKp = rekapTutup(Hp), TXp = teksRekap(Hp, '2026-09-19', '23:50'), Lp = TXp.split('\n'), KOL = '                              ';
+  var hilang = RKp.filter(function (r) { if (r.a.length <= 29) return Lp.indexOf((r.a + KOL).slice(0, 30) + r.b) < 0; var i = Lp.indexOf(r.a); return i < 0 || Lp[i + 1] !== KOL + r.b; });
+  var panjang = RKp.filter(function (r) { return r.a.length > 29; }).map(function (r) { return r.a; });
+  ok('TH-8 teks rekap: SETIAP label rekapTutup utuh (≤ 29 huruf sebaris dengan angkanya; lebih panjang di barisnya sendiri, angka di baris berikut kolom 30) — bayar di tempat 2 pengantar, titipan 2, transfer, hitungan tablet ber-jam, potongan QRIS belum dicatat',
+    hilang.length === 0 && panjang.length >= 5 && /\nBayar di tempat BELUM disetor · Pengantar Satu, Pengantar Dua\n {30}Rp80\.000\n/.test(TXp) && /\nTitipan uang keluar tablet BELUM diputus · 2\n {30}Rp30\.000\n/.test(TXp)
+    && /\nPotongan QRIS \(MDR\) · perkiraan, belum dicatat\n {30}−Rp1\.800\n/.test(TXp) && /\nLaci dihitung Penjaga Contoh Panjang 23:46\n {30}Rp2\.450\.000\n/.test(TXp) && /\nTransfer masuk rekening · cocokkan dengan mutasi rekening usaha\n {30}Rp100\.000/.test(TXp)
+    && /\nSelisih laci {18}−Rp30\.000/.test(TXp), [hilang, panjang, TXp]);
+})();
+// T2: tutup ULANG tanpa langkah Uang QRIS — potongan QRIS yang sudah dicatat tutup 20:00 ("jumlahnya beda", masuk 648.000 → potongan 2.000) DIBAWA: tidak dihapus,
+// tidak ditulis ulang, titik rekening tetap 4.348.000, laba tidak naik, "Uang QRIS" bukan langkah yang dilewati; rekap & kabar menyebutnya. QRIS yang berubah sesudah
+// tutup itu disebut (angkanya tidak diganti diam-diam). Pilihan yang DIKETUK tetap mengganti (K5). Nama & angka contoh.
+(function () {
+  var W6 = { tanggal: '2026-09-19', jam: '21:10', kini: '2026-09-19T14:10:00.000Z', idUnik: W.idUnik };
+  var D3 = { lembar: { 100000: 5 }, receh: 0, alasan: '', rekPilih: '', rekNyata: '', sisih: null, timbang: {}, status: { laci: 'beres' } };
+  var H3 = hitungTutup(D3, KINI5), R3 = susunTutup(D3, W6, true); var t3 = R3.dokumen ? R3.dokumen[0].data : {};
+  var adaMdr = function (R) { return (R.dokumen || []).some(function (x) { return x.koleksi === 'pengeluaranHarian' && String(x.data.id) === 'mdr-2026-09-19'; }); };
+  var hapusMdr = function (R) { return (R.hapus || []).some(function (x) { return x.koleksi === 'pengeluaranHarian' && x.id === 'mdr-2026-09-19'; }); };
+  ok('T2 tutup ulang tanpa langkah Uang QRIS: potongan 2.000 dari tutup jam 20:00 DIBAWA (bukan perkiraan sekarang 1.800), tetap tercatat; laba = laba sebelum MDR − 2.000 (tidak naik)',
+    !!H3.mdrDibawa && H3.mdrDibawa.jam === '20:00' && H3.mdrDicatat && H3.mdrJadi === 2000 && H3.rekNyata === 648000 && H3.R.mdrKira === 1800 && !H3.mdrDibawa.qrisBerubah && H3.labaHari === H3.R.labaSebelumMdr - 2000 && /dari tutup jam 20:00 tetap tercatat/.test(H3.rekCatatan),
+    J([H3.mdrDibawa, H3.mdrJadi, H3.rekNyata, H3.labaHari, H3.R.labaSebelumMdr, H3.rekCatatan]));
+  ok('T2: "Uang QRIS" bukan langkah yang dilewati (dibawa, seperti timbang TH-5); sisih & amankan yang tidak diulang tetap disebut', H3.dilewati.indexOf('Uang QRIS') < 0 && J(H3.dilewati) === J(['Sisihkan laba', 'Amankan laci']), J(H3.dilewati));
+  ok('T2 dokumen: TIDAK ada hapus maupun tulis ulang pengeluaranHarian mdr- · titik rekening tetap 4.348.000 · tutupHari.mdr {jadi 2.000, nyata 648.000, pilih beda, dibawa 20:00, perkiraan tadi 1.800} · dihitung.rekening',
+    !R3.tolak && !hapusMdr(R3) && !adaMdr(R3) && R3.titik.rekening === 4348000 && R3.titik.rekening === R5.titik.rekening && t3.mdr.jadi === 2000 && t3.mdr.nyata === 648000 && t3.mdr.pilih === 'beda' && t3.mdr.dibawa === '20:00' && t3.mdr.kiraTadi === 1800 && t3.mdr.kira === 1800 && t3.dihitung.rekening === true && t3.labaHari === H3.labaHari,
+    J([R3.tolak, R3.hapus, R3.titik, t3.mdr, t3.dihitung]));
+  ok('T2 rekap & kabar: "Potongan QRIS (MDR) · dari tutup jam 20:00 −Rp2.000"; "Tidak dikerjakan" tanpa Uang QRIS; kabar menyebut potongan tetap',
+    /\nPotongan QRIS \(MDR\) · dari tutup jam 20:00\n {30}−Rp2\.000\n/.test(R3.teks) && !/QRIS berubah/.test(R3.teks) && /\nTidak dikerjakan: Sisihkan laba · Amankan laci$/.test(R3.teks) && /potongan QRIS Rp2\.000 dari tutup jam 20:00 tetap/.test(R3.patch.kabar) && !/tidak dikerjakan: [^.]*Uang QRIS/.test(R3.patch.kabar),
+    [R3.teks, R3.patch.kabar]);
+  ok('T2 rekap dari dokumen (Kirim WA / Cetak sesudah dibuka ulang) = rekap saat tutup', teksRekap(tdHitungDariDok(t3), '2026-09-19', '21:10') === R3.teks, [teksRekap(tdHitungDariDok(t3), '2026-09-19', '21:10'), R3.teks]);
+  // tutup ulang ketiga dari dokumen tutup ulang tadi: jam tutup ASAL potongannya (20:00) & perkiraan saat itu ikut terbawa
+  var H4 = denganCacheSementara(R3.dokumen, function () { return hitungTutup(D3, KINI5); });
+  ok('T2 tutup ulang berikutnya: jam tutup asal potongan tetap 20:00 (bukan jam tutup ulang 21:10), angkanya tetap 2.000', !!H4.mdrDibawa && H4.mdrDibawa.jam === '20:00' && H4.mdrDibawa.kiraTadi === 1800 && H4.mdrJadi === 2000, J(H4.mdrDibawa));
+  // nota QRIS susulan sesudah tutup 20:00 (700.000 → perkiraan potongan +2.100): angka lama TIDAK diganti diam-diam, tapi disebut di lembar, rekap & kabar
+  var susul = [{ koleksi: 'penjualan', data: { id: 'qs1', trxId: 'T-QS1', tanggal: '2026-09-19', jam: '20:40', caraBayar: 'QRIS', jenis: 'kemasan', namaProduk: 'Barang Contoh', totalKg: 0, hargaTotal: 700000, hppTotalSaatJual: 0 } }];
+  var Q = denganCacheSementara(susul, function () { var H = hitungTutup(D3, KINI5); var R = susunTutup(D3, W6, true); return { H: H, R: R, TD: teksRekap(tdHitungDariDok(R.dokumen[0].data), '2026-09-19', '21:10') }; });
+  ok('T2 QRIS berubah sejak tutup 20:00: potongan dibawa tetap 2.000 (perkiraan sekarang 3.900 TIDAK menggantikannya diam-diam) · lembar, rekap (baris awas) & kabar menyebut "QRIS berubah" + ajakan ulangi Uang QRIS',
+    Q.H.mdrDibawa && Q.H.mdrDibawa.qrisBerubah && Q.H.mdrJadi === 2000 && Q.H.R.mdrKira === 3900 && /QRIS berubah sejak itu/.test(Q.H.rekCatatan) && !hapusMdr(Q.R) && !adaMdr(Q.R)
+    && /\n  QRIS berubah sejak tutup 20:00\n {30}perkiraan sekarang −Rp3\.900 · ulangi langkah Uang QRIS bila potongannya ikut berubah\n/.test(Q.R.teks) && rekapTutup(Q.H).some(function (r) { return /QRIS berubah/.test(r.a) && r.kelas === 'awas'; })
+    && /QRIS berubah sejak itu — ulangi langkah Uang QRIS/.test(Q.R.patch.kabar) && Q.TD === Q.R.teks, [Q.H.rekCatatan, Q.R.teks, Q.R.patch.kabar, Q.TD]);
+  // pilihan yang DIKETUK tetap mengganti (K5 "MDR diganti"): "Belum masuk" menghapus potongan lama, rekening kembali 4.350.000
+  var Db = Object.assign({}, D3, { rekPilih: 'belum', status: { laci: 'beres', rekening: 'beres' } }); var Hb = hitungTutup(Db, KINI5), Rb = susunTutup(Db, W6, true);
+  ok('T2 "Belum masuk" yang DIKETUK tetap menghapus potongan lama (rekening 4.350.000, tidak dibawa)', !Hb.mdrDibawa && !Hb.mdrDicatat && hapusMdr(Rb) && !adaMdr(Rb) && Rb.titik.rekening === 4350000 && Rb.dokumen[0].data.mdr.pilih === 'belum' && !Rb.dokumen[0].data.mdr.dibawa, J([Rb.hapus, Rb.titik, Rb.dokumen[0].data.mdr]));
 })();
 // tutup ulang (koreksi): hitungan laci sekarang 500.000 (uang sudah di brankas), seharusnya = titik laci 500.000 → pas; sisih lagi 5.000; MDR diganti "sudah masuk" (perkiraan 1.800)
 var D2 = { lembar: { 100000: 5 }, receh: 0, alasan: '', rekPilih: 'sudah', rekNyata: '', sisih: '5.000', timbang: {}, status: { laci: 'beres', rekening: 'beres', sisih: 'beres' } }; var H2 = hitungTutup(D2, KINI5);
@@ -555,6 +604,22 @@ ok('sesudah batal: penjualan 6 kembali, kasbon Alfa Contoh asli (701) kembali, e
 KU = susunKunci(2026, { paraf: { owner: true, saksi: true }, saksi: 'Alfa Contoh', langkah: {} }, W27); if (!KU.tolak) { tulis(KU); arsipkanDokumen(2026, KU.arsip); }
 var SL = susunSelesai(2026, 'cadangan-sesudah.json', W27); if (!SL.tolak) tulis(SL); ok('kunci lagi lalu SELESAI: berita acara selesai (cadangan sesudah tercatat); batal sesudah selesai ditolak', !SL.tolak && SL.dokumen[0].data.status === 'selesai' && SL.dokumen[0].data.cadangan2 === 'cadangan-sesudah.json' && /tidak sedang terkunci/.test(susunBatal(2026, [], W27).tolak));
 ok('teks berita acara menyebut 12 baris, jumlah harta, modal, paraf', /BERITA ACARA TUTUP BUKU 2026/.test(teksAcara(2026, { paraf: { owner: true, saksi: true } }, BD, SB, 'Alfa Contoh', W27)) && /Paraf: owner ✓ · Alfa Contoh ✓/.test(teksAcara(2026, { paraf: { owner: true, saksi: true } }, BD, SB, 'Alfa Contoh', W27)));
+// TB-9: nama baris berita acara UTUH (dulu dipotong di 38 huruf & menempel ke rupiahnya: "… bukan piRp…"); nama > 36 huruf di barisnya sendiri, angka di baris berikut
+(function () {
+  var cekBaris = function (B) {
+    var T = teksAcara(2026, { paraf: { owner: true, saksi: true } }, B, SB, 'Alfa Contoh', W27).split('\n');
+    return B.baris.map(function (b) {
+      var angka = (b.a === null ? 'tidak bisa dihitung' : RP(b.a)) + (b.ada ? (b.a === null ? '  ?' : b.sama ? '  ✓' : '  ≠ ' + RP(b.b)) : '');
+      var i = T.findIndex(function (x) { return x.indexOf('  ' + b.nama) === 0; }); if (i < 0) return b.nama + ': nama tidak utuh';
+      if (b.nama.length > 36) return T[i] === '  ' + b.nama && T[i + 1] === '                                        ' + angka ? '' : b.nama + ': angka tidak di baris berikut → ' + J([T[i], T[i + 1]]);
+      var ekor = T[i].slice(2 + b.nama.length); return /^ {2,}\S/.test(ekor) && ekor.replace(/^ +/, '') === angka && T[i].length === 2 + 38 + angka.length ? '' : b.nama + ': angka menempel / bergeser → ' + J(T[i]);
+    }).filter(Boolean);
+  };
+  var c1 = cekBaris(BD); var panjang = BD.baris.filter(function (b) { return b.nama.length > 36; }).map(function (b) { return b.nama; });
+  ok('TB-9 berita acara: tiap nama baris UTUH & berjarak ≥ 2 spasi dari angkanya; "Modal owner di toko (setoran, bukan pinjaman)" (> 36 huruf) di barisnya sendiri, angka di baris berikut sekolom', !c1.length && panjang.indexOf('Modal owner di toko (setoran, bukan pinjaman)') >= 0, J([c1, panjang]));
+  var c2 = cekBaris({ baris: [{ nama: 'Kantong kosong & paper bag · 12 lmbr', a: 15000, ada: false }, { nama: 'Kantong kosong & paper bag · 123 lembar', a: 25000, ada: true, sama: false, b: 26000 }, { nama: 'Piutang pelanggan · 3 orang · 1 dibayar LEBIH', a: null, ada: true }] });
+  ok('TB-9 batas: nama 36 huruf tetap sebaris (2 spasi), 37+ huruf (Kantong kosong … lembar, Piutang … dibayar LEBIH) dipisah — angka, tanda ≠ / ? tetap utuh', !c2.length, J(c2));
+})();
 tulis(susunAturBuku({ saksi: ['Alfa Contoh', 'Hana'] }, W27)); ok('atur saksi: 2 nama; kosong ditolak; bawaan = karyawan terukur', aturBuku().saksi.length === 2 && aturBuku().dariOwner && /Saksi tidak boleh kosong/.test(susunAturBuku({ saksi: [] }, W27).tolak));
 """
 
@@ -601,6 +666,36 @@ def statis_uk12(u):
 RUSAK_UK12 = {
     'UK-12 statis: Kirim WA kembali ke draf tiruan': ("tdWa: () => { const teks = rekapTutupTeks();", "tdWa: () => { const R = TD.ringkasHari(isoTutup()); const teks = st().rekapTeks || (R.sudah ? TD.teksRekap(TD.hitungTutup(Object.assign({}, DRAF_TUTUP_KOSONG(), { lembar: { 1: R.sudah.kasFisikLaci || 0 }, status: { laci: 'beres' } }), kini()), isoTutup(), R.sudah.jam) : '');"),
     'UK-12 statis: Cetak hanya rekap malam ini (kosong sesudah dibuka ulang)': ("tdCetak: () => { const teks = rekapTutupTeks(); if (!teks) return set({ kabar: 'Belum ada rekap — hari ini belum ditutup', kabarAwas: true }); return cetak(teks, 'Rekap tutup hari'); },", "tdCetak: () => cetak(st().rekapTeks, 'Rekap tutup hari'),"),
+}
+
+BACA = os.path.join(AKAR, 'baru/BACA-DULU.md'); TUTUP = os.path.join(AKAR, 'baru/js/layar/tutup-hari-logika.js')
+
+
+def statis_baca_t2(b, kode):
+    """T2 (tinjauan): catatan pegangan K5 di BACA-DULU (wajib dibaca sebelum mengubah K5) sama dengan kode tutup ulang. Potongan QRIS DIBAWA bila langkah
+    Uang QRIS tidak dipilih lagi (dulu tertulis "MDR diganti" tanpa syarat — sesi berikutnya bisa "membetulkan" kode kembali ke menghapus mdr-), dan daftar
+    kolom tutupHari.mdr memuat SEMUA kolom yang ditulis tdMdrDok saat potongan dibawa (dibaca dari kodenya, bukan disalin)."""
+    g = []
+    k5 = next((x for x in b.split('\n') if x.startswith('- **K5**:')), None)
+    if k5 is None: return ['BACA-DULU: catatan K5 tidak ditemukan']
+    m = re.search(r'`tutupHari` \((.*?)\), `amplopLaba am-`', k5); kolom = m.group(1) if m else ''
+    if not kolom: g.append('BACA-DULU K5: daftar kolom tutupHari tidak terbaca')
+    f = re.search(r'function tdMdrDok\(H, D\) \{.*?if \(B\) return \{([^}]*)\};', kode, re.S); kunci = re.findall(r'(\w+):', f.group(1)) if f else []
+    if not kunci: g.append('tutup-hari-logika.js: kolom mdr saat potongan dibawa (tdMdrDok) tidak terbaca')
+    kurang = [x for x in kunci if not re.search(r'`' + x + r'`', kolom)]
+    if kurang: g.append('BACA-DULU K5: kolom tutupHari.mdr tidak menyebut ' + ', '.join(kurang) + ' (ditulis tdMdrDok saat potongan QRIS dibawa)')
+    if re.search(r'MDR diganti[.,;]', k5): g.append('BACA-DULU K5: tutup ulang masih ditulis "MDR diganti" tanpa syarat — langkah Uang QRIS tidak dipilih = potongan dibawa (T2)')
+    for t in ['MDR diganti HANYA bila langkah Uang QRIS dipilih lagi', 'potongan tadi DIBAWA (T2)', '`pengeluaranHarian mdr-` lama dibiarkan (tidak ditulis ulang, tidak dihapus)', '`tutupHari.mdr.dibawa` = jam tutup asal', '`mdr.kiraTadi` = perkiraan']:
+        if t not in k5: g.append('BACA-DULU K5: tutup ulang tidak menyebut "' + t + '"')
+    return g
+
+
+K5_T2_LAMA = 'yang dikerjakan lagi menambah, MDR diganti. Draf per hari'
+RUSAK_BACA_T2 = {
+    'T2 baca: K5 kembali menulis "MDR diganti" tanpa syarat (kalimat sebelum T2)': ('baca', re.compile(r'yang dikerjakan lagi menambah; .*? Draf per hari'), K5_T2_LAMA),
+    'T2 baca: hanya "MDR diganti" yang dikembalikan, sisa kalimat T2 tetap': ('baca', re.compile(r'MDR diganti HANYA bila langkah Uang QRIS dipilih lagi \(belum / beda / sudah masuk\)'), 'MDR diganti.'),
+    'T2 baca: daftar kolom tutupHari.mdr tanpa dibawa/kiraTadi': ('baca', re.compile(r' · potongan yang dibawa tutup ulang \+ `dibawa`, `kiraTadi`'), ''),
+    'T2 baca: tdMdrDok menulis kolom baru yang tidak dicatat BACA-DULU': ('kode', re.compile(re.escape('dibawa: B.jam, kiraTadi: B.kiraTadi };')), 'dibawa: B.jam, kiraTadi: B.kiraTadi, qrisBerubah: B.qrisBerubah };'),
 }
 
 
@@ -687,6 +782,14 @@ if __name__ == '__main__':
             'titik kas rekening tidak dipotong MDR': js.replace("rekening: rekening + H.mdrLama - mdrBaru, amplop: amplop + H.sisihBaru,", "rekening: rekening, amplop: amplop + H.sisihBaru,"),
             'amankan laci tidak ditulis sebagai pindah uang': js.replace("if (H.amankanJadi > 0) dokumen.push({ koleksi: 'pindahUang', data: { id: 'pd-' + iso,", "if (false) dokumen.push({ koleksi: 'pindahUang', data: { id: 'pd-' + iso,"),
             'tutup ulang tanpa ketukan kedua': js.replace("if (H.R.sudah && !yakinUlang) return { tolak:", "if (false) return { tolak:"),
+            # ---- T2 (paket tutup-hari): tutup ulang tanpa langkah Uang QRIS membawa potongan QRIS yang sudah dicatat
+            'T2: tutup ulang tanpa langkah Uang QRIS menghapus potongan yang sudah dicatat (perilaku lama)': js.replace("const mdrDibawa = !!R.sudah && !D.rekPilih && R.mdrTercatat > 0;", "const mdrDibawa = false;"),
+            'T2: potongan dibawa ditulis ulang (jam & keterangan baru)': js.replace("if (H.mdrDicatat && H.mdrJadi > 0 && !H.mdrDibawa) dokumen.push(", "if (H.mdrDicatat && H.mdrJadi > 0) dokumen.push("),
+            'T2: potongan dibawa dihitung ulang dari perkiraan sekarang': js.replace("const mdrJadi = mdrDibawa ? R.mdrTercatat :", "const mdrJadi = mdrDibawa ? R.mdrKira :"),
+            'T2: Uang QRIS yang dibawa tercatat sebagai langkah dilewati': js.replace(" && !(l[0] === 'rekening' && mdrDibawa)).map((l) => l[1]);", ").map((l) => l[1]);"),
+            'T2: QRIS yang berubah sejak tutup tidak disebut': js.replace("qrisBerubah: mdrKiraTadi !== null && mdrKiraTadi !== R.mdrKira", "qrisBerubah: false"),
+            'T2: jam tutup asal potongan tidak dibawa ke tutup ulang berikutnya': js.replace("jam: String((mdrSudah && mdrSudah.dibawa) || R.sudah.jam || '')", "jam: String(R.sudah.jam || '')"),
+            'T2: rekap dari dokumen tidak mengenali potongan dibawa': js.replace("mdrDibawa: mdr.dibawa ? { jam: String(mdr.dibawa)", "mdrDibawa: false ? { jam: String(mdr.dibawa)"),
             'tutup ulang mencabut uang yang sudah pindah ke brankas': js.replace("const sisihJadi = sisihLama + sisihBaru, amankanJadi = amankanLama + amankanBaru;", "const sisihJadi = sisihBaru, amankanJadi = amankanBaru;"),
             # ---- audit 39b no. 3 · uang QRIS selain penjualan
             'bayar bon QRIS dibuang dari uang QRIS tutup hari (perilaku lama)': js.replace(".concat(masukQris(ambilPiutangMutasi()).map((m) =>", ".concat([].map((m) =>"),
@@ -721,6 +824,13 @@ if __name__ == '__main__':
             'UK-12: rekap dari draf tiruan lama (lembar { 1: kasFisikLaci }, hanya laci beres)': js.replace("function tdHitungDariDok(dok) {\n  if (!dok || !dok.tanggal) return null;", "function tdHitungDariDok(dok) {\n  if (!dok || !dok.tanggal) return null; return hitungTutup({ lembar: { 1: dok.kasFisikLaci || 0 }, receh: 0, timbang: {}, status: { laci: 'beres' } }, tdKiniDari({ tanggal: dok.tanggal, jam: dok.jam }));"),
             'UK-12: rekap dari dokumen tanpa timbang & yang dibawa': js.replace("  const baris = Array.isArray(dok.timbang) ? dok.timbang.filter((x) => x && x.merk) : [];", "  const baris = [];"),
             'UK-12: rekap dari dokumen tanpa hitungan tablet': js.replace("  const dt = dok.dariTablet && typeof dok.dariTablet === 'object' ? dok.dariTablet : null;", "  const dt = null;"),
+            # ---- TH-8: teks rekap memotong label di 30 huruf
+            'TH-8: teks rekap memotong label di 30 huruf (perilaku lama)': js.replace("rekapTutup(H).forEach((r) => { if (r.a.length <= 29) L.push((r.a + KOLOM).slice(0, 30) + r.b); else L.push(r.a, KOLOM + r.b); });", "rekapTutup(H).forEach((r) => L.push((r.a + KOLOM).slice(0, 30) + r.b));"),
+            'TH-8: label panjang ditulis utuh tetapi menempel ke angkanya': js.replace("else L.push(r.a, KOLOM + r.b); });", "else L.push(r.a + r.b); });"),
+            # ---- TB-9: berita acara tutup buku memotong nama baris di 38 huruf
+            'TB-9: berita acara memotong nama di 38 huruf & menempel ke angkanya (perilaku lama)': js.replace("if (nama.length > 36) L.push('  ' + nama, ' '.repeat(40) + angka); else L.push('  ' + (nama + ' '.repeat(38)).slice(0, 38) + angka);", "L.push('  ' + (nama + ' '.repeat(38)).slice(0, 38) + angka);"),
+            'TB-9: nama 37 huruf tetap sebaris (cuma satu spasi sebelum angka)': js.replace("if (nama.length > 36) L.push('  ' + nama,", "if (nama.length > 37) L.push('  ' + nama,"),
+            'TB-9: nama panjang utuh tetapi angkanya menempel di baris yang sama': js.replace("L.push('  ' + nama, ' '.repeat(40) + angka);", "L.push('  ' + nama + angka);"),
             'tinjauan K17: rekap dari dokumen mengabaikan langkah timbang (belumTimbang selalu 0 → "tidak ada beras" / "semua cocok")': js.replace("  const belumTimbang = (status.find((s) => s.id === 'timbang') || {}).st === 'beres' ? 0 : barangTimbang(iso).filter((m) => sudahDitimbang.indexOf(String(m.merk)) < 0).length;", "  const belumTimbang = 0;"),
             'tinjauan K17: rekap dari dokumen selalu "belum" bila langkah timbang tidak beres (hari tanpa beras keluar ikut "belum")': js.replace("  const belumTimbang = (status.find((s) => s.id === 'timbang') || {}).st === 'beres' ? 0 : barangTimbang(iso).filter((m) => sudahDitimbang.indexOf(String(m.merk)) < 0).length;", "  const belumTimbang = (status.find((s) => s.id === 'timbang') || {}).st === 'beres' ? 0 : 1;").replace("  return H.belumTimbang === 0 && H.timbang.length ? (H.bedaTimbang", "  if (H.dariDok && H.belumTimbang) return H.status.find((s) => s.id === 'timbang').st === 'dilewati' ? 'dilewati' : 'belum';\n  return H.belumTimbang === 0 && H.timbang.length ? (H.bedaTimbang"),
             'tinjauan K17: baris "Timbang cepat" hanya membaca daftar timbang (dokumen tanpa baris → "tidak ada beras" walau ada yang belum ditimbang)': js.replace("'dilewati' : H.timbang.length || H.belumTimbang ? 'belum' : 'tidak ada beras karung/literan keluar');", "'dilewati' : H.timbang.length ? 'belum' : 'tidak ada beras karung/literan keluar');"),
@@ -731,6 +841,13 @@ if __name__ == '__main__':
             if U0.count(lama) != 1: print('KONTROL BASI  ' + nama); kode = 3; continue
             gs = statis_uk12(U0.replace(lama, baru)); print(('BERBUNYI ' if gs else 'DIAM!!   ') + nama + ' → ' + (gs[0][:120] if gs else '-'))
             if not gs: kode = 3
+        B0 = open(BACA, encoding='utf-8').read(); T0 = open(TUTUP, encoding='utf-8').read()
+        for nama, (berkas, lama, baru) in RUSAK_BACA_T2.items():
+            asal = B0 if berkas == 'baca' else T0
+            if len(lama.findall(asal)) != 1: print('KONTROL BASI  ' + nama); kode = 3; continue
+            ubah = lama.sub(lambda _m: baru, asal)
+            gs = statis_baca_t2(ubah, T0) if berkas == 'baca' else statis_baca_t2(B0, ubah); print(('BERBUNYI ' if gs else 'DIAM!!   ') + nama + ' → ' + (gs[0][:120] if gs else '-'))
+            if not gs: kode = 3
         for nama, isi in rusak.items():
             if isi == js: print('KONTROL BASI  ' + nama); kode = 3; continue
             l, g = utama(isi)
@@ -739,6 +856,7 @@ if __name__ == '__main__':
         sys.exit(kode)
     l, g = utama(js)
     gs = statis_uk12(open(os.path.join(AKAR, 'baru/js/layar/uang.js'), encoding='utf-8').read()); g = list(g) + gs; l = l + (0 if gs else 1)
+    gb = statis_baca_t2(open(BACA, encoding='utf-8').read(), open(TUTUP, encoding='utf-8').read()); g = list(g) + gb; l = l + (0 if gb else 1)
     print('KOTAK PASIR: %d lulus · %d gagal' % (l, len(g))); [print('   ✗ ' + x) for x in g]
     def urut_cadangan(p):   # tinjauan no. 3 K1: unduhan kedua di hari yang sama = "…-2026-09-29-2.json" → sesudah "…-2026-09-29.json"
         m = re.search(r'(\d{4}-\d{2}-\d{2})(?:-(\d+))?\.json$', os.path.basename(p)); return (m.group(1), int(m.group(2) or 1)) if m else ('', 0)

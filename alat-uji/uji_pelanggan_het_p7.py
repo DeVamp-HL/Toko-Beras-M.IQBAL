@@ -209,6 +209,27 @@ var cocok = 0, beda = [];
     if (o && dekat(o.omzet, x.omzet, 0.5) && (o.labaKotor === null ? x.labaKotor === null : dekat(o.labaKotor, x.labaKotor, 0.5)) && o.nNota === x.nNota) cocok++; else beda.push([m, x.nama, x.omzet, x.labaKotor, o && o.omzet, o && o.labaKotor]); }); });
 ok('4: belanja & laba per orang per bulan = Laporan › Laba › Per pelanggan (pelangganBulan) persis — termasuk retur yang ikut nota asal', cocok >= 8 && !beda.length, J([cocok, beda]));
 
+// ==================== PBP-13 (sisa bug 4 Des): kartu pelanggan menggambar ulang di tiap ketukan huruf — usul batas & halaman diingat per versi data ====================
+// ONGKOS (hitungan panggilan): tanpa data baru tidak dihitung ulang; laba lain / orang lain / hari lain / data berubah = hitung baru. KESETARAAN: hasil ingatan = hitung
+// ulang penuh (tanpaIngatan). BEKU: hasil ingatan dibekukan (dipakai bersama) — Pakai usul & kalimat ringkas tetap jalan, hasilnya sama.
+var nUl = 0, nHn = 0; var ulAsli = ulDaftarHitung, hnAsli = hnHalamanHitung;
+ulDaftarHitung = function (a) { nUl += 1; return ulAsli(a); }; hnHalamanHitung = function (a, b, c, d) { nHn += 1; return hnAsli(a, b, c, d); };
+setelIngatan({});
+var ketik = function () { var Hx = hnHalaman(KINI, k('Bu Naik'), 'Bu Naik', { laba: true }); var Ux = ulDaftar(KINI).daftar.find(function (o) { return o.kunci === k('Bu Naik'); }) || null; return [Hx, Ux]; };
+ketik(); var n1 = [nUl, nHn]; for (var ik = 0; ik < 5; ik++) ketik(); var n2 = [nUl, nHn];
+hnHalaman(KINI, k('Bu Naik'), 'Bu Naik', { laba: false }); hnHalaman(KINI, k('Bu Stop'), 'Bu Stop', { laba: true }); ulDaftar(new Date(KINI.getTime() + 86400000)); var n3 = [nUl, nHn];
+pasok('pelangganCatatan', cacheMentah('pelangganCat').slice()); ketik(); var n4 = [nUl, nHn];
+ok('PBP-13 ONGKOS: kartu digambar ulang 6× tanpa data baru → usul batas & halaman dihitung SEKALI; staf (tanpa laba) / orang lain / hari lain = hitungan sendiri; data berubah = hitung ulang', J(n1) === J([1, 1]) && J(n2) === J([1, 1]) && J(n3) === J([2, 3]) && J(n4) === J([3, 4]), J([n1, n2, n3, n4]));
+var samaUl = J(ulDaftar(KINI)) === J(tanpaIngatan(function () { return ulAsli(KINI); }));
+var samaHn = [[k('Bu Naik'), 'Bu Naik', true], [k('Bu Naik'), 'Bu Naik', false], [k('Bu Stop'), 'Bu Stop', false]].every(function (x) { return J(hnHalaman(KINI, x[0], x[1], { laba: x[2] })) === J(tanpaIngatan(function () { return hnAsli(KINI, x[0], x[1], { laba: x[2] }); })); });
+ok('PBP-13 KESETARAAN: usul batas & halaman dari ingatan = hitung ulang penuh (owner & staf); staf tetap tanpa laba', samaUl && samaHn && hnHalaman(KINI, k('Bu Naik'), 'Bu Naik', { laba: false }).laba === undefined, J([samaUl, samaHn]));
+var bekuDalam = function (x) { if (x && typeof x === 'object' && !Object.isFrozen(x)) { Object.freeze(x); Object.keys(x).forEach(function (kk) { bekuDalam(x[kk]); }); } return x; };
+setelIngatan({ beku: bekuDalam }); var galatBeku = '', hasilBeku = null;
+try { var Ub = ulDaftar(KINI); var pNb = ulSusunPakai(KINI, k('Bu Naik'), W); var Hb = hnHalaman(KINI, k('Bu Naik'), 'Bu Naik', { laba: true });
+  hasilBeku = [Object.isFrozen(Ub) && Object.isFrozen(Ub.daftar), J(Ub) === J(tanpaIngatan(function () { return ulAsli(KINI); })), pNb.dokumen && pNb.dokumen[0].data.batasKredit, hnRingkas(Hb), Object.isFrozen(Hb) && Object.isFrozen(Hb.bon)]; } catch (e) { galatBeku = String(e); }
+setelIngatan({}); ulDaftarHitung = ulAsli; hnHalamanHitung = hnAsli;
+ok('PBP-13 BEKU: hasil ingatan dibekukan — Pakai usul NAIK (Rp1.250.000) & kalimat ringkas halaman tetap jalan tanpa galat, hasil sama dengan hitung ulang', !galatBeku && hasilBeku && hasilBeku[0] && hasilBeku[1] && hasilBeku[2] === 1250000 && /4 nota sejak/.test(hasilBeku[3]) && hasilBeku[4], galatBeku || J(hasilBeku));
+
 print(JSON.stringify({ lulus: lulus, gagal: gagal }));
 })();
 """
@@ -220,7 +241,7 @@ STATIS = [
         "${perHari}${hitM}${hetM}${kaki}</section>`", "h`${hitM}${hetM}${perHari}`", "function kartuHetMinggu(M, R, s)", "TUGAS OWNER: petakan di Harga › HET", "hetMingguSemua: () =>"]),
     ('Pelanggan: tab Usul batas (owner) + halaman pelanggan di kartu + tautan dari lembar bon', 'pelanggan', ["import { UL_NAMA, ulAtur, ulDaftar, ulSusunAtur, ulSusunBuka, ulSusunPakai } from './usul-bon-logika.js';", "import { hnHalaman, hnRingkas } from './halaman-pelanggan-logika.js';",
         "['umur', 'Garis umur'], ['usul', 'Usul batas']];", "TAB_B.filter(([id]) => id !== 'usul' || !bukanOwner(akunKini()))", "${s.tabB === 'usul' && !bukanOwner(akunKini()) ? gambarUsul(s, d) : ''}",
-        "${gambarHalaman(d.kunci, o.nama)}", "const owner = !bukanOwner(akunKini());\n    const H = (() => { try { return hnHalaman(kini(), kunci, nama, { laba: owner }); }", 'data-aksi="ulPakai"', 'data-aksi="ulBuka"',
+        "${gambarHalaman(d.kunci, o.namaSimpan)}", "const owner = !bukanOwner(akunKini());\n    const H = (() => { try { return hnHalaman(kini(), kunci, nama, { laba: owner }); }", 'data-aksi="ulPakai"', 'data-aksi="ulBuka"',
         "ulPakai: async ({ kunci }) => { if (bukanOwner(akunKini()))", "ulBuka: async ({ kunci }) => { if (bukanOwner(akunKini()))", "'capIsi', 'ulAtur'], []);", 'data-k="ke-halaman"']),
     ('Kasir: bon dihentikan menahan KR1', 'jl', ["const HB = fkHentiBon(nama); if (HB) return fkHentiBonTeks(nama, HB) + '.';", "import { fkHentiBon, fkHentiBonTeks } from './faktur-logika.js';"]),
     ('CSS halaman & usul bergerak (gerak hidup), reduced-motion dihormati', 'css', ['@keyframes hnTumbuh', '.layar-pelanggan .ul-baris', '.layar-pelanggan .hn-halaman, .layar-pelanggan .hn-bulan i, .layar-pelanggan .ul-baris { animation: none; }']),
@@ -252,6 +273,11 @@ RUSAK = [
     ('halaman: laba bocor ke staf', HN, "if (o.laba) {", "if (true) {"),
     ('halaman: pesanan dibayar ikut terbuka', HN, "kunciPelanggan(p.namaPelanggan) === k && pesananBelumTuntas(p)", "kunciPelanggan(p.namaPelanggan) === k"),
     ('halaman: nota tidak digabung per nota', HN, "const g = {}; ambilPenjualan().forEach((p) => { if (!kunci || kunciPelanggan(p.namaPelanggan) !== kunci) return; const k = kunciNota(p);", "const g = {}; ambilPenjualan().forEach((p) => { if (!kunci || kunciPelanggan(p.namaPelanggan) !== kunci) return; const k = String(p.id);"),
+    # PBP-13 (sisa bug 4 Des): usul batas & halaman pelanggan diingat per versi data (kartu tidak menghitung ulang seluruh toko tiap ketukan huruf)
+    ('PBP-13: usul batas tidak diingat (dihitung ulang tiap ketukan)', UL, "export function ulDaftar(kini) { return ingatPerVersi('ulDaftar|' + hariIniIso(kini), () => ulDaftarHitung(kini)); }", "export function ulDaftar(kini) { return ulDaftarHitung(kini); }"),
+    ('PBP-13: usul batas diingat melewati hari (kunci tanpa tanggal)', UL, "ingatPerVersi('ulDaftar|' + hariIniIso(kini), ", "ingatPerVersi('ulDaftar|', "),
+    ('PBP-13: halaman pelanggan tidak diingat', HN, "return ingatPerVersi('hnHalaman|'", "return ((kk, f) => f())('hnHalaman|'"),
+    ('PBP-13: kunci ingatan halaman tanpa laba (staf menerima hitungan owner)', HN, " + '|' + (o.laba ? 1 : 0), () => hnHalamanHitung(", ", () => hnHalamanHitung("),
     ('laba per orang: retur ikut nama di dokumen retur', PG, "const namaAsal = pa ? pa.namaPelanggan : r.namaPelanggan;", "const namaAsal = r.namaPelanggan;"),
     ('laba per orang: ongkir masuk omzet barang', PG, "const ongkir = Math.round(Number(p.ongkirAntar) || 0); const barang = (p.hargaTotal || 0) - ongkir;", "const ongkir = Math.round(Number(p.ongkirAntar) || 0); const barang = (p.hargaTotal || 0) - 1;"),
 ]

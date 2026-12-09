@@ -54,7 +54,7 @@ TK_MODUL = 'baru/js/layar/tanda-kenal-logika.js'
 TK_PEMAKAI = ('struk-logika.js', 'pindai-logika.js', 'bon-logika.js', 'bon-pemasok-logika.js')   # PBP-11: nomor WA satu penormal
 # cap langganan (owner 26 Nov 2026): struk-logika menulis baris cap pembeli bernama (cap-logika.js — membaca data/toko.js & pembantu saja). Ikut otomatis.
 CP_MODUL = 'baru/js/layar/cap-logika.js'
-CP_PEMAKAI = ('struk-logika.js',)
+CP_PEMAKAI = ('struk-logika.js', 'jual-logika.js')   # JI-9 (4 Des 2026): jual-logika memulihkan tanda hadiah struk parkir lewat capHitung
 # karcis ambil nanti (owner 26 Nov 2026, rules v23): jual-logika menulis catatan titip bersama nota, struk-logika & pindai-logika membacanya (ambil-logika.js —
 # membaca data/toko.js & pembantu saja). Ikut otomatis di belakang.
 AB_MODUL = 'baru/js/layar/ambil-logika.js'
@@ -104,6 +104,11 @@ TP_PEMAKAI = ('uang-logika.js', 'sistem-logika.js', 'tutup-hari-logika.js', 'sto
 KL_MODUL = 'baru/js/layar/kpi-laba-logika.js'
 KL_PEMAKAI = ('dasbor-logika.js',)
 RW_MODUL = 'baru/js/layar/riwayat-logika.js'
+# paket 8 Des 2026 bagian A (owner 5 Des): Jual › Riwayat (rwTeksBaris) menulis bonus bebas & kantong literan pilihan kasir dengan kalimat struk (stBonus,
+# stKantongTeks di struk-logika). Riwayat ikut OTOMATIS di bundel Beranda (LL-11) & Dasbor (kpi-laba) yang tidak memuat struk-logika — struk-logika ikut
+# sendiri (sekali, di belakang) bila salah satu pemakainya ada. Tidak ada nama struk-logika yang dipakai modul lain di baru/js (diperiksa 9 Des 2026).
+ST_MODUL = 'baru/js/layar/struk-logika.js'
+ST_PEMAKAI = ('riwayat-logika.js',)
 # Pondasi (owner 24 Nov 2026): Dasbor memakai pondasi-logika (delapan lampu) — ikut OTOMATIS sesudah kpi-laba-logika (ia membaca klAtur: kas minimum).
 # pdDisiplin (cek gudang, tutup hari) hanya dipanggil Laporan; bundel Dasbor tidak perlu sistem-logika.
 PD_MODUL = 'baru/js/layar/pondasi-logika.js'
@@ -226,6 +231,15 @@ PB_PEMAKAI = ('dasbor-logika.js', 'harga.js', 'stok.js')
 PB_SUMBER = ('baru/js/layar/bon-pemasok-logika.js', 'baru/js/layar/susut-harga-logika.js', 'baru/js/layar/belanja-logika.js', 'baru/js/layar/janji-logika.js', 'baru/js/layar/bon-logika.js', 'baru/js/layar/pesanan-logika.js')
 
 
+# 3b (owner 8 Des 2026): nama yang DIHAPUS PERMANEN dari daftar Arsip disaring di daftar Stok (daftarBarang), Laporan › Harga beli, Kelas mutu, Jenis beras,
+# Cari di Menu, Beranda, Stok › HPP, pemetaan HET, dan Menu › Toko ini › Riwayat & batal › Nama dihapus — modul-modul itu kini membaca arsip-logika.js (modul daun: data, mesin, nama-tampil)
+AR_MODUL = 'baru/js/layar/arsip-logika.js'
+AR_PEMAKAI = ('stok-logika.js', 'laporan-logika.js', 'kelas-merek-logika.js', 'jenis-beras-logika.js', 'menu-logika.js', 'ringkasan-logika.js', 'menu.js', 'stok-hpp-logika.js', 'het-logika.js')
+NT_MODUL = 'baru/js/layar/nama-tampil-logika.js'
+NT_PEMAKAI = ('struk-logika.js', 'bon-logika.js', 'bon-publik-logika.js', 'pelanggan-logika.js', 'pelanggan.js', 'jual-logika.js', 'jual.js', 'laporan-logika.js', 'laba-pelanggan-logika.js', 'ganti-pembeli-logika.js', 'antar-logika.js', 'riwayat-logika.js',
+              'pesanan-logika.js', 'pesanan-panel.js', 'gudang-logika.js', 'dasbor-logika.js', 'tugas-staf-logika.js', 'arsip-logika.js')   # B2 betulkan: pesanan, jadwal & uang muka baru ditulis atas nama tercatat (ntSimpan); panel Pesanan menggambar nama tampil
+
+
 def lengkapi(daftar):
     d = list(daftar)
     if any(os.path.basename(x) in UG_PEMAKAI for x in d) and not any(x.endswith('uang-logika.js') for x in d):
@@ -331,6 +345,16 @@ def lengkapi(daftar):
     # LL-9 (3 Des 2026): Beranda (ringkasan-logika susunPerhatian) memakai aturan bon bergulir Bon pemasok (petaGulir / gulirBon / bpHariKe)
     if any(x.endswith('ringkasan-logika.js') for x in d) and not any(x.endswith('bon-pemasok-logika.js') for x in d):
         d.append('baru/js/layar/bon-pemasok-logika.js')
+    # paket 8 Des (bagian A): Riwayat memakai kalimat bonus & kantong struk-logika — SESUDAH aturan yang menambah riwayat-logika (Beranda, Dasbor)
+    if any(os.path.basename(x) in ST_PEMAKAI for x in d) and not any(x.endswith('struk-logika.js') for x in d):
+        d.append(ST_MODUL)
+    # 3b (owner 8 Des 2026): pembaca saringan hapus permanen membawa arsip-logika (disisipkan sebelum pemakai pertamanya)
+    if any(os.path.basename(x) in AR_PEMAKAI for x in d) and not any(x.endswith('arsip-logika.js') for x in d):
+        i = next(i for i, x in enumerate(d) if os.path.basename(x) in AR_PEMAKAI)
+        d.insert(i, AR_MODUL)
+    # B2 (owner 8 Des 2026): nama TAMPIL pelanggan (ganti nama) — modul daun (toko.js + pembantu) yang dibaca struk, buku bon, cek bon, Pelanggan, Jual, laporan
+    if any(os.path.basename(x) in NT_PEMAKAI for x in d) and not any(x.endswith('nama-tampil-logika.js') for x in d):
+        d.append(NT_MODUL)
     return d
 
 
@@ -359,7 +383,8 @@ var _ssm = susunSimpanMasuk; susunSimpanMasuk = function (d, w, y) { return _ssm
 # owner 26 Nov 2026: aset-tetap-logika.js (modul daun: toko.js + format) ikut di sini — uang-logika (laba bersih) memakainya, dan banyak alat uji menyusun daftar modulnya
 # sendiri dari MODUL_DATA tanpa lengkapi().
 # paket A (2 Des 2026): waktu-tutup-logika.js (modul daun) sesudah toko.js — dibaca uang-logika, laci-logika, jurnal & buku kas harian.
-MODUL_DATA = ['baru/js/data/koleksi.js', 'baru/js/data/kunci-periode.js', 'baru/js/mesin/pembantu.js', 'baru/js/data/toko.js', 'baru/js/layar/waktu-tutup-logika.js', 'baru/js/mesin/modal-fifo.js', 'baru/js/mesin/beku.js', 'baru/js/layar/aset-tetap-logika.js']
+# B2 (owner 8 Des 2026): nama-tampil-logika.js (modul daun: toko.js + pembantu) sesudah toko.js — nama tampil pelanggan dibaca struk, bon, Pelanggan, Jual, laporan.
+MODUL_DATA = ['baru/js/data/koleksi.js', 'baru/js/data/kunci-periode.js', 'baru/js/mesin/pembantu.js', 'baru/js/data/toko.js', 'baru/js/layar/nama-tampil-logika.js', 'baru/js/layar/waktu-tutup-logika.js', 'baru/js/mesin/modal-fifo.js', 'baru/js/mesin/beku.js', 'baru/js/layar/aset-tetap-logika.js']
 
 if __name__ == '__main__':
     import sys

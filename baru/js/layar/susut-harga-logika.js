@@ -15,7 +15,9 @@
 // SUSUT di harga: TIDAK masuk harga minimum (rumus yang owner setujui: modal + biaya + laba). Ditampilkan di sampingnya sebagai "HPP layak jual" (A64) = modal
 // beras ÷ (1 − target susut) dan "minimum kalau susut ikut" — angka bantu, tidak menyalakan tanda. Kemasan hasil adukan tidak dikenai: susut adukannya sudah di modalnya.
 import { akhirBulanIso, MULAI_SUSUT_LABA, batchDiutang } from '../mesin/pembantu.js';
-import { ambilPenyesuaianStok, ambilPenyesuaianKemasan, ambilSemuaBatch, ambilBahanKemasan, ambilBahanLiteran, ambilProduksiBerlaku, ingatPerVersi, ingatNeraca, tahunDiarsip, catatanPertama, ambilAbsenKaryawan } from '../data/toko.js';
+// HG-7: pembanding penjaga per pemasok & per penjaga = baris susut MESIN (Laporan) — dibaca saja, mesin beku tidak diubah
+import { barisSusutStok } from '../mesin/beku.js';
+import { ambilPenyesuaianStok, ambilPenyesuaianKemasan, ambilSemuaBatch, ambilBahanKemasan, ambilBahanLiteran, ambilProduksiBerlaku, ingatPerVersi, ingatNeraca, tahunDiarsip, catatanPertama, ambilAbsenKaryawan, bukuMinusStok } from '../data/toko.js';
 import { RP, KG, hariIniIso, tanggalPendek } from '../inti/format.js';
 import { ugAturDok, ugAngka, ugKosong, ugLabaBersih, ugTambahHari } from './uang-logika.js';
 import { aturMerek, merekBulan, susutRentang, lpPersenTeks, daftarBulan, lpNamaBulan, daftarMinggu } from './laporan-logika.js';
@@ -115,8 +117,9 @@ function shOpnameHitung(kini, iso) {
  * SUSUT PER PEMASOK (A73). Tiap baris susut & selisih stok beras (penyesuaianStok, nilaiRp terkunci, sejak 1 Sep 2026) dibagi ke KEDATANGAN yang masih ada di
  * tumpukan saat dihitung: karung terlama keluar dulu, jadi buku sebelum dihitung (kgSistem) = kedatangan TERBARU buku itu sampai tanggal hitung, mundur sampai
  * kg-nya tertutup; selisihnya dibagi sebanding kg tiap kedatangan → pemasoknya. Buku tanpa kedatangan (stok awal, wadah, pindahan) = kelompok sendiri.
- * PENJAGA: Σ pemasok = Σ baris susut beras rentang itu, persis sampai rupiah. Pembanding: kg yang datang dari pemasok itu di rentang yang sama + kurang timbang
- * saat datang (rekapTimbangMutu, Barang masuk).
+ * PENJAGA (HG-7): Σ pemasok DAN Σ baris yang dibagi = baris susut beras MESIN (barisSusutStok satuan kg, sumber yang sama dengan Laporan) rentang itu, persis
+ * sampai rupiah — dulu dibanding dengan totalnya sendiri (putaran & saringan yang sama), jadi tidak mungkin gagal. Pembanding: kg yang datang dari pemasok
+ * itu di rentang yang sama + kurang timbang saat datang (rekapTimbangMutu, Barang masuk).
  */
 export function shSusutPemasok(awal, akhir) { return ingatPerVersi('shSusutPemasok|' + awal + '|' + akhir, () => shSusutPemasokHitung(String(awal), String(akhir))); }
 export const SH_TANPA_KEDATANGAN = '(tanpa kedatangan: stok awal · wadah · pindahan)';
@@ -141,9 +144,11 @@ function shSusutPemasokHitung(awal, akhir) {
   if (R) R.pemasok.forEach((p) => { if (per[p.pemasok]) per[p.pemasok].kgKurangDatang = p.kgKurang; });
   const daftar = Object.keys(per).map((k) => per[k]).map((g) => Object.assign(g, { susutKg: shBulat(g.susutKg), naikKg: shBulat(g.naikKg), pct: g.kgMasuk > 0 && g.susutKg > 0 ? g.susutKg / g.kgMasuk * 100 : null }))
     .filter((g) => g.nBaris || g.kgMasuk).sort((a, b) => b.susutKg - a.susutKg || b.kgMasuk - a.kgMasuk || a.pemasok.localeCompare(b.pemasok));
-  const jumlah = daftar.reduce((a, g) => a + g.susutRp + g.naikRp, 0); const menutup = Math.abs(jumlah - total) < 0.5;
-  return { awal, akhir, pemasok: daftar, total, nBaris: n, jumlah, menutup,
-    kalimat: menutup ? (n ? 'Σ pemasok = susut & selisih stok beras ' + RP(total) + ' (' + n + ' baris) — menutup persis sampai rupiah.' : 'Belum ada susut beras tercatat di rentang ini.') : 'TIDAK MENUTUP: Σ pemasok ' + RP(jumlah) + ' ≠ baris susut beras ' + RP(total) + ' — laporkan.',
+  const jumlah = daftar.reduce((a, g) => a + g.susutRp + g.naikRp, 0);
+  const mesin = barisSusutStok((t) => !!t && t >= awal && t <= akhir).filter((x) => x.satuan === 'kg').reduce((a, x) => a + (Number(x.nilaiRp) || 0), 0);
+  const menutup = Math.abs(jumlah - mesin) < 0.5 && Math.abs(total - mesin) < 0.5;
+  return { awal, akhir, pemasok: daftar, total, nBaris: n, jumlah, mesin, menutup,
+    kalimat: menutup ? (n ? 'Σ pemasok = susut & selisih stok beras di Laporan ' + RP(mesin) + ' (' + n + ' baris) — menutup persis sampai rupiah.' : 'Belum ada susut beras tercatat di rentang ini.') : 'TIDAK MENUTUP: Σ pemasok ' + RP(jumlah) + ' ≠ susut & selisih stok beras di Laporan ' + RP(mesin) + ' — jangan dipakai memutuskan, laporkan.',
     rumus: 'Susut tiap hitungan dibagi ke kedatangan yang masih di tumpukan saat dihitung (karung terlama sudah keluar dulu). Persen = susut kg ÷ kg yang datang dari pemasok itu di rentang yang sama.' };
 }
 /** Rentang 3 bulan terakhir (awal bulan ke-3 dari belakang → hari ini) untuk kartu susut per pemasok. */
@@ -248,8 +253,10 @@ function shHppPeriodeHitung(key, kini) {
   const upah = ambilProduksiBerlaku().reduce((a, p) => a + (dalam(p.tanggal) ? Number(p.upahRepacking) || 0 : 0), 0);
   const stokAwal = N0 ? N0.stok : 0; const stokAkhir = N1.stok; const hppPeriode = stokAwal + beli + dicatat + bahan + upah - stokAkhir;
   const L = ugLabaBersih(awal, sampai); const susut = -(L.susutStok || 0); const pembanding = L.hpp + susut; const beda = hppPeriode - pembanding;
-  const minus = !!((N0 && N0.adaStokMinus) || N1.adaStokMinus); const nmMinus = [];
-  [N0, N1].forEach((N) => { if (N) (N.sackMinus || []).concat(N.bagsMinus || []).forEach((n) => { if (nmMinus.indexOf(n) < 0) nmMinus.push(n); }); });
+  // SBW-8: buku minus awal & akhir periode = bukuMinusStok (daftar yang sama dengan Neraca, Tugas gudang & gerbang tutup buku), bukan sackMinus mesin
+  const M0 = N0 ? bukuMinusStok(d) : null; const M1 = bukuMinusStok(sampai);
+  const minus = !!((M0 && M0.ada) || M1.ada); const nmMinus = [];
+  [M0, M1].forEach((M) => { if (M) M.nama.forEach((n) => { if (nmMinus.indexOf(n) < 0) nmMinus.push(n); }); });
   return { key, nama, berjalan: sampai < akhirB, awal, sampai, sebelum: d, sebelumBuku: !N0, stokAwal, beli, nBeli, dicatat, bahan, upah, stokAkhir, hppPeriode, hppNota: L.hpp, returHpp: L.returHpp || 0, susut, pembanding, beda,
     bedaPct: Math.abs(pembanding) > 0.5 ? beda / pembanding * 100 : null, nTanpaHpp: L.jumlahTanpaHpp || 0, omzetTanpaHpp: L.omzetTanpaHpp || 0, minus,
     rumus: 'HPP periode = nilai stok ' + tanggalPendek(d) + ' + pembelian + stok yang dicatat (stok awal / saldo pembuka) + beli kantong & bahan + upah adukan − nilai stok ' + tanggalPendek(sampai),
@@ -316,6 +323,7 @@ export function shTrenBeli(rentang, kini) {
  * menurut hari kerja (absenKaryawan: 1 = sehari, ½ = setengah) SESUDAH hitungan sebelumnya barang yang sama sampai hari hitungan ini — hitungan cocok persis
  * (Rp0) ikut jadi batas. Belum pernah dihitung sebelumnya = sejak catatan pertama toko. Owner tidak tercatat di hari kerja → tidak kebagian. Rentang tanpa satu
  * pun hari kerja tercatat = "tanpa catatan hari kerja". Bagian terakhir menerima sisa pembulatan: Σ orang + tanpa catatan = Σ baris susut, persis.
+ * PENJAGA (HG-7): Σ orang DAN Σ baris yang dibagi dibanding baris susut MESIN (barisSusutStok semua jenis = Laporan) rentang itu — bukan totalnya sendiri.
  */
 export const SH_TANPA_JAGA = '(tanpa catatan hari kerja)';
 export const SH_RUMUS_PENJAGA = 'Susut tiap hitungan dibagi ke yang masuk kerja (Uang › Upah › hari kerja) sejak hitungan sebelumnya barang itu sampai hari hitungan ini, sebanding hari kerjanya. Owner tidak tercatat di hari kerja, jadi tidak kebagian. Laporan saja — upah tidak dipotong.';
@@ -353,7 +361,9 @@ function shSusutPenjagaHitung(awal, akhir) {
   Object.keys(J).forEach((t) => { if (t < awal || t > akhir) return; Object.keys(J[t]).forEach((nm) => { if (per[nm]) per[nm].hariJaga += J[t][nm]; }); });
   const daftar = Object.keys(per).map((k) => per[k]).map((g) => Object.assign(g, { susutKg: shBulat(g.susutKg), naikKg: shBulat(g.naikKg), bersih: g.susutRp + g.naikRp, tanpa: g.nama === SH_TANPA_JAGA }))
     .sort((a, b) => (a.tanpa ? 1 : 0) - (b.tanpa ? 1 : 0) || a.bersih - b.bersih || a.nama.localeCompare(b.nama));
-  const jumlah = daftar.reduce((a, g) => a + g.bersih, 0); const menutup = Math.abs(jumlah - total) < 0.5;
-  return { awal, akhir, orang: daftar, total, nBaris: n, jumlah, menutup, rumus: SH_RUMUS_PENJAGA, adaJaga: Object.keys(J).length > 0,
-    kalimat: !n ? 'Belum ada susut & selisih stok tercatat di rentang ini.' : menutup ? 'Σ per penjaga = susut & selisih stok ' + RP(total) + ' (' + n + ' baris) — menutup persis sampai rupiah.' : 'TIDAK MENUTUP: Σ per penjaga ' + RP(jumlah) + ' ≠ baris susut ' + RP(total) + ' — laporkan.' };
+  const jumlah = daftar.reduce((a, g) => a + g.bersih, 0);
+  const mesin = barisSusutStok((t) => !!t && t >= awal && t <= akhir).reduce((a, x) => a + (Number(x.nilaiRp) || 0), 0);
+  const menutup = Math.abs(jumlah - mesin) < 0.5 && Math.abs(total - mesin) < 0.5;
+  return { awal, akhir, orang: daftar, total, nBaris: n, jumlah, mesin, menutup, rumus: SH_RUMUS_PENJAGA, adaJaga: Object.keys(J).length > 0,
+    kalimat: !n && menutup ? 'Belum ada susut & selisih stok tercatat di rentang ini.' : menutup ? 'Σ per penjaga = susut & selisih stok di Laporan ' + RP(mesin) + ' (' + n + ' baris) — menutup persis sampai rupiah.' : 'TIDAK MENUTUP: Σ per penjaga ' + RP(jumlah) + ' ≠ susut & selisih stok di Laporan ' + RP(mesin) + ' — jangan dipakai memutuskan, laporkan.' };
 }

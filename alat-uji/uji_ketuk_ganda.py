@@ -14,7 +14,8 @@ KOTAK PASIR = kotak uji_layar_mulus (nama & angka CONTOH, bukan data toko), jam 
     koreksi jurnal; Jual › batal karcis, batalkan nota, retur tanpa nota, retur BERNOTA sebagian, MINTA OWNER nego (akun tablet), catat pesanan, uang muka
     (Enter lalu ketuk), setor menyusul surat jalan, dan TANDA TERIMA antar (SIMPAN · DITERIMA): bukti tiruan (opsi.bukti seperti app.js) mengunggah
     foto / tanda tangan selama 20.000 ms jam palsu (batas tunggu simpanBuktiTerima) baru pelunasan bayar di tempat ditulis — cara KERTAS (foto lembar toko
-    lewat pengecil foto, owner), cara LAYAR (goresan di kanvas tiruan, akun karyawan), dan bukti DITOLAK server → ketukan berikutnya mengunggah lagi.
+    lewat pengecil foto, owner), cara LAYAR (goresan di kanvas tiruan, akun karyawan), dan bukti DITOLAK server → ketukan berikutnya mengunggah lagi;
+    T1: bukti TERKIRIM lalu tanda terima DITOLAK → foto tetap diingat, ketukan berikutnya memakai bukti yang sama tanpa mengunggah ulang.
 
     python3 alat-uji/uji_ketuk_ganda.py            → N lulus · 0 gagal
     python3 alat-uji/uji_ketuk_ganda.py --kontrol  → kerusakan wajib ketahuan (keluar 3 kalau ada yang diam; kerusakan bertanda 'wajib' harus
@@ -350,6 +351,18 @@ var sjDiterima = function (sj) { return function (d) { return !!sj && String(d.i
     !!sj && /TIDAK tersimpan/.test(k1) && u1 === 1 && n1 === 0 && u2 === 2 && t2 === 0 && dok('piutangMutasi', untukSJ(sj)) === 1 && TULISAN.length === 1,
     [B.tolak, k1, u1, n1, u2, t2, TULISAN.length, JX.s().kabar]);
 })();
+(function () {   // T1: foto lembar SUDAH terkirim, lalu tanda terima DITOLAK server → foto tetap diingat (tombol tetap SIMPAN), ketukan berikutnya tidak mengunggah ulang
+  var B = sjBaru('Pembeli Ulang'); var sj = B.sj;
+  baru(); UNGGAH = []; bukaTerima(sj); pilihFoto(JX.a);
+  TOLAK = true; klik(JX.a, 'ajTerimaSimpan'); maju(20000); maju(100); TOLAK = false;
+  var k1 = JX.s().kabar, u1 = UNGGAH.length, n1 = TULISAN.length, lembar1 = JX.s().lembar, html1 = String(JX.a.innerHTML || '');
+  var idFoto = function (i) { var d = TULISAN[i] ? (TULISAN[i].dok.filter(function (x) { return x.koleksi === 'suratJalan'; })[0] || { data: {} }).data : {}; return (d.buktiFoto || [])[0] || ''; };
+  klik(JX.a, 'ajTerimaSimpan'); maju(20000); maju(1500);
+  ok('Jual › panel Antar (T1): foto lembar terkirim lalu tanda terima DITOLAK → lembar tetap terbuka dengan foto (tombol SIMPAN · DITERIMA, bukan "Foto lembar dulu"); ketukan berikutnya TIDAK mengunggah ulang, memakai foto yang sama → tersimpan',
+    !!sj && /^DITOLAK/.test(k1) && u1 === 1 && n1 === 1 && lembar1 === 'antarTerima' && html1.indexOf('SIMPAN · DITERIMA') >= 0 && html1.indexOf('Foto lembar dulu') < 0
+      && UNGGAH.length === 1 && TULISAN.length === 2 && !!idFoto(0) && idFoto(0) === idFoto(1) && JX.s().lembar === 'antar',
+    [B.tolak, k1, u1, n1, lembar1, html1.indexOf('SIMPAN · DITERIMA'), html1.indexOf('Foto lembar dulu'), UNGGAH.length, TULISAN.length, idFoto(0), idFoto(1), JX.s().kabar]);
+})();
 ok('tidak ada galat tertangkap selama rangkaian', __galat.length === 0, __galat.slice(0, 3));
 print('@@HASIL@@' + J(H));
 """
@@ -387,6 +400,8 @@ RUSAK = [
     ('pembungkus tanda terima Antar yang membuang janji disisipkan sebelum delegasi(akar, aksi)',
      {JUAL: [('  delegasi(akar, aksi);\n', '  { const asal = aksi.ajTerimaSimpan; aksi.ajTerimaSimpan = (a, el, ev) => { asal(a, el, ev); }; }\n  delegasi(akar, aksi);\n')]}, TERIMA),
     ("'return' di mintaOwnerNego dicabut", {JUAL: [('return tulisUmum(L.susunMintaNego(', 'tulisUmum(L.susunMintaNego(')]}, ['MINTA OWNER nego']),
+    ('T1: foto & goresan dilepas SEBELUM tanda terima tersimpan (urutan lama)', {'baru/js/layar/antar-panel.js': [("if (await tulis(r, { lembar: 'antar', ajBuka: null, ajTerima: null, ajTtdN: 0 })) {\n        gores = []; foto = null; ttdUntuk = ''; terkirim = null;", "gores = []; foto = null; ttdUntuk = ''; terkirim = null;\n      if (await tulis(r, { lembar: 'antar', ajBuka: null, ajTerima: null, ajTtdN: 0 })) {")]}, ['panel Antar (T1)']),
+    ('T1: bukti yang sudah terkirim diunggah ulang (tidak dipakai lagi)', {'baru/js/layar/antar-panel.js': [('const ulang = terkirim && terkirim.sjId === String(sj.id) && terkirim.kunci === kunci ? terkirim : null;', 'const ulang = null;')]}, ['panel Antar (T1)']),
 ]
 
 

@@ -25,7 +25,11 @@ import bundel_baru, uji_kpi_laba, uji_kunci_periode, uji_ringkasan_baru  # noqa:
 JSC = '/System/Library/Frameworks/JavaScriptCore.framework/Versions/Current/Helpers/jsc'
 AS = 'baru/js/layar/aset-tetap-logika.js'; UG = 'baru/js/layar/uang-logika.js'; LG = 'baru/js/layar/laporan-logika.js'; KB = 'baru/js/layar/kendali-biaya-logika.js'
 KL = 'baru/js/layar/kpi-laba-logika.js'; JL = 'baru/js/layar/jurnal-logika.js'; WT = 'baru/js/layar/waktu-tutup-logika.js'
-MODUL = bundel_baru.lengkapi(list(dict.fromkeys(uji_kpi_laba.MODUL + [AS, JL])))
+# TB-5: panel jurnal ikut dijalankan di jsc (h dari dom.js) — lampu & Neraca saldo diperiksa dari HTML-nya
+JP = 'baru/js/layar/jurnal-panel.js'
+# T1 (tutup buku): panel aset tetap ikut dijalankan di jsc — pita "menunjuk uang keluar yang sudah tidak ada" & lembar ubah sesudah tutup buku
+AP = 'baru/js/layar/aset-panel.js'
+MODUL = bundel_baru.lengkapi(list(dict.fromkeys(uji_kpi_laba.MODUL + [AS, JL, 'baru/js/inti/dom.js', JP, AP])))
 SUMBER = {'laporan': 'baru/js/layar/laporan.js', 'panel': 'baru/js/layar/aset-panel.js', 'as': AS, 'index': 'baru/index.html', 'pages': '.github/workflows/pages.yml', 'baca': 'baru/BACA-DULU.md',
           'rules': 'firestore.rules', 'css': 'baru/css/laporan.css', 'peta': 'alat-uji/peta_akses.py', 'bundel': 'alat-uji/bundel_baru.py', 'lg': LG, 'jl': JL, 'jp': 'baru/js/layar/jurnal-panel.js'}
 JAM = "var __KINI = new Date('2026-12-20T10:00:00+07:00').getTime(); Date.now = function () { return __KINI; };\n"
@@ -131,7 +135,22 @@ ok('JR7 uang dihitung ulang dipecah: patokan pertama 15 Sep (posisi uang awal) +
 ok('JR7 baris khusus: kelebihan bayar Pak Lebih 50.000 (kewajiban), bon tanpa nama 80.000 (harta), upah belum dibayar muncul', C.khusus.some(function (r) { return r.akun === 'lebihPelanggan' && r.n === 50000; }) && C.khusus.some(function (r) { return r.akun === 'bonTanpaNama' && r.n === 80000; }), J(C.khusus));
 ok('JR7 stok jurnal = stok Neraca (dinilai ulang ke harga modal terakhir; selisihnya di "selisih nilai persediaan")', C.bersama[1].jurnal === C.NP.N.stok && C.penyesuaian.some(function (r) { return r.akun === 'nilaiStok'; }), J(C.penyesuaian));
 var B = jrBukuBesar('laci', '2026-09-01', '2026-09-19'); ok('JR8 buku besar uang di laci: saldo berjalan = saldo akhir', B.cocok && B.baris.length > 3, J([B.awal, B.akhir, B.baris.length]));
-var C8 = jrCocok('2026-08-31', KINI); ok('JR8 neraca 31 Agu (sebelum ada patokan uang): uang belum bisa dicocokkan, baris lain tetap sama', !C8.uangAda && C8.bersama.filter(function (r) { return r.laporan !== null; }).every(function (r) { return r.cocok; }), J(C8.bersama));
+var C8 = jrCocok('2026-08-31', KINI); ok('JR8 neraca 31 Agu (sebelum ada patokan uang): uang belum bisa dicocokkan, baris lain tetap sama; beda buku BELUM BISA DIHITUNG (pecahCocok null, bukan false — TB-5)', !C8.uangAda && C8.bersama.filter(function (r) { return r.laporan !== null; }).every(function (r) { return r.cocok; }) && C8.selisihBuku === null && C8.pecahCocok === null, J([C8.selisihBuku, C8.pecahCocok, C8.bersama]));
+// TB-5: bulan sebelum patokan uang pertama — lampu uang & neraca NETRAL (titik redup), bukan merah "baris sama"; Neraca saldo menandai uang yang dihitung dari nol
+(function () {
+  var nyala = function (L, id) { return L.find(function (x) { return x.id === id; }).nyala; };
+  var L8 = jrLampu(jrBulan('2026-08', KINI)), L9 = jrLampu(jrBulan('2026-09', KINI));
+  ok('TB-5 lampu Agustus (sebelum patokan): uang & neraca null (netral), seimbang & laba hijau · September (berpatokan): keempatnya hijau', nyala(L8, 'uang') === null && nyala(L8, 'neraca') === null && nyala(L8, 'seimbang') === true && nyala(L8, 'laba') === true && L9.every(function (x) { return x.nyala === true; }), J([L8, L9]));
+  var gambar = function (key, tab) { return gambarJurnal({ bulanJr: key, tabJr: tab }, 'hp', KINI, [{ key: key, pendek: key }], function (L, a) { return a; }).html; };
+  var lampu = function (html, id) { var m = html.match(new RegExp('<div class="([a-z]*)" data-aksi="jrTab" data-t="cocok" data-k="jl-' + id + '"><i></i><span>[^<]*</span><b>([^<]*)</b>')); return m ? [m[1], m[2]] : null; };
+  var g8 = gambar('2026-08', 'saldo'), g9 = gambar('2026-09', 'saldo'), c8 = gambar('2026-08', 'cocok');
+  ok('TB-5 panel Agustus: lampu uang & neraca TANPA kelas merah ("belum ada patokan" · "baris sama · beda buku belum bisa dihitung"); September tetap hijau', J(lampu(g8, 'uang')) === J(['', 'belum ada patokan']) && J(lampu(g8, 'neraca')) === J(['', 'baris sama · beda buku belum bisa dihitung']) && J(lampu(g9, 'uang')) === J(['hijau', 'empat tempat cocok']) && J(lampu(g9, 'neraca')) === J(['hijau', 'beda buku terurai']) && !/class="merah"/.test(g8), J([lampu(g8, 'uang'), lampu(g8, 'neraca'), lampu(g9, 'uang'), lampu(g9, 'neraca')]));
+  var nama = function (html, k) { var i = html.indexOf('data-k="ja-' + k + '"'); return i < 0 ? null : html.slice(i, html.indexOf('</span>', i)); };
+  var ada = JR_UANG.filter(function (k) { return nama(g8, k) !== null; }); var tanda = /belum ada patokan — dihitung dari nol/;
+  var cek8 = (c8.match(/class="jr-cek ([a-z]*)" data-k="jcu-/g) || []);
+  ok('TB-5 Neraca saldo Agustus: tiap baris uang bertanda "belum ada patokan — dihitung dari nol" (baris lain tidak); September tanpa tanda · Cocokkan Agustus: baris uang tanpa pembanding netral', ada.length > 0 && ada.every(function (k) { return tanda.test(nama(g8, k)); }) && g8.split('dihitung dari nol').length - 1 === ada.length && !tanda.test(g9)
+    && cek8.length === 4 && cek8.every(function (x) { return x === 'class="jr-cek " data-k="jcu-'; }), J([ada, ada.map(function (k) { return nama(g8, k); }), cek8]));
+})();
 // paket A (TB-4): catatan yang dicatat SESUDAH patokan 17 Sep (tutup 21:00, patokan kas dipasang 21:10) — jurnal = buku kas harian (khPosisi), setel patokan tidak
 // "membuang" catatan susulan. Satu kasus per jenis catatan; jam dari dokumen asal (nota, bayar ke owner) atau baris kas mesin (kedatangan, tagihan, gaji, kantong).
 (function () {
@@ -283,6 +302,46 @@ var Ry = susunHapusAset(idA1, W, false); ok('AS7 hapus ketukan pertama = minta y
 var Rh = susunHapusAset(idA1, W, true); ok('AS7 hapus ketukan kedua menulis daftar tanpa barang itu; kolom lain dokumen DIBAWA', dokAs(Rh).aset.length === 2 && !dokAs(Rh).aset.some(function (a) { return a.id === idA1; }) && dokAs(Rh).catatanLain === 'tetap');
 var Rm = susunAturAset({ mulai: '2027-01-01' }, W); ok('AS7 atur mulai menyimpan tanggal pilihan owner + daftar apa adanya', dokAs(Rm).mulai === '2027-01-01' && dokAs(Rm).aset.length === 3);
 ok('AS7 tanggal mulai ngawur ditolak', /belum benar/.test(susunAturAset({ mulai: '01-12-2026' }, W).tolak || ''));
+
+// ---------- AS5b (T1) tutup buku 2026 memindah uang keluar ≤ 31 Des ke arsip: barang yang menunjuknya TETAP dari uang toko ----------
+(function () {
+  var b0 = cacheMentah('batch').slice(), k0 = cacheMentah('harian').slice(), t0 = cacheMentah('tutupBukuAcara').slice();
+  var KINI2 = new Date('2027-01-05T10:00:00+07:00'); var W2 = { tanggal: '2027-01-05', jam: '10:00', kini: '2027-01-05T03:00:00.000Z', idUnik: W.idUnik };
+  var tutup = function (acara) { pasok('batchMasuk', b0.concat([{ id: 'pembuka-2026', tanggal: '2027-01-01', pemasok: 'TUTUP BUKU 2026', biayaBongkar: 0, stokAwal: true, merkList: [], tutupBuku: true, tahunDari: 2026 }]));
+    pasok('tutupBukuAcara', acara ? [acara] : []); pasok('pengeluaranHarian', k0.filter(function (x) { return String(x.tanggal) > '2026-12-31'; })); };
+  try {
+    var A0 = astAtur().aset; var aT = A0.find(function (a) { return a.dariKeluar === '3001'; }), aR = A0.find(function (a) { return a.dariKeluar === '3005'; }), aB = A0.find(function (a) { return !a.dariKeluar; });
+    var draf2 = function (o) { return Object.assign({ id: aT.id, nama: aT.nama, jenis: aT.jenis, harga: String(aT.harga), tanggalBeli: '', umurBulan: String(aT.umurBulan), sisa: '', dariKeluar: '3001', catatan: '' }, o || {}); };
+    // T1 susulan: laba 90 hari terakhir per 5 Jan 2027 (rumus Dasbor › Pondasi L90) menyentuh Nov–Des 2026. Sebelum arsip: kedua uang keluar ditunjuk aset (2.100.000)
+    var awal90 = ugTambahHari('2027-01-05', -89); var Lsebelum = ugLabaBersih(awal90, '2027-01-05');
+    // pembanding: era 2026 dari saldo pembuka TANPA berita acara sistem ini (tahun tidak diarsip) — perilaku lama tetap: catatan yang hilang = pita awas, barang bawaan
+    tutup(null); var Rl = astRingkas(KINI2);
+    ok('AS5b pembanding: era 2026 tanpa berita acara (tidak diarsip sistem ini) — uang keluar yang hilang tetap "tidak ada" (pita awas, dibawa owner)', eraBuku() === 2026 && !tahunDiarsip(2026) && Rl.tunjukHilang.length === 2 && astPada('2027-01-05').dibawa === aB.harga + aT.harga + aR.harga, J([eraBuku(), Rl.tunjukHilang]));
+    tutup({ id: '2026', tahun: 2026, status: 'terkunci' }); var R = astRingkas(KINI2); var DB = astDariBiaya(); var P = astPada('2027-01-05');
+    var dT = DB.find(function (x) { return x.idKeluar === '3001'; }), dR = DB.find(function (x) { return x.idKeluar === '3005'; }); var pT = P.daftar.find(function (a) { return a.id === aT.id; });
+    ok('AS5b sesudah tutup buku 2026 (diarsip): tanpa pita "tidak ada"; tunjuk tetap sah dari barangnya (tanggal beli, harga); dibawa = barang bawaan saja; dari uang keluar 2.100.000', tahunDiarsip(2026) && R.tunjukHilang.length === 0
+      && dT && dT.ada && dT.diarsip && dT.tanggal === '2026-11-10' && dT.n === 1500000 && dR && dR.ada && dR.tanggal === '2026-12-07' && dR.n === 600000 && P.dibawa === aB.harga && P.dariBiaya === 2100000 && pT.tunjuk && pT.tunjuk.diarsip, J([R.tunjukHilang, DB, P.dibawa, P.dariBiaya]));
+    var Rn = susunAset(draf2({ nama: 'Timbangan duduk besar', tanggalBeli: '2025-01-01' }), W2, KINI2); var dn = dokAs(Rn); var an = dn ? dn.aset.find(function (a) { return a.id === aT.id; }) : null;
+    ok('AS5b ubah NAMA barang yang catatannya diarsip: TIDAK ditolak, tunjuk & tanggal beli tetap (isian tanggal diabaikan), kabar "tetap dari uang keluar … diarsip" (bukan "laba … naik")', !Rn.tolak && an && an.nama === 'Timbangan duduk besar' && an.dariKeluar === '3001' && an.tanggalBeli === '2026-11-10' && an.harga === 1500000
+      && /tetap dari uang keluar 10 Nov 2026 — catatannya sudah diarsip tutup buku 2026/.test(Rn.patch.kabar) && !/laba .* naik/.test(Rn.patch.kabar), J([Rn.tolak, an, Rn.patch && Rn.patch.kabar]));
+    ok('AS5b ubah UMUR (penyusutan Des 2026 bergeser) DITOLAK karena bulan terkunci — bukan "sudah tidak ada"; harga di atas harga lama ditolak; barang BARU tidak bisa menunjuk catatan yang sudah diarsip',
+      /Laba Des 2026 akan berubah/.test(susunAset(draf2({ umurBulan: '60' }), W2, KINI2).tolak || '') && /tidak boleh lebih besar dari catatan uang keluarnya \(Rp1\.500\.000\)/.test(susunAset(draf2({ harga: '1.600.000' }), W2, KINI2).tolak || '')
+      && /sudah tidak ada/.test(susunAset(draf2({ id: '', nama: 'Lain' }), W2, KINI2).tolak || ''), J([susunAset(draf2({ umurBulan: '60' }), W2, KINI2).tolak, susunAset(draf2({ id: '' }), W2, KINI2).tolak]));
+    // T1 susulan: laba rentang yang menyentuh tahun diarsip TIDAK lagi ditambah "uang keluar dipindah jadi aset" dari catatan yang sudah diarsip (catatan uang keluar
+    // pengimbangnya ikut pindah ke arsip; laba tahun itu dibaca dari potret). Bulan terkunci tetap dijaga DENGAN tunjuk diarsip: turunkan harga = laba Nov berubah.
+    var Lsesudah = ugLabaBersih(awal90, '2027-01-05'); var tHarga = susunAset(draf2({ harga: '1.400.000' }), W2, KINI2).tolak || ''; var tHapus = susunHapusAset(aT.id, W2, true).tolak || '';
+    ok('AS5b laba bersih 90 hari terakhir (Dasbor › Pondasi) sesudah tutup buku 2026: uang keluar yang sudah diarsip TIDAK ditambahkan lagi sebagai "dipindah jadi aset" (sebelum arsip 2.100.000, sesudah 0); turunkan harga / hapus barang diarsip tetap DITOLAK "Laba Nov 2026"',
+      awal90 === '2026-10-08' && Lsebelum.asetDariBiaya === 2100000 && Lsebelum.nAsetDariBiaya === 2 && Lsesudah.asetDariBiaya === 0 && Lsesudah.nAsetDariBiaya === 0 && Lsesudah.penyusutan === Lsebelum.penyusutan
+      && /Laba Nov 2026 akan berubah/.test(tHarga) && /Laba Nov 2026 akan berubah/.test(tHapus), J([awal90, Lsebelum.asetDariBiaya, Lsesudah.asetDariBiaya, Lsesudah.nAsetDariBiaya, Lsebelum.penyusutan, Lsesudah.penyusutan, tHarga, tHapus]));
+    var eT = jrKejadian().find(function (e) { return e.k === 'aset' && e.id === aT.id; });
+    ok('AS5b jurnal: perolehan barang yang catatannya diarsip tetap "uang keluar dipindah jadi aset" (biayaJadiAset), bukan aset bawaan owner', eT && eT.t === '2026-11-10' && eT.b.some(function (x) { return x[0] === 'biayaJadiAset' && x[1] === -1500000; }) && !eT.b.some(function (x) { return x[0] === 'asetBawaan'; }), J(eT));
+    var grid = function (L, a) { return a; }; var g0 = gambarAset({}, 'hp', KINI2, grid, null).html; var gL = gambarAset({ drafAs: asDrafDari(aT), cariAs: '', hariAs: '2027-01-05' }, 'hp', KINI2, grid, null).html;
+    ok('AS5b panel: tanpa pita awas, baris barang menyebut "catatannya sudah diarsip tutup buku 2026"; lembar ubah menggambar catatan terpilih (tanpa diminta memilih ulang) & pratinjau tanpa "laba … naik"',
+      g0.indexOf('data-k="as-hilang"') < 0 && /dari uang keluar 10 Nov 2026 \(Rp1\.500\.000 · catatannya sudah diarsip tutup buku 2026\) — bukan biaya lagi/.test(g0)
+      && /Dipilih: 10 Nov 2026 · catatannya sudah diarsip tutup buku 2026 · Rp1\.500\.000/.test(gL) && /paling besar Rp1\.500\.000 \(harga yang sudah tercatat — catatannya diarsip\)/.test(gL) && /data-k="as-pratinjau">[^<]*tetap dari uang keluar 10 Nov 2026/.test(gL) && !/data-k="as-pratinjau">[^<]*naik/.test(gL), J([(g0.match(/dari uang keluar[^<]*/g) || []), (gL.match(/Dipilih:[^<]*/) || [''])[0], (gL.match(/data-k="as-pratinjau">[^<]*/) || [''])[0]]));
+  } catch (e) { gagal.push('AS5b JATUH: ' + (e && e.message) + ' ' + String(e && e.stack).slice(0, 300)); }
+  pasok('batchMasuk', b0); pasok('tutupBukuAcara', t0); pasok('pengeluaranHarian', k0);
+})();
 print(JSON.stringify({ lulus: lulus, gagal: gagal }));
 """
 
@@ -328,6 +387,18 @@ print(JSON.stringify({ galat: galat, akhir: akhir, hasil: hasil }));
 
 # kerusakan yang WAJIB membuat uji gagal (kontrol positif)
 RUSAK = [
+    # T1 (tutup buku): uang keluar yang ditunjuk aset dipindah ke arsip
+    ('T1: tunjuk ke catatan yang diarsip tutup buku dianggap hilang (barang bawaan, pita awas)', AS, "if (astTunjukArsip(a)) { out.push(", "if (false) { out.push("),
+    ('T1: barang lama yang catatannya diarsip tidak bisa diubah ("sudah tidak ada")', AS, "const h = astPetaKeluar()[String(D.dariKeluar)] || astTunjukDiarsip(D, A);", "const h = astPetaKeluar()[String(D.dariKeluar)];"),
+    ('T1: diarsip dinilai dari era saja (saldo pembuka sistem lama ikut dianggap arsip)', AS, "astIso(a.tanggalBeli) && tahunDiarsip(a.tanggalBeli);", "astIso(a.tanggalBeli) && eraBuku() !== null && Number(a.tanggalBeli.slice(0, 4)) <= eraBuku();"),
+    ('T1: barang BARU boleh menunjuk catatan yang sudah diarsip (dicari lewat catatannya, bukan barangnya)', AS, "const lama = D.id ? A.aset.find((a) => a.id === String(D.id)) : null;", "const lama = A.aset.find((a) => a.dariKeluar === id);"),
+    ('T1: kabar ubah barang diarsip tetap "laba … naik"', AS, "  if (T.diarsip) return 'tetap dari uang keluar '", "  if (false) return 'tetap dari uang keluar '"),
+    ('T1: lembar ubah meminta pilih ulang (catatan diarsip tidak tergambar terpilih)', AP, "|| (arsip ? { id: arsip.id,", "|| (false ? { id: arsip.id,"),
+    ('T1: petunjuk harga lembar ubah menyebut "nominal catatannya" untuk catatan yang diarsip', AP, "(pilih.arsip ? ' (harga yang sudah tercatat — catatannya diarsip)' : ' (nominal catatannya)')", "' (nominal catatannya)'"),
+    ('T1 susulan: laba rentang yang menyentuh tahun diarsip ditambah lagi uang keluar yang sudah diarsip (Pondasi 30/90 hari naik palsu)', AS, "if (x.ada && (denganArsip || !x.diarsip) && x.tanggal >= dari", "if (x.ada && x.tanggal >= dari"),
+    ('T1 susulan: astEfekLaba (pintu laba) ikut menghitung tunjuk diarsip', AS, "return astEfekInti(dari, sampai, A0, false); }", "return astEfekInti(dari, sampai, A0, true); }"),
+    ('T1 susulan: penjaga bulan terkunci tanpa tunjuk diarsip (turunkan harga / hapus barang diarsip tidak menyebut bulan belinya)', AS, "const e1 = astEfekInti(a, b, A1, true), e2 = astEfekInti(a, b, A2, true);", "const e1 = astEfekLaba(a, b, A1), e2 = astEfekLaba(a, b, A2);"),
+    ('T1: baris daftar tidak menyebut catatan diarsip', AP, "(a.tunjuk.diarsip ? ' · catatannya sudah diarsip tutup buku ' + a.tunjuk.tanggal.slice(0, 4) : '')", "''"),
     ('LH-7: banding laba-rugi tanpa baris aset tetap (tidak menutup)', LG, ".concat(A1.aset || A2.aset ? [['Aset tetap · uang keluar jadi aset − penyusutan', 'aset']] : [])", ""),
     ('laba: penyusutan tidak dipotong', UG, "labaBersih: L.labaBersih + K.n - AS.penyusutan + AS.dariBiaya }", "labaBersih: L.labaBersih + K.n + AS.dariBiaya }"),
     ('laba: uang keluar yang ditunjuk tetap jadi biaya', UG, "labaBersih: L.labaBersih + K.n - AS.penyusutan + AS.dariBiaya }", "labaBersih: L.labaBersih + K.n - AS.penyusutan }"),
@@ -374,6 +445,13 @@ RUSAK = [
     ('jurnal: pinjaman owner dibukukan sebagai modal', JL, "      else if (x.pinjaman) dorong(", "      else if (false) dorong("),
     ('jurnal: stok tidak dinilai ulang ke nilai Neraca', JL, "r.stok = Math.round(N.stok - (S.persediaan || 0)); b.push(['persediaan', r.stok], ['nilaiStok', -r.stok]);", "r.stok = 0;"),
     ('jurnal: tambah uang tukar dianggap penjualan', JL, "if (sel < 0) b.push([kas(r.id, '', -sel, 0), -sel], ['tukarTambah', sel]);", "if (sel < 0) b.push([kas(r.id, '', -sel, 0), -sel], ['penjualan', sel]);"),
+    # TB-5: lampu tiga keadaan — belum bisa dihitung = netral, bukan merah
+    ('TB-5: beda buku yang belum bisa dihitung dianggap tidak menutup (false)', JL, "const pecahCocok = ada ? Math.abs(jumlah - NP.selisihBuku) < 1 : null;", "const pecahCocok = ada && Math.abs(jumlah - NP.selisihBuku) < 1;"),
+    ('TB-5: lampu uang tanpa patokan merah', JL, "nyala: uangBisa ? C.uangCocok : null,", "nyala: C.uangCocok,"),
+    ('TB-5: lampu neraca baris sama tapi beda buku belum bisa dihitung merah', JL, "const neraca = C.bersamaCocok ? C.pecahCocok : false;", "const neraca = C.bersamaCocok && C.pecahCocok !== null ? C.pecahCocok : false;"),
+    ('TB-5: panel menggambar lampu null sebagai merah', JP, "const jrpKelas = (n) => (n === null ? '' : n ? 'hijau' : 'merah');", "const jrpKelas = (n) => (n ? 'hijau' : 'merah');"),
+    ('TB-5: Neraca saldo tanpa tanda "belum ada patokan"', JP, "const tanpaPatokan = !B.J.akhir.uangAda;", "const tanpaPatokan = false;"),
+    ('TB-5: baris uang Cocokkan tanpa pembanding merah', JP, "${u.mesin === null ? '' : ok(u.cocok)}", "${ok(u.cocok)}"),
     ('koreksi: akun uang & stok boleh dikoreksi', JL, "export const JR_AKUN_KOREKSI = JR_AKUN.filter((a) => a.kel === 'laba' || a.sifat === 'koreksi').map((a) => a.id);", "export const JR_AKUN_KOREKSI = JR_AKUN.map((a) => a.id);"),
     ('koreksi: tidak seimbang boleh', JL, "if (sd !== sk) return { tolak:", "if (false) return { tolak:"),
     ('koreksi: bulan terkunci boleh', JL, "  if (jrTerkunci(t)) return { tolak: 'Bulan '", "  if (false) return { tolak: 'Bulan '"),

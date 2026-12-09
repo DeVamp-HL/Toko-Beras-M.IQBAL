@@ -59,7 +59,7 @@ Daftar baca **ben & karyawan** = gabungan Jual (19) + Pelanggan (10) + Stok (20)
 - stok: `batchMasuk`, `produksiKemasan`, `penyesuaianStok`, `penyesuaianKemasan`, `retur`, `karantina`, `stokBahanKemasan`, `stokBahanLiteran`, `wadahLiteran`, `pindahTempat`;
 - harga jual: `katalogHargaKarung`, `katalogHargaKemasan`, `katalogHargaLiteran`, `hargaWadah`;
 - setelan PER DOKUMEN (bukan seluruh koleksi — koleksinya bercampur tarif upah, NPWP, titik kas, PIN):
-  `aturanToko/{struk, pelanggan, pelangganKembar, catatStok, kantong, tempat, peran, perangkat}` dan `pengaturan/tempatSimpan`;
+  `aturanToko/{struk, pelanggan, pelangganKembar, catatStok, kantong, tempat, peran, perangkat}` dan `pengaturan/tempatSimpan` (+ `pengaturan/jenisBeras` sejak rules v29, owner 8 Des 2026: rak Jual tablet per jenis beras);
 - dirinya sendiri: `aksesAkun/{uid}`.
 
 Dikurangi dengan sengaja: `koreksiHpp` & `aturanToko/hpp` (HPP = hargaBeli `tidak`), `thrPelanggan`, `cadanganCatatan` & `logAktivitas`
@@ -93,7 +93,7 @@ tidak menyaring, jadi pendengar koleksi akan ditolak utuh.
 | aksesAkun/{uid} | O · pemiliknya | O (`peran` ∈ ben/karyawan; tak pernah owner) | O | O |
 | permintaanAkses/{uid} | O | pemilik uid, selama `aksesAkun`-nya belum ada | — | O |
 | aturanToko/{8 dok §3} | O · B W | O | O | O |
-| pengaturan/tempatSimpan | O · B W | O | O | O |
+| pengaturan/tempatSimpan, pengaturan/jenisBeras (v29) | O · B W | O | O | O |
 | pengaturan/aksesKasir | O · K | O | O | O |
 | ringkasanKasir | O · K | O | O | O |
 | tagihPelanggan, pelangganTitip, batchMasuk, penyesuaianStok, penyesuaianKemasan, retur, karantina, wadahLiteran, pindahTempat, katalog ×3, hargaWadah | O · B W | O | O | O |

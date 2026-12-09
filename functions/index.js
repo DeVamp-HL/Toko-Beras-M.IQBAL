@@ -12,7 +12,7 @@ const { setGlobalOptions } = require('firebase-functions/v2');
 const { initializeApp } = require('firebase-admin/app');
 const { getFirestore } = require('firebase-admin/firestore');
 const { getMessaging } = require('firebase-admin/messaging');
-const { pesanNotif, pesanPutus, pesanDariOwner, kirimanTablet, tokenMati } = require('./pesan');
+const { pesanNotif, pesanPutus, pesanDariOwner, kirimanTablet, saringPenerima, tokenMati } = require('./pesan');
 const { onSchedule } = require('firebase-functions/v2/scheduler');
 const { ACUAN_ALAMAT, ACUAN_LEVEL, dokTarik } = require('./acuan');
 
@@ -42,15 +42,21 @@ exports.kabarOwner = onDocumentCreated('persetujuan/{id}', async (event) => {
   console.log('kabarOwner', event.params.id, 'terkirim', r.successCount, 'gagal', r.failureCount, 'token mati dibuang', mati.length);
 });
 
+// ARS-8 (4 Des 2026): uid akun tablet yang MASIH AKTIF (aksesAkun aktif == true; id dokumen = uid). Satu kueri, disaring di memori lewat saringPenerima (bukan
+// where('uid', 'in', …) yang dibatasi 30). Push tablet (kabarTablet, kabarDariOwner) hanya ke token akun aktif — akun nonaktif / terhapus tidak dikirimi.
+async function uidAktif() { return (await getFirestore().collection('aksesAkun').where('aktif', '==', true).get()).docs.map((d) => d.id); }
+
 // owner 23 Nov 2026 ("Push penuh lewat Google"): JAWABAN OWNER ke aplikasi tablet — begitu permintaan yang menunggu diputus (disetujui / ditolak /
-// dibaca + balasan), isi pendeknya dikirim ke token Android di notifPerangkat milik akun yang memintanya (rules v17). Token kosong (dimatikan dari tablet)
-// dilewati; token mati dibuang. Tidak menulis data toko.
+// dibaca + balasan), isi pendeknya dikirim ke token Android di notifPerangkat milik akun yang memintanya (rules v17) — hanya bila akunnya masih aktif (ARS-8).
+// Token kosong (dimatikan dari tablet) dilewati; token mati dibuang. Tidak menulis data toko.
 exports.kabarTablet = onDocumentUpdated('persetujuan/{id}', async (event) => {
   const ch = event.data; if (!ch || !ch.before || !ch.after) return;
   const p = pesanPutus(ch.before.data(), ch.after.data(), event.params.id); if (!p) return;
   const q = await getFirestore().collection('notifPerangkat').where('uid', '==', p.uid).get();
-  const tujuan = q.docs.map((d) => ({ ref: d.ref, token: d.get('token') })).filter((x) => typeof x.token === 'string' && x.token);
-  if (!tujuan.length) return;
+  const ada = q.docs.map((d) => ({ ref: d.ref, uid: d.get('uid'), token: d.get('token') })).filter((x) => typeof x.token === 'string' && x.token);
+  if (!ada.length) return;
+  const tujuan = saringPenerima(ada, await uidAktif());   // ARS-8: akun peminta yang sudah dinonaktifkan tidak dikirimi
+  if (!tujuan.length) { console.log('kabarTablet', event.params.id, 'akun peminta tidak aktif — tidak dikirim,', ada.length, 'token dilewati'); return; }
   const r = await getMessaging().sendEachForMulticast(kirimanTablet(p, tujuan.map((x) => x.token)));
   const mati = [];
   r.responses.forEach((x, i) => { if (!x.success && x.error && tokenMati(x.error.code)) mati.push(tujuan[i].ref); });
@@ -60,14 +66,16 @@ exports.kabarTablet = onDocumentUpdated('persetujuan/{id}', async (event) => {
 
 // owner 23 Nov 2026 ("gimana gua kirim pesan lewat mac/HP ke tablet?"): PESAN OWNER KE TABLET — begitu owner menulis persetujuan bertindakan 'pesanOwner'
 // (lonceng › Kirim pesan ke tablet), isinya dikirim ke token Android di notifPerangkat (semua tablet yang menyalakan notifikasi, atau satu akun bila
-// untukUid diisi). Token kosong dilewati, token mati dibuang. Tidak menulis data toko.
+// untukUid diisi) milik akun tablet yang MASIH AKTIF (ARS-8). Token kosong dilewati, token mati dibuang. Tidak menulis data toko.
 exports.kabarDariOwner = onDocumentCreated('persetujuan/{id}', async (event) => {
   const snap = event.data; if (!snap) return;
   const p = pesanDariOwner(snap.data(), event.params.id); if (!p) return;
   const kol = getFirestore().collection('notifPerangkat');
   const q = await (p.untukUid ? kol.where('uid', '==', p.untukUid) : kol).get();
-  const tujuan = q.docs.map((d) => ({ ref: d.ref, token: d.get('token') })).filter((x) => typeof x.token === 'string' && x.token);
-  if (!tujuan.length) return;
+  const ada = q.docs.map((d) => ({ ref: d.ref, uid: d.get('uid'), token: d.get('token') })).filter((x) => typeof x.token === 'string' && x.token);
+  if (!ada.length) return;
+  const tujuan = saringPenerima(ada, await uidAktif());   // ARS-8: token akun tablet yang sudah dinonaktifkan / dihapus owner tidak dikirimi
+  if (!tujuan.length) { console.log('kabarDariOwner', event.params.id, 'tidak ada akun tablet aktif bertoken —', ada.length, 'token dilewati'); return; }
   const r = await getMessaging().sendEachForMulticast(kirimanTablet(p, tujuan.map((x) => x.token)));
   const mati = [];
   r.responses.forEach((x, i) => { if (!x.success && x.error && tokenMati(x.error.code)) mati.push(tujuan[i].ref); });
@@ -117,10 +125,11 @@ exports.kabarPatuh = onSchedule({ schedule: 'every day 07:00', timeZone: 'Asia/J
 
 // owner 28 Nov 2026 (rules v27, "owner tahu keadaan toko lewat kabar ke HP" saat pergi): ABSEN JAGA → kabar "Toko dibuka" (orang pertama hari itu) dan "Ganti jaga"
 // (orangnya beda dari yang sebelumnya), dari catatan jagaLog yang ditulis tablet tiap PIN / sidik jari berhasil. PERIKSA TOKO tiap 15 menit 06.00–23.45 WIB: belum
-// dibuka lewat jam, belum ditutup lewat jam, tablet putus, catatan nyangkut / ditolak server. Satu kejadian = satu kabar (notifStatus/{tanggal}, ditulis fungsi saja).
+// dibuka lewat jam, belum ditutup lewat jam, tablet putus, catatan nyangkut / ditolak server. Satu kejadian = satu kabar yang SAMPAI (notifStatus/{tanggal}, ditulis fungsi saja;
+// kabar yang tidak sampai ke HP owner dicoba lagi di putaran berikutnya — ARS-5).
 // Setelan & jam: aturanToko/kabarToko (Menu › Toko ini › Orang di tablet › Kabar ke HP owner). Isi kabar: functions/jaga.js (murni, diuji). Tidak menulis data toko.
 // Bacaan per putaran (perkiraan, bukan angka tagihan): setelan 1 + status 1 + absen hari itu (beberapa) + tutup hari 1 + hitungan laci ≤ 1 + denyut perangkat (sejumlah perangkat).
-const { pesanJaga, periksaToko, waktuWib, omzetHari } = require('./jaga');
+const { pesanJaga, periksaToko, tandaiTerkirim, waktuWib, omzetHari } = require('./jaga');
 async function kirimKeOwner(p) {
   const q = await getFirestore().collection('notifOwner').get();
   const tujuan = q.docs.map((d) => ({ ref: d.ref, token: d.get('token') })).filter((x) => typeof x.token === 'string' && x.token);
@@ -145,8 +154,15 @@ exports.periksaToko = onSchedule({ schedule: '*/15 6-23 * * *', timeZone: 'Asia/
   const S = st.exists ? st.data() : {};
   const H = periksaToko({ kini, atur: atur.exists ? atur.data() : null, jaga: jaga.docs.map((x) => x.data()), tutup: tutup.exists || !laci.empty,
     perangkat: perangkat.docs.map((x) => Object.assign({ id: x.id }, x.data())), sudah: S.kirim || {}, antreLalu: S.antre || null });
-  let kirim = 0; for (const p of H.kabar) kirim += await kirimKeOwner({ judul: p.judul, isi: p.isi, tag: p.tag, layar: 'menu' });
-  const sudah = Object.assign({}, S.kirim || {}); H.kabar.forEach((p) => { sudah[p.kunci] = W.jam; }); H.pulih.forEach((k) => { delete sudah[k]; });
+  // ARS-5 (4 Des 2026): hasil kirim DIHITUNG PER KABAR — hanya kabar yang sampai ke HP owner yang dicatat sudah (tandaiTerkirim). Yang tidak sampai (belum ada
+  // token, token baru dibuang, Google gagal) dinilai ulang di putaran berikutnya. Satu kiriman yang galat tidak menghentikan kabar lain dan dihitung 0.
+  const hasil = []; let kirim = 0;
+  for (const p of H.kabar) {
+    let n = 0;
+    try { n = await kirimKeOwner({ judul: p.judul, isi: p.isi, tag: p.tag, layar: 'menu' }); } catch (e) { console.error('periksaToko kirim', p.kunci, e); }
+    hasil.push(n); kirim += n;
+  }
+  const sudah = tandaiTerkirim(S.kirim || {}, H.kabar, hasil, H.pulih, W.jam);
   const baru = { tanggal: W.iso, kirim: sudah, antre: H.antre };
   if (JSON.stringify(baru) !== JSON.stringify({ tanggal: S.tanggal, kirim: S.kirim || {}, antre: S.antre || {} })) await db.collection('notifStatus').doc(W.iso).set(Object.assign({ pada: kini.toISOString() }, baru));
   console.log('periksaToko', W.iso, W.jam, H.kabar.length, 'kabar · terkirim', kirim);

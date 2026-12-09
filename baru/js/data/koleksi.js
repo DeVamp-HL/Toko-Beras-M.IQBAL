@@ -133,4 +133,8 @@ export const KOLEKSI = [
   // owner 28 Nov 2026 (rules v27, tablet saat owner pergi) — ABSEN JAGA: satu catatan tiap PIN "Siapa yang jaga?" berhasil (nama, peran, tanggal, jam). Ditulis tablet
   //  (stafJaga), didengar OWNER saja (rekap absen di Uang › Upah; kabar buka / ganti jaga dikirim fungsi server kabarJaga). Tanpa cap jam server → 'tetap'.
   { nama: 'jagaLog',             urut: 'id',    cache: 'jagaLog', kelas: 'tetap' },
+  // B16 (owner 4 Des 2026, rules v29) — PENAWARAN HARGA (quotation) per pelanggan usaha: nomor, isi dari katalog, harga pembeli itu DIBEKUKAN saat dibuat,
+  //  berlaku sampai, status dibuat → terkirim → diterima | ditolak | batal → jadiPesanan. Bukan uang & bukan stok. OWNER SAJA (baca & tulis): tidak ada di
+  //  BACA_STAF / BUAT_STAF (akses.js) — tablet tidak pernah mendengarkannya. Kecil & ditulis tanpa cap jam server → 'tetap'.
+  { nama: 'penawaran',           urut: 'id',    cache: 'penawaran', kelas: 'tetap' },
 ];

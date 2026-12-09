@@ -13,7 +13,7 @@
 // gerbang KR1 kunciKr1) sampai owner membuka lagi; pintu owner yang sudah ada tetap berlaku.
 // Riwayat bayar yang dipakai: 3 bon terakhir yang LUNAS lewat pembayaran (pnKebiasaanBayar) — kurang dari 3 = "riwayat belum cukup" (tidak diusulkan naik).
 import { kunciPelanggan } from '../mesin/pembantu.js';
-import { cacheMentah, ambilPelangganCatatan } from '../data/toko.js';
+import { cacheMentah, ambilPelangganCatatan, ingatPerVersi } from '../data/toko.js';
 import { RP, hariIniIso, tanggalPendek } from '../inti/format.js';
 import { fkInfoKredit, fkStopBon, fkHentiBon, fkMundurBulan, fkSumberBatas } from './faktur-logika.js';
 import { semuaBon, pnKebiasaanBayar, PN_TELAT_TIGA, PN_TELAT_MIN, bnSaatBeli } from './bon-logika.js';
@@ -64,7 +64,10 @@ export function ulPuncak(mutasi, dari, beli) {
  *   hit { naik, turun, henti, tetap, dihentikan }, kalimat }.
  * Yang masuk daftar: punya bon dalam periode, sisa bon > 0, punya batas owner, atau sedang dihentikan.
  */
-export function ulDaftar(kini) {
+export function ulDaftar(kini) { return ingatPerVersi('ulDaftar|' + hariIniIso(kini), () => ulDaftarHitung(kini)); }
+// PBP-13 (sisa bug 4 Des): diingat per versi data & hari — kartu pelanggan menggambar ulang di tiap ketukan huruf dan dulu menghitung ulang usul seluruh toko
+// (tiap orang: fkInfoKredit + fkStopBon + hitungPiutang; ±40 ms di Mac). Hasilnya DIPAKAI BERSAMA: pemanggil tidak boleh mengubahnya di tempat.
+function ulDaftarHitung(kini) {
   const iso = hariIniIso(kini); const A = ulAtur(); const dari = fkMundurBulan(iso, A.bulan); const bulan = iso.slice(0, 7); const atur = aturPelanggan();
   const B = semuaBon(kini); const K = pnKebiasaanBayar(kini); const beli = bnSaatBeli(); const sudahAda = {}; const daftar = [];
   const satu = (kunci, nama, b) => {

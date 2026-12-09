@@ -12,9 +12,17 @@
 export const RSD_MAKS = 30;
 export const RSD_KOLEKSI = { aturanToko: true, hargaWadah: true };
 export const RSD_LEWAT = { 'aturanToko/hargaDraf': true, 'aturanToko/hargaLabel': true, 'aturanToko/hargaSengaja': true, 'aturanToko/kunciPeriode': true };
-const RSD_ABAI = { id: 1, diubahOleh: 1, diubahOlehUid: 1, diubahPada: 1, diubahPerangkat: 1, oleh: 1, olehUid: 1, perangkat: 1, tanggal: 1, jam: 1, pada: 1, riwayatUbah: 1, riwayat: 1, capServer: 1, pencatatAsli: 1 };
+// sistem-lonceng-T1 (4 Des 2026): aturanToko/peran.pengingatTablet = SALINAN Aturan pengingat untuk tablet (sistem-logika) — perubahannya sudah dicatat di
+// dokumen Pengingat; dicatat lagi di Peran = baris "Peran & persetujuan" yang tidak pernah owner ubah
+const RSD_ABAI = { id: 1, diubahOleh: 1, diubahOlehUid: 1, diubahPada: 1, diubahPerangkat: 1, oleh: 1, olehUid: 1, perangkat: 1, tanggal: 1, jam: 1, pada: 1, riwayatUbah: 1, riwayat: 1, capServer: 1, pencatatAsli: 1, pengingatTablet: 1 };
 const rsdPeta = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
-const rsdJ = (v) => (v === undefined ? undefined : JSON.stringify(v));
+// data-lapisan T1 (perburuan bug 4 Des): salinan cache dari Firestore datang dengan URUTAN kunci acak, dokumen susunan layar berurutan tetap — peta yang isinya
+// sama (PIN per orang, hak per peran) dulu tercatat "berubah" di tiap simpan. Pembanding & nilai yang disimpan memakai bentuk kanonik: kunci peta diurutkan
+// di setiap tingkat, urutan daftar tetap.
+// sistem-lonceng-T1 · betulkan (tinjauan 9 Des 2026): sebab yang sama membuat simpan Aturan pengingat menambah baris "Peran & persetujuan" palsu (hak.ben,
+// hakTablet.ben, operator.<orang> tercatat "berubah" di tiap simpan Peran). Gabungan paket 8 Des: satu pembanding kanonik (rsdJ) untuk keduanya.
+const rsdUrut = (v) => (Array.isArray(v) ? v.map(rsdUrut) : rsdPeta(v) ? Object.keys(v).sort().reduce((o, k) => { o[k] = rsdUrut(v[k]); return o; }, {}) : v);
+const rsdJ = (v) => (v === undefined ? undefined : JSON.stringify(rsdUrut(v)));
 /** Nilai yang disimpan di entri: angka / teks / ya-tidak apa adanya (teks ≤ 200 huruf), selain itu JSON ≤ 300 huruf. */
 const rsdNilai = (v) => (v === undefined || v === null ? null : typeof v === 'number' || typeof v === 'boolean' ? v : typeof v === 'string' ? v.slice(0, 200) : String(rsdJ(v)).slice(0, 300));
 /** Peta kolom → nilai sampai dua tingkat. */

@@ -72,6 +72,11 @@ cek('kabar hangus = pesan otomatis ke owner (bentuk rules v13: menunggu, atas na
   && KB.data.dari === 'Tablet · otomatis' && KB.data.teks.length <= 500 && /ada jari baru didaftarkan/.test(KB.data.teks), KB.data);
 cek('kabar hangus lolos penjaga kiriman akun tablet', !periksaKiriman(BEN, [{ koleksi: 'persetujuan', data: KB.data, ada: false }], [], { hitungLaci: 'sendiri', uangKeluar: 'owner' }).tolak);
 cek('keadaan kartu: aplikasi lama = tidak · menyala · hangus · mati', sjKeadaan(L, ASLI, 'oown1', false).st === 'tidak' && sjKeadaan(L, ASLI, 'oown1', true).st === 'nyala' && sjKeadaan(H, ASLI, 'oown1', true).st === 'hangus' && sjKeadaan(null, ASLI, 'oown1', true).st === 'mati');
+// SJ-1: dipasang disimpan ISO UTC (w.kini = toISOString). Dinyalakan 23 Nov 06.00 WIB = '2026-11-22T23:00:00.000Z' — dulu dipotong jadi "2026-11-22" (kemarin, format mesin)
+var LP = Object.assign({}, L, { dipasang: '2026-11-22T23:00:00.000Z' }); var KP = sjDokKabarHangus(sjTandaiHangus(LP, W), BEN, W); var KDP = sjKeadaan(LP, ASLI, 'oown1', true).teks;
+cek('SJ-1: "Menyala sejak" & kabar jari baru memakai jam SETEMPAT — dinyalakan 23 Nov 06.00 WIB → "23 Nov 2026 06:00" (bukan "2026-11-22"); kabar ≤ 500 huruf; tanpa cap waktu = "waktu tidak tercatat"',
+  KDP.indexOf('Menyala sejak 23 Nov 2026 06:00 — ') === 0 && KP.data.teks.indexOf('dinyalakan (23 Nov 2026 06:00) — ') > 0 && !/2026-11-2/.test(KDP + KP.data.teks) && KP.data.teks.length <= 500
+  && sjKeadaan(Object.assign({}, L, { dipasang: '' }), ASLI, 'oown1', true).teks.indexOf('Menyala sejak waktu tidak tercatat — ') === 0, [KDP, KP.data.teks, KP.data.teks.length]);
 var JS = jejakKiriman(Object.assign({}, OWN, { lewat: SJ_LEWAT }), [{ koleksi: 'penjualan', data: { id: 'n1' } }], { idJejak: 'j1', kini: W.kini, perangkat: 'Tablet' });
 var JP = jejakKiriman(OWN, [{ koleksi: 'penjualan', data: { id: 'n1' } }], { idJejak: 'j2', kini: W.kini, perangkat: 'Tablet' });
 cek('jejak kiriman lewat jari bertanda "sidik jari"; lewat PIN tanpa tanda', JS.lewat === 'sidik jari' && !('lewat' in JP), [JS.lewat, JP]);
@@ -159,6 +164,8 @@ def main():
             ('intip tidak pernah tertutup', SJL, S.replace("export const sjHarusTutupIntip = (sentuh, kini, detik) => (Number(kini) || 0)", "export const sjHarusTutupIntip = (sentuh, kini, detik) => false && (Number(kini) || 0)")),
             ('lama intip mengabaikan setelan owner', SJL, S.replace("? Math.round(n) : SJ_INTIP_BAWAAN;", "? SJ_INTIP_BAWAAN : SJ_INTIP_BAWAAN;")),
             ('kabar hangus bukan pesan (tidak sampai owner)', SJL, S.replace("tindakan: 'pesan', status: 'menunggu', teks,", "tindakan: 'kabarSidik', status: 'menunggu', teks,")),
+            ('SJ-1: "Menyala sejak" memotong cap waktu UTC (tanggal mundur sehari)', SJL, S.replace("export const sjSejak = (lokal) => waktuSetempat(lokal && lokal.dipasang) || 'waktu tidak tercatat';", "export const sjSejak = (lokal) => String((lokal && lokal.dipasang) || '').slice(0, 10);")),
+            ('SJ-1: kabar jari baru memotong cap waktu UTC', SJL, S.replace("dinyalakan (' + sjSejak(lokal)\n", "dinyalakan (' + String((lokal && lokal.dipasang) || '').slice(0, 10)\n")),
             ('kabar hangus terkirim berulang', SJL, S.replace("lokal.hangus === true && lokal.dikabarkan !== true;", "lokal.hangus === true;")),
             ('jejak tanpa tanda sidik jari', AK, K.replace("    ...(akun.lewat ? { lewat: String(akun.lewat) } : {}) };", "  };")),
             ('Jejak pencatat tidak menyebut sidik jari', SL, L.replace("teks: (l.lewat ? '[' + String(l.lewat) + '] ' : '') + (l.aksi", "teks: (l.aksi")),

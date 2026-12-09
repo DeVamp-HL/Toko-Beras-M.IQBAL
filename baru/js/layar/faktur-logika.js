@@ -16,7 +16,7 @@
 // dari mesin beku hitungPiutang — pembagian ke faktur cuma membagi sisa yang sama.
 import { cacheMentah, ambilPenjualanSemua, ambilPelangganCatatan, ambilPiutangMutasi, kreditLintas, tolakKunci, ingatPerVersi, ambilPesanan, ambilPenjualan, ringkasArsip } from '../data/toko.js';
 import { hitungPiutang } from '../mesin/beku.js';
-import { kunciPelanggan, infoKreditPelanggan, penjualanMasihBerlaku } from '../mesin/pembantu.js';
+import { kunciPelanggan, infoKreditPelanggan, penjualanMasihBerlaku, catatanPelangganBerisi } from '../mesin/pembantu.js';
 import { RP, hariIniIso, tanggalPendek } from '../inti/format.js';
 import { htTingkatOrang } from './harga-tingkat-logika.js';
 
@@ -39,12 +39,16 @@ export function fkTempoBawaan() { const a = fkAturMentah(); const n = a ? fkHari
 export const FK_STOP_BAWAAN = 30;
 /** Hari stop bon yang berlaku (0 = mati). */
 export function fkStopBonHari() { const a = fkAturMentah(); const n = a ? fkHariSah(a.stopBonHari) : null; return n === null ? FK_STOP_BAWAAN : n; }
-/** Stop bon kena untuk `nama`? → { hari (N), umur, tanggal (bon tertua belum lunas), sisa } | null. Umur = mesin piutang (FIFO: bayar menutup bon tertua dulu). */
+/** Stop bon kena untuk `nama`? → { hari (N), umur, tanggal (bon tertua belum lunas), sisa } | null. Bon tertua = bon terbuka tertua menurut rincian bon (B2:
+ *  pembayaran yang menunjuk faktur menutup faktur itu dulu) — sama dengan semuaBon & lembar bon; tanpa pembayaran beralamat = tanggal tertua mesin (FIFO). */
 export function fkStopBon(nama) {
   const N = fkStopBonHari(); if (!(N > 0) || !String(nama || '').trim()) return null;
-  const r = hitungPiutang().find((x) => x.kunci === kunciPelanggan(nama)); const tgl = r ? String(r.tanggalTertua || '') : '';
-  if (!r || !(Number(r.sisa) > 0.5) || !/^\d{4}-\d\d-\d\d$/.test(tgl)) return null;
-  // umur dihitung dari hari ini perangkat (Date.now — sama dengan jam Jual), bukan umurHari mesin (jam lain): tanggalTertua = bon tertua yang belum tertutup FIFO
+  const r = hitungPiutang().find((x) => x.kunci === kunciPelanggan(nama)); if (!r || !(Number(r.sisa) > 0.5)) return null;
+  // PBP-1 (sisa bug 4 Des): uang di meja / bayar bon yang menunjuk faktur → bon tertua dibaca dari rincian (fkRincian), bukan FIFO murni mesin — dulu layar
+  // bilang "bon tertua 32 hari" tapi stop bon membaca bon yang lebih muda dan kasir tetap boleh bon
+  const tgl = fkAdaAlamat(r) ? String((fkRincian(r)[0] || {}).tanggal || '') : String(r.tanggalTertua || '');
+  if (!/^\d{4}-\d\d-\d\d$/.test(tgl)) return null;
+  // umur dihitung dari hari ini perangkat (Date.now — sama dengan jam Jual), bukan umurHari mesin (jam lain)
   const umur = Math.round((Date.parse(hariIniIso(new Date(Date.now())) + 'T00:00:00Z') - Date.parse(tgl + 'T00:00:00Z')) / 86400000);
   if (!(umur > N)) return null;
   return { hari: N, umur, tanggal: tgl, sisa: Math.round(Number(r.sisa) || 0) };
@@ -112,6 +116,22 @@ export function fkInfoKredit(nama) {
   const info = kreditLintas(infoKreditPelanggan(nama), nama); if (!info || !info.ada) return info;
   const B = fkBatasOwner(nama);
   return B === null ? Object.assign({}, info, { sumber: 'rumus' }) : Object.assign({}, info, { batas: B, sumber: 'owner', terdaftar: true });
+}
+/** PBP-8 (sisa bug 4 Des): gerbang kasir (kunciKr1 → fkInfoKredit) menganggap orang ini TERDAFTAR? = kartunya berisi ciri / catatan / arah (mesin
+ *  infoKreditPelanggan) ATAU batas bon diisi owner. Satu kebenaran untuk kalimat kartu, lembar bon & kabar simpan kartu — tanpa menghitung piutang. */
+export function fkTerdaftar(nama) {
+  const k = kunciPelanggan(nama); if (!k) return false;
+  return (ambilPelangganCatatan() || []).some((c) => kunciPelanggan(c.nama || c.id) === k && catatanPelangganBerisi(c)) || fkBatasOwner(nama) !== null;
+}
+/** PBP-8 (tinjauan 9 Des): fkTerdaftar untuk BANYAK orang sekaligus — satu kali baca kartu → { kunci: true } bagi yang terdaftar di gerbang kasir. Aturannya sama
+ *  persis: kartu mana pun yang berisi ciri / catatan / arah, ATAU batas bon owner di kartu PERTAMA yang cocok (fkKartu → fkBatasOwner). `daftar` = kartu yang
+ *  dibaca (bawaan semua kartu; pratinjau Bersihkan memberi kartu SESUDAH dibersihkan). Kalimat "kasir menolak bon baru" untuk banyak orang memakai ini. */
+export function fkPetaTerdaftar(daftar) {
+  const T = Object.create(null), dilihat = Object.create(null);
+  (daftar || ambilPelangganCatatan() || []).forEach((c) => { const k = kunciPelanggan(c.nama || c.id); if (!k) return;
+    if (!dilihat[k]) { dilihat[k] = true; if (fkRupiahSah(c.batasKredit) !== null) T[k] = true; }
+    if (!T[k] && catatanPelangganBerisi(c)) T[k] = true; });
+  return T;
 }
 export const fkSumberBatas = (i) => (i && i.sumber === 'owner' ? 'angka owner' : '2× rata belanja bulanan');
 /** Pelanggan usaha = punya tingkat harga (B1, aturanToko/hargaTingkat.orang). */

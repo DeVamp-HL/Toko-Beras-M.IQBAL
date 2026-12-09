@@ -15,7 +15,7 @@
 // Penyusutan harian garis lurus, persis & menutup: susut terkumpul s.d. akhir hari t = round((harga − sisa) × hari terpakai / hari umur), hari umur = tanggal beli
 // sampai tanggal beli + umur bulan. Penyusutan rentang [a, b] = S(b) − S(a − 1), jadi Σ hari = Σ minggu = bulan = tahun persis (aturan yang sama dengan jatah biaya
 // bulanan mesin). Dokumen: aturanToko/asetTetap { mulai, aset: [...] } — owner saja (rules TIDAK berubah; staf tidak membacanya).
-import { cacheMentah, ambilPengeluaranHarian, kunciSampai, eraBuku, ingatPerVersi } from '../data/toko.js';
+import { cacheMentah, ambilPengeluaranHarian, kunciSampai, eraBuku, ingatPerVersi, tahunDiarsip } from '../data/toko.js';
 import { RP, hariIniIso, tanggalPendek } from '../inti/format.js';
 
 export const AST_ID = 'asetTetap';
@@ -74,10 +74,27 @@ export const astPerBulan = (a) => Math.round(Math.max(0, a.harga - a.sisa) / Mat
 export const astHabis = (a) => astGeser(astTambahBulan(a.tanggalBeli, a.umurBulan), -1);
 
 const astPetaKeluar = () => ingatPerVersi('astPetaKeluar', () => { const p = {}; ambilPengeluaranHarian().forEach((h) => { if (h && h.id !== undefined && h.id !== null) p[String(h.id)] = h; }); return p; });
-/** Uang keluar yang ditunjuk sebagai aset: [{ aset, idKeluar, tanggal, n = min(harga, nominal), ada }] — catatan yang sudah tidak ada / bukan biaya toko: ada = false, n = 0. */
+// T1 (tutup buku): tutup buku memindah uang keluar tahun itu ke arsip (catatannya tidak di memori lagi). Barang yang menunjuknya TETAP dibeli pakai uang toko — tanggal
+// & harga barang disalin dari catatannya saat disimpan (harga ≤ nominal dijaga astBacaDraf), jadi tunjuknya dibaca dari barang itu sendiri. Syaratnya tahun yang
+// DIARSIP sistem ini (tahunDiarsip: berita acara terkunci/selesai), bukan sekadar era (saldo pembuka sistem lama tidak mengarsip catatan apa pun). Batas yang disadari:
+// catatan yang sudah dihapus SEBELUM tutup buku (pitanya tampil saat itu) sesudahnya ikut terbaca sebagai diarsip.
+const astTunjukArsip = (a) => !astPetaKeluar()[a.dariKeluar] && astIso(a.tanggalBeli) && tahunDiarsip(a.tanggalBeli);
+/**
+ * T1: barang LAMA (D.id) yang menunjuk uang keluar yang sudah DIARSIP tutup buku → pengganti catatannya { id, tanggal, nominal, kategori, diarsip } (tanggal & batas
+ * harga dari barangnya; kategori sudah diperiksa saat disimpan), atau null. Barang baru tidak bisa menunjuk catatan yang sudah diarsip.
+ */
+export function astTunjukDiarsip(D, A0) {
+  const id = D && D.dariKeluar !== undefined && D.dariKeluar !== null ? String(D.dariKeluar) : ''; if (!id) return null; const A = A0 || astAtur();
+  const lama = D.id ? A.aset.find((a) => a.id === String(D.id)) : null; return lama && lama.dariKeluar === id && astTunjukArsip(lama) ? { id, tanggal: lama.tanggalBeli, nominal: lama.harga, kategori: AST_KATEGORI_TUNJUK[0], diarsip: true } : null;
+}
+/**
+ * Uang keluar yang ditunjuk sebagai aset: [{ aset, idKeluar, tanggal, n = min(harga, nominal), ada }] — catatan yang sudah tidak ada / bukan biaya toko: ada = false, n = 0.
+ * T1: catatan yang sudah diarsip tutup buku tetap sah (diarsip: true; tanggal = tanggal beli, n = harga barang).
+ */
 export function astDariBiaya(A0) {
   const A = A0 || astAtur(); const peta = astPetaKeluar(); const out = [];
-  A.aset.forEach((a) => { if (!a.dariKeluar) return; const h = peta[a.dariKeluar]; const sah = !!h && AST_KATEGORI_TUNJUK.indexOf(h.kategori) >= 0 && astIso(h.tanggal) && !h.mdr;
+  A.aset.forEach((a) => { if (!a.dariKeluar) return; if (astTunjukArsip(a)) { out.push({ aset: a.id, nama: a.nama, idKeluar: a.dariKeluar, tanggal: a.tanggalBeli, n: a.harga, ada: true, diarsip: true, kategori: '' }); return; }
+    const h = peta[a.dariKeluar]; const sah = !!h && AST_KATEGORI_TUNJUK.indexOf(h.kategori) >= 0 && astIso(h.tanggal) && !h.mdr;
     out.push({ aset: a.id, nama: a.nama, idKeluar: a.dariKeluar, tanggal: sah ? h.tanggal : '', n: sah ? Math.min(a.harga, Math.round(Number(h.nominal) || 0)) : 0, ada: sah, kategori: h ? h.kategori : '' }); });
   return out;
 }
@@ -85,13 +102,17 @@ export function astDariBiaya(A0) {
  * Akibat aset tetap pada LABA rentang [dari, sampai]: penyusutan (hari ≥ mulai) dan uang keluar yang dipindah jadi aset (tanggal catatannya di rentang). Daftar kosong →
  * ada = false (ugLabaBersih tidak menambah kolom apa pun — angka & bentuk byte-sama dengan sebelum modul ini). `sebelum` = bagian penyusutan rentang itu yang jatuh
  * SEBELUM mulai (tidak memotong laba; dipakai jurnal).
+ * T1 susulan: tunjuk ke catatan yang sudah DIARSIP tutup buku TIDAK ikut dariBiaya. Catatan uang keluar pengimbangnya sudah ikut pindah ke arsip dan laba tahun itu
+ * dibaca dari potret; menambahkannya ke laba rentang yang menyentuh tahun itu (Dasbor › Pondasi 30/90 hari) = laba naik palsu sebesar harga barang.
  */
-export function astEfekLaba(dari, sampai, A0) {
+export function astEfekLaba(dari, sampai, A0) { return astEfekInti(dari, sampai, A0, false); }
+/** astEfekLaba dengan pilihan `denganArsip`: true = tunjuk ke catatan yang sudah diarsip ikut dariBiaya (hanya penjaga bulan terkunci, astGeserKunci). */
+function astEfekInti(dari, sampai, A0, denganArsip) {
   const A = A0 || astAtur(); if (!A.aset.length) return { ada: false, penyusutan: 0, dariBiaya: 0, nDariBiaya: 0, sebelum: 0 };
   if (!astIso(dari) || !astIso(sampai) || dari > sampai) return { ada: true, penyusutan: 0, dariBiaya: 0, nDariBiaya: 0, sebelum: 0 };
   const m = A.mulai; const awal = dari > m ? dari : m; const akhirSeb = sampai < m ? sampai : astGeser(m, -1); let pen = 0, seb = 0;
   A.aset.forEach((a) => { if (awal <= sampai) pen += astSusut(a, sampai) - astSusut(a, astGeser(awal, -1)); if (dari <= akhirSeb) seb += astSusut(a, akhirSeb) - astSusut(a, astGeser(dari, -1)); });
-  let db = 0, n = 0; astDariBiaya(A).forEach((x) => { if (x.ada && x.tanggal >= dari && x.tanggal <= sampai && x.n > 0) { db += x.n; n += 1; } });
+  let db = 0, n = 0; astDariBiaya(A).forEach((x) => { if (x.ada && (denganArsip || !x.diarsip) && x.tanggal >= dari && x.tanggal <= sampai && x.n > 0) { db += x.n; n += 1; } });
   return { ada: true, penyusutan: pen, dariBiaya: db, nDariBiaya: n, sebelum: seb };
 }
 /**
@@ -114,8 +135,10 @@ export function astTerkunci(key) { const era = eraBuku(); if (era !== null && Nu
 export function astGeserKunci(A1, A2) {
   const era = eraBuku(); const s = kunciSampai(); const akhirKunci = [s, era !== null ? era + '-12' : null].filter(Boolean).sort().pop(); if (!akhirKunci) return null;
   const awal = [A1.mulai, A2.mulai].concat(astDariBiaya(A1).concat(astDariBiaya(A2)).filter((x) => x.ada).map((x) => x.tanggal)).filter(astIso).sort()[0]; if (!awal) return null;
+  // T1 susulan: bulan terkunci dinilai DENGAN tunjuk ke catatan yang sudah diarsip — laba potret bulan itu memuatnya (dihitung saat catatannya masih ada), jadi
+  // turunkan harga / hapus barang itu tetap menggeser laba bulan terkunci
   let k = awal.slice(0, 7); for (let i = 0; i < 1200 && k <= akhirKunci; i++, k = astBulanBerikut(k)) {
-    if (!astTerkunci(k)) continue; const a = k + '-01', b = astAkhirBulan(k); const e1 = astEfekLaba(a, b, A1), e2 = astEfekLaba(a, b, A2);
+    if (!astTerkunci(k)) continue; const a = k + '-01', b = astAkhirBulan(k); const e1 = astEfekInti(a, b, A1, true), e2 = astEfekInti(a, b, A2, true);
     if (Math.round(e1.dariBiaya - e1.penyusutan) !== Math.round(e2.dariBiaya - e2.penyusutan)) return k; }
   return null;
 }
@@ -139,7 +162,8 @@ export function astBacaDraf(draf, kini) {
   const J = AST_JENIS.find((j) => j.id === D.jenis); if (!J) return { tolak: 'Pilih jenis barangnya' };
   let tanggal = String(D.tanggalBeli || ''); let batasHarga = AST_HARGA_MAKS; let tunjuk = null;
   if (D.dariKeluar !== undefined && D.dariKeluar !== null && String(D.dariKeluar) !== '') {
-    const h = astPetaKeluar()[String(D.dariKeluar)]; if (!h) return { tolak: 'Catatan uang keluar itu sudah tidak ada — pilih lagi' };
+    // T1: barang lama yang catatan uang keluarnya sudah diarsip tutup buku tetap bisa diubah (nama, catatan, …) — tunjuknya dipertahankan
+    const h = astPetaKeluar()[String(D.dariKeluar)] || astTunjukDiarsip(D, A); if (!h) return { tolak: 'Catatan uang keluar itu sudah tidak ada — pilih lagi' };
     if (AST_KATEGORI_TUNJUK.indexOf(h.kategori) < 0 || h.mdr) return { tolak: 'Yang bisa ditunjuk hanya uang keluar untuk toko (bukan ambil pribadi / potongan QRIS)' };
     const lain = A.aset.find((a) => a.dariKeluar === String(D.dariKeluar) && a.id !== String(D.id || '')); if (lain) return { tolak: 'Catatan itu sudah ditunjuk oleh aset "' + lain.nama + '"' };
     tanggal = h.tanggal; batasHarga = Math.round(Number(h.nominal) || 0); tunjuk = h;
@@ -153,6 +177,12 @@ export function astBacaDraf(draf, kini) {
   if (!isFinite(sisa) || Math.round(sisa) !== sisa || sisa < 0 || sisa >= harga) return { tolak: 'Nilai sisa harus rupiah bulat, 0 sampai di bawah harga beli (bawaan 0)' };
   return { aset: astBaku({ id: D.id, nama, jenis: J.id, harga, tanggalBeli: tanggal, umurBulan: umur, sisa, dariKeluar: tunjuk ? String(D.dariKeluar) : null, catatan: String(D.catatan || '').trim() }), tunjuk };
 }
+/** Kalimat tunjuk uang keluar (kabar simpan & pratinjau lembar). T1: catatan yang sudah diarsip tutup buku tidak menggeser laba lagi — bukan "laba … naik". */
+export function astKataTunjuk(T, harga) {
+  if (!T) return '';
+  if (T.diarsip) return 'tetap dari uang keluar ' + tanggalPendek(T.tanggal) + ' — catatannya sudah diarsip tutup buku ' + String(T.tanggal).slice(0, 4) + ', laba tahun itu tidak berubah';
+  return 'laba ' + astNamaBulan(T.tanggal) + ' naik ' + RP(Math.min(harga, Math.round(Number(T.nominal) || 0)));
+}
 const astDokumen = (A, aset, mulai, w) => [{ koleksi: 'aturanToko', data: Object.assign({}, A.dok || {}, { id: AST_ID, tanggal: w.tanggal, jam: w.jam, mulai, aset: aset.map((a) => {
   const o = { id: a.id, nama: a.nama, jenis: a.jenis, harga: a.harga, tanggalBeli: a.tanggalBeli, umurBulan: a.umurBulan, sisa: a.sisa, dicatat: a.dicatat || w.tanggal, diubah: a.diubah || w.tanggal };
   if (a.dariKeluar) o.dariKeluar = a.dariKeluar; if (a.catatan) o.catatan = a.catatan; return o; }) }) }];
@@ -164,7 +194,7 @@ export function susunAset(draf, w, kini) {
   const daftar = lama ? A.aset.map((x) => (x.id === lama.id ? a : x)) : A.aset.concat([a]); const A2 = { mulai: A.mulai, aset: daftar, dok: A.dok };
   const k = astGeserKunci(A, A2); if (k) return { tolak: astTolakKunci(k) };
   const sekarang = hariIniIso(kini || new Date()); const P = astPada(sekarang, A2).daftar.find((x) => x.id === a.id);
-  const pindah = R.tunjuk ? ' · laba ' + astNamaBulan(R.tunjuk.tanggal) + ' naik ' + RP(Math.min(a.harga, Math.round(Number(R.tunjuk.nominal) || 0))) + ' (uang keluar ' + tanggalPendek(R.tunjuk.tanggal) + ' dipindah jadi aset tetap)' : ' · dibawa owner / dibeli sebelum sistem — uang toko tidak bergerak';
+  const pindah = R.tunjuk ? ' · ' + astKataTunjuk(R.tunjuk, a.harga) + (R.tunjuk.diarsip ? '' : ' (uang keluar ' + tanggalPendek(R.tunjuk.tanggal) + ' dipindah jadi aset tetap)') : ' · dibawa owner / dibeli sebelum sistem — uang toko tidak bergerak';
   return { dokumen: astDokumen(A, daftar, A.mulai, w), patch: { drafAs: null, kabar: 'Aset "' + a.nama + '" ' + (lama ? 'diubah' : 'dicatat') + ' — susut ±' + RP(astPerBulan(a)) + '/bulan, nilai sekarang ' + RP(P ? P.buku : a.harga) + pindah, kabarAwas: false } };
 }
 /** Hapus satu barang dari daftar (ketukan kedua = yakin). */

@@ -21,7 +21,9 @@ import bundel_baru, uji_kas_rekening  # noqa: E402
 JSC = '/System/Library/Frameworks/JavaScriptCore.framework/Versions/Current/Helpers/jsc'
 UG = 'baru/js/layar/uang-logika.js'; TH = 'baru/js/layar/tutup-hari-logika.js'; KR = 'baru/js/layar/kas-rekening-logika.js'
 MODUL = uji_kas_rekening.MODUL
-SUMBER = {'uang': 'baru/js/layar/uang.js', 'pages': '.github/workflows/pages.yml', 'baca': 'baru/BACA-DULU.md', 'rules': 'firestore.rules', 'ug': UG}
+SUMBER = {'uang': 'baru/js/layar/uang.js', 'pages': '.github/workflows/pages.yml', 'baca': 'baru/BACA-DULU.md', 'rules': 'firestore.rules', 'ug': UG,
+          'harga': 'baru/js/layar/harga.js', 'stok': 'baru/js/layar/stok.js', 'dasborL': 'baru/js/layar/dasbor-logika.js', 'menuL': 'baru/js/layar/menu-logika.js',
+          'kl': 'baru/js/layar/kpi-laba-logika.js', 'dpb': 'baru/js/layar/dasbor-publik-logika.js', 'kr': KR}
 JAM = "var __KINI = new Date('2026-10-19T21:00:00+07:00').getTime(); Date.now = function () { return __KINI; };\n"
 
 TITIK18 = {'laci': 300000, 'brankas': 20000000, 'rekening': 1000000, 'amplop': 500000}
@@ -122,6 +124,37 @@ pasok('pengaturan', []); ok('CI6 tanpa patokan kas: ditolak dengan sebabnya', /T
   var S23 = ugSesudahTitik(Object.assign({}, T2, { diubahPada: '2026-11-02T16:15:00.000Z' }));   // patokan dipasang 23:15
   ok('UK-4 patokan dipasang 23:15: gaji slip 23:10 SEBELUM, slip 23:20 SESUDAH (jam masing-masing, bukan slip pertama)', !S23(baris(new RegExp('^Gaji ' + K1 + ' — biaya'))[0]) && S23(baris(/^Gaji .* · 23:20 — biaya/)[0]));
 })();
+// ---------- uang-kas-T2 (perburuan bug 2 Des): isi tempat uang SEKARANG = titik kas + gerakan sesudahnya + catatan sesudah tutup (ugIsiSekarang) ----------
+(function () {
+  var T25 = { id: 'titikKas', tanggal: '2026-11-25', laci: 0, brankas: 2000000, rekening: 1000000, amplop: 0, diubahPada: '2026-11-25T15:42:00.000Z' };   // tutup 25 Nov 22.42 WIB, laci diamankan semua
+  pasok('pengaturan', [T25]); pasok('tutupHari', [{ id: '2026-11-25', tanggal: '2026-11-25', jam: '22:42', selisihLaci: 0, diubahPada: T25.diubahPada, sistemBaru: true, titik: { laci: 0, brankas: 2000000, rekening: 1000000, amplop: 0 } }]);
+  ['pengeluaranHarian', 'amplopLaba', 'utangOwnerMutasi', 'kasbonMutasi', 'penjualan', 'biayaBulanan', 'slipUpah', 'stokBahanKemasan', 'utangPemasokMutasi'].forEach(function (k) { pasok(k, []); });
+  pasok('batchMasuk', [{ id: 'bt2', tanggal: '2026-11-20', jam: '09:00', pemasok: 'PEMASOK CONTOH', caraBayar: 'utang', biayaBongkar: 0, merkList: [{ id: 'bt2-1', merk: 'Angsa', satuan: 'karung', beratKarung: 50, jumlahKarung: 2, totalKg: 100, hargaPerKg: 12000, subtotalHarga: 1200000 }] }]);
+  pasok('absenKaryawan', [{ id: 'gama contoh|2026-11', nama: 'Gama Contoh', bulan: '2026-11', hari: { '2026-11-22': 1, '2026-11-23': 1, '2026-11-24': 1 } }]);
+  pasok('pindahUang', [{ id: 'pt2', tanggal: '2026-11-25', jam: '23:00', dari: 'brankas', ke: 'laci', nominal: 500000, alasan: 'Isi laci untuk kembalian', biayaAdmin: 0 },
+    { id: 'pt3', tanggal: '2026-11-25', jam: '23:05', dari: 'brankas', ke: 'rekening', nominal: 200000, alasan: 'Setor ke bank', biayaAdmin: 0 }]);
+  var K23 = new Date('2026-11-25T23:10:00+07:00'); __KINI = K23.getTime(); var W23 = { tanggal: '2026-11-25', jam: '23:10', kini: '2026-11-25T16:10:00.000Z', idUnik: W.idUnik };
+  var S0 = saldoKantong(), S = ugIsiSekarang();
+  ok('T2 sesudah tutup 25 Nov (laci 0) laci diisi 500.000 dari brankas pukul 23.00 & setor 200.000: saldoKantong laci 0 (sebab cacatnya), isi sekarang laci 500.000 · brankas 1.300.000 · rekening 1.200.000 · total & cocok mesin tetap', S0.laci === 0 && S.laci === 500000 && S.brankas === 1300000 && S.rekening === 1200000
+    && S.total === S0.total && S.cocok === S0.cocok && S.mesin === S0.mesin, J([S0, S]));
+  var bensin = function (rp) { return { untuk: 'toko', dari: 'laci', perlu: 'Bensin antar', ketik: rp, nota: 'ada' }; };
+  var H1 = hitungKeluar(bensin('100.000'), K23), H6 = hitungKeluar(bensin('600.000'), K23);
+  ok('T2 uang keluar bensin 100.000 dari laci LOLOS (dulu "Laci cuma Rp0"); 600.000 ditolak "Laci cuma Rp500.000"', H1.tolak === '' && H1.S.laci === 500000 && /^Laci cuma Rp500\.000 — tidak cukup untuk Rp600\.000$/.test(H6.tolak), J([H1.tolak, H6.tolak]));
+  ok('T2 bayar tagihan listrik 100.000 dari laci lolos', !susunBayarTagihan('listrik', '100.000', 'laci', W23).tolak, J(susunBayarTagihan('listrik', '100.000', 'laci', W23).tolak));
+  var P1 = hitungPindah({ dari: 'laci', ke: 'brankas', ketik: '100.000', alasan: 'Amankan ke brankas', adminI: -1 }); var RP1 = rutinPindah();
+  ok('T2 pindah laci → brankas 100.000 lolos; "pindahkan semua" = 500.000; rutin "isi laci" tidak menawarkan isi lagi (laci sudah 500.000 = uang kembalian)', P1.tolak === '' && P1.semua === 500000 && RP1.S.laci === 500000 && RP1.daftar[1].id === 'isi' && RP1.daftar[1].n === 0, J([P1.tolak, P1.semua, RP1.daftar[1]]));
+  var B1 = hitungBayar({ pemasok: 'PEMASOK CONTOH', bonId: 'bt2', ketik: '200.000', dari: 'laci' }, K23, ugIsiSekarang()); var B6 = hitungBayar({ pemasok: 'PEMASOK CONTOH', bonId: 'bt2', ketik: '600.000', dari: 'laci' }, K23, ugIsiSekarang());
+  ok('T2 bayar bon pemasok tunai dari laci memakai isi yang sama: 200.000 lolos, 600.000 "Laci cuma Rp500.000"', B1.tolak === '' && B1.kantong === 500000 && /^Laci cuma Rp500\.000/.test(B6.tolak), J([B1.tolak, B6.tolak]));
+  var KB = hitungKasbonKaryawan('Gama Contoh', '100.000', 'Berobat', 'laci'); var BN = susunBonus('Gama Contoh', { ketik: '100.000', alasan: 'Rajin' }, W23); var BU = susunBayarUpah('Gama Contoh', 'semua', W23);
+  ok('T2 kasbon karyawan, bonus & bayar upah 3 hari (180.000) dari laci lolos; posisi owner memakai isi yang sama', KB.tolak === '' && !BN.tolak && !BU.tolak && posisiOwner(K23).S.laci === 500000, J([KB.tolak, BN.tolak, BU.tolak]));
+  var K08 = new Date('2026-11-26T08:00:00+07:00'); __KINI = K08.getTime();
+  ok('T2 esok pagi 26 Nov 08.00 (belum tutup lagi): uang keluar 100.000 dari laci masih lolos; setor ke bank & buku rekening ikut isi sekarang', hitungKeluar(bensin('100.000'), K08).tolak === '' && ugSetor().brankas === 1300000 && crRingkas(K08).bukuSekarang === 1200000,
+    J([hitungKeluar(bensin('100.000'), K08).tolak, ugSetor().brankas, crRingkas(K08).bukuSekarang]));
+  pasok('pengeluaranHarian', [{ id: 'hx', tanggal: '2026-11-25', jam: '23:30', kategori: 'toko', untuk: 'toko', keterangan: 'Bensin antar', nominal: 450000, dari: 'laci' }]);
+  ok('T2 kebalikannya: uang keluar 450.000 dari laci sesudah tutup MENGURANGI — 100.000 berikutnya ditolak "Laci cuma Rp50.000" (dulu lolos dari angka lama)', /^Laci cuma Rp50\.000/.test(hitungKeluar(bensin('100.000'), K08).tolak), J(hitungKeluar(bensin('100.000'), K08).tolak));
+  ok('T2 pengecualian tetap: Catat isi brankas menghitung dari saldoKantong + susulan sendiri (tidak dobel) — hitungan brankas 1.300.000', hitungTitikTempat('brankas', '1.300.000', { tanggal: '2026-11-26', jam: '08:00', kini: '2026-11-26T01:00:00.000Z', idUnik: W.idUnik }).hitungan === 1300000);
+  __KINI = new Date('2026-10-19T21:00:00+07:00').getTime();
+})();
 print(JSON.stringify({ lulus: lulus, gagal: gagal }));
 """
 
@@ -158,17 +191,49 @@ RUSAK = [
     ('catat isi: angka diketik tanpa gerakan hari ini', UG, "isi = n - (S[tempat] - dasar[tempat]);", "isi = n;"),
     ('catat isi: tanpa patokan tidak ditolak', UG, "if (!S.ada) return { n, tolak: 'Titik kas belum disetel — Tutup hari dulu malam ini, sesudahnya isi ' + C.nama + ' bisa dicatat', S, belumPernah: true };", ""),
     ('buku kas harian: aturan susulan sendiri (tanpa amplop/pindah)', KR, "export function khSusulan(t) { return ugSusulan(t); }", "export function khSusulan(t) { const s = ugSusulan(Object.assign({}, t, { diubahPada: '' })); return s; }"),
+    # uang-kas-T2 (perburuan bug 2 Des): tiap pemeriksaan "cukup" kembali ke saldoKantong() (kode lama) WAJIB berbunyi
+    ('T2: isi sekarang tanpa catatan sesudah tutup', UG, "export function ugIsiSekarang() { return ugSaldoDenganSusulan(); }", "export function ugIsiSekarang() { return saldoKantong(); }"),
+    ('T2: uang keluar memeriksa saldoKantong (kode lama)', UG, "const A = aturKeluar(iso); const S = ugIsiSekarang();", "const A = aturKeluar(iso); const S = saldoKantong();"),
+    ('T2: bayar tagihan memeriksa saldoKantong', UG, "  const S = ugIsiSekarang(); const c = ugCukup(S, dari, n); if (!c.boleh) return { tolak: c.teks };\n  if (t.jenis === 'tambahan')", "  const S = saldoKantong(); const c = ugCukup(S, dari, n); if (!c.boleh) return { tolak: c.teks };\n  if (t.jenis === 'tambahan')"),
+    ('T2: setor ke bank memakai saldoKantong', UG, "  const A = aturPindah(); const S = ugIsiSekarang();\n  const akhir", "  const A = aturPindah(); const S = saldoKantong();\n  const akhir"),
+    ('T2: pindah uang memeriksa saldoKantong', UG, "  const S = ugIsiSekarang(); const A = aturPindah(); const n = Math.round(ugAngka(D.ketik));", "  const S = saldoKantong(); const A = aturPindah(); const n = Math.round(ugAngka(D.ketik));"),
+    ('T2: rutin pindah memakai saldoKantong', UG, "  const S = ugIsiSekarang(); const A = aturPindah(); if (!S.ada)", "  const S = saldoKantong(); const A = aturPindah(); if (!S.ada)"),
+    ('T2: kasbon karyawan memeriksa saldoKantong', 'baru/js/layar/upah-logika.js', "const n = Math.round(ugAngka(ketik)); const S = ugIsiSekarang(); let tolak = '';", "const n = Math.round(ugAngka(ketik)); const S = saldoKantong(); let tolak = '';"),
+    ('T2: bayar upah memeriksa saldoKantong', 'baru/js/layar/upah-logika.js', "  const S = ugIsiSekarang(); const c = ugCukup(S, 'laci', H.diterima);", "  const S = saldoKantong(); const c = ugCukup(S, 'laci', H.diterima);"),
+    ('T2: bonus memeriksa saldoKantong', 'baru/js/layar/upah-logika.js', "  const S = ugIsiSekarang(); const c = ugCukup(S, 'laci', bonus);", "  const S = saldoKantong(); const c = ugCukup(S, 'laci', bonus);"),
+    ('T2: kas owner memakai saldoKantong', 'baru/js/layar/owner-toko-logika.js', "const P = priveBulan(iso); const S = ugIsiSekarang();", "const P = priveBulan(iso); const S = saldoKantong();"),
+    ('T2: buku rekening sekarang (cocok rekening) memakai saldoKantong', KR, "const akhir = crSemuaHasil()[0] || null; const S = ugIsiSekarang();", "const akhir = crSemuaHasil()[0] || null; const S = saldoKantong();"),
+    ('T2: Catat isi brankas ikut isi sekarang (susulan dobel)', UG, "  const S = saldoKantong(); const n = Math.round(ugAngka(ketik)); const kemarin = ugTambahHari(w.tanggal, -1);", "  const S = ugIsiSekarang(); const n = Math.round(ugAngka(ketik)); const kemarin = ugTambahHari(w.tanggal, -1);"),
 ]
 STATIS = [
     ('Pindah uang: tombol & lembar Catat isi brankas', 'uang', ['data-aksi="puBrkBuka"', 'data-k="lembar-brk"', 'data-aksi="puBrkSimpan"', 'UG.susunTitikBrankas(', "UG.hitungTitikTempat('brankas'"]),
     ('uang-logika: satu aturan susulan dipakai catat isi', 'ug', ['export function ugSusulan(t)', 'export function hitungTitikTempat(tempat, ketik, w)', 'export const susunTitikBrankas']),
     ('pages.yml menjalankan uji ini', 'pages', ['python3 alat-uji/uji_brankas_susulan.py && python3 alat-uji/uji_brankas_susulan.py --kontrol']),
     ('BACA-DULU menyebut paket ini', 'baca', ['## Brankas & catatan sesudah tutup', 'ugSusulan', 'Catat isi brankas']),
+    # uang-kas-T2: layar & tampilan isi tempat uang memakai isi SEKARANG (ugIsiSekarang); dua pengecualian tetap saldoKantong
+    ('T2: Uang (keluar · upah · pindah) memakai isi sekarang', 'uang', ['    const S = UG.ugIsiSekarang(); const B = UG.bukuKeluar(iso());', "UP.kalenderUpah(nama, kini(), L === 'hp' ? 7 : 14) : []; const S = UG.ugIsiSekarang();", '    const S = UG.ugIsiSekarang(); const p = s.pindah ||']),
+    ('T2: Bon pemasok › Bayar memakai isi sekarang', 'harga', ['BP.hitungBayar(st().bayar, kini(), ugIsiSekarang());', 'BP.susunBayar(st().bayar, waktu(), ugIsiSekarang());', '    const S = ugIsiSekarang(); const H = BP.hitungBayar(s.bayar, kini(), S);']),
+    ('T2: Barang masuk dibayar sebagian memakai isi sekarang', 'stok', ['C.susunSimpanMasuk(d, waktu(), st().yakinM, ugIsiSekarang());']),
+    ('T2: Dasbor memakai isi sekarang', 'dasborL', ['rekapHari(iso); const S = ugIsiSekarang(); const KC = daftarKarcis(kini);']),
+    ('T2: Menu memakai isi sekarang (angka = jumlah rinciannya)', 'menuL', ['  const SK = ugIsiSekarang();\n', "RP(SK.ada ? SK.total : kas)"]),
+    ('T2: kas minimum memakai isi sekarang', 'kl', ['  const A = klAtur(); const S = ugIsiSekarang(); const tempat =']),
+    ('T2: dasbor publik memakai isi sekarang', 'dpb', ['const S = dpbCoba(() => ugIsiSekarang());']),
+    ('T2: pengecualian tetap saldoKantong — cocok kas mesin buku kas harian', 'kr', ['let cocokMesin = null; if (hariIni && Z.ada) { const S = saldoKantong();']),
+    ('T2: pengecualian Catat isi tempat tetap saldoKantong + susulan sendiri', 'ug', ['  const S = saldoKantong(); const n = Math.round(ugAngka(ketik)); const kemarin = ugTambahHari(w.tanggal, -1);', 'export function ugIsiSekarang() { return ugSaldoDenganSusulan(); }']),
 ]
 RUSAK_STATIS = [
     ('Pindah uang tanpa tombol brankas', 'uang', 'data-aksi="puBrkBuka"', 'data-aksi="x"'),
     ('pages.yml tanpa uji ini', 'pages', 'python3 alat-uji/uji_brankas_susulan.py', 'true'),
     ('rules disentuh', 'rules', 'match /pengaturan/{id} {', 'match /pengaturan/{id} { // brankas'),
+    ('T2: Uang › Keluar kembali saldoKantong', 'uang', '    const S = UG.ugIsiSekarang(); const B = UG.bukuKeluar(iso());', '    const S = UG.saldoKantong(); const B = UG.bukuKeluar(iso());'),
+    ('T2: Uang › Pindah kembali saldoKantong', 'uang', '    const S = UG.ugIsiSekarang(); const p = s.pindah ||', '    const S = UG.saldoKantong(); const p = s.pindah ||'),
+    ('T2: Bon pemasok › simpan bayar kembali saldoKantong', 'harga', 'BP.susunBayar(st().bayar, waktu(), ugIsiSekarang());', 'BP.susunBayar(st().bayar, waktu(), saldoKantong());'),
+    ('T2: Barang masuk kembali saldoKantong', 'stok', 'C.susunSimpanMasuk(d, waktu(), st().yakinM, ugIsiSekarang());', 'C.susunSimpanMasuk(d, waktu(), st().yakinM, saldoKantong());'),
+    ('T2: Dasbor kembali saldoKantong', 'dasborL', 'rekapHari(iso); const S = ugIsiSekarang();', 'rekapHari(iso); const S = saldoKantong();'),
+    ('T2: Menu angka kas mesin, rincian isi sekarang (tidak menutup)', 'menuL', 'RP(SK.ada ? SK.total : kas)', 'RP(kas)'),
+    ('T2: kas minimum kembali saldoKantong', 'kl', 'const S = ugIsiSekarang(); const tempat =', 'const S = saldoKantong(); const tempat ='),
+    ('T2: dasbor publik kembali saldoKantong', 'dpb', 'dpbCoba(() => ugIsiSekarang())', 'dpbCoba(() => saldoKantong())'),
+    ('T2: cocok kas mesin buku kas harian ikut isi sekarang (salah)', 'kr', 'let cocokMesin = null; if (hariIni && Z.ada) { const S = saldoKantong();', 'let cocokMesin = null; if (hariIni && Z.ada) { const S = ugIsiSekarang();'),
 ]
 
 

@@ -20,7 +20,7 @@ import { hitungKasbon } from '../mesin/beku.js';
 import { kunciPelanggan, akhirBulanIso, POS_BIAYA_BULANAN } from '../mesin/pembantu.js';
 import { ambilBiayaBulanan, ambilKasbonMutasi, ambilAbsenKaryawan, ambilSlipUpah, cacheMentah, tolakKunciTanggal, ambilTutupBukuAcara, eraBuku } from '../data/toko.js';
 import { RP, hariIniIso, tanggalPendek } from '../inti/format.js';
-import { NAMA_KASBON_OWNER, ugAngka, ugKosong, ugAturDok, ugTambahHari, ugHariKe, ugKiniDari, saldoKantong, ugCukup, ugNamaTempat, lewatAmplop, TEMPAT_AMPLOP } from './uang-logika.js';
+import { NAMA_KASBON_OWNER, ugAngka, ugKosong, ugAturDok, ugTambahHari, ugHariKe, ugKiniDari, ugIsiSekarang, ugCukup, ugNamaTempat, lewatAmplop, TEMPAT_AMPLOP } from './uang-logika.js';
 
 export const ATUR_UPAH_BAWAAN = { tarif: 60000, orang: [], alasan: ['Keperluan keluarga', 'Pulang kampung', 'Berobat', 'Lain-lain'] };
 const UP_ORANG_UMUM = [];   // dulu daftar nama pegawai sistem lama; dicabut 28 Sep 2026 (repo publik tanpa nama orang) — tanpa data, daftar karyawan kosong dan layar menyebutnya
@@ -210,7 +210,7 @@ export function susunAbsen(nama, iso, nilai, w) {
 // di kiriman yang sama (uang-logika lewatAmplop), jadi amplop yang berkurang, laci tetap.
 export const DARI_KASBON = [['laci', 'Laci'], [TEMPAT_AMPLOP, 'Amplop laba']];
 export function hitungKasbonKaryawan(nama, ketik, alasan, dari) {
-  const n = Math.round(ugAngka(ketik)); const S = saldoKantong(); let tolak = ''; let c = { boleh: true }; const asal = dari === TEMPAT_AMPLOP ? TEMPAT_AMPLOP : 'laci';
+  const n = Math.round(ugAngka(ketik)); const S = ugIsiSekarang(); let tolak = ''; let c = { boleh: true }; const asal = dari === TEMPAT_AMPLOP ? TEMPAT_AMPLOP : 'laci';
   if (!nama) tolak = 'Pilih orangnya dulu'; else if (!(n > 0)) tolak = 'Isi nominalnya dulu'; else if (!alasan) tolak = 'Pilih untuk apa'; else { c = ugCukup(S, asal, n); if (!c.boleh) tolak = c.teks; }
   const kb = hitungKasbon().find((x) => x.kunci === upKunci(nama)); const sisa = kb ? Math.max(0, kb.sisa) : 0;
   return { n, tolak, sisa, S, asal, takTerperiksa: !!c.takTerperiksa, arti: ugNamaTempat(asal) + ' berkurang ' + RP(n) + ' · laba tidak berubah · ' + String(nama || '').split(' ')[0] + ' jadi berutang ' + RP(sisa + n) + ' ke toko' };
@@ -260,7 +260,7 @@ export function susunBayarUpah(nama, potongPilih, w, bonusIsi) {
   if (H.bonus > 10000000) return { tolak: 'Bonus paling banyak 10.000.000' }; if (H.bonus > 0 && !H.alasanBonus) return { tolak: 'Pilih alasan bonusnya' };
   if (!H.nHari) return { tolak: 'Tidak ada hari yang belum dibayar untuk ' + nama }; if (H.kosongLama > 0) return { tolak: H.kosongLama + ' hari belum diisi — ini BUKAN "tidak masuk". Isi dulu sebelum upah dibayar' };
   if (!(H.upah > 0)) return { tolak: 'Belum ada hari kerja yang bisa dibayar' };
-  const S = saldoKantong(); const c = ugCukup(S, 'laci', H.diterima); if (!c.boleh) return { tolak: c.teks };
+  const S = ugIsiSekarang(); const c = ugCukup(S, 'laci', H.diterima); if (!c.boleh) return { tolak: c.teks };
   // hari ini yang masih kosong TIDAK ikut dibayar — slip berhenti di hari terakhir yang terisi
   const terisi = H.hariList.filter((d) => d.nilai !== null); const sampai = terisi.length ? terisi[terisi.length - 1].iso : H.iso;
   const kunciDasar = String(nama).trim() + ' · ' + tanggalPendek(w.tanggal); const perBulan = {};
@@ -320,7 +320,7 @@ export const KOLOM_KARYAWAN = [['nama', 'Nama', 'text'], ['peran', 'Peran (tetap
 export function susunBonus(nama, bonusIsi, w) {
   const bonus = upBonus(bonusIsi); const alasan = bonusIsi && bonusIsi.alasan ? String(bonusIsi.alasan) : '';
   if (!nama) return { tolak: 'Pilih orangnya dulu' }; if (!(bonus > 0)) return { tolak: 'Isi bonusnya dulu' }; if (bonus > 10000000) return { tolak: 'Bonus paling banyak 10.000.000' }; if (!alasan) return { tolak: 'Pilih alasan bonusnya' };
-  const S = saldoKantong(); const c = ugCukup(S, 'laci', bonus); if (!c.boleh) return { tolak: c.teks };
+  const S = ugIsiSekarang(); const c = ugCukup(S, 'laci', bonus); if (!c.boleh) return { tolak: c.teks };
   const bulan = w.tanggal.slice(0, 7); const kunci = upKunciBaris(String(nama).trim() + ' · bonus · ' + tanggalPendek(w.tanggal), [bulan], w.jam); const lama = ambilBiayaBulanan().find((b) => b.bulan === bulan) || { id: bulan, bulan };
   const data = Object.assign({}, lama, { id: bulan, bulan }); const peta = Object.assign({}, lama.tanggalBayarPos || {}); if (!lama.tanggalBayarPos && lama.tanggalBayar) { POS_BIAYA_BULANAN.forEach((q) => { if (Number(lama[q.kunci]) > 0) peta[q.kunci] = lama.tanggalBayar; }); if (Number(lama.gaji) > 0) peta.gaji = lama.tanggalBayar; }
   data.tanggalBayarPos = peta; ['akses', 'keamanan', 'listrik', 'internet'].forEach((k) => { if (data[k] === undefined) data[k] = 0; });

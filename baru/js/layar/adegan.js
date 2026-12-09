@@ -4,13 +4,14 @@
 //   · buka karung (owner 21 Sep) → satu karung DIANGKAT dari TUMPUKAN GUDANG (tumpukannya berkurang satu) → ditaruh & dibuka di belakang wadah
 //   · kemasan masuk keranjang  → kemasan jatuh ke keranjang belanja, keranjangnya memantul
 //   · nota dicatat → (owner 23 Sep) SELALU dimulai dengan TERIMA UANG: tangan pembeli menyerahkan uang ke tangan toko (QRIS = ponsel
-//     bercentang, BON = kertas bon — bukan uang), BARU disusul adegan barangnya:
+//     bercentang, TRANSFER = ponsel + gedung bank, BON = kertas bon — bukan uang), BARU disusul adegan barangnya:
 //   · nota dicatat (literan/kemasan) → SERAH TERIMA: dua tangan toko (atas & bawah kemasan) → dua tangan pembeli
 //   · adukan dicatat (Stok, 23 Sep) → karung 50 kg DITUANG, kemasan hasilnya muncul satu per satu
 //   · (owner 22 Sep) karung 50 kg / kemasan ≥ 10 kg masuk keranjang → ORANG MEMANGGUL karung ke pundaknya;
 //     nota dicatat → orang yang tadi memanggul menaruhnya ke MOTOR MATIC (skuter, owner 23 Sep; banyak → MOBIL bak terbuka), kendaraan pergi → jadi alat bayar;
 //     setengah karung (25 kg dari karung 50 kg) → karung 50 kg DITUANG ke karung bekas, lalu mulutnya DIJAHIT MESIN (mesin jahit karung portabel, owner 2 Okt)
-// Kejujuran: yang "jadi uang" hanya Tunai. QRIS digambar ponsel ber-centang; BON digambar kertas bon — bukan uang,
+// Kejujuran: yang "jadi uang" hanya Tunai. QRIS digambar ponsel ber-centang; TRANSFER digambar ponsel + gedung bank tanpa centang (uangnya masuk
+// rekening, baru dicocokkan dengan mutasi saat tutup hari — SL-7); BON digambar kertas bon — bukan uang,
 // karena belum ada uang yang berpindah (memori: status yang berbohong soal uang).
 // Teknis: hanya transform & opacity (dikomposit GPU → mulus), tidak menghalangi ketukan (pointer-events: none),
 // dilewati bila tab tersembunyi atau pemakai meminta "kurangi gerakan".
@@ -78,7 +79,9 @@ const karung = (berat) => `<g class="paket karung"><path class="badan" d="${BADA
 const uang = () => `<g class="alat-bayar uang"><g transform="rotate(-14)"><rect class="lembar-uang" x="-34" y="-17" width="68" height="34" rx="4"/></g><g transform="rotate(6)"><rect class="lembar-uang" x="-34" y="-17" width="68" height="34" rx="4"/><circle class="cap" cx="0" cy="0" r="9"/><text class="rp" x="0" y="4" text-anchor="middle">Rp</text></g><circle class="koin" cx="40" cy="16" r="8"/><circle class="koin" cx="-42" cy="18" r="6"/></g>`;
 const qris = () => `<g class="alat-bayar qris"><rect class="ponsel" x="-20" y="-32" width="40" height="64" rx="7"/><path class="kotak-qr" d="M-12 -20 h9 v9 h-9 z M3 -20 h9 v9 h-9 z M-12 -5 h9 v9 h-9 z M4 -4 h3 v3 h-3 z M9 1 h3 v3 h-3 z"/><circle class="cap" cx="0" cy="20" r="8"/><path class="centang" d="M-4 20 l3 3 l6 -7"/></g>`;
 const bon = () => `<g class="alat-bayar bon"><path class="kertas" d="M-24 -30 h48 v56 l-8 -5 l-8 5 l-8 -5 l-8 5 l-8 -5 l-8 5 z"/><path class="baris-bon" d="M-16 -18 h32 M-16 -8 h32 M-16 2 h20"/><text class="rp" x="0" y="18" text-anchor="middle">BON</text></g>`;
-const alatBayar = (cara, sisaBon) => (cara === 'QRIS' ? qris() : cara === 'Kredit' ? bon() : (sisaBon ? `<g transform="translate(34 -22) scale(0.62)">${bon()}</g>` : '') + uang());
+const transfer = () => `<g class="alat-bayar transfer"><rect class="ponsel" x="-20" y="-32" width="40" height="64" rx="7"/><path class="kotak-qr" d="M-12 -13 L0 -21 L12 -13 Z M-11 -11 h22 v2.5 h-22 z M-9 -7 h3.5 v11 h-3.5 z M-1.75 -7 h3.5 v11 h-3.5 z M5.5 -7 h3.5 v11 h-3.5 z M-12 5 h24 v3 h-24 z"/><path class="centang" d="M-9 19 h16 M3 15 l4 4 l-4 4"/></g>`;
+// SL-7: Transfer = ponsel + gedung bank (bukan lembaran uang); sisa jadi bon menempelkan kertas bon kecil seperti cabang tunai
+const alatBayar = (cara, sisaBon) => (cara === 'QRIS' ? qris() : cara === 'Kredit' ? bon() : (sisaBon ? `<g transform="translate(34 -22) scale(0.62)">${bon()}</g>` : '') + (cara === 'Transfer' ? transfer() : uang()));
 const wadahKotak = () => `<g class="wadah-adegan"><path class="gunung-adegan" d="M-44 0 Q-24 -2 -12 -24 Q0 -40 12 -24 Q24 -2 44 0 Z"/><path class="kotak-adegan" d="M-48 0 h96 l-6 46 h-84 z"/><path class="lipat" d="M-46 16 h92 M-44 32 h88"/></g>`;
 // KARUNG TERBUKA (sumber serok literan & isi ulang wadah; karung yang mendarat di adegan buka karung) — kosakata sama dengan karung(): badan anyaman
 // tegak berdasar rata (sudut bawah membulat), garis warna memanjang dekat sisi; mulutnya dibuka & DIGULUNG keluar (.gulung-mulut: tanpa telinga, tanpa
@@ -192,7 +195,7 @@ export function adeganPanggul({ nama, jenis, ukuran, berat, jumlahTeks }) {
  */
 export function adeganTerimaUang({ cara, jumlahRp, ket }) {
   const lama = 2300; const sisaBon = /bon/i.test(ket || '');
-  const svg = `<svg class="adegan terima ${cara === 'Kredit' ? 'bon' : cara === 'QRIS' ? 'qris' : 'tunai'}" viewBox="0 0 320 170" style="--lama: ${lama}ms;">
+  const svg = `<svg class="adegan terima ${cara === 'Kredit' ? 'bon' : cara === 'QRIS' ? 'qris' : cara === 'Transfer' ? 'transfer' : 'tunai'}" viewBox="0 0 320 170" style="--lama: ${lama}ms;">
     <g transform="translate(160 92)">
       <g class="grup-toko"><g transform="translate(-58 6) scale(1 -1)">${tangan('toko')}</g></g>
       <g class="grup-pembeli"><g transform="translate(58 -10) scale(-1 1)">${tangan('pembeli')}</g></g>
@@ -261,6 +264,6 @@ export function adeganSerahTerima({ jenis, ukuran, namaTeks }) {
   return mainkan(svg, '<b>Serah terima</b> · ' + esc(namaTeks || '') + ' · diserahkan ke pembeli', 2300);
 }
 function keteranganBayar(cara, jumlahRp, ket) {
-  const kepala = cara === 'QRIS' ? 'QRIS masuk' : cara === 'Kredit' ? 'Dicatat BON — belum ada uang' : 'Uang diterima';
+  const kepala = cara === 'QRIS' ? 'QRIS masuk' : cara === 'Transfer' ? 'Transfer masuk rekening — dicocokkan saat tutup hari' : cara === 'Kredit' ? 'Dicatat BON — belum ada uang' : 'Uang diterima';
   return '<b>' + kepala + '</b> · ' + esc(jumlahRp) + (ket ? ' · ' + esc(ket) : '');
 }

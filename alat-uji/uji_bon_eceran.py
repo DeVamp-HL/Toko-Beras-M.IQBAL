@@ -115,6 +115,24 @@ pasok('penjualan', [jual(301, '2027-01-05', 'Tunai', 'Baru Datang', 'j1', 100000
 ok('SY: sesudah tutup buku: langganan sejak 5 Sep (ringkasan) + 1 nota Januari + 1 hari belanja Desember (ringkasan) = LOLOS', fkSyaratBon('Baru Datang', '2027-01-08') === null, J(fkSyaratBon('Baru Datang', '2027-01-08')));
 pasok('batchMasuk', []); ok('SY: tanpa ringkasan tahun lalu → tidak lolos (dua sebab)', (function () { var x = fkSyaratBon('Baru Datang', '2027-01-08'); return x && x.kurang.length === 2; })());
 pasok('penjualan', JSON.parse(J(KOTAK.penjualan)));
+// PBP-10 (sisa bug 4 Des): SATUKAN sesudah tutup buku — ringkasan tahun yang diarsip tetap bernama lama (tidak ditulis ulang). Nama yang HANYA hidup di ringkasan →
+// ditolak; nama yang masih punya catatan hidup → jalan, kalimatnya jujur (nama lama masih muncul di daftar, belanja Desember tidak ikut batas bon nama yang dipakai).
+var TB10 = [{ id: 'tb2026', tanggal: '2026-12-31', tutupBuku: true, penandaBuku: true, tahunDari: 2026, merkList: [], pemasok: 'TUTUP BUKU 2026',
+  ringkasTahun: { tahun: 2026, cutoff: '2026-12-31', pelanggan: { 'tukang arsip': { nama: 'Tukang Arsip', hari: { '2026-12-05': 1 }, total: 100000, nota: 1, tahun: { '2026': 100000 } } }, kredit: { dari: '2026-10-03', hari: { 'tukang arsip': { '2026-12-05': 100000 } } } } }];
+var K10 = new Date('2027-01-10T10:00:00+07:00'); var W10 = Object.assign({}, W, { tanggal: '2027-01-10', kini: '2027-01-10T03:00:00.000Z' });
+pasok('batchMasuk', TB10); pasok('pelangganCatatan', [{ id: 'tukang arsip', nama: 'Tukang Arsip', catatan: 'contoh' }]); pasok('penjualan', [jual(311, '2027-01-05', 'Tunai', 'Pak Arsip', 'pa1', 100000)]);
+var RG10 = rincianGabung(K10, 'pak arsip', 'tukang arsip'); var O10 = semuaOrang(K10).map(function (o) { return o.kunci; }).sort();
+pasok('penjualan', [jual(311, '2027-01-05', 'Tunai', 'Pak Arsip', 'pa1', 100000), jual(312, '2027-01-06', 'Tunai', 'Tukang Arsip', 'pa2', 50000)]);
+var RG10b = rincianGabung(K10, 'pak arsip', 'tukang arsip'); var GB10b = susunGabung(K10, 'pak arsip', 'tukang arsip', W10);
+pasok('batchMasuk', []); var RG10c = rincianGabung(K10, 'pak arsip', 'tukang arsip');
+pasok('penjualan', JSON.parse(J(KOTAK.penjualan))); pasok('pelangganCatatan', JSON.parse(J(KOTAK.pelangganCatatan)));
+ok('PBP-10: nama yang hanya hidup di ringkasan tutup buku 2026 (daftar pelanggan menghidupkannya) → SATUKAN DITOLAK dengan kalimat jujur; masih punya nota hidup → jalan, kalimat & kabar menyebut ringkasan yang tetap bernama lama; tanpa ringkasan → "Semua nota … pindah" seperti dulu',
+  O10.indexOf('pak arsip') >= 0 && O10.indexOf('tukang arsip') >= 0 && /^"Tukang Arsip" hanya tercatat di ringkasan tutup buku 2026 — menyatukannya tidak memindahkan apa pun\. Catatan "Tukang Arsip" tahun 2026 sudah diarsip tutup buku — ringkasannya tetap bernama lama: "Tukang Arsip" masih muncul di daftar pelanggan dan belanja Desember-nya tidak ikut batas bon "Pak Arsip"\. Biarkan terpisah\.$/.test(RG10.tolak || '')
+  && !RG10b.tolak && RG10b.arsip === '2026' && /^Nota, bon, dan catatan "Tukang Arsip" yang belum diarsip pindah ke "Pak Arsip"/.test(RG10b.arti) && /belanja Desember-nya tidak ikut batas bon "Pak Arsip"\./.test(RG10b.arti) && !GB10b.tolak && /Ringkasan tutup buku 2026 tetap bernama "Tukang Arsip"/.test(GB10b.patch.kabar)
+  && !RG10c.tolak && !RG10c.arsip && /^Semua nota, bon, dan catatan "Tukang Arsip" pindah ke "Pak Arsip"/.test(RG10c.arti) && !/diarsip/.test(RG10c.arti), J([O10, RG10.tolak, RG10b.arti, GB10b.patch && GB10b.patch.kabar, RG10c.arti]));
+// PBP-2 (tinjauan 9 Des): penolakan ringkasan tutup buku membawa kedua nama — panel "Orang yang sama?" tetap menggambar pilihan nama & "Bukan — dua orang berbeda"
+ok('PBP-2 (tinjauan): SATUKAN yang ditolak karena ringkasan tutup buku membawa kedua nama (Pak Arsip dipakai, Tukang Arsip yang lain) — panel tidak terkunci',
+  !!RG10.tolak && !!RG10.pakai && RG10.pakai.kunci === 'pak arsip' && !!RG10.lain && RG10.lain.kunci === 'tukang arsip', J([RG10.pakai && RG10.pakai.kunci, RG10.lain && RG10.lain.kunci]));
 
 // ==================== AT · SETELAN ====================
 var AS = susunAturPelanggan({ hariTagih: '0', syaratBulan: '2', syaratNota: '3', syaratHari: '60' }, W); var da = AS.dokumen && AS.dokumen[0].data;
@@ -166,6 +184,11 @@ RUSAK = [
     ('setelan: hari tagih tidak disimpan', PL, "hariTagih: ht.nilai, syaratBulan: sy.syaratBulan,", "syaratBulan: sy.syaratBulan,"),
     ('setelan: syarat hari < 7 diterima', FK, "syaratHari: [7, 365] };", "syaratHari: [0, 365] };"),
     ('pengingat: hari tagih tidak jadi pengingat', SL, "if (HT.nyala && HT.daftar.length) out.push(", "if (false) out.push("),
+    # PBP-10 (sisa bug 4 Des): SATUKAN sesudah tutup buku jujur soal ringkasan tahun yang diarsip
+    ('PBP-10: nama yang hanya hidup di ringkasan tutup buku tetap disatukan', PL, "if (arsip && !semuaJual.length && !piutang.length", "if (false && !semuaJual.length && !piutang.length"),
+    ('PBP-10: ringkasan tutup buku diabaikan ("Semua nota … pindah" walau ada yang diarsip)', PL, "  const RA = ringkasArsip(); const arsip = RA &&", "  const RA = null; const arsip = RA &&"),
+    ('PBP-10: kabar SATUKAN tidak menyebut ringkasan yang tetap bernama lama', PL, "    + (r.arsip ? ' Ringkasan tutup buku '", "    + (false ? ' Ringkasan tutup buku '"),
+    ('PBP-2 (tinjauan): penolakan ringkasan tutup buku tidak membawa kedua nama', PL, "' Biarkan terpisah.', pakai: P, lain: L };", "' Biarkan terpisah.' };"),
     ('pengingat: lokal.uang menerima jenis apa saja', SL, "if (p && (p.jenis === 'setor' || p.jenis === 'rekening') &&", "if (p &&"),
 ]
 STATIS = [

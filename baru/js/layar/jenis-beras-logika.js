@@ -6,9 +6,22 @@
 // Tanpa DOM; nama berawalan jb (bundel uji satu lingkup). Dijaga alat-uji/uji_setelan_jenis_beras.py.
 import { jenisUntukMerk, PILIHAN_JENIS_BERAS } from '../mesin/pembantu.js';
 import { ambilPetaJenisBeras, petaBukuWadah, petaUkuran, ingatStokKarung, ingatMerkDikenal } from '../data/toko.js';
+// 3b (owner 8 Des 2026): nama yang dihapus permanen tidak ikut daftar Jenis beras
+import { arPemeriksaHapus } from './arsip-logika.js';
 
 export const JB_BELUM = 'Belum diisi jenisnya';   // sama dengan layar Stok sistem lama
 export const jbJenisMerk = (merk) => jenisUntukMerk(merk);
+// B1 (owner 8 Des 2026): tablet ikut mendengar pengaturan/jenisBeras (akses.js DOK_STAF, rules v29). Sebelum aturan server itu terbit pendengarnya DITOLAK
+// (firebase.js menamainya 'pengaturan/jenisBeras' di daftar ditolak) dan semua nama jatuh ke JB_BELUM — rak Jual tidak boleh diam-diam berkata owner belum
+// mengisi jenisnya. Kabar ini menyebut sebab yang sebenarnya; kosong bila dokumennya terbaca.
+export const JB_PENDENGAR = 'pengaturan/jenisBeras';
+export const jbKabarTerbaca = (ditolak) => ((ditolak || []).indexOf(JB_PENDENGAR) >= 0
+  ? 'Jenis beras belum bisa dibaca perangkat ini: aturan server yang baru belum diterbitkan owner. Sementara rak dikelompokkan dari tebakan nama barangnya — sesudah owner menerbitkannya, tutup lalu buka lagi aplikasinya.'
+  : '');
+// B1 betulkan: penolakan pendengar jenis beras sudah disebut pita rak Jual di atas (bahasa toko) — pita merah umum & teks kepala Jual tidak lagi mengulangnya
+// dengan bahasa mesin ("koleksi ditolak server: pengaturan/jenisBeras"). Penolakan lain tetap tampil apa adanya.
+export const jbDitolakLain = (ditolak) => (ditolak || []).filter((n) => n !== JB_PENDENGAR);
+export const jbGalatLain = (galat) => (String(galat || '').indexOf(JB_PENDENGAR + ':') === 0 ? '' : String(galat || ''));
 export const JB_BATAS = 40;
 const jbBersih = (v) => String(v === undefined || v === null ? '' : v).replace(/\s+/g, ' ').trim();
 
@@ -20,9 +33,10 @@ export function jbPilihan() {
 }
 /** Semua nama beras yang dikenal + jenisnya: asal = 'owner' (diisi), 'kosong' (sengaja dikosongkan), 'tebakan' (dari nama), '' (belum ada). */
 export function jbDaftar() {
-  const peta = ambilPetaJenisBeras(); const bw = petaBukuWadah(); const uk = petaUkuran();
+  const peta = ambilPetaJenisBeras(); const bw = petaBukuWadah(); const uk = petaUkuran(); const cekH = arPemeriksaHapus();
   // putaran 28: buku khusus (isi wadah, karung sisihan, kemasan adukan dibuka) & buku per ukuran ikut jenis induknya — tidak diatur sendiri di sini
-  const baris = ingatMerkDikenal().filter((m) => !bw[m] && !uk[m]).map((m) => {
+  // 3b (owner 8 Des 2026): nama yang DIHAPUS PERMANEN dari daftar Arsip tidak ikut daftar (jenisnya tetap tersimpan — laporan lama per jenis sama)
+  const baris = ingatMerkDikenal().filter((m) => !bw[m] && !uk[m] && !cekH(m)).map((m) => {
     const ada = Object.prototype.hasOwnProperty.call(peta, m); const jenis = jenisUntukMerk(m);
     return { merk: m, jenis, asal: ada ? (jenis ? 'owner' : 'kosong') : jenis ? 'tebakan' : '' };
   });

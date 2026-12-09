@@ -19,6 +19,9 @@
 import { ambilPesanan, ambilPiutangMutasi, ambilOrderRutin, cacheMentah } from '../data/toko.js';
 import { kunciPelanggan, pesananBelumTuntas } from '../mesin/pembantu.js';
 import { RP, tanggalPendek } from '../inti/format.js';
+// B2 (owner 8 Des 2026): ganti nama pelanggan = nama TAMPIL. Pesanan, jadwal, dan uang muka BARU ditulis atas nama TERCATAT (ntSimpan) — nama baru yang
+// diketik staf tidak melahirkan orang kedua; kabar & layar menyebut nama tampilnya (ntTampil).
+import { ntSimpan, ntTampil, ntCocok } from './nama-tampil-logika.js';
 
 export const PO_KOLEKSI_RUTIN = 'orderRutin';
 export const PO_MAKS_BARIS = 12;
@@ -55,10 +58,29 @@ const poAturMentah = () => cacheMentah('aturan').find((d) => String(d.id) === 'p
 const poHariIngatSah = (v) => { const n = Number(String(v === undefined || v === null ? '' : v).trim()); return String(v).trim() !== '' && Number.isInteger(n) && n >= 0 && n <= PO_HARI_INGAT_MAKS ? n : null; };
 /** Berapa hari sebelum tanggal kirim pengingat jadwal rutin muncul (owner; bawaan 2). */
 export function poHariIngat() { const a = poAturMentah(); const n = a ? poHariIngatSah(a.hariIngatRutin) : null; return n === null ? PO_HARI_INGAT_BAWAAN : n; }
-/** Bagian aturanToko/pelanggan milik B4 (dipanggil susunAturPelanggan): { hariIngatRutin } atau { tolak }. teks undefined = tetap. */
-export function poBacaAtur(teks) {
-  if (teks === undefined || poKosong(teks)) return { hariIngatRutin: poHariIngat() };
-  const n = poHariIngatSah(teks); return n === null ? { tolak: 'Pengingat order rutin: 0–' + PO_HARI_INGAT_MAKS + ' hari sebelum tanggal kirim (bilangan bulat)' } : { hariIngatRutin: n };
+// B16 PENAWARAN (owner 4 Des 2026): masa berlaku penawaran harga = setelan owner di dokumen atur yang SAMA (aturanToko/pelanggan), bawaan 7 hari, 1–60.
+// Dibaca penawaran-logika.js (pwHariBerlaku) — disimpan lewat Pelanggan › Atur bersama hari pengingat order rutin.
+export const PO_BERLAKU_PENAWARAN_BAWAAN = 7;
+export const PO_BERLAKU_PENAWARAN_MIN = 1;
+export const PO_BERLAKU_PENAWARAN_MAKS = 60;
+const poBerlakuSah = (v) => { const t = String(v === undefined || v === null ? '' : v).trim(); const n = Number(t); return t !== '' && Number.isInteger(n) && n >= PO_BERLAKU_PENAWARAN_MIN && n <= PO_BERLAKU_PENAWARAN_MAKS ? n : null; };
+/** Masa berlaku penawaran harga dalam hari (owner; bawaan 7). */
+export function poBerlakuPenawaran() { const a = poAturMentah(); const n = a ? poBerlakuSah(a.berlakuPenawaranHari) : null; return n === null ? PO_BERLAKU_PENAWARAN_BAWAAN : n; }
+/**
+ * Bagian aturanToko/pelanggan milik B4 & B16 (dipanggil susunAturPelanggan): { hariIngatRutin, berlakuPenawaranHari } atau { tolak }. teks undefined / kosong = tetap.
+ */
+export function poBacaAtur(teks, teksBerlaku) {
+  let hariIngatRutin = poHariIngat();
+  if (teks !== undefined && !poKosong(teks)) {
+    const n = poHariIngatSah(teks); if (n === null) return { tolak: 'Pengingat order rutin: 0–' + PO_HARI_INGAT_MAKS + ' hari sebelum tanggal kirim (bilangan bulat)' };
+    hariIngatRutin = n;
+  }
+  let berlakuPenawaranHari = poBerlakuPenawaran();
+  if (teksBerlaku !== undefined && !poKosong(teksBerlaku)) {
+    const b = poBerlakuSah(teksBerlaku); if (b === null) return { tolak: 'Masa berlaku penawaran: ' + PO_BERLAKU_PENAWARAN_MIN + '–' + PO_BERLAKU_PENAWARAN_MAKS + ' hari (bilangan bulat)' };
+    berlakuPenawaranHari = b;
+  }
+  return { hariIngatRutin, berlakuPenawaranHari };
 }
 
 // ---------- baris pesanan dari katalog ----------
@@ -131,7 +153,7 @@ export function poDrafDariPesanan(ps) {
  * diganti (uang muka & bon atas nama itu) — batalkan lalu buat baru.
  */
 export function poSusunPesanan(draf, w, opsi) {
-  const o = opsi || {}; const d = draf || {}; const nama = poTeks(d.nama, 40);
+  const o = opsi || {}; const d = draf || {}; const nama = ntSimpan(poTeks(d.nama, 40));   // B2: nama tampil yang diketik → nama tercatat orang itu
   if (!nama) return { tolak: 'Isi nama pemesannya' };
   const baris = poBarisSah(d.baris); if (!baris.length) return { tolak: 'Pilih barangnya dari katalog (minimal satu)' };
   const noPO = poTeks(d.noPO, PO_NO_MAKS + 1); if (noPO.length > PO_NO_MAKS) return { tolak: 'Nomor PO paling panjang ' + PO_NO_MAKS + ' huruf' };
@@ -143,7 +165,8 @@ export function poSusunPesanan(draf, w, opsi) {
   if (d.id) {
     const lama = poAmbil(d.id); if (!lama) return { tolak: 'Pesanan tidak ditemukan' };
     if (!pesananBelumTuntas(lama)) return { tolak: 'Pesanan ini sudah ' + (lama.status === 'batal' ? 'dibatalkan' : 'jadi nota') + ' — tidak bisa diubah' };
-    if (kunciPelanggan(lama.namaPelanggan) !== kunciPelanggan(nama)) return { tolak: 'Nama pemesan tidak bisa diganti (uang muka & bon atas nama ' + lama.namaPelanggan + ') — batalkan lalu buat pesanan baru' };
+    // B2: pesanan lama yang terlanjur bernama tampil = orang yang sama dengan nama tercatatnya (bukan ganti nama)
+    if (kunciPelanggan(lama.namaPelanggan) !== kunciPelanggan(nama) && kunciPelanggan(ntSimpan(lama.namaPelanggan)) !== kunciPelanggan(nama)) return { tolak: 'Nama pemesan tidak bisa diganti (uang muka & bon atas nama ' + ntTampil(lama.namaPelanggan) + ') — batalkan lalu buat pesanan baru' };
     // paket tanggal janji (owner 27 Nov 2026): tanggal kirim = JANJI ke pelanggan — ubahannya tercatat di baris riwayat ubah (kirimDari → kirimKe) supaya tepat waktu
     // dihitung dari janji pertama (janji-logika jnJanjiPesanan). riwayatStatus sudah di kolom ubah Penjaga laci (rules v11) — tanpa rules baru.
     const geserKirim = String(lama.tanggalKirim || '') !== tk ? { kirimDari: String(lama.tanggalKirim || ''), kirimKe: tk } : {};
@@ -159,9 +182,12 @@ export function poSusunPesanan(draf, w, opsi) {
     const J = poSusunJadwal(Object.assign({}, d.jadwal, { nama, baris, alamat: kolom.alamat, noPO, catatan: kolom.catatan, mulai: d.jadwal.mulai || tk || w.tanggal }), w);
     if (J.tolak) return { tolak: 'Jadwal rutin: ' + J.tolak };
     jadwal = J.dokumen[0].data; dokumen.push(J.dokumen[0]);
-    if (tk && poKejadian(jadwal, tk, tk).length) { ps.jadwalId = String(jadwal.id); ps.jadwalTanggal = tk; }
+    // PRM-5: tanpa tanggal kirim pesanan ini = kiriman HARI INI (poKebutuhan) — bila jadwalnya punya kejadian hari ini, itulah kejadian pertamanya. Dulu tidak
+    // diikat: lembar Pesanan langsung menulis "kirim HARI INI — buat pesanannya" untuk pesanan yang sama dan cek stok menghitungnya dua kali.
+    const tIkat = tk || w.tanggal;
+    if (poKejadian(jadwal, tIkat, tIkat).length) { ps.jadwalId = String(jadwal.id); ps.jadwalTanggal = tIkat; }
   }
-  const kata = (d.id ? 'Pesanan ' + nama + ' diubah' : 'Pesanan ' + nama + ' dicatat') + ' — ' + isi + (tk ? ' · kirim ' + tanggalPendek(tk) : '') + (noPO ? ' · PO ' + noPO : '')
+  const kata = (d.id ? 'Pesanan ' + ntTampil(nama) + ' diubah' : 'Pesanan ' + ntTampil(nama) + ' dicatat') + ' — ' + isi + (tk ? ' · kirim ' + tanggalPendek(tk) : '') + (noPO ? ' · PO ' + noPO : '')
     + (nilai ? ' · perkiraan ' + RP(nilai) : '') + (jadwal ? ' · jadwal ' + poKataJadwal(jadwal) : '') + '. Belum uang, belum stok: jadi nota begitu notanya dicatat.';
   return { dokumen, pesanan: ps, jadwal, patch: { kabar: kata, kabarAwas: false } };
 }
@@ -175,18 +201,28 @@ export function poUangMuka(id) {
   const masuk = daftar.filter((x) => x.nominal > 0).reduce((a, x) => a + x.nominal, 0); const kembali = daftar.filter((x) => x.nominal < 0).reduce((a, x) => a - x.nominal, 0);
   return { total: Math.max(0, masuk - kembali), masuk, kembali, daftar };
 }
-/** Catat uang muka (Tunai / QRIS) untuk pesanan yang belum jadi nota. Atas nama pemesan — mesin menjumlahnya ke buku bon orang itu. */
+/**
+ * B2 (ganti nama = nama tampil): BUKU BON uang muka satu pesanan. Uang muka yang sudah ada menentukan bukunya (catatan lama tidak ditulis ulang); belum ada →
+ * nama TERCATAT pemesannya (ntSimpan — pesanan lama yang terlanjur bernama tampil tetap masuk buku orang itu, bukan buku baru bernama tampil).
+ * Uang muka berikutnya, pengembaliannya, dan nota yang memotongnya (jual-logika alasanTolak) memakai buku yang SAMA.
+ */
+export function poNamaBuku(ps) {
+  if (!ps) return '';
+  const ada = (ambilPiutangMutasi() || []).find((m) => m && m.tipe === 'bayar' && String(m.untukPesanan || '') === String(ps.id) && !m.notaTrxId && (Number(m.nominal) || 0) > 0 && !poKosong(m.namaPelanggan));
+  return ada ? String(ada.namaPelanggan).trim() : ntSimpan(poTeks(ps.namaPelanggan, 40));
+}
+/** Catat uang muka (Tunai / QRIS) untuk pesanan yang belum jadi nota. Atas nama pemesan (buku bonnya: poNamaBuku) — mesin menjumlahnya ke buku bon orang itu. */
 export function poSusunUangMuka(ps, nominal, cara, w) {
   if (!ps) return { tolak: 'Pesanan tidak ditemukan' };
   if (!pesananBelumTuntas(ps)) return { tolak: 'Pesanan ini sudah ' + (ps.status === 'batal' ? 'dibatalkan' : 'jadi nota') + ' — uang muka tidak bisa ditambah' };
-  const nama = poTeks(ps.namaPelanggan, 40); if (!nama) return { tolak: 'Pesanan tanpa nama pemesan tidak bisa menerima uang muka' };
+  const nama = poNamaBuku(ps); if (!nama) return { tolak: 'Pesanan tanpa nama pemesan tidak bisa menerima uang muka' };
   const n = poRupiah(nominal); if (!(n > 0)) return { tolak: 'Ketik uang mukanya' };
   if (n > PO_DP_MAKS) return { tolak: 'Uang muka ' + RP(n) + ' melebihi ' + RP(PO_DP_MAKS) + ' — periksa ketikannya' };
   const c = cara === 'QRIS' ? 'QRIS' : 'Tunai';
   const data = { id: w.idUnik(), tipe: 'bayar', namaPelanggan: nama, nominal: n, tanggal: w.tanggal, jam: w.jam, caraBayar: c, dicatatDi: 'sistem', untukPesanan: String(ps.id),
     catatan: 'Uang muka pesanan' + (ps.noPO ? ' PO ' + ps.noPO : '') + ' — ' + poTeks(ps.isi, 80) };
   const U = poUangMuka(ps.id);
-  return { dokumen: [{ koleksi: 'piutangMutasi', data }], patch: { kabar: 'Uang muka ' + RP(n) + ' (' + c + ') dicatat untuk pesanan ' + nama + ' — total uang muka ' + RP(U.total + n)
+  return { dokumen: [{ koleksi: 'piutangMutasi', data }], patch: { kabar: 'Uang muka ' + RP(n) + ' (' + c + ') dicatat untuk pesanan ' + ntTampil(nama) + ' — total uang muka ' + RP(U.total + n)
     + '. Uang pelanggan dipegang toko, BUKAN omzet: notanya kelak dipotong sebesar ini.', kabarAwas: false } };
 }
 /**
@@ -206,12 +242,12 @@ export function poSusunBatal(ps, pilihan, alasan, w, opsi) {
     if (pilihan === 'kembali' && !o.owner) return { tolak: 'Mengembalikan uang muka = uang keluar dari laci — owner yang mencatatnya. Pilih "jadi saldo pelanggan", atau minta owner.' };
     d.nasibUangMuka = pilihan;
     if (pilihan === 'kembali') {
-      dokumen.push({ koleksi: 'piutangMutasi', data: { id: w.idUnik(), tipe: 'bayar', namaPelanggan: poTeks(ps.namaPelanggan, 40), nominal: -U.total, tanggal: w.tanggal, jam: w.jam,
+      dokumen.push({ koleksi: 'piutangMutasi', data: { id: w.idUnik(), tipe: 'bayar', namaPelanggan: poNamaBuku(ps), nominal: -U.total, tanggal: w.tanggal, jam: w.jam,
         caraBayar: 'Tunai', dicatatDi: 'sistem', untukPesanan: String(ps.id), kembaliUangMuka: true, catatan: 'Uang muka dikembalikan — pesanan batal' + (al ? ' (' + al + ')' : '') } });
     }
   }
   dokumen.unshift({ koleksi: 'pesanan', data: d });
-  const kata = 'Pesanan ' + ps.namaPelanggan + ' dibatalkan' + (U.total > 0 ? (pilihan === 'kembali' ? ' — uang muka ' + RP(U.total) + ' dikembalikan TUNAI dari laci' : ' — uang muka ' + RP(U.total) + ' jadi SALDO ' + ps.namaPelanggan + ' (memotong belanja berikutnya)') : '') + '. Jejaknya tetap tersimpan.';
+  const kata = 'Pesanan ' + ntTampil(ps.namaPelanggan) + ' dibatalkan' + (U.total > 0 ? (pilihan === 'kembali' ? ' — uang muka ' + RP(U.total) + ' dikembalikan TUNAI dari laci' : ' — uang muka ' + RP(U.total) + ' jadi SALDO ' + ntTampil(ps.namaPelanggan) + ' (memotong belanja berikutnya)') : '') + '. Jejaknya tetap tersimpan.';
   return { dokumen, patch: { kabar: kata, kabarAwas: false } };
 }
 
@@ -269,7 +305,7 @@ export function poDrafDariJadwal(j, tanggal) {
  * Ubah oleh Ben = kolom PO_KOLOM_RUTIN saja (rules v11) — nama pembuat & tanggal dibuat tidak berubah.
  */
 export function poSusunJadwal(isi, w) {
-  const x = isi || {}; const nama = poTeks(x.nama, 40); if (!nama) return { tolak: 'Isi nama pemesannya' };
+  const x = isi || {}; const nama = ntSimpan(poTeks(x.nama, 40)); if (!nama) return { tolak: 'Isi nama pemesannya' };   // B2: nama tampil → nama tercatat
   const baris = poBarisSah(x.baris); if (!baris.length) return { tolak: 'Pilih barangnya dari katalog (minimal satu)' };
   if (!PO_ULANG[x.ulang]) return { tolak: 'Pilih ulangnya: tiap minggu, tiap 2 minggu, atau tiap bulan' };
   const mulai = poKosong(x.mulai) ? w.tanggal : String(x.mulai).trim(); if (!poTanggalSah(mulai)) return { tolak: 'Tanggal mulai tidak terbaca' };
@@ -281,10 +317,10 @@ export function poSusunJadwal(isi, w) {
   if (x.id) {
     const lama = (ambilOrderRutin() || []).find((j) => String(j.id) === String(x.id)); if (!lama) return { tolak: 'Jadwal tidak ditemukan' };
     return { dokumen: [{ koleksi: PO_KOLEKSI_RUTIN, data: Object.assign({}, lama, kolom, { lewati: (poJadwalBaku(lama) || { lewati: [] }).lewati }) }],
-      patch: { kabar: 'Jadwal ' + nama + ' diubah — ' + poKataJadwal(kolom) + ' · ' + kolom.isi, kabarAwas: false } };
+      patch: { kabar: 'Jadwal ' + ntTampil(nama) + ' diubah — ' + poKataJadwal(kolom) + ' · ' + kolom.isi, kabarAwas: false } };
   }
   const data = Object.assign({ id: w.idUnik(), dibuatTanggal: w.tanggal }, kolom, { lewati: [] });
-  return { dokumen: [{ koleksi: PO_KOLEKSI_RUTIN, data }], patch: { kabar: 'Jadwal rutin ' + nama + ' dicatat — ' + poKataJadwal(data) + ' · ' + data.isi + '. Pengingat muncul ' + poHariIngat() + ' hari sebelumnya; pesanannya tetap dibuat dengan ketukan.', kabarAwas: false } };
+  return { dokumen: [{ koleksi: PO_KOLEKSI_RUTIN, data }], patch: { kabar: 'Jadwal rutin ' + ntTampil(nama) + ' dicatat — ' + poKataJadwal(data) + ' · ' + data.isi + '. Pengingat muncul ' + poHariIngat() + ' hari sebelumnya; pesanannya tetap dibuat dengan ketukan.', kabarAwas: false } };
 }
 /** Hentikan / jalankan lagi satu jadwal (tidak dihapus — jejak tetap). */
 export function poSusunJadwalAktif(id, aktif, w) {
@@ -304,7 +340,8 @@ export function poSusunLewati(id, tanggal, w) {
 // ---------- daftar pesanan aktif (bentuk kartu layar) ----------
 export function poDaftarAktif(saring) {
   const k = kunciPelanggan(saring);
-  return (ambilPesanan() || []).filter((p) => p && pesananBelumTuntas(p) && (!k || kunciPelanggan(p.namaPelanggan).indexOf(k) >= 0))
+  // B2: saring menemukan pemesan lewat nama tercatat MAUPUN nama tampilnya (ntCocok)
+  return (ambilPesanan() || []).filter((p) => p && pesananBelumTuntas(p) && (!k || ntCocok(p.namaPelanggan, saring)))
     .map((p) => { const U = poUangMuka(p.id); const baris = poBarisSah(p.baris);
       return { id: String(p.id), nama: p.namaPelanggan || '', isi: baris.length ? poIsiTeks(baris) : (p.isi || ''), katalog: baris.length > 0, baris, alamat: p.alamat || '', noPO: p.noPO || '',
         tanggalKirim: poTanggalSah(p.tanggalKirim) ? String(p.tanggalKirim) : '', nilai: Number(p.nilaiPerkiraan) || 0, status: p.status || 'dipesan', tanggal: p.tanggal || '', jam: p.jam || '',

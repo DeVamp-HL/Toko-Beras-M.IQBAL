@@ -11,7 +11,10 @@ import { kunciNota } from '../data/toko.js';
 import { penjualanMasihBerlaku, bakuCaraBayar, uangKembaliRetur } from '../mesin/pembantu.js';
 import { rtDasarRetur } from './retur-logika.js';
 import { hariIniIso, RP } from '../inti/format.js';
-import { gabungTakaran } from './struk-logika.js';
+// paket 8 Des: bonus bebas & kantong pilihan disebut dengan kalimat struk yang sama
+import { gabungTakaran, stBonus, stKantongTeks } from './struk-logika.js';
+// B2 (owner 8 Des 2026): Riwayat dicari lewat nama tampil pelanggan juga (nama di baris tetap nama tercatat; digambar lewat ntTampil)
+import { ntTampil } from './nama-tampil-logika.js';
 
 export const RW_LANGKAH = 50;   // nota per halaman; "muat lagi" menambah sebanyak ini
 export const RW_PERIODE = [['hari', 'Hari ini'], ['7', '7 hari'], ['30', '30 hari'], ['bulan', 'Bulan ini'], ['semua', 'Semua']];
@@ -30,9 +33,12 @@ export function rwTanggalPanjang(iso) { const d = new Date(String(iso) + 'T00:00
 /** Teks satu baris tampil (baris internal satu takaran wadah sudah digabung). */
 export function rwTeksBaris(p) {
   if (p.jenis === RW_KARCIS) return p.asalDarurat ? 'Karcis kasir — sisa yang belum diurai' : 'Karcis kasir — nominal, belum dirinci';
-  if (p.jenis === 'kemasan') return (p.namaProduk || '') + ' ' + rwAngka(p.ukuranKemasan) + ' kg × ' + (p.jumlahUnit || 0) + (p.bonusUnit ? ' + bonus ' + p.bonusUnit : '');
-  if (p.jenis === 'karung') return (p.merkSumber || '') + ' karung ' + (p.beratKarungAcuan || 50) + ' kg × ' + rwAngka(p.jumlahKarung);
-  if (p.jenis === 'literan') return (p.dariWadah || p.merkSumber || '') + ' ' + rwAngka(p.jumlahLiter) + ' L';
+  // JLC-3: jumlahUnit sudah termasuk bonus — yang ditulis sebelum "+ bonus" = yang dibayar (3 dibayar + 1 bonus = "× 3 + bonus 1", bukan "× 4 + bonus 1")
+  if (p.jenis === 'kemasan') return (p.namaProduk || '') + ' ' + rwAngka(p.ukuranKemasan) + ' kg × ' + Math.max(0, (p.jumlahUnit || 0) - (p.bonusUnit || 0)) + (p.bonusUnit ? ' + bonus ' + p.bonusUnit : '');
+  // paket 8 Des (owner 5 Des 2026): bonus karung / liter & kantong literan gratis pilihan kasir disebut seperti di struk
+  const bn = stBonus(p); const ekor = (bn ? ' · ' + bn.teks : '') + (stKantongTeks(p) ? ' · ' + stKantongTeks(p) : '');
+  if (p.jenis === 'karung') return (p.merkSumber || '') + ' karung ' + (p.beratKarungAcuan || 50) + ' kg × ' + rwAngka(p.jumlahKarung) + ekor;
+  if (p.jenis === 'literan') return (p.dariWadah || p.merkSumber || '') + ' ' + rwAngka(p.jumlahLiter) + ' L' + ekor;
   if (p.jenis === 'repacking') return 'Repack ' + (p.namaProduk || p.merkSumber || '') + ' ' + rwAngka(p.totalKg) + ' kg';
   if (p.jenis === 'wadah') return (p.namaProduk || 'Wadah') + ' × ' + (p.jumlahUnit || 0) + ' lembar';
   return p.namaProduk || p.jenis || 'Penjualan';
@@ -48,7 +54,7 @@ const rwJenisBaris = (p) => (p.jenis === RW_KARCIS ? 'karcis' : String(p.jenis |
 //  · rwSusun diingat per (versi data, saringan, banyak tampil, tanggal hari ini) → buka/tutup nota & kabar data yang tidak mengubah isi tidak menghitung apa pun.
 // Nota dari rwSusun TIDAK membawa bisaRetur / sebabRetur sama sekali (bukan "false pura-pura") — yang perlu memintanya lewat rwNotaLengkap.
 // Hasil ingatan dipakai bersama: pemanggil tidak boleh mengubahnya di tempat. Kesetaraan dengan hitungan lama dijaga alat-uji/uji_riwayat_penjualan.py.
-const rwTeksCari = (o) => (o.nama + ' ' + o.baris.map((b) => b.teks).join(' ') + ' ' + o.cara + ' ' + o.kunci.slice(-6) + ' ' + String(o.trxId || o.grupNota || o.id || '').replace(/\D/g, '').slice(-6)).toLowerCase();
+const rwTeksCari = (o) => (o.nama + ' ' + (o.nama ? ntTampil(o.nama) : '') + ' ' + o.baris.map((b) => b.teks).join(' ') + ' ' + o.cara + ' ' + o.kunci.slice(-6) + ' ' + String(o.trxId || o.grupNota || o.id || '').replace(/\D/g, '').slice(-6)).toLowerCase();
 function rwDasar() {
   return ingatPerVersi('rwDasar', () => {
     const per = {}; const urut = [];

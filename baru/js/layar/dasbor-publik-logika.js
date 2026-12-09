@@ -7,14 +7,14 @@
 // Satu dokumen dasborPublik/<kode acak 22 huruf> (kode = bpKodeBaru cek bon: pembangkit acak kriptografis, tidak bisa ditebak, tidak bisa didaftar — list owner saja).
 // Angka = fungsi yang SUDAH dipakai Dasbor / Laporan (tanpa rumus baru): omzet & nota = lpRekapRentang (Laporan › Harian/rentang), kg = kbBiayaKgBulan (Laporan › Bulanan & Biaya, kg semua nota ber-kg — LBH-6),
 // laba kotor / margin / laba bersih = klMarginBulan (Laporan › Laba), stok nilai · piutang · utang pemasok = neracaPada (Laporan › Neraca), stok kg = daftarBarang (Stok ›
-// Gudang), kas = saldoKantong (Uang › Pindah uang). Satu bagian yang galat tidak menggagalkan yang lain (disebut "belum bisa dihitung").
+// Gudang), kas = ugIsiSekarang (Uang › Pindah uang). Satu bagian yang galat tidak menggagalkan yang lain (disebut "belum bisa dihitung").
 import { cacheMentah, tahunDiarsip } from '../data/toko.js';
 import { hariIniIso, RP, tanggalPendek, geserBulan } from '../inti/format.js';
 import { akhirBulanIso } from '../mesin/pembantu.js';
 import { lpRekapRentang, neracaPada, lpNamaBulan } from './laporan-logika.js';
 import { klMarginBulan } from './kpi-laba-logika.js';
 import { kendaliBulan, titikImpas, kbBiayaKgBulan } from './kendali-biaya-logika.js';
-import { saldoKantong } from './uang-logika.js';
+import { ugIsiSekarang } from './uang-logika.js';
 import { daftarBarang } from './stok-logika.js';
 import { bpKodeBaru, bpKodeSah } from './bon-publik-logika.js';
 
@@ -75,7 +75,7 @@ export function dpbIsi(bagian, kini) {
     if (pakai('piutang')) out.piutang = N.galat ? null : dpbBulat(N.piutang);
     if (pakai('utang')) out.utangPemasok = N.galat ? null : dpbBulat(N.utangPemasok);
   }
-  if (pakai('kas')) { const S = dpbCoba(() => saldoKantong()); out.kas = S.galat || !S.ada ? { ada: false } : { ada: true, total: dpbBulat(S.total), laci: dpbBulat(S.laci), brankas: dpbBulat(S.brankas), rekening: dpbBulat(S.rekening), amplop: dpbBulat(S.amplop) }; }   // DB-3: + amplop laba (total = empat tempat)
+  if (pakai('kas')) { const S = dpbCoba(() => ugIsiSekarang()); out.kas = S.galat || !S.ada ? { ada: false } : { ada: true, total: dpbBulat(S.total), laci: dpbBulat(S.laci), brankas: dpbBulat(S.brankas), rekening: dpbBulat(S.rekening), amplop: dpbBulat(S.amplop) }; }   // DB-3: + amplop laba (total = empat tempat)
   return out;
 }
 /** Buat satu tautan beku (owner). pil = { bagian, hari, untuk }; w = { kini (ISO), tanggal, jam }; acak = pembangkit untuk uji. */

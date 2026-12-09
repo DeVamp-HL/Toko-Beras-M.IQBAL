@@ -29,7 +29,7 @@ import { baAda, baKgTumpukan } from './berat-asli-logika.js';
 import { hitunganFisik, tumpukanGudang, aturWadah, pindahNama, semuaKarungTerbuka, karungUntukWadah, karungBelakang, beratKarungBuka, ckCocokTerakhir, ckKalimatMundur, kolamDitutup } from './jual-logika.js';
 import { wbKomposisi, wbBagianMerk, wbKomposisiBaru, wbKomposisiTurunanKg, wbModalPerKg, wbRasio, wbNamaKelas, wbDokLahir, wbDokPindah, wbLiteranLangsung, wbKarungTertinggal, wbSertakanKarungBekas } from './wadah-bernama-logika.js';
 import { vrPerluTanya, vrNama, vrDokJenis, vrAda, vrGerakBuku, VR_BATAS_BAWAAN } from './varian-logika.js';
-import { arBeras, arKunciBeras, arDokPulihBanyak, arPeta } from './arsip-logika.js';
+import { arBeras, arKunciBeras, arDokPulihBanyak, arPeta, arDihapusBeras, arSaringBukuKarung, arSaringBukuKemasan } from './arsip-logika.js';
 // putaran 30: kelas mutu merek (harga lalu per kelas, merek baru → kelas, kelas tanpa wadah)
 // paket P5 (owner 27 Nov 2026, A43): daftar hama per tumpukan — satu sumber dengan Stok › Umur & putaran
 import { UM_HAMA, umLabelHama } from './stok-logika.js';
@@ -239,7 +239,7 @@ export const CK_BAYAR_DARI = [['laci', 'Laci'], ['brankas', 'Brankas'], ['rekeni
 /** Nilai bon kedatangan baru (Σ subtotal baris yang tertulis) — dipakai pita "sebagian dibayar" & penjaga simpan. */
 export const ckNilaiBon = (merkList) => Math.round((merkList || []).reduce((a, m) => a + (Number(m && m.subtotalHarga) || 0), 0));
 /** Pembayaran SEBAGIAN saat barang datang: dokumen bayar bon (utangPemasokMutasi) bertunjuk ke kedatangan baru ini. Tolak = sebabnya. */
-// Pengaman isi tempat uang (usul penyanggah 3 Des, owner 4 Des "kerjakan"): S = saldoKantong() yang DISERAHKAN layar (modul ini tidak mengimpor uang-logika —
+// Pengaman isi tempat uang (usul penyanggah 3 Des, owner 4 Des "kerjakan"): S = ugIsiSekarang() yang DISERAHKAN layar (modul ini tidak mengimpor uang-logika —
 // uang-logika → titipan-logika → modul ini). Penjaganya sama dengan Bon pemasok › Bayar: isi tempat itu tidak cukup → ditolak; rekening yang belum pernah dicatat disebut.
 // Dari laci: upah bongkar & ongkos kirim kedatangan ini juga keluar dari laci saat itu, jadi ikut dihitung. Tanpa S (pemanggil lama / uji) tidak dijaga.
 export function ckBayarSaatDatang(draf, data, w, adaPotongan, S) {
@@ -481,7 +481,13 @@ export function hitungMasuk(draf) {
     const vr = !draf.id && terisi && !masalah ? vrPerluTanya(merk, harga) : { perlu: false };
     // putaran 27 (Bagian 3): nama yang DIARSIPKAN datang lagi → wajib dijawab: pulihkan (sama barangnya) atau jadi varian
     const diArsip = !draf.id && terisi && !masalah && arBeras(merk); if (diArsip) vr.arsip = true;
+    if (diArsip && arDihapusBeras(merk)) vr.dihapus = true;   // 3b (owner 8 Des 2026): nama yang DIHAPUS PERMANEN datang lagi — kalimatnya menyebut hapus, jalannya sama
     const pilih = b.varian === 'sama' || b.varian === 'beda' ? b.varian : ''; const merkVarian = pilih === 'beda' ? vrNama(merk, b.namaMutu, draf.tanggal) : merk;
+    // SCM-9: "beda mutu" tanpa nama = "<induk> · <hari> <bulan>" TANPA tahun. Nama bertanggal yang SUDAH dikenal (buku / katalog / arsip) tetapi tidak
+    // lahir dari kedatangan hidup bertanggal sama (tahun lalu, sesudah tutup buku) = barang lain → modalnya akan dirata-rata dengan barang lama. Ditolak
+    // dengan kalimat; kedatangan lain di hari yang sama (dua truk sehari) tetap boleh bergabung ke varian hari itu.
+    const masalahVr = !draf.id && !masalah && !ditolak && pilih === 'beda' && !String(b.namaMutu || '').trim() && (vrAda(merkVarian) || arBeras(merkVarian)) && !ckVarianHariIni(merkVarian, draf.tanggal, draf.id)
+      ? 'nama "' + merkVarian + '" sudah dipakai barang lain (bukan kedatangan hari ini) — tulis nama mutunya; kalau memang barang yang sama, tulis "' + merkVarian + '" di kotak nama beras' : '';
     const keUkuran = berat === 25 && duaUkuran(merkVarian); const merkSimpan = keUkuran ? kunciUkuran(merkVarian, 25) : merkVarian;
     const indukUkuran = keUkuran ? merkVarian : ukuran[merkSimpan] ? ukuran[merkSimpan].induk : '';
     // harga lalu: merek dikenal = mesin (+ tanggal & pemasok dari riwayat); merek baru berkelas = kedatangan terakhir KELAS itu (pemasok yang dipilih diutamakan)
@@ -492,7 +498,8 @@ export function hitungMasuk(draf) {
     // owner 7 Okt (FJN berbuku + FJN · Imperial di katalog): nama yang SUDAH berbuku tapi punya varian → pita "yang datang ini yang mana?" — bukan penolakan,
     // supaya karung yang dimaksud varian tidak masuk buku induk diam-diam. Koreksi kedatangan, baris yang sudah dijawab sama/beda mutu: tidak ditawari.
     const varianInduk = !draf.id && !baru && !!merk && !pilih && merk.indexOf('·') < 0 && !wadahStok[merk] && !ukuran[merk] && !kelas[merk] && !sendiri[merk] ? ckSaranVarian(merk).filter((v) => v.nama.indexOf(' · ') > 0) : [];
-    return { ke: i + 1, merk, merkSimpan, indukUkuran, merkAsal: asalKoreksi, varian: pilih, namaMutu: String(b.namaMutu || ''), vr, jumlahKarung: jumlah, beratKarung: berat, hargaPerKg: harga, totalKg: kgBuku, kgNota, kgPotong: potong, kgTagih, subtotalHarga: Math.round(kgTagih * harga), terisi, masalah, ditolak, alasanTolak, sah: terisi && !masalah && !ditolak,
+    // masalahVr ikut "masalah" (simpan ditolak, baris ditandai) tetapi tidak menutup pertanyaan varian (sah) — owner masih bisa menulis nama mutunya di sana
+    return { ke: i + 1, merk, merkSimpan, indukUkuran, merkAsal: asalKoreksi, varian: pilih, namaMutu: String(b.namaMutu || ''), vr, jumlahKarung: jumlah, beratKarung: berat, hargaPerKg: harga, totalKg: kgBuku, kgNota, kgPotong: potong, kgTagih, subtotalHarga: Math.round(kgTagih * harga), terisi, masalah: masalah || masalahVr, ditolak, alasanTolak, sah: terisi && !masalah && !ditolak,
       ikutTimbang: ikut, kgTerima, kgRetur, belumTimbang,
       hargaLalu: merk ? hargaSebelumnya(merk) : 0,
       merkKetik, baru, saranVarian, varianInduk, kelas: kelasBaris, kelasAsal, kelasPilih, keSendiri, merkPemasok, lalu, laluKelas, arah, arahVarian, kelasTanya, calonKelas: baru ? calonKelas : [], mutuKelas: baru && kelasBaris && !keSendiri ? ckMutuDiKelas(kelasBaris) : [], cek }; });
@@ -535,6 +542,8 @@ export function hitungMasuk(draf) {
  * mengalir TANPA tujuan (pembayaran lama tanpa bonId, kelebihan bayar yang terserap) tidak mengunci: aturan mesin (FIFO) memang memindahkannya,
  * dan kedatangan salah catat yang menyerap kelebihan bayar tetap bisa dihapus (tinjauan 30 Sep). dibayarMesin = nilai − sisa di hitungUtangPemasok
  * (pembanding). Kedatangan tunai / stok awal / tanpa pemasok → 0.
+ * SCM-3: tiap entri `bayar` membawa dariPotongan (true = potongan klaim / retur lalu yang dibukukan sebagai "bayar bon", BUKAN uang) supaya tanda
+ * terima barang masuk tidak mencetaknya dua kali (sebagai Potongan DAN sebagai Bayar). dibayar & dibayarMesin tidak berubah.
  */
 export function ckBayarBon(batch) {
   const kosong = { dibayar: 0, dibayarMesin: 0, nilai: 0, bayar: [], bayarPertama: '' };
@@ -542,7 +551,7 @@ export function ckBayarBon(batch) {
   if (!batch || batch.stokAwal || !batchDiutang(batch) || !pem) return kosong;
   const id = String(batch.id); const nilai = (batch.merkList || []).reduce((a, m) => a + (Number(m.subtotalHarga) || 0), 0);
   const bayar = ambilUtangPemasokMutasi().filter((m) => m && m.tipe === 'bayar' && String(m.bonId || '') === id && String(m.pemasok || '').trim() === pem)
-    .map((m) => ({ id: m.id, tanggal: String(m.tanggal || ''), nominal: Number(m.nominal) || 0 })).sort((x, y) => x.tanggal.localeCompare(y.tanggal));
+    .map((m) => ({ id: m.id, tanggal: String(m.tanggal || ''), nominal: Number(m.nominal) || 0, dariPotongan: m.dariPotongan === true })).sort((x, y) => x.tanggal.localeCompare(y.tanggal));
   const tunjuk = bayar.reduce((a, x) => a + x.nominal, 0); const dibayar = Math.round(Math.min(nilai, tunjuk));   // batas atas = nilai bon (bukan penjepit diam: kelebihannya bukan milik bon ini)
   const px = hitungUtangPemasok().find((p) => p.pemasok === pem); const bon = px ? px.bon.find((x) => String(x.id) === id) : null;
   return { dibayar: dibayar > 0.5 ? dibayar : 0, dibayarMesin: Math.round(nilai - (bon ? bon.sisa : 0)), nilai, bayar, bayarPertama: bayar.length ? bayar[0].tanggal : '' };
@@ -583,7 +592,7 @@ export function susunSimpanMasuk(draf, w, yakin, S) {
   // Baris yang belum ditimbang disimpan dengan kg nota; timbang & klaim diisi belakangan lewat Koreksi kedatangan → "Betulkan jadi kg timbang" (hitungBetulTimbang).
   if (h.bongkar < 0) return { tolak: 'Upah bongkar tidak boleh minus' };
   if (h.ongkir < 0) return { tolak: 'Ongkos kirim tidak boleh minus' };
-  if (h.tanyaVarian.length && h.tanyaVarian[0].vr.arsip) { const x = h.tanyaVarian[0]; return { tolak: 'Baris ' + x.ke + ': ' + x.merk + ' sudah DIARSIPKAN — pilih dulu: PULIHKAN ' + x.merk + ' (sama barangnya, namanya tampil lagi) atau BEDA MUTU (jadi varian sendiri)', perluVarian: x.ke }; }
+  if (h.tanyaVarian.length && h.tanyaVarian[0].vr.arsip) { const x = h.tanyaVarian[0]; return { tolak: 'Baris ' + x.ke + ': ' + x.merk + (x.vr.dihapus ? ' sudah DIHAPUS PERMANEN dari daftar Arsip' : ' sudah DIARSIPKAN') + ' — pilih dulu: PULIHKAN ' + x.merk + ' (sama barangnya, namanya tampil lagi) atau BEDA MUTU (jadi varian sendiri)', perluVarian: x.ke }; }
   if (h.tanyaVarian.length) { const x = h.tanyaVarian[0]; return { tolak: 'Baris ' + x.ke + ' (' + x.merk + '): harga beli ' + RP(x.hargaPerKg) + '/kg beda ' + String(x.vr.beda).replace('.', ',') + ' % dari modal ' + x.merk + ' ' + RP(Math.round(x.vr.modal)) + '/kg (batas ' + x.vr.batas + ' %) — pilih dulu: SAMA barangnya (gabung, modal dirata-rata) atau BEDA MUTU (jadi varian sendiri)', perluVarian: x.ke }; }
   const beda = h.sah.filter((b) => b.varian === 'beda');
   const salahMutu = beda.find((b) => String(b.namaMutu || '').indexOf('\u00b7') >= 0); if (salahMutu) return { tolak: 'Baris ' + salahMutu.ke + ': nama mutu tidak boleh memakai titik tengah' };
@@ -815,6 +824,12 @@ export function drafDariKedatangan(id) {
     baris: (b.merkList || []).filter((m) => m.bentuk !== 'bal').map((m) => Object.assign({ merk: m.merk || '', merkAsal: m.merk || '', jumlahKarung: String(m.jumlahKarung || ''), beratKarung: Number(m.beratKarung) || 50, hargaPerKg: String(m.hargaPerKg || '') }, m.merkPemasok ? { merkPemasok: String(m.merkPemasok) } : {}, Number(m.kgPotong) > 0 ? { kgPotong: String(m.kgPotong).replace('.', ',') } : {}, Number(m.kgRetur) > 0 ? { kgRetur: String(m.kgRetur).replace('.', ',') } : {}, tmDraf(m))), catatanBebas: String(b.catatanBebas || ''), alasan: '', fondasi: ccFondasi(b), adaBal: (b.merkList || []).some((m) => m.bentuk === 'bal'),
     ikutTimbang: kedatanganIkutTimbang(b), biayaBongkarAwal: Math.round(Number(b.biayaBongkar) || 0) };   // paket C (SCM-2): biayaBongkarAwal = penjaga draf basi (hanya di draf); merkAsal: hanya di draf, tidak ditulis; paket brief 9 Okt: isian timbang & mutu ikut (tmDraf); Tahap 6: kedatangan ikut timbang tetap ikut timbang saat dikoreksi
 }
+/** SCM-9: ada kedatangan HIDUP lain (bukan stok awal / saldo pembuka / buku baru) bertanggal SAMA yang memuat nama varian ini (atau buku 25 kg-nya)? */
+export function ckVarianHariIni(nama, tanggal, kecualiId) {
+  const k25 = kunciUkuran(nama, 25);
+  return ambilSemuaBatch().some((x) => !!x && String(x.id) !== String(kecualiId === undefined || kecualiId === null ? '' : kecualiId) && !x.stokAwal && !x.tutupBuku && !x.lahirBuku && String(x.tanggal || '') === String(tanggal || '')
+    && (x.merkList || []).some((m) => m && (m.merk === nama || m.merk === k25)));
+}
 /** Tahap 6: kedatangan ini membukukan stok dari hasil timbang (ada baris ber-kgTerima)? */
 export function kedatanganIkutTimbang(b) { return !!b && (b.ikutTimbang === true || (b.merkList || []).some((m) => m && m.bentuk !== 'bal' && Number(m.kgTerima) > 0)); }
 // ---------- Tahap 6: PEMBETULAN kedatangan yang tersimpan SEBELUM stok ikut timbang (keputusan owner 25 Nov 2026, butir 5) ----------
@@ -969,7 +984,8 @@ export function barangCocok(tab) {
   const out = [];
   if (tab === 'tumpukan') { const st = ingatStokKarung(); const siap = { stok: st, pindah: pindahNama(), kolam: semuaKarungTerbuka(), bagian: wbBagianMerk() };
     // TUMPUKAN GUDANG: yang dihitung cuma karung utuh (50 / 25 kg) per nama. Tercatat = buku − karung terbuka − bagian nama ini di wadah (rantai stok).
-    Object.keys(stokMerekSaja(st)).sort().forEach((m) => { const t = tumpukanGudang(m, siap);   // putaran 28: buku stok wadah bukan tumpukan gudang
+    // 3b: nama yang dihapus permanen & bukunya nol tidak ikut (arSaringBukuKarung — buku yang berisi lagi tetap bisa dicocokkan)
+    Object.keys(arSaringBukuKarung(stokMerekSaja(st))).sort().forEach((m) => { const t = tumpukanGudang(m, siap);   // putaran 28: buku stok wadah bukan tumpukan gudang
       const rincian = 'buku ' + ckKG(st[m].sisaKg || 0) + (Math.abs(t.diBelakangKg) > 0.004 ? ' − karung terbuka ' + ckKG(t.diBelakangKg) : '') + (Math.abs(t.diWadahKg) > 0.004 ? ' − di wadah ' + ckKG(t.diWadahKg) : '')
         + (t.pindahKeluarKg ? ' − pindah nama ' + ckKG(t.pindahKeluarKg) : '') + (t.pindahMasukKg ? ' + pindah nama ' + ckKG(t.pindahMasukKg) : '') + ' = tumpukan ' + ckKG(t.kg) + ' (±' + t.karung + ' karung ' + t.beratKarung + ' kg)'
         + (t.lengkap ? '' : ' · perkiraan: ada wadah / karung terbuka yang belum ditandai');
@@ -988,7 +1004,8 @@ export function barangCocok(tab) {
         takarKg: atur.takarKg, rasio: wbRasio(W), puncakKg: atur.puncakKg, susutWajarKg: atur.susutWajarKg }); });
     // audit 39b no. 5 (G3 G4): karung berbuku sendiri yang BUKAN karung slot wadah — karung belakang kedua dst., karung sisihan wadah, kemasan adukan lepas
     ckKarungKhusus(atur, bw, stok, kolam, slot, bagianW).forEach((x) => out.push(x)); }
-  else if (tab === 'kemasan') { const st = ingatStokKemasan(); Object.keys(st).sort().forEach((k) => { const s = st[k]; out.push({ kunci: 'kemasan|' + k, tab, nama: s.namaProduk + ' ' + String(s.ukuranKemasan).replace('.', ',') + ' kg', satuan: 'unit', sistem: s.sisaUnit || 0, modal: s.hppRataRataPerUnit || 0, namaProduk: s.namaProduk, ukuranKemasan: s.ukuranKemasan }); }); }
+  // 3b: kemasan yang dihapus permanen & bersisa nol tidak ikut (arSaringBukuKemasan)
+  else if (tab === 'kemasan') { const st = arSaringBukuKemasan(ingatStokKemasan()); Object.keys(st).sort().forEach((k) => { const s = st[k]; out.push({ kunci: 'kemasan|' + k, tab, nama: s.namaProduk + ' ' + String(s.ukuranKemasan).replace('.', ',') + ' kg', satuan: 'unit', sistem: s.sisaUnit || 0, modal: s.hppRataRataPerUnit || 0, namaProduk: s.namaProduk, ukuranKemasan: s.ukuranKemasan }); }); }
   else { const k = hitungStokBahanKemasan(); const l = hitungStokBahanLiteran();
     Object.keys(k).sort().forEach((j) => out.push({ kunci: 'kantong|' + j, tab, nama: ccLabelBahan(j), satuan: 'lembar', sistem: k[j].sisaPcs || 0, modal: k[j].hppPerPcs || 0, jenis: j, koleksi: 'stokBahanKemasan' }));
     Object.keys(l).sort().forEach((j) => out.push({ kunci: 'kantong|' + j, tab, nama: ccLabelBahan(j), satuan: 'lembar', sistem: l[j].sisaPcs || 0, modal: l[j].hargaPerPcs || l[j].hppPerPcs || 0, jenis: j, koleksi: 'stokBahanLiteran' })); }
@@ -1033,7 +1050,8 @@ const ccHariAntara = (dari, ke) => (dari && ke ? Math.round((new Date(ke + 'T00:
 function ccSusunWadah(hitung, alasan, yakin) {
   const atur = aturCatat(); const peta = cocokAkhirPeta(); const H = hitung || {}; const A = alasan || {}; const Y = yakin || {}; const stok = ingatStokKarung(); const hari = hariIniIso(new Date(Date.now()));
   const modal = (m) => (stok[m] || {}).hppTerakhirPerKg || 0;
-  // modal FIFO (owner 9 Okt): selisih merek karung = irisan karung terlama (mesin/modal-fifo.js); wadah & saklar mati = kg × modal rata-rata (rumus lama)
+  // modal FIFO (owner 9 Okt): selisih tiap buku berlapis — merek karung, dan buku 'Wadah …' sejak SBW-3 (owner 8 Des 2026) — = irisan isi terlama
+  // (mesin/modal-fifo.js nilaiSelisihKg); saklar mati = kg × modal rata-rata (rumus lama)
   const nilaiAlokasi = (m, kg) => { const st = stok[m]; return st && st.metode === 'fifo' ? nilaiSelisihKg(st, kg) : kg * modal(m); };
   // tinjauan H2: satu buku karung yang terbuka di beberapa tempat — tercatat tiap tempat = catatannya + selisih buku−catatan (e). Bila dua tempat dihitung
   // dalam satu simpan, e dipotong SEKALI (tempat pertama); tempat berikutnya dibanding catatannya sendiri.

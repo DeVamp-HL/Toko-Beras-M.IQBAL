@@ -15,6 +15,8 @@ import { cacheMentah } from '../data/toko.js';
 import { hgSemua, nilaiHarga } from './harga-logika.js';
 import { aturWadah } from './jual-logika.js';
 import { kmKelasMerk, kmTerisi, kmPeta } from './kelas-merek-logika.js';
+// 3b (owner 8 Des 2026): pemetaan HET atas nama yang dihapus permanen tidak ditagih "lepas" (setelannya tetap, tidak ada baris katalognya)
+import { arPemeriksaHapus } from './arsip-logika.js';
 
 export const HET_ID = 'het';
 export const HET_BAWAAN = { zona: 'Zona I', medium: 13500, premium: 14900, sumber: 'Kepbadan 299/2025' };
@@ -89,7 +91,7 @@ export function hetKatalog(S, pakai) {
   const W = aturWadah().daftar; const rank = (u) => (u.jenis === 'wadah' ? 0 : u.jenis === 'sendiri' ? 1 : u.jenis === 'kelas' ? 2 : 3);
   const daftarUnit = Object.keys(units).map((k) => units[k]).sort((a, b) => rank(a) - rank(b) || (a.jenis === 'wadah' ? W.indexOf(a.unit) - W.indexOf(b.unit) : 0) || a.unit.localeCompare(b.unit));
   const unitBelum = daftarUnit.filter((u) => !u.kategori).map((u) => u.unit);
-  const tidakDipakai = Object.keys(A.peta).filter((u) => !units[u]).sort((a, b) => a.localeCompare(b));
+  const cekH = arPemeriksaHapus(); const tidakDipakai = Object.keys(A.peta).filter((u) => !units[u] && !cekH(u)).sort((a, b) => a.localeCompare(b));
   const hit = { atas: 0, dalam: 0, belum: 0, bukan: 0, kosong: 0 }; baris.forEach((x) => { hit[x.status] += 1; });
   const total = baris.length; const atas = baris.filter((x) => x.status === 'atas').sort((a, b) => b.lebih - a.lebih);
   const keadaan = !total ? 'kosong' : unitBelum.length === daftarUnit.length ? 'belum' : unitBelum.length ? 'sebagian' : 'lengkap';

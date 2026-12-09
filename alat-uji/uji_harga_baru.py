@@ -90,7 +90,14 @@ ok('HG-2 modal karung utuh 50 kg: kemasan adukan sudah habis → dari buku karun
   HGh.K && HGh.K.modalDari === 'beras' && HGh.K.bukuKarung === 'Angsa' && Math.abs(HGh.K.modalUnit - HGh.S.modalKg * 50) < 1 && Math.round(HGh.K.modalUnit) !== 600000 && HGa && HGa.modalDari === 'adukan' && Math.round(HGa.modalUnit) === 600000,
   J([HGh.K && [HGh.K.modalUnit, HGh.K.modalDari, HGh.K.bukuKarung], HGh.S && HGh.S.modalKg, HGa && [HGa.modalUnit, HGa.modalDari]]));
 ok('baris: merek × satuan yang ada — Angsa L/K50/S, IR64 Apex L/S, Pandan Wangi L/S, Kembang K5 (8 baris), urut merek lalu liter → kemasan → per kg', S.baris.length === 8 && S.baris.map(function (b) { return b.k; }).join() === 'Angsa|L,Angsa|K50,Angsa|S,IR64 Apex|L,IR64 Apex|S,Kembang|K5,Pandan Wangi|L,Pandan Wangi|S', J(S.baris.map(function (b) { return b.k; })));
-ok('Angsa per kg 13.800: modal 13.250 → untung 550 < target 600, dan harga beli NAIK 500 sejak disetel 1 Sep (13.000 → 13.500) → DIMAKAN; vs beli terbaru untung 300', br('Angsa|S').status === 'dimakan' && Math.abs(br('Angsa|S').margin - 550) < 1e-6 && br('Angsa|S').naik && br('Angsa|S').naikRp === 500 && /naik Rp500\/kg sejak harga ini disetel 2026-09-01/.test(br('Angsa|S').naikTeks) && Math.abs(br('Angsa|S').marginTerbaru - 300) < 1e-6, J(br('Angsa|S')));
+ok('Angsa per kg 13.800: modal 13.250 → untung 550 < target 600, dan harga beli NAIK 500 sejak disetel 1 Sep (13.000 → 13.500) → DIMAKAN; vs beli terbaru untung 300', br('Angsa|S').status === 'dimakan' && Math.abs(br('Angsa|S').margin - 550) < 1e-6 && br('Angsa|S').naik && br('Angsa|S').naikRp === 500 && /naik Rp500\/kg sejak harga ini disetel 1 Sep 2026/.test(br('Angsa|S').naikTeks) && Math.abs(br('Angsa|S').marginTerbaru - 300) < 1e-6, J(br('Angsa|S')));
+// HG-6: diubahPada = cap waktu UTC. 11 Sep 19.21 UTC = 12 Sep 02.21 WIB: tanggal disetel = 12 Sep (setempat), dan dokumen tanpa modalSaatSetel membaca
+// kedatangan sampai 12 Sep (b3 Apex 14.500) → harga beli TIDAK naik. Dulu "2026-09-11" → kedatangan ≤ 11 Sep (b1 14.000) → "naik Rp500" palsu.
+var hg6 = function (merk, iso) { return denganCacheSementara([{ koleksi: 'katalogHargaKarung', data: { id: merk, merk: merk, hargaPerKg: merk === 'Angsa' ? 13800 : 14100, diubahPada: iso } }], function () { return cariBaris(hgSemua(KINI), merk + '|S'); }); };
+var HG6a = hg6('IR64 Apex', '2026-09-11T19:21:33.000Z'), HG6b = hg6('Angsa', '2026-08-31T19:00:00.000Z');
+ok('HG-6: terbit 12 Sep 02.21 WIB (11 Sep 19.21 UTC) → "disetel" 12 Sep (setempat), kedatangan 12 Sep ikut terbaca → Apex TIDAK naik; terbit 1 Sep 02.00 WIB → kalimat naik menyebut "1 Sep 2026" (bukan tanggal mesin kemarin)',
+  HG6a.setelTanggal === '2026-09-12' && HG6a.naik === false && HG6b.setelTanggal === '2026-09-01' && HG6b.naik === true && /sejak harga ini disetel 1 Sep 2026$/.test(HG6b.naikTeks) && !/2026-0/.test(HG6b.naikTeks)
+  && hg6('Angsa', '2026-09-01').setelTanggal === '2026-09-01', J([HG6a.setelTanggal, HG6a.naik, HG6a.naikTeks, HG6b.setelTanggal, HG6b.naikTeks]));
 ok('IR64 Apex per kg 14.100 < modal 14.142,86 → RUGI 42,86/kg (bukan dimakan: harga beli saat disetel 14 Sep = 14.500, tidak naik)', br('IR64 Apex|S').status === 'rugi' && Math.abs(br('IR64 Apex|S').margin + 300000 / 7000) < 1e-6 && !br('IR64 Apex|S').naik, J(br('IR64 Apex|S')));
 ok('Pandan Wangi per kg: LUBANG (belum ada harga), usul = modal 16.000 + 600 dibulatkan ke 100 = 16.600; Apex literan lubang, usul (14.142,86 + 600) × 0,82 = 12.089 → 12.500', br('Pandan Wangi|S').status === 'lubang' && br('Pandan Wangi|S').usul === 16600 && br('IR64 Apex|L').status === 'lubang' && br('IR64 Apex|L').usul === 12500, J([br('Pandan Wangi|S'), br('IR64 Apex|L')]));
 ok('literan Angsa 12.500/liter: per kg 15.243,9; modal 13.250 × 0,82; untung 1.993,9/kg → AMAN; Pandan Wangi literan 13.000 < 13.120 → RUGI 146,3/kg', br('Angsa|L').status === 'aman' && Math.abs(br('Angsa|L').perKg - 12500 / 0.82) < 1e-6 && Math.abs(br('Angsa|L').margin - (12500 - 13250 * 0.82) / 0.82) < 1e-6 && br('Pandan Wangi|L').status === 'rugi' && Math.abs(br('Pandan Wangi|L').margin - (13000 - 16000 * 0.82) / 0.82) < 1e-6, J([br('Angsa|L'), br('Pandan Wangi|L')]));
@@ -118,6 +125,14 @@ R = susunSengaja('Angsa|S', W); ok('sengaja: Angsa per kg (dimakan) dibiarkan �
 terapkanKeCache(R.dokumen); S = hgSemua(KINI);
 ok('sesudah sengaja: baris ditandai sengaja, keluar dari perlu (4) & ringkas modal naik 0; ketuk lagi = tagih lagi', br('Angsa|S').sengaja && S.perlu.length === 4 && S.ringkas[1].a === 0 && /ditagih lagi/.test(susunSengaja('Angsa|S', W).patch.kabar), J(br('Angsa|S')));
 ok('sengaja GUGUR sendiri kalau harganya berubah (katalog 13.820: masih dimakan, tapi n beda dari yang diingat)', (function () { var k = ambilHargaKarung(); pasok('katalogHargaKarung', k.map(function (x) { return x.merk === 'Angsa' ? Object.assign({}, x, { hargaPerKg: 13820 }) : x; })); var r = cariBaris(hgSemua(KINI), 'Angsa|S').sengaja; pasok('katalogHargaKarung', k); return r === false; })());
+// HG-9: "memang tidak dijual" (Pandan Wangi per kg, LUBANG) ditandai; kedatangan baru menggeser modal Pandan 16.000 → 16.200 (dan Angsa) — tanda lubang TETAP
+// (tidak ditagih lagi), sedangkan Angsa per kg (dimakan, ditandai di atas) gugur karena modalnya berubah (rancangan V6). Semua di cache sementara.
+var RS9 = susunSengaja('Pandan Wangi|S', W);
+var kd9 = { koleksi: 'batchMasuk', data: { id: 'b9hg', tanggal: '2026-09-18', jam: '08:00', pemasok: 'RODA CONTOH', caraBayar: 'tunai', biayaBongkar: 0, merkList: [{ id: 'b9hg0', merk: 'Pandan Wangi', satuan: 'karung', beratKarung: 50, jumlahKarung: 4, totalKg: 200, hargaPerKg: 16400, subtotalHarga: 3280000 }, { id: 'b9hg1', merk: 'Angsa', satuan: 'karung', beratKarung: 50, jumlahKarung: 2, totalKg: 100, hargaPerKg: 14000, subtotalHarga: 1400000 }] } };
+var HG9 = denganCacheSementara(RS9.dokumen.concat([kd9]), function () { var X = hgSemua(KINI); return { p: cariBaris(X, 'Pandan Wangi|S'), a: cariBaris(X, 'Angsa|S'), perlu: X.perlu.map(function (b) { return b.k; }) }; });
+ok('HG-9: "memang tidak dijual" (lubang) TIDAK gugur saat modal bergeser 16.000 → 16.200 — tetap sengaja, tidak di daftar perlu; kabar "sampai harganya diisi"; "dimakan" yang ditandai tetap gugur saat modal berubah',
+  RS9.dokumen[0].data.peta['Pandan Wangi|S'].modal === 16000 && /tidak menagihnya sampai harganya diisi/.test(RS9.patch.kabar) && HG9.p.status === 'lubang' && Math.round(HG9.p.modalUnit) === 16200 && HG9.p.sengaja === true
+  && HG9.perlu.indexOf('Pandan Wangi|S') < 0 && HG9.a.sengaja === false && HG9.perlu.indexOf('Angsa|S') >= 0 && cariBaris(hgSemua(KINI), 'Pandan Wangi|S').sengaja === false, J([HG9.p && [HG9.p.status, HG9.p.modalUnit, HG9.p.sengaja], HG9.a && [HG9.a.status, HG9.a.sengaja], RS9.patch.kabar]));
 ok('sengaja: harga yang tidak sedang ditagih ditolak; yang sedang draf ditolak', /tidak sedang ditagih/.test(susunSengaja('Angsa|L', W).tolak) && (function () { terapkanKeCache(susunUbah('IR64 Apex|S', '14.800', 'jual', W).dokumen); var r = susunSengaja('IR64 Apex|S', W).tolak; terapkanKeCache(susunBuangDraf('IR64 Apex|S', W).dokumen); return /draf/.test(r); })());
 // ---- usul semua → draf (Apex S 14.800, Pandan S 16.600, Pandan L 14.000, Apex L 12.500); Angsa S sengaja tidak ikut
 R = susunUsulSemua(W); terapkanKeCache(R.dokumen); S = hgSemua(KINI);
@@ -240,6 +255,14 @@ terapkanKeCache(AB.dokumen); ok('atur berlaku: b3 (14 hari lagi) kini "jauh"→ 
 // ==================== H3 · BELANJA ====================
 var AL = aturBelanja();
 ok('atur belanja bawaan: ambang 7 · target 14 · muatan TERUKUR = median kg 3 kedatangan (300, 500, 1.700) = 500, ditandai terukur', AL.ambangHari === 7 && AL.targetHari === 14 && AL.muatanKg === 500 && AL.muatanTerukur && !AL.dariOwner, J(AL));
+// SCM-7: lembar Atur belanja dibuka dari aturBelanja() — muatan masih terukur → kotak KOSONG; owner hanya mengganti ambang → dokumen TANPA muatanKg, muatan
+// tetap ikut kedatangan (dulu angka terukur 500 ikut tersimpan sebagai angka owner dan membeku). Tanpa kedatangan (terukur 0) simpan ambang tidak ditolak.
+var IL7 = blIsiAturL(aturBelanja()); IL7.ambangHari = '10'; var SL7 = susunAturBelanja(IL7, W);
+ok('SCM-7: hanya mengganti ambang dari lembar bawaan → kotak muatan kosong, dokumen tanpa muatanKg, sesudahnya muatan TETAP terukur (500) dan ambang 10; kabar menyebut ikut kedatangan',
+  IL7.muatanKg === '' && IL7.targetHari === '14' && !SL7.tolak && !('muatanKg' in SL7.dokumen[0].data) && SL7.dokumen[0].data.ambangHari === 10 && SL7.dokumen[0].data.targetHari === 14
+  && denganCacheSementara(SL7.dokumen, function () { var a = aturBelanja(); return a.muatanTerukur === true && a.muatanKg === 500 && a.ambangHari === 10 && a.dariOwner === true; }) && /muatan truk ikut kedatangan \(terukur 500 kg\)/.test(SL7.patch.kabar), J([IL7, SL7]));
+ok('SCM-7: belum ada kedatangan sama sekali (muatan terukur 0) — simpan ambang saja TIDAK ditolak "tidak boleh nol"', (function () { var b = cacheMentah('batch').slice(); pasok('batchMasuk', []);
+  var I = blIsiAturL(aturBelanja()); I.ambangHari = '5'; var r = susunAturBelanja(I, W); pasok('batchMasuk', b); return I.muatanKg === '' && !r.tolak && !('muatanKg' in r.dokumen[0].data) && /belum ada kedatangan/.test(r.patch.kabar); })());
 var DB = daftarBelanja(KINI); var mk = function (m) { return DB.merk.find(function (x) { return x.merk === m; }); };
 ok('daftar: Apex habis 3 hari ≤ 7 → PERLU, saran 8 karung 50 kg; Angsa 17 hari tidak perlu; Pandan Wangi tanpa laju → hari null, tidak ditebak', mk('IR64 Apex').hari === 3 && mk('IR64 Apex').perlu && mk('IR64 Apex').saranK === 8 && mk('Angsa').hari === 17 && !mk('Angsa').perlu && mk('Pandan Wangi').hari === null && !mk('Pandan Wangi').perlu && /tidak ditebak/.test(mk('Pandan Wangi').sisaTeks), J(DB.merk.map(function (x) { return x.merk + ':' + x.hari + ':' + x.saranK; })));
 ok('sumber harga per pemasok: Angsa dari RODA 13.500 (12 Sep) & SEJATI 13.600 (5 Sep) → termurah RODA; Apex hanya RODA 14.500; tanggal harga selalu ada', mk('Angsa').sumber.length === 2 && mk('Angsa').termurah.pemasok === 'RODA CONTOH' && mk('Angsa').termurah.harga === 13500 && mk('Angsa').termurah.tanggal === '2026-09-12' && mk('IR64 Apex').sumber.length === 1, J(mk('Angsa').sumber));
@@ -293,6 +316,9 @@ ok('penuhi truk TIDAK menebak: pemasok yang mereknya tanpa laju (TIGA CONTOH · 
   var H0 = hitungBelanja({}, KINI); var r = penuhiTruk(H0, 'TIGA CONTOH', {}); var muat = H0.atur.muatanKg; pasok('batchMasuk', b); return r.tambahan === 0 && Object.keys(r.pesan).length === 0 && muat === 500; })());
 var ABL = susunAturBelanja({ ambangHari: '2', targetHari: '21', muatanKg: '3.000' }, W); terapkanKeCache(ABL.dokumen);
 ok('atur belanja owner: ambang 2 · target 21 · muatan 3.000 (tidak lagi terukur); Apex 3 hari kini TIDAK perlu (> 2), sarannya tetap dihitung = ceil((39,29 × 21 − 150) / 50) = 14; muatan nol ditolak', aturBelanja().muatanKg === 3000 && !aturBelanja().muatanTerukur && aturBelanja().ambangHari === 2 && daftarBelanja(KINI).merk.find(function (x) { return x.merk === 'IR64 Apex'; }).perlu === false && daftarBelanja(KINI).merk.find(function (x) { return x.merk === 'IR64 Apex'; }).saranK === 14 && /tidak boleh nol/.test(susunAturBelanja({ muatanKg: '0' }, W).tolak), J(aturBelanja()));
+var IL7b = blIsiAturL(aturBelanja()); var IL7c = Object.assign({}, IL7b, { muatanKg: '' }); var SL7c = susunAturBelanja(IL7c, W);
+ok('SCM-7: muatan pilihan owner (3.000) tampil di lembar; dikosongkan → dokumen tanpa muatanKg = kembali ikut kedatangan (terukur), ambang & target owner tetap',
+  IL7b.muatanKg === '3000' && !SL7c.tolak && !('muatanKg' in SL7c.dokumen[0].data) && SL7c.dokumen[0].data.ambangHari === 2 && denganCacheSementara(SL7c.dokumen, function () { var a = aturBelanja(); return a.muatanTerukur === true && a.ambangHari === 2 && a.targetHari === 21; }), J([IL7b, SL7c]));
 // ==================== owner 7 Okt · BELANJA PER HARGA BELI TERAKHIR (bukan per nama merek karung yang berganti-ganti) ====================
 (function () {
   var bAsli = cacheMentah('batch').slice(), prAsli = cacheMentah('produksi').slice(), pgAsli = cacheMentah('pengaturan').slice();
@@ -457,6 +483,25 @@ ok('atur belanja owner: ambang 2 · target 21 · muatan 3.000 (tidak lagi teruku
     hetUnit('Kembang').unit === 'IR64 Apex' && hetUnit('Kembang').jenis === 'wadah' && hb(HT, 'Kembang|K5').unit === 'IR64 Apex' && hb(HT, 'Kembang|K5').kategori === 'premium' && hb(HT, 'Kembang|K5').status === 'dalam'
     && HT.units.find(function (u) { return u.unit === 'IR64 Apex'; }).anggota.indexOf('Kembang') >= 0 && J(HT.tidakDipakai) === '["Kembang"]' && !susunPetaHet('Kembang', '', W).tolak && !!susunPetaHet('Kembang', 'medium', W).tolak, J([hb(HT, 'Kembang|K5'), HT.tidakDipakai]));
 })();
+// SBW-3 (owner 8 Des 2026, "Literan FIFO jangan pakai average") — tinjauan: Harga › Literan dulu selalu menulis "modalnya = rata-rata isi wadah", padahal
+// angka modal di bawahnya (wbModalPerKg) = isi ulang yang paling lama masuk bila saklar FIFO nyala. ANGKA CONTOH: wadah Angsa berstok sendiri, isi ulang
+// 2 Sep 20 kg @14.000 lalu 4 Sep 30 kg @9.000, 12 kg terjual 5 Sep → sisa 8 × 14.000 + 30 × 9.000; rata-rata seumur buku (20 × 14.000 + 30 × 9.000) ÷ 50 = 11.000.
+(function () {
+  var pindah = function (id, tgl, kg, h) { return { koleksi: 'produksiKemasan', data: { id: id, tanggal: tgl, jam: '08:00', merkSumber: 'Angsa', namaProduk: 'Wadah Angsa', ukuranKemasan: kg, jumlahUnit: 1, kgDipakai: kg, hppSumberPerKgDipakai: h, hppPerUnit: kg * h,
+    sumberList: [{ merk: 'Angsa', kg: kg }], jadiKarungUtuh: true, merkTujuan: 'Wadah Angsa', dariTakar: true, biayaKemasan: 0, upahRepacking: 0 } }; };
+  var dasar = [{ koleksi: 'batchMasuk', data: { id: 'lw0', tanggal: '2026-09-01', jam: '07:00', pemasok: 'LAHIR BUKU', caraBayar: 'tunai', biayaBongkar: 0, stokAwal: true, lahirBuku: true,
+      merkList: [{ id: '1', merk: 'Wadah Angsa', satuan: 'lahir', beratKarung: 0, jumlahKarung: 0, totalKg: 0, hargaPerKg: 0, subtotalHarga: 0, stokWadah: 'Angsa' }] } },
+    pindah('lw1', '2026-09-02', 20, 14000), pindah('lw2', '2026-09-04', 30, 9000),
+    { koleksi: 'penjualan', data: { id: 'lw3', tanggal: '2026-09-05', jam: '09:00', caraBayar: 'Tunai', jenis: 'literan', merkSumber: 'Wadah Angsa', dariWadah: 'Angsa', namaProduk: 'Angsa', totalKg: 12, jumlahLiter: 12, hargaTotal: 180000, hppTotalSaatJual: 168000 } }];
+  var saklar = function (mulai) { return [{ koleksi: 'aturanToko', data: { id: 'catatStok', tanggal: '2026-09-01', jam: '08:00', modalFifoMulai: mulai } }]; };
+  var lihat = function (mulai) { return denganCacheSementara(dasar.concat(saklar(mulai)), function () { var LT = hgLiteran(hgSemua(KINI)); var a = LT.wadah.find(function (x) { return x.nama === 'Angsa'; });
+    return { fifo: LT.modalFifo, teks: LT.modalTeks, modalKg: a ? Math.round(a.modalKg) : null, aktif: wbAktif('Angsa') }; }); };
+  var F = lihat('2026-09-01'), M = lihat('');
+  ok('SBW-3 Harga › Literan, saklar FIFO nyala: modal wadah Angsa = isi ulang terlama 14.000/kg dan kalimatnya menyebut isi ulang yang paling lama masuk (FIFO), bukan "rata-rata isi wadah"',
+    F.aktif && F.fifo === true && F.modalKg === 14000 && /isi ulang yang paling lama masuk/.test(F.teks || '') && /FIFO/.test(F.teks || '') && /bukan rata-rata isi wadah\.$/.test(F.teks || ''), J(F));
+  ok('SBW-3 Harga › Literan, saklar mati: modal wadah Angsa = rata-rata seumur buku 11.000/kg dan kalimatnya "Modal literan = rata-rata isi wadah."',
+    M.aktif && M.fifo === false && M.modalKg === 11000 && M.teks === 'Modal literan = rata-rata isi wadah.', J(M));
+})();
 print(JSON.stringify({ lulus: lulus, gagal: gagal }));
 """
 BATCH_BARU = r"""
@@ -572,6 +617,10 @@ def periksa_layar(hg, idx):
     if 'HET.susunPetaHet(unit, ' not in hg or 'HET.susunAturHet(' not in hg: c.append('Atur HET tidak menulis lewat susunAturHet / susunPetaHet')
     if 'BL.tulisPesan(st().pesan, merk, b.ke || b.sumber.pemasok, ' not in hg: c.append('tombol ± Kapan habis menulis ke pemasok harga terakhir, bukan pemasok tujuan (pesanan terbelah lagi)')
     if '${HT.judul}' not in hg or '${HT.hit[id]}' not in hg: c.append('kartu HET tanpa judul keadaan / lima bagian yang menutup')
+    if "b.status === 'lubang' ? 'Memang tidak dijual — layar tidak menagihnya sampai harganya diisi.'" not in hg: c.append('HG-9: pita "memang tidak dijual" masih berkata gugur saat modal berubah')
+    if 'aturL: st().aturL ? null : BL.blIsiAturL(BL.aturBelanja())' not in hg or 'placeholder="ikut kedatangan · ${BL.blKG(BL.muatanTerukur())}"' not in hg: c.append('SCM-7: lembar Atur belanja tidak diisi lewat blIsiAturL (muatan terukur ikut tersimpan sebagai angka owner) / kotak muatan tanpa petunjuk terukur')
+    # SBW-3 (tinjauan): kalimat modal tab Literan ikut saklar FIFO (hgLiteran.modalTeks), bukan "modalnya = rata-rata isi wadah" yang ditulis mati
+    if 'Isi wadah boleh dari beberapa merek karung. ${LT.modalTeks}' not in hg or 'modalnya = rata-rata isi wadah' in hg: c.append('tab Literan menulis modal wadah "rata-rata isi wadah" walau saklar FIFO nyala (tidak memakai hgLiteran.modalTeks)')
     return c
 
 
@@ -585,6 +634,11 @@ if __name__ == '__main__':
             'F1 jatuh tempo tetap dari tanggal bon asli': js.replace("const jatuh = T.hari > 0 && dasar ? bpTambahHari(dasar, T.hari) : '';", "const jatuh = T.hari > 0 && b.tanggal ? bpTambahHari(b.tanggal, T.hari) : '';"),
             # ---- H1 katalog
             '39b-11: LAHIR BUKU dianggap pemasok lagi': js.replace(" || n === 'LAHIR BUKU'; };", "; };"),
+            'HG-6: tanggal disetel memotong cap waktu UTC': js.replace("return d && isFinite(d.getTime()) ? hariIniIso(d) : s.slice(0, 10); };", "return s.slice(0, 10); };"),
+            'HG-6: modal saat disetel (dokumen lama) membaca tanggal UTC': js.replace("const iso = hgTglLokal(dok.diubahPada || dok.diperbaruiPada);", "const iso = String(dok.diubahPada || dok.diperbaruiPada || '').slice(0, 10);"),
+            'HG-6: kalimat naik menulis tanggal mesin': js.replace("' ' + tanggalPendek(hgTglLokal(dok.diubahPada)) : '') : '',", "' ' + String(dok.diubahPada).slice(0, 10) : '') : '',"),
+            'HG-9: tanda "memang tidak dijual" kembali gugur saat modal bergeser': js.replace("(N.status === 'lubang' || Number(sj.modal) === Math.round(modalUnit))", "Number(sj.modal) === Math.round(modalUnit)"),
+            'HG-9: kabar "tidak dijual" menyebut modal': js.replace("' memang tidak dijual. Layar tidak menagihnya sampai harganya diisi.'", "' memang tidak dijual. Layar berhenti menagihnya sampai modal atau harganya berubah lagi.'"),
             'rugi memakai >= (untung nol jadi RUGI)': js.replace("const status = margin < -0.5 ? 'rugi' : Math.abs(margin) <= 0.5 ? 'nol'", "const status = margin <= 0.5 ? 'rugi' : Math.abs(margin) <= 0.5 ? 'nol'"),
             '"modal naik sesudah harga disetel" tidak terbaca (dimakan = bawah)': js.replace("const setel = hgModalSetel(dok, bkK || m); const naik = setel > 0 && bT > setel + 0.5;", "const setel = 0; const naik = false;"),
             'target bawaan angka karangan (bukan rata-rata yang berlaku)': js.replace("return { targetPerKg: t === null ? targetTerukur() : t, targetDariRata: t === null,", "return { targetPerKg: t === null ? 600 : t, targetDariRata: t === null,"),
@@ -595,7 +649,7 @@ if __name__ == '__main__':
             'laku menghitung baris yang dibatalkan': js.replace("  ambilPenjualan().forEach((p) => { if ((p.tanggal || '') < mulai) return;\n    if (p.jenis === 'literan'", "  ambilPenjualanSemua().forEach((p) => { if ((p.tanggal || '') < mulai) return;\n    if (p.jenis === 'literan'"),
             'ubah harga langsung ke katalog (bukan draf)': js.replace("  const d = Object.assign({}, S.draf); if (u.n === u.b.lamaN) delete d[k]; else d[k] = u.n;\n  return { dokumen: [hgDokDraf(d, w)],", "  return { dokumen: [{ koleksi: u.b.koleksi, data: hgDokKatalog(Object.assign({}, u.b, { n: u.n }), w) }],"),
             'harga pasar diam-diam jadi draf': js.replace("if (mode === 'pasar') return { dokumen: [{ koleksi: 'hargaPasar', data: { id: k, kunci: k, harga: u.n, tanggal: w.tanggal, jam: w.jam } }],", "if (mode === 'pasar') return { dokumen: [{ koleksi: 'hargaPasar', data: { id: k, kunci: k, harga: u.n, tanggal: w.tanggal, jam: w.jam } }, hgDokDraf(Object.assign({}, S.draf, { [k]: u.n }), w)],"),
-            '"sengaja" tidak gugur saat harga/modal berubah': js.replace("const sengajaAktif = !!sj && draf[k] === undefined && Number(sj.modal) === Math.round(modalUnit) && Number(sj.n) === lamaN && HG_PERLU.indexOf(N.status) >= 0;", "const sengajaAktif = !!sj && draf[k] === undefined && HG_PERLU.indexOf(N.status) >= 0;"),
+            '"sengaja" tidak gugur saat harga/modal berubah': js.replace("const sengajaAktif = !!sj && draf[k] === undefined && (N.status === 'lubang' || Number(sj.modal) === Math.round(modalUnit)) && Number(sj.n) === lamaN && HG_PERLU.indexOf(N.status) >= 0;", "const sengajaAktif = !!sj && draf[k] === undefined && HG_PERLU.indexOf(N.status) >= 0;"),
             'kalimat dibulatkan selalu ke atas (turunkan literan diam-diam batal)': js.replace("const baru = K.arah === 'naik' ? hgBulatAtas(mentah, S.atur[b.st.bulat]) : hgBulatBawah(mentah, S.atur[b.st.bulat]);", "const baru = hgBulatAtas(mentah, S.atur[b.st.bulat]);"),
             'kalimat menghitung ulang dari modal, bukan dari harga sekarang': js.replace("const mentah = b.n + (K.arah === 'naik' ? 1 : -1) * rp * b.st.kg;", "const mentah = b.modalUnit + (K.arah === 'naik' ? 1 : -1) * rp * b.st.kg;"),
             'dampak memakai laku baris lain (bukan satuannya)': js.replace("const dampak = (b) => (!b.adaDraf && !b.sengaja && ['rugi', 'dimakan', 'bawah'].indexOf(b.status) >= 0 && b.usul > 0 ? Math.round((b.usul - b.n) * b.laku) : 0);", "const dampak = (b) => (!b.adaDraf && !b.sengaja && ['rugi', 'dimakan', 'bawah'].indexOf(b.status) >= 0 && b.usul > 0 ? Math.round((b.usul - b.n) * b.st.kg) : 0);"),
@@ -636,6 +690,8 @@ if __name__ == '__main__':
             'merek tanpa laju ditebak habis 0 hari': js.replace("const hariHabis = (sisa, laju) => (!(laju > 0) ? null : !(sisa > 0) ? 0 :", "const hariHabis = (sisa, laju) => (!(laju > 0) ? 0 : !(sisa > 0) ? 0 :"),
             'ambang hari setelan diabaikan': js.replace("const perlu = hari !== null && hari <= atur.ambangHari && saranK > 0 && !dipesan;", "const perlu = hari !== null && hari <= 7 && saranK > 0 && !dipesan;"),
             'yang sudah dipesan tetap disarankan': js.replace("const dipesan = menunggu.find((p) => (p.baris || []).some((b) => b.merk === m)) || null;", "const dipesan = null;"),
+            'SCM-7: muatan kosong dibekukan ke angka yang berlaku (baca lama)': js.replace("if (!ikutKosong) data[k] = kini[k];", "data[k] = kini[k];"),
+            'SCM-7: lembar diisi angka terukur (ikut tersimpan sebagai angka owner)': js.replace("muatanKg: a.muatanTerukur ? '' : String(a.muatanKg) });", "muatanKg: String(a.muatanKg) });"),
             'muatan truk angka mati 3.000 (bukan terukur)': js.replace("muatanKg: muat === null ? muatanTerukur() : muat, muatanTerukur: muat === null,", "muatanKg: muat === null ? 3000 : muat, muatanTerukur: muat === null,"),
             'penuhi truk menambah ke merek tanpa laju': js.replace("const calon = anggota.filter((c) => c.b.laju > 0);", "const calon = anggota;"),
             'pesanan datang tidak dibaca dari kedatangan': js.replace("const status = p.status === 'batal' ? 'batal' : p.status === 'datang' ? 'datang' : D.datang ? 'datang' : 'menunggu';", "const status = p.status === 'batal' ? 'batal' : p.status === 'datang' ? 'datang' : 'menunggu';"),
@@ -693,6 +749,8 @@ if __name__ == '__main__':
             # tinjauan 9 Okt no. 18: tanggal simpan ANGKA HET tidak ikut pindah ke hari pemetaan
             'HET no.18: pemetaan tidak menyalin tanggal angka (kepala kartu kehilangan / salah tanggal)': js.replace("const HET_KOLOM = ['zona', 'medium', 'premium', 'sumber', 'angkaTanggal'];", "const HET_KOLOM = ['zona', 'medium', 'premium', 'sumber'];"),
             'HET no.18: kepala kartu membaca tanggal dokumen (= hari pemetaan terakhir)': js.replace("tanggal: d ? String(d.angkaTanggal || '') : '' };", "tanggal: d ? String(d.tanggal || '') : '' };"),
+            # SBW-3 (tinjauan): kalimat modal Harga › Literan tidak ikut saklar FIFO
+            'SBW-3: kalimat modal tab Literan selalu "rata-rata isi wadah" (saklar FIFO diabaikan)': js.replace("const modalFifo = !!mfMasaBerlaku(cacheMentah('aturan'));", "const modalFifo = false;"),
         }
         kode = 0
         for nama, isi in rusak.items():
@@ -708,7 +766,10 @@ if __name__ == '__main__':
             'layar: papan tanpa tanda di atas HET': (HG0.replace("HT.per[k].status === 'atas'", "HT.per[k].status === 'xx'"), IX0),
             'layar: sebelum terbit tanpa peringatan HET': (HG0.replace('${HD.teks ? h`<div class="pita-info', '${false ? h`<div class="pita-info'), IX0),
             'layar: isian setelan HET tidak dijaga': (HG0.replace("pasangIsian(K, awal, ['ketik', 'aturH', 'aturHet',", "pasangIsian(K, awal, ['ketik', 'aturH',"), IX0),
+            'layar: HG-9 pita tidak dijual menyebut modal lagi': (HG0.replace("b.status === 'lubang' ? 'Memang tidak dijual — layar tidak menagihnya sampai harganya diisi.' : ", "false ? '' : "), IX0),
+            'layar: SCM-7 lembar Atur belanja diisi angka terukur lagi': (HG0.replace('aturL: st().aturL ? null : BL.blIsiAturL(BL.aturBelanja())', 'aturL: st().aturL ? null : { muatanKg: String(BL.aturBelanja().muatanKg) }'), IX0),
             'layar: modulepreload het-logika.js hilang': (HG0, IX0.replace('<link rel="modulepreload" href="js/layar/het-logika.js">\n', '')),
+            'layar SBW-3: tab Literan kembali menulis "modalnya = rata-rata isi wadah" mati': (HG0.replace('Isi wadah boleh dari beberapa merek karung. ${LT.modalTeks}', 'Isi wadah boleh dari beberapa merek karung; literan yang terjual memotong buku merek-merek itu sebanding isinya, modalnya = rata-rata isi wadah.'), IX0),
         }
         for nama, (a, b) in layar.items():
             if a == HG0 and b == IX0: print('KONTROL BASI  ' + nama); kode = 3; continue

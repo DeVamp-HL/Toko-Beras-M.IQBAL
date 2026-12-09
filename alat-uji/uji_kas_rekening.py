@@ -16,10 +16,11 @@ CONTOH, bukan angka toko), jsc saja, TANPA peramban. Jam dikunci Kamis 26 Nov 20
     python3 alat-uji/uji_kas_rekening.py            → N lulus · 0 gagal
     python3 alat-uji/uji_kas_rekening.py --kontrol  → kerusakan wajib ketahuan (keluar 3 kalau ada yang diam)
 """
-import os, sys, json, glob, subprocess, tempfile
+import os, re, sys, json, glob, subprocess, tempfile
 SINI = os.path.dirname(os.path.abspath(__file__)); AKAR = os.path.abspath(os.path.join(SINI, '..'))
 sys.path.insert(0, SINI)
-import bundel_baru, uji_uang_baru  # noqa: E402
+import bundel_baru, uji_uang_baru, uji_kunci_periode  # noqa: E402
+import uji_periksa_sesudah as PS  # noqa: E402   (perangkat layar Uang ASLI di jsc: MODUL_LAYAR + awal skrip LAYAR S6)
 JSC = '/System/Library/Frameworks/JavaScriptCore.framework/Versions/Current/Helpers/jsc'
 UG = 'baru/js/layar/uang-logika.js'; KR = 'baru/js/layar/kas-rekening-logika.js'; RS = 'baru/js/data/riwayat-setelan.js'; WT = 'baru/js/layar/waktu-tutup-logika.js'
 MODUL = list(dict.fromkeys(uji_uang_baru.MODUL + [KR, RS]))
@@ -131,6 +132,26 @@ terapkanKeCache(TN.dokumen); ok('KK: sesudah ditandai, tidak ada nota yang kuran
 pasok('persetujuan', [{ id: 'tt9', tindakan: 'uangKeluar', status: 'menunggu', jenis: 'toko', nominal: 200000, tanggal: '2026-11-26', jam: '14:00', dari: 'Ben', mintaUid: 'u', teks: 'ban' }]);
 ok('KK: titipan tablet untuk toko yang membuat sehari lewat batas DITANDAI (sebelum disetujui)', (function () { var t = titipanKeluar().find(function (x) { return x.id === 'tt9'; }); return t && t.ks && t.ks.lewatHari && t.ks.perluNota; })(), J(titipanKeluar()));
 pasok('persetujuan', []); keluar(); atur();
+// UK-9 (perburuan bug 2 Des): uang keluar untuk toko LEWAT AMPLOP LABA bukan kas kecil laci — tidak memakan batas harian, tidak menagih nota
+(function () {
+  var amp0 = JSON.parse(J(KOTAK.amplopLaba));
+  var RA = susunKeluar({ untuk: 'toko', dari: 'amplop', perlu: 'Servis timbangan', ketik: '250000', catatan: '' }, W, null);
+  var dA = RA.dokumen && RA.dokumen.filter(function (x) { return x.koleksi === 'pengeluaranHarian'; })[0];
+  ok('UK-9: biaya toko 250.000 dari amplop tidak diperiksa kas kecil; tersimpan dari laci BERTANDA lewatAmplop + amplop laba amk-', !RA.tolak && dA && dA.data.dari === 'laci' && dA.data.lewatAmplop === true && dA.data.nota === undefined
+    && RA.dokumen.some(function (x) { return x.koleksi === 'amplopLaba' && x.data.id === 'amk-' + dA.data.id; }), J(RA));
+  terapkanKeCache(RA.dokumen); var KA = ksHari('2026-11-26');
+  ok('UK-9: sesudahnya kas kecil hari ini tetap 100.000 (kopi + bensin), nota kurang tetap 1 (bensin) — catatan amplop tidak dihitung', KA.terpakai === 100000 && KA.nNotaKurang === 1 && /Rp100\.000 dari batas Rp300\.000/.test(KA.teks), J(KA));
+  ok('UK-9: buku hari ini: baris lewat amplop bukan kas kecil, tanpa "nota belum ditandai"', (function () { var r = bukuKeluar('2026-11-26').rows.find(function (x) { return x.id === String(dA.data.id); }); return r && !r.ks && r.notaKurang === ''; })());
+  var R60 = susunKeluar({ untuk: 'toko', dari: 'laci', perlu: 'Bensin antar', ketik: '60000', catatan: '', nota: 'ada' }, W, null);
+  ok('UK-9: uang keluar LACI 60.000 berikutnya tidak diminta alasan lewat batas (kas kecil jadi 160.000)', !R60.tolak && R60.dokumen && /kas kecil hari ini Rp160\.000/.test(R60.patch.kabar), J(R60));
+  ok('UK-9: penanda lewatAmplop sendiri cukup (ksKena)', !ksKena({ kategori: 'toko', dari: 'laci', lewatAmplop: true, id: 'x-tanpa-amplop' }) && ksKena({ kategori: 'toko', dari: 'laci', id: 'x-tanpa-amplop' }));
+  // catatan amplop LAMA (sebelum tanda lewatAmplop) dikenali dari pasangan amplopLaba 'amk-' + id
+  keluar([{ id: 'lama-amp', tanggal: '2026-11-26', jam: '13:00', kategori: 'toko', untuk: 'toko', keterangan: 'Servis timbangan', nominal: 250000, dari: 'laci' }]);
+  pasok('amplopLaba', amp0.concat([{ id: 'amk-lama-amp', tanggal: '2026-11-26', jam: '13:00', tipe: 'ambil', nominal: 250000, ke: 'laci', untuk: 'lama-amp', catatan: 'Biaya toko — Servis timbangan' }]));
+  var KL = ksHari('2026-11-26');
+  ok('UK-9: catatan amplop lama tanpa tanda (pasangan amk- ada) juga bukan kas kecil', KL.terpakai === 100000 && KL.nNotaKurang === 1 && !ksKena(ambilPengeluaranHarian().find(function (h) { return h.id === 'lama-amp'; })), J(KL));
+  pasok('amplopLaba', amp0); keluar();
+})();
 
 // ==================== ST · SETOR KE BANK ====================
 var AP = aturPindah(); var SG = ugSetor();
@@ -271,6 +292,18 @@ ok('CR E-R4b: sesudah tutup buku 2026, mutasi Desember tanpa pasangan dipisah ("
 var M = crBacaMutasi(CSV, null, KINI);
 ok('CR: CSV berkepala dibaca: tanggal, keterangan (koma di dalam kutip), debet/kredit, saldo', M.mode === 'tabel' && M.baris.length === 6 && M.baris[0].tanggal === '2026-11-25' && M.baris[0].n === 346000 && M.baris[0].arah === 'masuk' && /GOPAY, MERCHANT/.test(M.baris[0].ket)
   && M.baris[4].arah === 'keluar' && M.baris[4].n === 2500 && M.baris[5].saldo === 17713500 && M.bentuk.kolom.keluar === 2 && M.bentuk.kolom.masuk === 3 && !M.lewat.length, J(M));
+// UK-16 (perburuan bug 2 Des): saldo terakhir berkas = transaksi TERAKHIR menurut tanggal, berkas urut naik maupun turun (terbaru di atas)
+var barCsv = CSV.split('\n').filter(Boolean); var CSVr = [barCsv[0]].concat(barCsv.slice(1).reverse()).join('\n') + '\n'; var Mr = crBacaMutasi(CSVr, null, KINI);
+var Z1 = crSaldoAkhirBerkas(M.baris), Z2 = crSaldoAkhirBerkas(Mr.baris);
+ok('UK-16: berkas urut naik & DIBALIK (terbaru di atas) sama-sama memberi 26 Nov saldo 17.713.500 (dibalik dulu: 25 Nov 2.346.000)', Z1 && Z1.baris.tanggal === '2026-11-26' && Z1.baris.saldo === 17713500 && Z1.arah === 'naik'
+  && Z2 && Z2.baris.tanggal === '2026-11-26' && Z2.baris.saldo === 17713500 && Z2.arah === 'turun' && !Z2.urutTakTerbaca && Mr.baris[0].saldo === 17713500, J([Z1, Z2]));
+ok('UK-16: berkas tanpa saldo → null (layar minta ketik saldo)', crSaldoAkhirBerkas(crBacaMutasi(TEKS, null, KINI).baris.map(function (b) { return Object.assign({}, b, { saldo: null }); })) === null && crSaldoAkhirBerkas([]) === null);
+ok('UK-16: tanggal terakhir cuma satu baris → baris itu, di mana pun letaknya', (function () { var z = crSaldoAkhirBerkas([{ tanggal: '2026-11-27', n: 10, arah: 'masuk', saldo: 110 }, { tanggal: '2026-11-25', n: 5, arah: 'masuk', saldo: 100 }]); return z.baris.saldo === 110; })());
+// satu hari saja (tanggal tidak bisa menolong): terbaru di atas, baris ke-2 tanpa saldo, saldo dibulatkan bank (beda 0,3)
+var RB = [{ tanggal: '2026-11-26', n: 100, arah: 'keluar', saldo: 1049.8 }, { tanggal: '2026-11-26', n: 50, arah: 'masuk', saldo: null }, { tanggal: '2026-11-26', n: 100, arah: 'masuk', saldo: 1100.3 }, { tanggal: '2026-11-26', n: 1000, arah: 'masuk', saldo: 1000 }];
+ok('UK-16: rantai saldo memaafkan baris tanpa saldo (tempelan PDF) & beda pembulatan ≤ 0,5 — urut turun, saldo 1.049,8', (function () { var z = crSaldoAkhirBerkas(RB); return z.arah === 'turun' && z.baris.saldo === 1049.8 && !z.urutTakTerbaca; })(), J(crSaldoAkhirBerkas(RB)));
+ok('UK-16: rantai tidak terbaca → tanggal baris pertama > terakhir = urut turun', (function () { var z = crSaldoAkhirBerkas([{ tanggal: '2026-11-27', n: 1, arah: 'masuk', saldo: 500 }, { tanggal: '2026-11-27', n: 1, arah: 'masuk', saldo: 300 }, { tanggal: '2026-11-20', n: 1, arah: 'masuk', saldo: 100 }]); return z.arah === 'turun' && z.baris.saldo === 500; })());
+ok('UK-16: rantai & tanggal sama-sama tidak menentukan → baris bersaldo terakhir berkas + urutTakTerbaca', (function () { var z = crSaldoAkhirBerkas([{ tanggal: '2026-11-27', n: 1, arah: 'masuk', saldo: 500 }, { tanggal: '2026-11-27', n: 1, arah: 'masuk', saldo: 300 }]); return z.arah === '' && z.urutTakTerbaca && z.baris.saldo === 300; })());
 var buku = crBarisCek(crRentangBuku(M.baris).dari, crRentangBuku(M.baris).sampai); var CC = crCocokkan(M.baris, buku, crAtur());
 ok('CR: cocok PERSIS transfer, bon QRIS, setoran; QRIS GABUNG pencairan 346.000 = 300.000 + 50.000 − potongan 4.000', CC.pasang.length === 4 && CC.pasang.filter(function (p) { return p.cara === 'gabung'; }).length === 1
   && J(CC.pasang.find(function (p) { return p.cara === 'gabung'; }).kunci.slice().sort()) === J(['g:mdr-2026-11-25:k', 'n:q1', 'n:q2']) && CC.mutasiSaja.length === 2 && CC.bukuSaja.length === 0, J(CC));
@@ -298,10 +331,49 @@ terapkanKeCache(CS.dokumen);
 ok('CR: ringkasan: terakhir dicocokkan 26 Nov, selisih disebut; semua baris sejak awal bulan lalu sudah dicek', (function () { var R = crRingkas(KINI); return R.akhir && R.akhir.tanggal === '2026-11-26' && /Terakhir dicocokkan 26 Nov/.test(R.teks) && R.nBelum === 0 && R.nBaris === 6 && R.dari === '2026-10-01' && /sudah dicek/.test(R.teks); })(), J(crRingkas(KINI)));
 var CS2 = crSusunHasil(Object.assign({}, DRAF, { tambahan: [] }), W, KINI); terapkanKeCache(CS2.dokumen); var dh2 = dokAtur(CS2, 'cocokRek-2026-11');
 ok('CR: cocok ulang hari yang sama: hasil lama turun ke riwayatHasil (tidak hilang)', dh2.riwayatHasil.length === 1 && dh2.riwayatHasil[0].sisa === 0 && dh2.hasil.sisa === -502500 && crSemuaHasil().length === 2);
-pasok('pengaturan', [{ id: 'titikKas', tanggal: '2026-11-27', laci: 1, brankas: 1, rekening: 1, amplop: 1, diubahPada: '2026-11-27T14:00:00.000Z' }]);
-var H3 = crHitungHasil({ tanggal: '2026-11-28', saldoBank: '10' }, new Date('2026-11-28T10:00:00+07:00'));
-ok('CR: cocok sesudahnya: baris dari sehari sesudah cocok terakhir, bawaan = sisa cocok terakhir (−502.500)', !H3.tolak && H3.dari === '2026-11-27' && H3.bawaan === -502500 && H3.prev.tanggal === '2026-11-26', J(H3));
+// UK-7 (perburuan bug 2 Des): yang DIBAWA ke cocok berikutnya = penjelasan yang sudah tercatat (selisih bank − buku menumpuk), bukan sisa cocok sebelumnya
+var simpanHasil = function (draf, jam, dicatat) { var r = crSusunHasil(draf, Object.assign({}, W, { jam: jam }, dicatat ? { tanggal: dicatat } : {}), KINI); terapkanKeCache(r.dokumen); return r; };
+var K27 = new Date('2026-11-27T10:00:00+07:00'); var tanpaKejadian = { tanggal: '2026-11-27', saldoBank: '17713500' };
+var H3 = crHitungHasil({ tanggal: '2026-11-28', saldoBank: '17713500' }, new Date('2026-11-28T10:00:00+07:00'));
+ok('CR: cocok sesudahnya: baris dari sehari sesudah cocok terakhir; cocok terakhir tanpa penjelasan → tidak ada yang dibawa (sisanya muncul lagi sendiri: −502.500)', !H3.tolak && H3.dari === '2026-11-27' && H3.bawaan === 0 && H3.prev.tanggal === '2026-11-26' && H3.sisa === -502500, J(H3));
+simpanHasil(DRAF, '15:05'); var U7a = crHitungHasil(tanpaKejadian, K27);
+ok('UK-7: 26 Nov dijelaskan (biaya bank + uang pribadi), 27 Nov tanpa kejadian → penjelasan −502.500 DIBAWA, sisa 0, tetap terjelaskan', !U7a.tolak && U7a.bawaan === -502500 && U7a.selisih === -502500 && U7a.sisa === 0 && U7a.terjelaskan && U7a.dari === '2026-11-27' && !U7a.patokanRek, J(U7a));
+simpanHasil(Object.assign({}, DRAF, { tambahan: [DRAF.tambahan[0]] }), '15:10'); var U7b = crHitungHasil(tanpaKejadian, K27);
+ok('UK-7: 26 Nov cuma biaya bank 2.500 yang dijelaskan (belum terjelaskan −500.000) → 27 Nov yang belum dijelaskan MUNCUL LAGI −500.000, biaya bank tidak', U7b.bawaan === -2500 && U7b.sisa === -500000 && !U7b.terjelaskan, J(U7b));
+simpanHasil(Object.assign({}, DRAF, { tambahan: [DRAF.tambahan[0], { ket: 'transfer belum dicatat', n: '-500000', jenis: 'Belum dicatat di buku' }] }), '15:15'); var U7s = crHitungHasil(tanpaKejadian, K27);
+ok('UK-7: penjelasan "Belum dicatat di buku" sementara — tidak dibawa, muncul lagi sebagai pengingat (−500.000)', U7s.bawaan === -2500 && U7s.sisa === -500000, J(U7s));
+var tf = crBarisCek('2026-11-26', '2026-11-26').filter(function (x) { return x.kunci === 'n:tf1'; }); terapkanKeCache(crSusunCentang(tf, false, W, 'tangan').dokumen);
+var U7c0 = simpanHasil(DRAF, '15:20').H; terapkanKeCache(crSusunCentang(tf, true, W, 'tangan').dokumen); var U7c = crHitungHasil(tanpaKejadian, K27);
+ok('UK-7: baris buku 26 Nov yang TIDAK dicentang saat cocok (transfer 750.000, sisa +750.000) lalu dicentang → 27 Nov tidak jadi sisa palsu, terjelaskan', U7c0.sisa === 750000 && U7c.bawaan === -502500 && U7c.sisa === 0 && U7c.terjelaskan, J([U7c0.sisa, U7c]));
+// sesudah Catat isi rekening (buku = bank) penjelasan lama sudah terserap — tidak dibawa
+pasok('pengaturan', [{ id: 'titikKas', tanggal: '2026-11-27', laci: 920000, brankas: 10440000, rekening: 17713500, amplop: 310000, diubahPada: '2026-11-28T02:00:00.000Z', dihitungPada: { rekening: '2026-11-28T02:00:00.000Z' } }]);
+var U7d = crHitungHasil({ tanggal: '2026-11-28', saldoBank: '17713500' }, new Date('2026-11-28T10:00:00+07:00'));
+var U7e = crHitungHasil({ tanggal: '2026-11-28', saldoBank: '17713500', tambahan: [{ ket: 'tarik pribadi', n: '-500000', jenis: 'Uang pribadi owner', tanggal: '2026-11-26' }] }, new Date('2026-11-28T10:00:00+07:00'));
+ok('UK-7: sesudah Catat isi rekening 28 Nov (= bank) cocok 28 Nov PAS & terjelaskan — penjelasan 26 Nov tidak dibawa lagi (dulu jadi sisa terbalik +502.500); baris mulai hari hitungan',
+  !U7d.tolak && U7d.selisih === 0 && U7d.bawaan === 0 && U7d.sisa === 0 && U7d.terjelaskan && U7d.dari === '2026-11-28' && U7d.patokanRek && U7d.patokanRek.tanggal === '2026-11-28' && U7d.terserap.length === 0, J(U7d));
+ok('UK-7: penjelasan bertanggal SEBELUM isi rekening dicatat disebut terserap', U7e.terserap.length === 1 && U7e.terserap[0].ket === 'tarik pribadi' && U7e.hitungRek === '2026-11-28', J(U7e));
+ok('UK-7: cocok yang dicatat SESUDAH rekening dihitung (hitungan sebelum akhir hari cocok itu) tetap membawa penjelasannya', (function () {
+  pasok('pengaturan', [{ id: 'titikKas', tanggal: '2026-11-25', laci: 790000, brankas: 25500000, rekening: 2346000, amplop: 310000, diubahPada: '2026-11-25T14:00:00.000Z', dihitungPada: { rekening: '2026-11-26T06:00:00.000Z' } }]);
+  var x = crHitungHasil(tanpaKejadian, K27); pasok('pengaturan', JSON.parse(J(KOTAK.pengaturan))); return x.bawaan === -502500 && x.sisa === 0 && !x.patokanRek; })());
+ok('UK-7: rekening dihitung 26 Nov 16.00 — SESUDAH cocok 26 Nov dicatat (15.20), sebelum akhir harinya → penjelasan cocok itu sudah terserap, cocok 27 Nov PAS tanpa bawaan', (function () {
+  pasok('pengaturan', [{ id: 'titikKas', tanggal: '2026-11-25', laci: 790000, brankas: 25500000, rekening: 1843500, amplop: 310000, diubahPada: '2026-11-26T09:00:00.000Z', dihitungPada: { rekening: '2026-11-26T09:00:00.000Z' } }]);
+  var x = crHitungHasil(tanpaKejadian, K27); pasok('pengaturan', JSON.parse(J(KOTAK.pengaturan))); return x.selisih === 0 && x.bawaan === 0 && x.sisa === 0 && x.patokanRek && x.dari === '2026-11-26'; })());
+simpanHasil(DRAF, '16:00', '2026-11-29');
+pasok('pengaturan', [{ id: 'titikKas', tanggal: '2026-11-27', laci: 920000, brankas: 10440000, rekening: 17713500, amplop: 310000, diubahPada: '2026-11-28T02:00:00.000Z', dihitungPada: { rekening: '2026-11-28T02:00:00.000Z' } }]);
+var U7g = crHitungHasil({ tanggal: '2026-11-28', saldoBank: '17713500' }, new Date('2026-11-28T10:00:00+07:00'));
+ok('UK-7: cocok 26 Nov yang baru DICATAT 29 Nov, rekening dihitung 28 Nov → hitungan sesudah akhir hari cocok itu menang: tanpa bawaan, PAS', U7g.bawaan === 0 && U7g.sisa === 0 && !!U7g.patokanRek, J(U7g));
 pasok('pengaturan', JSON.parse(J(KOTAK.pengaturan)));
+// UK-7 susulan (tinjauan 9 Des): cocok tanggal yang SAMA diulang & disimpan ESOK PAGI — jamnya lebih pagi dari simpanan lama yang kini di riwayatHasil.
+// Yang dibawa wajib penjelasan simpanan TERAKHIR (hasil yang berlaku di dokumen), bukan simpanan lama yang jamnya lebih siang.
+simpanHasil(Object.assign({}, DRAF, { tambahan: [DRAF.tambahan[0]] }), '17:00', '2026-11-29'); var U7h0 = crHitungHasil(tanpaKejadian, K27);
+simpanHasil(DRAF, '09:00', '2026-11-30'); var U7h = crHitungHasil(tanpaKejadian, K27); var dh7 = crDokBulan('2026-11');
+ok('UK-7: cocok 26 Nov disimpan 29 Nov 17.00 (cuma biaya bank) lalu diulang esok pagi 30 Nov 09.00 (lengkap) → cocok berikutnya membawa penjelasan TERAKHIR −502.500, sisa 0, terjelaskan',
+  U7h0.bawaan === -2500 && U7h0.sisa === -500000 && dh7.hasil.dicatat === '2026-11-30' && dh7.hasil.jam === '09:00' && !!dh7.riwayatHasil && !!dh7.riwayatHasil[0] && dh7.riwayatHasil[0].jam === '17:00'
+  && U7h.prev && U7h.prev.dicatat === '2026-11-30' && U7h.prev.jam === '09:00' && U7h.bawaan === -502500 && U7h.sisa === 0 && U7h.terjelaskan,
+  J([U7h0.bawaan, U7h.prev && { jam: U7h.prev.jam, dicatat: U7h.prev.dicatat, rpTambah: U7h.prev.rpTambah }, U7h.bawaan, U7h.sisa]));
+ok('UK-7: cocok terakhir (ringkasan Dasbor & hero Uang, urutan riwayat cocok) = hasil yang berlaku di dokumen, bukan simpanan lama berjam lebih siang', (function () {
+  var A = crSemuaHasil(); var R = crRingkas(K27); return A[0].dicatat === '2026-11-30' && A[0].jam === '09:00' && A[1].jam === '17:00' && R.akhir && R.akhir.dicatat === '2026-11-30' && R.akhir.jam === '09:00'; })(),
+  J(crSemuaHasil().slice(0, 3).map(function (x) { return [x.tanggal, x.dicatat, x.jam]; })));
 // pengingat cocok bulanan
 var KP = khSumberPengingat(KINI);
 ok('CR: pengingat: Oktober belum dicocokkan (jatuh 31 Okt) · November sudah → tidak ada pengingat November', KP.some(function (p) { return p.id === 'rekening|2026-10' && p.jatuh === '2026-10-31'; }) && !KP.some(function (p) { return p.id === 'rekening|2026-11'; }), J(KP));
@@ -322,17 +394,75 @@ try { var SG = ugSetor(); hasil.setor = { nyala: SG.nyala, lewat: SG.lewat }; kh
 print(JSON.stringify({ galat: galat, akhir: akhir, hasil: hasil }));
 """
 
+# ---- layar Uang › Rekening ASLI di jsc (uang.js + modul impornya; peramban tidak dinyalakan) — perangkatnya dipinjam dari uji_periksa_sesudah (S6)
+UANG = 'baru/js/layar/uang.js'
+LAYAR = r"""
+var lulus = 0, gagal = [];
+function ok(nama, syarat, ket) { if (syarat) lulus++; else gagal.push(nama + (ket ? ' → ' + String(ket).slice(0, 500) : '')); }
+var J = function (x) { return JSON.stringify(x); };
+var K0 = JSON.parse(J(KOTAK)); Object.keys(K0).forEach(function (n) { pasok(n, K0[n]); }); setelSumber('cadangan', 'kotak pasir');
+var __AKSI = null; delegasi = function (akar, A) { __AKSI = A; };
+U = buatU(); U.tampilkan(true);
+var tempel = function (teks) { return gambarU({ keluarga: 'rekening', crBerkas: { nama: 'tempelan', teks: teks, bentuk: null, namaBentuk: '' } }); };
+var nCocok = function (t) { var m = /data-k="cr-hasil-cocok">(\d+) mutasi cocok/.exec(t); return m ? Number(m[1]) : -1; };
+// UK-15 (perburuan bug 2 Des): angka di TENGAH tempelan (lewat 200 huruf pertama) dibetulkan, panjang sama — hasil baca WAJIB ikut berubah
+var baris = CSV.split('\n'); var qris = baris.filter(function (b) { return /QRIS BON/.test(b); })[0];
+var T1 = baris.filter(function (b) { return b !== qris && b; }).concat([qris, '']).join('\n'); var T2 = T1.replace('"120.000,00"', '"130.000,00"');
+var g1 = tempel(T1), g2 = tempel(T2), g3 = tempel(T1);
+ok('UK-15: tempelan dibaca: QRIS bon 120.000 (di baris terakhir, lewat 200 huruf pertama) cocok dengan buku', T1.indexOf('"120.000,00"') > 200 && T2.length === T1.length && nCocok(g1) === 3, J([T1.indexOf('"120.000,00"'), nCocok(g1)]));
+ok('UK-15: 120.000 dibetulkan jadi 130.000 (panjang sama) → hasil baca BARU: QRIS bon tidak cocok lagi; dikembalikan → cocok lagi', nCocok(g2) === 2 && nCocok(g3) === 3, J([nCocok(g2), nCocok(g3)]));
+var rentang = function (t) { return (/data-k="cr-hasil-cocok">[^<]*\(([^)]*)\)/.exec(t) || ['', ''])[1]; };
+var T3 = '27/11 SETORAN CONTOH 100.000,00 CR\n'; var h26 = tempel(T3); __KINI = new Date('2026-11-28T10:00:00+07:00').getTime(); var h28 = tempel(T3); __KINI = new Date('2026-11-26T15:00:00+07:00').getTime();
+ok('UK-15: teks yang SAMA dibaca ulang saat hari berganti — "27/11" tanpa tahun dibaca 26 Nov 2026 = 2025, dibaca 28 Nov 2026 = 2026', /27 Nov 2025/.test(rentang(h26)) && /27 Nov 2026/.test(rentang(h28)), J([rentang(h26), rentang(h28)]));
+// UK-16: tombol "pakai saldo terakhir berkas" pada berkas yang terbaru di ATAS mengisi 26 Nov · 17.713.500 (bukan 25 Nov · 2.346.000)
+var barC = CSV.split('\n').filter(Boolean); tempel([barC[0]].concat(barC.slice(1).reverse()).join('\n') + '\n'); __AKSI.crSaldoBerkas(); var DR = U.keadaan.baca().crDraf || {};
+ok('UK-16: layar — "pakai saldo terakhir berkas" (berkas terbaru di atas) mengisi tanggal 26 Nov & saldo 17.713.500', DR.tanggal === '2026-11-26' && DR.saldoBank === '17713500' && DR.sumber === 'berkas', J(DR));
+print(JSON.stringify({ lulus: lulus, gagal: gagal }));
+"""
+
+
+def bundel_layar(ganti=None):
+    bagian = [bundel_baru.PRELUDE]
+    for m in PS.MODUL_LAYAR:
+        t = (ganti or {}).get(m) or open(os.path.join(AKAR, m), encoding='utf-8').read()
+        t = re.sub(r"^(\s*import\s[^;\n]*;)\s*//.*$", r"\1", t, flags=re.M)
+        bagian.append('\n// ===== ' + m + ' =====\n' + bundel_baru.polos(t))
+    return uji_kunci_periode.satu_lingkup('\n'.join(bagian))
+
+
+def jalan_layar(ganti=None):
+    js = JAM + bundel_layar(ganti) + '\nvar KOTAK = ' + json.dumps(KOTAK) + ';\nvar CSV = ' + json.dumps(CSV) + ';\n' + PS.LAYAR.split("coba('S6',")[0] + LAYAR
+    with tempfile.NamedTemporaryFile('w', suffix='.js', delete=False, encoding='utf-8') as f: f.write(js); p = f.name
+    r = subprocess.run([JSC, p], capture_output=True, text=True, env=dict(os.environ, TZ='Asia/Jakarta')); os.unlink(p)
+    out = r.stdout.strip().split('\n')[-1] if r.stdout.strip() else ''
+    if r.returncode != 0 or not out.startswith('{'): return None, ['LAYAR JSC JATUH: ' + (r.stderr or r.stdout)[-900:]]
+    return json.loads(out), None
+
+
+# kerusakan layar yang WAJIB membuat uji layar gagal
+RUSAK_LAYAR = [
+    ('UK-15: hasil baca mutasi diingat per panjang + 200 huruf pertama (kode lama persis)', UANG,
+     "  let crMemo = { teks: null, k: '', M: null };\n  const crMutasi = () => { const B = st().crBerkas; if (!B || !String(B.teks || '').trim()) return null; const k = JSON.stringify(B.bentuk || null) + '|' + KR.crAtur().bentuk.length + '|' + iso();\n    if (crMemo.teks !== B.teks || crMemo.k !== k) crMemo = { teks: B.teks, k, M: KR.crBacaMutasi(B.teks, B.bentuk || null, kini()) }; return crMemo.M; };",
+     "  let crMemo = { k: '', M: null };\n  const crMutasi = () => { const B = st().crBerkas; if (!B || !String(B.teks || '').trim()) return null; const k = B.teks.length + '|' + B.teks.slice(0, 200) + '|' + JSON.stringify(B.bentuk || null) + '|' + KR.crAtur().bentuk.length;\n    if (crMemo.k !== k) crMemo = { k, M: KR.crBacaMutasi(B.teks, B.bentuk || null, kini()) }; return crMemo.M; };"),
+    ('UK-16: tombol saldo berkas kembali ke baris terakhir berkas (kode lama)', UANG, "const Z = KR.crSaldoAkhirBerkas(C.M.baris); const z = Z ? Z.baris : null;", "const ada = C.M.baris.filter((m) => m.saldo !== null && m.saldo !== undefined); const Z = { urutTakTerbaca: false }; const z = ada[ada.length - 1];"),
+    ('UK-15: teks sama dianggap sama walau hari berganti (tanggal tanpa tahun basi)', UANG, "KR.crAtur().bentuk.length + '|' + iso();", "KR.crAtur().bentuk.length;"),
+]
+
 # kerusakan yang WAJIB membuat uji gagal (kontrol positif)
 RUSAK = [
     ('UK-8: tanggal tanpa tahun tidak dimundurkan ke tahun lalu', KR, "return iso && hari && tanpaTahun(yAsli) && iso > hari ? jadi0(Number(y) - 1, m, d) : iso;", "return iso;"),
     ('UK-8: crBacaMutasi memberi angka tahun (bentuk lama)', KR, "const tahun = hariIniIso(kini || new Date());", "const tahun = Number(hariIniIso(kini || new Date()).slice(0, 4));"),
-    ('kas kecil: brankas ikut dihitung', UG, "String(h.dari || 'laci') === 'laci' && !h.mdr", "!h.mdr"),
+    ('kas kecil: brankas ikut dihitung', UG, "String(h.dari || 'laci') === 'laci' && !h.lewatAmplop", "!h.lewatAmplop"),
     ('kas kecil: batas per catatan ≥ (150.000 lewat)', UG, "const lewatCatatan = A.batasCatatan > 0 && n > A.batasCatatan;", "const lewatCatatan = A.batasCatatan > 0 && n >= A.batasCatatan;"),
     ('kas kecil: nota tidak wajib', UG, "else if (ks.perluNota && !notaPilih) tolak =", "else if (false) tolak ="),
     ('kas kecil: foto wajib diabaikan', UG, "else if (notaPilih === 'ada' && ks.perluNota && ks.fotoWajib && !D.fotoSiap) tolak =", "else if (false) tolak ="),
     ('kas kecil: aturan uang keluar menghapus kas kecil', UG, "}, ksLama ? { kasKecil: ksLama } : {}) }],", "}, {}) }],"),
     ('kas kecil: setelan kas kecil menghapus kolom lain', UG, "const lama = ugAturDok('uangKeluar') || {}; const data = Object.assign({}, lama, { id: 'uangKeluar',", "const lama = {}; const data = Object.assign({}, lama, { id: 'uangKeluar',"),
     ('kas kecil: id foto tidak dipakai (foto yatim)', UG, "const idDok = D.fotoId && D.idDok !== undefined && D.idDok !== null && String(D.idDok) !== '' ? D.idDok : w.idUnik();", "const idDok = w.idUnik();"),
+    # UK-9 (perburuan bug 2 Des)
+    ('UK-9: catatan bertanda lewatAmplop ikut kas kecil', UG, "&& !h.lewatAmplop && !ksIdAmplop()[String(h.id)] &&", "&& !ksIdAmplop()[String(h.id)] &&"),
+    ('UK-9: catatan amplop lama (pasangan amk-) ikut kas kecil', UG, "&& !h.lewatAmplop && !ksIdAmplop()[String(h.id)] &&", "&& !h.lewatAmplop &&"),
+    ('UK-9: susunKeluar tidak menandai uang keluar lewat amplop', UG, "  if (lewat) data.lewatAmplop = true;", "  if (false) data.lewatAmplop = true;"),
     ('kas kecil: titipan tablet tidak ditandai', UG, "ks: b.jenis === 'toko' || b.jenis === 'karyawan' ? ksPeriksa(", "ks: false ? ksPeriksa("),
     ('setor: brankas tepat di batas dianggap lewat / pakai total', UG, "const lewat = dasar.nyala && S.brankas > A.setorBatas;", "const lewat = dasar.nyala && S.total > A.setorBatas;"),
     ('setor: rutin menyetor semua brankas (tanpa sisakan)', UG, "n: Math.max(0, Math.round(S.brankas - A.setorSisa)), bisa: S.brankas - A.setorSisa >= 1,", "n: Math.max(0, Math.round(S.brankas)), bisa: S.brankas >= 1,"),
@@ -354,10 +484,26 @@ RUSAK = [
     ('rekening: centang menimpa centang lama', KR, "const cek = Object.assign({}, lama.cek || {});", "const cek = {};"),
     ('rekening: QRIS gabung tanpa potongan MDR', KR, "if (d.length && Math.abs(kotor - pot - m.n) <= tolRp + 0.001)", "if (false)"),
     ('rekening: baris belum dicek bertanda terbalik di persamaan', KR, "const sisa = Math.round((selisih - bawaan - rpTambah + rpBelum) * 100) / 100;", "const sisa = Math.round((selisih - bawaan - rpTambah - rpBelum) * 100) / 100;"),
-    ('rekening: hasil cocok tanpa bawaan sebelumnya', KR, "const bawaan = prev ? Number(prev.sisa) || 0 : 0;", "const bawaan = 0;"),
+    ('rekening: hasil cocok tanpa bawaan sebelumnya', KR, "const bawaan = PK.bawaan;", "const bawaan = 0;"),
+    # UK-7 (perburuan bug 2 Des)
+    ('UK-7: yang dibawa kembali SISA cocok sebelumnya', KR, "return { prev, bawaan, dari: ugTambahHari(prev.tanggal, 1), patokanRek: null, hitungRek };", "return { prev, bawaan: Number(prev.sisa) || 0, dari: ugTambahHari(prev.tanggal, 1), patokanRek: null, hitungRek };"),
+    ('UK-7: penjelasan sementara "Belum dicatat di buku" ikut dibawa', KR, ".filter((x) => x && x.jenis === CR_JENIS_SEMENTARA)", ".filter((x) => false)"),
+    ('UK-7: pangkal Catat isi rekening diabaikan (penjelasan terserap dibawa lagi)', KR, "if (hitungRek && hMs > prevMs) return", "if (false) return"),
+    ('UK-7: pangkal memakai yang lebih AKHIR di antara saat dicatat & akhir hari cocok', KR, "const prevMs = Math.min(khMs(ugTambahHari(prev.tanggal, 1), '00:00'), catat);", "const prevMs = Math.max(khMs(ugTambahHari(prev.tanggal, 1), '00:00'), catat);"),
+    ('UK-7: pangkal mengabaikan saat cocok dicatat', KR, "const prevMs = Math.min(khMs(ugTambahHari(prev.tanggal, 1), '00:00'), catat);", "const prevMs = khMs(ugTambahHari(prev.tanggal, 1), '00:00');"),
+    ('UK-7 susulan: hasil cocok kembali diurutkan menurut tanggal + jam simpan saja (kode lama — cocok yang diulang esok pagi kalah urut)', KR,
+     "return out.sort((a, b) => String(b.h.tanggal).localeCompare(String(a.h.tanggal)) || a.urut - b.urut).map((x) => x.h);",
+     "return out.map((x) => x.h).sort((a, b) => String(b.tanggal + ' ' + (b.jam || '')).localeCompare(String(a.tanggal + ' ' + (a.jam || ''))));"),
+    ('UK-7 susulan: tanggal sama — riwayatHasil (simpanan lama) menang atas hasil yang berlaku', KR, "|| a.urut - b.urut).map((x) => x.h);", "|| b.urut - a.urut).map((x) => x.h);"),
+    ('UK-7: penjelasan terserap tidak disebut', KR, "const terserap = PK.hitungRek ? tambahan.filter((x) => x.tanggal && x.tanggal < PK.hitungRek) : [];", "const terserap = [];"),
     ('rekening: hasil lama di bulan yang sama hilang', KR, "const riwayatHasil = (lama.hasil ? [lama.hasil] : []).concat(", "const riwayatHasil = [].concat("),
     ('rekening: desimal koma ditebak titik', KR, "d = /^\\d{1,3}(\\.\\d{3})+(,\\d{1,2})?$/.test(s) || /^\\d+,\\d{1,2}$/.test(s) ? ',' :", "d = false ? ',' :"),
     ('E-R4a: angka sesudah nama bulan dibaca sebagai tahun', KR, "(?:[\\s\\-/.,]*(\\d{4}|\\d{2})(?!\\d|[.,]\\d|:))?/);", "[\\s\\-/.,]*(\\d{2,4})?/);"),
+    # UK-16 (perburuan bug 2 Des)
+    ('UK-16: saldo terakhir berkas = baris terakhir berkas (urutan diabaikan)', KR, "  return { baris: (arah === 'turun' ? calon[0] : calon[calon.length - 1]).m, arah, urutTakTerbaca: !arah };", "  return { baris: ada[ada.length - 1].m, arah, urutTakTerbaca: !arah };"),
+    ('UK-16: tanggal terakhir diabaikan (baris terakhir berkas)', KR, "const calon = ada.filter((x) => x.m.tanggal === tAkhir);", "const calon = ada.slice(-1);"),
+    ('UK-16: rantai saldo tidak memaafkan beda pembulatan', KR, "if (Math.abs(beda - d(b)) <= 0.5) naik += 1; if (Math.abs(beda + d(a)) <= 0.5) turun += 1;", "if (beda === d(b)) naik += 1; if (beda === -d(a)) turun += 1;"),
+    ('UK-16: tanpa cadangan tanggal bila rantai tidak menentukan', KR, ": tgl.length && tgl[0] < tgl[tgl.length - 1] ? 'naik' : tgl.length && tgl[0] > tgl[tgl.length - 1] ? 'turun' : '';", ": '';"),
     ('E-R4b: mutasi tahun diarsip ikut "tidak ada di buku"', KR, "const arsip = mutasiSaja.filter((i) => tahunDiarsip(mutasi[i].tanggal));", "const arsip = [];"),
     ('rekening: tanggal dd/mm dibaca mm/dd', KR, "jadi(th(m[3]), m[2], m[1], m[3]);\n", "jadi(th(m[3]), m[1], m[2], m[3]);\n"),   # UK-8: jadi() kini membawa tahun asli (m[3])
     ('rekening: bentuk tersimpan tidak dikenali', KR, "const ingat = !bentuk && tanda ? A.bentuk.find((b) => b.tanda === tanda) || null : null;", "const ingat = null;"),
@@ -378,6 +524,8 @@ STATIS = [
     ('modul dipramuat', 'index', ['<link rel="modulepreload" href="js/layar/kas-rekening-logika.js">']),
     ('pages.yml menjalankan uji ini', 'pages', ['python3 alat-uji/uji_kas_rekening.py && python3 alat-uji/uji_kas_rekening.py --kontrol']),
     ('BACA-DULU menyebut paket ini', 'baca', ['## Kas & rekening + bon pelanggan eceran', 'kas-rekening-logika.js', 'cocokRek-']),
+    ('UK-16: "pakai saldo terakhir berkas" memakai transaksi terakhir menurut tanggal', 'uang', ['const Z = KR.crSaldoAkhirBerkas(C.M.baris); const z = Z ? Z.baris : null;', 'Z.urutTakTerbaca ? { kabar:']),
+    ('UK-7: Uang › Rekening menyebut penjelasan yang dibawa, patokan rekening & penjelasan terserap', 'uang', ['<br>penjelasan dibawa dari cocok ${tanggalPendek(H.prev.tanggal)}', '${H.patokanRek ? h`<br>isi rekening dicatat', 'data-k="cr-terserap"']),
 ]
 RUSAK_STATIS = [
     ('Uang tanpa keluarga Rekening', 'uang', "s.keluarga === 'rekening' ? gambarRekening(s, L)", "false ? gambarRekening(s, L)"),
@@ -385,6 +533,9 @@ RUSAK_STATIS = [
     ('Laporan tanpa buku kas semua tempat', 'laporan', 'kartuBukuTempat(t)', "''"),
     ('pages.yml tanpa uji ini', 'pages', 'python3 alat-uji/uji_kas_rekening.py', 'true'),
     ('bluBCA kembali', 'tutup', 'cocokkan dengan mutasi rekening usaha', 'cocokkan dengan mutasi bluBCA'),
+    ('UK-16: layar kembali mengambil baris terakhir berkas', 'uang', 'const Z = KR.crSaldoAkhirBerkas(C.M.baris); const z = Z ? Z.baris : null;', 'const Z = null; const ada = C.M.baris.filter((m) => m.saldo !== null); const z = ada[ada.length - 1];'),
+    ('UK-7: kalimat lama "bawaan cocok" (sisa) kembali', 'uang', '<br>penjelasan dibawa dari cocok ${tanggalPendek(H.prev.tanggal)}', '<br>bawaan cocok ${tanggalPendek(H.prev.tanggal)}'),
+    ('UK-7: patokan rekening tidak disebut', 'uang', '${H.patokanRek ? h`<br>isi rekening dicatat', '${false ? h`<br>isi rekening dicatat'),
 ]
 
 
@@ -428,6 +579,12 @@ if __name__ == '__main__':
             T = dict(teks); T[berkas] = T[berkas].replace(a, b); h, e = jalan(T); g = e if h is None else h['gagal']
             print(('BERBUNYI ' if g else 'DIAM!!   ') + nama + ' → ' + (g[0][:150] if g else '-'))
             if not g: kode = 3
+        for nama, berkas, a, b in RUSAK_LAYAR:
+            asli = open(os.path.join(AKAR, berkas), encoding='utf-8').read()
+            if asli.count(a) != 1: print('KONTROL BASI  ' + nama + ' (' + str(asli.count(a)) + '×)'); kode = 3; continue
+            h, e = jalan_layar({berkas: asli.replace(a, b)}); g = e if h is None else h['gagal']
+            print(('BERBUNYI ' if g else 'DIAM!!   ') + nama + ' → ' + (g[0][:150] if g else '-'))
+            if not g: kode = 3
         for nama, berkas, a, b in RUSAK_STATIS:
             if src[berkas].count(a) < 1: print('KONTROL BASI  ' + nama); kode = 3; continue
             S = dict(src); S[berkas] = S[berkas].replace(a, b); l, g = statis(S)
@@ -438,6 +595,10 @@ if __name__ == '__main__':
     g = e if h is None else h['gagal']
     print('KOTAK PASIR: %d lulus · %d gagal' % (0 if h is None else h['lulus'], len(g)))
     for x in g: print('   ✗ ' + x)
+    hl, el = jalan_layar(); gl = el if hl is None else hl['gagal']
+    print('LAYAR UANG › REKENING (jsc, tanpa peramban): %d lulus · %d gagal' % (0 if hl is None else hl['lulus'], len(gl)))
+    for x in gl: print('   ✗ ' + x)
+    g = list(g) + list(gl)
     print('STATIS: %d lulus · %d gagal' % (ls, len(gs)))
     for x in gs: print('   ✗ ' + x)
     cad = sorted(glob.glob(os.path.join(AKAR, '_privat', 'backup-batch-*.json')) + glob.glob(os.path.join(AKAR, '..', '..', '..', '_privat', 'backup-batch-*.json')), key=os.path.basename)

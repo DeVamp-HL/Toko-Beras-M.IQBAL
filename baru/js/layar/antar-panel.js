@@ -24,6 +24,10 @@ export function buatPanelAntar(ctx) {
   const set = ctx.set; const S = ctx.S; const akun = () => (ctx.akun ? ctx.akun() : null);
   // ---- memori panel: goresan tanda tangan, foto yang sudah dikecilkan, bukti yang dibaca, bukti simulasi (mode cadangan)
   let gores = []; let goresKini = null; let ttdUntuk = ''; let foto = null; let fotoProses = false;
+  // T1 (perburuan bug 4 Des 2026): bukti yang SUDAH terkirim ke server tetapi tanda terimanya belum tersimpan (ditolak / gagal menulis) — { sjId, kunci (cara +
+  // isi gambar), rt, rf, x }. Ketukan ulang untuk surat jalan yang sama dengan gambar yang SAMA memakai bukti itu (id yang sama) tanpa mengunggah lagi, jadi
+  // tidak ada foto yatim di server. Dikosongkan sesudah tanda terima tersimpan atau saat lembar Terima dibuka untuk surat jalan lain.
+  let terkirim = null;
   let lihat = { id: '', muat: '', daftar: [], pesan: '' }; const sim = {};
   const nTitik = () => gores.reduce((a, g) => a + g.length, 0);
   const buktiServer = () => !!(ctx.bukti && ctx.bukti.ada && ctx.bukti.ada());
@@ -111,14 +115,16 @@ export function buatPanelAntar(ctx) {
   }
 
   // ---------- tulis ----------
+  /** Tulis kiriman. → true bila tersimpan (lokal / server), false bila ditolak penyusun, DITOLAK, atau GAGAL menulis (T1: tanda terima memakainya). */
   async function tulis(r, sesudah) {
-    if (!r || r.tolak) return set({ kabar: (r && r.tolak) || 'Tidak ada yang ditulis', kabarAwas: true });
+    if (!r || r.tolak) { set({ kabar: (r && r.tolak) || 'Tidak ada yang ditulis', kabarAwas: true }); return false; }
     if (r.dokumen && r.dokumen.length) set({ kabar: KABAR_MENYIMPAN, kabarAwas: false });   // paket B (2 Des 2026): kabar sejak ketukan pertama
     try {
       const x = await tulisDokumen(r.dokumen || []);
-      if (x && x.gagal) return set({ kabar: 'DITOLAK: ' + (/permission/i.test(x.pesan || '') ? KABAR_PERMISI : x.pesan), kabarAwas: true });
+      if (x && x.gagal) { set({ kabar: 'DITOLAK: ' + (/permission/i.test(x.pesan || '') ? KABAR_PERMISI : x.pesan), kabarAwas: true }); return false; }
       set(Object.assign({}, r.patch, sesudah || {}, { kabar: kabarKiriman(x, r.patch.kabar), kabarAwas: !!r.patch.kabarAwas }));
-    } catch (e) { set({ kabar: 'GAGAL menulis: ' + (e && e.message ? e.message : e), kabarAwas: true }); }
+      return true;
+    } catch (e) { set({ kabar: 'GAGAL menulis: ' + (e && e.message ? e.message : e), kabarAwas: true }); return false; }
   }
   const namaAkun = () => { const a = akun(); return a ? String(a.nama || (a.jenis === 'owner' ? 'Owner' : '')) : ''; };
 
@@ -143,7 +149,7 @@ export function buatPanelAntar(ctx) {
     ajWa: ({ id }) => { const sj = AJ.ajCari(id); if (sj) waSJ(sj); },
     // ---- terima
     ajTerimaBuka: ({ id }) => { const tb = tombolAkun(akun(), 'terimaAntar'); if (!tb.boleh) return set({ kabar: tb.kalimat, kabarAwas: true }); const sj = AJ.ajCari(id); if (!sj) return;
-      if (ttdUntuk !== String(id)) { gores = []; foto = null; ttdUntuk = String(id); }
+      if (ttdUntuk !== String(id)) { gores = []; foto = null; ttdUntuk = String(id); terkirim = null; }
       const K = AJ.ajKeadaan(sj, hari()); set({ lembar: 'antarTerima', ajBuka: String(id), ajTerima: { penerima: '', catatan: '', uang: K.sisaTagih ? String(K.sisaTagih) : '', caraUang: 'Tunai', cara: 'kertas' }, ajTtdN: nTitik(), kabar: '' }); },
     ajCaraTerima: ({ c }) => { const s = S(); if (s.ajTerima) set({ ajTerima: Object.assign({}, s.ajTerima, { cara: c === 'layar' ? 'layar' : 'kertas' }), kabar: '' }); },
     ajTerimaKetik: (v, el) => { const s = S(); const k = el.dataset.kolom; if (!s.ajTerima || ['penerima', 'catatan', 'uang'].indexOf(k) < 0) return; const o = {}; o[k] = String(v || '').slice(0, k === 'uang' ? 12 : 160); set({ ajTerima: Object.assign({}, s.ajTerima, o) }); },
@@ -162,18 +168,28 @@ export function buatPanelAntar(ctx) {
         const p = AJ.ajPisahDataUrl(c.toDataURL('image/png'));
         rt = AJ.ajSusunBukti(sj, 'ttd', Object.assign({ lebar: c.width, tinggi: c.height }, p || {}), w); if (rt.tolak) return set({ kabar: rt.tolak, kabarAwas: true });
       }
-      const rf = foto ? AJ.ajSusunBukti(sj, 'foto', foto, w, kertas ? 'kertas' : '') : null; if (rf && rf.tolak) return set({ kabar: rf.tolak, kabarAwas: true });
+      let rf = foto ? AJ.ajSusunBukti(sj, 'foto', foto, w, kertas ? 'kertas' : '') : null; if (rf && rf.tolak) return set({ kabar: rf.tolak, kabarAwas: true });
+      // T1: bukti yang sama sudah terkirim untuk surat jalan ini (tanda terima sebelumnya ditolak) → pakai lagi, jangan unggah ulang
+      const kunci = (kertas ? 'kertas' : 'layar') + '|' + (rt ? rt.data.base64 : '') + '|' + (rf ? rf.data.base64 : '');
+      const ulang = terkirim && terkirim.sjId === String(sj.id) && terkirim.kunci === kunci ? terkirim : null;
+      if (ulang) { rt = ulang.rt; rf = ulang.rf; }
       // uang & bentuk tanda terima diperiksa DULU (sebelum bukti dikirim) — bukti tanpa tanda terima tidak pernah dikirim untuk isian yang pasti ditolak
       const isi = Object.assign({}, s.ajTerima || {}, { cara: kertas ? 'kertas' : 'layar', ttdId: rt ? rt.data.id : '', fotoId: rf ? rf.data.id : '', oleh: namaAkun() });
       const r = AJ.ajSusunTerima(sj, isi, w); if (r.tolak) return set({ kabar: r.tolak, kabarAwas: true });
       const daftar = (rt ? [rt.data] : []).concat(rf ? [rf.data] : []);
-      set({ kabar: 'Menyimpan ' + (kertas ? 'foto lembar bertanda tangan' : 'tanda tangan' + (rf ? ' & foto' : '')) + '…', kabarAwas: false });
-      const x = buktiServer() ? await ctx.bukti.simpan(daftar) : { ok: true, simulasi: true };
-      if (x && x.gagal) return set({ kabar: 'Tanda terima TIDAK tersimpan: ' + (/permission/i.test(x.pesan || '') ? KABAR_PERMISI : x.pesan), kabarAwas: true });
-      if (x && x.simulasi) sim[sj.id] = (sim[sj.id] || []).concat(daftar);
-      gores = []; foto = null; ttdUntuk = '';
-      await tulis(r, { lembar: 'antar', ajBuka: null, ajTerima: null, ajTtdN: 0 });
-      if (x && x.antre) set({ kabar: S().kabar + ' · ' + (kertas ? 'foto lembar' : 'tanda tangan' + (rf ? ' & foto' : '')) + ' BELUM sampai server (sinyal lambat) — terkirim sendiri begitu tersambung', kabarAwas: true });
+      let x = ulang ? ulang.x : null;
+      if (!ulang) {
+        set({ kabar: 'Menyimpan ' + (kertas ? 'foto lembar bertanda tangan' : 'tanda tangan' + (rf ? ' & foto' : '')) + '…', kabarAwas: false });
+        x = buktiServer() ? await ctx.bukti.simpan(daftar) : { ok: true, simulasi: true };
+        if (x && x.gagal) return set({ kabar: 'Tanda terima TIDAK tersimpan: ' + (/permission/i.test(x.pesan || '') ? KABAR_PERMISI : x.pesan), kabarAwas: true });
+        if (x && x.simulasi) sim[sj.id] = (sim[sj.id] || []).concat(daftar);
+        terkirim = { sjId: String(sj.id), kunci, rt, rf, x };
+      }
+      // T1: foto & goresan baru dilepas SESUDAH tanda terima tersimpan — ditolak / gagal = lembar tetap terbuka dengan foto yang sama (tidak perlu memotret ulang)
+      if (await tulis(r, { lembar: 'antar', ajBuka: null, ajTerima: null, ajTtdN: 0 })) {
+        gores = []; foto = null; ttdUntuk = ''; terkirim = null;
+        if (x && x.antre) set({ kabar: S().kabar + ' · ' + (kertas ? 'foto lembar' : 'tanda tangan' + (rf ? ' & foto' : '')) + ' BELUM sampai server (sinyal lambat) — terkirim sendiri begitu tersambung', kabarAwas: true });
+      }
     },
     // ---- gagal antar · batal (owner) · setor menyusul
     ajAlasanBuka: ({ id, jenis }) => { const tb = jenis === 'batal' ? (bukanOwner(akun()) ? { boleh: false, kalimat: 'Membatalkan surat jalan = owner' } : { boleh: true }) : tombolAkun(akun(), 'terimaAntar');
@@ -252,18 +268,20 @@ export function buatPanelAntar(ctx) {
   function kartuSJ(s, x, owner, bolehTandai) {
     const al = s.ajAlasan && s.ajAlasan.id === String(x.id) ? s.ajAlasan : null; const se = s.ajSetor && s.ajSetor.id === String(x.id) ? s.ajSetor : null;
     const L = lihat.id === String(x.id) ? lihat : null;
+    // PRM-3: "BELUM SETOR" & "uang disetor →" hanya untuk uang yang dibawa pengantar — gagal antar (barangnya kembali) sisanya tinggal di bon pembeli
+    const U = AJ.ajUangSJ(x);
     return h`<div class="ps-kartu" data-k="aj-${x.id}">
       <div class="atas"><b>${x.namaPelanggan || 'tanpa nama'}</b><span class="pil ${x.status === 'berangkat' ? 'status-diantar' : x.status === 'gagal' ? 'status-diantar ng-awas' : ''}">${x.noSJ} · ${x.statusTeks}</span></div>
       <div class="isi">${isiRingkas(x)}</div>
       <div class="ket">${x.alamat || 'tanpa alamat'} · ${x.pengantar || '—'}${x.kendaraan ? ' · ' + x.kendaraan : ''} · ${tanggalPendek(x.tanggal)} ${x.jam || ''}${x.ongkir ? ' · ongkir ' + RP(x.ongkir) : ''}${x.catatan ? ' · ' + x.catatan : ''}</div>
-      ${x.bayarDiTempat ? h`<div class="ket ${x.sisaTagih > 0 ? 'awas-teks' : ''}">bayar di tempat ${RP(x.tagihRp)}${x.dibayar ? ' · sudah ' + RP(x.dibayar) : ''}${x.sisaTagih > 0 ? ' · BELUM SETOR ' + RP(x.sisaTagih) + (x.lewatHari ? ' (lewat hari — kini bon biasa)' : '') : ' · lunas'}</div>` : ''}
+      ${x.bayarDiTempat ? h`<div class="ket ${U.uang > 0 ? 'awas-teks' : ''}">bayar di tempat ${RP(x.tagihRp)}${x.dibayar ? ' · sudah ' + RP(x.dibayar) : ''}${U.uang > 0 ? ' · BELUM SETOR ' + RP(U.uang) + (x.lewatHari ? ' (lewat hari — kini bon biasa)' : '') : U.bon > 0 ? ' · tidak ada uang di pengantar · sisa ' + RP(U.bon) + ' di bon pembeli' : ' · lunas'}</div>` : ''}
       ${x.status === 'diterima' ? h`<div class="ket">diterima ${x.penerima ? x.penerima + ' · ' : ''}${tanggalPendek(x.diterimaTanggal || x.tanggal)} ${x.diterimaJam || ''}${x.ditandaiOleh ? ' · ditandai ' + x.ditandaiOleh : ''}${AJ.ajCaraTerima(x) === 'kertas' ? ' · tanda tangan di kertas (foto lembar)' : (x.buktiFoto || []).length ? '' : ' · tanpa foto'}${x.catatanTerima ? ' · ' + x.catatanTerima : ''}</div>` : ''}
       ${x.status === 'gagal' ? h`<div class="ket awas-teks">gagal antar: ${x.alasanGagal || '—'}${x.gagalBelumBeres ? ' — notanya masih berlaku: owner membatalkan nota (hari ini) atau mencatat retur' : ''}</div>` : ''}
       ${x.status === 'batal' ? h`<div class="ket">dibatalkan${x.alasanBatal ? ': ' + x.alasanBatal : ''}</div>` : ''}
       ${x.notaBatalSuratJalan ? h`<div class="ket awas-teks">notanya sudah dibatalkan — surat jalan ini ikut dibatalkan owner</div>` : ''}
       <div class="aksi">
         ${x.status === 'berangkat' && bolehTandai ? h`<span class="pil utamaKecil" data-aksi="ajTerimaBuka" data-id="${x.id}">diterima →</span><span class="pil" data-aksi="ajAlasanBuka" data-id="${x.id}" data-jenis="gagal">gagal antar</span>` : ''}
-        ${x.sisaTagih > 0 && x.status !== 'berangkat' ? h`<span class="pil utamaKecil" data-aksi="ajSetorBuka" data-id="${x.id}">uang disetor →</span>` : ''}
+        ${U.uang > 0 && x.status !== 'berangkat' ? h`<span class="pil utamaKecil" data-aksi="ajSetorBuka" data-id="${x.id}">uang disetor →</span>` : ''}
         ${x.status === 'gagal' && x.gagalBelumBeres && owner ? h`<span class="pil" data-aksi="ajKeRetur" data-id="${x.id}">catat retur</span>` : ''}
         ${x.status === 'diterima' ? h`<span class="pil" data-aksi="ajBuktiBuka" data-id="${x.id}">${L ? 'tutup bukti' : 'lihat bukti'}</span>` : ''}
         <span class="pil" data-aksi="ajCetak" data-id="${x.id}">cetak</span><span class="pil" data-aksi="ajWa" data-id="${x.id}">WA</span>

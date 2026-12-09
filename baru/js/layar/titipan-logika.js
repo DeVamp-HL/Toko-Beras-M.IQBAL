@@ -46,7 +46,7 @@ const sah = (j) => TP_JENIS_SEMUA.some((x) => x[0] === j);
 export const tpJenis = (m) => (m && m.jenis ? String(m.jenis) : 'toko');
 const tpPemasokTitip = (m) => tpPotong(m && m.pemasok, 60);
 
-/** Kalimat satu titipan untuk layar & cetak: "Belanja toko · kantong 5 kg · Rp50.000" / "Kasbon karyawan · Hasan · Rp100.000". */
+/** Kalimat satu titipan untuk layar & cetak: "Belanja toko · kantong 5 kg · Rp50.000" / "Kasbon karyawan · Staf Contoh · Rp100.000". */
 export function tpTeks(m) {
   const b = [tpJenis(m) === 'bongkar' && m.ongkir === true ? 'Ongkos kirim' : tpNamaJenis(tpJenis(m))];
   if (tpJenis(m) === 'kasbon' && m.namaPegawai) b.push(m.namaPegawai);

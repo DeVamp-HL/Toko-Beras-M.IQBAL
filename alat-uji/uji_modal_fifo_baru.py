@@ -3,6 +3,8 @@
 """
 uji_modal_fifo_baru.py — MODAL FIFO (owner 9 Okt 2026, saklar di tangan owner): baru/js/mesin/modal-fifo.js + mesin beku hitungStokKarungPerMerk
 + titik layar yang menulis modal barang keluar (nota Jual/karcis lewat pecahItemsWadah, adukan, takar ke wadah, cocokkan, karung habis di deretan).
+SBW-3 (owner 8 Des 2026, "Literan FIFO jangan pakai average"): buku wadah literan ikut FIFO — lapisannya = isi ulang berurutan; nota literan wadah,
+keranjang, modal wadah di rak/Harga, dan bongkar wadah membaca isi yang paling lama masuk dulu (bagian 10).
 KOTAK PASIR (ANGKA CONTOH, bukan angka toko). Kalau ada backup-batch-*.json lokal: saklar dinyalakan "besok" di atas data toko → nilai rak per merek
 TIDAK melompat (sama dengan rata-rata sampai rupiah), dan saklar mati = mesin sama persis dengan tanpa setelan.
 
@@ -66,7 +68,7 @@ ok('nyala: nilai sisa 250 kg = 150 × 11.000 + 100 × 13.000 = 2.950.000 (hppTer
 ok('nyala: 160 kg berikutnya = 150 × 11.000 + 10 × 13.000 = 1.780.000; kedua kalinya mulai sesudah 100 kg pertama', dekat(hppKeluar(S1.A, 160), 1780000) && dekat(hppKeluar(S1.A, 60, 100), 50 * 11000 + 10 * 13000));
 ok('nyala: merek tanpa kedatangan sejak saklar (B) = satu lapisan buka 50 kg @14.000; 20 kg sudah ditakar → sisa 30 kg = 420.000', S1.B.metode === 'fifo' && S1.B.sisaKg === 30 && dekat(S1.B.sisaKg * S1.B.hppTerakhirPerKg, 420000) && dekat(S1.B.hppKeluarPerKg, 14000), JSON.stringify(S1.B));
 ok('nyala: dua kedatangan sesudah saklar diurut TANGGAL (bukan id) — keluar berikutnya 2 Okt @9.000', S1.C.metode === 'fifo' && S1.C.lapisan.length === 2 && S1.C.hppKeluarPerKg === 9000 && S1.C.lapisan[0].harga === 9000, JSON.stringify(S1.C.lapisan));
-ok('nyala: wadah aktif (Wadah W1) tetap rata-rata — tanpa lapisan (owner: wadah campuran)', S1['Wadah W1'] && S1['Wadah W1'].metode === undefined && dekat(S1['Wadah W1'].hppTerakhirPerKg, 14000), JSON.stringify(S1['Wadah W1']));
+ok('nyala: wadah aktif (Wadah W1) ikut FIFO (SBW-3, owner 8 Des) — satu lapisan isi ulang 2 Okt 20 kg @14.000, nilai 280.000', S1['Wadah W1'] && S1['Wadah W1'].metode === 'fifo' && S1['Wadah W1'].lapisan.length === 1 && S1['Wadah W1'].lapisan[0].kg === 20 && S1['Wadah W1'].lapisan[0].harga === 14000 && dekat(S1['Wadah W1'].sisaKg * S1['Wadah W1'].hppTerakhirPerKg, 280000), JSON.stringify(S1['Wadah W1']));
 var N30 = hitungStokKarungPerMerk('2026-09-30');
 ok('buku sampai 30 Sep (sebelum saklar) tetap rata-rata — bulan lalu tidak berubah', N30.A.metode === undefined && dekat(N30.A.hppTerakhirPerKg, 11000) && N30.A.sisaKg === 150, JSON.stringify(N30.A));
 var N1 = hitungStokKarungPerMerk('2026-10-01');
@@ -77,8 +79,7 @@ var it = pecahItemsWadah([{ jenis: 'karung', merkSumber: 'A', totalKg: 100, harg
   { jenis: 'repacking', merkSumber: 'A', totalKg: 60, hargaTotal: 800000, hppTotalSaatJual: 2, biayaKemasanRepack: 500 },
   { jenis: 'kemasan', namaProduk: 'X', ukuranKemasan: 5, jumlahUnit: 1, totalKg: 5, hargaTotal: 70000, hppTotalSaatJual: 65000 }], {});
 ok('nota: baris 1 (100 kg) = 100 × 11.000; baris 2 (60 kg) = 50 × 11.000 + 10 × 13.000 + wadah Rp500; kemasan tidak disentuh', it[0].hppTotalSaatJual === 1100000 && it[1].hppTotalSaatJual === 680500 && it[2].hppTotalSaatJual === 65000, it.map(function (x) { return x.hppTotalSaatJual; }).join(' · '));
-var itW = pecahItemsWadah([{ jenis: 'literan', merkSumber: 'Wadah W1', totalKg: 8.2, hargaTotal: 120000, hppTotalSaatJual: 114800 }], {});
-ok('nota: literan wadah aktif (kunci Wadah …) = rata-rata, tidak disentuh FIFO (owner: wadah campuran)', itW[0].hppTotalSaatJual === 114800, itW[0].hppTotalSaatJual);
+// (nota literan WADAH: bagian 10 — SBW-3)
 
 // ---- 5. adukan: bahan = karung terlama, dua baris merek sama berurutan
 var ad = hitungAdukan({ bahan: [{ merk: 'A', kg: 100 }, { merk: 'A', kg: 60 }], hasil: [] });
@@ -139,6 +140,52 @@ ok('simpan Atur Barang masuk tidak menghapus saklar FIFO (dokumen catatStok disa
 pasok('aturanToko', [{ id: 'catatStok', tanggal: '2026-10-05', jam: '11:00', modalFifoMulai: '' }]);
 var S3 = hitungStokKarungPerMerk();
 ok('saklar dimatikan: rata-rata lagi, tanpa lapisan', S3.A.metode === undefined && dekat(S3.A.hppTerakhirPerKg, 3500000 / 300));
+
+// ---- 10. SBW-3 (owner 8 Des 2026, "Literan FIFO jangan pakai average"): buku wadah literan ikut FIFO — lapisannya = isi ulang berurutan, isi yang masuk
+// duluan keluar duluan. Wadah W1 lahir 30 Sep (0 kg); isi ulang 2 Okt 20 kg dari B @14.000 (KOTAK) dan 4 Okt 30 kg dari C @9.000; 5 Okt terjual 12 kg.
+pasok('aturanToko', SAKLAR);
+pasok('batchMasuk', KOTAK.batchMasuk.concat([{ id: 7, tanggal: '2026-09-30', jam: '20:00', pemasok: 'LAHIR BUKU', caraBayar: 'tunai', biayaBongkar: 0, stokAwal: true, lahirBuku: true,
+  merkList: [{ id: '1', merk: 'Wadah W1', satuan: 'lahir', beratKarung: 0, jumlahKarung: 0, totalKg: 0, hargaPerKg: 0, subtotalHarga: 0, stokWadah: 'W1' }] }]));
+pasok('wadahLiteran', [{ id: 'a1', tanggal: '2026-09-30', jam: '20:00', tipe: 'atur', daftar: ['W1'], penuhKg: 50, puncakKg: 60, isiUlangKg: 45, takarKg: 1.8, susutWajarKg: 1 }]);
+pasok('produksiKemasan', KOTAK.produksiKemasan.concat([{ id: 10, tanggal: '2026-10-04', jam: '08:00', merkSumber: 'C', namaProduk: 'Wadah W1', ukuranKemasan: 30, jumlahUnit: 1, kgDipakai: 30, hppSumberPerKgDipakai: 9000, hppPerUnit: 270000,
+  sumberList: [{ merk: 'C', kg: 30 }], jadiKarungUtuh: true, merkTujuan: 'Wadah W1', dariTakar: true, biayaKemasan: 0, upahRepacking: 0 }]));
+pasok('penjualan', KOTAK.penjualan.concat([{ id: 'jw1', tanggal: '2026-10-05', jam: '09:00', caraBayar: 'Tunai', jenis: 'literan', merkSumber: 'Wadah W1', dariWadah: 'W1', namaProduk: 'W1', totalKg: 12, jumlahLiter: 12, hargaTotal: 180000, hppTotalSaatJual: 132000 }]));
+var SW = hitungStokKarungPerMerk()['Wadah W1'];
+ok('SBW-3 buku wadah: lapisan isi ulang 2 Okt 20 kg @14.000 · 4 Okt 30 kg @9.000; 12 kg keluar → sisa 38 kg = 8 × 14.000 + 30 × 9.000 = 382.000, keluar berikutnya 14.000/kg; angka lama rata-rata seumur buku 11.000 tetap dibawa',
+  SW.metode === 'fifo' && SW.lapisan.length === 2 && SW.lapisan[0].kg === 20 && SW.lapisan[0].harga === 14000 && SW.lapisan[1].kg === 30 && SW.lapisan[1].harga === 9000 && dekat(SW.posKeluar, 12) && SW.sisaKg === 38
+  && dekat(SW.sisaKg * SW.hppTerakhirPerKg, 382000) && SW.hppKeluarPerKg === 14000 && dekat(SW.hppRataPerKg, 11000), JSON.stringify(SW));
+var SS = hitungStokKarungPerMerk(), lainW = 0; Object.keys(SS).forEach(function (m) { if (m !== 'Wadah W1') lainW += SS[m].sisaKg * SS[m].hppTerakhirPerKg; });
+ok('SBW-3 neraca: wadah 38 kg dinilai lapisannya 382.000 (bukan 38 × rata-rata 11.000 = 418.000)', Math.abs(hitungNeraca().nilaiSack - lainW - 382000) <= 1, hitungNeraca().nilaiSack - lainW);
+ok('SBW-3 modal wadah di rak & Harga = isi terlama 14.000/kg (dulu rata-rata 11.000)', dekat(wbModalPerKg('W1'), 14000), wbModalPerKg('W1'));
+var itW = function () { return pecahItemsWadah([{ jenis: 'literan', dariWadah: 'W1', merkSumber: 'Wadah W1', namaProduk: 'W1', totalKg: 10, jumlahLiter: 10, hargaTotal: 150000, hppTotalSaatJual: 1, kemasanLiteran: 'paperbag10l', biayaKemasanLiteran: 400, jumlahKemasanLiteranDipakai: 1 },
+  { jenis: 'literan', dariWadah: 'W1', merkSumber: 'Wadah W1', namaProduk: 'W1', totalKg: 5, jumlahLiter: 5, hargaTotal: 75000, hppTotalSaatJual: 1 }], {}); };
+var NW = itW();
+ok('SBW-3 nota: takaran 10 kg = 8 × 14.000 + 2 × 9.000 = 130.000 (+ kantong 400); takaran 5 kg sesudahnya di nota yang sama = 5 × 9.000 = 45.000', NW.length === 2 && NW[0].merkSumber === 'Wadah W1' && NW[0].hppTotalSaatJual === 130400 && NW[1].hppTotalSaatJual === 45000, NW.map(function (r) { return r.merkSumber + ' ' + r.totalKg + ' ' + r.hppTotalSaatJual; }).join(' · '));
+// keranjang (pagar nego & untung baris membaca modal ini): baris kedua dari wadah yang sama mulai sesudah baris pertama (kgFifoSebelum)
+var cW = { jalur: 'literan', kunci: 'W1', nama: 'W1', harga: 15000, satuan: 'L', rasio: 1, wadahLiteran: true, hppPerKg: wbModalPerKg('W1') };
+var sK = { pilih: cW, keranjang: [], urutBaris: 0, antrean: [], ketik: '' };
+var m1 = masukkan(sK, 10); if (m1.keranjang) { sK.keranjang = m1.keranjang; sK.urutBaris = m1.urutBaris; }
+var m2 = masukkan(sK, 5); if (m2.keranjang) { sK.keranjang = m2.keranjang; sK.urutBaris = m2.urutBaris; }
+var modalK = sK.keranjang.map(function (b) { return b.trx.hppTotalSaatJual - (b.trx.biayaKemasanLiteran || 0); });
+ok('SBW-3 keranjang: 10 L wadah = 130.000; 5 L berikutnya = 45.000 (mulai sesudah baris pertama)', modalK.length === 2 && modalK[0] === 130000 && modalK[1] === 45000, JSON.stringify(modalK) + ' ' + (m1.kabar || '') + ' / ' + (m2.kabar || ''));
+var u0 = sK.keranjang.length === 2 ? bangunUlang(sK.keranjang[0], cW, 10, sK) : null; var u1 = sK.keranjang.length === 2 ? bangunUlang(sK.keranjang[1], cW, 5, sK) : null;
+ok('SBW-3 keranjang dibangun ulang: baris pertama tetap 130.000, baris kedua tetap 45.000', !!(u0 && u1) && u0.hppTotalSaatJual - (u0.biayaKemasanLiteran || 0) === 130000 && u1.hppTotalSaatJual - (u1.biayaKemasanLiteran || 0) === 45000, u0 && u1 && [u0.hppTotalSaatJual, u1.hppTotalSaatJual].join(' · '));
+// bongkar: susut = isi terlama, pindah ke karung wadah mulai sesudahnya → keduanya = seluruh nilai buku wadah
+var nId = 600; var WB = { tanggal: '2026-10-06', jam: '20:00', idUnik: function () { return ++nId; } };
+var bongkar = function (kg) { var B = wbSusunBongkar('W1', kg, 'contoh', WB, true); var ps = (B.dokumen || []).find(function (d) { return d.koleksi === 'penyesuaianStok'; }); var pd = (B.dokumen || []).find(function (d) { return d.koleksi === 'produksiKemasan'; });
+  return { tolak: B.tolak || '', sel: ps ? ps.data.nilaiRp : null, pindah: pd ? pd.data.hppPerUnit : null, kabar: B.patch ? B.patch.kabar : '' }; };
+var BK = bongkar('36'), BL = bongkar('40');
+ok('SBW-3 bongkar 38 kg ditimbang 36: susut 2 kg = isi terlama −28.000; 36 kg ke karung wadah = 6 × 14.000 + 30 × 9.000 = 354.000 (Σ = nilai buku 382.000)', BK.sel === -28000 && dekat(BK.pindah, 354000) && /laba −Rp28\.000/.test(BK.kabar), JSON.stringify(BK));
+ok('SBW-3 bongkar ditimbang 40: lebih 2 kg kembali ke depan +28.000; 40 kg ke karung wadah = 10 × 14.000 + 30 × 9.000 = 410.000 (Σ = 382.000)', BL.sel === 28000 && dekat(BL.pindah, 410000), JSON.stringify(BL));
+// cocokkan wadah (Stok › Cocokkan › Wadah literan, ccSusunWadah nilaiAlokasi): selisih buku wadah dinilai dari depan antrean, sama dengan bongkar (tinjauan SBW-3)
+var cocokW = function () { var R = susunCocok('wadah', { 'wadah|W1': '36' }, {}, {}); var b = R.baris.find(function (x) { return x.kunci === 'wadah|W1'; }); return b ? { sel: b.selisih, rp: b.rp, alok: b.alokasi } : null; };
+var CW = cocokW();
+ok('SBW-3 cocokkan wadah 38 kg dihitung 36: selisih 2 kg buku wadah = isi terlama −28.000 (bukan rata-rata −22.000)', !!CW && CW.sel === -2 && CW.rp === -28000 && JSON.stringify(CW.alok) === '{"Wadah W1":-2}', JSON.stringify(CW));
+// saklar mati = rata-rata seumur buku, persis cara lama
+pasok('aturanToko', [{ id: 'catatStok', tanggal: '2026-10-05', jam: '11:00', modalFifoMulai: '' }]);
+var SWm = hitungStokKarungPerMerk()['Wadah W1']; var NWm = itW(); var BKm = bongkar('36');
+var CWm = cocokW(); ok('SBW-3 saklar mati: cocokkan wadah selisih 2 kg = 2 × rata-rata 11.000 = −22.000 (rumus lama)', !!CWm && CWm.rp === -22000, JSON.stringify(CWm));
+ok('SBW-3 saklar mati: wadah rata-rata 11.000, tanpa lapisan; nota 10 kg = 110.000 + 400, 5 kg = 55.000; bongkar susut 2 kg = −22.000 (rumus lama)', SWm.metode === undefined && dekat(SWm.hppTerakhirPerKg, 11000) && NWm[0].hppTotalSaatJual === 110400 && NWm[1].hppTotalSaatJual === 55000 && dekat(wbModalPerKg('W1'), 11000) && BKm.sel === -22000 && dekat(BKm.pindah, 396000), NWm.map(function (r) { return r.hppTotalSaatJual; }).join(' · ') + ' ' + JSON.stringify(BKm));
 print(JSON.stringify({ lulus: lulus, gagal: gagal }));
 """
 
@@ -152,17 +199,27 @@ var MATI = JSON.parse(JSON.stringify(hitungStokKarungPerMerk()));
 var MATI_B = JSON.parse(JSON.stringify(hitungStokKarungPerMerk(BESOK)));
 pasok('aturanToko', aturan.concat([Object.assign({}, catat, { modalFifoMulai: BESOK })]));
 // buku dihitung SAMPAI hari saklar (besok) — hari ini saklar yang dijadwalkan belum berlaku
-var NYALA = hitungStokKarungPerMerk(BESOK); var HARI_INI = hitungStokKarungPerMerk(); var beda = [], n = 0, nilaiMati = 0, nilaiNyala = 0, wadah = 0, fifo = 0, hariIniFifo = 0, tanpaLapisBerisi = [];
+var NYALA = hitungStokKarungPerMerk(BESOK); var HARI_INI = hitungStokKarungPerMerk(); var beda = [], n = 0, nilaiMati = 0, nilaiNyala = 0, wadah = 0, wadahFifo = 0, fifo = 0, hariIniFifo = 0, tanpaLapisBerisi = [];
 Object.keys(HARI_INI).forEach(function (m) { if (HARI_INI[m].metode) hariIniFifo++; });
-Object.keys(MATI_B).forEach(function (m) { var a = MATI_B[m], b = NYALA[m]; if (b.metode === 'fifo') fifo++; else if (!/^Wadah /.test(m) && a.sisaKg > 0.005) tanpaLapisBerisi.push(m); if (/^Wadah /.test(m)) { wadah++; if (b.metode) beda.push(m + ' wadah ikut FIFO'); return; }
+// SBW-3 (owner 8 Des 2026): buku wadah ikut FIFO — nilainya pun tidak boleh melompat saat saklar dinyalakan (lapisan buka = sisa × rata-rata saat itu)
+Object.keys(MATI_B).forEach(function (m) { var a = MATI_B[m], b = NYALA[m]; if (b.metode === 'fifo') fifo++; else if (a.sisaKg > 0.005) tanpaLapisBerisi.push(m); if (/^Wadah /.test(m)) { wadah++; if (b.metode === 'fifo') wadahFifo++; }
   n++; var va = a.sisaKg * a.hppTerakhirPerKg, vb = b.sisaKg * b.hppTerakhirPerKg; nilaiMati += va; nilaiNyala += vb;
   if (Math.abs(va - vb) > 1 || a.sisaKg !== b.sisaKg) beda.push(m + ' ' + Math.round(va) + ' → ' + Math.round(vb)); });
 // pembanding (bukan keputusan): seandainya saklar menyala sejak 15 Sep — nilai rak sekarang FIFO vs rata-rata
 pasok('aturanToko', aturan.concat([Object.assign({}, catat, { modalFifoMulai: '2026-09-15' })]));
-var F15 = hitungStokKarungPerMerk(); var nilaiF15 = 0; Object.keys(F15).forEach(function (m) { if (!/^Wadah /.test(m)) nilaiF15 += F15[m].sisaKg * F15[m].hppTerakhirPerKg; });
+var F15 = hitungStokKarungPerMerk(); var nilaiF15 = 0; Object.keys(F15).forEach(function (m) { nilaiF15 += F15[m].sisaKg * F15[m].hppTerakhirPerKg; });   // SBW-3: wadah ikut (nilaiMati juga)
 pasok('aturanToko', CAD.aturanToko || []);
 var ASLI = hitungStokKarungPerMerk(); var bedaAsli = Object.keys(ASLI).filter(function (m) { return JSON.stringify(ASLI[m]) !== JSON.stringify(MATI[m]); });
-print(JSON.stringify({ n: n, fifo: fifo, tanpaLapisBerisi: tanpaLapisBerisi, hariIniFifo: hariIniFifo, wadah: wadah, beda: beda, nilaiMati: Math.round(nilaiMati), nilaiNyala: Math.round(nilaiNyala), bedaAsli: bedaAsli, nilaiF15: Math.round(nilaiF15), saklarToko: mfMulaiDari(CAD.aturanToko || []) }));
+// SBW-3: buku wadah ber-FIFO di data toko — posisi depan antrean mesin (Σ lapisan − sisa) = Σ kg yang KELUAR sejak hari mulai menurut kejadiannya sendiri
+// (nota literan, pindah buku keluar, cocokkan); beda = ada isi ulang yang tidak jadi lapisan / kejadian keluar yang tidak dihitung
+var wadahPosisi = [], wadahUrut = 0;
+Object.keys(ASLI).forEach(function (K) { var st = ASLI[K]; if (!/^Wadah /.test(K) || st.metode !== 'fifo') return; wadahUrut++; var mulai = st.fifoMulai, kg = 0;
+  ambilPenjualan().forEach(function (p) { if (p.merkSumber === K && ['karung', 'literan', 'repacking'].indexOf(p.jenis) >= 0 && (p.tanggal || '') >= mulai) kg += p.totalKg || 0; });
+  ambilProduksiBerlaku().forEach(function (pr) { if ((pr.tanggal || '') < mulai) return; if (Array.isArray(pr.sumberList) && pr.sumberList.length) pr.sumberList.forEach(function (s) { if (s.merk === K) kg += s.kg || 0; }); else if (pr.merkSumber === K) kg += pr.kgDipakai || 0; });
+  ambilPenyesuaianStok().forEach(function (o) { if (o.merk === K && (o.tanggal || '') >= mulai) kg -= o.selisihKg || 0; });
+  ambilRetur().forEach(function (r) { if (r.jenisAsal === 'karung' && r.kondisi === 'utuh' && r.merkSumber === K && (r.tanggal || '') >= mulai) kg -= r.totalKg || 0; });
+  if (Math.abs(kg - st.posKeluar) > 0.05) wadahPosisi.push('wadah ke-' + wadahUrut + ' ' + Math.round(kg * 100) / 100 + ' ≠ ' + Math.round(st.posKeluar * 100) / 100); });
+print(JSON.stringify({ n: n, fifo: fifo, tanpaLapisBerisi: tanpaLapisBerisi, hariIniFifo: hariIniFifo, wadah: wadah, wadahFifo: wadahFifo, wadahAsli: wadahUrut, wadahPosisi: wadahPosisi, beda: beda, nilaiMati: Math.round(nilaiMati), nilaiNyala: Math.round(nilaiNyala), bedaAsli: bedaAsli, nilaiF15: Math.round(nilaiF15), saklarToko: mfMulaiDari(CAD.aturanToko || []) }));
 """
 
 
@@ -187,10 +244,18 @@ if __name__ == '__main__':
             'lapisan buka dinilai harga terbaru, bukan rata-rata saat saklar (nilai rak melompat)': js.replace("kg: b.sisaKg, harga: b.hppTerakhirPerKg || 0, asal: 'buka'", "kg: b.sisaKg, harga: b.hargaTerakhirPerKg || 0, asal: 'buka'"),
             'buku sebelum hari saklar ikut FIFO (bulan lalu berubah)': js.replace("find((m) => d >= m.mulai && (!m.selesai || d <= m.selesai))", "find((m) => (!m.selesai || d <= m.selesai))"),
             'saklar yang dijadwalkan ke depan sudah berlaku hari ini': js.replace("const d = sampai || mfHariIni();", "const d = sampai || '9999-12-31';"),
-            'nota tidak memakai modal FIFO (angka keranjang apa adanya)': js.replace("const st = stok[r.merkSumber]; if (!st || st.metode !== 'fifo' || r.dariWadah", "const st = null; if (!st || st.metode !== 'fifo' || r.dariWadah"),
+            'nota tidak memakai modal FIFO (angka keranjang apa adanya)': js.replace("const st = stok[r.merkSumber]; if (!st || st.metode !== 'fifo' || ['karung'", "const st = null; if (!st || st.metode !== 'fifo' || ['karung'"),
             'nota: dua baris merek sama mengambil dari depan yang sama': js.replace("fifoAmbil[r.merkSumber] = (fifoAmbil[r.merkSumber] || 0) + kg;\n  });\n  return out;", "\n  });\n  return out;"),
             'nota: kantong / wadah repack hilang dari modal': js.replace("+ (r.biayaKemasanLiteran || 0) + (r.biayaKemasanRepack || 0);", ";"),
-            'wadah ikut FIFO (owner: wadah campuran rata-rata)': js.replace("export const mfWadah = (merk) => /^Wadah /.test(String(merk || ''));", "const mfWadah = (merk) => false;").replace("const mfWadah = (merk) => /^Wadah /.test(String(merk || ''));", "const mfWadah = (merk) => false;"),
+            'SBW-3: buku wadah dilewati FIFO (rata-rata seumur buku, cara lama)': js.replace("  Object.keys(hasil).forEach((merk) => {\n    const h = hasil[merk];", "  Object.keys(hasil).forEach((merk) => {\n    if (/^Wadah /.test(String(merk))) return;\n    const h = hasil[merk];"),
+            'SBW-3: nota literan wadah kembali rata-rata (dilewati gelung FIFO)': js.replace("r.hppTotalSaatJual = Math.round(hppKeluar(stok[x.merk], x.kg)) + (k === 0", "r.hppTotalSaatJual = Math.round(x.kg * ((stok[x.merk] || {}).hppRataPerKg || 0)) + (k === 0").replace("if (!st || st.metode !== 'fifo' || ['karung', 'literan', 'repacking'].indexOf(r.jenis) < 0) return;", "if (!st || st.metode !== 'fifo' || r.dariWadah || ['karung', 'literan', 'repacking'].indexOf(r.jenis) < 0) return;"),
+            'SBW-3: nota — takaran kedua wadah yang sama mengambil dari depan yang sama': js.replace("if (!st || st.metode !== 'fifo' || ['karung', 'literan', 'repacking'].indexOf(r.jenis) < 0) return;", "if (!st || st.metode !== 'fifo' || r.dariWadah || ['karung', 'literan', 'repacking'].indexOf(r.jenis) < 0) return;"),
+            'SBW-3: keranjang — baris wadah kedua mengabaikan baris di depannya': js.replace("hppKeluar(stok[x.merk], x.kg, sudahPer(x.merk))", "hppKeluar(stok[x.merk], x.kg, 0)"),
+            'SBW-3: keranjang — kgFifoSebelum melewatkan baris literan wadah': js.replace("if (t.jenis === 'literan' && t.dariWadah) { wbPecahanBaris(t, t.dariWadah).forEach((x) => { if (x.merk === merk) kg += x.kg; }); continue; }", "if (t.jenis === 'literan' && t.dariWadah) continue;"),
+            'SBW-3: modal wadah di rak / Harga = rata-rata': js.replace("const hpp = (m) => hppKeluarPerKg(stok[m]);", "const hpp = (m) => { const x = stok[m] || {}; return x.hppRataPerKg !== undefined ? x.hppRataPerKg : (x.hppTerakhirPerKg || 0); };"),
+            'SBW-3: bongkar — susut dinilai rata-rata sisa, bukan isi terlama': js.replace("const rpSel = st && st.metode === 'fifo' ? Math.round(nilaiSelisihKg(st, sel)) : Math.round(sel * hpp);", "const rpSel = Math.round(sel * hpp);"),
+            'SBW-3: bongkar — pindah ke karung wadah mulai dari depan (susut terhitung dua kali)': js.replace("ke karung wadahnya' }, ambilB));", "ke karung wadahnya' }));"),
+            'SBW-3: cocokkan wadah menilai selisih buku wadah rata-rata (komentar lama "wadah = rata-rata")': js.replace("return st && st.metode === 'fifo' ? nilaiSelisihKg(st, kg) : kg * modal(m); };", "return st && st.metode === 'fifo' && !/^Wadah /.test(m) ? nilaiSelisihKg(st, kg) : kg * modal(m); };"),
             'adukan: modal bahan rata-rata': js.replace("hpp: st ? hppKeluarPerKg(st, kg, sudah) : 0, nilai: st ? hppKeluar(st, kg, sudah) : 0", "hpp: st ? (st.hppRataPerKg || st.hppTerakhirPerKg || 0) : 0, nilai: st ? (st.hppRataPerKg || st.hppTerakhirPerKg || 0) * kg : 0"),
             'takar ke wadah: modal rata-rata': js.replace("const v = hppKeluar(st, x.kg, fifoAmbil[x.merk]);", "const v = x.kg * ((st || {}).hppRataPerKg || 0);"),
             'selisih lebih dinilai dari belakang antrean': js.replace("return s < 0 ? -mfIrisan(st.lapisan, p, p - s) : mfIrisan(st.lapisan, p - s, p);", "return s < 0 ? -mfIrisan(st.lapisan, p, p - s) : s * (st.hppTerakhirPerKg || 0);"),
@@ -220,10 +285,12 @@ if __name__ == '__main__':
         h, e = jalan("var __KINI = new Date('%sT20:00:00+07:00').getTime(); Date.now = function () { return __KINI; };\nvar BESOK = '%s';\n" % (tgl, besok) + js + '\nvar CAD = ' + json.dumps(c) + ';\n' + ASAP)
         if h is None: print('ASAP DATA TOKO: JSC JATUH ' + e); g.append('asap')
         else:
-            print('ASAP DATA TOKO (%s): saklar toko %s · saklar dijadwalkan %s (hari ini masih rata-rata: %s): %d merek karung (%d berlapis FIFO, sisanya stok 0/minus tanpa kedatangan baru), nilai rak Rp%s → Rp%s, beda per merek: %s · %d wadah tetap rata-rata · saklar mati = mesin tanpa setelan: %s'
+            print('ASAP DATA TOKO (%s): saklar toko %s · saklar dijadwalkan %s (hari ini masih rata-rata: %s): %d buku (%d berlapis FIFO, sisanya stok 0/minus tanpa kedatangan baru), nilai rak Rp%s → Rp%s, beda per buku: %s · %d wadah, %d berlapis isi ulang (SBW-3) · saklar mati = mesin tanpa setelan: %s'
                   % (os.path.basename(cad[-1]), h['saklarToko'] or 'MATI', besok, 'ya' if not h['hariIniFifo'] else 'TIDAK', h['n'], h['fifo'], format(h['nilaiMati'], ',').replace(',', '.'), format(h['nilaiNyala'], ',').replace(',', '.'),
-                     ', '.join(h['beda']) or 'nihil', h['wadah'], 'sama persis' if not h['bedaAsli'] else 'BEDA ' + ', '.join(h['bedaAsli'][:5])))
-            print('   pembanding (bukan keputusan): seandainya FIFO sejak 15 Sep, nilai rak karung sekarang Rp%s (rata-rata Rp%s)' % (format(h['nilaiF15'], ',').replace(',', '.'), format(h['nilaiMati'], ',').replace(',', '.')))
+                     ', '.join(h['beda']) or 'nihil', h['wadah'], h['wadahFifo'], 'sama persis' if not h['bedaAsli'] else 'BEDA ' + ', '.join(h['bedaAsli'][:5])))
+            print('   SBW-3 saklar toko: %d buku wadah ber-FIFO; depan antrean = Σ kg keluar sejak hari mulai: %s' % (h['wadahAsli'], 'cocok semua' if not h['wadahPosisi'] else 'BEDA ' + ', '.join(h['wadahPosisi'])))
+            if h['wadahPosisi']: g.append('asap: depan antrean buku wadah ≠ kejadian keluarnya')
+            print('   pembanding (bukan keputusan): seandainya FIFO sejak 15 Sep, nilai rak karung + wadah sekarang Rp%s (rata-rata Rp%s)' % (format(h['nilaiF15'], ',').replace(',', '.'), format(h['nilaiMati'], ',').replace(',', '.')))
             if h['beda'] or abs(h['nilaiMati'] - h['nilaiNyala']) > 1: g.append('asap: nilai rak melompat saat saklar dinyalakan')
             if h['hariIniFifo'] or h['tanpaLapisBerisi']: g.append('asap: saklar terjadwal sudah berlaku hari ini / merek berisi tanpa lapisan: ' + ', '.join(h['tanpaLapisBerisi']))
             if h['bedaAsli'] and not h['saklarToko']: g.append('asap: saklar mati tetapi mesin berbeda')

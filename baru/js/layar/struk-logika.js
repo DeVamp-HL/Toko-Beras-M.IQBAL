@@ -6,8 +6,9 @@
 // Yang dicetak = teks yang sama lewat dialog cetak perangkat (printer struk tertanam baru ada di tablet karyawan, belum dibangun).
 import { ambilPenjualanSemua, ambilRetur, ambilStrukKeluar, ambilPiutangMutasi, cacheMentah, tolakKunci } from '../data/toko.js';
 import { hitungPiutang } from '../mesin/beku.js';
-import { kunciPelanggan, bakuCaraBayar, formatTanggal, isoKeTanggal, penjualanMasihBerlaku } from '../mesin/pembantu.js';
-import { RP, hariIniIso, LEBIH_AMBANG, pecahLebih } from '../inti/format.js';
+// paket 8 Des (owner 5 Des 2026): + label buku kantong & bonusBaris — bonus bebas & kantong literan pilihan kasir di struk & Riwayat
+import { kunciPelanggan, bakuCaraBayar, formatTanggal, isoKeTanggal, penjualanMasihBerlaku, LABEL_BAHAN_KEMASAN, LABEL_BAHAN_LITERAN } from '../mesin/pembantu.js';
+import { RP, hariIniIso, LEBIH_AMBANG, pecahLebih, bonusBaris } from '../inti/format.js';
 // B2 (owner 17 Nov 2026): alamat pembeli di faktur dibaca dari kartu pelanggan
 import { fkKartu } from './faktur-logika.js';
 // B3 (owner 18 Nov 2026): ongkir antar = baris struk sendiri (kolom ongkirAntar menempel di satu baris nota), surat jalan & bayar di tempat
@@ -18,6 +19,8 @@ import { tkWaNomor } from './tanda-kenal-logika.js';
 import { capHitung, capTeks } from './cap-logika.js';
 // owner 26 Nov 2026: karcis ambil nanti — barang titipan nota ini di struknya
 import { abBarisStruk } from './ambil-logika.js';
+// B2 (owner 8 Des 2026): struk menyebut nama TAMPIL pembeli (kunci tetap nama tercatat)
+import { ntTampil } from './nama-tampil-logika.js';
 
 export const ST_HARI = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
 export const ST_KOLOM = { 58: 30, 80: 42 };
@@ -61,9 +64,11 @@ export function susunAturStruk(isi, w) {
 }
 
 // ---------- nota ----------
-/** Jumlah & satuan satu baris (jumlahTrx sistem lama + jenis baru: wadah = lembar). null = tidak berjumlah. */
+/** Jumlah & satuan satu baris (jumlahTrx sistem lama + jenis baru: wadah = lembar). null = tidak berjumlah.
+ *  JLC-3: kemasan = yang DIBAYAR. jumlahUnit sudah termasuk unit bonus (stok & modal ikut bonus, uang tidak), jadi bonus dikurangkan di sini —
+ *  kalau tidak, struk tercetak "4 kemasan × 54.000" untuk 3 dibayar @72.000 + 1 bonus (angka contoh), padahal bonusnya sudah punya baris sendiri. */
 export function jumlahBaris(p) {
-  if (p.jenis === 'kemasan') return { nilai: p.jumlahUnit || 0, satuan: 'kemasan' };
+  if (p.jenis === 'kemasan') return { nilai: Math.max(0, (p.jumlahUnit || 0) - (p.bonusUnit || 0)), satuan: 'kemasan' };
   if (p.jenis === 'karung') return { nilai: p.jumlahKarung || 0, satuan: 'karung' };
   if (p.jenis === 'literan') return { nilai: p.jumlahLiter || 0, satuan: 'L' };
   if (p.jenis === 'repacking') return { nilai: p.totalKg || 0, satuan: 'kg' };
@@ -75,34 +80,76 @@ export function gabungTakaran(baris) {
   const out = []; const peta = {};
   (baris || []).forEach((p) => { if (!p.takaranId) { out.push(p); return; } const k = String(p.takaranId); const g = peta[k];
     if (!g) { peta[k] = Object.assign({}, p); out.push(peta[k]); return; }
-    ['jumlahLiter', 'totalKg', 'hargaTotal', 'hppTotalSaatJual', 'potonganTransaksi', 'pembulatan', 'nilaiBarangPengganti'].forEach((f) => { if (p[f] !== undefined || g[f] !== undefined) g[f] = Math.round(((g[f] || 0) + (p[f] || 0)) * 1000) / 1000; });
+    // paket 8 Des: bonus liter & nilai bonusnya dibagi per merek asal juga (pecahItemsWadah) — ikut dijumlah
+    ['jumlahLiter', 'totalKg', 'hargaTotal', 'hppTotalSaatJual', 'potonganTransaksi', 'pembulatan', 'nilaiBarangPengganti', 'bonusLiter', 'bonusNilai'].forEach((f) => { if (p[f] !== undefined || g[f] !== undefined) g[f] = Math.round(((g[f] || 0) + (p[f] || 0)) * 1000) / 1000; });
     // 39b no. 14 tinjauan T3: tanda "jual dulu, tandai" kini hanya di pecahan merek yang kurang — yang digabung ikut membawanya (dulu cuma atribut baris pertama)
     if (p.perluCocokkan) { g.perluCocokkan = true; g.selisihKg = Math.round(((Number(g.selisihKg) || 0) + (Number(p.selisihKg) || 0)) * 100) / 100; } });
   return out;
 }
+// B4 (owner 8 Des 2026): kemasan hasil adukan berukuran karung (50 & 25 kg) ditulis "karung" di struk — "Kembang karung 25 kg", bukan "Kembang 25 kg"
+// (pembeli membawa pulang karung, sama dengan baris karung utuh). Ukuran kemasan lain tetap "Kembang 5 kg".
+export const ST_UKURAN_KARUNG = [50, 25];
+/** B4 betulkan: teks CARI satu baris = nama struk + bentuk lama kemasan 50/25 kg ("Kembang 25 kg") — ketikan cara lama ("kembang 25") tetap menemukan notanya. */
+export function namaBarisCari(p) {
+  const n = namaBaris(p);
+  return p.jenis === 'kemasan' && ST_UKURAN_KARUNG.indexOf(Number(p.ukuranKemasan)) >= 0 ? n + ' ' + (p.namaProduk || p.merkSumber || 'Penjualan') + ' ' + Number(p.ukuranKemasan) + ' kg' : n;
+}
+/** paket 8 Des: nama kantong dari label buku mesin beku — bentuk SAMA dengan layar Jual (wadah-jual-logika daftarJenisWadah, dijaga uji_kantong_bonus_bebas.py)
+ *  tanpa mengimpor modul wadah: "Kantong Kembang 10 kg", "Paper bag 5 liter", "Karung bekas". */
+export function stNamaKantong(jenis) {
+  const j = String(jenis || ''); if (LABEL_BAHAN_LITERAN[j]) return LABEL_BAHAN_LITERAN[j];
+  const m = /^(\d+)kg_/.exec(j); const lb = LABEL_BAHAN_KEMASAN[j]; if (!m || !lb) return j || 'kantong';
+  const merk = String(lb).replace(/^\d+\s*kg\s*—\s*/, '').replace(/\s*\(gabungan lama\)$/, '');
+  return 'Kantong ' + merk + ' ' + Number(m[1]) + ' kg' + (/\(gabungan lama\)$/.test(String(lb)) ? ' (gabungan lama)' : '');
+}
+/** paket 8 Des: bonus satu baris nota → null | { bayar (jumlah yang dibayar), teks "+2 L bonus (gratis)" } — kemasan "+1 bonus (gratis)" seperti dulu, karung "+1 karung …". */
+export function stBonus(p) {
+  if (!p || ['kemasan', 'literan', 'karung'].indexOf(p.jenis) < 0) return null; const B = bonusBaris(p); if (!(B.bonus > 0)) return null;
+  const n = p.jenis === 'kemasan' ? Number(p.bonusUnit) : p.jenis === 'literan' ? Number(p.bonusLiter) : Number(p.bonusKarung) > 0 ? Number(p.bonusKarung) : Number(p.bonusLiter);
+  const sat = p.jenis === 'kemasan' ? '' : p.jenis === 'karung' && Number(p.bonusKarung) > 0 ? ' karung' : ' L';
+  return { bayar: B.bayar, teks: '+' + String(Math.round(n * 1000) / 1000).replace('.', ',') + sat + ' bonus (gratis)' };
+}
+/** paket 8 Des: kantong literan GRATIS yang DIPILIH kasir → "Kantong Kembang 10 kg (gratis)" / "… × 2 (gratis)"; '' bila kantong otomatis (aturan lama, struk tidak berubah).
+ *  Paket 9 Des (owner 9 Des 2026): kalimat yang sama untuk kantong toko liter BONUS baris karung (selalu dipilih kasir — bawaan karung tanpa kantong). */
+export function stKantongTeks(p) {
+  if (!p || (p.jenis !== 'literan' && p.jenis !== 'karung') || !p.kantongDipilih || !p.kemasanLiteran) return '';
+  const n = Number(p.jumlahKemasanLiteranDipakai) || 1; return stNamaKantong(p.kemasanLiteran) + (n > 1 ? ' × ' + n : '') + ' (gratis)';
+}
 /** Nama baris untuk struk (namaSingkatTrx sistem lama, dengan jenis baru). */
 export function namaBaris(p) {
   const nama = p.namaProduk || p.merkSumber || 'Penjualan';
+  if (p.jenis === 'kemasan' && ST_UKURAN_KARUNG.indexOf(Number(p.ukuranKemasan)) >= 0) return nama + ' karung ' + Number(p.ukuranKemasan) + ' kg';
   if (p.jenis === 'kemasan') return nama + (p.ukuranKemasan ? ' ' + String(p.ukuranKemasan).replace('.', ',') + ' kg' : '');
   if (p.jenis === 'karung') return nama.replace(/ \(karung utuh\)$/, '') + ' karung ' + (p.beratKarungAcuan || 50) + ' kg';
   if (p.jenis === 'literan') return nama + ' literan';
   if (p.jenis === 'repacking') return 'Repack ' + nama;
   return nama;
 }
-/** Susun nota dari baris-barisnya (satu nota = trxId yang sama; nota lama = grupNota; sebelum itu satu baris = satu nota). */
+/**
+ * Susun nota dari baris-barisnya (satu nota = trxId yang sama; nota lama = grupNota; sebelum itu satu baris = satu nota).
+ * JLC-1: nota SEBAGIAN (sebagian barisnya dibatalkan / dikoreksi, sisanya masih berlaku) — total, ongkir & rincian struk dari baris yang masih berlaku
+ * (barisHidup; sama dengan Riwayat rwDasar), totalAsli = jumlah semua baris, nMati = banyak baris yang tidak dihitung. baris (semua baris) dan berlaku
+ * (= SEMUA baris masih berlaku) tidak berubah artinya — batal nota & ganti pembeli tetap menolak nota sebagian. Kunci nota (trxId / grupNota / id) tetap dari
+ * baris pertama supaya nomor nota & QR struk tidak bergeser. Nota yang seluruhnya mati: barisHidup = semua baris (struk lama "(catatan ini sudah …)").
+ * totalSaatBeli = jumlah baris yang LAHIR bersama nota (tanpa koreksiDari) — total yang dibayar di meja; pengganti koreksi yang ditulis kemudian di nota
+ * yang sama tidak ikut (totalAsli menjumlah baris lama + penggantinya dua-duanya).
+ */
 export function notaDariBaris(baris) {
   const rows = (baris || []).slice().sort((a, b) => (a.id > b.id ? 1 : a.id < b.id ? -1 : 0)); if (!rows.length) return null;
   const p = rows[0]; const berlaku = rows.filter(penjualanMasihBerlaku);
+  const sebagian = berlaku.length > 0 && berlaku.length < rows.length; const pakai = sebagian ? berlaku : rows;
   const uang = rows.find((x) => (x.uangDiterima || x.kembalianUangDiterima) > 0) || null;
-  return { baris: rows, trxId: p.trxId || null, grupNota: p.grupNota || null, id: p.id, tanggal: p.tanggal || '', jam: p.jam || '', nama: String(p.namaPelanggan || '').trim(),
-    cara: bakuCaraBayar(p.caraBayar), oleh: p.oleh || '', dilayani: String((rows.find((x) => String(x.dilayaniOleh || '').trim()) || {}).dilayaniOleh || '').trim(), total: rows.reduce((a, x) => a + (x.hargaTotal || 0), 0), berlaku: berlaku.length === rows.length,
+  return { baris: rows, barisHidup: pakai, trxId: p.trxId || null, grupNota: p.grupNota || null, id: p.id, tanggal: p.tanggal || '', jam: p.jam || '', nama: String(p.namaPelanggan || '').trim(),
+    cara: bakuCaraBayar(p.caraBayar), oleh: p.oleh || '', dilayani: String((rows.find((x) => String(x.dilayaniOleh || '').trim()) || {}).dilayaniOleh || '').trim(), total: pakai.reduce((a, x) => a + (x.hargaTotal || 0), 0),
+    totalAsli: rows.reduce((a, x) => a + (x.hargaTotal || 0), 0), berlaku: berlaku.length === rows.length, sebagian, nMati: sebagian ? rows.length - berlaku.length : 0,
+    totalSaatBeli: rows.filter((x) => x.koreksiDari === undefined || x.koreksiDari === null).reduce((a, x) => a + (x.hargaTotal || 0), 0),
     dibatalkan: rows.some((x) => x.dibatalkan), dikoreksi: rows.some((x) => x.dikoreksiOleh && !x.dibatalkan),
     uangDiterima: uang ? (uang.uangDiterima || uang.kembalianUangDiterima || 0) : 0, kembalian: uang ? (uang.kembalian || uang.kembalianNominal || 0) : 0,
     tukarReturId: rows.map((x) => x.tukarReturId).filter(Boolean)[0] || null, kreditDibukaOwner: rows.some((x) => x.kreditDibukaOwner),
     // B2 (owner 17 Nov 2026): faktur — nomor, jatuh tempo, tempo (kolom yang sama di semua baris nota)
     noFaktur: String((rows.find((x) => x.noFaktur) || {}).noFaktur || ''), jatuhTempo: String((rows.find((x) => x.jatuhTempo) || {}).jatuhTempo || ''), tempoHari: Number((rows.find((x) => x.noFaktur) || {}).tempoHari) || 0,
     // B3: nota yang diantar — nomor surat jalan, bayar di tempat, ongkir (jumlah kolom ongkirAntar)
-    noSJ: String((rows.find((x) => x.noSJ) || {}).noSJ || ''), bayarDiTempat: rows.some((x) => x.bayarDiTempat), ongkir: ajOngkirNota(rows),
+    noSJ: String((rows.find((x) => x.noSJ) || {}).noSJ || ''), bayarDiTempat: rows.some((x) => x.bayarDiTempat), ongkir: ajOngkirNota(pakai),
     // B4 (owner 18 Nov 2026): nota pesanan — uang muka yang dipotong (baris pertama) & nomor PO pelanggan
     uangMuka: Math.round(Number((rows.find((x) => Number(x.uangMukaPesanan) > 0) || {}).uangMukaPesanan) || 0), noPO: String((rows.find((x) => x.noPO) || {}).noPO || '') };
 }
@@ -123,7 +170,7 @@ export function susunUbahDilayani(nota, nama, w) {
   const kini = (w && w.kini) || new Date().toISOString();
   const dokumen = nota.baris.map((p) => { const d = Object.assign({}, p, { dilayaniDiubahPada: kini }); if (n) d.dilayaniOleh = n; else delete d.dilayaniOleh; return { koleksi: 'penjualan', data: d }; });
   const jadi = n || String(nota.oleh || '').trim() || 'yang mencatat';
-  return { dokumen, patch: { kabar: 'Struk ' + (nota.nama || 'tanpa nama') + ' ' + RP(nota.total) + ' kini "Dilayani ' + jadi + '"' + (lama ? ' (tadinya ' + lama + ')' : '') + ' — catatan siapa yang mencatat tidak berubah', kabarAwas: false } };
+  return { dokumen, patch: { kabar: 'Struk ' + (nota.nama ? ntTampil(nota.nama) : 'tanpa nama') + ' ' + RP(nota.total) + ' kini "Dilayani ' + jadi + '"' + (lama ? ' (tadinya ' + lama + ')' : '') + ' — catatan siapa yang mencatat tidak berubah', kabarAwas: false } };
 }
 /** Cari nota: kunci = { trxId } | { grupNota } | { id }. */
 export function notaDari(kunci) {
@@ -165,8 +212,10 @@ export function bayarSaatBeli(nota) {
   }
   const k = kunciPelanggan(nota.nama); if (!k) return null;
   const sisaCatatan = (m) => { const x = /sisa\s*Rp\s*([\d.]+)/.exec(String(m.catatan || '')); return x ? Number(x[1].replace(/\./g, '')) : null; };
+  // JLC-1: catatan ditulis saat beli atas total PENUH nota — nota yang sebagian barisnya kemudian dibatalkan dicocokkan juga dengan totalAsli
+  const totalBeli = [nota.total].concat(nota.sebagian && nota.totalAsli !== undefined ? [nota.totalAsli] : []);
   const calon = semua.filter((m) => !ada(m.notaTrxId) && m.tanggal === nota.tanggal && String(m.jam || '') === String(nota.jam || '') && kunciPelanggan(m.namaPelanggan) === k
-    && String(m.catatan || '').indexOf(ST_CATATAN_BAYAR_BELI) === 0 && sisaCatatan(m) !== null && Math.abs((Number(m.nominal) || 0) + sisaCatatan(m) - nota.total) < 1);
+    && String(m.catatan || '').indexOf(ST_CATATAN_BAYAR_BELI) === 0 && sisaCatatan(m) !== null && totalBeli.some((t) => Math.abs((Number(m.nominal) || 0) + sisaCatatan(m) - t) < 1));
   if (calon.length !== 1) return null;
   return { nominal: Number(calon[0].nominal) || 0, cara: bakuCaraBayar(calon[0].caraBayar), lewat: 'catatan', id: [calon[0].id] };
 }
@@ -197,7 +246,8 @@ export function susunStruk(nota, atur, pilih) {
   const d = nota.tanggal ? isoKeTanggal(nota.tanggal) : null;
   const tglTeks = (d ? ST_HARI[d.getDay()] + ', ' : '') + formatTanggal(nota.tanggal) + (nota.jam ? ' · ' + nota.jam : '');
   baris(tglTeks, '', { jenis: 'tanggal', nilai: tglTeks });
-  baris('Pembeli: ' + (nota.nama || 'tanpa nama'), '', { jenis: 'pembeli', nilai: nota.nama || 'tanpa nama' });
+  const namaT = nota.nama ? ntTampil(nota.nama) : '';
+  baris('Pembeli: ' + (namaT || 'tanpa nama'), '', { jenis: 'pembeli', nilai: namaT || 'tanpa nama' });
   // B2: faktur menyebut alamat pembeli (kartu pelanggan) & jatuh temponya (nota bon)
   const alamatP = nota.noFaktur && nota.nama ? String((fkKartu(nota.nama) || {}).alamat || '').trim() : ''; if (alamatP) baris('Alamat: ' + alamatP, '', { jenis: 'alamatPembeli', nilai: alamatP });
   if (nota.noFaktur && nota.cara === 'Kredit' && nota.jatuhTempo) { const jtTeks = formatTanggal(nota.jatuhTempo) + ' (' + (nota.tempoHari === 0 ? 'hari itu' : nota.tempoHari + ' hari') + ')'; baris('Jatuh tempo: ' + jtTeks, '', { jenis: 'jatuhTempo', nilai: jtTeks }); }
@@ -205,10 +255,13 @@ export function susunStruk(nota, atur, pilih) {
   if (S.pelayan && pelayan) baris('Dilayani: ' + pelayan, '', { jenis: 'pelayan', nilai: pelayan });
   garis();
   let pot = 0, bulat = 0, upah = 0;
-  nota.baris.forEach((p) => { pot += p.potonganTransaksi || 0; bulat += p.pembulatan || 0; upah += p.upahRepack || 0; });
+  const hidup = nota.barisHidup || nota.baris;   // JLC-1: nota sebagian — rincian, potongan, pembulatan & upah dari baris yang masih berlaku (menutup ke TOTAL)
+  hidup.forEach((p) => { pot += p.potonganTransaksi || 0; bulat += p.pembulatan || 0; upah += p.upahRepack || 0; });
   if (S.rincian) {
-    gabungTakaran(nota.baris).forEach((p) => {   // putaran 27: satu takaran wadah (baris internal per merek asal) = satu baris struk
-      const j = jumlahBaris(p); const kotor = kotorBaris(p);
+    gabungTakaran(hidup).forEach((p) => {   // putaran 27: satu takaran wadah (baris internal per merek asal) = satu baris struk
+      // paket 8 Des: baris berbonus — "N × harga" menyebut yang DIBAYAR (dulu jumlah fisik → harga satuan tidak bulat, struk cuma menulis jumlahnya).
+      // Kemasan: jumlahBaris sudah menulis yang dibayar (JLC-3) — satu sumber per jenis, literan & karung lewat stBonus.
+      const jF = jumlahBaris(p); const bonus = stBonus(p); const j = jF && bonus && p.jenis !== 'kemasan' ? { nilai: bonus.bayar, satuan: jF.satuan } : jF; const kotor = kotorBaris(p);
       if (p.penggantiRetur) { baris(namaBaris(p), '', { jenis: 'barang' }); baris('  ' + (j ? String(j.nilai).replace('.', ',') + ' ' + j.satuan + ' · ' : '') + 'pengganti retur', RP(0), { jenis: 'rinci' }); return; }
       const satuan = j && j.nilai > 0 ? kotor / j.nilai : null; const bulatSatuan = satuan !== null && Math.abs(satuan - Math.round(satuan)) < 0.001;
       baris(namaBaris(p), j && bulatSatuan ? '' : RP(kotor), { jenis: 'barang' });
@@ -218,7 +271,8 @@ export function susunStruk(nota, atur, pilih) {
       // Jejak nego (negoSelisih) tetap tersimpan di nota untuk Laporan & buku nego.
       if (p.negoSelisih < 0) baris('  potongan ' + RP(Math.abs(p.negoSelisih)) + '/' + (j ? j.satuan : 'satuan'), '', { jenis: 'rinci' });
       if (p.upahRepack) baris('  upah repack', RP(p.upahRepack), { jenis: 'rinci' });
-      if (p.bonusUnit) baris('  +' + p.bonusUnit + ' bonus (gratis)', '', { jenis: 'rinci' });
+      if (bonus) baris('  ' + bonus.teks, '', { jenis: 'rinci' });
+      const kt = stKantongTeks(p); if (kt) baris('  ' + kt, '', { jenis: 'rinci' });
     });
     const ongkir = Math.round(Number(nota.ongkir) || 0);
     if (pot > 0) { baris('Subtotal', RP(nota.total + pot - bulat - ongkir), { jenis: 'ringkas' }); baris('Potongan', '−' + RP(pot), { jenis: 'ringkas' }); }   // owner 17 Nov: subtotal sebelum potongan (barang + upah)
@@ -232,27 +286,29 @@ export function susunStruk(nota, atur, pilih) {
   if (rT && rT.tukarModel === 'kreditBarangGabung') { const hT = rT.hitunganTukarSistem || {}; baris('Tukar: barang kembali', '−' + RP(rT.nominalRefund || 0), { jenis: 'bayar' }); if (hT.dibayarPembeli !== undefined && hT.dibayarPembeli !== null) baris('DIBAYAR PEMBELI', RP(hT.dibayarPembeli), { tebal: true, jenis: 'bayar' }); }
   else if (rT) baris('Susulan pengganti tukar ' + formatTanggal(rT.tanggal) + ' ' + (rT.jam || ''), '', { jenis: 'catatan' });
   let sisaBon = null, sisaBonPer = null, dibayarBeli = null, sisaNota = null, lebihBayar = 0;
+  // JLC-1: nota sebagian yang dibayar saat beli atas total penuhnya — sisa nota ini tidak tercetak minus (kelebihannya ada di "Sisa bon")
+  const sisaDari = (x) => (nota.sebagian ? Math.max(0, x) : x);
   if (nota.cara === 'Kredit') {
     // audit 39b no. 8: uang yang diterima di meja ikut tercetak; TOTAL = dibayar saat beli + sisa nota ini (menutup)
-    const bb = bayarSaatBeli(nota); if (bb && bb.nominal > 0) { dibayarBeli = bb.nominal; sisaNota = nota.total - bb.nominal; }
+    const bb = bayarSaatBeli(nota); if (bb && bb.nominal > 0) { dibayarBeli = bb.nominal; sisaNota = sisaDari(nota.total - bb.nominal); }
     // B3: bayar di tempat — uang yang dibawa pulang pengantar (pelunasan ber-untukSJ) tercetak sendiri; TOTAL tetap menutup
     const dibayarTempat = nota.noSJ ? ajPelunasan(nota.noSJ).reduce((a, m) => a + (Number(m.nominal) || 0), 0) : 0;
     // no. 4 B5: nota Kredit yang lahir saat sisa bon orang ini DI BAWAH NOL dipadamkan mesin (FIFO) lebih dulu dari sisa itu — kepala & baris
     // menyebutnya supaya TOTAL menutup (dibayar saat beli + dipakai dari kelebihan + sisa nota ini). Nota yang lahir SEBELUM kelebihan itu tetap "belum dibayar".
     const rB = nota.nama ? hitungPiutang().find((x) => x.kunci === kunciPelanggan(nota.nama)) : null; const pakaiLebih = rB && !(Number(nota.uangMuka) > 0) ? stPakaiLebih(rB, nota, bb) : 0;   // B4: uang muka pesanan disebut sendiri, bukan kelebihan bayar
     const asalLebih = rB && pecahLebih(rB).hapus > 0.5 ? 'sisa di bawah nol' : 'kelebihan bayar';   // pendek: 58 mm = 30 kolom
-    if (pakaiLebih) sisaNota = nota.total - (dibayarBeli || 0) - pakaiLebih;
+    if (pakaiLebih) sisaNota = sisaDari(nota.total - (dibayarBeli || 0) - pakaiLebih);
     // B4 (owner 18 Nov 2026): nota pesanan ber-uang muka — DP tercetak sendiri (bukan "kelebihan bayar"); TOTAL = uang muka + dibayar sekarang + sisa nota ini
     const muka = Math.round(Number(nota.uangMuka) || 0);
-    if (muka > 0) { sisaNota = nota.total - (dibayarBeli || 0) - muka;
-      baris(sisaNota <= 0.5 ? 'LUNAS — uang muka + bayar sekarang' : 'BON — sebagian dibayar', '', { tebal: true, jenis: 'bon' }); if (nota.nama) baris('a.n. ' + nota.nama, '', { jenis: 'bon' });
+    if (muka > 0) { sisaNota = sisaDari(nota.total - (dibayarBeli || 0) - muka);
+      baris(sisaNota <= 0.5 ? 'LUNAS — uang muka + bayar sekarang' : 'BON — sebagian dibayar', '', { tebal: true, jenis: 'bon' }); if (nota.nama) baris('a.n. ' + ntTampil(nota.nama), '', { jenis: 'bon' });
       baris('Uang muka pesanan', RP(muka), { jenis: 'bayar' });
       if (dibayarBeli) baris('Dibayar sekarang' + (bb.cara && bb.cara !== 'Tunai' ? ' · ' + bb.cara : ''), RP(dibayarBeli), { jenis: 'bayar' });
       if (bb && bb.uangDiterima > 0) { baris('Uang diterima', RP(bb.uangDiterima), { jenis: 'bayar' }); if (bb.kembalian > 0) baris('Kembali', RP(bb.kembalian), { jenis: 'bayar' }); }
       if (dibayarTempat) baris('Dibayar di tempat', RP(dibayarTempat), { jenis: 'bayar' });
       baris('Sisa nota ini', RP(Math.max(0, sisaNota - dibayarTempat)), { jenis: 'bayar' });
     } else {
-    baris(pakaiLebih && sisaNota <= 0.5 ? 'BON — dibayar dari ' + asalLebih : dibayarBeli || pakaiLebih ? 'BON — sebagian dibayar' : nota.bayarDiTempat ? (dibayarTempat >= nota.total - 0.5 ? 'BAYAR DI TEMPAT — lunas' : dibayarTempat ? 'BAYAR DI TEMPAT — sebagian' : 'BAYAR DI TEMPAT — belum dibayar') : 'BON — belum dibayar', '', { tebal: true, jenis: 'bon' }); if (nota.nama) baris('a.n. ' + nota.nama, '', { jenis: 'bon' });
+    baris(pakaiLebih && sisaNota <= 0.5 ? 'BON — dibayar dari ' + asalLebih : dibayarBeli || pakaiLebih ? 'BON — sebagian dibayar' : nota.bayarDiTempat ? (dibayarTempat >= nota.total - 0.5 ? 'BAYAR DI TEMPAT — lunas' : dibayarTempat ? 'BAYAR DI TEMPAT — sebagian' : 'BAYAR DI TEMPAT — belum dibayar') : 'BON — belum dibayar', '', { tebal: true, jenis: 'bon' }); if (nota.nama) baris('a.n. ' + ntTampil(nota.nama), '', { jenis: 'bon' });
     if (dibayarBeli) baris('Dibayar saat beli' + (bb.cara && bb.cara !== 'Tunai' ? ' · ' + bb.cara : ''), RP(dibayarBeli), { jenis: 'bayar' });
     if (dibayarTempat) { baris('Dibayar di tempat', RP(dibayarTempat), { jenis: 'bayar' }); if (!dibayarBeli && !pakaiLebih) baris('Sisa nota ini', RP(Math.max(0, nota.total - dibayarTempat)), { jenis: 'bayar' }); }
     if (pakaiLebih) baris('Dari ' + asalLebih, RP(pakaiLebih), { jenis: 'bayar' });
@@ -265,20 +321,26 @@ export function susunStruk(nota, atur, pilih) {
     if (S.bon && nota.nama) { const r = hitungPiutang().find((x) => x.kunci === kunciPelanggan(nota.nama)); sisaBon = r ? Math.max(0, r.sisa) : 0; sisaBonPer = (pilih && pilih.kini) || hariIniIso();
       // no. 4: saldo NEGATIF (pembayaran melebihi bon) dulu tercetak "Sisa bon Rp0" — kini disebut kelebihan bayar; sisaBon tetap 0 (tidak ada bon).
       // B1: yang dicetak untuk pembeli hanya bagian UANG (bayar melebihi semua bon); hapus buku yang ternyata dibayar bukan uangnya → "Sisa bon Rp0".
-      lebihBayar = pecahLebih(r).uang > 0.5 ? pecahLebih(r).uang : 0; baris((lebihBayar ? 'Kelebihan bayar ' : 'Sisa bon ') + nota.nama, RP(lebihBayar || sisaBon), { sisaBonPer, jenis: 'bayar' }); baris('  per ' + formatTanggal(sisaBonPer), '', { jenis: 'catatan' }); }
+      lebihBayar = pecahLebih(r).uang > 0.5 ? pecahLebih(r).uang : 0; baris((lebihBayar ? 'Kelebihan bayar ' : 'Sisa bon ') + ntTampil(nota.nama), RP(lebihBayar || sisaBon), { sisaBonPer, jenis: 'bayar' }); baris('  per ' + formatTanggal(sisaBonPer), '', { jenis: 'catatan' }); }
   } else {
     baris('Bayar: ' + nota.cara, '', { jenis: 'bayar' });
+    // JLC-1 betulkan: uang diterima & kembalian nota sebagian dihitung atas total SAAT BELI, bukan TOTAL baris yang masih berlaku. Bila uang diterima − kembali
+    // tidak sama dengan TOTAL, total saat beli tercetak di atasnya supaya struk tetap menutup (tanpa ini terbaca seolah toko masih berutang kembalian).
+    const dibayarMeja = nota.uangDiterima - (nota.kembalian || 0);
+    if (nota.sebagian && nota.uangDiterima > 0 && Math.abs(dibayarMeja - nota.total) >= 1 && nota.totalSaatBeli > 0 && Math.abs(nota.totalSaatBeli - nota.total) >= 1) baris('Total saat beli', RP(nota.totalSaatBeli), { jenis: 'bayar' });
     if (nota.uangDiterima > 0) { baris('Uang diterima', RP(nota.uangDiterima), { jenis: 'bayar' }); if (nota.kembalian > 0) baris('Kembali', RP(nota.kembalian), { jenis: 'bayar' }); }
   }
   // owner 26 Nov 2026 (cap langganan, cap-logika.js): cap pembeli bernama SAAT struk disusun (seperti sisa bon) — hanya bila owner sudah memulai cap
-  if (nota.nama && nota.berlaku) { const C = capHitung(nota.nama); if (C) baris(capTeks(C), '', { jenis: 'catatan' }); }
+  if (nota.nama && (nota.berlaku || nota.sebagian)) { const C = capHitung(nota.nama); if (C) baris(capTeks(C), '', { jenis: 'catatan' }); }
   // owner 26 Nov 2026 (karcis ambil nanti): barang yang masih dititip SAAT struk disusun — struk ini = karcis ambilnya
-  if (nota.berlaku && nota.trxId) abBarisStruk(nota.trxId).forEach((t, i) => baris(t, '', { jenis: 'bon', tebal: i === 0 }));   // karcis: tebal di bawah TOTAL, bukan catatan miring
+  if ((nota.berlaku || nota.sebagian) && nota.trxId) abBarisStruk(nota.trxId).forEach((t, i) => baris(t, '', { jenis: 'bon', tebal: i === 0 }));   // karcis: tebal di bawah TOTAL, bukan catatan miring
   // B3: nota yang diantar — nomor surat jalan & alamat antarnya (baris catatan, tanpa angka)
   if (nota.noSJ) { const sjN = ajUntukNota(nota.trxId)[0]; baris('Diantar · surat jalan ' + nota.noSJ + (sjN && sjN.alamat ? ' · ' + sjN.alamat : ''), '', { jenis: 'catatan' }); }
   // B4: nomor PO dari pelanggan (instansi / catering) — baris catatan supaya semua gaya struk (teks & Sertifikat) menampilkannya
   if (nota.noPO) baris('No. PO pelanggan: ' + nota.noPO, '', { jenis: 'catatan' });
-  if (!nota.berlaku) baris('(catatan ini sudah ' + (nota.dibatalkan ? 'dibatalkan' : 'dikoreksi') + ')', '', { jenis: 'catatan', tebal: true });
+  // JLC-1: nota sebagian = tetap berlaku untuk baris yang hidup; yang mati disebut tidak dihitung (dulu "(catatan ini sudah dikoreksi)" + TOTAL semua baris)
+  if (nota.sebagian) baris('(' + nota.nMati + ' baris sudah ' + (nota.dibatalkan && nota.dikoreksi ? 'dibatalkan/dikoreksi' : nota.dibatalkan ? 'dibatalkan' : 'dikoreksi') + ' — tidak dihitung)', '', { jenis: 'catatan', tebal: true });
+  else if (!nota.berlaku) baris('(catatan ini sudah ' + (nota.dibatalkan ? 'dibatalkan' : 'dikoreksi') + ')', '', { jenis: 'catatan', tebal: true });
   if (S.kaki && A.kaki) { baris('', '', { jenis: 'jeda' }); baris(A.kaki, '', { tengah: true, jenis: 'kaki' }); }
   // dua wujud satu isi. Kertas: angka rata kanan; yang tidak muat DIBUNGKUS ke baris berikutnya — tidak pernah dipotong (angka tidak boleh terpenggal).
   const kanan = (t) => ' '.repeat(Math.max(0, lebar - t.length)) + t;
@@ -313,9 +375,9 @@ export const tautanWa = (teks) => 'https://wa.me/?text=' + encodeURIComponent(St
 export function putusOto(atur, nota) {
   const A = atur || stAtur(); if (!nota) return { cetak: false, wa: false, teks: 'tidak' };
   const k = kunciPelanggan(nota.nama); const p = k ? A.perOrang[k] : null;
-  if (p === 'wa') return { cetak: false, wa: true, teks: 'WA (pilihan ' + nota.nama + ')' };
-  if (p === 'cetak') return { cetak: true, wa: false, teks: 'cetak (pilihan ' + nota.nama + ')' };
-  if (p === 'tidak') return { cetak: false, wa: false, teks: 'tidak (pilihan ' + nota.nama + ')' };
+  if (p === 'wa') return { cetak: false, wa: true, teks: 'WA (pilihan ' + ntTampil(nota.nama) + ')' };
+  if (p === 'cetak') return { cetak: true, wa: false, teks: 'cetak (pilihan ' + ntTampil(nota.nama) + ')' };
+  if (p === 'tidak') return { cetak: false, wa: false, teks: 'tidak (pilihan ' + ntTampil(nota.nama) + ')' };
   const cetak = A.oto.cetak === 'semua' || (A.oto.cetak === 'tunai' && nota.cara === 'Tunai');
   const wa = A.oto.wa === 'semua' || (A.oto.wa === 'bon' && nota.cara === 'Kredit');
   return { cetak, wa, teks: cetak && wa ? 'cetak + WA' : cetak ? 'cetak' : wa ? 'WA' : 'tidak' };
@@ -326,5 +388,5 @@ export function susunStrukKeluar(nota, cara, w, ket) {
 }
 export function riwayatStruk(iso) {
   return ambilStrukKeluar().filter((x) => x.tanggal === iso).sort((a, b) => (b.id > a.id ? 1 : b.id < a.id ? -1 : 0))
-    .map((x) => ({ id: x.id, jam: x.jam || '', cara: x.cara === 'wa' ? 'WhatsApp' : 'Cetak', nama: x.nama || 'tanpa nama', total: x.total || 0, ket: x.ket || '' }));
+    .map((x) => ({ id: x.id, jam: x.jam || '', cara: x.cara === 'wa' ? 'WhatsApp' : 'Cetak', nama: x.nama ? ntTampil(x.nama) : 'tanpa nama', total: x.total || 0, ket: x.ket || '' }));
 }

@@ -409,7 +409,7 @@ import { AMBANG_HARI_KRITIS, HARGA_AWAL_BAHAN_LITERAN, JENDELA_LAJU_HARI, JENIS_
     });
     // MODAL FIFO (owner 9 Okt 2026, saklar di tangan owner): mulai hari `mulai`, karung per merek keluar yang PALING LAMA dulu
     // (baru/js/mesin/modal-fifo.js). Saklar mati, atau buku yang dihitung sampai sebelum `mulai` = rata-rata di atas, tidak berubah.
-    // Wadah literan campuran tetap rata-rata. Lapisan pertama = sisa sehari sebelum mulai bernilai rata-rata saat itu (nilai rak tidak melompat).
+    // Wadah literan ikut FIFO (SBW-3, owner 8 Des 2026): lapisannya = isi ulang (pindah buku di bawah). Lapisan pertama = sisa sehari sebelum mulai bernilai rata-rata saat itu (nilai rak tidak melompat).
     const masa = mfMasaBerlaku(cacheMentah('aturan'), sampai);
     if (masa) {
       const mulai = masa.mulai;

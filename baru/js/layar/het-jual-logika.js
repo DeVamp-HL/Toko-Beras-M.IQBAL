@@ -47,9 +47,10 @@ export function hjHargaSatuan(p) {
 /** Banyak satuan yang DIBAYAR (bonus kemasan tidak). keranjang: jumlah · nota: kolom per jenis. */
 function hjJumlahBayar(p) {
   const j = hjAngka(p.jumlah); if (j !== null && hjAngka(p.hargaSatuan) !== null) return j;
-  if (p.jenis === 'karung') return hjAngka(p.jumlahKarung) || 0;
+  // paket 8 Des: bonus karung & liter juga tidak dibayar (jumlahKarung / jumlahLiter = fisik, seperti jumlahUnit kemasan)
+  if (p.jenis === 'karung') return Math.max(0, (hjAngka(p.jumlahKarung) || 0) - (hjAngka(p.bonusKarung) || 0));
   if (p.jenis === 'kemasan') return Math.max(0, (hjAngka(p.jumlahUnit) || 0) - (hjAngka(p.bonusUnit) || 0));
-  if (p.jenis === 'literan') return hjAngka(p.jumlahLiter) || 0;
+  if (p.jenis === 'literan') return Math.max(0, Math.round(((hjAngka(p.jumlahLiter) || 0) - (hjAngka(p.bonusLiter) || 0)) * 1000) / 1000);
   return hjAngka(p.totalKg) || 0;
 }
 
@@ -90,13 +91,27 @@ const hjIso = (n) => new Date(n * 86400000).toISOString().slice(0, 10);
 /** Senin minggu yang memuat iso (minggu toko = Senin–Minggu, sama dengan Laporan › Mingguan). */
 export function hjSenin(iso) { const n = hjHari(iso); return hjIso(n - ((((n + 3) % 7) + 7) % 7)); }
 const hjLabel = (awal) => tanggalPendek(awal).replace(/ \d{4}$/, '') + '–' + tanggalPendek(hjIso(hjHari(awal) + 6)).replace(/ \d{4}$/, '');
+const hjTgl = (iso) => tanggalPendek(iso).replace(/ \d{4}$/, '');
+/** Rentang hari pendek: "1 Jan" (sehari) · "28–31 Des" (sebulan) · "30 Des–2 Jan". */
+const hjRentang = (a, b) => (a === b ? hjTgl(a) : a.slice(0, 7) === b.slice(0, 7) ? Number(a.slice(8, 10)) + '–' + hjTgl(b) : hjTgl(a) + '–' + hjTgl(b));
+/**
+ * JI-11 (sisa bug 4 Des 2026): minggu yang MENYEBERANG tahun yang sudah tutup buku (mis. 28 Des 2026–3 Jan 2027) — nota hari tahun itu ikut arsip, jadi yang
+ * dinilai cuma hari tahun yang masih hidup. → { hari (jumlah hari diarsip), teks } | null. Dulu tampil seperti minggu lengkap tanpa kabar (Laporan › Mingguan
+ * yang sama sudah menyebut hari yang diarsip di rekap uangnya).
+ */
+function hjSebagianArsip(awal) {
+  const hari = []; for (let i = 0; i < 7; i++) hari.push(hjIso(hjHari(awal) + i));
+  const arsip = hari.filter((d) => tahunDiarsip(d)); const hidup = hari.filter((d) => !tahunDiarsip(d));
+  if (!arsip.length || !hidup.length) return null;
+  return { hari: arsip.length, teks: hjRentang(arsip[0], arsip[arsip.length - 1]) + ' ikut arsip tutup buku — yang dinilai cuma ' + hjRentang(hidup[0], hidup[hidup.length - 1]) };
+}
 /** Kunci satu baris NOTA: literan wadah campuran dipecah jadi baris internal per merek asal (takaranId sama) = satu baris yang dilihat pembeli. */
 const hjKunciBaris = (p) => (p.takaranId ? 't:' + String(p.takaranId) : String(p.id));
 
 /**
  * Rekap satu minggu (Senin awal … Minggu): semua baris nota yang berlaku dinilai dengan HET & peta kelas yang berlaku SEKARANG.
  * → { awal, akhir, label, keadaan 'kosong'|'belum'|'sebagian'|'lengkap'|'diarsip', hit {atas, dalam, belum, bukan, takBisa}, nBaris, nDinilai, kgAtas, rpLebih, nNotaAtas,
- *     merek: [baris di atas HET per merek], unitBelum, takBisa {sebab: n}, judul, rincian, hetTeks, menutup }.
+ *     merek: [baris di atas HET per merek], unitBelum, takBisa {sebab: n}, judul, rincian, hetTeks, menutup, sebagianDiarsip (hari yang ikut arsip tutup buku, 0 = tidak) }.
  */
 export function hjMinggu(awal0) { const awal = hjSenin(awal0); return ingatPerVersi('hjMinggu|' + awal, () => hjMingguHitung(awal, hetAtur(), petaUkuran(), {})); }
 function hjMingguHitung(awal, A, U, M) {
@@ -104,6 +119,7 @@ function hjMingguHitung(awal, A, U, M) {
   const dasar = { awal, akhir, label: hjLabel(awal), hetTeks: 'HET ' + A.zona + ': medium ' + RP(A.medium) + '/kg · premium ' + RP(A.premium) + '/kg (' + (A.angkaOwner ? 'angka owner' : 'angka bawaan') + ')' };
   if (tahunDiarsip(awal) && tahunDiarsip(akhir)) return Object.assign(dasar, { keadaan: 'diarsip', hit: { atas: 0, dalam: 0, belum: 0, bukan: 0, takBisa: 0 }, nBaris: 0, nDinilai: 0, kgAtas: 0, rpLebih: 0, nNotaAtas: 0, merek: [], unitBelum: [], takBisa: {}, menutup: true,
     judul: 'Minggu ini sudah tutup buku — rincian notanya ikut arsip', rincian: '' });
+  const SA = tahunDiarsip(awal) !== tahunDiarsip(akhir) ? hjSebagianArsip(awal) : null;   // JI-11: cuma satu ujung minggu yang diarsip
   const grup = {};
   ambilPenjualan().forEach((p) => { const t = String(p.tanggal || ''); if (t < awal || t > akhir) return; const v = hjNilaiBaris(p, A, U, M); if (!v) return;
     const k = hjKunciBaris(p); const g = grup[k];
@@ -124,19 +140,25 @@ function hjMingguHitung(awal, A, U, M) {
     : keadaan === 'belum' ? 'Kelas belum dipetakan — ' + hit.belum + ' baris belum bisa dinilai (BUKAN berarti patuh)'
       : (hit.atas ? hit.atas + ' baris di atas HET' + (Object.keys(notaAtas).length ? ' (' + Object.keys(notaAtas).length + ' nota)' : '') : 'Tidak ada baris di atas HET' + (keadaan === 'sebagian' ? ' dari yang sudah dipetakan' : ''))
         + (hit.belum ? ' · ' + hit.belum + ' baris kelasnya belum dipetakan' : '');
-  const rincian = nBaris ? 'Dari ' + nBaris + ' baris beras: ' + HJ_STATUS.filter((x) => hit[x[0]] > 0).map((x) => hit[x[0]] + ' ' + x[1]).join(' · ') + '.' : '';
-  return Object.assign(dasar, { keadaan, hit, nBaris, nDinilai, kgAtas, rpLebih, nNotaAtas: Object.keys(notaAtas).length, merek, unitBelum, belumPer: belum, takBisa: tak, judul, rincian, menutup: jumlahHit === nBaris });
+  const rincian0 = nBaris ? 'Dari ' + nBaris + ' baris beras: ' + HJ_STATUS.filter((x) => hit[x[0]] > 0).map((x) => hit[x[0]] + ' ' + x[1]).join(' · ') + '.' : '';
+  // JI-11: sebagian minggu ikut arsip → judul menandainya, rincian menyebut hari yang diarsip & yang dinilai
+  const rincian = SA ? SA.teks + '.' + (rincian0 ? ' ' + rincian0 : '') : rincian0;
+  return Object.assign(dasar, { keadaan, hit, nBaris, nDinilai, kgAtas, rpLebih, nNotaAtas: Object.keys(notaAtas).length, merek, unitBelum, belumPer: belum, takBisa: tak,
+    judul: judul + (SA ? ' (sebagian minggu ikut arsip tutup buku)' : ''), rincian, menutup: jumlahHit === nBaris, sebagianDiarsip: SA ? SA.hari : 0 });
 }
 /** Riwayat n minggu sampai minggu yang memuat iso (terbaru di belakang): satu baris ringkas per minggu. */
 export function hjRiwayat(iso, n) {
   const akhir = hjSenin(iso); const out = [];
   for (let i = (n || 8) - 1; i >= 0; i--) { const R = hjMinggu(hjIso(hjHari(akhir) - 7 * i));
-    out.push({ awal: R.awal, label: R.label, keadaan: R.keadaan, nBaris: R.nBaris, nDinilai: R.nDinilai, nAtas: R.hit.atas, nBelum: R.hit.belum, rpLebih: R.rpLebih, kgAtas: R.kgAtas, terakhir: i === 0 }); }
+    out.push({ awal: R.awal, label: R.label, keadaan: R.keadaan, nBaris: R.nBaris, nDinilai: R.nDinilai, nAtas: R.hit.atas, nBelum: R.hit.belum, rpLebih: R.rpLebih, kgAtas: R.kgAtas, terakhir: i === 0,
+      sebagianDiarsip: R.sebagianDiarsip || 0 }); }
   return out;
 }
 /** Kalimat satu baris riwayat (layar & uji memakai yang sama). */
 export function hjRiwayatTeks(r) {
-  if (r.keadaan === 'diarsip') return 'diarsip'; if (r.keadaan === 'kosong') return 'tidak ada baris beras';
-  if (r.keadaan === 'belum') return r.nBelum + ' baris belum dipetakan';
-  return (r.nAtas ? r.nAtas + ' di atas HET · ' + KG(r.kgAtas) + ' · lebih ' + RP(Math.round(r.rpLebih)) : 'patuh') + ' dari ' + r.nDinilai + ' dinilai' + (r.nBelum ? ' · ' + r.nBelum + ' belum dipetakan' : '');
+  if (r.keadaan === 'diarsip') return 'diarsip';
+  const sb = r.sebagianDiarsip > 0 ? ' (sebagian diarsip)' : '';   // JI-11: minggu yang menyeberang tahun tutup buku
+  if (r.keadaan === 'kosong') return 'tidak ada baris beras' + sb;
+  if (r.keadaan === 'belum') return r.nBelum + ' baris belum dipetakan' + sb;
+  return (r.nAtas ? r.nAtas + ' di atas HET · ' + KG(r.kgAtas) + ' · lebih ' + RP(Math.round(r.rpLebih)) : 'patuh') + ' dari ' + r.nDinilai + ' dinilai' + (r.nBelum ? ' · ' + r.nBelum + ' belum dipetakan' : '') + sb;
 }

@@ -50,7 +50,9 @@ export function susunAturLabel(isi, w) {
   const label = { umurBulan: o.umurBulan, ambangHari: o.ambangHari, kedaluwarsa: typeof a.kedaluwarsa === 'boolean' ? a.kedaluwarsa : kini.kedaluwarsa, kelas, tanggal: w.tanggal };
   const geser = label.umurBulan !== kini.umurBulan;
   return { dokumen: [{ koleksi: 'aturanToko', data: Object.assign({}, lama, { id: 'catatStok', tanggal: w.tanggal, jam: w.jam, label }) }],
-    patch: { aturLb: null, kabarAwas: false, kabar: 'Setelan label disimpan — umur simpan ' + label.umurBulan + ' bulan · tanda dekat ' + label.ambangHari + ' hari' + (label.kedaluwarsa ? '' : ' · "baik dipakai sebelum" TIDAK dicetak')
+    // JLC-8: kunci draf di Jual = lbAtur (dulu aturLb → lembar Atur label tidak tertutup). Kabar berawalan "Tersimpan —" supaya kabarKiriman menggantinya
+    // dengan "Tersimpan di perangkat, menunggu server — setelan label: …" selama HP belum tersambung
+    patch: { lbAtur: null, kabarAwas: false, kabar: 'Tersimpan — setelan label: umur simpan ' + label.umurBulan + ' bulan · tanda dekat ' + label.ambangHari + ' hari' + (label.kedaluwarsa ? '' : ' · "baik dipakai sebelum" TIDAK dicetak')
       + (geser ? '. Tanggal "baik dipakai sebelum" semua kemasan yang belum laku ikut bergeser.' : '') } };
 }
 
@@ -134,17 +136,41 @@ export function lbIsiKemasan(sasaran, kode, pilih, A, kop, teksKode) {
   return { judul: String(S.nama || '').slice(0, 80), ket: K.nama, kode: String(kode || ''), teksKode: teksKode !== undefined ? teksKode : String(kode || ''), baris, kurang };
 }
 
-/** Baris kedatangan yang bisa diberi label tumpukan (karung, bukan bal): { merk, karung, kgKarung (berat asli rata-rata per karung), ikutTimbang }. */
-export function lbBarisKedatangan(batch) {
-  return ((batch && batch.merkList) || []).filter((m) => m && m.merk && m.bentuk !== 'bal' && (Number(m.jumlahKarung) || 0) > 0).map((m) => {
-    const n = Number(m.jumlahKarung) || 0; const kg = m.kgTerima !== undefined && m.kgTerima !== null && Number(m.kgTerima) > 0 ? Number(m.kgTerima) : Number(m.totalKg) || n * (Number(m.beratKarung) || 50);
-    return { merk: String(m.merk), karung: n, beratNota: Number(m.beratKarung) || 50, kgKarung: lbB2(kg / n), ikutTimbang: m.kgTerima !== undefined && m.kgTerima !== null }; });
+/**
+ * Hasil adukan satu batch (dokumen produksi BERLAKU bernomor batch itu, bukan pindahan ke karung utuh): [{ kunci, nama, ukuran, unit, tanggal }] — isi kartu
+ * "Label kemasan" di bawah adukan (label-panel). JLC-7: koreksi biaya adukan menulis baris pengganti dengan batch yang SAMA dan menandai yang lama dikoreksiOleh;
+ * yang lama tidak ikut lagi (dulu tiap hasil tampil dua kali dan stikernya bisa tercetak dua kali lipat). Saringan sama dengan lbLapisan.
+ */
+export function lbHasilAdukan(batch) {
+  return ambilProduksiBerlaku().filter((p) => p && String(p.batchProduksi || p.id) === String(batch) && !p.jadiKarungUtuh && (Number(p.jumlahUnit) || 0) > 0)
+    .map((p) => ({ kunci: kunciKemasan(p.namaProduk, p.ukuranKemasan), nama: String(p.namaProduk || ''), ukuran: Number(p.ukuranKemasan) || 0, unit: Number(p.jumlahUnit) || 0, tanggal: String(p.tanggal || '') }));
 }
-/** Kedatangan pemasok sungguhan yang memuat merek itu, terbaru dulu (untuk cetak ulang label tumpukan dari Jual › Label). */
-export function lbKedatanganMerek(merk, n) {
+
+/**
+ * Baris kedatangan yang bisa diberi label tumpukan (karung, bukan bal): { kunci, merk, merkPemasok, karung, beratNota, kgKarung (berat asli rata-rata per karung),
+ * ikutTimbang, kembar }. JLC-5: satu kedatangan bisa membawa nama yang SAMA dua kali (merek yang sama dalam karung 25 kg & 50 kg di kedatangan lama, atau kelas
+ * tanpa wadah dari dua merek pemasok) — kunci = merk | berat nota | merek pemasok | urutan baris di nota, jadi tiap baris punya kotak jumlah & tombol cetak
+ * sendiri; kembar = nama itu muncul lebih dari sekali (layar lalu menyebut beratnya / merek pemasoknya).
+ */
+export function lbBarisKedatangan(batch) {
+  const R = [];
+  ((batch && batch.merkList) || []).forEach((m, i) => { if (!(m && m.merk && m.bentuk !== 'bal' && (Number(m.jumlahKarung) || 0) > 0)) return;
+    const n = Number(m.jumlahKarung) || 0; const kg = m.kgTerima !== undefined && m.kgTerima !== null && Number(m.kgTerima) > 0 ? Number(m.kgTerima) : Number(m.totalKg) || n * (Number(m.beratKarung) || 50);
+    const beratNota = Number(m.beratKarung) || 50; const merkPemasok = m.merkPemasok ? String(m.merkPemasok) : '';
+    R.push({ kunci: String(m.merk) + '|' + beratNota + '|' + merkPemasok + '|' + i, merk: String(m.merk), merkPemasok, karung: n, beratNota, kgKarung: lbB2(kg / n), ikutTimbang: m.kgTerima !== undefined && m.kgTerima !== null }); });
+  return R.map((x) => Object.assign(x, { kembar: R.filter((y) => y.merk === x.merk).length > 1 }));
+}
+/**
+ * Kedatangan pemasok sungguhan yang memuat merek itu, terbaru dulu (untuk cetak ulang label tumpukan dari Jual › Label). berat = berat karung chip yang dipilih:
+ * bila diberi, baris kedatangan yang berat notanya SAMA yang dipakai (JLC-5: kedatangan lama yang membawa merek itu dalam 25 kg & 50 kg dulu selalu memberi baris
+ * pertamanya); tidak ada yang sama / tanpa berat = baris pertama merek itu seperti dulu.
+ */
+export function lbKedatanganMerek(merk, n, berat) {
+  const B = Number(berat) || 0;
+  const pilih = (b) => { const R = lbBarisKedatangan(b).filter((x) => x.merk === merk); return (B ? R.filter((x) => x.beratNota === B)[0] : null) || R[0] || null; };
   return ambilSemuaBatch().filter((b) => b && !b.stokAwal && !b.tutupBuku && (b.merkList || []).some((m) => m && m.merk === merk && m.bentuk !== 'bal'))
     .sort((a, b) => String(b.tanggal || '').localeCompare(String(a.tanggal || '')) || (Number(b.id) || 0) - (Number(a.id) || 0)).slice(0, n || 4)
-    .map((b) => ({ id: String(b.id), tanggal: String(b.tanggal || ''), pemasok: String(b.pemasok || ''), baris: lbBarisKedatangan(b).filter((x) => x.merk === merk)[0] || null })).filter((x) => x.baris);
+    .map((b) => ({ id: String(b.id), tanggal: String(b.tanggal || ''), pemasok: String(b.pemasok || ''), baris: pilih(b) })).filter((x) => x.baris);
 }
 /**
  * A78 — isi label TANGGAL MASUK satu tumpukan: merek (besar), tanggal masuk, berat asli per karung (hasil timbang kedatangan; nota bila belum ditimbang), jumlah

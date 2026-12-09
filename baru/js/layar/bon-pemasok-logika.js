@@ -191,7 +191,7 @@ export function bukuBon(nama) {
 
 // ---- LEMBAR BAYAR: satu pembayaran = satu bon; TUNAI (laci/brankas) atau TRANSFER (rekening, boleh berbiaya admin = biaya toko)
 // putaran 29 (Bagian 4, owner 27 Sep): cara bayar dibaca dari `dari` (rekening = transfer) — tanpa kolom baru di utangPemasokMutasi. Kantong yang dipilih dijaga
-// isinya bila layar menyerahkan saldo per tempat (S = saldoKantong() dari uang-logika; diserahkan oleh layar supaya modul ini tidak mengimpor balik uang-logika);
+// isinya bila layar menyerahkan saldo per tempat (S = ugIsiSekarang() dari uang-logika; diserahkan oleh layar supaya modul ini tidak mengimpor balik uang-logika);
 // tanpa S, yang dijaga tetap TOTAL kas seperti sebelumnya. Rekening yang belum pernah diisi (titik kas 0) DISEBUT dan ditawari "catat isi rekening".
 export const CARA_BAYAR_BON = [['tunai', 'Tunai'], ['transfer', 'Transfer']];
 export const caraDari = (dari) => (dari === 'rekening' ? 'transfer' : dari ? 'tunai' : '');

@@ -47,6 +47,7 @@ export function kbSusunTugasSelesai(tugas, catatan, fotoId, w, akun, dari) {
 // laba) tidak bisa dihitung di tablet (biaya = data uang owner) — peringatan harga minimum katalog sudah ada di lonceng owner (paket P3).
 export const KB_KABAR_TOKO = 'kabarToko';
 const kbSlug = (t) => String(t || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'x';
+const kbKg = (n) => String(Math.round(n * 10) / 10).replace('.', ',');   // kg satu desimal, koma (12,4)
 /**
  * baris = baris nota yang baru tersimpan (penjualan); stok = { merk: sisaKg }; perlu = { merk: kalimat } (merek yang menurut Belanja perlu dipesan); ada = persetujuan
  * yang sudah ada (cache). → dokumen persetujuan kabarToko yang BELUM pernah dikirim hari ini.
@@ -58,7 +59,9 @@ export function kbKabarToko(baris, stok, perlu, ada, w, akun, dari) {
     out.push({ koleksi: 'persetujuan', data: { id, tindakan: KB_KABAR_TOKO, jenis, merk: String(merk), status: 'menunggu', mintaUid: String(akun.uid || ''), dari: String(dari || akun.nama || ''), teks: String(teks).slice(0, 500), tanggal: w.tanggal, jam: w.jam } }); };
   (baris || []).forEach((p) => { if (!p || p.dibatalkan) return; const m = String(p.merkSumber || p.namaProduk || '').trim(); if (!m) return;
     const sisa = stok && stok[m] !== undefined ? Number(stok[m]) : null;
-    if (sisa !== null && sisa <= 0.5) tambah('habis', m, m + ' HABIS di buku sesudah nota ' + (p.trxId || '') + ' — sisa ' + String(Math.max(0, Math.round(sisa * 10) / 10)).replace('.', ',') + ' kg');
+    // SL-7 (sisa bug 4 Des 2026): buku yang sudah MINUS ditulis apa adanya (dulu dijepit jadi "sisa 0 kg") — jenis & id tetap 'habis' (satu kabar per barang per hari)
+    if (sisa !== null && sisa < -0.05) tambah('habis', m, m + ' buku MINUS ' + kbKg(-sisa) + ' kg sesudah nota ' + (p.trxId || '') + ' — perlu dicocokkan (Stok › Cocokkan)');
+    else if (sisa !== null && sisa <= 0.5) tambah('habis', m, m + ' HABIS di buku sesudah nota ' + (p.trxId || '') + ' — sisa ' + kbKg(Math.max(0, sisa)) + ' kg');
     else if (perlu && perlu[m]) tambah('menipis', m, m + ' perlu dipesan — ' + perlu[m]);
     const hpp = Number(p.hppTotalSaatJual) || 0; const harga = (Number(p.hargaTotal) || 0) - (Number(p.ongkirAntar) || 0);
     if (hpp > 0 && harga > 0 && harga + 0.5 < hpp) tambah('bawahModal', m + '-' + (p.trxId || ''), 'Terjual DI BAWAH MODAL: ' + m + ' ' + RP(Math.round(harga)) + ' (modal ' + RP(Math.round(hpp)) + ')' + (p.namaPelanggan ? ' · ' + p.namaPelanggan : '') + ' · nota ' + (p.trxId || '')); });
@@ -99,13 +102,16 @@ export function kbSidik(akun, daftar) {
   });
   return out;
 }
+/** Dibaca owner TANPA balasan = tidak berbunyi di tablet: pesan (obrolan, owner 23 Nov 2026: centang dua) dan kabar toko otomatis (owner 28 Nov 2026 — sama
+ *  dengan functions/pesan.js pesanPutus yang tidak mengirim push untuk keduanya). Barisnya tetap tampil di lonceng, hanya tidak dihitung baru. */
+export const kbDibacaDiam = (x) => !!x && (x.tindakan === TP_PESAN || x.tindakan === KB_KABAR_TOKO) && x.status === 'dibaca' && !String(x.balasan || '').trim();
 /** Kabar baru = beda sidik lama → baru. lama null / akun lain = belum ada pembanding → tidak berbunyi. */
 export function kbBanding(lama, baru) {
   if (!lama || !baru || lama.owner !== baru.owner || lama.uid !== baru.uid) return [];
   if (baru.owner) return Object.keys(baru.menunggu).filter((id) => !lama.menunggu[id]).map((id) => Object.assign({ id, jenis: 'masuk' }, baru.menunggu[id]));
-  // obrolan (owner 23 Nov 2026): pesan dibaca TANPA balasan = centang dua di obrolan, bukan kabar berbunyi
+  // obrolan (owner 23 Nov 2026): pesan dibaca TANPA balasan = centang dua di obrolan, bukan kabar berbunyi; SL-6: kabar toko dibaca tanpa balasan juga diam
   const putus = Object.keys(baru.milik).filter((id) => lama.milik[id] && lama.milik[id].status === 'menunggu' && baru.milik[id].status !== 'menunggu'
-    && !(baru.milik[id].tindakan === TP_PESAN && baru.milik[id].status === 'dibaca' && !baru.milik[id].balasan)).map((id) => {
+    && !kbDibacaDiam(baru.milik[id])).map((id) => {
     const x = baru.milik[id]; const judul = (KB_JUDUL[x.tindakan] || 'Permintaan') + ' ' + (KB_PUTUS[x.status] || x.status);
     return { id, jenis: 'putus', status: x.status, judul, isi: x.isi + (x.alasan ? ' — alasan: ' + x.alasan : '') + (x.balasan ? ' — balasan: ' + x.balasan : ''), layar: 'menu' };
   });
@@ -187,7 +193,8 @@ export function kbLonceng(akun, daftar, dilihat, hariIni, pengingat) {
     if (!uid || uidPeminta(m) !== uid) return;
     const putus = st !== 'menunggu';
     out.push({ id, status: st, tindakan: t, judul: (KB_JUDUL[t] || 'Permintaan') + ' · ' + (KB_STATUS[st] || st), isi: kbIsi(m), alasan: String(m.alasanTolak || ''), balasan: String(m.balasan || ''),
-      waktu: putus ? waktuTampil(m.diputusTanggal || m.tanggal, m.diputusJam || m.jam) : waktuTampil(m.tanggal, m.jam), urut: putus ? urutPutus(m) : urutBuat(m), layar: 'menu', bisaBalas: false, baru: putus && L[id] !== st });
+      waktu: putus ? waktuTampil(m.diputusTanggal || m.tanggal, m.diputusJam || m.jam) : waktuTampil(m.tanggal, m.jam), urut: putus ? urutPutus(m) : urutBuat(m), layar: 'menu', bisaBalas: false,
+      baru: putus && L[id] !== st && !kbDibacaDiam({ tindakan: t, status: st, balasan: m.balasan }) });   // SL-6: kabar toko dibaca tanpa balasan tampil, tidak menambah angka
   });
   (Array.isArray(pengingat) ? pengingat : []).forEach((p) => { if (!p || !p.id) return; const id = 'pg|' + String(p.id);
     out.push({ id, status: 'jatuh', tindakan: KB_PENGINGAT, judul: (KB_JUDUL_PENGINGAT[p.jenis] || 'Pengingat') + ' · ' + String(p.teks || ''), isi: String(p.sisaTeks || '') + (p.ket ? ' · ' + String(p.ket) : ''),

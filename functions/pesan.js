@@ -1,5 +1,5 @@
 // Isi notifikasi HP owner dari satu dokumen persetujuan (permintaan dari tablet). Murni: tanpa Firebase, tanpa jaringan — diuji di jsc oleh
-// alat-uji/uji_titipan.py (+ pesanPutus / kirimanTablet: alat-uji/uji_tablet_tampilan.py). Dipakai functions/index.js. Kalimatnya sengaja pendek: notifikasi tampil di layar kunci HP.
+// alat-uji/uji_titipan.py (+ pesanPutus / kirimanTablet / saringPenerima: alat-uji/uji_tablet_tampilan.py). Dipakai functions/index.js. Kalimatnya sengaja pendek: notifikasi tampil di layar kunci HP.
 'use strict';
 
 const JUDUL = { uangKeluar: 'Titipan uang keluar', pesan: 'Pesan dari tablet', barangMasuk: 'Barang masuk', hitungLaci: 'Hitungan laci', nego: 'Minta nego harga', hargaPelanggan: 'Usul harga pelanggan', kredit: 'Minta bon lewat batas kredit', hargaBanding: 'Usul harga tawaran / acuan',
@@ -88,6 +88,17 @@ function kirimanTablet(p, tokens) {
     data: { layar: p.layar, tag: p.tag } };
 }
 
+/**
+ * ARS-8 (4 Des 2026): penerima push aplikasi tablet = token milik akun tablet yang MASIH AKTIF saja (aksesAkun aktif == true; id dokumen = uid). Akun yang
+ * dinonaktifkan owner (mis. tablet hilang lalu diganti akun baru) atau yang dokumennya sudah dihapus tidak dikirimi lagi — akun itu tidak bisa menghapus dokumen
+ * notifPerangkat-nya sendiri (rules v17), dan push tablet berbentuk notifikasi sistem yang tampil di layar kunci. Token owner sendiri tidak ikut: owner pengirimnya.
+ * tujuan = [{ uid, token, ref }], aktifUid = daftar uid akun aktif. Hasil = salinan berisi yang lolos (urutan tetap); tujuan tidak diubah.
+ */
+function saringPenerima(tujuan, aktifUid) {
+  const aktif = new Set((aktifUid || []).map((u) => String(u || '')).filter(Boolean));
+  return (tujuan || []).filter((x) => !!x && aktif.has(String(x.uid || '')));
+}
+
 /** Kode galat FCM yang berarti tokennya sudah mati (aplikasi dihapus, izin dicabut) — dokumennya dibuang supaya tidak dikirimi terus. */
 const TOKEN_MATI = ['messaging/registration-token-not-registered', 'messaging/invalid-registration-token', 'messaging/invalid-argument'];
 function tokenMati(kode) { return TOKEN_MATI.indexOf(String(kode || '')) >= 0; }
@@ -101,4 +112,4 @@ function lokasiFungsi(lokasiDb) {
   return l;
 }
 
-module.exports = { pesanNotif, pesanPutus, pesanDariOwner, kirimanTablet, tokenMati, lokasiFungsi, rp, JUDUL, JENIS, JUDUL_TABLET, SALURAN_TABLET, TOKEN_MATI, BATAS_ISI, KABAR_TOKO };
+module.exports = { pesanNotif, pesanPutus, pesanDariOwner, kirimanTablet, saringPenerima, tokenMati, lokasiFungsi, rp, JUDUL, JENIS, JUDUL_TABLET, SALURAN_TABLET, TOKEN_MATI, BATAS_ISI, KABAR_TOKO };

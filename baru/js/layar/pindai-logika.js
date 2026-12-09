@@ -10,11 +10,11 @@
 import { ambilRetur, kunciNota, ingatPerVersi } from '../data/toko.js';
 import { semuaBon, pnNota } from './bon-logika.js';
 import { fkNota } from './faktur-logika.js';
-import { ajUntukNota, ajKeadaan } from './antar-logika.js';
+import { ajUntukNota, ajKeadaan, ajUangSJ } from './antar-logika.js';
 // paket QR kedua (owner 26 Nov 2026): retur sekali scan — baris karung & kemasan yang bisa diretur, dihitung penyusun Riwayat yang sama (rwNotaLengkap)
 import { rwNotaLengkap, rwKunci } from './riwayat-logika.js';
 // karcis ambil nanti (owner 26 Nov 2026): barang titipan nota yang di-scan
-import { abKeadaan, abJumlahTeks } from './ambil-logika.js';
+import { abKeadaan, abJumlahTeks, abKataHabis } from './ambil-logika.js';
 import { kunciPelanggan, formatTanggal } from '../mesin/pembantu.js';
 import { RP, hariIniIso } from '../inti/format.js';
 // satu rumus nomor nota pendek dengan 'Nota No.' di struk (JLC-11; struk-logika tidak mengimpor modul ini — tidak melingkar)
@@ -29,9 +29,12 @@ export function spUmurKata(tanggal, iso) {
 
 /**
  * Keadaan satu nota untuk pita scan. nota = bentuk notaDari / notaDariBaris (struk-logika); kini = Date (bawaan sekarang).
- * Hasil null (tanpa nota) atau { status: 'berlaku' | 'batal' | 'koreksi', judul, awas (perlu perhatian), baris: [teks], retur: banyak retur,
+ * Hasil null (tanpa nota) atau { status: 'berlaku' | 'sebagian' | 'batal' | 'koreksi', judul, awas (perlu perhatian), baris: [teks], retur: banyak retur,
  *   bon: null | { sisaNota, sisaOrang, nama, tertua, faktur }, bayar: null | { orang, nama, faktur: [no], nominal: '' | teks angka, catatan },
  *   barisRetur: [{ id (baris nota), teks, bisa, sebab }] — karung & kemasan nota yang masih berlaku (paket QR kedua: retur sekali scan) }.
+ * JLC-1: 'sebagian' = sebagian baris nota sudah dibatalkan / dikoreksi, sisanya masih berlaku — total = baris yang hidup (notaDariBaris), bon, retur &
+ * titipan baris yang hidup tetap dilayani (dulu nota seperti ini disebut "tidak berlaku lagi" dan retur yang sah ditolak). Awas: kertasnya mungkin
+ * masih memuat baris yang sudah dibatalkan.
  * bayar.nominal hanya diisi bila jelas: faktur (sisa faktur itu — pembayaran menunjuk faktur), atau bon eceran yang memang TERTUA (pembayaran bon
  * menutup yang tertua dulu, jadi angka nota lain akan menutup nota yang salah). Selain itu kosong — kasir mengetik sendiri.
  */
@@ -42,13 +45,17 @@ export function spKeadaanNota(nota, kini) {
   return ingatPerVersi('spKeadaan|' + kunci + '|' + iso, () => spHitung(nota, iso, kini || new Date()));
 }
 function spHitung(nota, iso, kini) {
-  const status = nota.berlaku ? 'berlaku' : nota.dibatalkan ? 'batal' : 'koreksi';
-  const judul = status === 'berlaku' ? 'NOTA ASLI — tercatat di data toko & masih berlaku' : status === 'batal' ? 'NOTA INI SUDAH DIBATALKAN — tidak berlaku lagi' : 'NOTA INI SUDAH DIKOREKSI — tidak berlaku lagi';
+  const status = nota.berlaku ? 'berlaku' : nota.sebagian ? 'sebagian' : nota.dibatalkan ? 'batal' : 'koreksi';
+  const hidup = status === 'berlaku' || status === 'sebagian';   // JLC-1: baris yang masih berlaku tetap bisa ditagih, diretur, diambil titipannya
+  const mati = nota.dibatalkan && nota.dikoreksi ? 'dibatalkan/dikoreksi' : nota.dibatalkan ? 'dibatalkan' : 'dikoreksi';
+  const judul = status === 'berlaku' ? 'NOTA ASLI — tercatat di data toko & masih berlaku' : status === 'sebagian' ? 'NOTA ASLI — sebagian barisnya sudah ' + mati + ', sisanya masih berlaku'
+    : status === 'batal' ? 'NOTA INI SUDAH DIBATALKAN — tidak berlaku lagi' : 'NOTA INI SUDAH DIKOREKSI — tidak berlaku lagi';
   const baris = []; let awas = status !== 'berlaku';
   const umur = spUmurKata(nota.tanggal, iso);
   baris.push('Dibeli ' + formatTanggal(nota.tanggal) + (nota.jam ? ' ' + nota.jam : '') + (umur ? ' (' + umur + ')' : '') + ' · ' + (nota.nama || 'tanpa nama'));
-  baris.push(status === 'berlaku' ? 'Total menurut data toko ' + RP(nota.total) + ' — kalau angka di kertas beda, yang benar angka ini'
+  baris.push(hidup ? 'Total menurut data toko ' + RP(nota.total) + ' — kalau angka di kertas beda, yang benar angka ini'
     : 'Waktu dicatat totalnya ' + RP(nota.total) + ' — kertas ini tidak bisa dipakai untuk retur atau tagihan');
+  if (status === 'sebagian') baris.push(nota.nMati + ' baris di nota ini sudah ' + mati + ' — tidak dihitung, tidak bisa diretur atau ditagih');
   // retur yang sudah terjadi dari baris-baris nota ini (dokumen retur menunjuk baris asalnya lewat notaAsalId)
   const ids = new Set((nota.baris || []).map((p) => String(p.id)));
   const rt = (ambilRetur() || []).filter((r) => r && r.notaAsalId !== undefined && r.notaAsalId !== null && ids.has(String(r.notaAsalId)))
@@ -57,7 +64,7 @@ function spHitung(nota, iso, kini) {
   // uang: lunas saat beli, atau bon (sisa nota ini dari pnNota yang menutup ke mesin; faktur dari fkNota)
   let bon = null, bayar = null;
   if (nota.cara !== 'Kredit') baris.push('Dibayar ' + (nota.cara || 'Tunai') + ' saat beli');
-  else if (status === 'berlaku' && kunciPelanggan(nota.nama)) {
+  else if (hidup && kunciPelanggan(nota.nama)) {
     const orang = kunciPelanggan(nota.nama); const B = semuaBon(kini); const b = B.find((x) => x.kunci === orang) || null;
     const P = pnNota(kini, B); const k = 'n:' + ((nota.baris || []).length ? kunciNota(nota.baris[0]) : '');
     const x = P.nota.find((y) => y.kunci === k) || null; const sisaNota = x ? Math.round(x.sisa) : 0;
@@ -75,18 +82,18 @@ function spHitung(nota, iso, kini) {
       bayar = { orang, nama: b.nama, faktur: fBuka ? [fBuka.no] : [], nominal, catatan: 'Scan struk nota No. ' + stNoNota(nota) };
       if (!fBuka && sisaNota > 0 && !tertua) baris.push('Bayar bon eceran menutup nota TERTUA dulu — nota ini bukan yang tertua, jadi jumlahnya diketik sendiri');
     }
-  } else if (status === 'berlaku') baris.push('Nota bon tanpa nama pembeli — tidak ada bon yang bisa dibayar dari sini');
-  // surat jalan
+  } else if (hidup) baris.push('Nota bon tanpa nama pembeli — tidak ada bon yang bisa dibayar dari sini');
+  // surat jalan — PRM-3: gagal antar tidak pernah "uang belum pulang" (barangnya kembali, pengantar tidak membawa uang); merah = gagal yang belum beres
   if (nota.noSJ) {
-    const sj = ajUntukNota(nota.trxId)[0] || null; const K = sj ? ajKeadaan(sj, iso) : null;
-    baris.push('Diantar · surat jalan ' + nota.noSJ + (K ? ' · ' + K.statusTeks + (K.sisaTagih > 0 ? ' · uang bayar di tempat belum pulang ' + RP(K.sisaTagih) : '') : ''));
-    if (K && K.sisaTagih > 0 && K.status !== 'berangkat') awas = true;
+    const sj = ajUntukNota(nota.trxId)[0] || null; const K = sj ? ajKeadaan(sj, iso) : null; const U = ajUangSJ(K);
+    baris.push('Diantar · surat jalan ' + nota.noSJ + (K ? ' · ' + K.statusTeks + (U.uang > 0 ? ' · uang bayar di tempat belum pulang ' + RP(U.uang) : '') + (U.gagal ? ' · ' + U.gagal : '') : ''));
+    if (U.awas) awas = true;
   }
   // retur sekali scan (paket QR kedua): baris karung & kemasan nota yang masih berlaku — bisa diretur (tombol di pita) atau sebabnya tidak bisa
-  const L = status === 'berlaku' && (nota.baris || []).length ? rwNotaLengkap(rwKunci(nota.baris[0])) : null;
+  const L = hidup && (nota.baris || []).length ? rwNotaLengkap(rwKunci(nota.baris[0])) : null;   // nota sebagian: Riwayat hanya memuat baris yang hidup
   const barisRetur = L ? L.baris.filter((b) => b.bisaRetur || b.sebabRetur).map((b) => ({ id: String(b.id), teks: b.teks, bisa: !!b.bisaRetur, sebab: b.bisaRetur ? '' : String(b.sebabRetur || '') })) : [];
   // karcis ambil nanti: struk = karcisnya — barang yang masih dititip & tombol serahkan (Jual) bila ada sisa
-  const T = status === 'berlaku' && nota.trxId ? abKeadaan(nota.trxId) : null;
-  if (T && !T.batal) baris.push(T.habis ? 'Barang titipan sudah diambil semua' : 'DITITIP — belum diambil: ' + T.isi.filter((x) => x.sisa > 0).map((x) => x.nama + ' ' + abJumlahTeks(x.sisa, x.satuan)).join(', '));
+  const T = hidup && nota.trxId ? abKeadaan(nota.trxId) : null;
+  if (T && !T.batal) baris.push(T.habis ? 'Barang titipan ' + abKataHabis(T) : 'DITITIP — belum diambil: ' + T.isi.filter((x) => x.sisa > 0).map((x) => x.nama + ' ' + abJumlahTeks(x.sisa, x.satuan)).join(', '));
   return { status, judul, awas, baris, retur: rt.length, bon, bayar, barisRetur, titip: T && !T.batal && !T.habis ? { trxId: T.trxId } : null };
 }

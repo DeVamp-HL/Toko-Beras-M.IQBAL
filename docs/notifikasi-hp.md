@@ -46,6 +46,12 @@ Saat aplikasi **terbuka**, notifikasi dalam aplikasi (pita di atas layar, getar,
   Cloud Functions; Cloud Messaging gratis.
 - Isi notifikasi (nama orang yang jaga, jenis, nominal, isi pesan) lewat layanan push Google / Apple. Fungsi tidak menulis data toko: ia hanya
   membaca permintaan baru dan token, lalu membuang token yang sudah mati.
+- Token tiap HP / Mac owner diperbarui sendiri (perburuan bug ARS-4, Des 2026): setiap aplikasi owner dibuka, perangkat yang sudah menyalakan notifikasi
+  meminta tokennya lagi diam-diam (tanpa menanyakan izin). Token berganti → langsung disimpan ulang; token sama → disimpan ulang paling banyak sekali
+  sehari, jadi token yang dibuang fungsi server pulih sendiri paling lambat sehari. Izin notifikasi dicabut di setelan peramban / iPhone → kartu kembali
+  "Belum menyala di perangkat ini" (tidak lagi bilang MENYALA padahal kabar tidak sampai). Owner mengetuk **Matikan** (atau **Nyalakan**) selagi
+  penyegaran itu masih berjalan di detik-detik pertama → ketukan owner yang menang: penyegaran berhenti tanpa menyimpan apa pun, kartu tidak kembali
+  MENYALA sendiri dan kabar tidak dikirim lagi ke perangkat itu.
 - Mengubah fungsi nanti = jalankan langkah 4 lagi (Cloud Shell menyimpan folder `Toko-Beras-M.IQBAL`; cukup `cd Toko-Beras-M.IQBAL && git pull &&
   bash functions/pasang.sh`).
 

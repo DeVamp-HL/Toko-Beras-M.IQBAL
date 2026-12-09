@@ -23,6 +23,8 @@ import { riwayatModal } from './stok-hpp-logika.js';
 import { ulPindahMasuk, ulLapisan, umFifo } from './umur-lapisan-logika.js';
 import { lajuHarian, catatanPertama, tahunDiarsip, cacheMentah, ingatPerVersi, ingatNeraca } from '../data/toko.js';
 import { KG, tanggalPendek } from '../inti/format.js';
+// 3b: nama yang dihapus permanen (buku nol) tidak ikut daftar
+import { arSaringBukuKarung, arSaringBukuKemasan } from './arsip-logika.js';
 
 export const HARI_TARGET = 7;      // "isi untuk tujuh hari" — angka papan S9; kebijakan owner
 export const HARI_MANDEK = 30;     // sisa cukup untuk lebih dari ini = modal diam
@@ -33,9 +35,11 @@ const skKG = (n) => String(Math.round(n * 10) / 10).replace('.', ',') + ' kg';
 const skHari = (n) => String(Math.round(n * 10) / 10).replace('.', ',');
 const skSelisihHari = (dariIso, keIso) => Math.round((new Date(keIso + 'T00:00:00') - new Date(dariIso + 'T00:00:00')) / 86400000);
 
-/** Daftar barang gudang: tiap merek karung & tiap kemasan, dengan sisa, laju, hari-habis, nilai. */
+/** Daftar barang gudang: tiap merek karung & tiap kemasan, dengan sisa, laju, hari-habis, nilai.
+ *  3b (owner 8 Des 2026): nama yang DIHAPUS PERMANEN dari daftar Arsip dan bukunya nol tidak ikut (Gudang, Dasbor, stok minimum, cek stok pesanan, tablet);
+ *  bukunya berisi lagi → tetap tampil. Nilai buku nol = Rp0, jadi jumlah nilai & neraca tidak berubah. */
 export function daftarBarang() {
-  const stokK = ingatStokKarung(); const stokM = ingatStokKemasan(); const laju = lajuLintas(hitungLajuPakai()); const out = []; const wadahStok = petaBukuWadah();
+  const stokK = arSaringBukuKarung(ingatStokKarung()); const stokM = arSaringBukuKemasan(ingatStokKemasan()); const laju = lajuLintas(hitungLajuPakai()); const out = []; const wadahStok = petaBukuWadah();
   Object.keys(stokK).sort().forEach((m) => {
     const sisa = stokK[m].sisaKg || 0; const l = (laju.kgMerk || {})[m] || 0; const hpp = stokK[m].hppTerakhirPerKg || 0;
     const terbaru = stokK[m].hargaTerakhirPerKg || 0;
@@ -187,7 +191,9 @@ export function susunKapur(kini) {
   const petaW = petaBukuWadah();
   ambilProduksiBerlaku().forEach((p) => { if (p.tanggal !== hari) return;
     if (p.bukaKemasan) out.push({ k: 'p' + p.id, jam: p.jam || '', isi: 'Kemasan ' + (p.namaProduk || '') + ' ' + (p.ukuranKemasan || '') + ' kg hasil adukan dibuka jadi karung terbuka — buku karung ' + (p.merkTujuan || '') + ' naik, stok kemasan −1', n: '↔ ' + skKG(p.kgDipakai || 0), jenis: 'wadah' });
-    else if (p.dariTakar && petaW[p.merkTujuan]) out.push({ k: 'p' + p.id, jam: p.jam || '', isi: (p.bukaKarung ? (p.pindahAwalWadah ? 'Pindahan awal stok wadah ' + p.pindahAwalWadah + ': karung terbuka di belakangnya jadi buku sendiri' : 'Karung ' + (p.merkAsal || '') + ' dibuka di belakang wadah ' + p.bukaKarung + ' — tumpukan gudang turun di buku') : p.pindahAwalWadah ? 'Pindahan awal stok wadah ' + p.pindahAwalWadah : p.gantiNamaWadah ? 'Stok wadah ikut ganti nama' : p.sisihWadah ? 'Disisihkan dari wadah ' + p.sisihWadah + ' ke karung wadahnya'
+    // 3c (owner 8 Des 2026): sisa buku karung (< 1 karung) yang ditaruh di belakang wadah / dituang langsung — bukan buka karung / takar biasa
+    else if (p.dariTakar && petaW[p.merkTujuan]) out.push({ k: 'p' + p.id, jam: p.jam || '', isi: (p.sisaBuku ? (p.bukaKarung ? 'Sisa buku ' + (p.merkAsal || '') + ' ditaruh di belakang wadah ' + p.bukaKarung + ' — jadi karung terbuka di deretan'
+      : 'Sisa buku ' + (p.merkAsal || '') + ' dituang langsung ke wadah ' + (petaW[p.merkTujuan].wadah || '')) : p.bukaKarung ? (p.pindahAwalWadah ? 'Pindahan awal stok wadah ' + p.pindahAwalWadah + ': karung terbuka di belakangnya jadi buku sendiri' : 'Karung ' + (p.merkAsal || '') + ' dibuka di belakang wadah ' + p.bukaKarung + ' — tumpukan gudang turun di buku') : p.pindahAwalWadah ? 'Pindahan awal stok wadah ' + p.pindahAwalWadah : p.gantiNamaWadah ? 'Stok wadah ikut ganti nama' : p.sisihWadah ? 'Disisihkan dari wadah ' + p.sisihWadah + ' ke karung wadahnya'
       : p.tuangBalikWadah ? 'Karung sisihan dituang balik ke wadah ' + p.tuangBalikWadah : p.bongkarWadah ? 'Wadah ' + p.bongkarWadah + ' dibongkar ke karung wadahnya' : 'Takar ke stok wadah') + ': ' + (p.sumberList || []).map((x) => x.merk + ' ' + skKG(x.kg || 0)).join(' + ') + ' → ' + (p.merkTujuan || '') + ' (modal ikut)' + (p.perluCocokkan ? ' · buku sumber KURANG ' + skKG(p.selisihKg || 0) + ', DITANDAI untuk dicocokkan' : ''), n: '↔ ' + skKG(p.kgDipakai || 0), jenis: 'wadah' });
     // tinjauan L7: pengembalian karung ke tumpukan (dan pembetulan buku yang tertinggal) bukan "takar wadah"
     else if (p.kembaliTumpukan !== undefined && p.kembaliTumpukan !== null) out.push({ k: 'p' + p.id, jam: p.jam || '', isi: (p.betulkanTertinggal ? 'Betulkan buku karung tertinggal (sisa pengembalian lama)' : 'Karung dikembalikan ke tumpukan dari belakang wadah ' + p.kembaliTumpukan) + ': '
@@ -204,6 +210,7 @@ export function susunKapur(kini) {
   ambilRetur().forEach((r) => { if (r.tanggal !== hari) return; out.push({ k: 'r' + r.id, jam: r.jam || '', isi: 'Barang kembali ' + (r.merkSumber || r.namaProduk || '') + (r.kondisi === 'tidak_utuh' ? ' → Karantina' : ' → stok jual'), n: '+' + skKG(r.totalKg || 0), jenis: r.kondisi === 'tidak_utuh' ? 'opname' : 'masuk' }); });
   ambilWadahLiteran().forEach((w) => { if (w.tanggal !== hari) return;
     if (w.tipe === 'takar' && w.tuangBalik) return;   // putaran 28: tuang balik karung sisihan (baris pindah buku di atas)
+    if (w.tipe === 'takar' && w.sisaBuku) return;   // 3c: sisa buku dituang langsung (baris pindah buku di atas — bukan dari karung terbuka)
     if (w.tipe === 'takar') out.push({ k: 'w' + w.id, jam: w.jam || '', isi: 'Wadah ' + (w.wadah || '') + ' diisi ulang ' + (w.takar || 0) + ' takar dari karung ' + (w.sumber || []).map((x) => x.merk + ((w.sumber || []).length > 1 ? ' ' + x.takar : '')).join(' + ') + ' — karung terbuka turun, wadah naik' + (w.bukuAsal ? ' (buku tetap milik merek karungnya)' : w.stokWadah ? ' (buku pindah ke stok wadah)' : ''), n: '+' + skKG(w.kg || 0), jenis: 'wadah' });
     else if (w.tipe === 'atur' && w.gantiNama) out.push({ k: 'w' + w.id, jam: w.jam || '', isi: 'Wadah ' + (w.gantiNama.dari || '') + ' berganti nama jadi ' + (w.gantiNama.ke || '') + ' — isi, karung di belakangnya & harga liternya ikut', n: '', jenis: 'wadah' });
     else if ((w.tipe === 'isi' || w.tipe === 'karungIsi') && w.gantiNamaDari) return;   // bagian dari ganti nama wadah (satu baris di atas)

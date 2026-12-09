@@ -7,7 +7,14 @@ KOTAK PASIR (akun, uid, nama CONTOH — bukan orang toko). Menguji:
                                  atribusi (olehUid), SATU baris jejak per kiriman yang memuat daftar dokumennya;
   · baru/js/data/antre-lokal.js — salinan antre: tahan muat ulang, berbatas, dihapus hanya sesudah server mengaku, yang ditolak ditandai;
                                  katalog kasir (dokumen turunan) tidak ikut menilai kiriman sesudah sinkron (audit 39b no. 18);
+                                 perburuan bug 4 Des: kiriman akun lain tidak pernah dicap ditolak (DL-2) — kecuali akun yang sudah DINONAKTIFKAN,
+                                 dinilai sesi owner (DL-2 dibetulkan), koleksi yang tidak didengar akun
+                                 ini (DL-1) dan ringkasan cek bon / tautan Dasbor (DL-4) tidak ikut menilai kiriman akun sendiri — koleksi yang
+                                 pendengarnya DITOLAK rules tetap menilai (DL-1 dibetulkan; cocokkanAntre firebase.js dijalankan di jsc);
                                  tulis ulang kiriman ditolak atas nama owner MEMBAWA pencatat asli (audit 39b no. 45): riwayat, struk, jejak Sistem;
+                                 salinan antre menyimpan daftar HAPUS kiriman dan tulis ulang mengirimnya lagi (DL-3: pembatalan tidak setengah jalan);
+                                 kalimat "Periksa: sudah sampai semua?" menyebut kiriman yang ditolak & akun berganti (DL-7, kalimatSambungan) serta
+                                 kiriman akun lain yang tertahan; hitungan "belum terkirim dari akun ini" per akun (DL-7 dibetulkan, hitungLokal);
   · sistem-logika.js SS2       — daftarkan / tolak / ubah akun (tak pernah owner, dua ketukan);
   · sambungan di firebase.js   — tidak bisa dijalankan di jsc (impor URL Firebase), jadi SUMBERNYA diperiksa: penjaga sebelum kirim,
                                  salinan antre sebelum commit, dihapus hanya di .then, jejak per kiriman bukan-owner, owner via email.
@@ -56,7 +63,13 @@ var UANG = ['pengeluaranHarian', 'modalOwner', 'amplopLaba', 'setoranKas', 'tutu
 ok('pendengar: owner = SEMUA koleksi.js (' + KOLEKSI.length + '); karyawan = daftar peta §3 — nol koleksi uang/HPP/THR/jejak/akun; aturanToko & pengaturan PER DOKUMEN (tanpa upah, identitas, hpp, titikKas, keamanan)',
   PO.length === KOLEKSI.length && PKn.length === BACA_STAF.length + BACA_RUTIN.length + 2 && PKn.indexOf('rutinCek') >= 0 && !PKn.some(function (n) { return UANG.indexOf(n) >= 0; })
   && PK.filter(function (p) { return p.dok; }).length === 2 && PK.find(function (p) { return p.nama === 'aturanToko'; }).dok.indexOf('upah') < 0 && PK.find(function (p) { return p.nama === 'aturanToko'; }).dok.indexOf('hpp') < 0
-  && PK.find(function (p) { return p.nama === 'pengaturan'; }).dok.join() === 'tempatSimpan' && PK.find(function (p) { return p.nama === 'aturanToko'; }).dok.indexOf('peran') >= 0, JSON.stringify(PKn));
+  && PK.find(function (p) { return p.nama === 'pengaturan'; }).dok.join() === 'tempatSimpan,jenisBeras' && PK.find(function (p) { return p.nama === 'aturanToko'; }).dok.indexOf('peran') >= 0, JSON.stringify(PKn));
+// rules v29 (B16, owner 4 Des 2026): penawaran harga owner saja — owner mendengarnya (ikut KOLEKSI), Penjaga laci & karyawan tidak; kiriman staf ke sana ditolak
+var PBn = pendengarPeran(BEN).map(function (p) { return p.nama; });
+var KPW = [{ koleksi: 'penawaran', data: { id: 'pw1', nomor: 'Q26-XXX-0001', tanggal: W.tanggal, namaPelanggan: 'Contoh', status: 'dibuat' }, ada: false, lama: null }];
+ok('pendengar & kiriman: penawaran (rules v29) OWNER SAJA — owner mendengar, Penjaga laci & karyawan tidak; kiriman Penjaga laci / karyawan ditolak, owner tidak dijaga',
+  KOLEKSI_OWNER_SAJA.join() === 'penawaran' && PO.indexOf('penawaran') >= 0 && PBn.indexOf('penawaran') < 0 && PKn.indexOf('penawaran') < 0
+  && !!periksaKiriman(BEN, KPW, [], HAK_BEN).tolak && !!periksaKiriman(KRY, KPW, [], HAK_KRY).tolak && periksaKiriman(OWN, KPW, [], {}).accessCall === 0, JSON.stringify([PBn, periksaKiriman(BEN, KPW, [], HAK_BEN)]));
 ok('layar: karyawan & Ben hanya Jual, Pelanggan, Stok, Menu — layar Uang/Ringkasan/Harga/Laporan tertutup; owner semua; akun belum terdaftar tidak membuka layar apa pun',
   bolehLayar(KRY, 'jual') && bolehLayar(BEN, 'pelanggan') && bolehLayar(KRY, 'stok') && bolehLayar(KRY, 'menu') && !bolehLayar(KRY, 'uang') && !bolehLayar(BEN, 'ringkasan') && !bolehLayar(BEN, 'harga') && !bolehLayar(KRY, 'laporan')
   && bolehLayar(OWN, 'uang') && bolehLayar(OWN, 'laporan') && !bolehLayar(BLM, 'jual'));
@@ -188,6 +201,175 @@ var H6 = buatAntre(PENY, 'tab-baru').cocokkanSesudahSinkron(cekDariCache(ambil6,
 ok('antre (39b no. 18): kiriman terbit harga dari tab mati yang DITERIMA server (katalog kasir ikut, tanpa diubahPada, tidak di cache) → dikonfirmasi, bukan "ditolak server"; katalog tidak menyelamatkan kiriman yang dokumen catatannya tidak ada di server (tetap ditolak) dan tidak memaksa yang belum bisa dipastikan (tetap menunggu)',
   !KOLEKSI.some(function (k) { return k.nama === KK_KOLEKSI; }) && H6.dikonfirmasi === 1 && H6.ditolak === 1 && H6.ditunda === 1 && A7.ditolak().length === 1 && A7.ditolak()[0].id === 'terbitTolak'
   && A7.belumTerkirim().length === 1 && A7.belumTerkirim()[0].id === 'terbitTunda', JSON.stringify(H6));
+// data-lapisan DL-2 (perburuan bug 4 Des): antrean tulisan Firestore PER AKUN. Tablet offline menyimpan nota akun tablet, owner keluar lalu masuk dengan akun
+// owner di tablet yang sama dan memuat ulang: nota itu ditahan SDK sampai akun tablet masuk lagi — tidak ada di cache owner, tetapi BUKAN ditolak.
+(function () {
+  simpanan = {}; var P2 = '2026-09-24T03:00:00.000Z'; var At = buatAntre(PENY, 'sesi-tablet');
+  At.tambah({ id: 'notaTablet', pada: P2, akunUid: 'uid-tablet', akunNama: 'Orang Contoh', akunTablet: 'Tablet Contoh', peran: 'ben', dokumen: [{ koleksi: 'penjualan', data: { id: 31, diubahPada: P2 } }] });
+  At.tambah({ id: 'notaTablet2', pada: P2, akunUid: 'uid-tablet', akunNama: 'Orang Contoh', akunTablet: 'Tablet Contoh', peran: 'ben', dokumen: [{ koleksi: 'penjualan', data: { id: 32, diubahPada: P2 } }] });
+  At.tambah({ id: 'tabletSampai', pada: P2, akunUid: 'uid-tablet', akunNama: 'Orang Contoh', peran: 'ben', dokumen: [{ koleksi: 'penjualan', data: { id: 33, diubahPada: P2 } }] });
+  At.tambah({ id: 'tabletTurunan', pada: P2, akunUid: 'uid-tablet', akunNama: 'Orang Contoh', peran: 'ben', dokumen: [{ koleksi: KK_KOLEKSI, data: { id: KK_ID } }] });
+  At.tambah({ id: 'ownerAda', pada: P2, akunUid: 'uid-owner', akunNama: 'Owner', peran: 'owner', dokumen: [{ koleksi: 'penjualan', data: { id: 34, diubahPada: P2 } }] });
+  At.tambah({ id: 'ownerHilang', pada: P2, akunUid: 'uid-owner', akunNama: 'Owner', peran: 'owner', dokumen: [{ koleksi: 'penjualan', data: { id: 35, diubahPada: P2 } }] });
+  At.tambah({ id: 'lamaTanpaUid', pada: P2, akunNama: 'Owner', dokumen: [{ koleksi: 'penjualan', data: { id: 36, diubahPada: P2 } }] });
+  var srv = { '33': { id: 33, diubahPada: P2 }, '34': { id: 34, diubahPada: P2 } };
+  var Ao = buatAntre(PENY, 'sesi-owner'); var Hd = Ao.cocokkanSesudahSinkron(cekDariCache(function (kol, id) { return srv[id] || null; }, kkMentah), W.kini, 'uid-owner');
+  var sisa = Ao.belumTerkirim().map(function (x) { return x.id; }).sort().join(), tolak = Ao.ditolak().map(function (x) { return x.id; }).sort().join();
+  ok('antre (DL-2): sesudah sinkron akun OWNER, nota akun tablet yang belum ada di server TETAP menunggu (bukan "DITOLAK server"); nota tablet yang sudah ada di server dikonfirmasi; kiriman akun lain yang tak bisa dinilai (cuma katalog kasir) tidak dianggap sampai',
+    sisa === 'notaTablet,notaTablet2,tabletTurunan' && tolak.indexOf('notaTablet') < 0 && tolak.indexOf('tablet') < 0 && Hd.akunLain === 3, JSON.stringify([Hd, sisa, tolak]));
+  ok('antre (DL-2): kiriman AKUN SENDIRI tetap dinilai seperti dulu (ada di server → dikonfirmasi, tidak ada → ditolak saat sinkron); entri lama tanpa akunUid juga tetap dinilai',
+    Hd.dikonfirmasi === 2 && Hd.ditolak === 2 && tolak === 'lamaTanpaUid,ownerHilang' && /saat sinkron/.test(Ao.ditolak()[0].alasan), JSON.stringify([Hd, tolak]));
+  var KL = kalimatAkunLain(Ao.belumTerkirim(), 'uid-owner'), KL0 = kalimatAkunLain(Ao.belumTerkirim(), 'uid-tablet');
+  ok('antre (DL-2): kartu Antrean kirim menyebut kiriman akun lain "menunggu akun <akun tablet> masuk lagi di perangkat ini" (satu kalimat per akun); dilihat dari akun tablet sendiri = tidak ada kalimat',
+    KL.length === 1 && KL[0] === '3 kiriman menunggu akun Tablet Contoh masuk lagi di perangkat ini' && KL0.length === 0, JSON.stringify([KL, KL0]));
+  srv['31'] = { id: 31, diubahPada: P2 };
+  var Hb = buatAntre(PENY, 'sesi-tablet-lagi').cocokkanSesudahSinkron(cekDariCache(function (kol, id) { return srv[id] || null; }, kkMentah), W.kini, 'uid-tablet');
+  ok('antre (DL-2): akun tablet masuk lagi (sesi baru, antreannya terkirim) → kirimannya dinilai lagi seperti biasa: yang sampai dikonfirmasi, yang tidak ada ditolak',
+    Hb.akunLain === 0 && Hb.ditolak === 1 && Hb.dikonfirmasi === 2, JSON.stringify(Hb));
+})();
+// data-lapisan DL-1 (perburuan bug 4 Des): absen jaga tablet (jagaLog — dibaca owner saja) yang tertunda lalu aplikasinya dibuka ulang: server menerimanya, tetapi
+// cache akun tablet tidak pernah memuat jagaLog → dulu dicap "ditolak server saat sinkron". Turunan bawaan (turunanSinkron + pendengarPeran) menyaringnya.
+(function () {
+  simpanan = {}; var P1 = '2026-09-24T01:00:00.000Z'; var dengarBen = pendengarPeran(BEN).map(function (p) { return p.nama; });
+  var Al = buatAntre(PENY, 'sesi-pagi');
+  Al.tambah({ id: 'absen', pada: P1, akunUid: 'uid-ben', akunNama: 'Ben Contoh', peran: 'ben', dokumen: [{ koleksi: 'jagaLog', data: { id: 'j1', diubahPada: P1 } }] });
+  Al.tambah({ id: 'absenNota', pada: P1, akunUid: 'uid-ben', akunNama: 'Ben Contoh', peran: 'ben', dokumen: [{ koleksi: 'jagaLog', data: { id: 'j2', diubahPada: P1 } }, { koleksi: 'penjualan', data: { id: 41, diubahPada: P1 } }] });
+  Al.tambah({ id: 'notaHilang', pada: P1, akunUid: 'uid-ben', akunNama: 'Ben Contoh', peran: 'ben', dokumen: [{ koleksi: 'penjualan', data: { id: 42, diubahPada: P1 } }] });
+  Al.tambah({ id: 'absenNotaHilang', pada: P1, akunUid: 'uid-ben', akunNama: 'Ben Contoh', peran: 'ben', dokumen: [{ koleksi: 'jagaLog', data: { id: 'j3', diubahPada: P1 } }, { koleksi: 'penjualan', data: { id: 43, diubahPada: P1 } }] });
+  Al.tambah({ id: 'uangOwner', pada: P1, akunUid: 'uid-owner', akunNama: 'Owner', peran: 'owner', dokumen: [{ koleksi: 'pengeluaranHarian', data: { id: 44, diubahPada: P1 } }] });
+  var cacheBen = { penjualan: { '41': { id: 41, diubahPada: P1 } } };
+  var ambilBen = function (kol, id) { return dengarBen.indexOf(kol) >= 0 ? (cacheBen[kol] || {})[id] || null : null; };   // = dokDiCache akun Ben: koleksi tak didengar → null
+  var Hj = buatAntre(PENY, 'sesi-siang').cocokkanSesudahSinkron(cekDariCache(ambilBen, turunanSinkron(kkMentah, dengarBen)), W.kini, 'uid-ben'); var Aj = buatAntre(PENY, 'lihat-dl1');
+  var tolakJ = Aj.ditolak().map(function (x) { return x.id; }).sort().join(), sisaJ = Aj.belumTerkirim().map(function (x) { return x.id; }).join();
+  ok('antre (DL-1): absen jaga tablet (koleksi yang tidak didengar akun Ben) yang tertunda lalu dibuka ulang → dikonfirmasi, bukan "ditolak server"; absen + nota yang notanya sampai → dikonfirmasi',
+    dengarBen.indexOf('jagaLog') < 0 && Hj.dikonfirmasi === 2 && tolakJ.indexOf('absen,') < 0 && tolakJ !== 'absen' && Aj.semua().every(function (x) { return x.id !== 'absen' && x.id !== 'absenNota'; }), JSON.stringify([Hj, tolakJ, sisaJ]));
+  ok('antre (DL-1): nota yang TIDAK ada di server tetap ditolak (sendiri atau bersama absen jaga); kiriman owner di tablet (koleksi uang, tidak didengar Ben) TIDAK ikut dianggap sampai — tetap menunggu akun owner',
+    Hj.ditolak === 2 && tolakJ === 'absenNotaHilang,notaHilang' && sisaJ === 'uangOwner' && Hj.akunLain === 1, JSON.stringify([Hj, tolakJ, sisaJ]));
+  var T0 = turunanSinkron(kkMentah, ['penjualan']);
+  ok('antre (DL-1): turunanSinkron — katalog kasir selalu turunan; koleksi tak didengar turunan hanya untuk kiriman akun sendiri; koleksi yang didengar selalu menilai',
+    T0(KK_KOLEKSI, false) === true && T0(KK_KOLEKSI, true) === true && T0('jagaLog', false) === true && T0('jagaLog', true) === false && T0('penjualan', false) === false && T0('penjualan', true) === false);
+})();
+// firebase.js tidak bisa dimuat di jsc (impor URL Firebase): bagian salinan antre-nya (segarkanLokal, cocokkanAntre, antreLokal, buangDitolak, periksaSambungan)
+// diambil APA ADANYA dan dijalankan dengan antrean asli, cache asli (toko.js dokDiCache), akses.js & antre-lokal.js asli. waitForPendingWrites tiruan langsung
+// selesai; drainMicrotasks() menjalankan .then-nya. setTimeout tiruan: jeda 0 langsung jalan, batas tunggu (ms > 0) tidak pernah habis.
+function rakitAntreFb(st, A, sesi) {
+  var F0 = SUMBER.firebase, i = F0.indexOf('let _cocokJalan = false;'), j = F0.indexOf('/** Owner menulis ulang kiriman yang ditolak ATAS NAMANYA', i);
+  var iS = F0.indexOf('const segarkanLokal = () =>'), jS = F0.indexOf('\n', iS), iP = F0.indexOf('export async function periksaSambungan(ms) {'), jP = F0.indexOf('\n}\n', iP);
+  if (i < 0 || j < 0 || iS < 0 || iP < 0 || jP < 0) return null;
+  var kode = (F0.slice(iS, jS) + '\n' + F0.slice(i, j) + F0.slice(iP, jP + 2)).replace(/^export /gm, '');
+  return new Function('status', 'antre', 'SESI', 'waitForPendingWrites', 'db', 'beriTahu', 'setTimeout',
+    kode + '\nreturn { segarkanLokal: segarkanLokal, cocokkanAntre: cocokkanAntre, antreLokal: antreLokal, buangDitolak: buangDitolak, periksaSambungan: periksaSambungan };')
+    (st, A, sesi, function () { return Promise.resolve(); }, {}, function () {}, function (f, ms) { if (!ms) f(); return 0; });
+}
+// data-lapisan DL-1 dibetulkan (tinjauan): pendengar yang DITOLAK rules (status.ditolak) dulu dibuang dari daftar didengar → koleksinya dianggap turunan → kiriman
+// akun sendiri yang isinya hanya koleksi itu DIKONFIRMASI dan salinannya dihapus walau server menolaknya. Contoh: karcis ambil nanti (ambilBarang) tayang sebelum
+// rules-nya terbit — pendengar & tulisannya sama-sama ditolak; tablet dibuka ulang → karcis lenyap tanpa pil DITOLAK.
+(function () {
+  simpanan = {}; var P = '2026-09-24T02:30:00.000Z'; var A0 = buatAntre(PENY, 'sesi-tablet-mati');
+  A0.tambah({ id: 'karcisAmbil', pada: P, akunUid: 'uid-ben', akunNama: 'Ben Contoh', peran: 'ben', dokumen: [{ koleksi: 'ambilBarang', data: { id: 'ab-contoh', diubahPada: P } }] });
+  A0.tambah({ id: 'absenJaga', pada: P, akunUid: 'uid-ben', akunNama: 'Ben Contoh', peran: 'ben', dokumen: [{ koleksi: 'jagaLog', data: { id: 'j-contoh', diubahPada: P } }] });
+  pasok('ambilBarang', []);
+  var st = { akun: BEN, ditolak: ['ambilBarang'], lokal: {} }, Ab = buatAntre(PENY, 'sesi-tablet-baru'), FB = rakitAntreFb(st, Ab, 'sesi-tablet-baru');
+  if (FB) { FB.cocokkanAntre(); drainMicrotasks(); }
+  var tolak = Ab.ditolak().map(function (x) { return x.id; }).join(), sisa = Ab.semua().map(function (x) { return x.id + ':' + x.keadaan; }).join();
+  ok('DL-1 dibetulkan: kiriman akun sendiri ke koleksi yang pendengarnya DITOLAK rules (karcis ambil nanti, rules belum terbit) dan dokumennya tidak ada di server → tetap "DITOLAK", salinannya tidak dihapus; absen jaga (koleksi yang memang tidak didengar akun ini) tetap dikonfirmasi',
+    !!FB && pendengarPeran(BEN).some(function (p) { return p.nama === 'ambilBarang'; }) && tolak === 'karcisAmbil' && /saat sinkron/.test((Ab.ditolak()[0] || {}).alasan || '') && sisa === 'karcisAmbil:ditolak', JSON.stringify([tolak, sisa]));
+})();
+// data-lapisan DL-2 dibetulkan (tinjauan): HP staf offline mencatat nota, owner menonaktifkan akun staf itu, HP dimuat ulang lalu tersambung — antrean Firestore
+// staf terkirim dan DITOLAK rules (aktif false), akunnya sendiri tidak menilai (tanpa pendengar). Dulu (DL-2) owner yang masuk di HP itu cuma membaca "1 kiriman
+// menunggu akun Ben Contoh masuk lagi" selamanya: tanpa tulis ulang, tanpa buang, ikut memakan batas 300. Sekarang sesi owner (pendengar aksesAkun) menilainya.
+(function () {
+  var P = '2026-09-24T02:40:00.000Z';
+  var isi = function () { simpanan = {}; var A0 = buatAntre(PENY, 'sesi-hp-staf');
+    A0.tambah({ id: 'notaMati', pada: P, akunUid: 'uid-ben', akunNama: 'Ben Contoh', peran: 'ben', dokumen: [{ koleksi: 'penjualan', data: { id: 71, diubahPada: P } }] });
+    A0.tambah({ id: 'notaMatiSampai', pada: P, akunUid: 'uid-ben', akunNama: 'Ben Contoh', peran: 'ben', dokumen: [{ koleksi: 'penjualan', data: { id: 72, diubahPada: P } }] });
+    A0.tambah({ id: 'notaAktif', pada: P, akunUid: 'uid-kry', akunNama: 'Karyawan Contoh', peran: 'karyawan', dokumen: [{ koleksi: 'penjualan', data: { id: 73, diubahPada: P } }] }); };
+  pasok('penjualan', [{ id: 72, diubahPada: P }]);
+  // sesi bukan-owner lain (akun tablet) di HP itu: daftar akun tidak terbaca (aksesAkun owner saja) → tidak tahu Ben dinonaktifkan → nota Ben yang belum ada di
+  // server tetap menunggu (yang sudah sampai dikonfirmasi seperti DL-2)
+  var TAB = keadaanAkun('tablet.contoh@tokoberasmiqbal.web.app', 'uid-tab', { uid: 'uid-tab', nama: 'Tablet Contoh', peran: 'ben', aktif: true });
+  isi(); pasok('aksesAkun', []); pasok('penjualan', [{ id: 72, diubahPada: P }, { id: 74, diubahPada: P }]);
+  buatAntre(PENY, 'sesi-tablet-lama').tambah({ id: 'notaTab', pada: P, akunUid: 'uid-tab', akunNama: 'Tablet Contoh', peran: 'ben', dokumen: [{ koleksi: 'penjualan', data: { id: 74, diubahPada: P } }] });
+  var Ak = buatAntre(PENY, 'sesi-tablet-hp'), FK = rakitAntreFb({ akun: TAB, ditolak: [], lokal: {} }, Ak, 'sesi-tablet-hp'); if (FK) { FK.cocokkanAntre(); drainMicrotasks(); }
+  var sisaK = Ak.semua().map(function (x) { return x.id + ':' + x.keadaan; }).join();
+  isi(); pasok('penjualan', [{ id: 72, diubahPada: P }]); pasok('aksesAkun', [{ id: 'uid-ben', uid: 'uid-ben', nama: 'Ben Contoh', email: 'ben.contoh@tokoberasmiqbal.web.app', peran: 'ben', aktif: false },
+    { id: 'uid-kry', uid: 'uid-kry', nama: 'Karyawan Contoh', email: 'kry.contoh@tokoberasmiqbal.web.app', peran: 'karyawan', aktif: true }]);
+  var Ao = buatAntre(PENY, 'sesi-owner-hp'), FO = rakitAntreFb({ akun: OWN, ditolak: [], lokal: {} }, Ao, 'sesi-owner-hp');
+  var AL0 = FO ? FO.antreLokal() : { akunLain: [] };
+  if (FO) { FO.cocokkanAntre(); drainMicrotasks(); }
+  var tolak = Ao.ditolak().map(function (x) { return x.id; }).join(), sisa = Ao.belumTerkirim().map(function (x) { return x.id; }).join(), x = Ao.ditolak()[0] || {}, AL = FO ? FO.antreLokal() : { akunLain: [] };
+  ok('DL-2 dibetulkan: sesi bukan-owner (akun tablet lain) di HP itu tidak membaca daftar akun → sesudah menilai kirimannya sendiri, nota Ben yang belum sampai tetap menunggu (tidak ditolak), yang sudah sampai dikonfirmasi, nota akun aktif tetap menunggu',
+    !!FK && sisaK === 'notaMati:antre,notaAktif:antre', sisaK);
+  ok('DL-2 dibetulkan: owner masuk di HP staf yang akunnya DINONAKTIFKAN — nota akun itu yang tidak ada di server pindah ke daftar DITOLAK (alasan menyebut akunnya dinonaktifkan) dan bisa dibuang; yang sudah sampai dikonfirmasi; kiriman akun yang masih AKTIF tetap menunggu akunnya',
+    !!FO && tolak === 'notaMati' && x.alasan === 'akun pengirimnya (Ben Contoh) sudah dinonaktifkan owner — server tidak menerima kirimannya' && sisa === 'notaAktif'
+    && AL.akunLain.join('|') === '1 kiriman menunggu akun Karyawan Contoh masuk lagi di perangkat ini' && FO.buangDitolak('notaMati') === true && Ao.semua().length === 1, JSON.stringify([tolak, sisa, x.alasan, AL.akunLain]));
+  ok('DL-2 dibetulkan: sebelum dinilai, kartu Antrean kirim tidak menyuruh akun nonaktif "masuk lagi" — kirimannya disebut akan dinilai begitu tersambung',
+    AL0.akunLain.join('|') === '2 kiriman akun Ben Contoh yang sudah dinonaktifkan owner — dinilai begitu tersambung, yang tidak sampai pindah ke daftar ditolak|1 kiriman menunggu akun Karyawan Contoh masuk lagi di perangkat ini', JSON.stringify(AL0.akunLain));
+  ok('DL-2 dibetulkan (akses.js aksesDicabut): aksesAkun aktif:false atau peran tidak dikenal = dicabut; aktif dengan peran sah = tidak; tanpa dokumen = tidak tahu (false)',
+    aksesDicabut({ uid: 'u1', peran: 'ben', aktif: false }) === true && aksesDicabut({ uid: 'u2', peran: 'owner', aktif: true }) === true && aksesDicabut({ uid: 'u3', peran: 'karyawan', aktif: true }) === false
+    && aksesDicabut(null) === false && aksesDicabut({ id: 'u4', peran: 'ben' }) === true);
+  pasok('aksesAkun', []); pasok('penjualan', []); simpanan = {};
+})();
+// data-lapisan DL-4 (perburuan bug 4 Des): ringkasan cek bon (bonPublik) & tautan beku Dasbor (dasborPublik) ditulis apa adanya TANPA diubahPada. Aplikasi
+// mati sebelum server mengaku → di sesi berikutnya pencocok selalu "belum pasti" walau dokumennya sudah ada di server: "1 belum terkirim" menempel selamanya.
+(function () {
+  simpanan = {}; var P4 = '2026-09-24T02:00:00.000Z'; var dengarOwn = pendengarPeran(OWN).map(function (p) { return p.nama; });
+  var Ab = buatAntre(PENY, 'sesi-hp-mati');
+  Ab.tambah({ id: 'cekBon', pada: P4, akunUid: 'uid-owner', akunNama: 'Owner', peran: 'owner', dokumen: [{ koleksi: 'bonPublik', data: { id: 'tautan-contoh', diperbarui: P4, bon: [] } }] });
+  Ab.tambah({ id: 'tautanDasbor', pada: P4, akunUid: 'uid-owner', akunNama: 'Owner', peran: 'owner', dokumen: [{ koleksi: 'dasborPublik', data: { id: 'beku-contoh', dibuat: P4 } }] });
+  Ab.tambah({ id: 'cekBonNotaHilang', pada: P4, akunUid: 'uid-owner', akunNama: 'Owner', peran: 'owner', dokumen: [{ koleksi: 'penjualan', data: { id: 51, diubahPada: P4 } }, { koleksi: 'bonPublik', data: { id: 'tautan-contoh', diperbarui: P4 } }] });
+  Ab.tambah({ id: 'cekBonNotaAda', pada: P4, akunUid: 'uid-owner', akunNama: 'Owner', peran: 'owner', dokumen: [{ koleksi: 'penjualan', data: { id: 52, diubahPada: P4 } }, { koleksi: 'bonPublik', data: { id: 'tautan-contoh', diperbarui: P4 } }] });
+  var cacheO = { bonPublik: { 'tautan-contoh': { id: 'tautan-contoh', diperbarui: P4, bon: [] } }, dasborPublik: { 'beku-contoh': { id: 'beku-contoh', dibuat: P4 } }, penjualan: { '52': { id: 52, diubahPada: P4 } } };
+  var ambilO = function (kol, id) { return (cacheO[kol] || {})[id] || null; };
+  var hasil3 = [0, 1, 2].map(function (i) { return buatAntre(PENY, 'sesi-ke-' + i).cocokkanSesudahSinkron(cekDariCache(ambilO, turunanSinkron(kkMentah, dengarOwn)), W.kini, 'uid-owner'); });
+  var Ak = buatAntre(PENY, 'lihat-dl4'); var H4 = hasil3[0];
+  ok('antre (DL-4): ringkasan cek bon & tautan Dasbor yang tertinggal di salinan antre (dokumennya ada di server, tanpa diubahPada) → dikonfirmasi di sesi berikutnya, tidak menempel "belum terkirim"; kiriman campuran dinilai dari dokumen catatannya (nota ada → sampai, nota hilang → ditolak)',
+    dengarOwn.indexOf('bonPublik') >= 0 && dengarOwn.indexOf('dasborPublik') >= 0 && H4.dikonfirmasi === 3 && H4.ditolak === 1 && H4.ditunda === 0 && Ak.belumTerkirim().length === 0
+    && Ak.ditolak().length === 1 && Ak.ditolak()[0].id === 'cekBonNotaHilang' && hasil3[1].dikonfirmasi === 0 && hasil3[2].ditunda === 0, JSON.stringify(hasil3));
+  var T4 = turunanSinkron(kkMentah, dengarOwn);
+  ok('antre (DL-4): turunanSinkron — bonPublik & dasborPublik turunan untuk kiriman akun sendiri (walau didengar owner), kiriman akun lain tetap dinilai',
+    T4('bonPublik', false) === true && T4('dasborPublik', false) === true && T4('bonPublik', true) === false && T4('penjualan', false) === false && TURUNAN_PUBLIK.join() === 'bonPublik,dasborPublik');
+})();
+
+// ---- 8a · ARS-3 (perburuan bug 4 Des 2026): kiriman staf yang SUDAH MASUK lalu dikirim ulang Firebase ditolak sebagai UBAH (permission-denied).
+// Sebelum dicap ditolak, dokumennya dibaca dari server: 'masuk' HANYA bila semua dokumen catatan ada & isinya SAMA (urutan kolom bebas, capServer tidak ikut).
+(function () {
+  var P = '2026-09-24T03:00:00.000Z';
+  var nota = { id: 9101, trxId: 'T9101', tanggal: '2026-09-24', jam: '10:00', jenis: 'karung', namaProduk: 'Beras Contoh', totalKg: 50, hargaTotal: 600000, caraBayar: 'Tunai',
+    baris: [{ merk: 'Beras Contoh', kg: 50, harga: 600000 }], bayar: { tunai: 600000, kembali: 0 }, oleh: 'Ben Contoh', olehUid: 'uid-ben', diubahOleh: 'Ben Contoh', diubahOlehUid: 'uid-ben', diubahPada: P };
+  var stok = { id: 9102, tipe: 'pakai', merk: 'Kantong Contoh', jumlah: 2, oleh: 'Ben Contoh', olehUid: 'uid-ben', diubahPada: P };
+  var kat = { id: KK_ID, diperbaruiPada: P, kemasan: [], merkKarung: [], bahanLiteran: {}, piutang: [], bayarBonTerhitung: [], bayarBonSejak: '' };
+  var KIRIM = [{ koleksi: 'penjualan', data: nota }, { koleksi: 'stokBahanLiteran', data: stok }, { koleksi: KK_KOLEKSI, data: kat }];
+  var balik = function (o) { var x = {}; Object.keys(o).reverse().forEach(function (k) { x[k] = JSON.parse(JSON.stringify(o[k])); }); return x; };
+  var CAP = { seconds: 1790000000, nanoseconds: 0 };
+  var SRV = function () { return { penjualan: { '9101': Object.assign(balik(nota), { capServer: CAP }) }, stokBahanLiteran: { '9102': Object.assign(balik(stok), { capServer: CAP }) } }; };
+  var turunan = function (k) { return kkMentah(k) || k === 'bonPublik' || k === 'dasborPublik'; };
+  var dibaca = [];
+  var pembaca = function (srv, galat) { return function (kol, id) { dibaca.push(kol + '/' + id); if (galat && galat[kol + '/' + id]) return Promise.reject({ code: 'unavailable' }); return Promise.resolve(((srv[kol] || {})[id]) || null); }; };
+  var nilai = function (dok, srv, galat, batas) { var h = null; dibaca = []; nilaiKirimanDitolak(dok, pembaca(srv, galat), turunan, batas === undefined ? 17 : batas).then(function (r) { h = r; }, function (e) { h = 'GALAT ' + e; }); drainMicrotasks(); return h; };
+  var h1 = nilai(KIRIM, SRV()), baca1 = dibaca.slice();
+  ok('ARS-3: kiriman staf ditolak, semua dokumen catatan ADA di server dengan isi SAMA (urutan kolom beda, capServer jam server) → "masuk"; katalog kasir (turunan) tidak dibaca',
+    h1 === 'masuk' && baca1.length === 2 && baca1.indexOf(KK_KOLEKSI + '/' + KK_ID) < 0, JSON.stringify([h1, baca1]));
+  var s2 = SRV(); delete s2.stokBahanLiteran['9102'];
+  var s3 = SRV(); s3.penjualan['9101'].diubahPada = '2026-09-24T05:00:00.000Z'; s3.penjualan['9101'].diubahOleh = 'Owner'; s3.penjualan['9101'].hargaTotal = 590000;
+  var s3b = SRV(); s3b.penjualan['9101'].diubahPada = '2026-09-24T05:00:00.000Z';
+  var s4 = SRV(); s4.penjualan['9101'].baris = [{ merk: 'Beras Contoh', kg: 25, harga: 600000 }];
+  var s5 = SRV(); s5.penjualan['9101'].catatan = 'tambahan owner';
+  var h2 = nilai(KIRIM, s2), h3 = nilai(KIRIM, s3), h3b = nilai(KIRIM, s3b), h4 = nilai(KIRIM, s4), h5 = nilai(KIRIM, s5), h6 = nilai(KIRIM, SRV(), { 'stokBahanLiteran/9102': 1 });
+  ok('ARS-3: satu dokumen TIDAK ADA di server → "ditolak"; tak terbaca (galat baca) → "ditolak"', h2 === 'ditolak' && h6 === 'ditolak', JSON.stringify([h2, h6]));
+  ok('ARS-3: owner sudah mengubah dokumennya (diubahPada server LEBIH BARU) → "ditolak" — ubahan staf yang ditolak sungguhan tidak dianggap masuk; diubahPada lebih baru SAJA pun ditolak (bukan aturan ">=")',
+    h3 === 'ditolak' && h3b === 'ditolak', JSON.stringify([h3, h3b]));
+  ok('ARS-3: beda di kolom bersarang (baris nota) atau kolom tambahan di server → "ditolak"', h4 === 'ditolak' && h5 === 'ditolak', JSON.stringify([h4, h5]));
+  var BANYAK = []; var SB = { penjualan: {} }; for (var i = 0; i < 18; i++) { var d = { id: 9200 + i, diubahPada: P }; BANYAK.push({ koleksi: 'penjualan', data: d }); SB.penjualan[String(9200 + i)] = JSON.parse(JSON.stringify(d)); }
+  var h7 = nilai(BANYAK, SB), baca7 = dibaca.length, h7b = nilai(BANYAK.slice(0, 17), SB);
+  var h8 = nilai([{ koleksi: KK_KOLEKSI, data: kat }, { koleksi: 'bonPublik', data: { id: 'b1' } }], { bonPublik: { b1: { id: 'b1' } } }), baca8 = dibaca.length;
+  ok('ARS-3: lebih dari 17 dokumen (batas kiriman staf) → "ditolak" tanpa membaca server; 17 dokumen sama → "masuk"; kiriman tanpa dokumen catatan (cuma turunan) → "ditolak" tanpa membaca',
+    h7 === 'ditolak' && baca7 === 0 && h7b === 'masuk' && h8 === 'ditolak' && baca8 === 0, JSON.stringify([h7, baca7, h7b, h8, baca8]));
+  ok('ARS-3: nasibKiriman — dokumen null / undefined / bukan objek → "ditolak"; capServer cuma di kiriman atau cuma di server tidak membedakan; NaN = NaN',
+    nasibKiriman([{ koleksi: 'penjualan', data: { id: 1 } }], [null]) === 'ditolak' && nasibKiriman([{ koleksi: 'penjualan', data: { id: 1 } }], [undefined]) === 'ditolak'
+    && nasibKiriman([{ koleksi: 'penjualan', data: { id: 1 } }], ['x']) === 'ditolak' && nasibKiriman([], []) === 'ditolak'
+    && nasibKiriman([{ koleksi: 'penjualan', data: { id: 1, capServer: { s: 1 } } }], [{ id: 1 }]) === 'masuk' && samaIsiServer({ id: 1, n: NaN }, { n: NaN, id: 1 }) && !samaIsiServer({ id: 1, a: [1, 2] }, { id: 1, a: [2, 1] }));
+})();
 
 // ---- 8b · audit 39b no. 45 (owner 30 Sep): kiriman ditolak yang ditulis ulang owner MEMBAWA pencatat asli — owner tercatat sebagai penulis ulang
 (function () {
@@ -218,6 +400,93 @@ ok('antre (39b no. 18): kiriman terbit harga dari tab mati yang DITERIMA server 
     R.oleh === 'Karyawan Contoh' && teksSt.indexOf('Dilayani: Karyawan Contoh') >= 0 && J.oleh === 'Owner' && /ditulis ulang owner, pencatat asli Karyawan Contoh \(karyawan\)/.test(J.teks)
     && log.pencatatAsli.uid === 'uid-kry' && log.olehUid === 'uid-owner', JSON.stringify([R.oleh, J, teksSt.slice(0, 200)]));
   pasok('penjualan', []); pasok('logAktivitas', []);
+})();
+// data-lapisan DL-3 (perburuan bug 4 Des): owner membatalkan nota bon yang sudah dibayar sebagian = SATU kiriman (tanda batal + HAPUS pelunasan & kantong). Server
+// menolaknya, perangkat dimuat ulang, owner menekan "tulis ulang atas nama owner". Fungsi tulisUlangDitolak diambil dari firebase.js APA ADANYA dan dijalankan
+// dengan antrean asli + penjaga bulan terkunci asli; tulisBerkas tiruan = penulis simulasi (tulisDokumen) — panggilan sampai di sana sebelum await pertama.
+(function () {
+  var F0 = SUMBER.firebase, kepala = 'export async function tulisUlangDitolak(id, ubah) {', iT = F0.indexOf(kepala), tubuh = iT > 0 ? F0.slice(iT + kepala.length, F0.indexOf('\n}\n', iT)) : '';
+  var buat = tubuh ? new Function('status', 'antre', 'susunTulisUlang', 'jagaKunci', 'tulisBerkas', 'segarkanLokal', 'beriTahu', 'return async function (id, ubah) {' + tubuh + '\n};') : null;
+  var nota = { id: 9051, trxId: 'T9051', tanggal: '2026-09-24', jam: '09:00', jenis: 'karung', namaProduk: 'Beras Contoh', totalKg: 10, hargaTotal: 120000, caraBayar: 'Kredit', namaPelanggan: 'Pelanggan Contoh', oleh: 'Owner', olehUid: 'uid-owner' };
+  var bayar = { id: 9052, tanggal: '2026-09-24', tipe: 'bayar', nama: 'Pelanggan Contoh', nominal: 50000, notaId: 9051 }, kantong = { id: 9051.5, tanggal: '2026-09-24', tipe: 'pakai', jumlah: 1 };
+  var siapkan = function (bayarTgl) {
+    pasok('penjualan', [nota]); pasok('piutangMutasi', [Object.assign({}, bayar, { tanggal: bayarTgl || bayar.tanggal })]); pasok('stokBahanLiteran', [kantong]);
+    simpanan = {}; var A0 = buatAntre(PENY, 'sesi-batal');
+    A0.tambah({ id: 'k-dl3', pada: W.kini, akunUid: 'uid-owner', akunNama: 'Owner', peran: 'owner', dokumen: [{ koleksi: 'penjualan', data: Object.assign({}, nota, { dibatalkan: true, diubahOleh: 'Owner', diubahPada: W.kini }) }],
+      hapus: [{ koleksi: 'piutangMutasi', id: '9052' }, { koleksi: 'stokBahanLiteran', id: '9051.5' }] });
+    A0.tandaiDitolak('k-dl3', 'permission-denied', W.kini);
+    return buatAntre(PENY, 'sesi-dimuat-ulang');
+  };
+  var jalankan = function (Ab) { var rekam = []; var fn = buat && buat({ akun: { jenis: 'owner' } }, Ab, susunTulisUlang, jagaKunci, function (d, hp, o) { rekam.push({ d: d, h: hp, o: o }); return tulisDokumen(d, hp, o); }, function () {}, function () {});
+    var hasil = null; if (fn) fn('k-dl3').then(function (r) { hasil = r; }); return { rekam: rekam, hasil: function () { return hasil; } }; };
+  var B = siapkan(), adaAwal = !!dokDiCache('piutangMutasi', '9052') && !!dokDiCache('stokBahanLiteran', '9051.5'), x = B.ditolak()[0] || {}, R = jalankan(B), rk = R.rekam[0] || { h: [], o: {} };
+  var adaBayar = !!dokDiCache('piutangMutasi', '9052'), adaKantong = !!dokDiCache('stokBahanLiteran', '9051.5');   // dokDiCache = nama koleksi Firestore (cacheMentah memakai nama cache)
+  var nB = dokDiCache('penjualan', '9051') || {};
+  ok('DL-3: salinan antre menyimpan daftar HAPUS kiriman (tahan dimuat ulang, juga sesudah ditolak); tulis ulang atas nama owner mengirim tanda batal BERSAMA pencabutan pelunasan & kantong → nota batal, bayar sebagiannya & kantongnya hilang (tidak setengah jalan); jejak hapus menyebut tulis ulang',
+    !!buat && adaAwal && JSON.stringify(x.hapus) === JSON.stringify([{ koleksi: 'piutangMutasi', id: '9052' }, { koleksi: 'stokBahanLiteran', id: '9051.5' }]) && R.rekam.length === 1 && (rk.h || []).length === 2
+    && nB.dibatalkan === true && !adaBayar && !adaKantong && /ditulis ulang/.test(String((rk.o || {}).jejakHapus || '')) && !!(rk.o || {}).pencatatAsli, JSON.stringify([x.hapus, rk.h, rk.o, adaBayar, adaKantong]));
+  pasok('aturanToko', [{ id: 'kunciPeriode', sampaiBulan: '2026-08' }]);
+  var B2 = siapkan('2026-08-30'), R2 = jalankan(B2); var adaBayar2 = !!dokDiCache('piutangMutasi', '9052');
+  ok('DL-3: pelunasan yang dicabut ada di BULAN TERKUNCI → penjaga bulan terkunci menilai daftar hapus juga: tidak ada yang dikirim (nota tidak dibatalkan sendirian), kiriman tetap di daftar ditolak',
+    R2.rekam.length === 0 && adaBayar2 && B2.ditolak().length === 1 && (dokDiCache('penjualan', '9051') || {}).dibatalkan !== true, JSON.stringify([R2.rekam.length, adaBayar2]));
+  pasok('aturanToko', []);
+  var lama = susunTulisUlang({ id: 'k-lama', dokumen: [{ koleksi: 'penjualan', data: { id: 1 } }] }), aneh = susunTulisUlang({ dokumen: [], hapus: [{ koleksi: 'retur', id: 7 }, null, { koleksi: '', id: 1 }, { koleksi: 'retur' }, { koleksi: 'retur', id: '' }] });
+  ok('DL-3: salinan lama tanpa kolom hapus → hapus [] (ditulis ulang seperti dulu); isian rusak (tanpa koleksi / tanpa id) dibuang, id angka jadi teks',
+    Array.isArray(lama.hapus) && lama.hapus.length === 0 && aneh.hapus.length === 1 && aneh.hapus[0].koleksi === 'retur' && aneh.hapus[0].id === '7', JSON.stringify([lama.hapus, aneh.hapus]));
+  ok('DL-3: firebase.js menyalin daftar hapus ke salinan antre sebelum dikirim; kartu Antrean kirim menyebut "+ N dihapus" pada kiriman ditolak yang membawa penghapusan',
+    F0.indexOf("peran: akun.peran, dokumen: ditulis, hapus: H.map((x) => ({ koleksi: x.koleksi, id: String(x.id) })) });") > 0
+    && SUMBER.layar_menu.indexOf("dokumen${(x.hapus || []).length ? ' + ' + x.hapus.length + ' dihapus' : ''} · alasan:") > 0);
+  pasok('penjualan', []); pasok('piutangMutasi', []); pasok('stokBahanLiteran', []); simpanan = {};
+})();
+// data-lapisan DL-7 (perburuan bug 4 Des): tombol "Periksa: sudah sampai semua?". waitForPendingWrites Firestore SELESAI juga untuk tulisan yang DITOLAK
+// server dan hanya GAGAL bila akun berganti — dulu: nota ditolak → "Semua catatan perangkat ini sudah sampai server"; ganti akun → "Server menolak".
+(function () {
+  var s0 = kalimatSambungan('sampai', 0), s1 = kalimatSambungan('sampai', 1), s2 = kalimatSambungan('sampai', '2'), m0 = kalimatSambungan('menunggu', 0), m3 = kalimatSambungan('menunggu', 3),
+    g = kalimatSambungan('gagal', 0), b = kalimatSambungan('belum', 0);
+  ok('DL-7: server menjawab semua, tidak ada yang ditolak → "Semua catatan perangkat ini sudah sampai server"; ada kiriman ditolak → TIDAK bilang semua sampai, menyebut "N kiriman DITOLAK, lihat kartu di bawah"',
+    s0 === 'Semua catatan perangkat ini sudah sampai server' && s1 === 'Server sudah menjawab semua kiriman — 1 kiriman DITOLAK, lihat kartu di bawah' && /— 2 kiriman DITOLAK, lihat kartu di bawah$/.test(s2) && !/sudah sampai/.test(s1 + s2), JSON.stringify([s0, s1, s2]));
+  ok('DL-7: janji tunggu GAGAL (akun berganti) → "Akun berganti sebelum selesai — periksa lagi sesudah masuk", bukan "Server menolak"; masih menunggu menyebut yang ditolak bila ada; belum masuk tetap',
+    g === 'Akun berganti sebelum selesai — periksa lagi sesudah masuk' && !/menolak/i.test(g) && m0 === 'Masih menunggu server — catatan aman di perangkat, dikirim sendiri begitu tersambung'
+    && /tersambung · 3 kiriman DITOLAK, lihat kartu di bawah$/.test(m3) && b === 'Belum masuk / belum tersambung ke Firestore', JSON.stringify([g, m0, m3, b]));
+  var F0 = SUMBER.firebase, iP = F0.indexOf('export async function periksaSambungan(ms) {'), tubuh = iP > 0 ? F0.slice(iP, F0.indexOf('\n}\n', iP)) : '';
+  var iRace = tubuh.indexOf('const hasil = await Promise.race([tunggu, habis]);'), iJeda = tubuh.indexOf('await new Promise((r) => setTimeout(r, 0));'), iHitung = tubuh.indexOf('const nDitolak = antre.ditolak().length;');
+  ok('DL-7: firebase.js periksaSambungan — nilai hasil tetap (sampai / gagal / menunggu; gladi tutup buku membacanya); kiriman ditolak dihitung dari salinan antre SESUDAH satu giliran (tanda ditolak dipasang di .catch commit); kalimat dari kalimatSambungan; "Server menolak — cek jejak" hilang; layar memerahkan kabar bila ada yang ditolak',
+    iRace > 0 && iJeda > iRace && iHitung > iJeda && tubuh.indexOf("const tunggu = waitForPendingWrites(db).then(() => 'sampai').catch(() => 'gagal');") > 0 && tubuh.indexOf('return { hasil, nDitolak, teks: kalimatSambungan(hasil, nDitolak, kalimatAkunLain(antre.belumTerkirim(), uidKini(), akunMati)) };') > iHitung
+    && tubuh.indexOf("return { hasil: 'belum', nDitolak: 0, teks: kalimatSambungan('belum', 0) };") > 0 && F0.indexOf('Server menolak — cek jejak') < 0
+    && SUMBER.layar_menu.indexOf("kabarAwas: r.hasil === 'gagal' || !!r.nDitolak }); },") > 0, tubuh.slice(0, 200));
+})();
+// data-lapisan DL-7 dibetulkan (tinjauan): waitForPendingWrites hanya menunggu antrean AKUN YANG MASUK. Tablet offline menyimpan 2 nota akun tablet, owner keluar
+// lalu masuk dengan akun owner (skenario DL-2): antrean owner kosong → dulu "Semua catatan perangkat ini sudah sampai server", padahal kartu di bawahnya menyebut
+// 2 kiriman menunggu akun tablet; pil, pertanyaan Keluar & lembar akun menghitung 2 kiriman itu sebagai "catatan belum terkirim dari akun ini".
+(function () {
+  var L1 = ['2 kiriman menunggu akun Tablet Contoh masuk lagi di perangkat ini'];
+  var a = kalimatSambungan('sampai', 0, L1), b = kalimatSambungan('sampai', 1, L1), c = kalimatSambungan('menunggu', 0, L1), d = kalimatSambungan('sampai', 0, []);
+  ok('DL-7 dibetulkan: kalimatSambungan — ada kiriman akun lain → "Semua catatan AKUN INI sudah sampai server · <kalimat akun lain>", bukan "catatan perangkat ini"; ditolak ikut disebut; masih menunggu juga menyebutnya; tanpa akun lain tetap seperti DL-7',
+    a === 'Semua catatan akun ini sudah sampai server · 2 kiriman menunggu akun Tablet Contoh masuk lagi di perangkat ini'
+    && b === 'Server sudah menjawab semua kiriman akun ini — 1 kiriman DITOLAK, lihat kartu di bawah · 2 kiriman menunggu akun Tablet Contoh masuk lagi di perangkat ini'
+    && c === 'Masih menunggu server — catatan aman di perangkat, dikirim sendiri begitu tersambung · 2 kiriman menunggu akun Tablet Contoh masuk lagi di perangkat ini'
+    && d === 'Semua catatan perangkat ini sudah sampai server' && kalimatSambungan('sampai', 0) === d, JSON.stringify([a, b, c, d]));
+  simpanan = {}; var P = '2026-09-24T02:50:00.000Z'; var At = buatAntre(PENY, 'sesi-tablet-pagi');
+  At.tambah({ id: 'tab1', pada: P, akunUid: 'uid-tablet', akunNama: 'Orang Contoh', akunTablet: 'Tablet Contoh', peran: 'ben', dokumen: [{ koleksi: 'penjualan', data: { id: 81, diubahPada: P } }] });
+  At.tambah({ id: 'tab2', pada: P, akunUid: 'uid-tablet', akunNama: 'Orang Contoh', akunTablet: 'Tablet Contoh', peran: 'ben', dokumen: [{ koleksi: 'penjualan', data: { id: 82, diubahPada: P } }] });
+  At.tambah({ id: 'lama', pada: P, akunNama: 'Owner', dokumen: [{ koleksi: 'penjualan', data: { id: 83, diubahPada: P } }] });
+  var st = { akun: OWN, masuk: true, ditolak: [], lokal: {} }, Ao = buatAntre(PENY, 'sesi-owner-tablet'), FO = rakitAntreFb(st, Ao, 'sesi-owner-tablet');
+  Ao.tandaiDitolak('lama', 'permission-denied', W.kini);
+  var r = null; if (FO) { FO.segarkanLokal(); FO.periksaSambungan(4000).then(function (x) { r = x; }); drainMicrotasks(); }
+  var lokalO = JSON.stringify(st.lokal); st.akun = keadaanAkun('tablet.contoh@tokoberasmiqbal.web.app', 'uid-tablet', { uid: 'uid-tablet', nama: 'Tablet Contoh', peran: 'ben', aktif: true }); if (FO) FO.segarkanLokal();
+  var lokalT = JSON.stringify(st.lokal);
+  ok('DL-7 dibetulkan: firebase.js periksaSambungan (dijalankan di jsc) — owner di tablet yang masih menyimpan 2 nota akun tablet: antrean owner selesai, tetapi kalimatnya TIDAK bilang "Semua catatan perangkat ini sudah sampai server" — menyebut yang ditolak & 2 kiriman yang menunggu akun Tablet Contoh',
+    !!r && r.hasil === 'sampai' && r.nDitolak === 1 && r.teks === 'Server sudah menjawab semua kiriman akun ini — 1 kiriman DITOLAK, lihat kartu di bawah · 2 kiriman menunggu akun Tablet Contoh masuk lagi di perangkat ini', JSON.stringify(r));
+  ok('DL-7 dibetulkan: status.lokal per akun (segarkanLokal asli) — owner: belum 0 (pil, Keluar & lembar akun tidak menyebut 2 kiriman tablet sebagai "dari akun ini"), akunLain 2, ditolak 1; akun tablet masuk lagi: belum 2, akunLain 0',
+    lokalO === '{"belum":0,"akunLain":2,"ditolak":1}' && lokalT === '{"belum":2,"akunLain":0,"ditolak":1}', lokalO + ' ' + lokalT);
+  var H0 = hitungLokal([{ keadaan: 'antre' }, { keadaan: 'antre', akunUid: 'uid-owner' }, { keadaan: 'antre', akunUid: 'uid-x' }, { keadaan: 'ditolak', akunUid: 'uid-x' }, null], 'uid-owner'), H1 = hitungLokal(null, 'uid-owner');
+  ok('DL-7 dibetulkan: hitungLokal — entri lama tanpa akunUid dihitung milik akun yang masuk; tanpa akun yang masuk = semua "belum"; salinan rusak / kosong tidak jatuh',
+    JSON.stringify(H0) === '{"belum":2,"akunLain":1,"ditolak":1}' && JSON.stringify(hitungLokal([{ keadaan: 'antre', akunUid: 'uid-x' }], '')) === '{"belum":1,"akunLain":0,"ditolak":0}' && JSON.stringify(H1) === '{"belum":0,"akunLain":0,"ditolak":0}', JSON.stringify([H0, H1]));
+  ok('DL-7 dibetulkan: firebase.js menghitung ulang salinan antre saat akun berganti (terapkan → segarkanLokal); app.js membaca status.lokal.belum untuk pil, pertanyaan Keluar & lembar akun',
+    SUMBER.firebase.indexOf("const tadi = status.akun; status.akun = akun; status.masuk = bisaBekerja(akun); status.email = akun.email || ''; segarkanLokal();") > 0
+    && SUMBER.app.indexOf("if (L.belum > 0 && !window.confirm('Ada ' + L.belum + ' catatan belum terkirim dari akun ini.") > 0 && SUMBER.app.indexOf("const n = (statusFb.lokal || {}).belum || 0;") > 0
+    && SUMBER.app.indexOf("const belum = (statusFb.lokal || {}).belum || 0;") > 0);
+  simpanan = {};
 })();
 
 // ---- 9 · SS2 akun per orang (owner)
@@ -257,13 +526,24 @@ ok('audit P2 · minta didaftarkan gagal: permission-denied → "kalau sudah pern
 var iPeriksa = F.indexOf('periksaKiriman(akun, isi, H'), iBatch = F.indexOf('const b = writeBatch(db); const ditulis = [];'), iAntre = F.indexOf('antre.tambah({ id: idKiriman'), iCommit = F.indexOf('const janji = b.commit().then(() => { antre.konfirmasi(idKiriman)');
 ok('firebase.js: penjaga bukan-owner jalan SEBELUM batch dibangun; salinan antre dibuat SEBELUM commit; salinan dihapus HANYA di .then (server mengaku); ditolak → tandaiDitolak',
   iPeriksa > 0 && iBatch > iPeriksa && iAntre > iBatch && iCommit > iAntre && F.indexOf("antre.tandaiDitolak(idKiriman, kode") > iCommit && F.indexOf('antre.konfirmasi(') === iCommit + 'const janji = b.commit().then(() => { '.length);
-ok('firebase.js (39b no. 18): pencocokan sesudah sinkron memakai cekDariCache(dokDiCache, kkMentah) — katalog kasir tidak ikut menilai kiriman tab mati',
-  F.indexOf('antre.cocokkanSesudahSinkron(cekDariCache(dokDiCache, kkMentah), ') > 0);
+var iCatch3 = F.indexOf('.catch(async (e) => {', iCommit), iNilai3 = F.indexOf("if (!owner && kode === 'permission-denied' && (await nilaiKirimanDitolak(ditulis, bacaDokServer, turunanKiriman, batasDokumenKirim(akun)).catch(() => 'ditolak')) === 'masuk') { antre.konfirmasi(idKiriman); return { ok: true }; }");
+ok('firebase.js (ARS-3): di catch kiriman, akun bukan-owner + permission-denied → dokumennya dibaca dari server DULU (getDocFromServer); semua sama → konfirmasi + { ok: true } tanpa galat; tandaiDitolak baru SESUDAHNYA; turunan = katalog kasir, bonPublik, dasborPublik',
+  iCatch3 > iCommit && iNilai3 > iCatch3 && F.indexOf('antre.tandaiDitolak(idKiriman, kode') > iNilai3 && F.indexOf('getDocsFromServer, getDocFromServer, getCountFromServer') > 0
+  && F.indexOf("const bacaDokServer = (koleksi, id) => getDocFromServer(doc(db, koleksi, String(id))).then((s) => (s.exists() ? s.data() : null));") > 0
+  && F.indexOf("const turunanKiriman = (koleksi) => kkMentah(koleksi) || koleksi === 'bonPublik' || koleksi === 'dasborPublik';") > 0);
+ok('firebase.js (39b no. 18 + DL-1): pencocokan sesudah sinkron memakai cekDariCache(dokDiCache, turunanSinkron(kkMentah, didengar)) — katalog kasir & koleksi yang tidak didengar akun ini (pendengarPeran APA ADANYA: pendengar yang ditolak rules tetap menilai, DL-1 dibetulkan) tidak ikut menilai kiriman akun sendiri; akun yang belum bisa bekerja tidak menilai apa pun',
+  F.indexOf('antre.cocokkanSesudahSinkron(cekDariCache(dokDiCache, turunanSinkron(kkMentah, didengar)), ') > 0
+  && F.indexOf("waitForPendingWrites(db).then(() => { const akun = status.akun; if (!akun || !bisaBekerja(akun)) return;\n    const didengar = pendengarPeran(akun).map((x) => x.nama);\n") > 0 && F.indexOf('status.ditolak.indexOf(n) < 0') < 0);
+ok('firebase.js (DL-2 + DL-2 dibetulkan): pencocokan sesudah sinkron menerima uid akun yang sedang masuk & penanda akun nonaktif (akunMati, dari aksesAkun) dan hanya dipicu kiriman AKUN INI / akun nonaktif dari sesi lain; salinan antre menyimpan nama akun tablet; antreLokal() membawa kalimat kiriman akun lain; kartu Antrean kirim (menu.js) menampilkannya',
+  /antre\.cocokkanSesudahSinkron\(cekDariCache\([^;]*\), new Date\(\)\.toISOString\(\), String\(akun\.uid \|\| ''\), akunMati\);/.test(F) && F.indexOf("antre.belumTerkirim().some((x) => x.sesi !== SESI && !entriMenunggu(x, uidKini(), akunMati))") > 0
+  && F.indexOf("const akunMati = (uid) => aksesDicabut(dokDiCache('aksesAkun', uid));") > 0
+  && F.indexOf("akunTablet: akun.operatorId ? String(akun.akunNama || '') : ''") > 0 && F.indexOf('akunLain: kalimatAkunLain(belum, uidKini(), akunMati)') > 0
+  && SUMBER.layar_menu.indexOf('${(AL.akunLain || []).map((t, i) => h`<div class="k2" data-k="antre-akun-lain-${i}">${t}</div>`)}') > 0);
 ok('firebase.js: bukan-owner = SATU jejakKiriman per kiriman; owner = satu jejak per dokumen dengan olehUid; atribusi lewat beriAtribusiAkun; owner dikenali lewat EMAIL_OWNER, peran lain lewat aksesAkun/{uid} yang didengarkan terus',
   F.indexOf('if (!owner) { const log = jejakKiriman(akun, ditulis') > 0 && F.indexOf('olehUid: akun.uid, perangkat: k.perangkat, ringkas: ringkasDok(d)') > 0 && F.indexOf('beriAtribusiAkun(x.data, akun, k, x.ada)') > 0
   && F.indexOf("if (email === EMAIL_OWNER) return terapkan(keadaanAkun(email, u.uid, null));") > 0 && F.indexOf("onSnapshot(doc(db, 'aksesAkun', u.uid)") > 0 && F.indexOf('EMAIL_TOKO') < 0);
 ok('firebase.js (39b no. 45): tulis ulang kiriman ditolak memakai susunTulisUlang (kolom pencipta TIDAK dibuang) dan memberi tahu penulis pusat pencatat aslinya; baris jejak owner lewat jejakTulisUlang',
-  F.indexOf('const T = susunTulisUlang(x); let bersih = T.dokumen;') > 0 && F.indexOf('const r = await tulisBerkas(bersih, [], { pencatatAsli: T.asli });') > 0 && F.indexOf("'oleh', 'olehUid', 'diubahOleh'") < 0
+  F.indexOf('const T = susunTulisUlang(x); let bersih = T.dokumen;') > 0 && F.indexOf("const r = await tulisBerkas(bersih, T.hapus, { pencatatAsli: T.asli, jejakHapus: 'dicabut bersama kiriman yang ditulis ulang' });") > 0 && F.indexOf("'oleh', 'olehUid', 'diubahOleh'") < 0
   && F.indexOf('const logT = opsi && opsi.pencatatAsli ? jejakTulisUlang(log, d.pencatatAsli || opsi.pencatatAsli) : log;\n      b.set(doc(db, KOLEKSI_LOG, String(logT.id)), logT);') > 0);
 // tinjauan P45-a: tulis ulang KEDUA kali — kiriman owner (tulis ulang pertama yang ditolak lagi) membawa dokumen yang SUDAH ber-pencatatAsli karyawan. Ekspresi baris
 // jejak penulis pusat diambil dari firebase.js APA ADANYA → pencatat asli = karyawan dari dokumennya, bukan Owner pemilik kiriman; kiriman owner murni tetap menyebut Owner
@@ -351,6 +631,8 @@ if __name__ == '__main__':
             'akun tanpa aksesAkun tetap mendengarkan koleksi': (js.replace("if (!bisaBekerja(akun)) return [];\n  if (akun.jenis === 'owner') return KOLEKSI.map", "if (akun.jenis === 'owner') return KOLEKSI.map"), S),
             'karyawan melihat layar uang': (js.replace("const LAYAR_STAF = ['jual', 'pelanggan', 'stok', 'menu'];", "const LAYAR_STAF = ['jual', 'pelanggan', 'stok', 'menu', 'uang'];"), S),
             'karyawan mendengarkan koleksi uang': (js.replace("'suratJalan', 'orderRutin', 'cekGudang', 'ambilBarang'];", "'suratJalan', 'orderRutin', 'cekGudang', 'ambilBarang', 'pengeluaranHarian'];"), S),   # rules v19: + cekGudang
+            'Penjaga laci mendengarkan penawaran (rules v29: owner saja)': (js.replace("const BACA_BEN = ['kepatuhanCek'];", "const BACA_BEN = ['kepatuhanCek', 'penawaran'];"), S),
+            'Penjaga laci boleh membuat penawaran (rules v29: owner saja)': (js.replace("jagaLog: ['ben', 'karyawan'], fotoBukti: ['ben', 'karyawan'] };", "jagaLog: ['ben', 'karyawan'], fotoBukti: ['ben', 'karyawan'], penawaran: ['ben'] };"), S),
             'setelan didengar seluruh koleksi (tarif upah bocor)': (js.replace("'peran', 'perangkat', 'hargaTingkat', 'produkArsip', 'bukuPegangan']", "'peran', 'perangkat', 'hargaTingkat', 'produkArsip', 'bukuPegangan', 'upah']"), S),
             'tulisan tanpa olehUid lolos': (js.replace("if (!d.oleh) { d.oleh = akun.nama; d.olehUid = akun.uid; if (akun.operatorId) d.operatorId = akun.operatorId; }", "if (!d.oleh) { d.oleh = akun.nama; if (akun.operatorId) d.operatorId = akun.operatorId; }"), S),   # T1-3: baris pencipta membawa operatorId
             'update bukan-owner menambah kolom pencipta': (js.replace("const isiPencipta = akun.jenis === 'owner' || !ada;", "const isiPencipta = true;"), S),
@@ -379,8 +661,8 @@ if __name__ == '__main__':
             'antre penuh membuang salinan lama': (js.replace("if (a.length >= BATAS_ENTRI) return { tolak:", "if (a.length >= BATAS_ENTRI) a.shift(); if (false) return { tolak:"), S),
             'sinkron menyentuh kiriman sesi ini': (js.replace("baca().filter((x) => x.keadaan === 'antre' && x.sesi !== (sesi || ''))", "baca().filter((x) => x.keadaan === 'antre')"), S),
             'dokumen hilang dianggap terkirim': (js.replace("const d = ambilDok(koleksi, id); if (!d) return false;", "const d = ambilDok(koleksi, id); if (!d) return true;"), S),
-            'sinkron: katalog kasir ikut menilai kiriman (39b no. 18)': (js.replace("if (turunan && turunan(koleksi)) return undefined; ", ""), S),
-            'sinkron: dokumen turunan menutupi dokumen catatan': (js.replace("if (turunan && turunan(koleksi)) return undefined; ", "if (turunan) return undefined; "), S),
+            'sinkron: katalog kasir ikut menilai kiriman (39b no. 18)': (js.replace("if (turunan && turunan(koleksi, lain)) return undefined; ", ""), S),
+            'sinkron: dokumen turunan menutupi dokumen catatan': (js.replace("if (turunan && turunan(koleksi, lain)) return undefined; ", "if (turunan) return undefined; "), S),
             '39b-45: tulis ulang membuang pencatat asli (cara lama)': (js.replace("['diubahOleh', 'diubahOlehUid', 'diubahPerangkat', 'diubahPada'].forEach((k) => delete data[k]);", "['oleh', 'olehUid', 'diubahOleh', 'diubahOlehUid', 'diubahPerangkat', 'diubahPada'].forEach((k) => delete data[k]);"), S),
             '39b-45: tulis ulang tanpa kolom pencatatAsli': (js.replace("&& !data.pencatatAsli) data.pencatatAsli = Object.assign({}, asli);", "&& false) data.pencatatAsli = Object.assign({}, asli);"), S),
             '39b-45: pencatatAsli yang sudah ada ditimpa': (js.replace("&& !data.pencatatAsli) data.pencatatAsli = Object.assign({}, asli);", ") data.pencatatAsli = Object.assign({}, asli);"), S),
@@ -388,8 +670,58 @@ if __name__ == '__main__':
             '39b-45: jejak tulis ulang tanpa nama asli': (js.replace("'ditulis ulang owner, pencatat asli ' + (a.nama || '?')", "'ditulis ulang owner'"), S),
             '39b-45 firebase: tulis ulang cara lama (kolom pencipta dibuang)': (js, ganti('firebase', 'const T = susunTulisUlang(x); let bersih = T.dokumen;', "const T = { asli: null }; let bersih = (x.dokumen || []).map((d) => { const data = Object.assign({}, d.data); ['oleh', 'olehUid', 'diubahOleh', 'diubahOlehUid', 'diubahPerangkat', 'diubahPada'].forEach((k) => delete data[k]); return { koleksi: d.koleksi, data }; });")),
             'P45-a firebase: jejak tulis ulang kedua kali memakai akun kiriman (Owner), bukan pencatat asli dokumennya': (js, ganti('firebase', 'jejakTulisUlang(log, d.pencatatAsli || opsi.pencatatAsli)', 'jejakTulisUlang(log, opsi.pencatatAsli)')),
-            '39b-45 firebase: jejak owner tanpa pencatat asli': (js, ganti('firebase', 'const r = await tulisBerkas(bersih, [], { pencatatAsli: T.asli });', 'const r = await tulisBerkas(bersih);')),
-            'firebase: pencocokan sinkron tanpa kkMentah': (js, ganti('firebase', 'antre.cocokkanSesudahSinkron(cekDariCache(dokDiCache, kkMentah), ', 'antre.cocokkanSesudahSinkron(cekDariCache(dokDiCache), ')),
+            'ARS-3: pembanding diganti ">=" diubahPada (ubahan staf yang ditolak sungguhan dianggap masuk)': (js.replace("return D.every((d, i) => S[i] !== null && S[i] !== undefined && samaIsiServer(d.data, S[i])) ? 'masuk' : 'ditolak';", "return D.every((d, i) => S[i] !== null && S[i] !== undefined && String(S[i].diubahPada || '') >= String((d.data || {}).diubahPada || '')) ? 'masuk' : 'ditolak';"), S),
+            'ARS-3: nasibKiriman selalu "ditolak"': (js.replace("samaIsiServer(d.data, S[i])) ? 'masuk' : 'ditolak';", "samaIsiServer(d.data, S[i])) ? 'ditolak' : 'ditolak';"), S),
+            'ARS-3: capServer (jam server) ikut dibandingkan': (js.replace("const x = Object.assign({}, o); delete x[KOLOM_JAM_SERVER]; return x;", "return Object.assign({}, o);"), S),
+            'ARS-3: urutan kolom ikut dibandingkan (teks JSON)': (js.replace("return samaNilai(kupas(dikirim), kupas(diServer));", "return JSON.stringify(kupas(dikirim)) === JSON.stringify(kupas(diServer));"), S),
+            'ARS-3: isi larik bersarang tidak dibandingkan': (js.replace("if (Array.isArray(a)) return a.length === b.length && a.every((x, i) => samaNilai(x, b[i]));", "if (Array.isArray(a)) return a.length === b.length;"), S),
+            'ARS-3: dokumen turunan ikut dibaca & menilai': (js.replace("const D = (dokumen || []).filter((d) => !(turunan && turunan(d.koleksi)));", "const D = (dokumen || []);"), S),
+            'ARS-3: tanpa batas jumlah dokumen yang dibaca': (js.replace("if (!D.length || D.length > (batas || 0)) return 'ditolak';", "if (!D.length) return 'ditolak';"), S),
+            'ARS-3: dokumen tak terbaca dianggap sama': (js.replace("bacaServer(d.koleksi, String(d.data && d.data.id))).catch(() => undefined)));", "bacaServer(d.koleksi, String(d.data && d.data.id))).catch(() => d.data)));"), S),
+            'ARS-3 firebase: catch langsung tandaiDitolak tanpa baca server (cara lama)': (js, ganti('firebase', "      if (!owner && kode === 'permission-denied' && (await nilaiKirimanDitolak(ditulis, bacaDokServer, turunanKiriman, batasDokumenKirim(akun)).catch(() => 'ditolak')) === 'masuk') { antre.konfirmasi(idKiriman); return { ok: true }; }\n", '')),
+            'ARS-3 firebase: dokumen turunan ikut menilai di catch': (js, ganti('firebase', "const turunanKiriman = (koleksi) => kkMentah(koleksi) || koleksi === 'bonPublik' || koleksi === 'dasborPublik';", "const turunanKiriman = (koleksi) => kkMentah(koleksi);")),
+            '39b-45 firebase: jejak owner tanpa pencatat asli': (js, ganti('firebase', "const r = await tulisBerkas(bersih, T.hapus, { pencatatAsli: T.asli, jejakHapus:", "const r = await tulisBerkas(bersih, T.hapus, { jejakHapus:")),
+            'DL-3 firebase: tulis ulang tanpa daftar hapus (cara lama — pembatalan setengah jalan)': (js, ganti('firebase', 'const r = await tulisBerkas(bersih, T.hapus, {', 'const r = await tulisBerkas(bersih, [], {')),
+            'DL-3 firebase: penjaga bulan terkunci tidak menilai daftar hapus': (js, ganti('firebase', 'const j = jagaKunci(bersih, T.hapus); if (j) return j;', 'const j = jagaKunci(bersih, []); if (j) return j;')),
+            'DL-3 firebase: salinan antre tanpa daftar hapus': (js, ganti('firebase', ', dokumen: ditulis, hapus: H.map((x) => ({ koleksi: x.koleksi, id: String(x.id) })) });', ', dokumen: ditulis });')),
+            'DL-3: susunTulisUlang membuang daftar hapus': (js.replace('return { dokumen, asli, hapus };', 'return { dokumen, asli, hapus: [] };'), S),
+            'DL-3: salinan lama tanpa kolom hapus jatuh': (js.replace('const hapus = (Array.isArray(x.hapus) ? x.hapus : []).filter(', 'const hapus = x.hapus.filter('), S),
+            'DL-3 menu: kartu ditolak tidak menyebut penghapusan': (js, ganti('layar_menu', "${(x.hapus || []).length ? ' + ' + x.hapus.length + ' dihapus' : ''}", '')),
+            'DL-7: kalimat lama — "semua sampai" walau ada yang ditolak': (js.replace("if (hasil === 'sampai') return n ? 'Server sudah menjawab semua kiriman — ' + tolak : 'Semua catatan perangkat ini sudah sampai server';", "if (hasil === 'sampai') return 'Semua catatan perangkat ini sudah sampai server';"), S),
+            'DL-7: janji gagal (akun berganti) disebut server menolak': (js.replace("if (hasil === 'gagal') return 'Akun berganti sebelum selesai — periksa lagi sesudah masuk';", "if (hasil === 'gagal') return 'Server menolak — cek jejak';"), S),
+            'DL-7: masih menunggu tidak menyebut yang ditolak': (js.replace("dikirim sendiri begitu tersambung' + (n ? ' · ' + tolak : '') + ekor;", "dikirim sendiri begitu tersambung' + ekor;"), S),
+            'DL-7 firebase: kalimat lama tanpa menghitung yang ditolak': (js, ganti('firebase', 'return { hasil, nDitolak, teks: kalimatSambungan(hasil, nDitolak, kalimatAkunLain(antre.belumTerkirim(), uidKini(), akunMati)) };', "return { hasil, teks: hasil === 'sampai' ? 'Semua catatan perangkat ini sudah sampai server' : hasil === 'menunggu' ? 'Masih menunggu server — catatan aman di perangkat, dikirim sendiri begitu tersambung' : 'Server menolak — cek jejak' };")),
+            'DL-7 firebase: yang ditolak dihitung tanpa menunggu satu giliran': (js, ganti('firebase', '  await new Promise((r) => setTimeout(r, 0));\n  const nDitolak = antre.ditolak().length;', '  const nDitolak = antre.ditolak().length;')),
+            'DL-7 dibetulkan: kiriman akun lain diabaikan (tetap "Semua catatan perangkat ini sudah sampai server")': (js.replace("  if (hasil === 'sampai' && lain.length) return (n ? 'Server sudah menjawab semua kiriman akun ini — ' + tolak : 'Semua catatan akun ini sudah sampai server') + ekor;\n", ''), S),
+            'DL-7 dibetulkan: masih menunggu tanpa kalimat akun lain': (js.replace("dikirim sendiri begitu tersambung' + (n ? ' · ' + tolak : '') + ekor;", "dikirim sendiri begitu tersambung' + (n ? ' · ' + tolak : '');"), S),
+            'DL-7 dibetulkan firebase: periksaSambungan tanpa kiriman akun lain': (js, ganti('firebase', 'teks: kalimatSambungan(hasil, nDitolak, kalimatAkunLain(antre.belumTerkirim(), uidKini(), akunMati)) };', 'teks: kalimatSambungan(hasil, nDitolak) };')),
+            'DL-7 dibetulkan: hitungan lokal "belum" = semua entri antre (cara lama)': (js.replace("return { belum: antre.length - lain, akunLain: lain,", "return { belum: antre.length, akunLain: lain,"), S),
+            'DL-7 dibetulkan firebase: segarkanLokal cara lama (tanpa akun)': (js, ganti('firebase', "const segarkanLokal = () => { status.lokal = hitungLokal(antre.semua(), String((status.akun && status.akun.uid) || '')); };", "const segarkanLokal = () => { status.lokal = { belum: antre.belumTerkirim().length, ditolak: antre.ditolak().length }; };")),
+            'DL-7 dibetulkan firebase: ganti akun tidak menghitung ulang salinan antre': (js, ganti('firebase', "status.email = akun.email || ''; segarkanLokal();", "status.email = akun.email || '';")),
+            'DL-7 menu: kabar tidak merah walau ada yang ditolak': (js, ganti('layar_menu', "kabarAwas: r.hasil === 'gagal' || !!r.nDitolak }); },", "kabarAwas: r.hasil === 'gagal' }); },")),
+            'firebase: pencocokan sinkron tanpa kkMentah': (js, ganti('firebase', 'antre.cocokkanSesudahSinkron(cekDariCache(dokDiCache, turunanSinkron(kkMentah, didengar)), ', 'antre.cocokkanSesudahSinkron(cekDariCache(dokDiCache, turunanSinkron(null, didengar)), ')),
+            'DL-1 firebase: pencocokan tanpa saringan koleksi yang didengar (cara lama)': (js, ganti('firebase', 'antre.cocokkanSesudahSinkron(cekDariCache(dokDiCache, turunanSinkron(kkMentah, didengar)), ', 'antre.cocokkanSesudahSinkron(cekDariCache(dokDiCache, kkMentah), ')),
+            'DL-1 firebase: akun keluar / belum disetujui menilai semua kiriman sampai': (js, ganti('firebase', "const akun = status.akun; if (!akun || !bisaBekerja(akun)) return;", "const akun = status.akun || {};")),
+            'DL-1 dibetulkan firebase: pendengar yang ditolak rules dibuang dari didengar (karcis yang ditolak server dikonfirmasi)': (js, ganti('firebase', 'const didengar = pendengarPeran(akun).map((x) => x.nama);', 'const didengar = pendengarPeran(akun).map((x) => x.nama).filter((n) => status.ditolak.indexOf(n) < 0);')),
+            'DL-1: koleksi yang tidak didengar tetap menilai (absen jaga dicap ditolak)': (js.replace("(!lain && (TURUNAN_PUBLIK.indexOf(koleksi) >= 0 || !D[koleksi]));", "(!lain && (TURUNAN_PUBLIK.indexOf(koleksi) >= 0));"), S),
+            'DL-1: saringan koleksi tak didengar berlaku juga untuk kiriman akun lain': (js.replace("(!lain && (TURUNAN_PUBLIK.indexOf(koleksi) >= 0 || !D[koleksi]));", "(TURUNAN_PUBLIK.indexOf(koleksi) >= 0 || !D[koleksi]);"), S),
+            'DL-4: ringkasan cek bon & tautan Dasbor ikut menilai (menempel "belum terkirim")': (js.replace("(!lain && (TURUNAN_PUBLIK.indexOf(koleksi) >= 0 || !D[koleksi]));", "(!lain && !D[koleksi]);"), S),
+            'DL-4: tautan Dasbor tidak masuk daftar turunan': (js.replace("const TURUNAN_PUBLIK = ['bonPublik', 'dasborPublik'];", "const TURUNAN_PUBLIK = ['bonPublik'];"), S),
+            'DL-4: turunan publik menutupi dokumen catatan di kiriman yang sama': (js.replace("if (cek.some((c) => c === null)) { hasil.ditunda += 1; return; }", "if (cek.some((c) => c === null)) { hasil.ditunda += 1; return; } if (x.dokumen.some((d) => TURUNAN_PUBLIK.indexOf(d.koleksi) >= 0)) { api.konfirmasi(x.id); hasil.dikonfirmasi += 1; return; }"), S),
+            'DL-2: saringan akunUid dibuang (kiriman akun lain dicap ditolak)': (js.replace("const entriAkunLain = (x, akunUid) => !!akunUid && ", "const entriAkunLain = (x, akunUid) => false && "), S),
+            'DL-2: kiriman akun lain yang tak bisa dinilai dianggap sampai': (js.replace("if (lain) { if (cek.length && cek.every((c) => c === true))", "if (lain) { if (cek.every((c) => c === true))"), S),
+            'DL-2: kiriman akun lain tidak pernah dikonfirmasi walau sudah sampai': (js.replace("if (lain) { if (cek.length && cek.every((c) => c === true))", "if (lain) { if (false)"), S),
+            'DL-2: kalimat akun lain menyebut orang jaga, bukan akun tablet': (js.replace("if (x.akunTablet) per[k].tablet = String(x.akunTablet); else if (x.akunNama)", "if (x.akunNama)"), S),
+            'DL-2 firebase: pencocokan dipicu kiriman akun lain (berulang tiap kabar data)': (js, ganti('firebase', "antre.belumTerkirim().some((x) => x.sesi !== SESI && !entriMenunggu(x, uidKini(), akunMati))", "antre.belumTerkirim().some((x) => x.sesi !== SESI)")),
+            'DL-2 firebase: pencocokan tanpa uid akun yang masuk': (js, ganti('firebase', "new Date().toISOString(), String(akun.uid || ''), akunMati); segarkanLokal();", "new Date().toISOString(), '', akunMati); segarkanLokal();")),
+            'DL-2 dibetulkan: kiriman akun nonaktif tetap "menunggu akunnya masuk lagi"': (js.replace("=> entriAkunLain(x, akunUid) && !(akunMati && akunMati(String(x.akunUid)));", "=> entriAkunLain(x, akunUid);"), S),
+            'DL-2 dibetulkan akses: aksesAkun nonaktif dianggap masih bisa mengirim': (js.replace("const aksesDicabut = (dok) => !!dok && ", "const aksesDicabut = (dok) => false && "), S),
+            'DL-2 dibetulkan: alasan ditolak kiriman akun nonaktif = alasan umum': (js.replace("const alasan = entriAkunLain(x, akunUid) ? 'akun pengirimnya (' + namaAkunEntri(x) + ') sudah dinonaktifkan owner — server tidak menerima kirimannya' : ", "const alasan = "), S),
+            'DL-2 dibetulkan: kartu menyuruh akun nonaktif masuk lagi': (js.replace("return p.mati ? p.n + ' kiriman akun ' + nama + ", "return false ? p.n + ' kiriman akun ' + nama + "), S),
+            'DL-2 dibetulkan firebase: pencocok tanpa penanda akun nonaktif': (js, ganti('firebase', "const akunMati = (uid) => aksesDicabut(dokDiCache('aksesAkun', uid));", "const akunMati = () => false;")),
+            'DL-2 dibetulkan firebase: pencocokan tidak dipicu kiriman akun nonaktif': (js, ganti('firebase', "antre.belumTerkirim().some((x) => x.sesi !== SESI && !entriMenunggu(x, uidKini(), akunMati))", "antre.belumTerkirim().some((x) => x.sesi !== SESI && !entriAkunLain(x, uidKini()))")),
+            'DL-2 dibetulkan firebase: kartu tanpa penanda akun nonaktif': (js, ganti('firebase', 'akunLain: kalimatAkunLain(belum, uidKini(), akunMati)', 'akunLain: kalimatAkunLain(belum, uidKini())')),
+            'DL-2 firebase: kartu Antrean kirim tanpa kalimat akun lain': (js, ganti('layar_menu', '${(AL.akunLain || []).map((t, i) => h`<div class="k2" data-k="antre-akun-lain-${i}">${t}</div>`)}', '')),
             'SS2 akun bisa didaftarkan sebagai owner': (js.replace("const SS_PERAN_AKUN = SS_PERAN.filter((p) => p.id !== 'owner');", "const SS_PERAN_AKUN = SS_PERAN;"), S),
             'SS2 nonaktifkan tanpa ketukan kedua': (js.replace("if (U.aktif !== undefined && !yakin) return", "if (false) return"), S),
             'SS2 daftarkan tanpa menghapus permintaan': (js.replace("return { dokumen: [{ koleksi: 'aksesAkun', data }], hapus: [{ koleksi: 'permintaanAkses', id: m.uid }],", "return { dokumen: [{ koleksi: 'aksesAkun', data }], hapus: [],"), S),

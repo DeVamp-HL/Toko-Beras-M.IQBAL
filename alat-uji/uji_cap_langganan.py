@@ -93,6 +93,15 @@ ok('NT: tanda hadiah → baris nota bernama membawa capDitukar 1', pj.length ===
 var N2 = susunNotaDokumen(Object.assign({}, sN, { capTukar: false }), W); ok('NT: tanpa tanda → tanpa kolom', N2.dokumen.filter(function (x) { return x.koleksi === 'penjualan'; }).every(function (x) { return !('capDitukar' in x.data); }));
 var N3 = susunNotaDokumen(Object.assign({}, sN, { pelanggan: '' }), W); ok('NT: nota tanpa nama tidak pernah membawa capDitukar', N3.dokumen.filter(function (x) { return x.koleksi === 'penjualan'; }).every(function (x) { return !('capDitukar' in x.data); }));
 ok('NT: ganti pembeli melepas tanda hadiah; keadaan awal tanpa tanda', gantiPelanggan(sN, 'Pak Budi').capTukar === false && keadaanAwal().capTukar === false);
+// JI-9 (sisa bug 4 Des 2026): tanda hadiah ikut struk yang diparkir; saat dibuka lagi dipulihkan HANYA bila hadiah pembeli itu masih tersedia
+var pkC = parkir(sN); var sP = Object.assign({}, sN, pkC); var bkC = pakaiAntrean(sP, sN.aktifId);
+ok('NT (JI-9): struk bertanda hadiah diparkir → keranjang berikutnya tanpa tanda, tanda ikut struk parkir; dibuka lagi (hadiah masih tersedia 1) → tanda kembali',
+  pkC.capTukar === false && pkC.antrean.length === 1 && pkC.antrean[0].beku.capTukar === true && bkC.capTukar === true && bkC.kabarAwas === false && bkC.pelanggan === 'Bu Sari', J([pkC.antrean, bkC.capTukar, bkC.kabar]));
+var bkC2 = denganCacheSementara(N1.dokumen, function () { return pakaiAntrean(sP, sN.aktifId); });
+ok('NT (JI-9): selama diparkir hadiah yang sama dipakai nota lain → dibuka lagi TANPA tanda (tidak dicatat dua kali), kabar menyebutnya',
+  bkC2.capTukar === false && bkC2.kabarAwas === true && /tanda hadiah cap DILEPAS: hadiah cap Bu Sari tidak tersedia lagi \(dipakai nota lain \/ cap dihentikan\); nyalakan lagi di Bayar kalau masih ada/.test(bkC2.kabar || ''), J([bkC2.capTukar, bkC2.kabar]));
+var pkL = parkir(Object.assign({}, sN, { capTukar: false })); var bkL = pakaiAntrean(Object.assign({}, sN, pkL, { antrean: [{ id: 5, beku: (function () { var b = Object.assign({}, pkL.antrean[0].beku); delete b.capTukar; delete b.ambilNanti; return b; })() }] }), 5);
+ok('NT (JI-9): struk tanpa tanda / struk parkir lama tanpa kolomnya → dibuka tanpa tanda, tanpa kabar awas', pkL.antrean[0].beku.capTukar === false && bkL.capTukar === false && bkL.kabarAwas === false, J([bkL.capTukar, bkL.kabar]));
 terapkanKeCache(N1.dokumen); var C4 = capHitung('Bu Sari');
 ok('NT: sesudah nota bertanda tercatat → cap +1, hadiah diberikan +1, tersedia 0', C4.n === 5 && C4.ditukar === 2 && C4.tersedia === 0, J(C4));
 ok('NT: struk menulis baris cap pembeli bernama (saat struk disusun)', (function () { var n = notaDari({ trxId: pj[0].trxId }); var st = susunStruk(n, stAtur(), { kini: '2026-11-28' }); return st.teks.indexOf('Cap langganan 1/2') >= 0; })());
@@ -111,7 +120,10 @@ RUSAK = [
     ('nota: tanda hadiah tidak ditulis', JL, "    if (s.capTukar && nama) d.capDitukar = 1;", "    if (false) d.capDitukar = 1;"),
     ('nota: tanda hadiah ditulis di nota tanpa nama', JL, "    if (s.capTukar && nama) d.capDitukar = 1;", "    if (s.capTukar) d.capDitukar = 1;"),
     ('nota: ganti pembeli tidak melepas tanda', JL, "const patch = { pelanggan: nm, capTukar: false };", "const patch = { pelanggan: nm };"),
-    ('struk: baris cap hilang', STL, "if (nota.nama && nota.berlaku) { const C = capHitung(nota.nama); if (C) baris(capTeks(C), '', { jenis: 'catatan' }); }", ""),
+    ('JI-9: tanda hadiah tidak ikut struk parkir', JL, "ambilNanti: !!s.ambilNanti, capTukar: !!s.capTukar, cara: s.cara,", "ambilNanti: !!s.ambilNanti, cara: s.cara,"),
+    ('JI-9: tanda hadiah dipulihkan buta (hadiah yang sudah dipakai nota lain)', JL, "  if (C && C.tersedia > 0) return { capTukar: true, lepas: false, kabar: '' };", "  return { capTukar: true, lepas: false, kabar: '' };"),
+    ('JI-9: struk dibuka lagi tanpa tanda hadiahnya', JL, "ambilNanti: !!a.beku.ambilNanti && !a.beku.antar, capTukar: cap.capTukar,", "ambilNanti: !!a.beku.ambilNanti && !a.beku.antar, capTukar: false,"),
+    ('struk: baris cap hilang', STL, "if (nota.nama && (nota.berlaku || nota.sebagian)) { const C = capHitung(nota.nama); if (C) baris(capTeks(C), '', { jenis: 'catatan' }); }", ""),
 ]
 STATIS = [
     ('pages.yml menjalankan uji ini', 'pages', ['python3 alat-uji/uji_cap_langganan.py && python3 alat-uji/uji_cap_langganan.py --kontrol']),

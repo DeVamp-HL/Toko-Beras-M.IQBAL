@@ -113,6 +113,32 @@ ok('1: otomatis tutup hari (owner): malam ini belum ditutup = belum; ditutup = s
 ok('1: otomatis cek gudang (Senin) — cek 30 Nov = sudah minggu ini', oh(rnHari(KINI, akB), 'cek-gudang').sudah);
 ok('1: otomatis karcis — karcis darurat HARI INI belum dirinci = belum', oh(rnHari(KINI, akB), 'karcis').keadaan === 'belum' && /1 karcis/.test(oh(rnHari(KINI, akB), 'karcis').teks));
 ok('1: otomatis cadangan / cek aturan untuk staf = tidak terbaca (disebut, tidak ditebak) & tidak ikut hitungan', (function () { var R = rnHari(KINI, akB); return R.n === R.baris.filter(function (b) { return b.keadaan !== 'tidakTerbaca'; }).length; })());
+// RN-1: hitung laci, tutup hari & cek wadah dibaca pada HARI DAGANG yang sama dengan layar tutup (tanggalTutupAktif: sebelum jam 12 siang = malam kemarin).
+// Kerja lewat tengah malam tetap terbaca "sudah"; putaran, jatuh & keadaan butir tetap kalender (tidak pernah jadi "lewat" karena ini); butir manual tetap kalender.
+(function () {
+  var LEWAT = new Date('2026-12-02T02:40:00+07:00'), SIANG = new Date('2026-12-02T13:00:00+07:00'); var T0 = JSON.parse(J(GK.tutupHari)); var wbAsli = wbCekHari; var dicek = [];
+  var tg = function (T, id) { return T.daftar.find(function (x) { return x.id === id; }) || {}; };
+  // malam 1 Des ditutup owner 2 Des 01:22 (bertanggal hari dagang 1 Des, tanpa tablet) · hitungan tablet malam 1 Des dikirim 2 Des 02:35
+  pasok('tutupHari', T0.filter(function (d) { return d.tanggal !== '2026-12-01'; }).concat([Object.assign({}, MALAM_INI, { id: '2026-12-01', tanggal: '2026-12-01', jam: '01:22' })]));
+  pasok('persetujuan', [{ id: 'hl-lewat', tindakan: 'hitungLaci', status: 'menunggu', tanggal: '2026-12-01', jam: '02:35', dari: 'UJI B', hitung: 100000, amankan: 0, mintaUid: 'uid-ben' }]);
+  // satu wadah contoh yang punya buku sendiri, dicek untuk hari dagang 1 Des saja (wbCekHari sendiri memetakan jam < 12 ke kemarin — yang diuji: rutin & Tugas memintanya dengan hari dagang)
+  wbCekHari = function (x) { dicek.push(x); return x === '2026-12-01' ? { iso: x, daftar: [], nAktif: 1, nDicek: 1, belum: [] } : { iso: x, daftar: [], nAktif: 1, nDicek: 0, belum: ['W Contoh'] }; };
+  var M = rnHari(LEWAT, akO), S = rnHari(SIANG, akO), TM = tsTugas(LEWAT, akK), TS2 = tsTugas(SIANG, akK);
+  pasok('persetujuan', []); pasok('tutupHari', T0); var MT = rnHari(LEWAT, akB);
+  wbCekHari = wbAsli; pasok('tutupHari', T0); pasok('persetujuan', []);
+  var tiga = ['hitung-laci', 'tutup-hari', 'cek-wadah'];
+  ok('1 (RN-1): 2 Des 02:40 — hitungan tablet malam 1 Des (dikirim 02:35) = sudah, oleh Penjaga laci, menyebut malam 1 Des', oh(M, 'hitung-laci').keadaan === 'sudah' && oh(M, 'hitung-laci').oleh === 'UJI B' && /^dikirim UJI B 02:35 \(malam 1 Des/.test(oh(M, 'hitung-laci').teks), J(oh(M, 'hitung-laci')));
+  ok('1 (RN-1): 2 Des 02:40 — hitungan tablet yang sudah dipakai owner (tutupHari 1 Des dariTablet, tanpa persetujuan) = sudah', oh(MT, 'hitung-laci').keadaan === 'sudah' && /^dihitung UJI B 20:30 \(malam 1 Des/.test(oh(MT, 'hitung-laci').teks), J(oh(MT, 'hitung-laci')));
+  ok('1 (RN-1): 2 Des 02:40 — malam 1 Des yang ditutup 01:22 = sudah', oh(M, 'tutup-hari').keadaan === 'sudah' && /^malam 1 Des.* ditutup 01:22$/.test(oh(M, 'tutup-hari').teks), J(oh(M, 'tutup-hari')));
+  ok('1 (RN-1): 2 Des 02:40 — cek wadah dibaca pada hari dagang 1 Des = sudah', oh(M, 'cek-wadah').keadaan === 'sudah' && /malam 1 Des/.test(oh(M, 'cek-wadah').teks) && dicek.indexOf('2026-12-01') >= 0, J([oh(M, 'cek-wadah'), dicek]));
+  ok('1 (RN-1): 2 Des 13:00 — ketiganya membaca 2 Des lagi: belum (BUKAN lewat), kalimat "hari ini"', tiga.every(function (id) { return oh(S, id).keadaan === 'belum'; })
+    && oh(S, 'hitung-laci').teks === 'belum ada hitungan laci hari ini' && oh(S, 'tutup-hari').teks === 'hari ini belum ditutup' && oh(S, 'cek-wadah').teks === 'belum dicek: W Contoh', J(tiga.map(function (id) { return [oh(S, id).keadaan, oh(S, id).teks]; })));
+  ok('1 (RN-1): putaran & jatuh butir tutup tetap kalender (2 Des) di kedua jam; tidak ada yang lewat', [M, S].every(function (R) { return tiga.every(function (id) { var b = oh(R, id); return b.periode === '2026-12-02' && b.jatuh === '2026-12-02' && b.keadaan !== 'lewat'; }); }));
+  ok('1 (RN-1): Tugas hari ini › Wadah literan 02:40 = cek malam 1 Des (1 dari 1) · 13:00 = cek hari ini (0 dari 1)', /cek saat tutup malam 1 Des[^·]* 1 dari 1$/.test(tg(TM, 'wadah').ket) && /cek saat tutup 0 dari 1$/.test(tg(TS2, 'wadah').ket) && !tg(TM, 'wadah').galat, J([tg(TM, 'wadah'), tg(TS2, 'wadah')]));
+  ok('1 (RN-1): Tugas hari ini › Centang rutin 02:40 tidak menagih cek wadah malam 1 Des yang sudah dikerjakan (13:00 menagih cek hari ini)', tg(TS2, 'rutin').n === tg(TM, 'rutin').n + 1 && /^Hari ini 2 dari /.test(tg(TM, 'rutin').ket) && /^Hari ini 1 dari /.test(tg(TS2, 'rutin').ket), J([tg(TM, 'rutin'), tg(TS2, 'rutin')]));
+  var r00 = susunCentangRutin('kunci', '', { tanggal: '2026-12-02', jam: '00:30', kini: '2026-12-01T17:30:00.000Z', idUnik: function () { nId += 1; return nId; } }, akK, new Date('2026-12-02T00:30:00+07:00'));
+  ok('1 (RN-1): butir MANUAL tetap kalender — "Kunci brankas" dicentang 00:30 = putaran 2 Des (tidak berubah)', r00.dokumen && r00.dokumen[0].data.periode === '2026-12-02', J(r00));
+})();
 // atur
 ok('1: atur daftar (owner) — hari mingguan di luar 1–7 / tanpa nama ditolak', !!susunAturRutin({ butir: [{ nama: 'X', ulang: 'mingguan', hari: 9, untuk: 'semua' }] }, W).tolak && !!susunAturRutin({ butir: [{ nama: '', ulang: 'harian' }] }, W).tolak
   && !!susunAturRutin({ butir: [{ nama: 'X', ulang: 'bulanan', hari: 31 }] }, W).tolak);
@@ -221,6 +247,26 @@ var PK = pendengarPeran(akK), PB = pendengarPeran(akB); var dokP = function (P) 
 ok('4: v25 — karyawan & Penjaga laci mendengar rutinCek + aturanToko/rutin; sumber halaman tugas lain sudah di daftar baca staf', [PK, PB].every(function (P) { return kol(P).indexOf('rutinCek') >= 0 && dokP(P).indexOf('rutin') >= 0
     && ['wadahLiteran', 'pesanan', 'suratJalan', 'piutangMutasi', 'tagihPelanggan', 'penjualan', 'ambilBarang'].every(function (n) { return kol(P).indexOf(n) >= 0; }); }) && dokP(PK).indexOf('kepatuhan') < 0, J([kol(PK), dokP(PK)]));
 ok('4: v25 — BUAT_STAF rutinCek = ben & karyawan (= rules stafCekRutin)', J(BUAT_STAF.rutinCek) === '["ben","karyawan"]');
+// TS-1: bagian yang GAGAL dihitung (data belum termuat / rusak) tidak pernah tampil beres — baris awas, pita awas, kalimat menyebut "tidak terbaca"
+(function () {
+  var abAsli = abDaftar, rnAsli = rnHari; var tgAsli = JSON.parse(J(GK.penjualan));
+  abDaftar = function () { throw new Error('data titipan belum termuat'); };
+  rnHari = function () { throw new Error('daftar rutin rusak'); };
+  var T1 = tsTugas(KINI, akK);
+  // bagian lain sengaja dikosongkan: tanpa pesanan / janji / karcis → dulu kalimatnya "Semua tugas beres"
+  pasok('pesanan', []); pasok('tagihPelanggan', []); pasok('ambilBarang', []); pasok('penjualan', tgAsli.filter(function (x) { return x.id !== 'kc1'; }));
+  var T2 = tsTugas(KINI, akK);
+  abDaftar = abAsli; rnHari = rnAsli;
+  var T3 = tsTugas(KINI, akK);
+  pasok('pesanan', JSON.parse(J(GK.pesanan))); pasok('penjualan', tgAsli);
+  var g1 = T1.daftar.filter(function (x) { return x.galat; }), g2 = T2.daftar.filter(function (x) { return x.galat; });
+  ok('4 (TS-1): sumber yang melempar = baris galat ber-awas (bukan beres), bagian lain tetap dihitung', J(g1.map(function (x) { return x.id; })) === J(['rutin', 'titip']) && g1.every(function (x) { return x.awas && x.n === null && /tidak terbaca/.test(x.ket); })
+    && tk(T1, 'antar').n === 1 && !tk(T1, 'antar').galat && T1.nGalat === 2, J(T1.daftar));
+  ok('4 (TS-1): ada tugas lain + galat → kalimat menyebut keduanya, pita awas', /tugas di/.test(T1.kalimat) && /2 bagian tidak terbaca/.test(T1.kalimat) && T1.awas, J([T1.kalimat, T1.awas]));
+  ok('4 (TS-1): bagian lain nol + 2 galat → BUKAN "Semua tugas beres", kalimat "2 bagian tidak terbaca", pita awas', T2.terbuka.length === 0 && J(g2.map(function (x) { return x.id; })) === J(['rutin', 'titip'])
+    && !/Semua tugas beres/.test(T2.kalimat) && /^2 bagian tidak terbaca/.test(T2.kalimat) && T2.awas === true && T2.nGalat === 2, J([T2.kalimat, T2.awas, T2.daftar.map(function (x) { return x.id + ':' + x.n; })]));
+  ok('4 (TS-1): tanpa galat & tanpa tugas → kalimat tetap "Semua tugas beres" (pita tidak awas karena galat)', T3.nGalat === 0 && (T3.terbuka.length || /^Semua tugas beres/.test(T3.kalimat)), J([T3.kalimat, T3.terbuka.length]));
+})();
 
 print(JSON.stringify({ lulus: lulus, gagal: gagal }));
 })();
@@ -238,6 +284,12 @@ RUSAK = [
     ('akhir bulan salah', RN, "return h >= 1 && h <= 28 ? key + '-' + String(h).padStart(2, '0') : akhir;", "return h >= 1 && h <= 28 ? key + '-' + String(h).padStart(2, '0') : key + '-30';"),
     ('atur menerima hari minggu 9', RN, "if (ulang === 'mingguan' && !(Number.isInteger(h) && h >= 1 && h <= 7))", "if (ulang === 'mingguan' && false)"),
     ('batal centang oleh staf', RN, "  if (rnPeran(akun) !== 'owner') return { tolak: 'Membatalkan centang hanya owner' };\n", ""),
+    ('RN-1: hitung laci / tutup / cek wadah dibaca pada tanggal kalender', RN, "const isoT = tanggalTutupAktif(kini); const malam =", "const isoT = iso; const malam ="),
+    ('RN-1: hitungan tablet lewat tengah malam tidak terbaca', RN, "String(m.tanggal || '') === isoT &&", "String(m.tanggal || '') === iso &&"),
+    ('RN-1: hitungan tablet yang sudah dipakai owner tidak terbaca lewat tengah malam', RN, "t.tanggal === isoT && t.dariTablet", "t.tanggal === iso && t.dariTablet"),
+    ('RN-1: tutup lewat tengah malam tidak terbaca', RN, "ambilTutupHari().find((t) => t && t.tanggal === isoT); return T", "ambilTutupHari().find((t) => t && t.tanggal === iso); return T"),
+    ('RN-1: cek wadah lewat tengah malam tidak terbaca', RN, "const C = wbCekHari(isoT); const ekor", "const C = wbCekHari(iso); const ekor"),
+    ('RN-1: Tugas › Wadah literan membaca cek tanggal kalender', TS, "const isoT = tanggalTutupAktif(kini); const C = wbCekHari(isoT);", "const isoT = iso; const C = wbCekHari(isoT);"),
     ('Dasbor rutin menghitung otomatis sebagai terlewat', RN, "b.nyala && b.ulang === 'harian' && !b.otomatis && !(C[b.id] || {})[kemarin]", "b.nyala && b.ulang === 'harian' && !(C[b.id] || {})[kemarin]"),
     ('selisih malam bertutup ulang dibaca dari dokumen saja (UK-10)', LH, "const s0 = wtSelisihMalam(d);", "const s0 = wtSelisih(d);"),
     ('beruntun tidak berhenti di malam pas', LH, "let beruntun = 0; for (const m of M) { if (!m.lewat) break; beruntun++; }", "let beruntun = 0; for (const m of M) { if (m.lewat) beruntun++; }"),
@@ -255,6 +307,10 @@ RUSAK = [
     ('catatan tablet tidak tersimpan di malam itu', TD, "  if (H.tablet && D.hitungCatatan) dokTutup.dariTablet.catatan = String(D.hitungCatatan).slice(0, 160);\n", ""),
     ('janji bayar hanya yang lewat', TS, "(b.status === 'janjiLewat' || (b.status === 'menunggu' && b.tagih.janji <= iso))", "(b.status === 'janjiLewat' && false)"),
     ('pesanan minggu depan ikut diantar', TS, "poHariKe(o.tanggalKirim) - hP <= 1", "true"),
+    ('TS-1: baris galat tidak awas', TS, "awas: true, galat: true }); } };", "awas: false, galat: true }); } };"),
+    ('TS-1: kalimat "Semua tugas beres" walau ada galat', TS, "const kalimat = galat.length ? (ringkas ? ringkas + ' · ' : '') + galat.length + ' bagian tidak terbaca — buka ulang / kabari owner' : ringkas || 'Semua tugas beres — selamat jualan';",
+     "const kalimat = ringkas || 'Semua tugas beres — selamat jualan';"),
+    ('TS-1: pita tidak awas karena galat', TS, "awas: out.some((x) => x.awas || x.galat)", "awas: out.some((x) => x.awas && !x.galat)"),
     ('owner ikut mendarat', TS, "export const tsMendarat = (akun) => !!akun && akun.jenis === 'aktif' && (akun.peran === 'ben' || akun.peran === 'karyawan');", "export const tsMendarat = (akun) => !!akun;"),
     ('karyawan tidak mendengar rutinCek', AK, "  BACA_RUTIN.forEach((n) => out.push({ nama: n }));   // v25: rutinCek (ben & karyawan)\n", ""),
     ('karyawan tidak mendengar aturanToko/rutin', AK, ".concat(DOK_STAF_RUTIN[n] || []) }));", " }));"),
@@ -275,6 +331,7 @@ STATIS = [
         "s.sistem === 'rutin' ? gambarRutinOwner(", "aksiPanelRutin({ set, st, tulis, waktu, kini, akun: opsi.akun, pergi })", "rutin: [['hari', 'Hari ini'], ['riwayat', 'Siapa mencentang'], ['atur', 'Atur daftar']]", "rutin: 'Rutin' };", "'rnAtur', 'rnCatat',"]),
     ('Menu › Toko ini: baris Rutin', 'mlog', ["baris('rutin', 'centang', 'Rutin',"]),
     ('panel: tombol MULAI JUALAN ke Jual + centang + atur', 'panel', ['data-aksi="stafKe" data-t="jual"', 'rnCentang: ({ id }) => centang(id)', 'rnAturSimpan: async () =>', 'tsKe: ({ id }) =>']),
+    ('panel (TS-1): baris Tugas hari ini yang galat digambar awas, bukan beres', 'panel', ["<div class=\"ts-baris ${x.galat ? 'awas' : x.n > 0 ? (x.awas ? 'awas' : 'buka') : 'beres'}\""]),
     ('Uang › Tutup hari: alasan bebas, cari besok, kartu Selisih laci di semua tata letak, setelan alarm', 'uang', ["${H.perluAlasan ? alasanBebas(d, H) : ''}", 'data-ketik="tdAlasanKetik"', 'function kartuSelisih(s)', '${riwayat}${selisihK}', '${aturAlarm(s.aturT)}',
         'lhJelasSimpan: async () =>', 'const r2 = LH.susunAturLaci(', "'aturT', 'lhJelas', 'langkahB',", 'Catatan ${b.dari}: <b>${b.catatan}</b>']),
     ('Dasbor: baris selisih laci (Hari ini) & rutin (Mutu usaha)', 'dasbor', ['+ barisLaci(H.laci)', 'function barisLaci(L)', "baris('rutin', 'Rutin hari ini',"]),
@@ -287,6 +344,7 @@ STATIS = [
     ('BACA-DULU bagian Paket P6', 'baca', ['Paket P6', 'uji_rutin_staf', 'rules v25']),
 ]
 RUSAK_STATIS = [
+    ('TS-1: baris galat digambar beres', 'panel', "${x.galat ? 'awas' : x.n > 0 ? (x.awas ? 'awas' : 'buka') : 'beres'}", "${x.n > 0 ? (x.awas ? 'awas' : 'buka') : 'beres'}"),
     ('staf tidak mendarat di tugas', 'app', 'if (tadi && tsMendarat(akun))', 'if (false && tsMendarat(akun))'),
     ('lonceng tanpa selisih laci', 'app', "LC_JENIS.push('laci', 'jelaskan');", ''),
     ('kartu tugas tidak di atas', 'menu', "kini: kini() })}\n      ${kartuTugasStaf(s, { akun: akunM, kini: kini() })}", "kini: kini() })}\n"),

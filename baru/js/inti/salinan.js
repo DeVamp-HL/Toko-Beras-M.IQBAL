@@ -10,6 +10,14 @@ export const SL_JEDA_PERIKSA_MS = 15 * 60 * 1000;
 export const SL_JEDA_COBA_MS = 30 * 1000;
 const BULAN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
 
+/**
+ * Pengendali halaman ini = salinan aplikasi (sw-baru.js)? KD-6 (8 Des 2026): pengendali lain bukan salinan — sw-kasir.js milik kasir darurat terdaftar
+ * di akar situs, jadi ikut "mengendalikan" /baru/ di HP/Mac yang pernah membuka kasir darurat. Dulu pengendali apa pun dianggap salinan: salinan tablet
+ * ikut terpasang di HP/Mac owner dan versi baru /baru/ di sana hanya menunggu.
+ */
+export function slPengendaliSalinan(ctrl) {
+  return !!ctrl && /\/sw-baru\.js$/.test(String(ctrl.scriptURL || ''));
+}
 /** Perlu memasang / memperbarui salinan di perangkat ini? */
 export function slPerluPasang(o) {
   const x = o || {};
@@ -50,7 +58,7 @@ export function slKalimat(st) {
  */
 export function pasangSalinan(o) {
   const sw = typeof navigator !== 'undefined' && navigator.serviceWorker ? navigator.serviceWorker : null;
-  const st = { didukung: !!sw, dipasang: false, dikendalikan: !!(sw && sw.controller), aktif: null, menunggu: false, memasang: false, gagal: '' };
+  const st = { didukung: !!sw, dipasang: false, dikendalikan: slPengendaliSalinan(sw && sw.controller), aktif: null, menunggu: false, memasang: false, gagal: '' };
   const kabar = () => { try { if (o.berubah) o.berubah(Object.assign({}, st)); } catch (e) { /* kalimat status tidak boleh menjatuhkan halaman */ } };
   const api = { status: () => Object.assign({}, st), cobaPakai() {}, pakaiSekarang() {}, periksa() {}, lepas: () => Promise.resolve() };
   if (!sw) return api;
@@ -62,8 +70,9 @@ export function pasangSalinan(o) {
     try { w.postMessage({ jenis: 'versi' }, [ch.port2]); } catch (e) { clearTimeout(t); jadi(null); }
   });
   const segarkan = () => {
-    st.dikendalikan = !!sw.controller; st.menunggu = !!(reg && reg.waiting); st.memasang = !!(reg && reg.installing);
-    return tanyaVersi(sw.controller).then((v) => { st.aktif = v; kabar(); });
+    st.dikendalikan = slPengendaliSalinan(sw.controller); st.menunggu = !!(reg && reg.waiting); st.memasang = !!(reg && reg.installing);
+    // versi hanya ditanyakan ke salinan — pengendali lain (kasir darurat) tidak pernah menjawab, dulu ditunggu 4 detik sia-sia
+    return tanyaVersi(st.dikendalikan ? sw.controller : null).then((v) => { st.aktif = v; kabar(); });
   };
   api.lepas = () => sw.getRegistrations().then((rs) => Promise.all(rs.filter((r) => /\/sw-baru\.js$/.test((r.active || r.waiting || r.installing || {}).scriptURL || '')).map((r) => r.unregister())))
     .then(() => (typeof caches !== 'undefined' ? caches.keys().then((ks) => Promise.all(ks.filter((k) => /^baru-(salinan|luar|huruf)-/.test(k)).map((k) => caches.delete(k)))) : null))

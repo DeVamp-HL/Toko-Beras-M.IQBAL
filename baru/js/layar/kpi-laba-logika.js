@@ -15,14 +15,14 @@
 //   6 GMROI per merek       = laba kotor merek (merekBulan) ÷ rata-rata nilai stok merek bulan itu (umNilaiRata = buku Umur & putaran)
 //   7 siklus uang (hari)    = hari stok (umRingkas: periode ÷ perputaran) + rata-rata hari bon tertagih (tertagihBon) − rata-rata hari bayar pemasok (bpHariBayar)
 //   8 omzet hari ini vs target harian (aturanToko/kpiLaba.targetHarian; bawaan = omzet impas per hari, titikImpas)
-//   9 ambang kas minimum    = saldoKantong (layar Uang) — keempat tempat (laci + brankas + rekening + amplop; owner 24 Nov: "Semua empat tempat")
+//   9 ambang kas minimum    = ugIsiSekarang (layar Uang) — keempat tempat (laci + brankas + rekening + amplop; owner 24 Nov: "Semua empat tempat")
 //  11 bon dalam kg beras    = rupiah bon ÷ modal per kg stok karung (nilai neraca: sisa × modal per kg buku)
 //  12 HPP maksimal per kg   = stok-catat-logika ckHppLewat (setelan di aturanToko/catatStok, dibaca tablet)
 // Butir 10 (nota terbesar) = riwayat-logika rwTerbesar · 13 = bon-pemasok-logika bpHariBayar · 14 = sistem-logika (pengingat cek gudang) · 15 = pesanan-logika poLamaPenuhi.
 import { keManaLabaKotor, jenisBulan, lpJenisRentang, merekBulan, lpMerekBuku, lpNamaBulan, rekapHari, LP_JENIS } from './laporan-logika.js';
 import { kendaliBulan, titikImpas } from './kendali-biaya-logika.js';
 import { pjPerkiraanBulan, PJ_LABEL, pjTahun } from './pajak-logika.js';
-import { ugAturDok, ugAngka, ugKosong, saldoKantong, ugNamaTempat } from './uang-logika.js';
+import { ugAturDok, ugAngka, ugKosong, ugIsiSekarang, ugNamaTempat } from './uang-logika.js';
 import { umRingkas, umNilaiRata, umAtur, umBarang } from './stok-logika.js';
 // P1 (owner 27 Nov 2026): per kg & per merek per rentang (merekRentang — pengumpul Per merek), target untung per kg (setelan Harga), minggu Senin–Minggu
 import { merekRentang, lpTargetKg, lpStatusKg, lpSenin, lpBulanPendek } from './laporan-logika.js';
@@ -96,11 +96,23 @@ export function susunAturKpi(isi, w) {
 
 // ---------- 1 · 2 · 3 · 5 : tiga margin satu bulan ----------
 const KL_KATA_PAJAK = /(^|[^a-z])(pph|pajak)([^a-z]|$)/i;
-/** Uang keluar toko bulan itu yang keterangannya menyebut pajak / PPh — SUDAH ada di biaya toko (mesin), jadi tidak dipotong lagi di baris "sesudah PPh". */
+const KL_KATA_PPH = /(^|[^a-z])pph([^a-z]|$)/i;
+// T3 (perburuan bug 2 Des 2026): pajak yang jelas BUKAN PPh final (PBB / pajak rumah & tanah, kendaraan, reklame, restoran & hotel) tidak mengurangi PPh —
+// dulu "Bayar pajak rumah" ikut dianggap PPh yang sudah dibayar. Yang bertulis "PPh" selalu dihitung; "setor pajak Oktober" tetap dihitung.
+const KL_BUKAN_PPH = /(^|[^a-z])(pbb|bumi|bangunan|rumah|tanah|kendaraan|motor|mobil|stnk|bpkb|reklame|restoran|hotel)([^a-z]|$)/i;
+/**
+ * Uang keluar toko bulan itu yang keterangannya menyebut pajak / PPh — SUDAH ada di biaya toko (mesin), jadi tidak dipotong lagi di baris "sesudah PPh".
+ * Tebakan kata tidak disembunyikan: daftar = yang dianggap PPh, bukan = bertulis pajak tetapi pajak lain (tidak dihitung); sebut* = kalimat pendeknya.
+ */
 export function klPajakDiBiaya(key) {
-  const awal = key + '-01', akhir = akhirBulanIso(key); let rp = 0, n = 0;
-  ambilPengeluaranHarian().forEach((h) => { if (!(h.kategori === 'toko' || h.kategori === 'tokoDompet') || !h.tanggal || h.tanggal < awal || h.tanggal > akhir || !KL_KATA_PAJAK.test(String(h.keterangan || ''))) return; rp += Number(h.nominal) || 0; n += 1; });
-  return { rp, n };
+  const awal = key + '-01', akhir = akhirBulanIso(key); let rp = 0, n = 0; const daftar = [], bukan = [];
+  ambilPengeluaranHarian().forEach((h) => { const ket = String(h.keterangan || '');
+    if (!(h.kategori === 'toko' || h.kategori === 'tokoDompet') || !h.tanggal || h.tanggal < awal || h.tanggal > akhir || !KL_KATA_PAJAK.test(ket)) return;
+    const c = { tanggal: h.tanggal, ket: ket.slice(0, 60), n: Number(h.nominal) || 0 };
+    if (!KL_KATA_PPH.test(ket) && KL_BUKAN_PPH.test(ket)) { bukan.push(c); return; }
+    daftar.push(c); rp += c.n; n += 1; });
+  const sebut = (L) => L.slice(0, 4).map((c) => c.ket + ' ' + tanggalPendek(c.tanggal) + ' ' + RP(c.n)).join('; ') + (L.length > 4 ? '; +' + (L.length - 4) + ' catatan lagi' : '');
+  return { rp, n, daftar, bukan, sebutDaftar: sebut(daftar), sebutBukan: sebut(bukan) };
 }
 /**
  * Tiga margin satu bulan + per jenis + pembanding BPS. Semua rupiah dari keManaLabaKotor (kartu "Laba kotor → ke mana", mesin laba Laporan) dan jenisBulan
@@ -126,7 +138,8 @@ export function klMarginBulan(key, kini) {
     { id: 'kotor', nama: 'Margin laba kotor', rp: labaKotor, pct: klPct(labaKotor, omzet), ket: 'laba kotor ÷ omzet ber-HPP' },
     { id: 'usaha', nama: 'Margin laba usaha', rp: labaUsaha, pct: klPct(labaUsaha, omzet), ket: 'laba kotor − biaya toko − biaya karyawan − potongan QRIS − susut & selisih stok' + (asetPen || asetDari ? ' − penyusutan aset tetap' + (asetDari ? ' + uang keluar yang jadi aset' : '') : '') },
     { id: 'bersih', nama: 'Margin laba bersih', rp: labaBersih, pct: klPct(labaBersih, omzet), ket: 'laba bersih mesin (Laporan › Laba)' },
-  ].concat(pph === null ? [] : [{ id: 'pph', nama: 'Sesudah perkiraan PPh final', rp: sesudahPph, pct: klPct(sesudahPph, omzet), ket: PJ_LABEL + ' · PPh ' + RP(pph) + (D.rp ? ' − sudah dicatat di uang keluar ' + RP(D.rp) + ' = dipotong ' + RP(potong) : '') + (P.lengkap ? '' : ' · omzet tahun ini belum lengkap') }]);
+  ].concat(pph === null ? [] : [{ id: 'pph', nama: 'Sesudah perkiraan PPh final', rp: sesudahPph, pct: klPct(sesudahPph, omzet), ket: PJ_LABEL + ' · PPh ' + RP(pph) + (D.rp ? ' − sudah dicatat di uang keluar ' + RP(D.rp) + ' = dipotong ' + RP(potong) + ' (dianggap PPh: ' + D.sebutDaftar + ')' : '')
+    + (D.bukan.length ? ' · tidak dihitung sebagai PPh (pajak lain): ' + D.sebutBukan : '') + (P.lengkap ? '' : ' · omzet tahun ini belum lengkap') }]);
   tangga.forEach((t) => { t.markup = klMarkup(t.pct); });
   const rincianUsaha = [['Laba kotor', labaKotor], ['Biaya toko (tanpa potongan QRIS)', -(K.biayaToko - mdr)], ['Biaya karyawan', -K.biayaKaryawan]].concat(mdr ? [['Potongan QRIS', -mdr]] : []).concat([['Susut & selisih stok', K.susut]]).concat(asetDari ? [['Uang keluar dipindah jadi aset tetap', asetDari]] : []).concat(asetPen ? [['Penyusutan aset tetap', -asetPen]] : []).concat([['Laba usaha', labaUsaha]])
     .concat(K.hapusBuku ? [['Hapus buku piutang', -K.hapusBuku]] : []).concat(lk ? [['Lebih/kurang kas', lk]] : []).concat([['Laba bersih', labaBersih]]).map((r) => ({ nama: r[0], n: r[1] }));
@@ -286,9 +299,9 @@ export function klTargetHari(kini) {
 }
 
 // ---------- 9 · ambang kas minimum ----------
-/** Kas = saldoKantong layar Uang, keempat tempat (laci + brankas + rekening + amplop). Ambang 0 = mati. Titik kas belum disetel = belum bisa dibandingkan (disebut). */
+/** Kas = isi tempat uang sekarang layar Uang (ugIsiSekarang: titik kas + gerakan + catatan sesudah tutup), keempat tempat (laci + brankas + rekening + amplop). Ambang 0 = mati. Titik kas belum disetel = belum bisa dibandingkan (disebut). */
 export function klKasMinimum() {
-  const A = klAtur(); const S = saldoKantong(); const tempat = ['laci', 'brankas', 'rekening', 'amplop'].map((id) => ({ id, nama: ugNamaTempat(id), n: S.ada ? S[id] : null }));
+  const A = klAtur(); const S = ugIsiSekarang(); const tempat = ['laci', 'brankas', 'rekening', 'amplop'].map((id) => ({ id, nama: ugNamaTempat(id), n: S.ada ? S[id] : null }));
   if (!(A.kasMinimum > 0)) return { nyala: false, batas: 0, kas: S.ada ? S.total : null, tempat, teks: 'Ambang kas minimum mati — atur di Menu › Toko ini › Target & ambang', sumber: 'Uang › Pindah uang' };
   if (!S.ada) return { nyala: true, batas: A.kasMinimum, kas: null, tempat, bawah: null, teks: 'Kas belum bisa dibandingkan — titik kas belum disetel (Uang › Tutup hari)', sumber: 'Uang › Pindah uang' };
   const bawah = S.total < A.kasMinimum;
@@ -415,7 +428,7 @@ export function klPph(K, kini) {
   else if (ang > 0) lampuTeks = 'anggaran ' + RP(ang) + ' · perkiraan belum bisa dihitung';
   const keadaan = galat ? 'galat' : n === null ? 'tanpa' : 'ada';
   return { id: 'pph', nama: 'PPh final (perkiraan)', key, n, keadaan, galat, lengkap: !!(B && B.lengkapSejauhIni), anggaran: ang, dasar, selisih, lampu, lampuTeks, proyeksi, setor, sisihkan: n === null ? null : Math.max(0, n - setor),
-    diBiaya: D.rp, nDiBiaya: D.n, label: PJ_LABEL, tujuan: { ke: 'laporan', keluarga: 'pajak' }, berjalan: !!K.berjalan,
+    diBiaya: D.rp, nDiBiaya: D.n, diBiayaSebut: D.sebutDaftar, bukanPph: D.bukan.length ? D.sebutBukan : '', label: PJ_LABEL, tujuan: { ke: 'laporan', keluarga: 'pajak' }, berjalan: !!K.berjalan,
     ket: 'pos sisihan — di luar laba bersih & titik impas (keputusan owner 27 Nov 2026); setoran yang dibayar dari laci & dicatat di uang keluar sudah ikut biaya toko',
     teks: keadaan === 'galat' ? 'PPh final gagal dihitung: ' + galat : keadaan === 'tanpa' ? (badan ? 'PPh final tidak diperkirakan — bentuk usaha di profil pajak = badan (hitungan ini untuk orang pribadi)' : !hitung ? 'PPh final belum bisa diperkirakan — tarif pajak belum diatur: tekan "Pakai aturan" di Laporan › Pajak' : 'PPh final ' + lpNamaBulan(key) + ' belum bisa diperkirakan')
       : 'Sisihkan ' + RP(Math.max(0, n - setor)) + ' untuk PPh final ' + lpNamaBulan(key) + (n === 0 ? ' (omzet setahun belum melewati batas bebas)' : '') + (setor ? ' · sudah disetor ' + RP(setor) : '') + (proyeksi !== null ? ' · perkiraan sebulan ' + RP(proyeksi) : '') + (B && !B.lengkapSejauhIni ? ' · omzet tahun ini belum lengkap' : '') };

@@ -102,8 +102,13 @@ function kbInti(key, kini, B, A) {
   let kgTerjual = 0, kgHitung = 0, nKg = 0; ambilPenjualan().forEach((p) => { if (!p.tanggal || p.tanggal < awal || p.tanggal > akhir) return; const kg = Number(p.totalKg) || 0; if (kg > 0) { kgTerjual += kg; nKg += 1; if (hppTercatat(p)) kgHitung += kg; } });
   const menutup = Math.abs(L.margin - L.biayaToko - hapus + (L.susutStok || 0) + L.lebihKurangKas + ugEfekAset(L) - L.labaBersih) < 0.5 && Math.abs(per.upah.n + per.tetap.n - L.jatahBulanan) < 0.5 && cocokHarian && cocokTetap;
   const tanpaCatatan = L.jumlahTrx === 0 && L.nHarian === 0 && L.nSusut === 0 && !rows.length;
-  return { key, nama: lpNamaBulan(key), pendek: lpBulanPendek(key, true), berjalan, final: lpFinal(key), nHari, hariJalan, L, per, posSemua, susut, hapus, semuaBiaya, biayaToko: L.biayaToko, omzet: L.omzetPenuh, omzetHitung: L.omzetHitung, margin: L.margin, labaBersih: L.labaBersih,
+  const X = { key, nama: lpNamaBulan(key), pendek: lpBulanPendek(key, true), berjalan, final: lpFinal(key), nHari, hariJalan, L, per, posSemua, susut, hapus, semuaBiaya, biayaToko: L.biayaToko, omzet: L.omzetPenuh, omzetHitung: L.omzetHitung, margin: L.margin, labaBersih: L.labaBersih,
     kgTerjual, kgHitung, nKg, belumDipilah, nBelum, dariKata, menutup, cocokHarian, cocokTetap, tanpaCatatan, cakupan: L.omzetHitung + L.omzetTanpaHpp > 0 ? L.omzetHitung / (L.omzetHitung + L.omzetTanpaHpp) : null, awal, akhir };
+  // lintas-beda-hitung-T1 (sisa bug 4 Des 2026): bulan berjalan memuat jatah gaji & tagihan SEBULAN PENUH (ugLabaBersih awal..akhir bulan), sedangkan kg terjual baru
+  // sampai hari ini — biaya PER KG memakai biaya toko sampai hari ini (mesin yang sama, rentang awal bulan → hari ini). Laba, lampu anggaran, tren & titik impas tidak
+  // berubah. Kolom ini HANYA ada di bulan berjalan sebelum hari terakhirnya, jadi bulan lewat & potret tutup buku (kendaliPotret) byte-sama dengan sebelumnya.
+  if (berjalan && iso < akhir) { const Ls = ugLabaBersih(awal, iso, B); X.biayaTokoKg = Ls.biayaToko; X.semuaBiayaKg = Ls.biayaToko + hapus + susut; X.jatahKg = Ls.jatahBulanan; }
+  return X;
 }
 /** Paket B · inti satu bulan dari potret (tahun yang ditutup): bentuk sama dengan kbInti; rincian per catatan kosong (sudah diarsip) dan `diarsip` menyebutnya. */
 function kbDariPotret(key, kini, Pt) {
@@ -120,11 +125,13 @@ function kbDasarPemicu(X, B) {
 /** Paket B · POTRET kendali biaya satu bulan untuk berita acara tutup buku: kbInti (jumlah per jenis, tanpa rincian per catatan) + bahan pemicu. L ikut potret bulan. */
 export function kendaliPotret(key, kini, bayaran) {
   const B = bayaran || ugBayaran(); const X = kbInti(key, kini, B, aturKendali()); const per = {}; JENIS_BIAYA.forEach((j) => { per[j.id] = { n: X.per[j.id].n, jumlah: X.per[j.id].jumlah }; });
-  const out = {}; Object.keys(X).forEach((k) => { if (['key', 'nama', 'pendek', 'berjalan', 'final', 'L', 'per', 'awal', 'akhir'].indexOf(k) < 0) out[k] = X[k]; });
+  // lintas-beda-hitung-T1: biaya per kg "sampai hari ini" (hanya bulan berjalan) tidak pernah ikut potret — potret = bulan penuh
+  const out = {}; Object.keys(X).forEach((k) => { if (['key', 'nama', 'pendek', 'berjalan', 'final', 'L', 'per', 'awal', 'akhir', 'biayaTokoKg', 'semuaBiayaKg', 'jatahKg'].indexOf(k) < 0) out[k] = X[k]; });
   return Object.assign(out, { per, pemicu: kbDasarPemicu(X, B) });
 }
-/** paket HPP & harga minimum (owner 26 Nov 2026, A97): biaya toko & kg terjual satu bulan — angka yang SAMA dengan pemicu "Biaya toko per kg terjual"
- *  (biaya toko mesin = harian + jatah bulanan; kg = semua nota ber-kg). Tanpa hapus buku & susut: susut dihitung terpisah lewat target susut. */
+/** paket HPP & harga minimum (owner 26 Nov 2026, A97): biaya toko & kg terjual satu bulan — untuk bulan LEWAT angka yang SAMA dengan pemicu "Biaya toko per kg
+ *  terjual" (biaya toko mesin = harian + jatah bulanan; kg = semua nota ber-kg; bulan berjalan pemicu memakai biaya sampai hari ini — lintas-beda-hitung-T1).
+ *  Tanpa hapus buku & susut: susut dihitung terpisah lewat target susut. */
 export function kbBiayaKgBulan(key, kini, bayaran) { const X = kbInti(key, kini, bayaran || ugBayaran(), aturKendali()); return { key, nama: X.nama, biayaToko: X.biayaToko, kgTerjual: X.kgTerjual, tanpaCatatan: !!X.tanpaCatatan, diarsip: !!X.diarsip }; }
 /** Upah bulan `key` yang BELUM DIBAYAR sampai hari ini (dari absen, upah-logika: hari sejak terakhir dibayar) — [PERKIRAAN] bukan angka mesin laba. */
 export function upahMenggantung(key, kini) {
@@ -142,10 +149,12 @@ export function kendaliBulan(key, kini, bayaran) {
   const sebelum = daftarBulan(kini, 36).map((b) => b.key).filter((k) => k < key).slice(0, 3).map((k) => (k === KL.key ? KL : kbInti(k, kini, B, A))).filter((x) => !x.tanpaCatatan);
   const U = upahMenggantung(key, kini), UL = upahMenggantung(KL.key, kini);   // bulan lampau yang upahnya belum dibayar TETAP terlihat (hariList upah-logika membentang sejak terakhir dibayar)
   const nilaiJenis = (X, id) => (id === 'susut' ? X.susut : id === 'hapus' ? X.hapus : X.per[id].n);
+  const rasioJatah = K.jatahKg !== undefined && K.L.jatahBulanan > 0 ? K.jatahKg / K.L.jatahBulanan : 1;
   const baris = JENIS_BIAYA.map((j) => ({ id: j.id, nama: j.nama, sifat: j.sifat, ket: j.ket, n: K.per[j.id].n, jumlah: K.per[j.id].jumlah, catatan: K.per[j.id].catatan }))
     .concat(JENIS_BAWAH.map((j) => ({ id: j.id, nama: j.nama, sifat: j.sifat, ket: j.ket, n: nilaiJenis(K, j.id), jumlah: j.id === 'susut' ? K.L.nSusut : K.L.nHapus, catatan: [] })));
   baris.forEach((r) => {
-    r.nLalu = nilaiJenis(KL, r.id); r.pctOmzet = kbPct(r.n, K.omzet); r.perKg = K.kgTerjual > 0 ? Math.round(r.n / K.kgTerjual) : null;
+    // lintas-beda-hitung-T1: upah & tagihan tetap per kg bulan berjalan = bagian jatah sampai hari ini (jatah mesin dibagi rata per hari: rasio jatah 1..hari ini ÷ sebulan)
+    r.nLalu = nilaiJenis(KL, r.id); r.pctOmzet = kbPct(r.n, K.omzet); r.perKg = K.kgTerjual > 0 ? Math.round((r.id === 'upah' || r.id === 'tetap' ? r.n * rasioJatah : r.n) / K.kgTerjual) : null;
     const acuanArr = sebelum.map((x) => nilaiJenis(x, r.id)).filter((n) => n > 0); r.acuan = acuanArr.length ? kbMedian(acuanArr) : null; r.acuanTeks = acuanArr.length ? (acuanArr.length === 1 ? 'bulan lalu' : 'median ' + acuanArr.length + ' bulan lalu') + ' (terukur)' : 'belum ada bulan sebelumnya';
     r.proyeksi = K.berjalan && r.sifat === 'variabel' && K.hariJalan > 0 ? Math.round(r.n / K.hariJalan * K.nHari) : null;
     r.menggantung = r.id === 'upah' ? U.total : 0; r.pakai = r.n + r.menggantung;   // yang dibandingkan
@@ -164,7 +173,7 @@ export function kendaliBulan(key, kini, bayaran) {
   const terjun = [{ nama: 'Margin kotor', n: K.margin, kelas: 'jumlah', ket: 'omzet ber-HPP − HPP (mesin laba)' }]
     .concat(JENIS_BIAYA.map((j) => ({ nama: j.nama, n: -K.per[j.id].n, ket: K.per[j.id].jumlah + ' catatan' })))
     .concat([{ nama: 'Hapus buku piutang', n: -K.hapus, ket: K.L.nHapus + ' catatan' }, { nama: 'Susut & selisih stok', n: -K.susut, ket: K.L.nSusut + ' baris' }]).concat(K.L.lebihKurangKas ? [{ nama: 'Lebih/kurang kas', n: K.L.lebihKurangKas, ket: 'selisih laci tutup hari · ' + K.L.nLebihKurang + ' malam' }] : []).concat(K.L.asetDariBiaya ? [{ nama: 'Uang keluar dipindah jadi aset tetap', n: K.L.asetDariBiaya, ket: K.L.nAsetDariBiaya + ' catatan · sudah ada di jenis biayanya, dikeluarkan dari laba' }] : []).concat(K.L.penyusutan ? [{ nama: 'Penyusutan aset tetap', n: -K.L.penyusutan, ket: 'garis lurus, dibagi rata per hari' }] : []).concat([{ nama: 'Laba bersih', n: K.labaBersih, kelas: 'jumlah', ket: 'mesin yang sama dengan Laba' }]);
-  return Object.assign(K, { A, KL, U, UL, baris, terjun, merah, amber, hijau, nLampu: merah + amber + hijau, sebelum: sebelum.map((x) => x.key), pctBiaya: kbPct(K.semuaBiaya, K.omzet), pctBiayaToko: kbPct(K.biayaToko, K.omzet), biayaPerKg: K.kgTerjual > 0 ? Math.round(K.semuaBiaya / K.kgTerjual) : null,
+  return Object.assign(K, { A, KL, U, UL, baris, terjun, merah, amber, hijau, nLampu: merah + amber + hijau, sebelum: sebelum.map((x) => x.key), pctBiaya: kbPct(K.semuaBiaya, K.omzet), pctBiayaToko: kbPct(K.biayaToko, K.omzet), biayaPerKg: K.kgTerjual > 0 ? Math.round((K.semuaBiayaKg !== undefined ? K.semuaBiayaKg : K.semuaBiaya) / K.kgTerjual) : null,
     pct: (a) => kbPctTeks(kbPct(a, K.omzet)) });
 }
 /** Formulir anggaran diisi dari acuan terukur tiap jenis — mengisi DRAF, bukan menyimpan (yang menjadi anggaran = yang owner simpan). */
@@ -200,10 +209,10 @@ export function pemicuBiaya(K, bayaran) {
   const B = bayaran || ugBayaran(); const KL = K.KL; const A = K.A;
   // Paket B: bahan pemicu (kedatangan, kantong, hari kerja, uang & potongan QRIS) lewat kbDasarPemicu — bulan yang sudah ditutup buku membaca potretnya
   const satu = (X, U) => { const Z = kbDasarPemicu(X, B); const D = Z.D; const T = Z.T; const hk = Z.hk + (U ? U.nHari : 0); const upahSemua = X.per.upah.n + (U ? U.total : 0); const mdr = Z.mdr;
-    return { biayaKg: X.kgTerjual > 0 ? X.biayaToko / X.kgTerjual : null, hppKg: X.kgHitung > 0 ? X.L.hpp / X.kgHitung : null, jualKg: X.kgHitung > 0 ? X.omzetHitung / X.kgHitung : null, marginKg: X.kgHitung > 0 ? X.margin / X.kgHitung : null,
+    return { biayaKg: X.kgTerjual > 0 ? (X.biayaTokoKg !== undefined ? X.biayaTokoKg : X.biayaToko) / X.kgTerjual : null, hppKg: X.kgHitung > 0 ? X.L.hpp / X.kgHitung : null, jualKg: X.kgHitung > 0 ? X.omzetHitung / X.kgHitung : null, marginKg: X.kgHitung > 0 ? X.margin / X.kgHitung : null,
       bongkarKg: D.kg > 0 ? D.bongkar / D.kg : null, beliKg: D.kg > 0 ? D.rp / D.kg : null, mdrQris: Z.qris + Z.qrisLain > 0 ? mdr / (Z.qris + Z.qrisLain) * 100 : null, karyawanHari: hk > 0 ? (upahSemua + X.per.karyawan.n) / hk : null, kantongLembar: T.lembar > 0 ? T.rp / T.lembar : null, susutKg: X.kgTerjual > 0 ? X.susut / X.kgTerjual : null, D, T, hk, qris: Z.qris }; };
   const N = satu(K, K.U), NL = satu(KL, K.UL);
-  const DAFTAR = [['biayaKg', 'Biaya toko per kg terjual', 'Rp/kg', 'biaya toko mesin ÷ kg semua nota ber-kg'], ['hppKg', 'HPP per kg terjual', 'Rp/kg', 'HPP mesin ÷ kg nota ber-HPP'], ['jualKg', 'Harga jual per kg', 'Rp/kg', 'omzet ber-HPP ÷ kg nota ber-HPP'], ['marginKg', 'Margin kotor per kg', 'Rp/kg', 'harga jual − HPP per kg'],
+  const DAFTAR = [['biayaKg', 'Biaya toko per kg terjual', 'Rp/kg', 'biaya toko mesin ÷ kg semua nota ber-kg (bulan berjalan: gaji & tagihan sampai hari ini)'], ['hppKg', 'HPP per kg terjual', 'Rp/kg', 'HPP mesin ÷ kg nota ber-HPP'], ['jualKg', 'Harga jual per kg', 'Rp/kg', 'omzet ber-HPP ÷ kg nota ber-HPP'], ['marginKg', 'Margin kotor per kg', 'Rp/kg', 'harga jual − HPP per kg'],
     ['beliKg', 'Harga beli per kg (kedatangan)', 'Rp/kg', 'Σ harga beras ÷ Σ kg kedatangan bulan itu'], ['bongkarKg', 'Bongkar per kg kedatangan', 'Rp/kg', 'Σ bongkar ÷ Σ kg kedatangan (tertanam di HPP)'], ['mdrQris', 'Potongan QRIS dari uang QRIS', '%', 'catatan bertanda MDR ÷ semua uang QRIS (penjualan + bayar bon + kasbon kembali)'],
     ['karyawanHari', 'Biaya karyawan per hari kerja', 'Rp/hari', '(upah kotor dibayar + belum dibayar + di luar upah) ÷ (hari kerja rincian gaji + hari belum dibayar)'], ['kantongLembar', 'Harga kantong per lembar', 'Rp/lembar', 'Σ harga ÷ Σ lembar beli kantong bulan itu'], ['susutKg', 'Susut per kg terjual', 'Rp/kg', 'susut & selisih ÷ kg terjual']];
   const baris = DAFTAR.map(([id, nama, satuan, sumber]) => { const n = N[id], l = NL[id]; const delta = n !== null && l !== null && l > 0 ? kbPct(n - l, l) : null; const naikBiaya = id !== 'jualKg' && id !== 'marginKg'; const turunBuruk = id === 'jualKg' || id === 'marginKg';

@@ -16,6 +16,8 @@ JSC (KOTAK PASIR: situs, berkas, CDN, dan huruf CONTOH; cache, jaringan, crypto.
   · salinan yang belum dicap (isi repo) menolak dipasang; VERSI 'lepas' = hapus semua simpanan + cabut diri, tidak menyajikan apa pun
   · salinan.js: siapa yang memasang (tablet / sudah memakai / ?salinan=pasang; lepas), kapan aman (gerbang + tanpa isian + tanpa mengetik),
     kalimat jujur ("bisa dibuka tanpa internet" HANYA bila salinan lengkap sedang dipakai), jam setempat
+  · KD-6 (8 Des 2026): "sudah memakai salinan" = pengendalinya sw-baru.js — pengendali kasir darurat (sw-kasir.js, lingkup akar situs) bukan; kasir
+    darurat naik versi hanya menghapus simpanan kasir lama (awalan kasir-), salinan /baru/ di asal yang sama tetap (sw-kasir.js ASLI di cache tiruan)
 STATIS:
   · cap_sw_baru pada repo ini: tiap berkas ada & sidiknya benar; mencakup SEMUA modul modulepreload + stylesheet + gambar ../ index.html, modul CDN,
     stylesheet huruf; tanpa .md & tanpa sw-baru.js; tanda CAP hilang = galat
@@ -34,7 +36,8 @@ import bundel_baru, cap_sw_baru  # noqa: E402
 from uji_tablet_pin import POLYFILL  # noqa: E402  (SHA-256 JS yang sudah dicocokkan dengan hashlib di uji tablet)
 JSC = '/System/Library/Frameworks/JavaScriptCore.framework/Versions/Current/Helpers/jsc'
 SW, SL, APP, IDX, CAP, YML = 'baru/sw-baru.js', 'baru/js/inti/salinan.js', 'baru/js/app.js', 'baru/index.html', 'alat-uji/cap_sw_baru.py', '.github/workflows/pages.yml'
-BERKAS_BACA = [SW, SL, APP, IDX, CAP, YML]
+SWK = 'sw-kasir.js'   # KD-6: service worker kasir darurat di asal yang sama (lingkup akar situs)
+BERKAS_BACA = [SW, SL, APP, IDX, CAP, YML, SWK]
 
 # ---------- situs CONTOH ----------
 ASAL = 'https://contoh.test'; DASAR = ASAL + '/T/baru/'
@@ -116,7 +119,7 @@ function __isiCache(n) { var c = __CACHES.get(n); return c ? Array.from(c.m.keys
 """
 
 SKENARIO = r"""
-var lulus = 0, gagal = [];
+var lulus = 0, gagal = [], J_ = JSON.stringify;
 function ok(n, c, k) { if (c) lulus++; else gagal.push(n + (k === undefined ? '' : ' · ' + JSON.stringify(k).slice(0, 300))); }
 function jaringanA(htmlIsi) { __JARINGAN = {}; var J = __JARINGAN;
   J[DASAR + 'index.html'] = { isi: htmlIsi, headers: { 'Content-Type': 'text/html' } }; J[DASAR + 'js/a.js'] = { isi: JS_A, headers: { 'Content-Type': 'application/javascript' } };
@@ -214,6 +217,17 @@ function jaringanA(htmlIsi) { __JARINGAN = {}; var J = __JARINGAN;
   ok('kalimat: gagal menyebut sebabnya', /sidik beda/.test(slKalimat({ didukung: true, dipasang: true, gagal: 'js/a.js: isinya bukan versi ini (sidik beda)' })));
   ok('kalimat: versi baru menunggu disebut', /versi baru siap/.test(slKalimat({ didukung: true, dipasang: true, dikendalikan: true, aktif: akt, menunggu: true })));
   ok('kalimat: perangkat tanpa salinan (HP/Mac) = tanpa kalimat', slKalimat({ didukung: true, dipasang: false }) === '' && slKalimat({ didukung: false, dipasang: true }) === '');
+  // --- KD-6 (8 Des 2026): HP/Mac yang pernah membuka kasir darurat — /baru/ dikendalikan sw-kasir.js (lingkup akar situs) ---
+  var pKasir = { scriptURL: ASAL + '/T/sw-kasir.js' }, pSalinan = { scriptURL: ASAL + '/T/baru/sw-baru.js' };
+  ok('KD-6: pengendali sw-kasir.js (kasir darurat) BUKAN salinan; sw-baru.js salinan; tanpa pengendali bukan',
+    !slPengendaliSalinan(pKasir) && slPengendaliSalinan(pSalinan) && !slPengendaliSalinan(null) && !slPengendaliSalinan({}) && !slPengendaliSalinan({ scriptURL: ASAL + '/T/baru/sw-baru.js.bak' }));
+  ok('KD-6: HP/Mac owner yang pernah membuka kasir darurat TIDAK memasang salinan; yang sudah memakai salinan tetap memperbarui',
+    !slPerluPasang({ asli: false, dikendalikan: slPengendaliSalinan(pKasir) }) && slPerluPasang({ asli: false, dikendalikan: slPengendaliSalinan(pSalinan) }));
+  // kasir darurat naik versi di perangkat yang juga memegang salinan /baru/ (CacheStorage satu asal)
+  __CACHES = new Map(); ['kasir-v33', 'kasir-v34', 'baru-salinan-bbbb', 'baru-luar-v1', 'baru-huruf-v1'].forEach(function (n) { __CACHES.set(n, new Cache()); });
+  __H = {}; SW_KASIR(); var HK = __H; await __pasang(HK).catch(function () {}); await __aktif(HK);
+  var sisaK = Array.from(__CACHES.keys()).sort();
+  ok('KD-6: kasir darurat naik versi → simpanan kasir LAMA dihapus, salinan /baru/ (salinan, modul luar, huruf) TETAP', J_(sisaK) === J_(['baru-huruf-v1', 'baru-luar-v1', 'baru-salinan-bbbb', KASIR_VERSI]), sisaK);
   print(JSON.stringify({ lulus: lulus, gagal: gagal }));
 })().catch(function (e) { print(JSON.stringify({ lulus: lulus, gagal: gagal.concat(['JATUH: ' + (e && e.stack || e)]) })); });
 """
@@ -233,6 +247,10 @@ def bungkus(sw_teks, nama):
     return 'function ' + nama + '() {\n' + sw_teks + '\nreturn { slRelatif: slRelatif, slBuangSuntikan: slBuangSuntikan, slHurufLatin: slHurufLatin };\n}\n'
 
 
+def versi_kasir(teks):
+    m = re.search(r"const VERSI = '([^']+)';", teks); return m.group(1) if m else '?'
+
+
 def jalan_jsc(t):
     nilai = lambda versi, js, luar=(CDN,): {'VERSI': versi, 'TERBIT': '2026-11-16T11:35:54Z', 'BERKAS': manifest(js), 'LUAR': list(luar), 'HURUF': HURUF}
     sw = t[SW]
@@ -245,6 +263,7 @@ def jalan_jsc(t):
                      'HURUF': HURUF, 'HURUF_LATIN': HURUF_LATIN, 'HURUF_LAIN': HURUF_LAIN, 'CSS_HURUF': CSS_HURUF}.items())
     js = (POLYFILL + MOCK.replace('__ASAL__', ASAL) + konst + bungkus(sw, 'SW_MENTAH') + bungkus(a, 'SW_A') + bungkus(b, 'SW_B') + bungkus(lepas, 'SW_LEPAS')
           + 'var SW_MURNI = (function () { var self; ' + sw + '\nreturn { slRelatif: slRelatif, slBuangSuntikan: slBuangSuntikan, slHurufLatin: slHurufLatin }; })();\n'
+          + 'function SW_KASIR() {\n' + t[SWK] + '\n}\n' + 'var KASIR_VERSI = ' + json.dumps(versi_kasir(t[SWK])) + ';\n'
           + bundel_baru.polos(t[SL]) + SKENARIO)
     with tempfile.NamedTemporaryFile('w', suffix='.js', delete=False, encoding='utf-8') as f: f.write(js); p = f.name
     r = subprocess.run([JSC, p], capture_output=True, text=True, env=dict(os.environ, TZ='Asia/Jakarta')); os.unlink(p)
@@ -284,9 +303,12 @@ def periksa_statis(t, akar_cap=AKAR):
     ok('pages.yml: uji ini + kontrol di job uji; uji peramban salinan + kontrol di job uji-peramban',
        'python3 alat-uji/uji_salinan_aplikasi.py && python3 alat-uji/uji_salinan_aplikasi.py --kontrol' in yml
        and 'python3 -u alat-uji/uji_salinan_peramban.py && python3 -u alat-uji/uji_salinan_peramban.py --kontrol' in yml.split('\n  uji-peramban:', 1)[-1].split('\n  terbitkan:', 1)[0])
-    ok('app.js: salinan hanya lewat pasangSalinan + slPerluPasang(asliAda / dikendalikan / ?salinan)',
-       "perlu: SL.slPerluPasang({ asli: asliAda(), dikendalikan: !!(navigator.serviceWorker && navigator.serviceWorker.controller), minta: q.get('salinan') })," in app
+    ok('app.js: salinan hanya lewat pasangSalinan + slPerluPasang(asliAda / dikendalikan = pengendalinya sw-baru.js (KD-6) / ?salinan)',
+       "perlu: SL.slPerluPasang({ asli: asliAda(), dikendalikan: SL.slPengendaliSalinan(navigator.serviceWorker && navigator.serviceWorker.controller), minta: q.get('salinan') })," in app
        and app.count('serviceWorker.register') == 0)
+    ok('salinan.js (KD-6): status "dikendalikan" & versi yang ditanyakan hanya dari pengendali sw-baru.js — tidak ada lagi !!controller',
+       'dikendalikan: slPengendaliSalinan(sw && sw.controller),' in sl and 'st.dikendalikan = slPengendaliSalinan(sw.controller);' in sl
+       and 'tanyaVersi(st.dikendalikan ? sw.controller : null)' in sl and not re.search(r'dikendalikan\s*[:=]\s*!!\(?\s*(sw|navigator)', sl + app))
     ok('app.js: aman = gerbang tertutup + isian + mengetik', 'aman: () => SL.slAman({ gerbang: !bisaBekerja(akunKini()), isian: isianBelum().length, mengetik: sedangMengetik() }),' in app)
     ok('app.js: kembali ke "Siapa yang jaga?" mencoba memasang versi baru', re.search(r"function kunciOrang\(\) \{[^}]*\n  gambarAkun\(akunAsli\(\)\);\n  setTimeout\(cobaSalinan, 0\);", app))
     ok('index.html: salinan.js di modulepreload; tempat kalimat & tombol ada',
@@ -318,6 +340,13 @@ KONTROL = [
     ('aman tanpa melihat isian', {SL: [("return !!x.gerbang && !(x.isian > 0) && !x.mengetik;", "return !!x.gerbang && !x.mengetik;")]}, ('jsc',)),
     ('kalimat mengaku bisa tanpa internet sebelum lengkap', {SL: [("if (!s.dikendalikan || !s.aktif || !s.aktif.lengkap) {", "if (!s.aktif) {")]}, ('jsc',)),
     ('HP/Mac owner ikut memasang', {SL: [("return !!(x.asli || x.dikendalikan || x.minta === 'pasang');", "return true;")]}, ('jsc',)),
+    # KD-6 (8 Des 2026)
+    ('KD-6: pengendali apa pun dianggap salinan (sw-kasir ikut)', {SL: [("return !!ctrl && /\\/sw-baru\\.js$/.test(String(ctrl.scriptURL || ''));", "return !!ctrl;")]}, ('jsc',)),
+    ('KD-6: app.js kembali memakai pengendali apa pun', {APP: [("dikendalikan: SL.slPengendaliSalinan(navigator.serviceWorker && navigator.serviceWorker.controller)", "dikendalikan: !!(navigator.serviceWorker && navigator.serviceWorker.controller)")]}, ('statis',)),
+    ('KD-6: status salinan.js kembali memakai pengendali apa pun', {SL: [("st.dikendalikan = slPengendaliSalinan(sw.controller);", "st.dikendalikan = !!sw.controller;")]}, ('statis',)),
+    ('KD-6: versi ditanyakan ke pengendali apa pun (menunggu 4 detik di kasir darurat)', {SL: [("tanyaVersi(st.dikendalikan ? sw.controller : null)", "tanyaVersi(sw.controller)")]}, ('statis',)),
+    ('KD-6: sw-kasir menghapus SEMUA simpanan selain versinya (salinan /baru/ ikut)', {SWK: [("ks.filter((k) => k.indexOf('kasir-') === 0 && k !== VERSI)", "ks.filter((k) => k !== VERSI)")]}, ('jsc',)),
+    ('KD-6: sw-kasir tidak lagi membuang simpanan kasir lama', {SWK: [("ks.filter((k) => k.indexOf('kasir-') === 0 && k !== VERSI)", "ks.filter((k) => false)")]}, ('jsc',)),
     ('cap melewatkan css', {CAP: [("os.path.join(baru, 'css', '**', '*.css'), ", "")]}, ('statis',)),
     ('job terbitkan tidak mengecap', {YML: [("python3 alat-uji/cap_sw_baru.py --tulis", "true")]}, ('statis',)),
     ('sw-baru.js tercap ikut di-commit', {SW: [("const VERSI = 'belum-dicap';   // CAP:VERSI", "const VERSI = 'abc123';   // CAP:VERSI")]}, ('statis',)),

@@ -212,6 +212,88 @@ cek('Mac Chrome: bisa; tanpa PushManager: tidak', nhDukung({ nav: { userAgent: '
 cek('bukan https: tidak', !nhDukung({ nav: { userAgent: 'Mac', serviceWorker: {} }, win: W0({ isSecureContext: false }) }).ok);
 cek('kunci VAPID: base64url diawali B ±87 huruf sah; teks lain tidak', nhVapidSah('B' + 'a'.repeat(86)) && !nhVapidSah('kunci-rahasia') && !nhVapidSah('B' + 'a'.repeat(20)) && !nhVapidSah('Aaaa' + 'a'.repeat(84)));
 
+// ---------- ARS-4 (perburuan bug 4 Des 2026): token push HP / Mac owner disegarkan diam-diam saat aplikasi dibuka (nhSegarkan) ----------
+// Peramban tiruan: localStorage, izin notifikasi, service worker, SDK Firebase Messaging (disuntik lewat nhPasang). Token & id perangkat CONTOH.
+(function () {
+  const VAP = 'B' + 'a'.repeat(86); const GUDANG = {};
+  const rek = { simpan: [], minta: 0, getToken: 0, daftar: [], token: 'token-contoh-0000-AAAA1111BBBB2222', gagalSimpan: false, urutan: [], tahanKah: {}, tahan: {} };
+  // ARS-4 susulan: rek.tahanKah[nama] = n → n panggilan berikutnya DITAHAN sampai uji melepasnya (lepas(nama), urut datang); rek.urutan = urutan panggilan
+  const tahanAtau = (nama, isi) => { rek.urutan.push(nama); if (!(rek.tahanKah[nama] > 0)) return Promise.resolve(isi());
+    rek.tahanKah[nama] -= 1; return new Promise((r) => { (rek.tahan[nama] = rek.tahan[nama] || []).push(() => r(isi())); }); };
+  globalThis.localStorage = { getItem: (k) => (k in GUDANG ? GUDANG[k] : null), setItem: (k, v) => { GUDANG[k] = String(v); }, removeItem: (k) => { delete GUDANG[k]; } };
+  globalThis.Notification = { permission: 'granted', requestPermission: () => { rek.minta += 1; return Promise.resolve('granted'); } };
+  const REG = { active: {} }; let regAda = true;
+  globalThis.navigator = { userAgent: 'Mozilla/5.0 (Macintosh)', serviceWorker: {
+    getRegistration: (sc) => Promise.resolve(regAda && sc === NH_SCOPE ? REG : undefined),
+    register: (sw, o) => { rek.daftar.push([sw, o && o.scope]); regAda = true; return Promise.resolve(REG); } } };
+  const WIN = { isSecureContext: true, PushManager: function () {}, Notification: function () {}, matchMedia: () => ({ matches: false }) }; globalThis.window = WIN;
+  nhPasang({ app: () => ({ contoh: true }),
+    simpan: (t) => { rek.simpan.push(t); return tahanAtau('simpan', () => (rek.gagalSimpan ? { gagal: true, pesan: 'server belum menjawab' } : { ok: true, id: 'perangkat-contoh' })); },
+    hapus: () => tahanAtau('hapus', () => ({ ok: true })),
+    sdk: () => Promise.resolve({ isSupported: () => Promise.resolve(true), getMessaging: (a) => ({ a }),
+      getToken: (m, o) => { rek.getToken += 1; rek.opsi = o; return tahanAtau('getToken', () => rek.token); }, deleteToken: () => tahanAtau('deleteToken', () => true) }) });
+  const jalan = (f) => { let h = null; f().then((r) => { h = r; }, (e) => { h = { galat: String(e) }; }); drainMicrotasks(); return h; };
+  const segarkan = (v) => jalan(() => nhSegarkan(v === undefined ? VAP : v));
+  const setel = (o) => { if (o) GUDANG[NH_KUNCI] = JSON.stringify(o); else delete GUDANG[NH_KUNCI]; };
+  const keadaan = () => JSON.parse(GUDANG[NH_KUNCI] || 'null');
+  const lalu = (ms) => new Date(Date.now() - ms).toISOString();
+  const nol = () => { rek.simpan = []; rek.getToken = 0; rek.daftar = []; };
+  const UJUNG = rek.token.slice(-16); const JAM = 3600000; const PADA = '2026-11-21T02:00:00.000Z';
+
+  setel(null); nol(); const a = segarkan();
+  cek('ARS-4: belum pernah menyala di perangkat ini → lewat (tanpa token, tanpa tulisan)', a && a.lewat === true && rek.getToken === 0 && rek.simpan.length === 0 && keadaan() === null, a);
+  setel({ id: 'perangkat-contoh', pada: PADA }); nol(); const b = segarkan(); const kb = keadaan();
+  cek('ARS-4: izin masih ada + pernah menyala (keadaan lama tanpa jejak token) → token diminta DIAM-DIAM (vapid + service worker notifikasi) dan notifOwner ditulis ulang SEKALI; "menyala sejak" tetap, jejak token & jam segar dicatat',
+    b && b.ok && b.ditulis && rek.simpan.length === 1 && rek.simpan[0] === rek.token && rek.opsi.vapidKey === VAP && rek.opsi.serviceWorkerRegistration === REG
+    && kb.pada === PADA && kb.ujung === UJUNG && Math.abs(Date.parse(kb.segar) - Date.now()) < 60000 && kb.id === 'perangkat-contoh', [b, kb]);
+  nol(); const c = segarkan();
+  cek('ARS-4: dibuka lagi, token sama & tulisan terakhir < 24 jam → TIDAK menulis (bukan satu tulisan tiap buka)', c && c.ok && c.sama && rek.simpan.length === 0 && rek.getToken === 1, c);
+  setel({ id: 'perangkat-contoh', pada: PADA, ujung: UJUNG, segar: lalu(25 * JAM) }); nol(); const d = segarkan();
+  cek('ARS-4: token sama tapi tulisan terakhir ≥ 24 jam → ditulis ulang (dokumen yang dibuang server pulih paling lambat sehari)', d && d.ditulis && rek.simpan.length === 1 && keadaan().pada === PADA, d);
+  setel({ id: 'perangkat-contoh', pada: PADA, ujung: 'token-lama-ujung', segar: lalu(JAM) }); nol(); const e = segarkan();
+  cek('ARS-4: token BERGANTI (langganan push diperbarui peramban) → langsung ditulis walau baru sejam', e && e.ditulis && rek.simpan.length === 1 && keadaan().ujung === UJUNG, e);
+  setel({ id: 'perangkat-contoh', pada: PADA, ujung: UJUNG, segar: lalu(30 * JAM) }); nol(); rek.gagalSimpan = true; const f = segarkan(); rek.gagalSimpan = false;
+  cek('ARS-4: tulisan gagal → jam segar TIDAK maju (dicoba lagi saat dibuka berikutnya)', f && f.gagal && rek.simpan.length === 1 && Date.now() - Date.parse(keadaan().segar) > 29 * JAM, [f, keadaan()]);
+  ['denied', 'default'].forEach((iz) => {
+    setel({ id: 'perangkat-contoh', pada: PADA, ujung: UJUNG, segar: lalu(30 * JAM) }); nol(); Notification.permission = iz; const g = segarkan(); Notification.permission = 'granted';
+    cek('ARS-4: izin notifikasi ' + iz + ' (dicabut di setelan) → keadaan di perangkat DIHAPUS, kartu tidak bilang MENYALA lagi; tanpa token & tanpa tulisan', g && g.dicabut && keadaan() === null && rek.getToken === 0 && rek.simpan.length === 0, g);
+  });
+  setel({ id: 'perangkat-contoh', pada: PADA, ujung: UJUNG, segar: lalu(30 * JAM) }); nol(); regAda = false; const h = segarkan();
+  cek('ARS-4: service worker notifikasi belum terdaftar → didaftarkan (sw-notif.js, lingkup notif/) lalu token disegarkan', h && h.ditulis && rek.daftar.length === 1 && rek.daftar[0][0] === NH_SW && rek.daftar[0][1] === NH_SCOPE, [h, rek.daftar]);
+  setel({ id: 'perangkat-contoh', pada: PADA, ujung: UJUNG, segar: lalu(30 * JAM) }); nol(); const i = segarkan('');
+  delete WIN.PushManager; const j = segarkan(); WIN.PushManager = function () {};
+  cek('ARS-4: kunci VAPID belum ada / perangkat tidak mendukung push → lewat tanpa token & tanpa tulisan; keadaan tetap', i && i.lewat && j && j.lewat && rek.getToken === 0 && rek.simpan.length === 0 && keadaan() && keadaan().pada === PADA, [i, j]);
+  setel(null); nol(); const n = jalan(() => nhNyalakan(VAP)); const kn = keadaan(); const mintaNyala = rek.minta; nol(); const n2 = segarkan();
+  cek('ARS-4: Nyalakan mencatat jejak token & jam segar → buka berikutnya tidak menulis ulang', n && n.ok && kn && kn.ujung === UJUNG && !!kn.segar && kn.pada === kn.segar && n2 && n2.sama && rek.simpan.length === 0 && mintaNyala === 1, [n, kn, n2]);
+  cek('ARS-4: penyegaran TIDAK PERNAH meminta izin (hanya ketukan Nyalakan yang boleh)', rek.minta === 1, rek.minta);
+
+  // ARS-4 susulan (tinjauan 9 Des 2026): owner mengetuk Matikan / Nyalakan di TENGAH penyegaran diam-diam (detik-detik pertama sesudah aplikasi dibuka).
+  // Ketukan owner menang: penyegaran tidak menulis notifOwner maupun keadaan di perangkat sesudahnya — kartu tidak kembali MENYALA, push tidak jalan lagi.
+  const mulai = (f) => { const o = { h: null }; f().then((r) => { o.h = r; }, (e) => { o.h = { galat: String(e) }; }); drainMicrotasks(); return o; };
+  const lepas = (nama) => { const f = (rek.tahan[nama] || []).shift(); if (f) f(); drainMicrotasks(); };
+  const NYALA = () => ({ id: 'perangkat-contoh', pada: PADA, ujung: 'token-lama-ujung', segar: lalu(JAM) });   // token berganti → penyegaran AKAN menulis
+  const awal = () => { setel(NYALA()); nol(); rek.urutan = []; rek.tahanKah = {}; rek.tahan = {}; };
+  awal(); rek.tahanKah.getToken = 1; const s1 = mulai(() => nhSegarkan(VAP)); const m1 = jalan(() => nhMatikan()); lepas('getToken');
+  cek('ARS-4 susulan: token sedang diminta, owner mengetuk Matikan sampai selesai (token, dokumen & keadaan dihapus), lalu token datang → penyegaran TIDAK menulis ulang notifOwner & keadaan tetap kosong (kartu "belum menyala" jujur)',
+    m1 && m1.ok && s1.h && s1.h.didahului && !s1.h.ditulis && rek.simpan.length === 0 && keadaan() === null && JSON.stringify(rek.urutan) === '["getToken","deleteToken","hapus"]', [m1, s1.h, rek.urutan, keadaan()]);
+  awal(); rek.tahanKah.getToken = 1; rek.tahanKah.hapus = 1; const s2 = mulai(() => nhSegarkan(VAP)); const m2 = mulai(() => nhMatikan()); lepas('getToken');
+  const tengah2 = { s: s2.h, simpan: rek.simpan.length, adaKeadaan: !!keadaan() }; lepas('hapus');
+  cek('ARS-4 susulan: Matikan MASIH berjalan (hapus dokumen belum dijawab, keadaan di perangkat belum dihapus) saat token datang → penyegaran tetap tidak menulis notifOwner (hapusnya tidak didahului tulisan baru)',
+    tengah2.adaKeadaan && tengah2.s && tengah2.s.didahului && tengah2.simpan === 0 && m2.h && m2.h.ok && keadaan() === null && rek.simpan.length === 0, [tengah2, m2.h, rek.urutan]);
+  awal(); rek.tahanKah.simpan = 1; const s3 = mulai(() => nhSegarkan(VAP)); const m3 = jalan(() => nhMatikan()); lepas('simpan');
+  cek('ARS-4 susulan: tulisan notifOwner SUDAH terkirim saat owner mengetuk Matikan → hapusnya menyusul sesudahnya (kata akhir server: dihapus) dan keadaan di perangkat TIDAK dipulihkan sesudah Matikan',
+    m3 && m3.ok && s3.h && s3.h.didahului && keadaan() === null && JSON.stringify(rek.urutan) === '["getToken","simpan","deleteToken","hapus"]', [m3, s3.h, rek.urutan, keadaan()]);
+  awal(); rek.tahanKah.hapus = 1; const m4 = mulai(() => nhMatikan()); const s4 = jalan(() => nhSegarkan(VAP)); const g4 = rek.getToken; lepas('hapus');
+  cek('ARS-4 susulan: Matikan sedang berjalan saat penyegaran mulai → penyegaran lewat (tanpa token, tanpa tulisan)', s4 && s4.lewat && g4 === 0 && rek.simpan.length === 0 && m4.h && m4.h.ok && keadaan() === null, [s4, g4, m4.h]);
+  awal(); rek.tahanKah.getToken = 1; const s5 = mulai(() => nhSegarkan(VAP)); setel(null); lepas('getToken');
+  cek('ARS-4 susulan: dimatikan dari tab lain (keadaan di perangkat sudah kosong) sebelum token datang → penyegaran tidak menulis', s5.h && s5.h.didahului && rek.simpan.length === 0 && keadaan() === null, [s5.h, keadaan()]);
+  awal(); const minta0 = rek.minta; rek.tahanKah.getToken = 2; const s6 = mulai(() => nhSegarkan(VAP)); const n6 = mulai(() => nhNyalakan(VAP)); lepas('getToken'); const tengah6 = { s: s6.h, simpan: rek.simpan.length }; lepas('getToken'); const k6 = keadaan();
+  cek('ARS-4 susulan: owner mengetuk Nyalakan selagi penyegaran menunggu token → penyegaran tidak ikut menulis; satu tulisan dari Nyalakan, "menyala sejak" dari ketukan itu',
+    tengah6.s && tengah6.s.didahului && tengah6.simpan === 0 && n6.h && n6.h.ok && rek.simpan.length === 1 && k6 && k6.pada !== PADA && k6.pada === k6.segar && rek.minta === minta0 + 1, [tengah6, n6.h, k6]);
+  awal(); const s7 = jalan(() => nhSegarkan(VAP));
+  cek('ARS-4 susulan: sesudah Matikan / Nyalakan selesai, penyegaran berikutnya berjalan biasa lagi (token berganti → ditulis)', s7 && s7.ditulis && rek.simpan.length === 1 && keadaan().pada === PADA, s7);
+})();
+
 print(JSON.stringify(hasil));
 """
 
@@ -223,8 +305,8 @@ def baca_semua():
 def rakit(t):
     js = bundel_baru.PRELUDE + TIRUAN
     js += bundel_baru.polos(t[FMT]) + '\n' + bundel_baru.polos(t[TPL]) + '\n' + bundel_baru.polos(t[KBL]) + '\n'
-    # notif-hp.js: hanya bagian murni (impor firebase.js dibuang; fungsi yang memakainya tidak dipanggil)
-    js += bundel_baru.polos(t[NHP]).replace('await import(NH_SDK)', 'null') + '\n'
+    # notif-hp.js: utuh — SDK Firebase Messaging dimuat lewat _alat.sdk() yang disuntik uji (nhPasang); bawaan import(NH_SDK) tidak dipanggil di jsc
+    js += bundel_baru.polos(t[NHP]) + '\n'
     # functions/pesan.js (CommonJS) dalam lingkupnya sendiri
     js += 'var __modul = { exports: {} }; (function (module) {\n' + t[PSN] + '\n})(__modul);\n'
     # service worker dalam lingkupnya sendiri dengan self tiruan
@@ -280,6 +362,14 @@ def periksa_statis(t):
     ny = t[NHP][t[NHP].find('export async function nhNyalakan'):t[NHP].find('export async function nhMatikan')]
     a1 = ny.find('await Notification.requestPermission()')
     ok('izin notifikasi diminta LANGSUNG dari ketukan (await pertama)', a1 >= 0 and a1 == ny.find('await'), ny[:200])
+    ok('ARS-4: app.js menyegarkan token push HP / Mac owner sekali per sesi (akun asli owner, bukan aplikasi tablet) dengan kunci VAPID toko; galat ditelan',
+       "import { nhPasang, nhSegarkan } from './data/notif-hp.js';" in t[APP]
+       and "  const ao = akunAsli(); const uidO = ao && ao.jenis === 'owner' ? String(ao.uid || '') : '';" in t[APP]
+       and "  if (!asliAda() && uidO && _nhSegar !== uidO) { _nhSegar = uidO; nhSegarkan(vapidNotif()).catch(() => {}); }" in t[APP]
+       and "const vapidNotif = () => { const d = cacheMentah('aturan').find((x) => String(x.id) === 'notif'); return d && d.vapid ? String(d.vapid) : ''; };" in t[APP]
+       and t[APP].find('function periksaKabarBaru() {') < t[APP].find('nhSegarkan(vapidNotif())') < t[APP].find('const baru = kbSidik(a); const ev = kbBanding(_kb, baru);'))
+    sg = t[NHP][t[NHP].find('export async function nhSegarkan'):]
+    ok('ARS-4: nhSegarkan tidak pernah meminta izin', 'requestPermission' not in sg and 'nhIzin()' in sg, sg[:200])
     ok('menu: nhNyalakan dipanggil sebelum menyetel keadaan (masih di dalam ketukan)', 'nhNyala: async () => { if (st().nhSibuk) return; const p = nhNyalakan(vapidToko()); set(' in t[MN])
     cs = re.search(r"connect-src ([^;]*);", t[IDX]).group(1).split()
     ok('CSP /baru/: host pendaftaran token FCM dibuka', 'https://fcmregistrations.googleapis.com' in cs and 'https://firebaseinstallations.googleapis.com' in cs)
@@ -334,6 +424,24 @@ MUTASI = [
     ('SW tidak membaca pesan data FCM', SWN, "p.data && typeof p.data === 'object') ? p.data :", "false) ? p.data :"),
     ('iPhone di tab Safari dianggap bisa', NHP, "  if (ios && !mandiri) return", "  if (false) return"),
     ('izin diminta sesudah menunggu hal lain', NHP, "  let izin; try { izin = await Notification.requestPermission(); }", "  await Promise.resolve(); let izin; try { izin = await Notification.requestPermission(); }"),
+    ('ARS-4: nhSegarkan tidak berbuat apa-apa', NHP, "  const lama = nhTersimpan(); if (!lama || _nhMati) return { lewat: true };\n  const ketuk0", "  return { lewat: true }; const lama = nhTersimpan(); if (!lama || _nhMati) return { lewat: true };\n  const ketuk0"),
+    ('ARS-4: app.js tidak menyegarkan token owner (cara lama)', APP, "  if (!asliAda() && uidO && _nhSegar !== uidO) { _nhSegar = uidO; nhSegarkan(vapidNotif()).catch(() => {}); }\n", ''),
+    ('ARS-4: app.js menyegarkan juga di aplikasi tablet', APP, "  if (!asliAda() && uidO && _nhSegar !== uidO) {", "  if (uidO && _nhSegar !== uidO) {"),
+    ('ARS-4: app.js menyegarkan untuk akun bukan-owner juga', APP, "const uidO = ao && ao.jenis === 'owner' ? String(ao.uid || '') : '';", "const uidO = ao ? String(ao.uid || '') : '';"),
+    ('ARS-4: izin dicabut tapi keadaan di perangkat tetap (kartu bohong MENYALA)', NHP, "{ try { localStorage.removeItem(NH_KUNCI); } catch (e) { /* keadaan lokal saja */ } return { dicabut: true }; }", "{ return { dicabut: true }; }"),
+    ('ARS-4: penyegaran meminta izin', NHP, "  if (nhIzin() !== 'granted') {", "  if ((await Notification.requestPermission()) !== 'granted') {"),
+    ('ARS-4: ditulis ulang tiap buka (tanpa jeda 24 jam)', NHP, "    if (lama.ujung === ujung && isFinite(segar) && segar <= kini && kini - segar < NH_SEGAR_MS) return { ok: true, sama: true };\n", ''),
+    ('ARS-4: token sama tidak pernah ditulis ulang (dokumen yang dibuang server tidak pulih)', NHP, "kini - segar < NH_SEGAR_MS", "true"),
+    ('ARS-4: "menyala sejak" ditimpa jam penyegaran', NHP, "Object.assign({}, lama, { id: r.id || lama.id, ujung, segar: new Date().toISOString() })", "Object.assign({}, lama, { id: r.id || lama.id, ujung, segar: new Date().toISOString(), pada: new Date().toISOString() })"),
+    ('ARS-4: jam segar maju walau tulisan gagal', NHP, "    const r = await _alat.simpan(token); if (!r || r.gagal) return r || { gagal: true, pesan: 'Token tidak tersimpan' };\n    if (!masihSah()) return { lewat: true, didahului: true };\n    try { localStorage.setItem(NH_KUNCI, JSON.stringify(Object.assign({}, lama,", "    const r = await _alat.simpan(token);\n    if (!masihSah()) return { lewat: true, didahului: true };\n    try { localStorage.setItem(NH_KUNCI, JSON.stringify(Object.assign({}, lama,"),
+    ('ARS-4 susulan: notifOwner ditulis ulang walau Matikan diketuk di tengah penyegaran', NHP, "    if (!masihSah()) return { lewat: true, didahului: true };\n    const r = await _alat.simpan(token);", "    const r = await _alat.simpan(token);"),
+    ('ARS-4 susulan: keadaan di perangkat dipulihkan sesudah Matikan (kartu kembali MENYALA)', NHP, "    if (!masihSah()) return { lewat: true, didahului: true };\n    try { localStorage.setItem(NH_KUNCI,", "    try { localStorage.setItem(NH_KUNCI,"),
+    ('ARS-4 susulan: ketukan Matikan tidak dihitung', NHP, "  _nhKetuk += 1; _nhMati += 1;", "  _nhMati += 1;"),
+    ('ARS-4 susulan: ketukan Nyalakan tidak dihitung', NHP, "  _nhKetuk += 1;\n  const d = nhDukung();", "  const d = nhDukung();"),
+    ('ARS-4 susulan: penyegaran jalan walau Matikan sedang berjalan', NHP, "if (!lama || _nhMati) return { lewat: true };", "if (!lama) return { lewat: true };"),
+    ('ARS-4 susulan: Matikan tak pernah dihitung selesai (penyegaran berikutnya tidak pernah jalan)', NHP, " finally { _nhMati -= 1; }", ""),
+    ('ARS-4 susulan: keadaan di perangkat tidak dibaca ulang (dimatikan dari tab lain)', NHP, "const k = nhTersimpan(); return _nhKetuk === ketuk0 && !!k && k.id === lama.id && k.pada === lama.pada;", "return _nhKetuk === ketuk0;"),
+    ('ARS-4: Nyalakan tanpa jejak token (buka berikutnya menulis ulang)', NHP, "JSON.stringify({ id: r.id, pada: kini, segar: kini, ujung: nhUjung(token) })", "JSON.stringify({ id: r.id, pada: kini })"),
     ('setujui sekaligus kembali hanya dokumen pertama tiap putusan', TKO, 'if (r && Array.isArray(r.dokumen)) r.dokumen.forEach((d) => sejauh.push(d));', 'if (r && Array.isArray(r.dokumen)) sejauh.push(r.dokumen[0]);'),
     ('setujui sekaligus dengan dokumen kembar (satukanDokumen identitas)', TKO, 'if (k in ke) out[ke[k]] = d; else { ke[k] = out.length; out.push(d); }', 'out.push(d);'),
     ('papan Persetujuan menandai titipan tanpa menulis uang', SL, "  if (m.tindakan === TP_TINDAKAN) return tpSusunPutus(id, setuju ? 'setuju' : 'tolak', setuju ? {} : { alasan }, w);\n", ''),

@@ -24,6 +24,10 @@ html.tanpa-gerak .layar-harga .sh-minimum .het-baris, html.tanpa-gerak .layar-ha
 html.tanpa-gerak .layar-harga .bd-kelas, html.tanpa-gerak .layar-harga .bd-rapor, html.tanpa-gerak .layar-harga .bd-tren .bt i { animation: none; transition: none; }
 html.tanpa-gerak .layar-harga .bn-umur-bilah i { animation: none; }
 html.tanpa-gerak .layar-harga .jawab { animation: none; }
+html.tanpa-gerak .layar-harga .ar-baris, html.tanpa-gerak .layar-harga .ar-hp-tombol.yakin, html.tanpa-gerak .layar-harga .ar-lega { animation: none; }
+html.tanpa-gerak .layar-harga .ar-baris { transition: none; }
+html.tanpa-gerak .layar-harga .rb-kelas, html.tanpa-gerak .layar-harga .rb-rinci { animation: none; }
+html.tanpa-gerak .layar-harga .rb-kelas > .hg-daftar[data-aksi] { transition: none; }
 /* identitas.css */
 html.tanpa-gerak .bola, html.tanpa-gerak .seg, html.tanpa-gerak .tetes-terbang, html.tanpa-gerak .kartu, html.tanpa-gerak .angka-besar .klp, html.tanpa-gerak .angka-besar, html.tanpa-gerak .chip-naik, html.tanpa-gerak .umpan .u, html.tanpa-gerak .pil { transition: none; animation: none; }
 html.tanpa-gerak .lembar, html.tanpa-gerak .keranjang .b, html.tanpa-gerak .gelembung, html.tanpa-gerak .struk .baris-struk, html.tanpa-gerak .utama.pegas, html.tanpa-gerak .hari .r.baru, html.tanpa-gerak .tab-meja .r.baru, html.tanpa-gerak .umpan .u.baru { animation: none; }
@@ -69,6 +73,7 @@ html.tanpa-gerak .mn-baris, html.tanpa-gerak .mn-tanya, html.tanpa-gerak .mn-bar
 html.tanpa-gerak .mn-panah, html.tanpa-gerak .cd-bar > div, html.tanpa-gerak .pg-saklar, html.tanpa-gerak .pg-saklar::after { transition: none; }
 html.tanpa-gerak .pr-titik { animation: none; }
 html.tanpa-gerak .layar-menu .rt-baris { animation: none; }
+html.tanpa-gerak .layar-menu .nd-baris { animation: none; }
 html.tanpa-gerak .mn-cek-gudang .cg-hal, html.tanpa-gerak .mn-cek-gudang.perlu > .label::after { animation: none; }
 html.tanpa-gerak .mn-cek-gudang .seg { transition: none; }
 html.tanpa-gerak .mn-bpg-isi { animation: none; }

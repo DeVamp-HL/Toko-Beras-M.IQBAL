@@ -7,10 +7,12 @@
 // Tiap koreksi menulis perubahan nilai rak (Δ modal rata-rata × sisa kg) ke koleksi baru koreksiHpp. Massal = semua-atau-tidak-sama-sekali (satu writeBatch).
 import { hitungStokKarungPerMerk, hitungHppMerkDalamBatch } from '../mesin/beku.js';
 import { cariHargaKarungPerKg } from '../mesin/pembantu.js';
-import { ambilSemuaBatch, ambilProduksiBerlaku, cacheMentah, tolakKunciTanggal, stokMerekSaja, petaUkuran, ingatStokKarung, denganCacheSementara } from '../data/toko.js';
+import { ambilSemuaBatch, ambilProduksiBerlaku, cacheMentah, tolakKunciTanggal, stokMerekSaja, petaUkuran, ingatStokKarung, denganCacheSementara, ingatPerVersi } from '../data/toko.js';
 import { RP, hariIniIso, tanggalPendek, angkaTokoKetik } from '../inti/format.js';
 import { MF_DOK, MF_KOLOM, MF_MASA, mfMulaiDari, hppKeluarPerKg } from '../mesin/modal-fifo.js';
-import { drafDariKedatangan, susunSimpanMasuk, ckBayarBonId, ccFondasi } from './stok-catat-logika.js';
+import { drafDariKedatangan, susunSimpanMasuk, ckBayarBonId, ccFondasi, kedatanganIkutTimbang } from './stok-catat-logika.js';
+// 3b (owner 8 Des 2026): kartu HPP & garis waktu tanpa nama yang dihapus permanen dari daftar Arsip (bukunya nol)
+import { arSaringBukuKarung } from './arsip-logika.js';
 
 export const ATUR_HPP_BAWAAN = { batasLonjak: 10, lantaiHpp: 5000, kaliMaks: 3 };
 export const TAB_HPP = [['kartu', 'Kartu modal'], ['garis', 'Garis waktu'], ['kelas', 'Per kelas'], ['massal', 'Koreksi massal']];   // putaran 30: harga beli per kelas mutu
@@ -18,6 +20,16 @@ const hpAngka = (v) => { const n = angkaTokoKetik(v); return isFinite(n) ? n : 0
 const hpKosong = (v) => v === undefined || v === null || String(v).trim() === '';
 const hpKG = (n) => String(Math.round(n * 10) / 10).replace('.', ',') + ' kg';
 const hpUrutLama = (a, b) => String(a.tanggal || '').localeCompare(String(b.tanggal || '')) || (Number(a.id) || 0) - (Number(b.id) || 0);
+const hpB2 = (n) => Math.round(n * 100) / 100;
+/**
+ * SCM-5: kg TAGIHAN satu baris karung — kg yang dikalikan harga oleh susunSimpanMasuk (koreksi HPP ditulis lewat jalan itu). Sejak "stok ikut timbang"
+ * (Tahap 6) kg buku (totalKg) = hasil timbang − retur, sedangkan tagihan tetap nota: jumlah × isi karung − kg dipotong (pembulatan 2 desimal yang sama).
+ * Kedatangan yang tidak ikut timbang: kg buku = kg tagihan → totalKg apa adanya (angkanya persis seperti sebelum SCM-5).
+ */
+const hpKgTagih = (bt, m) => (m.bentuk !== 'bal' && kedatanganIkutTimbang(bt)
+  ? hpB2(hpB2((Number(m.jumlahKarung) || 0) * (Number(m.beratKarung) || 50)) - Math.max(0, hpB2(Number(m.kgPotong) || 0))) : (Number(m.totalKg) || 0));
+/** Nilai bon satu kedatangan bila baris nama-nama di `harga` ({merk: harga baru}) diberi harga baru — baris bal & nama lain apa adanya. */
+const hpNilaiBon = (bt, harga) => (bt.merkList || []).reduce((a, m) => a + (m.bentuk !== 'bal' && harga[m.merk] !== undefined ? Math.round(hpKgTagih(bt, m) * harga[m.merk]) : (Number(m.subtotalHarga) || 0)), 0);
 
 export function aturHpp() {
   const a = cacheMentah('aturan').find((d) => String(d.id) === 'hpp') || null;
@@ -46,7 +58,7 @@ export function saklarFifo(kini) {
   const pilihan = [{ tanggal: besok, label: 'mulai besok (' + tanggalPendek(besok) + ')' }].concat(tahunBaru !== besok ? [{ tanggal: tahunBaru, label: 'mulai 1 Jan ' + tahunBaru.slice(0, 4) + ' (tahun buku baru)' }] : []);
   const keadaan = !mulai ? 'mati' : mulai > hari ? 'rencana' : 'nyala';
   return { hari, mulai, keadaan, pilihan, riwayat: (dok && Array.isArray(dok.riwayatModalFifo) ? dok.riwayatModalFifo : []).slice().reverse(),
-    teks: keadaan === 'mati' ? 'Modal sekarang: RATA-RATA semua kedatangan. Saklar FIFO mati.' : keadaan === 'rencana' ? 'FIFO dijadwalkan mulai ' + tanggalPendek(mulai) + ' — sampai hari itu modal masih rata-rata.' : 'Modal FIFO sejak ' + tanggalPendek(mulai) + ': karung yang paling lama keluar duluan; wadah literan campuran tetap rata-rata.' };
+    teks: keadaan === 'mati' ? 'Modal sekarang: RATA-RATA semua kedatangan. Saklar FIFO mati.' : keadaan === 'rencana' ? 'FIFO dijadwalkan mulai ' + tanggalPendek(mulai) + ' — sampai hari itu modal masih rata-rata.' : 'Modal FIFO sejak ' + tanggalPendek(mulai) + ': karung yang paling lama keluar duluan; isi wadah literan juga — isi ulang yang paling lama masuk keluar duluan.' };
 }
 /** aksi 'nyala' (tanggal = salah satu pilihan saklarFifo) | 'mati'. Dua ketukan (yakin). */
 export function susunSaklarFifo(aksi, tanggal, w, yakin) {
@@ -65,16 +77,24 @@ export function susunSaklarFifo(aksi, tanggal, w, yakin) {
   return { dokumen: [{ koleksi: 'aturanToko', data }], patch: { kabar: aksi === 'nyala' ? 'Modal FIFO dijadwalkan mulai ' + tanggalPendek(mulai) + ' — semua perangkat ikut sesudah tersambung' : (S.keadaan === 'rencana' ? 'Rencana FIFO dibatalkan — modal tetap rata-rata' : 'Saklar FIFO dimatikan — mulai besok modal kembali rata-rata; buku sampai hari ini tetap FIFO'), kabarAwas: false } };
 }
 
+// Baris KEDATANGAN semua nama dalam SATU lintasan per versi data (tinjauan 9 Des 2026: rencana beli per kelas membaca riwayatModal ±90 nama tiap kali kartunya
+// dihitung, dan tiap panggilan dulu menghitung ulang SEMUA kedatangan — ±4× lebih berat sesudah tiap nota). Isi & urutan baris sama persis dengan dulu (batch
+// urut hpUrutLama, baris urut merkList). Baris dipakai bersama antar-pemanggil: jangan diubah di tempat (semua pemanggil menyalin / membaca saja).
+function hpKedatanganPerMerk() {
+  return ingatPerVersi('hpKedatanganPerMerk', () => { const per = new Map();
+    ambilSemuaBatch().slice().sort(hpUrutLama).forEach((k) => {
+      // audit 39b no. 30: bongkar dibagi ke SEMUA baris seperti mesin (hitungStokKarungPerMerk) — porsi baris bal milik modal per bag beli-jadi; baris bal sendiri dilewati
+      hitungHppMerkDalamBatch(k.merkList || [], Number(k.biayaBongkar) || 0).forEach((m) => { if (m.bentuk === 'bal' || !(m.totalKg > 0)) return;
+        if (!per.has(m.merk)) per.set(m.merk, []);
+        per.get(m.merk).push({ jenis: 'kedatangan', batchId: k.id, tanggal: k.tanggal || '', jam: k.jam || '', pemasok: k.pemasok || (k.tutupBuku ? 'saldo pembuka' : k.stokAwal ? 'stok awal' : '—'), fondasi: ccFondasi(k), dikoreksi: !!k.alasanKoreksi,
+          hargaPerKg: Number(m.hargaPerKg) || 0, hppPerKg: m.hppPerKg, totalKg: m.totalKg, beratKarung: Number(m.beratKarung) || 50, merkPemasok: String(m.merkPemasok || ''),   // putaran 30: merek pemasok pada kedatangan kelas tanpa wadah
+          sumber: (ccFondasi(k) ? (k.tutupBuku ? 'saldo pembuka (fondasi)' : 'stok awal (fondasi)') : 'kedatangan ' + (k.pemasok || '')) + (m.merkPemasok ? ' · merek ' + m.merkPemasok : '') + (k.alasanKoreksi ? ' · dikoreksi' : '') }); });
+    });
+    return per; });
+}
 /** Riwayat modal satu nama, lama → baru: tiap kedatangan (baris karung) dengan harga/kg & HPP/kg (harga + bongkar), pindah buku dari takar. */
 export function riwayatModal(merk) {
-  const out = [];
-  ambilSemuaBatch().slice().sort(hpUrutLama).forEach((k) => {
-    // audit 39b no. 30: bongkar dibagi ke SEMUA baris seperti mesin (hitungStokKarungPerMerk) — porsi baris bal milik modal per bag beli-jadi; baris bal sendiri dilewati
-    hitungHppMerkDalamBatch(k.merkList || [], Number(k.biayaBongkar) || 0).forEach((m) => { if (m.bentuk === 'bal' || m.merk !== merk || !(m.totalKg > 0)) return;
-      out.push({ jenis: 'kedatangan', batchId: k.id, tanggal: k.tanggal || '', jam: k.jam || '', pemasok: k.pemasok || (k.tutupBuku ? 'saldo pembuka' : k.stokAwal ? 'stok awal' : '—'), fondasi: ccFondasi(k), dikoreksi: !!k.alasanKoreksi,
-        hargaPerKg: Number(m.hargaPerKg) || 0, hppPerKg: m.hppPerKg, totalKg: m.totalKg, beratKarung: Number(m.beratKarung) || 50, merkPemasok: String(m.merkPemasok || ''),   // putaran 30: merek pemasok pada kedatangan kelas tanpa wadah
-        sumber: (ccFondasi(k) ? (k.tutupBuku ? 'saldo pembuka (fondasi)' : 'stok awal (fondasi)') : 'kedatangan ' + (k.pemasok || '')) + (m.merkPemasok ? ' · merek ' + m.merkPemasok : '') + (k.alasanKoreksi ? ' · dikoreksi' : '') }); });
-  });
+  const out = (hpKedatanganPerMerk().get(merk) || []).slice();
   ambilProduksiBerlaku().filter((p) => p.jadiKarungUtuh && p.merkTujuan === merk).sort(hpUrutLama).forEach((p) => { const kg = (p.ukuranKemasan || 0) * (p.jumlahUnit || 0); if (kg <= 0) return;
     out.push({ jenis: 'pindah', batchId: null, tanggal: p.tanggal || '', jam: p.jam || '', pemasok: '', fondasi: true, hargaPerKg: p.hppSumberPerKgDipakai || 0, hppPerKg: p.hppSumberPerKgDipakai || 0, totalKg: kg, sumber: p.dariTakar ? 'pindah buku dari takar wadah' : 'jadi karung utuh dari adukan' }); });
   return out.sort(hpUrutLama);
@@ -90,7 +110,7 @@ export function kartuHpp() {
   // induknya (merek yang sama); tanpa pembanding sama sekali → dibanding modalnya sendiri (bukan 0: dulu kartu memajang penurunan modal palsu)
   const induk = (merk) => { const i = uk[merk] ? uk[merk].induk : ''; return i ? riwayatModal(i).filter((r) => r.jenis === 'kedatangan').slice(-1)[0] || null : null; };
   // putaran 28: buku stok wadah tidak punya kedatangan — modalnya ikut takar
-  const kartu = Object.keys(stokMerekSaja(stok)).sort().map((merk) => { const st = stok[merk]; const riw = riwayatModal(merk); const akhir = riw.filter((r) => r.jenis === 'kedatangan').slice(-1)[0] || null; const bisa = riw.filter((r) => r.jenis === 'kedatangan' && !r.fondasi).slice(-1)[0] || null;
+  const kartu = Object.keys(arSaringBukuKarung(stokMerekSaja(stok))).sort().map((merk) => { const st = stok[merk]; const riw = riwayatModal(merk); const akhir = riw.filter((r) => r.jenis === 'kedatangan').slice(-1)[0] || null; const bisa = riw.filter((r) => r.jenis === 'kedatangan' && !r.fondasi).slice(-1)[0] || null;
     const sisa = st.sisaKg || 0; const modal = st.hppTerakhirPerKg || 0; const modalKeluar = hppKeluarPerKg(st); const fifo = st.metode === 'fifo'; const jual = cariHargaKarungPerKg(merk); const margin = jual !== null && jual > 0 ? Math.round(jual - modalKeluar) : null; const ai = akhir ? null : induk(merk); const hppTerbaru = akhir ? akhir.hppPerKg : ai ? ai.hppPerKg : modal;
     const lonjak = riw.length > 1 && riw[riw.length - 2].hppPerKg > 0 ? Math.round((riw[riw.length - 1].hppPerKg - riw[riw.length - 2].hppPerKg) / riw[riw.length - 2].hppPerKg * 100) : 0;
     return { merk, sisa, modal, modalKeluar, fifo, teksFifo: fifo ? teksLapisan(st) : '', hargaTerbaru: akhir ? st.hargaTerakhirPerKg || 0 : ai ? ai.hargaPerKg : null, hppTerbaru, jual, margin, teksMargin: teksMargin(margin), kelasMargin: kelasMargin(margin), nilaiRak: Math.max(0, sisa) * modal, nilaiTerbaru: Math.max(0, sisa) * hppTerbaru,
@@ -103,7 +123,7 @@ export function kartuHpp() {
 /** Garis waktu HPP semua nama (bar relatif ke tertinggi), lonjakan > batas ditandai, koreksi diwarnai. */
 export function garisWaktu() {
   const atur = aturHpp(); const stok = ingatStokKarung();
-  return Object.keys(stokMerekSaja(stok)).sort().map((merk) => { const r = riwayatModal(merk); if (!r.length) return null; const maks = Math.max(...r.map((x) => x.hppPerKg), 1);
+  return Object.keys(arSaringBukuKarung(stokMerekSaja(stok))).sort().map((merk) => { const r = riwayatModal(merk); if (!r.length) return null; const maks = Math.max(...r.map((x) => x.hppPerKg), 1);
     return { merk, ket: r.length + ' catatan · modal rata-rata sekarang ' + RP(Math.round(stok[merk].hppTerakhirPerKg || 0)) + '/kg · terbaru ' + RP(Math.round(r[r.length - 1].hppPerKg)) + '/kg',
       baris: r.map((x, i) => { const lalu = i > 0 ? r[i - 1].hppPerKg : 0; const p = lalu > 0 ? Math.round((x.hppPerKg - lalu) / lalu * 100) : 0;
         return { tanggal: x.tanggal, lebar: Math.round(x.hppPerKg / maks * 1000) / 10, koreksi: x.dikoreksi, hpp: Math.round(x.hppPerKg), harga: Math.round(x.hargaPerKg), kg: x.totalKg, sumber: x.sumber, lonjak: i > 0 && Math.abs(p) > atur.batasLonjak ? (p > 0 ? '▲' : '▼') + Math.abs(p) + ' %' : '' }; }) }; }).filter(Boolean);
@@ -120,13 +140,19 @@ export function nilaiKoreksi(merk, hargaBaru) {
   // audit 39b no. 2 (tinjauan 30 Sep): kedatangan sasaran bon yang sudah dibayar — nilai bon sesudah harga baru tidak boleh di bawah yang dibayar.
   // Diperiksa DI SINI supaya kartu, pratinjau, dan koreksi massal menolak lebih dulu dengan nama berasnya (susunSimpanMasuk tetap pagar terakhir).
   const bt = ambilSemuaBatch().find((b) => String(b.id) === String(target.batchId)); const bb = bt ? ckBayarBonId(bt.id) : null;
-  if (bb && bb.dibayar > 0) { const nilaiBon = (bt.merkList || []).reduce((a, m) => a + (m.bentuk === 'bal' ? (Number(m.subtotalHarga) || 0) : m.merk === merk ? (Number(m.totalKg) || 0) * n : (Number(m.subtotalHarga) || 0)), 0);   // baris bal ikut tertulis apa adanya, harganya tidak dikoreksi (audit 39b no. 30)
+  if (bb && bb.dibayar > 0) { const nilaiBon = hpNilaiBon(bt, { [merk]: n });   // baris bal ikut tertulis apa adanya, harganya tidak dikoreksi (audit 39b no. 30); SCM-5: kg tagihan, bukan kg timbang
     if (nilaiBon + 0.5 < bb.dibayar) return { tolak: merk + ': kedatangan terakhirnya (' + target.pemasok + ' ' + target.tanggal + ') bon yang sudah dibayar ' + RP(bb.dibayar) + ' — harga ' + RP(n) + '/kg membuat nilai bonnya ' + RP(nilaiBon) + ', di bawah yang dibayar; kelebihannya akan pindah ke bon lain tanpa uang' }; }
-  const bongkarPerKg = target.hppPerKg - target.hargaPerKg; const hppBaru = n + bongkarPerKg;
-  const T = totalMasuk(merk); const nilaiBaru = T.nilai - target.hppPerKg * target.totalKg + hppBaru * target.totalKg; let modalBaru = T.kg > 0 ? nilaiBaru / T.kg : 0;
+  // SCM-5: nilai tiap baris = subtotalHarga + bagian bongkar (dibagi per kg buku, hitungHppMerkDalamBatch). Harga baru hanya mengganti subtotalnya — yang
+  // ditulis susunSimpanMasuk = round(kg TAGIHAN × harga) untuk SEMUA baris nama itu di kedatangan sasaran (hpDrafUntuk). Kg buku ≠ kg tagihan pada baris
+  // ikut timbang, jadi "harga + bongkar per kg" tidak lagi sama dengan HPP per kg.
+  const barisN = bt ? (bt.merkList || []).filter((m) => m.bentuk !== 'bal' && m.merk === merk && (Number(m.totalKg) || 0) > 0) : [];
+  const ubahSub = (m) => Math.round(hpKgTagih(bt, m) * n) - (Number(m.subtotalHarga) || 0); const mT = barisN.length ? barisN[barisN.length - 1] : null;
+  const bongkarPerKg = mT ? target.hppPerKg - (Number(mT.subtotalHarga) || 0) / target.totalKg : target.hppPerKg - target.hargaPerKg;
+  const hppBaru = mT ? target.hppPerKg + ubahSub(mT) / target.totalKg : n + bongkarPerKg;
+  const T = totalMasuk(merk); const nilaiBaru = mT ? T.nilai + barisN.reduce((a, m) => a + ubahSub(m), 0) : T.nilai - target.hppPerKg * target.totalKg + hppBaru * target.totalKg; let modalBaru = T.kg > 0 ? nilaiBaru / T.kg : 0;
   // modal FIFO (owner 9 Okt): nilai rak sesudah koreksi dihitung MESIN atas kedatangan yang sudah dibetulkan (cache sementara) — lapisan yang sudah keluar
   // tidak ikut naik/turun. Saklar mati = rumus rata-rata di atas.
-  if (K.fifo && bt) { const bt2 = Object.assign({}, bt, { merkList: (bt.merkList || []).map((m) => (m.bentuk !== 'bal' && m.merk === merk ? Object.assign({}, m, { hargaPerKg: n, subtotalHarga: Math.round((Number(m.totalKg) || 0) * n) }) : m)) });
+  if (K.fifo && bt) { const bt2 = Object.assign({}, bt, { merkList: (bt.merkList || []).map((m) => (m.bentuk !== 'bal' && m.merk === merk ? Object.assign({}, m, { hargaPerKg: n, subtotalHarga: Math.round(hpKgTagih(bt, m) * n) }) : m)) });
     const st1 = denganCacheSementara([{ koleksi: 'batchMasuk', data: bt2 }], () => hitungStokKarungPerMerk()[merk]); modalBaru = st1 ? st1.hppTerakhirPerKg || 0 : modalBaru; }
   const pct = K.modal > 0 ? Math.round((modalBaru - K.modal) / K.modal * 100) : 0; const delta = (modalBaru - K.modal) * Math.max(0, K.sisa);
   return { tolak: '', merk, n, target, hppBaru, modalLama: K.modal, modalBaru, delta, sisa: K.sisa, sama: n === target.hargaPerKg,
@@ -162,7 +188,7 @@ function hpKunciBonGabung(nilai) {
   const per = {}; Object.keys(nilai).forEach((m) => { const id = String(nilai[m].target.batchId); (per[id] = per[id] || []).push(m); });
   const salah = {};
   Object.keys(per).forEach((id) => { const ms = per[id]; if (ms.length < 2) return; const bt = ambilSemuaBatch().find((b) => String(b.id) === id); const bb = bt ? ckBayarBonId(id) : null; if (!bb || !bb.dibayar) return;
-    const nilaiBon = (bt.merkList || []).reduce((a, x) => a + (x.bentuk === 'bal' ? (Number(x.subtotalHarga) || 0) : ms.indexOf(x.merk) >= 0 ? (Number(x.totalKg) || 0) * nilai[x.merk].n : (Number(x.subtotalHarga) || 0)), 0);   // baris bal ikut tertulis apa adanya, harganya tidak dikoreksi (audit 39b no. 30)
+    const harga = {}; ms.forEach((m) => { harga[m] = nilai[m].n; }); const nilaiBon = hpNilaiBon(bt, harga);   // baris bal ikut tertulis apa adanya, harganya tidak dikoreksi (audit 39b no. 30); SCM-5: kg tagihan
     if (nilaiBon + 0.5 >= bb.dibayar) return; const tg = nilai[ms[0]].target;
     const t = ms.join(' + ') + ': kedatangan terakhirnya sama (' + tg.pemasok + ' ' + tg.tanggal + '), bon yang sudah dibayar ' + RP(bb.dibayar) + ' — harga baru BERSAMA membuat nilai bonnya ' + RP(nilaiBon) + ', di bawah yang dibayar; kelebihannya akan pindah ke bon lain tanpa uang';
     ms.forEach((m) => { salah[m] = t; }); });

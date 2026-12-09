@@ -207,12 +207,14 @@ const rbKarungN = (A) => A.filter((x) => x.koleksi === 'wadahLiteran' && x.data.
 function rbJenis(g) {
   const d = g.anggota[0].data; const W = String(d.wadah || d.sisihWadah || '');
   switch (g.jenis) {
-    case 'takar': { const n = rbKarungN(g.anggota); const s = (d.sumber || [])[0] || {}; return 'Isi ulang wadah ' + W + ' · ' + String(s.merkAsal || s.merk || '') + ' ' + rbAngka(d.kg) + ' kg' + (n ? ' (+' + n + ' karung dibuka dari tumpukan)' : ''); }
+    // 3c (owner 8 Des 2026): sisa buku karung (< 1 karung) yang dituang langsung / ditaruh di belakang wadah disebut apa adanya, bukan isi ulang / buka karung
+    case 'takar': { if (d.sisaBuku) return 'Sisa buku ' + String(((d.sumber || [])[0] || {}).merkAsal || '') + ' ' + rbAngka(d.kg) + ' kg dituang langsung ke wadah ' + W;
+      const n = rbKarungN(g.anggota); const s = (d.sumber || [])[0] || {}; return 'Isi ulang wadah ' + W + ' · ' + String(s.merkAsal || s.merk || '') + ' ' + rbAngka(d.kg) + ' kg' + (n ? ' (+' + n + ' karung dibuka dari tumpukan)' : ''); }
     case 'tuangBalik': return 'Tuang balik karung sisihan → wadah ' + W + ' · ' + rbAngka(d.kg) + ' kg';
     case 'bongkar': return 'Bongkar wadah ' + W;
     case 'cek': return 'Cek wadah ' + W + ' · ' + (d.hasil === 'sesuai' ? 'sesuai' : d.hasil === 'lupa' ? 'lupa isi ulang' : 'dikosongkan');
     case 'sisih': return 'Sisihkan wadah ' + W + ' → karung sisihan · ' + rbAngka(d.kgDipakai) + ' kg';
-    case 'buka': return 'Buka ' + rbKarungN(g.anggota) + ' karung ' + String(d.merkAsal || '') + ' di belakang wadah ' + String(d.bukaKarung || '');
+    case 'buka': return d.sisaBuku ? 'Sisa buku ' + String(d.merkAsal || '') + ' ' + rbAngka(d.kgDipakai) + ' kg ditaruh di belakang wadah ' + String(d.bukaKarung || '') : 'Buka ' + rbKarungN(g.anggota) + ' karung ' + String(d.merkAsal || '') + ' di belakang wadah ' + String(d.bukaKarung || '');
     case 'cocokKarung': return 'Cocokkan karung terbuka ' + String(d.merk || '') + ' · isi ' + rbAngka(d.isiKg) + ' kg';
     case 'cocokWadah': return 'Cocokkan wadah ' + W + ' · isi ' + rbAngka(d.isiKg) + ' kg';
     case 'karungIsi': return (d.selesai ? 'Karung habis · ' : d.dikembalikan ? 'Karung dikembalikan ke tumpukan · ' : 'Catat isi karung · ') + String(d.merk || '') + (d.selesai || d.dikembalikan ? '' : ' ' + rbAngka(d.isiKg) + ' kg');

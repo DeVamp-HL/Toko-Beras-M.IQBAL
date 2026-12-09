@@ -200,10 +200,32 @@ async function utama() {
   cek('kabar dalam aplikasi: pesan tablet dibaca TANPA balasan → tablet tidak berbunyi (centang dua saja); dengan balasan tetap berbunyi', evR.length === 0 && evR2.length === 1 && /dibaca owner/.test(evR2[0].judul), J([evR, evR2]));
   var evO = kbBanding(kbSidik(OW, D), kbSidik(OW, DP));
   cek('kabar dalam aplikasi: owner yang menulis TIDAK berbunyi untuk pesannya sendiri', evO.length === 0, J(evO));
+  // ---- SL-6 (sisa bug 4 Des 2026): kabar toko otomatis tablet ditandai dibaca owner TANPA balasan = diam di tablet (sama dengan push server pesanPutus)
+  var KT0 = D.concat([{ id: 'kt1', tindakan: 'kabarToko', jenis: 'habis', status: 'menunggu', teks: 'Angsa HABIS di buku', dari: 'Penjaga A', mintaUid: 'uid-tablet', tanggal: HI, jam: '09:10' },
+    { id: 'ts1', tindakan: 'tugasSelesai', status: 'menunggu', teks: 'Selesai: foto rak', dari: 'Penjaga A', mintaUid: 'uid-tablet', tugasId: 'tg1', tanggal: HI, jam: '09:12' }]);
+  var ubahKt = function (id, isi) { return KT0.map(function (m) { return m.id === id ? Object.assign({}, m, { status: 'dibaca', diputusTanggal: HI, diputusJam: '09:30' }, isi) : m; }); };
+  var KT1 = ubahKt('kt1', { balasan: '' }), KT2 = ubahKt('kt1', { balasan: 'Oke, besok dipesan' }), KT3 = ubahKt('kt1', { balasan: '   ' }), KT4 = ubahKt('ts1', { balasan: '' });
+  var evK = function (D2) { return kbBanding(kbSidik(TB, KT0), kbSidik(TB, D2)); }; var evK1 = evK(KT1), evK2 = evK(KT2), evK3 = evK(KT3), evK4 = evK(KT4);
+  var lK0 = kbLonceng(TB, KT0, {}, HI); var lK1 = kbLonceng(TB, KT1, kbTandai(lK0), HI), lK2 = kbLonceng(TB, KT2, kbTandai(lK0), HI), lK4 = kbLonceng(TB, KT4, kbTandai(lK0), HI);
+  cek('SL-6 kabar toko dibaca owner TANPA balasan (juga balasan spasi saja) → tablet tidak berbunyi & angka lonceng tidak naik, barisnya tetap di Kabar "dibaca owner"; DENGAN balasan → berbunyi & angka naik; '
+    + 'jawaban tugas dibaca tanpa balasan tetap berbunyi (server masih mengirim push-nya)',
+    evK1.length === 0 && evK3.length === 0 && evK2.length === 1 && /^Kabar toko dibaca owner$/.test(evK2[0].judul) && /balasan: Oke, besok dipesan/.test(evK2[0].isi)
+    && lK1.nKabar === 0 && lK1.daftar.some(function (x) { return x.id === 'kt1' && /dibaca owner/.test(x.judul); }) && lK2.nKabar === 1
+    && evK4.length === 1 && /^Tugas selesai dibaca owner$/.test(evK4[0].judul) && lK4.nKabar === 1, J([evK1, evK2, evK3, evK4, lK1.nKabar, lK2.nKabar, lK4.nKabar]));
   var pp = P.pesanDariOwner(dPO, 'po1');
   cek('push dari owner: judul "Pesan dari owner", isi teks, tag owner-id, ke semua tablet (untukUid kosong)', pp && pp.judul === 'Pesan dari owner' && pp.isi === 'Tolong cek stok 5 kg' && pp.tag === 'owner-po1' && pp.untukUid === '' && pp.layar === 'menu', J(pp));
   cek('push dari owner: bukan pesan owner / kosong = tidak dikirim; HP owner tidak dikabari pesannya sendiri', P.pesanDariOwner({ tindakan: 'pesan', teks: 'x' }, 'a') === null && P.pesanDariOwner({ tindakan: 'pesanOwner', teks: '  ' }, 'a') === null
     && P.pesanNotif(Object.assign({}, dPO, { status: 'menunggu' }), 'po1') === null);
+  // ---- ARS-8 (4 Des 2026): push tablet hanya ke token akun tablet yang MASIH AKTIF (aksesAkun aktif == true)
+  var TJ = [{ uid: 'uid-aktif', token: 't-aktif', ref: 'r1' }, { uid: 'uid-nonaktif', token: 't-mati', ref: 'r2' }, { uid: 'uid-terhapus', token: 't-hapus', ref: 'r3' },
+    { uid: 'uid-owner', token: 't-owner', ref: 'r4' }, { uid: 'uid-aktif', token: 't-aktif-2', ref: 'r5' }, { token: 't-tanpa-uid', ref: 'r6' }];
+  var AKT = ['uid-aktif', 'uid-lain'];
+  var SR = P.saringPenerima(TJ, AKT);
+  cek('ARS-8: saringPenerima — token akun aktif dikirimi (semua perangkatnya), akun nonaktif / terhapus / owner / tanpa uid TIDAK; daftar asal tidak diubah',
+    J(SR.map(function (x) { return x.token; })) === J(['t-aktif', 't-aktif-2']) && TJ.length === 6, J(SR));
+  cek('ARS-8: pesan owner untuk satu akun (untukUid) yang sudah dinonaktifkan → tidak ada penerima; tanpa akun aktif / masukan kosong → kosong',
+    P.saringPenerima([{ uid: 'uid-nonaktif', token: 't-mati' }], AKT).length === 0 && P.saringPenerima(TJ, []).length === 0 && P.saringPenerima(TJ, null).length === 0
+    && P.saringPenerima(null, AKT).length === 0 && P.saringPenerima([null, { uid: '', token: 'x' }], ['']).length === 0);
   print(JSON.stringify(H));
 }
 utama().catch(function (e) { print(JSON.stringify([{ nama: 'jsc jatuh', ok: false, ket: String(e && e.stack || e) }])); });
@@ -370,6 +392,15 @@ def periksa_statis(t):
     ok('obrolan: Enter = kirim hanya dengan papan ketik fisik (layar sentuh: baris baru), kotak ketik ikut tinggi tulisannya', "fisik = matchMedia('(pointer: fine)').matches;" in L and 'if (fisik) { ev.preventDefault(); lcKirim(); }' in L and 'const lcTinggi = (k) =>' in L)
     ok('pesan owner: papan Persetujuan tidak memuat pesan owner (+ tugas owner, 28 Nov 2026)', "cacheMentah('persetujuan').filter((m) => m && m.tindakan !== 'pesanOwner' && m.tindakan !== 'tugasOwner')" in t[SIS])
     ok('fungsi kabarDariOwner: pemicu BUAT persetujuan, token notifPerangkat (semua / satu akun), token kosong dilewati', "exports.kabarDariOwner = onDocumentCreated('persetujuan/{id}'" in F and "(p.untukUid ? kol.where('uid', '==', p.untukUid) : kol)" in F)
+    # ARS-8 (4 Des 2026): kedua fungsi push tablet menyaring token lewat akun tablet yang MASIH AKTIF sebelum mengirim
+    ok('ARS-8: fungsi uidAktif = satu kueri aksesAkun aktif == true (id = uid), disaring di memori (bukan where in yang dibatasi 30)',
+       "async function uidAktif() { return (await getFirestore().collection('aksesAkun').where('aktif', '==', true).get()).docs.map((d) => d.id); }" in F
+       and "const { pesanNotif, pesanPutus, pesanDariOwner, kirimanTablet, saringPenerima, tokenMati } = require('./pesan');" in F)
+    for fn, ujung in (('kabarTablet', 'exports.kabarDariOwner'), ('kabarDariOwner', 'exports.tarikAcuan')):
+        bag = F[F.index('exports.%s = ' % fn):F.index(ujung)]
+        ok('ARS-8: %s menyaring token dengan saringPenerima(akun aktif) SEBELUM sendEachForMulticast, dan mengirim ke hasil saringan' % fn,
+           "uid: d.get('uid'), token: d.get('token')" in bag and 'const tujuan = saringPenerima(ada, await uidAktif());' in bag
+           and 0 <= bag.find('saringPenerima(ada,') < bag.find('sendEachForMulticast(') and 'sendEachForMulticast(kirimanTablet(p, tujuan.map((x) => x.token)))' in bag)
     ok('firebase.js: token tablet atas nama akun yang masuk, id = uid_perangkat, mati = dikosongkan', "const id = uid + '_' + pid;" in t[FB] and "export const hapusTokenTablet = () => tulisTokenTablet('');" in t[FB])
     ok('app.js: token tablet diperbarui diam-diam sekali per akun; notifikasi diketuk = pindah layar', 'ntSegarkan().catch(() => {})' in A and "ntPadaKetuk((t) => { if (['uang', 'menu', 'jual'].indexOf(t) >= 0) pindah(t); });" in A)
     return h
@@ -389,7 +420,7 @@ KONTROL = [
     ('matikan tidak mencabut dari Google', [(NT, "try { if (P && typeof P.unregister === 'function') await P.unregister(); } catch (e) { /* sudah tidak terdaftar */ }", "")]),
     ('lonceng owner ikut memuat yang sudah diputus', [(KBL, "      if (st !== 'menunggu') return;\n", "")]),
     ('lonceng tablet memuat akun lain', [(KBL, "    if (!uid || uidPeminta(m) !== uid) return;\n", "")]),
-    ('lonceng tablet menghitung yang masih menunggu', [(KBL, "baru: putus && L[id] !== st });", "baru: L[id] !== st });")]),
+    ('lonceng tablet menghitung yang masih menunggu', [(KBL, "baru: putus && L[id] !== st && !kbDibacaDiam(", "baru: L[id] !== st && !kbDibacaDiam(")]),
     ('peta dibuka menimpa akun lain', [(KBL, "  x[String(uid || '')] = peta || {}; return JSON.stringify(x);", "  return JSON.stringify({ [String(uid || '')]: peta || {} });")]),
     ('push tablet untuk permintaan yang sudah diputus sebelumnya', [(PSN, "  if ((sebelum.status || 'menunggu') !== 'menunggu') return null;\n  const st = sesudah.status", "  const st = sesudah.status")]),
     ('push tablet tanpa balasan owner', [(PSN, "st === 'dibaca' && teks(sesudah.balasan) ? 'Balasan owner: ' + teks(sesudah.balasan) + ' — ' : ''", "''")]),
@@ -412,7 +443,12 @@ KONTROL = [
     ('obrolan tanpa label hari', [(KBL, "x.pisah = !s || s.tanggal !== x.tanggal ? kbLabelHari(x.tanggal, hariIni) : '';", "x.pisah = '';")]),
     ('obrolan tanpa batas gelembung', [(KBL, "  const utas = ob.slice(Math.max(0, ob.length - KB_MAKS_OBROLAN));", "  const utas = ob;")]),
     ('push tablet saat owner sekadar membuka obrolan', [(PSN, "  if ((t === 'pesan' || t === 'kabarToko') && st === 'dibaca' && !teks(sesudah.balasan)) return null;", "")]),
-    ('tablet berbunyi untuk centang dua', [(KBL, "\n    && !(baru.milik[id].tindakan === TP_PESAN && baru.milik[id].status === 'dibaca' && !baru.milik[id].balasan)", "")]),
+    ('tablet berbunyi untuk centang dua', [(KBL, "\n    && !kbDibacaDiam(baru.milik[id])", "")]),
+    # SL-6 (sisa bug 4 Des 2026): kabar toko dibaca tanpa balasan = diam di tablet
+    ('SL-6: kabar toko dibaca tanpa balasan kembali berbunyi di tablet', [(KBL, "(x.tindakan === TP_PESAN || x.tindakan === KB_KABAR_TOKO)", "x.tindakan === TP_PESAN")]),
+    ('SL-6: angka lonceng tablet naik untuk kabar toko dibaca tanpa balasan', [(KBL, " && !kbDibacaDiam({ tindakan: t, status: st, balasan: m.balasan }) });", " });")]),
+    ('SL-6: balasan berisi spasi saja dianggap balasan (server menganggapnya kosong)', [(KBL, "&& !String(x.balasan || '').trim();", "&& !x.balasan;")]),
+    ('SL-6: jawaban tugas dibaca tanpa balasan ikut dibungkam (server masih mengirim push)', [(KBL, "(x.tindakan === TP_PESAN || x.tindakan === KB_KABAR_TOKO)", "(x.tindakan === TP_PESAN || x.tindakan === KB_KABAR_TOKO || x.tindakan === 'tugasSelesai')")]),
     ('owner membuka obrolan tidak menandai dibaca', [(LC, "  if (_lcTab === 'obrolan' && _lcIsi.owner && !document.hidden) lcBacaSemua();\n", "")]),
     ('pesan owner meratakan baris baru', [(KBL, ".replace(/[ \\t\\f\\v]+/g, ' ')", ".replace(/\\s+/g, ' ')")]),
     ('kabar dalam aplikasi diam saat pesan owner datang', [(KBL, "  return pesan.concat(putus);", "  return putus;")]),
@@ -429,6 +465,11 @@ KONTROL = [
     ('menu samping kembali monogram IQ', [(IDX, '<div class="merek" data-side="toggle" title="buka / tutup menu samping"><span class="monogram" title="Toko Beras M.IQBAL">', '<div class="merek" data-side="toggle" title="buka / tutup menu samping"><span class="monogram serif">IQ</span><span hidden>')]),
     ('struk kembali logo F', [(SKV, "export function gambarLogoToko(c, cx, y, h) { return lgGambarKanvas(c, cx, y, h, '#000'); }", "export function gambarLogoToko(c, cx, y, h) { return h; }")]),
     ('kabarTablet mengirim ke semua token', [(FIX, ".collection('notifPerangkat').where('uid', '==', p.uid).get()", ".collection('notifPerangkat').get()")]),
+    # ARS-8 (4 Des 2026)
+    ('ARS-8: saringPenerima meloloskan semua token (akun nonaktif ikut dikirimi)', [(PSN, "  return (tujuan || []).filter((x) => !!x && aktif.has(String(x.uid || '')));", "  return (tujuan || []).slice();")]),
+    ('ARS-8: kabarDariOwner mengirim tanpa menyaring akun aktif', [(FIX, "  const tujuan = saringPenerima(ada, await uidAktif());   // ARS-8: token akun tablet yang sudah dinonaktifkan / dihapus owner tidak dikirimi", "  const tujuan = ada;")]),
+    ('ARS-8: kabarTablet mengirim tanpa menyaring akun aktif', [(FIX, "  const tujuan = saringPenerima(ada, await uidAktif());   // ARS-8: akun peminta yang sudah dinonaktifkan tidak dikirimi", "  const tujuan = ada;")]),
+    ('ARS-8: akun aktif dibaca tanpa syarat aktif', [(FIX, ".collection('aksesAkun').where('aktif', '==', true).get()).docs.map((d) => d.id); }", ".collection('aksesAkun').get()).docs.map((d) => d.id); }")]),
 ]
 
 

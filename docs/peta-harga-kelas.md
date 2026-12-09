@@ -260,3 +260,19 @@ supaya bundel uji Jual tidak menyeret modul kelas), (c) `riwayatModal` membawa `
 Rules v4 & `periksa_rules.py` tidak berubah; `pindah_mesin.py --periksa` lulus. Cadangan 28 Sep: 29 merek berbuku, 3 tertebak (karung ber-wadah), 21 belum
 dikonfirmasi (8 nama wadah terisi sendiri); harga lalu kelas untuk merek batch terbaru = kedatangan nyata terakhir kelas itu sebelum batch (pemetaan hanya di
 kotak pasir uji); buku stok byte-sama.
+
+## 15. Rencana beli per kelas (keputusan owner 9 Des 2026)
+
+Kartu **Rencana beli <bulan>** (Harga & Pemasok › Belanja, `sgRencanaBeli` di `stok-pantau-logika.js`) tidak lagi meramal per nama: patokan belanja owner =
+HARGA, dan nama merek / varian dari pemasok berganti tiap kiriman. Lapisan kelas di dokumen ini dipakai ulang — tidak ada sumber harga ketiga:
+
+| Bagian rencana | Sumber |
+|---|---|
+| kelas satu buku | `kmKelasMerk` (nama wadah · kelas tanpa wadah · peta owner · tebakan); buku per ukuran → kelas induknya, baris sendiri berat tetap; buku ukuran yang sudah digabung balik (`ukuranDigabung`) → baris induknya |
+| pemakaian & sisa kelas | Σ semua anggota (gerak buku `sgGerak`, aturan pemakaian yang sama) — nama yang bukunya habis / berganti tetap ikut |
+| berat karung kelas | kedatangan nyata anggota (`riwayatModal`) di bulan acuan s.d. hari ini: yang paling sering, seri → yang terakhir |
+| patokan harga | kedatangan nyata terbaru kelas (`riwayatModal` anggota — kedatangan yang sama dengan `kmHargaLaluKelas`, fondasi tidak ikut); kedatangan yang membawa beberapa nama sekelas = rata-rata tertimbang kg baris-baris itu, disebut "rata-rata N baris (nama kg, …)" (tinjauan 9 Des: dulu satu baris pilihan abjad) + `kmArah` rata-rata vs rata-rata kedatangan SEBELUMNYA + pemasok lain (kedatangan terbaru tiap pemasok) |
+| nama tanpa kelas | per nama seperti sebelumnya (aturan berhenti 14 hari SBW-1), harga mesin + tanggal/pemasok `kmHargaLaluMerk`, jalan ke daftar Kelas mutu; buku ukuran: karung ukurannya & "pilih kelas" ke induknya |
+| tanpa kedatangan nyata | "harga stok awal …" / "modal saldo pembuka 1 Jan — bukan harga beli" (arsip tutup buku tidak menyimpan harga beli terakhir) |
+
+Dijaga `alat-uji/uji_rencana_kelas.py`; rincian di BACA-DULU (Paket P5 › Rencana beli per KELAS).

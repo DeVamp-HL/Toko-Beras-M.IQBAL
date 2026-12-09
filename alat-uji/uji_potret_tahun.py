@@ -455,6 +455,12 @@ coba('P9', function () {
   ok('P9 Laba Desember 2026: "dari potret tutup buku", daftar nota rugi / tanpa modal / susut menyebut jumlahnya & "rinciannya ikut arsip"', /dari potret tutup buku/.test(hasil['laba-des']) && /rinciannya ikut arsip/.test(hasil['laba-des']) && /rinciannya sudah diarsip \(tutup buku\)/.test(hasil['laba-des']));
   ok('P9 Harian 30 Des 2026: kartu "Rincian hari ini sudah diarsip", tanpa rekap uang/arus kas; Mingguan lintas tahun menyebut hari yang diarsip; Biaya Des menyebut potret',
     /data-k="hari-arsip"/.test(hasil['harian-des']) && !/data-k="arus"/.test(hasil['harian-des']) && /data-k="minggu-arsip"/.test(hasil['mingguan-lintas']) && /data-k="kb-arsip"/.test(hasil['biaya-des']) && /rinciannya sudah diarsip/.test(hasil['biaya-des']));
+  // JI-11 (sisa bug 4 Des 2026): kepatuhan HET minggu yang menyeberang tahun tutup buku menyebut hari yang diarsip & yang dinilai (dulu tampil seperti minggu lengkap)
+  var HM = hjMinggu('2026-12-28'); var HR = hjRiwayat('2027-01-05', 2); var hr28 = HR.find(function (r) { return r.awal === '2026-12-28'; }) || {};
+  ok('P9 JI-11 Kepatuhan HET minggu 28 Des–3 Jan: "28–31 Des ikut arsip tutup buku — yang dinilai cuma 1–3 Jan", judul bertanda, riwayat "(sebagian diarsip)", kartu Mingguan menampilkannya; minggu biasa tanpa tanda',
+    HM.keadaan !== 'diarsip' && HM.sebagianDiarsip === 4 && /^28–31 Des ikut arsip tutup buku — yang dinilai cuma 1–3 Jan\./.test(HM.rincian) && /\(sebagian minggu ikut arsip tutup buku\)$/.test(HM.judul)
+    && /\(sebagian diarsip\)$/.test(hjRiwayatTeks(hr28)) && hasil['mingguan-lintas'].indexOf('28–31 Des ikut arsip tutup buku — yang dinilai cuma 1–3 Jan') >= 0
+    && hjMinggu('2027-01-04').sebagianDiarsip === 0 && !/sebagian/.test(hjRiwayatTeks(HR.find(function (r) { return r.awal === '2027-01-04'; }) || {})), J([HM.keadaan, HM.sebagianDiarsip, HM.judul, HM.rincian, HR, hjRiwayatTeks(hr28)]));
   ok('P9 Neraca 15 Des 2026 ditolak dengan sebab arsip (pilih 31 Des), 31 Des 2026 tergambar dari potret; Tahunan 2026 FINAL dari potret', /yang tersimpan neraca akhir tiap bulan/.test(hasil['neraca-15des']) && !/yang tersimpan neraca akhir/.test(hasil['neraca-31des']) && /FINAL — sudah tutup buku · dari potret saat dikunci/.test(hasil['tahunan-2026']));
 });
 """
@@ -492,14 +498,14 @@ def bundelan():
     return uji_kunci_periode.satu_lingkup(bundel_baru.bundel(MODUL))
 
 
-def bundelan_layar(ganti=None):
+def bundelan_layar(ganti=None, berkas='baru/js/layar/laporan.js'):
     # baris import ber-komentar di ujung (laporan.js: `import { nanti, segera } from '../inti/jadwal.js';   // …`) tidak dikenali bundel_baru.polos → komentarnya
     # dibuang dulu di sini (berkas aslinya tidak disentuh)
     bagian = [bundel_baru.PRELUDE]
     for m in MODUL_LAYAR:
         teks = open(os.path.join(AKAR, m), encoding='utf-8').read()
         teks = re.sub(r"^(\s*import\s[^;\n]*;)\s*//.*$", r"\1", teks, flags=re.M)
-        if ganti and m == 'baru/js/layar/laporan.js': assert teks.count(ganti[0]) == 1, 'jangkar kontrol layar basi: ' + ganti[0][:60]; teks = teks.replace(ganti[0], ganti[1])
+        if ganti and m == berkas: assert teks.count(ganti[0]) == 1, 'jangkar kontrol layar basi: ' + ganti[0][:60]; teks = teks.replace(ganti[0], ganti[1])
         bagian.append('\n// ===== ' + m + ' =====\n' + bundel_baru.polos(teks))
     return uji_kunci_periode.satu_lingkup('\n'.join(bagian))
 
@@ -621,6 +627,10 @@ RUSAK_LAYAR_JSC = [
     ('laporan.js: Mingguan lintas tahun tanpa kalimat hari yang diarsip', "${R.diarsip || R.tanpaPotret ? h`<div class=\"pita-info\" data-k=\"minggu-arsip\">", "${false ? h`<div class=\"pita-info\" data-k=\"minggu-arsip\">"),
     ('laporan.js: pemilih tahun Pajak tidak digambar', "    const pilihTahun = DT.length > 1 ?", "    const pilihTahun = false ?"),
     ('laporan.js: masa tahun yang ditutup buku tanpa tanda "tutup buku"', "${b.berjalan ? '' : b.ditutup ? h`", "${b.berjalan ? '' : false ? h`"),
+    # JI-11 (sisa bug 4 Des 2026): kepatuhan HET minggu lintas tahun tutup buku — kontrol di het-jual-logika (berkas ke-4)
+    ('JI-11: minggu lintas tahun tutup buku dinilai tanpa kabar hari yang diarsip', "  const SA = tahunDiarsip(awal) !== tahunDiarsip(akhir) ? hjSebagianArsip(awal) : null;", "  const SA = null;",
+     'baru/js/layar/het-jual-logika.js'),
+    ('JI-11: riwayat HET tanpa tanda "(sebagian diarsip)"', "const sb = r.sebagianDiarsip > 0 ? ' (sebagian diarsip)' : '';", "const sb = '';", 'baru/js/layar/het-jual-logika.js'),
 ]
 RUSAK_LAYAR = [
     ('laporan.js: Pajak kembali ke tahun berjalan saja', "  function gambarPajak(s, L) {\n    const T = PJ.pjTahun(tahunPajak(), kini());", "  function gambarPajak(s, L) {\n    const T = PJ.pjTahun(null, kini());"),
@@ -639,8 +649,9 @@ if __name__ == '__main__':
             l, g = utama(js.replace(a, b), False)
             print(('BERBUNYI ' if g else 'DIAM!!   ') + nama + ' → ' + (g[0][:140] if g else '-'))
             if not g: kode = 3
-        for nama, a, b in RUSAK_LAYAR_JSC:
-            try: jl = bundelan_layar((a, b))
+        for x in RUSAK_LAYAR_JSC:
+            nama, a, b = x[:3]
+            try: jl = bundelan_layar((a, b), x[3] if len(x) > 3 else 'baru/js/layar/laporan.js')
             except AssertionError as e: print('KONTROL BASI  ' + nama + ' (' + str(e)[:80] + ')'); kode = 3; continue
             h2, e2 = jalan(JAM + jl + '\nvar KOTAK = ' + json.dumps(KOTAK) + ';\n' + BERSAMA + LAYAR + '\nprint(JSON.stringify({ lulus: lulus, gagal: gagal }));\n')
             g = ['JATUH: ' + e2] if h2 is None else h2['gagal']

@@ -12,6 +12,9 @@ KOTAK PASIR (angka & nama CONTOH, bukan data toko), jam dikunci Kamis 24 Sep 202
   · paket B (2 Des 2026) · ketukan ganda (dom.js delegasi ASLI di jsc: akar & elemen tiruan, jam & setTimeout tiruan): selama janji penangan sebuah kunci
     ketukan (nama aksi + data-*, tanpa data-aksi/enter/ketik) belum selesai, ketukan/Enter berkunci sama ditahan dan hanya mengirim 'aksi-ditahan';
     penahan lepas pada hasil apa pun / ditolak / katup 60 detik bertanda; ketikan & penangan sinkron tidak pernah ditahan; app.js memberi kabar sebentar.
+  · KD-5 (8 Des 2026) · gambar ulang kotak isian (dom.js morfAnak/morfSimpul ASLI, simpul tiruan berbendera "sudah diubah" seperti peramban): kotak
+    panjang (TEXTAREA) yang tidak sedang diketik tetap berisi teks keadaan sesudah gambar ulang; yang sedang diketik tidak disentuh; INPUT tetap
+    mengikuti atribut value.
 
     python3 alat-uji/uji_kabar_antre.py            → N lulus · 0 gagal
     python3 alat-uji/uji_kabar_antre.py --kontrol  → kerusakan wajib ketahuan (keluar 3 kalau ada yang diam)
@@ -251,12 +254,79 @@ print(J({ cek: CEK }));
 """
 
 
+# ---- KD-5 (8 Des 2026) · gambar ulang kotak isian: dom.js morfAnak/morfSimpul ASLI atas simpul tiruan yang meniru peramban — kotak isian punya
+# bendera "sudah diubah" (dirty): selama belum, .value = teks anak (TEXTAREA) / atribut value (INPUT); begitu .value disetel, teks anak / atribut tidak
+# lagi mengubahnya. Teks contoh, bukan data toko.
+MORF = r"""
+var CEK = [], J = JSON.stringify;
+function ok(nama, syarat, ket) { CEK.push([nama, !!syarat, syarat ? '' : String(ket || '')]); }
+function __saudara(n) { Object.defineProperty(n, 'nextSibling', { get: function () { var p = n.parentNode; return p ? (p.childNodes[p.childNodes.indexOf(n) + 1] || null) : null; } }); return n; }
+function Teks(s) { return __saudara({ nodeType: 3, nodeName: '#text', nodeValue: s, parentNode: null }); }
+function El(nama, atr, anak) {
+  var e = __saudara({ nodeType: 1, nodeName: nama, _atr: [], childNodes: [], parentNode: null });
+  Object.keys(atr || {}).forEach(function (k) { e._atr.push({ name: k, value: String(atr[k]) }); });
+  Object.defineProperty(e, 'attributes', { get: function () { return e._atr.slice(); } });
+  Object.defineProperty(e, 'firstChild', { get: function () { return e.childNodes[0] || null; } });
+  Object.defineProperty(e, 'textContent', { get: function () { return e.childNodes.map(function (c) { return c.nodeType === 3 ? c.nodeValue : c.textContent; }).join(''); } });
+  e.getAttribute = function (k) { var a = e._atr.filter(function (x) { return x.name === k; })[0]; return a ? a.value : null; };
+  e.hasAttribute = function (k) { return e._atr.some(function (x) { return x.name === k; }); };
+  e.setAttribute = function (k, v) { var a = e._atr.filter(function (x) { return x.name === k; })[0]; if (a) a.value = String(v); else e._atr.push({ name: k, value: String(v) }); };
+  e.removeAttribute = function (k) { e._atr = e._atr.filter(function (x) { return x.name !== k; }); };
+  e.insertBefore = function (n, ref) { if (n.parentNode) n.parentNode.removeChild(n); var i = ref ? e.childNodes.indexOf(ref) : e.childNodes.length; e.childNodes.splice(i, 0, n); n.parentNode = e; return n; };
+  e.removeChild = function (n) { var i = e.childNodes.indexOf(n); if (i >= 0) e.childNodes.splice(i, 1); n.parentNode = null; return n; };
+  if (nama === 'TEXTAREA' || nama === 'INPUT') {
+    var kotor = false, isi = '';
+    Object.defineProperty(e, 'value', { get: function () { return kotor ? isi : (nama === 'TEXTAREA' ? e.textContent : (e.getAttribute('value') || '')); }, set: function (v) { kotor = true; isi = String(v); } });
+  }
+  (anak || []).forEach(function (c) { e.insertBefore(c, null); });
+  return e;
+}
+function __klon(n) { return n.nodeType === 3 ? Teks(n.nodeValue) : El(n.nodeName, n._atr.reduce(function (o, a) { o[a.name] = a.value; return o; }, {}), n.childNodes.map(__klon)); }
+document.importNode = function (n) { return __klon(n); };
+document.activeElement = null;
+// layar tinjauan bulanan (contoh): dua kotak panjang + satu kotak angka; keadaan layar membawa isinya (anak pohon baru dimorf ke anak akar)
+function layar(jalan, macet, angka) {
+  return El('DIV', {}, [El('TEXTAREA', { 'data-ketik': 'tjKetik', 'data-kolom': 'jalan' }, [Teks(jalan)]), El('TEXTAREA', { 'data-ketik': 'tjKetik', 'data-kolom': 'macet' }, [Teks(macet)]),
+    El('INPUT', angka === null ? { 'data-ketik': 'x' } : { 'data-ketik': 'x', value: angka })]);
+}
+var A = El('DIV', {}, []); morfAnak(A, layar('', '', '10'));
+var T1 = A.childNodes[0], T2 = A.childNodes[1], I1 = A.childNodes[2];
+// M1 · owner mengetik di kotak pertama (keadaan ikut), lalu pindah & mengetik di kotak kedua → gambar ulang selagi kotak pertama tidak difokus
+document.activeElement = T1; T1.value = 'Listrik naik karena freezer baru'; morfAnak(A, layar('Listrik naik karena freezer baru', '', '10'));
+document.activeElement = T2; T2.value = 'Pemasok contoh telat'; morfAnak(A, layar('Listrik naik karena freezer baru', 'Pemasok contoh telat', '10'));
+ok('KD-5 M1: isi kotak panjang yang TIDAK sedang diketik tetap tampak sesudah gambar ulang (dulu kosong begitu pindah ke kotak lain)',
+  T1.value === 'Listrik naik karena freezer baru' && T2.value === 'Pemasok contoh telat', J([T1.value, T2.value]));
+// M2 · catatan lama dibuka (kotak baru, belum pernah diketik) lalu layar digambar ulang karena hal lain
+var B = El('DIV', {}, []); document.activeElement = null; morfAnak(B, layar('Langkah lama: buka laci jam tujuh', '', '10'));
+var U1 = B.childNodes[0]; morfAnak(B, layar('Langkah lama: buka laci jam tujuh', '', '12'));
+ok('KD-5 M2: catatan lama yang baru dibuka tetap berisi sesudah gambar ulang — owner menambah kalimat DI BELAKANG isi lama, bukan di kotak yang tampak kosong',
+  U1.value === 'Langkah lama: buka laci jam tujuh', J(U1.value));
+// M3 · keadaan mengganti isi (mis. catatan lain dipilih) → kotak yang tidak difokus ikut berganti, termasuk yang sudah pernah diketik
+morfAnak(A, layar('Catatan bulan lain', '', '10'));
+ok('KD-5 M3: isi kotak panjang mengikuti keadaan yang berganti (kotak yang sudah pernah diketik pun)', T1.value === 'Catatan bulan lain' && T2.value === '', J([T1.value, T2.value]));
+// M4 · kotak yang SEDANG diketik tidak disentuh
+document.activeElement = T2; T2.value = 'sedang diketik'; morfAnak(A, layar('Catatan bulan lain', 'isi lama keadaan', '10'));
+ok('KD-5 M4: kotak panjang yang sedang diketik tidak ditimpa (isi & kursornya milik pemakai)', T2.value === 'sedang diketik', J(T2.value));
+// M5 · INPUT tetap mengikuti atribut value
+document.activeElement = null; morfAnak(A, layar('Catatan bulan lain', 'isi lama keadaan', '25')); var i5a = I1.value; morfAnak(A, layar('Catatan bulan lain', 'isi lama keadaan', null));
+ok('KD-5 M5: kotak isian satu baris (INPUT) tetap mengikuti atribut value — 25, lalu kosong saat atributnya hilang', i5a === '25' && I1.value === '' && T2.value === 'isi lama keadaan', J([i5a, I1.value, T2.value]));
+print(J({ cek: CEK }));
+"""
+
+
+def periksa_morf(t):
+    out, err = jsc(bundel_baru.PRELUDE + '\n' + bundel_baru.polos(t[DOM]) + '\n' + MORF)
+    try: H = json.loads(out.split('\n')[-1])
+    except Exception: return [('jsc jalan (gambar ulang kotak isian)', False, (err or out)[:600])]
+    return [(n, ok, k) for n, ok, k in H['cek']]
+
+
 def periksa_ketuk(t):
     js = bundel_baru.PRELUDE + '\n' + bundel_baru.polos(t[DOM]) + '\n' + KETUK
     out, err = jsc(js)
     try: H = json.loads(out.split('\n')[-1])
     except Exception: return [('jsc jalan (ketukan ganda)', False, (err or out)[:600])]
-    c = [(n, ok, k) for n, ok, k in H['cek']]
+    c = [(n, ok, k) for n, ok, k in H['cek']] + periksa_morf(t)
     c.append(("app.js: ketukan yang ditahan diberi kabar sebentar (pendengar 'aksi-ditahan' → kabarSebentar), tidak diam",
               re.search(r"document\.addEventListener\('aksi-ditahan',\s*\(\)\s*=>\s*kabarSebentar\('", t['baru/js/app.js']) is not None, ''))
     return c
@@ -300,6 +370,10 @@ def periksa(t):
     c.append(('Jual › batalkan nota & retur tanpa nota: kabar lewat kabarKiriman (antre = menunggu server), tidak ada lagi "SIMULASI —" buatan sendiri untuk kiriman',
               "kabar: kabarKiriman(h, 'Nota dibatalkan — '" in jl and "(h && h.simulasi ? 'SIMULASI — ' : '') + r.patch.kabar" not in jl, ''))
     app = t['baru/js/app.js']
+    # JLC-8: simpan setelan label (Jual › Label & kartu › Atur label) lewat penolong tulisUmum (kabarKiriman) — dulu set(r.patch) polos: tanpa sinyal tetap "disimpan"
+    lb = potong(jl, r'\n(    aksi\.lbAturSimpan = .*?\n)')
+    c.append(('Jual › Atur label: simpan setelan label lewat tulisUmum (kabarKiriman → tanpa sinyal "menunggu server"), bukan set(r.patch) polos',
+              'return tulisUmum(LB.susunAturLabel(a, tkWaktu()));' in lb and 'set(r.patch)' not in lb and 'await tulisDokumen' not in lb, lb[:200]))
     c.append(('app.js: layar Pelanggan ikut digambar ulang saat keadaan sambungan berubah (pilnya ikut berganti)', re.search(r'const GAMBAR_STATUS = \[[^\]]*\bpelanggan\.gambar\b', app) is not None, ''))
     # paket B (2 Des 2026): handler Jual yang menulis langsung — kabar menyimpan dipasang SEBELUM await tulisDokumen
     for nama, pola in (('catatReturTanpa', r'\n    catatReturTanpa: async \(\) => \{\n(.*?)\n    \},\n'), ('catatRetur', r'\n    catatRetur: async \(\) => \{\n(.*?)\n    \},\n'),
@@ -330,6 +404,7 @@ KONTROL = [
     ('panel isi ulang wadah (Jual) kembali ke kabar lama', {'baru/js/layar/jual.js': [("set(Object.assign({}, r.patch, { kabar: kabarKiriman(x, r.patch.kabar) })); return true; }", "set(Object.assign({}, r.patch, { kabar: (x && x.simulasi ? 'SIMULASI — ' : '') + r.patch.kabar })); return true; }")]}),
     ('Menu lanjutkan bertahap berkata selesai polos', {'baru/js/layar/menu.js': [("kabarKiriman(r, 'Kiriman bertahap selesai (' + (r.total || 0) + ' tahap)')", "'Kiriman bertahap selesai (' + (r.total || 0) + ' tahap)'")]}),
     ('Jual tulisUmum kembali ke kabar lama', {'baru/js/layar/jual.js': [("      if (h && h.gagal) return set({ kabar: 'DITOLAK: ' + h.pesan, kabarAwas: true });\n      set(Object.assign({}, r.patch, { kabar: kabarKiriman(h, r.patch.kabar) }));\n    } catch (e) { set({ kabar: 'GAGAL menulis: '", "      if (h && h.gagal) return set({ kabar: 'DITOLAK: ' + h.pesan, kabarAwas: true });\n      set(Object.assign({}, r.patch, { kabar: (h && h.simulasi ? 'SIMULASI — ' : '') + r.patch.kabar }));\n    } catch (e) { set({ kabar: 'GAGAL menulis: '")]}),
+    ('JLC-8: Atur label kembali set(r.patch) polos sesudah tulisDokumen', {'baru/js/layar/jual.js': [("    aksi.lbAturSimpan = () => { const a = S().lbAtur; if (!a) return; return tulisUmum(LB.susunAturLabel(a, tkWaktu())); };", "    aksi.lbAturSimpan = async () => { const a = S().lbAtur; if (!a) return; const r = LB.susunAturLabel(a, tkWaktu()); if (r.tolak) return set({ kabar: r.tolak, kabarAwas: true }); const hsl = await tulisDokumen(r.dokumen); if (hsl && hsl.gagal) return set({ kabar: 'DITOLAK: ' + hsl.pesan, kabarAwas: true }); set(r.patch); };")]}),
     ('Jual tarik balik rincian kembali ke kabar lama', {'baru/js/layar/jual.js': [("{ kabar: kabarKiriman(h, r.patch.kabar + (h && h.potongan > 1 ? ' (dikirim ' + h.potongan + ' tahap)' : '')) }", "{ kabar: r.patch.kabar }")]}),
     ('Jual batalkan nota kembali ke kabar lama', {'baru/js/layar/jual.js': [("kabar: kabarKiriman(h, 'Nota dibatalkan — '", "kabar: ('Nota dibatalkan — '")]}),
     ('bertahap di mode cadangan kehilangan tanda simulasi', {'baru/js/data/toko.js': [("    if (h && h.simulasi) simulasi = true;\n", '')]}),
@@ -361,6 +436,10 @@ KONTROL = [
     ('Jual catatRetur: kabar menyimpan sesudah await (terlambat)', {'baru/js/layar/jual.js': [("      if (r.ikat) { const p = L.ikatTukar(S(), r.ikat); if (p.kabar) return set(p); return set(Object.assign({}, r.patch, p)); }\n      set({ kabar: KABAR_MENYIMPAN, kabarAwas: false });", "      if (r.ikat) { const p = L.ikatTukar(S(), r.ikat); if (p.kabar) return set(p); return set(Object.assign({}, r.patch, p)); }\n      void 0;")]}),
     ('Jual pita lembar kembali hanya untuk DITOLAK', {'baru/js/layar/jual.js': [("(s.kabar && (s.kabarAwas || s.kabar === KABAR_MENYIMPAN) ? h`<div class=\"pita-info ${s.kabarAwas ? 'awas' : ''}\" data-k=\"kabar-${k}\">", "(s.kabar && s.kabarAwas ? h`<div class=\"pita-info ${s.kabarAwas ? 'awas' : ''}\" data-k=\"kabar-${k}\">")]}),
     ('panel Antar tanpa pita kabar di lembar', {'baru/js/layar/antar-panel.js': [("' · surat jalan lahir bersama notanya (Bayar › Antar)')}\n        ${pitaKabar(s)}\n", "' · surat jalan lahir bersama notanya (Bayar › Antar)')}\n")]}),
+    # KD-5 (8 Des 2026) · gambar ulang kotak isian
+    ('KD-5: TEXTAREA kembali membaca atribut value (kotak panjang dikosongkan)', {DOM: [("    const v = lama.nodeName === 'TEXTAREA' ? baru.textContent : (baru.getAttribute('value') || '');", "    const v = baru.getAttribute('value') || '';")]}),
+    ('KD-5: INPUT ikut membaca teks anak (atribut value diabaikan)', {DOM: [("    const v = lama.nodeName === 'TEXTAREA' ? baru.textContent : (baru.getAttribute('value') || '');", "    const v = baru.textContent;")]}),
+    ('KD-5: kotak yang sedang diketik ikut ditimpa', {DOM: [("  if ((lama.nodeName === 'INPUT' || lama.nodeName === 'TEXTAREA') && !fokus) {", "  if (lama.nodeName === 'INPUT' || lama.nodeName === 'TEXTAREA') {")]}),
     ('(j) app.js tidak mendengar aksi-ditahan', {'baru/js/app.js': [("document.addEventListener('aksi-ditahan', () => kabarSebentar(", "document.addEventListener('aksi-ditahan-x', () => kabarSebentar(")]}),
 ]
 

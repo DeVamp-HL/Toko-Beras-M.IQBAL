@@ -452,6 +452,134 @@ SENGAJA = [
 ]
 
 
+# Perubahan MESIN yang disengaja (mesin beku dibuka atas izin owner) dan belum ada di main. Gesernya tidak bisa disamakan dari keluaran saja, jadi kode
+# CABANG dijalankan lagi dengan tambalan yang mengembalikan perilaku main (teks persis, wajib tepat 1× di bundel). Tiap tambalan, berurutan: geser
+# "cabang → cabang dibalik" diperiksa syaratnya (jalur yang boleh bergeser + besar gesernya), lalu cabang yang sudah dibalik SEMUA wajib byte-sama
+# dengan main — tidak ada geser uang lain yang ikut menumpang. Hilang sendiri sesudah merge (penandanya ada di main).
+def _beda_jalur(a, b, jalur=''):
+    if isinstance(a, dict) and isinstance(b, dict):
+        return [x for k in sorted(set(a) | set(b)) for x in _beda_jalur(a.get(k), b.get(k), jalur + '.' + k)]
+    if isinstance(a, list) and isinstance(b, list) and len(a) == len(b):
+        return [x for i, (p, q) in enumerate(zip(a, b)) for x in _beda_jalur(p, q, jalur + '[%d]' % i)]
+    return [] if json.dumps(a, sort_keys=True) == json.dumps(b, sort_keys=True) else [(jalur, a, b)]
+
+
+def _angka(x):
+    return isinstance(x, (int, float)) and not isinstance(x, bool)
+
+
+def _catatan_sama(cx, cy, nx, ny, kolom):
+    """kalimat neraca cabang = kalimat dibalik sesudah angka kolom yang memang bergeser ditulis ulang dengan angka sisi dibalik (format RP())."""
+    if not isinstance(cx, str) or not isinstance(cy, str): return cx == cy
+    for k in kolom:
+        if _angka(nx.get(k)) and _angka(ny.get(k)): cx = cx.replace(_rp(nx[k]), _rp(ny[k]))
+    return cx == cy
+
+
+def _periksa_geser(c, b, aturan):
+    """tiap jalur yang berbeda c (cabang) vs b (dibalik) wajib cocok satu aturan (pola, fungsi(i) → geser angka yang diharapkan | 'teks') dan gesernya
+    persis (±0,5). Jalur lain yang berbeda = cacat. → daftar cacat."""
+    cacat = []
+    for j, y, x in _beda_jalur(b, c):
+        for pola, harap in aturan:
+            m = re.match(pola, j)
+            if not m: continue
+            g = m.group(1) if m.groups() else None
+            h = harap(int(g) if g else None, j)
+            if h == 'teks' or h is True: break
+            if not (_angka(x) and _angka(y) and _angka(h) and abs((x - y) - h) < 0.5): cacat.append('%s bergeser %s, harap %s' % (j, (x - y) if _angka(x) and _angka(y) else '?', h))
+            break
+        else:
+            cacat.append('%s ikut berubah (tidak boleh)' % j)
+    return cacat
+
+
+def _sbw7_bulan(cad):
+    """bulan yang BOLEH bergeser oleh SBW-7, dihitung ulang dari cadangan: ada retur UTUH yang modal kembalinya tidak tersimpan (tanpa hppKembali angka)
+    — dinilai buku sampai hari retur, bukan buku hari ini — atau retur utuh bukan karung yang menyimpannya (main mengabaikan kolom itu)."""
+    out = set()
+    for r in cad.get('retur') or []:
+        if r.get('kondisi') != 'utuh' or not r.get('tanggal'): continue
+        if not _angka(r.get('hppKembali')) or r.get('jenisAsal') != 'karung': out.add(str(r['tanggal'])[:7])
+    return out
+
+
+def _syarat_sbw7(c, b, cad, **_):
+    """SBW-7 (owner 8 Des 2026) modal retur utuh = modal SAAT retur. Per bulan d = geser modal retur (L.returHpp); hpp −d; margin, laba bersih, laba mesin,
+    diterima tunai, baris tangga +d; neraca: laba kumulatif & menurut mesin +Σd sampai akhir bulan itu, beda belum terjelaskan −Σd, kalimatnya hanya
+    berganti angka. Omzet, nilai stok, harta, kewajiban TIDAK bergeser. d ≠ 0 hanya di bulan yang punya retur utuh tanpa modal tersimpan."""
+    L = lambda o, i: ((o.get('laba') or [None])[i] or {}).get('L') or {}
+    d = [((L(c, i).get('returHpp') or 0) - (L(b, i).get('returHpp') or 0)) for i in range(len(c.get('bulan') or []))]
+    kum = [sum(d[i:]) for i in range(len(d))]   # bulan[0] = bulan berjalan → kumulatif sampai akhir bulan i = bulan i dan yang lebih tua
+    boleh = _sbw7_bulan(cad); cacat = []
+    for i, k in enumerate(c.get('bulan') or []):
+        if abs(d[i]) >= 0.5 and k not in boleh: cacat.append('bulan %s bergeser tanpa retur utuh bermodal kosong' % k)
+        if abs(d[i]) >= 0.5 and abs(((L(c, i).get('labaBersih') or 0) - (L(b, i).get('labaBersih') or 0)) - d[i]) >= 0.5: cacat.append('laba bersih %s tidak ikut geser modal retur' % k)
+    nr = lambda o, i: (o.get('neraca') or [None] * (i + 1))[i] or {}
+    aturan = [
+        (r'^\.laba\[(\d+)\]\.(?:L\.returHpp|L\.margin|L\.labaBersih|L\.labaMesin|margin|labaBersih|tunai|terjun\[\d+\]\.n)$', lambda i, j: d[i]),
+        (r'^\.laba\[(\d+)\]\.L\.hpp$', lambda i, j: -d[i]),
+        (r'^\.inti\[(\d+)\]\.(?:margin|labaBersih)$', lambda i, j: d[i]), (r'^\.inti\[(\d+)\]\.hpp$', lambda i, j: -d[i]),
+        (r'^\.labaMesin\[(\d+)\]\.(?:returHpp|margin|labaBersih)$', lambda i, j: d[i]), (r'^\.labaMesin\[(\d+)\]\.hpp$', lambda i, j: -d[i]),
+        (r'^\.neraca\[(\d+)\]\.(?:labaKum|menurutMesin)$', lambda i, j: kum[i]), (r'^\.neraca\[(\d+)\]\.selisihBuku$', lambda i, j: -kum[i]),
+        (r'^\.neraca\[(\d+)\]\.catatan$', lambda i, j: 'teks' if _catatan_sama(nr(c, i).get('catatan'), nr(b, i).get('catatan'), nr(c, i), nr(b, i), ('menurutMesin', 'selisihBuku')) else 'kalimat'),
+    ]
+    return cacat + _periksa_geser(c, b, aturan)
+
+
+MEREK = r"""
+var kini = new Date(Date.now()); var bulan = daftarBulan(kini, 36).map(function (b) { return b.key || b; });
+var akhirBulan = function (k) { var d = new Date(Number(k.slice(0, 4)), Number(k.slice(5, 7)), 0); return k + '-' + String(d.getDate()).padStart(2, '0'); };
+var per = function (s) { var st = hitungStokKarungPerMerk(s); var o = {}; Object.keys(st).forEach(function (m) { o[m] = [Math.round((st[m].sisaKg || 0) * 1000) / 1000, (st[m].sisaKg || 0) * (st[m].hppTerakhirPerKg || 0)]; }); return o; };
+print(JSON.stringify({ bulan: bulan, akhir: bulan.map(function (k) { return akhirBulan(k); }), per: bulan.map(function (k) { return per(akhirBulan(k)); }), kini: per() }));
+"""
+
+
+def _fifo_mulai(cad):
+    """hari pertama saklar modal FIFO (aturanToko/catatStok: modalFifoMulai & masa) — sebelum itu buku wadah tetap rata-rata di kedua sisi."""
+    a = [x for x in cad.get('aturanToko') or [] if x.get('id') == 'catatStok']
+    t = [str(a[0].get('modalFifoMulai') or '')] + [str((m or {}).get('mulai') or '') for m in (a[0].get('modalFifoMasa') or [])] if a else []
+    t = [x for x in t if re.match(r'^\d{4}-\d{2}-\d{2}$', x)]
+    return min(t) if t else None
+
+
+def _syarat_sbw3(c, b, cad, merek_c=None, merek_b=None, **_):
+    """SBW-3 (owner 8 Des 2026) buku wadah ikut FIFO. Hanya NILAI buku 'Wadah <nama>' yang bergeser (kg semua buku & nilai buku lain sama, per akhir
+    bulan dan hari ini — mesin hitungStokKarungPerMerk kedua sisi); s = geser nilai karung di neraca = Σ geser nilai buku wadah; stok, harta, aset, laba
+    ditahan, total, beda belum terjelaskan +s; laba, inti, omzet, kewajiban TIDAK bergeser; bulan yang berakhir sebelum saklar FIFO tidak bergeser."""
+    cacat = []
+    nr = lambda o, i: ((o.get('neraca') or [None] * (i + 1))[i] or {})
+    s = [((nr(c, i).get('N') or {}).get('nilaiSack') or 0) - ((nr(b, i).get('N') or {}).get('nilaiSack') or 0) for i in range(len(c.get('bulan') or []))]
+    sk = ((c.get('neracaKini') or {}).get('nilaiSack') or 0) - ((b.get('neracaKini') or {}).get('nilaiSack') or 0)
+    mulai = _fifo_mulai(cad)
+    if merek_c is None or merek_b is None: return ['nilai per buku tidak terbaca']
+    for i, (pc, pb) in enumerate(list(zip(merek_c['per'], merek_b['per'])) + [(merek_c['kini'], merek_b['kini'])]):
+        harap = s[i] if i < len(s) else sk; nama = merek_c['bulan'][i] if i < len(s) else 'hari ini'
+        if set(pc) != set(pb): cacat.append('%s: daftar buku berbeda' % nama); continue
+        gw = 0
+        for m in pc:
+            if pc[m][0] != pb[m][0]: cacat.append('%s: kg buku %s bergeser' % (nama, m))
+            if m.startswith('Wadah '): gw += pc[m][1] - pb[m][1]
+            elif abs(pc[m][1] - pb[m][1]) >= 0.5: cacat.append('%s: nilai buku bukan wadah %s bergeser' % (nama, m))
+        if abs(gw - harap) >= 1: cacat.append('%s: geser nilai karung %s ≠ Σ geser buku wadah %s' % (nama, harap, round(gw)))
+        if i < len(s) and abs(harap) >= 0.5 and (not mulai or merek_c['akhir'][i] < mulai): cacat.append('%s: bergeser sebelum saklar FIFO (%s)' % (nama, mulai))
+    aturan = [
+        (r'^\.neraca\[(\d+)\]\.(?:N\.nilaiSack|N\.stok|N\.total|aset|labaDitahan|total|selisihBuku|harta\[\d+\]\.n|pasiva\[\d+\]\.n)$', lambda i, j: s[i]),
+        (r'^\.neracaKini\.(?:nilaiSack|stok|total)$', lambda i, j: sk),
+        (r'^\.neraca\[(\d+)\]\.catatan$', lambda i, j: 'teks' if _catatan_sama(nr(c, i).get('catatan'), nr(b, i).get('catatan'), nr(c, i), nr(b, i), ('aset', 'labaDitahan', 'selisihBuku')) else 'kalimat'),
+    ]
+    return cacat + _periksa_geser(c, b, aturan)
+
+
+BALIK = [
+    ('SBW-7 modal retur utuh = modal saat retur', 'baru/js/mesin/pembantu.js', 'if (r.tanggal) { stokKrg = ingatStokKarung(r.tanggal); stokKem = ingatStokKemasan(r.tanggal); }',
+     [("    if (typeof r.hppKembali === 'number' && isFinite(r.hppKembali)) return Math.round(r.hppKembali);\n    if (r.tanggal) { stokKrg = ingatStokKarung(r.tanggal); stokKem = ingatStokKemasan(r.tanggal); }\n",
+       "    if (r.jenisAsal === 'karung' && typeof r.hppKembali === 'number' && isFinite(r.hppKembali)) return Math.round(r.hppKembali);\n")], _syarat_sbw7, False),
+    ('SBW-3 buku wadah ikut modal FIFO', 'baru/js/mesin/modal-fifo.js', "buku 'Wadah <nama>' tidak lagi dilewati",
+     [("  Object.keys(hasil).forEach((merk) => {\n", "  Object.keys(hasil).forEach((merk) => {\n    if (/^Wadah /.test(String(merk || ''))) return;\n")], _syarat_sbw3, True),
+]
+
+
 def asap_global(p):
     """Laporan semua bulan dengan kode CABANG vs kode MAIN (git archive) — harus byte-sama (kecuali perubahan SENGAJA yang belum ada di main,
     masing-masing dengan syarat uangnya). → (sama, keterangan)."""
@@ -467,6 +595,28 @@ def asap_global(p):
         main, e2 = jalan(jam + bundel_baru.bundel(utama_) + '\nvar CAD = ' + cad + ';\n' + GLOBAL)
         if cabang is None or main is None: return None, 'JSC JATUH: ' + (e1 or e2)[-300:]
         dipakai = []
+        js_c = bundel_baru.bundel(modul); cad_o = json.loads(cad)
+        for nama, berkas, penanda, tambal, syarat, perlu_merek in BALIK:
+            pm = os.path.join(tmp, berkas); pc = os.path.join(AKAR, berkas)
+            if not (os.path.exists(pm) and penanda not in open(pm, encoding='utf-8').read() and penanda in open(pc, encoding='utf-8').read()): continue
+            js_b = js_c
+            for a, b in tambal:
+                if js_b.count(a) != 1: return False, 'perubahan mesin sengaja "%s": jangkar tambalan balik %d× (wajib 1×)' % (nama, js_b.count(a))
+                js_b = js_b.replace(a, b)
+            dibalik, e3 = jalan(jam + js_b + '\nvar CAD = ' + cad + ';\n' + GLOBAL)
+            if dibalik is None: return None, 'JSC JATUH (balik %s): %s' % (nama, e3[-300:])
+            mk = {}
+            if perlu_merek:
+                mk['merek_c'], e4 = jalan(jam + js_c + '\nvar CAD = ' + cad + ';\nObject.keys(CAD).forEach(function (n) { if (Array.isArray(CAD[n])) pasok(n, CAD[n]); });\n' + MEREK)
+                mk['merek_b'], e5 = jalan(jam + js_b + '\nvar CAD = ' + cad + ';\nObject.keys(CAD).forEach(function (n) { if (Array.isArray(CAD[n])) pasok(n, CAD[n]); });\n' + MEREK)
+                if mk['merek_c'] is None or mk['merek_b'] is None: return None, 'JSC JATUH (nilai per buku %s): %s' % (nama, (e4 or e5)[-300:])
+            salah = syarat(cabang, dibalik, cad_o, **mk)
+            if salah: return False, 'perubahan mesin sengaja "%s" menggeser uang di luar syaratnya: %s' % (nama, '; '.join(salah[:4]))
+            # syarat tidak boleh diam: geser palsu 1.000 di omzet hari ini (tidak boleh bergeser oleh perubahan mesin mana pun) wajib ketahuan
+            palsu = json.loads(json.dumps(cabang)); o = palsu.get('omzet') or {}
+            if not (isinstance(o, dict) and o.get('daftar')) or not syarat(dict(palsu, omzet=dict(o, daftar=[dict(o['daftar'][0], omzet=(o['daftar'][0].get('omzet') or 0) + 1000)] + o['daftar'][1:])), dibalik, cad_o, **mk):
+                return False, 'syarat perubahan mesin "%s" DIAM (geser palsu omzet tidak ketahuan)' % nama
+            cabang, js_c = dibalik, js_b; dipakai.append(nama + ' (mesin dibalik, geser sesuai syarat)')
         for nama, berkas, penanda, samakan, syarat in SENGAJA:
             pm = os.path.join(tmp, berkas); pc = os.path.join(AKAR, berkas)
             if os.path.exists(pm) and penanda not in open(pm, encoding='utf-8').read() and penanda in open(pc, encoding='utf-8').read():
@@ -489,12 +639,12 @@ RUSAK = {
     'nama kelas lolos di barang masuk': ("kelas[merk.split(' \\u00b7 ')[0]] && !namaLama[merk] ?", "false ?"),
     'ganti nama wadah tidak membawa isi': ("  else if (K.diketahui) dokumen.push({ koleksi: 'wadahLiteran', data: { id: w.idUnik(), tanggal: w.tanggal, jam: w.jam, wadah: B, tipe: 'isi'", "  else if (false) dokumen.push({ koleksi: 'wadahLiteran', data: { id: w.idUnik(), tanggal: w.tanggal, jam: w.jam, wadah: B, tipe: 'isi'"),
     'ganti nama wadah tanpa harga liter (chip hilang dari rak)': ("if (hL && Number(hL.hargaPerLiter) > 0 && !hB) dokumen.push(", "if (false) dokumen.push("),
-    'struk memecah satu takaran jadi beberapa baris': ("gabungTakaran(nota.baris).forEach((p) => {   // putaran 27", "nota.baris.forEach((p) => {   // putaran 27"),
+    'struk memecah satu takaran jadi beberapa baris': ("gabungTakaran(hidup).forEach((p) => {   // putaran 27", "hidup.forEach((p) => {   // putaran 27"),
     'rinci karcis tidak memecah literan wadah': ("pecahItemsWadah(s.keranjang.map((b) => Object.assign({}, b.trx)), s).forEach((t) => {", "s.keranjang.map((b) => Object.assign({}, b.trx)).forEach((t) => {"),
     'langit-langit literan wadah mengabaikan buku merek asal': ("const kg = tot > 0 ? Math.min.apply(null, K.positif.map((x) => bebasBuku(x.merk) / (x.kg / tot))) : bebasBuku(wbMerkCadangan(W));", "const kg = 999999;"),
     'kelebihan dari isi wadah hilang (tidak dipotong dari karung di belakang)': ("if (lewat > 0) { const m = wbMerkCadangan(W);", "if (false) { const m = wbMerkCadangan(W);"),
     'baris internal tanpa pengikat takaranId': ("    if (t._takaran) d.takaranId = takaranPertama[t._takaran] || (takaranPertama[t._takaran] = String(d.id));   // pengikat baris internal satu takaran (struk menggabung)", ""),
-    'modal baris internal dibagi rata dari modal wadah (bukan merek asal)': ("r.hppTotalSaatJual = Math.round(x.kg * modalRataPerKg(stok[x.merk]))", "r.hppTotalSaatJual = Math.round(t.hppTotalSaatJual * x.kg / kgTot)"),
+    'modal baris internal dibagi rata dari modal wadah (bukan merek asal)': ("r.hppTotalSaatJual = Math.round(hppKeluar(stok[x.merk], x.kg))", "r.hppTotalSaatJual = Math.round(t.hppTotalSaatJual * x.kg / kgTot)"),
     'ganti nama wadah meninggalkan kolam karung lama (terhitung dua kali)': ("  sesudah.forEach((k) => { if (k.lokasi === B) return;", "  [].forEach((k) => { if (k.lokasi === B) return;"),
     'hapus harga liter tanpa ketukan kedua': ("if (!yakin) return { tolak: 'Hapus harga liter '", "if (false) return { tolak: 'Hapus harga liter '"),
     'harga liter wadah yang masih dipakai rak ikut bisa dihapus': ("const x = hgLiteran(S).tidakDipakai.find((t) => t.merk === m);", "const x = { merk: m, harga: 0 };"),
