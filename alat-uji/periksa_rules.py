@@ -2852,6 +2852,10 @@ TP_JAGA = dict({'id': TP_ID, 'tanggal': '2026-10-09', 'jam': '07:58', 'pada': '2
 TP_BUKTI_ID = 'fb-uji-1'
 TP_BUKTI = dict({'id': TP_BUKTI_ID, 'tugasId': '1764000000001.7', 'tanggal': '2026-10-09', 'jam': '10:00', 'jenis': 'image/jpeg', 'base64': 'QUJD', 'byte': 3, 'lebar': 1, 'tinggi': 1}, **TP_ATR)
 DB_JG = {'jagaLog/' + TP_ID: TP_JAGA}; DB_BK = {'fotoBukti/' + TP_BUKTI_ID: TP_BUKTI}
+# v29 (ARS-3): staf boleh MEMBACA SATU dokumen buatannya sendiri (★AR1/★AR2/★AR5). ★TP20/★TP25 menguji "staf membaca absen jaga / foto bukti" yang wajib DITOLAK
+# di semua versi — dokumennya buatan akun LAIN, supaya kasusnya tetap benar sesudah v29 (emulator membaca resource.data.olehUid sungguhan).
+TP_ATR_LAIN = dict(TP_ATR, oleh='UJI LAIN', olehUid='uid-uji-lain', diubahOleh='UJI LAIN', diubahOlehUid='uid-uji-lain')
+DB_JG_LAIN = {'jagaLog/' + TP_ID: dict(TP_JAGA, **TP_ATR_LAIN)}; DB_BK_LAIN = {'fotoBukti/' + TP_BUKTI_ID: dict(TP_BUKTI, **TP_ATR_LAIN)}
 WAJIB_V27 = ['★TP1', '★TP2', '★TP3']
 KASUS_V27 = [
     ('★TP1', 'owner mencatat absen jaga', 'owner', 'create', 'jagaLog', TP_ID, dict(TP_JAGA, oleh='Owner', olehUid='uid-uji'), None, True, 0),
@@ -2873,12 +2877,12 @@ KASUS_V27 = [
     ('★TP17', 'absen jaga membawa kolom lain (hargaTotal)', 'staf', 'create', 'jagaLog', TP_ID, dict(TP_JAGA, hargaTotal=1), None, False, None),
     ('★TP18', 'absen jaga: id beda dari id dokumen', 'staf', 'create', 'jagaLog', TP_ID, dict(TP_JAGA, id='jg-lain'), None, False, None),
     ('★TP19', 'absen jaga: peran owner', 'staf', 'create', 'jagaLog', TP_ID, dict(TP_JAGA, peran='owner'), None, False, None),
-    ('★TP20', 'Penjaga laci membaca absen jaga', 'staf', 'get', 'jagaLog', TP_ID, None, DB_JG, False, None),
+    ('★TP20', 'Penjaga laci membaca absen jaga', 'staf', 'get', 'jagaLog', TP_ID, None, DB_JG_LAIN, False, None),
     ('★TP21', 'Penjaga laci mengubah absen jaga', 'staf', 'update', 'jagaLog', TP_ID, dict(TP_JAGA, jam='09:00'), DB_JG, False, None),
     ('★TP22', 'Penjaga laci mengirim foto bukti', 'staf', 'create', 'fotoBukti', TP_BUKTI_ID, TP_BUKTI, None, True, None),
     ('★TP23', 'foto bukti bukan gambar (text/html)', 'staf', 'create', 'fotoBukti', TP_BUKTI_ID, dict(TP_BUKTI, jenis='text/html'), None, False, None),
     ('★TP24', 'foto bukti tanpa tugasId', 'staf', 'create', 'fotoBukti', TP_BUKTI_ID, dict(TP_BUKTI, tugasId=''), None, False, None),
-    ('★TP25', 'Penjaga laci membaca foto bukti', 'staf', 'get', 'fotoBukti', TP_BUKTI_ID, None, DB_BK, False, None),
+    ('★TP25', 'Penjaga laci membaca foto bukti', 'staf', 'get', 'fotoBukti', TP_BUKTI_ID, None, DB_BK_LAIN, False, None),
     ('★TP26', 'Penjaga laci menghapus foto bukti', 'staf', 'delete', 'fotoBukti', TP_BUKTI_ID, None, DB_BK, False, None),
     ('★TP27', 'Penjaga laci BERHAK membaca foto nota', 'staf', 'get', 'fotoBon', FD_ID, None, dict(DB_FB, **U11_HAK), True, None),
     ('★TP28', 'Penjaga laci TANPA hak membaca foto nota', 'staf', 'get', 'fotoBon', FD_ID, None, DB_FB, False, None),
