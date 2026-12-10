@@ -38,6 +38,32 @@ export function lebihBayarDari(piutang) {
   const bagian = (k) => { const o = orang.filter((x) => x[k] > 0.5); return { n: o.length, jumlah: o.reduce((a, x) => a + x[k], 0), nama: o.map((x) => x.nama) }; };
   return { orang, n: orang.length, jumlah: orang.reduce((a, x) => a + x.lebih, 0), uang: bagian('uang'), hapus: bagian('hapus') };
 }
+/**
+ * Paket 8 Des (owner 5 Des 2026, bagian A): BONUS BEBAS 1, 2, 3, … — kemasan (unit), literan (liter), karung (karung ATAU liter). Satu rumus untuk baris keranjang
+ * dan baris nota (kolomnya sama), dipakai layar Jual (nego-logika: jatah nego, Buku Nego) dan penjaga kiriman (akses.js bonusDalamJatah). Jumlah FISIK (yang keluar
+ * dari stok) = bayar + bonus, dalam satuan baris itu: kemasan jumlahUnit − bonusUnit · literan jumlahLiter − bonusLiter · karung jumlahKarung − bonusKarung; bonus
+ * LITER di baris karung (bonusKg, kg dari kolam merek yang sama) dihitung sebagai pecahan karung = bonusKg ÷ kg per karung baris itu, supaya rumus margin × jatah
+ * tetap satu. Tinggal di sini (modul daun) karena ikut di tiap bundel uji yang memuat akses.js atau nego-logika. → { bayar, bonus } (bonus 0 = tanpa bonus).
+ */
+/** Owner 10 Des 2026 ("Batasi ke otomatis"): persetujuan bonus dari owner tidak melihat kantong. Baris berbonus `disetujui` milik akun staf hanya boleh memakai
+ *  kantong GRATIS yang biayanya tidak melebihi kantong otomatis (aturan lama atas liternya); lebih mahal = harus muat di jatah orangnya (status `jatah`).
+ *  Satu rumus untuk layar Jual (putusan bonus) dan penjaga kiriman (akses.js bonusDalamJatah). biayaKantongOtomatis ditulis bersama kantongDipilih. */
+export function kantongLewatOtomatis(d) {
+  if (!d || !d.kantongDipilih) return false;
+  return Math.round(Number(d.biayaKemasanLiteran) || 0) > Math.round(Number(d.biayaKantongOtomatis) || 0);
+}
+export function bonusBaris(d) {
+  const N = (k) => Number(d && d[k]) || 0;
+  if (!d) return { bayar: 0, bonus: 0 };
+  if (d.jenis === 'kemasan') return { bayar: N('jumlahUnit') - N('bonusUnit'), bonus: N('bonusUnit') };
+  if (d.jenis === 'literan') return { bayar: Math.round((N('jumlahLiter') - N('bonusLiter')) * 1000) / 1000, bonus: N('bonusLiter') };
+  if (d.jenis === 'karung') {
+    const bk = N('bonusKarung'); const kg = N('bonusKg'); const bayar = N('jumlahKarung') - bk;
+    const perKarung = N('jumlahKarung') > 0 ? (N('totalKg') - kg) / N('jumlahKarung') : 0;
+    return { bayar, bonus: bk + (kg > 0 && perKarung > 0 ? kg / perKarung : 0) };
+  }
+  return { bayar: 0, bonus: 0 };
+}
 
 export function hariIniIso(d) {
   d = d || new Date();

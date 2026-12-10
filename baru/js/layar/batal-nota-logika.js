@@ -65,7 +65,10 @@ export function bnPeriksa(kunci) {
   const pesanan = (ambilPesanan() || []).find((ps) => ps && ps.status === 'dibayar' && String(ps.trxIdJual || '') === String(trxId)) || null;
   const statusSebelum = (() => { if (!pesanan) return null; const r = (pesanan.riwayatStatus || []).map((x) => x && x.status).filter(Boolean); for (let i = r.length - 1; i >= 0; i--) if (r[i] !== 'dibayar') return r[i]; return 'diantar'; })();
   // bon: membatalkan nota bon yang sudah dibayar membuat sisa bon orangnya minus — ditolak
-  const bonBerkurang = nota.cara === 'Kredit' ? nota.total - (bb ? bb.nominal : 0) : 0;
+  // JI-4 (sisa bug 4 Des 2026): uang muka pesanan yang dipotong nota ini (uangMukaPesanan di baris pertama) BUKAN bon yang sudah ikut dibayar — uang itu
+  // memang dipegang toko dan sesudah batal kembali jadi uang muka pesanannya. Dulu ikut dihitung bon, jadi nota pesanan ber-DP yang lunas selalu ditolak.
+  const muka = nota.cara === 'Kredit' ? rows.reduce((a, p) => a + (Math.round(Number(p.uangMukaPesanan)) || 0), 0) : 0;
+  const bonBerkurang = nota.cara === 'Kredit' ? Math.max(0, nota.total - (bb ? bb.nominal : 0) - muka) : 0;
   if (bonBerkurang > 0 && nota.nama) {
     const r = hitungPiutang().find((x) => x.kunci === kunciPelanggan(nota.nama)); const sisa = r ? r.sisa : 0;
     if (sisa - bonBerkurang < LEBIH_AMBANG) return { tolak: 'Bon ' + nota.nama + ' tinggal ' + RP(Math.max(0, sisa)) + ' — nota ini (' + RP(bonBerkurang) + ' bon) sudah ikut dibayar. Membatalkannya membuat bon ' + nota.nama + ' minus seolah toko memegang uangnya. Kalau barangnya kembali, catat lewat retur.' };
@@ -78,6 +81,7 @@ export function bnPeriksa(kunci) {
   if (bonBerkurang > 0) akibat.push('Bon ' + (nota.nama || 'pembeli') + ' berkurang ' + RP(bonBerkurang));
   if (bb) akibat.push('Pelunasan saat beli ' + RP(bb.nominal) + ' ikut dicabut');
   if (pesanan) akibat.push('Pesanan ' + (pesanan.namaPelanggan || '') + ' kembali ke ' + statusSebelum);
+  if (muka > 0) akibat.push('Uang muka ' + RP(muka) + ' tetap dipegang toko — ' + (pesanan ? 'kembali jadi uang muka pesanan ' + (pesanan.namaPelanggan || nota.nama || 'itu') : 'jadi saldo ' + (nota.nama || 'pembeli')));
   if (returLahir) akibat.push('Retur tukar yang dicatat bersama nota ini ikut dicabut');
   if (tkId && !returLahir) akibat.push('Retur lama yang penggantinya nota ini kembali menunggu pengganti');
   if (T) T.akibat.forEach((x) => akibat.push(x));

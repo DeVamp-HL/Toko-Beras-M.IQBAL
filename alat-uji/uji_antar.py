@@ -11,7 +11,12 @@ uji_antar.py — B3 SURAT JALAN & ANTAR (keputusan owner 18 Nov 2026). KOTAK PAS
   · SUSULAN owner 18 Nov (perangkat kasir cuma satu): tanda tangan DI KERTAS = cara utama — surat jalan dicetak 2 lembar (pembeli · toko), lembar toko
     ditandatangani & dibawa pulang, di toko ditandai diterima + FOTO lembar (WAJIB); rules v10 tidak berubah (buktiTtd kosong, kolom tetap di daftar tandai);
   · penjaga kiriman = rules v10: ben membuat (bersama nota), karyawan tidak; pengantar menandai dengan kolom terbatas; batal = owner;
-  · Pelanggan › Atur: tarif ongkir bawaan, yang bisa mengantar, kendaraan.
+  · Pelanggan › Atur: tarif ongkir bawaan, yang bisa mengantar, kendaraan;
+  · PRM-3: tagihan bayar di tempat dibatasi sisa bon notanya (retur nota itu & bayar di Pelanggan › Bon ikut menurunkan; uang surat jalan menutup notanya
+    sendiri, tertua-dulu berurutan tanggal-jam-nomor); gagal antar tidak dihitung "belum setor" dan beres sesudah semua barangnya diretur;
+    susulan: uang yang dibawa pengantar = ajUangSJ (satu sumber untuk scan struk, scan surat jalan, kartu Antar & Pesanan) — gagal antar = 0, sisanya bon;
+  · T1 (statis panel): tanda terima yang ditolak sesudah buktinya terkirim — foto & goresan tetap diingat, ketukan ulang memakai bukti yang sama;
+  · PRM-10: daftar Antar "Selesai hari ini" memakai tanggal kejadian (diterima / gagal / batal, jam setempat), bukan tanggal surat jalan dibuat.
 
     python3 alat-uji/uji_antar.py            → N lulus · 0 gagal
     python3 alat-uji/uji_antar.py --kontrol  → kerusakan wajib ketahuan (keluar 3 kalau ada yang diam)
@@ -184,6 +189,82 @@ var BS = B1.dokumen.filter(function (x) { return x.koleksi === 'suratJalan'; });
 ok('E: batalkan nota → surat jalannya ikut BATAL di kiriman yang sama', BS.length === 1 && BS[0].data.status === 'batal' && BS[0].data.alasanBatal === 'notanya dibatalkan', J(BS));
 ok('E: batal surat jalan (owner) wajib alasan; yang sudah batal ditolak', !!ajSusunBatal(sj1, '', W).tolak && !!ajSusunBatal(Object.assign({}, sj1, { status: 'batal' }), 'uji batal', W).tolak);
 
+// ---- R · PRM-3: tagihan bayar di tempat ikut turun oleh retur nota itu & bayar bon di Pelanggan › Bon; gagal antar yang barangnya kembali semua = beres
+var NR = 'Pembeli Antar Contoh', KNR = kunciPelanggan(NR);
+// bon lama (saldo awal Agustus) — kasus terberat: uang bayar di tempat tanpa alamat faktur ikut tertua-dulu menutup bon lama ini lebih dulu
+terapkanKeCache([{ koleksi: 'piutangMutasi', data: { id: 'sa-r', tipe: 'saldoAwal', namaPelanggan: NR, nominal: 300000, tanggal: '2026-08-20', jam: '08:00', catatan: 'contoh' } }]);
+var bonNR = function () { var d = hitungPiutang().find(function (r) { return r.kunci === KNR; }); return d ? Math.round(d.sisa) : 0; };
+function codNR(n, ongkir) { mulai(); isi('karung', 'Angsa', n, 50); terap({ pelanggan: NR, antar: Object.assign(ajDrafBaru(NR), { ongkir: String(ongkir || 0) }) }); terap(ajSetelCod(s, true));
+  var N = susunNotaDokumen(s, W); terapkanKeCache(N.dokumen || []); return { sj: dok(N, 'suratJalan')[0], baris: dok(N, 'penjualan') }; }
+function terimaR(x, uang) { var r = ajSusunTerima(ajCari(x.sj.id), { ttdId: 'T-' + x.sj.noSJ, uang: String(uang), caraUang: 'Tunai', penerima: 'Penerima Contoh', oleh: 'Ben Contoh' }, W); if (r.dokumen) terapkanKeCache(r.dokumen); return r; }
+function returR(x, kg) { var r = susunRetur(Object.assign(returAwal(), { rtNotaId: x.baris[0].id, ketik: String(kg), rtAlasan: 'pembeli menolak', rtKondisi: 'utuh', rtPenyelesaian: 'refund' }), W); if (r.dokumen) terapkanKeCache(r.dokumen); return r; }
+var KR = function (x) { return ajKeadaan(ajCari(x.sj.id), '2026-11-19'); };
+var merahR = function (x) { return ajCodBelumSetor('2026-11-19', true).filter(function (c) { return c.noSJ === x.sj.noSJ; }).map(function (c) { return c.sisa; }); };
+var bonR0 = bonNR();
+ok('R: pembeli contoh punya bon lama Rp300.000 sebelum nota bayar di tempat', bonR0 === 300000, bonR0);
+// (a) pembeli menolak 1 karung: bayar separuh, owner mencatat retur 1 karung di nota itu
+var Ra = codNR(2); var tagA = Ra.sj.tagihRp; terimaR(Ra, tagA / 2);
+ok('R(a): diterima, uang separuh → masih merah separuh atas nama Ben', KR(Ra).sisaTagih === tagA / 2 && J(merahR(Ra)) === J([tagA / 2]), J([KR(Ra).sisaTagih, merahR(Ra)]));
+var RRa = returR(Ra, 50);
+ok('R(a): retur 1 karung (50 kg) memotong bon nota itu → bonnya kembali ke bon lama', !RRa.tolak && bonNR() === bonR0, RRa.tolak || bonNR());
+var SRa = ajSusunSetor(ajCari(Ra.sj.id), { uang: String(tagA / 2) }, W);
+ok('R(a): sesudah retur — sisa tagih 0, tidak merah (Dasbor/tutup hari), tidak di daftar "belum setor", "uang disetor" DITOLAK sudah lunas',
+  KR(Ra).sisaTagih === 0 && merahR(Ra).length === 0 && !ajDaftar('2026-11-19', Ra.sj.noSJ).codBelum.length && /sudah lunas/.test(SRa.tolak || ''), J([KR(Ra).sisaTagih, merahR(Ra), SRa.tolak || SRa.patch]));
+// (c) uang belum dibawa, pembeli melunasi bonnya sendiri di Pelanggan › Bon (pembayaran tanpa surat jalan)
+var Rc = codNR(2); terimaR(Rc, 0);
+ok('R(c): uang belum dibawa → merah sebesar tagihan', J(merahR(Rc)) === J([Rc.sj.tagihRp]), J(merahR(Rc)));
+var BBc = susunBayarBon(KINI, KNR, bonNR(), 'Tunai', '', '', W); terapkanKeCache(BBc.dokumen || []);
+ok('R(c): pembeli melunasi SEMUA bonnya di layar Bon → bon 0, sisa tagih surat jalan 0, merah hilang', !BBc.tolak && bonNR() === 0 && KR(Rc).sisaTagih === 0 && merahR(Rc).length === 0, J([BBc.tolak, bonNR(), KR(Rc).sisaTagih]));
+// (c2) dua bayar di tempat di hari yang sama, pembeli membayar di layar Bon senilai satu nota → merah tinggal nota yang lain
+var Rd1 = codNR(1), Rd2 = codNR(1); terimaR(Rd1, 0); terimaR(Rd2, 0);
+var BBd = susunBayarBon(KINI, KNR, Rd1.sj.tagihRp, 'Tunai', '', '', W); terapkanKeCache(BBd.dokumen || []);
+ok('R(c2): bayar di layar Bon senilai satu nota (tertua dulu) → merah tinggal satu surat jalan', !BBd.tolak && merahR(Rd1).length === 0 && J(merahR(Rd2)) === J([Rd2.sj.tagihRp]), J([merahR(Rd1), merahR(Rd2)]));
+// (c3) dua bayar di tempat, uang surat jalan KEDUA dibawa pulang → yang pertama tetap merah (uang surat jalan menutup notanya sendiri, bukan tertua dulu)
+var Re1 = codNR(1), Re2 = codNR(1); terimaR(Re1, 0); terimaR(Re2, 0); var SRe = ajSusunSetor(ajCari(Re2.sj.id), { uang: String(Re2.sj.tagihRp) }, W); terapkanKeCache(SRe.dokumen || []);
+ok('R(c3): uang surat jalan kedua disetor → surat jalan kedua lunas; surat jalan PERTAMA (dan yang tersisa dari c2) tetap merah penuh',
+  !SRe.tolak && merahR(Re2).length === 0 && J(merahR(Re1)) === J([Re1.sj.tagihRp]) && J(merahR(Rd2)) === J([Rd2.sj.tagihRp]), J([SRe.tolak, merahR(Re1), merahR(Re2), merahR(Rd2)]));
+// (b) gagal antar, owner mengikuti saran "catat retur" — ongkir tetap bon biasa
+var bonRb0 = bonNR(); var Rb = codNR(2, 10000); terapkanKeCache(ajSusunGagal(ajCari(Rb.sj.id), 'toko tutup', W, 'Ben').dokumen || []);
+var gagalR = function () { return ajDaftar('2026-11-19', Rb.sj.noSJ).gagal.length; };
+ok('R(b): gagal antar → "perlu dibereskan owner", TIDAK dihitung "Ben belum setor" (barang kembali, tidak ada uang di pengantar)', KR(Rb).gagalBelumBeres && gagalR() === 1 && merahR(Rb).length === 0 && !ajDaftar('2026-11-19', Rb.sj.noSJ).codBelum.length, J([KR(Rb).gagalBelumBeres, merahR(Rb)]));
+// PRM-3 (susulan peninjau): uang di pengantar = satu sumber (ajUangSJ) untuk scan struk, scan surat jalan, kartu Antar & Pesanan
+var URb = ajUangSJ(KR(Rb)); var psRb = { status: 'dibayar', trxIdJual: Rb.sj.trxIdJual }; var UPb = uangNotaPesanan(psRb, '2026-11-19');
+ok('R(b) uang: gagal antar belum beres → uang di pengantar 0, sisanya bon pembeli, kalimat "belum dibatalkan / diretur", merah',
+  URb.uang === 0 && URb.bon === KR(Rb).sisaTagih && URb.bon > 0 && /notanya belum dibatalkan \/ diretur/.test(URb.gagal) && URb.awas === true, J([URb, KR(Rb).sisaTagih]));
+ok('R(b) Pesanan: nota gagal antar = "GAGAL ANTAR — sisa bon" (angka yang sama dengan kartu Antar), bukan "BAYAR DI TEMPAT — belum setor"',
+  !UPb.lunas && /^GAGAL ANTAR — sisa bon /.test(UPb.kata) && !/belum setor/.test(UPb.kata) && UPb.sisa === KR(Rb).sisaTagih && UPb.sisa > 0, J([UPb, KR(Rb).sisaTagih]));
+var URe1 = ajUangSJ(KR(Re1)), URj = ajUangSJ(Object.assign({}, KR(Re1), { status: 'berangkat' })), URx = ajUangSJ(Object.assign({}, KR(Re1), { status: 'batal', sisaTagih: 0 }));
+ok('R uang: diterima & belum disetor → uang di pengantar = sisa tagih, merah; masih di jalan → uangnya belum pulang tapi belum merah; batal → nol',
+  URe1.uang === Re1.sj.tagihRp && URe1.awas === true && URe1.bon === 0 && URe1.gagal === '' && URj.uang === Re1.sj.tagihRp && URj.awas === false && URx.uang === 0 && !URx.awas && ajUangSJ(null).uang === 0, J([URe1, URj, URx]));
+var RRb1 = returR(Rb, 50);
+ok('R(b): baru 1 dari 2 karung diretur → masih belum beres', !RRb1.tolak && KR(Rb).gagalBelumBeres && gagalR() === 1, RRb1.tolak || J(KR(Rb).gagalBelumBeres));
+var RRb2 = returR(Rb, 50);
+ok('R(b): semua barang kembali lewat retur → beres (hilang dari gagal antar), tidak merah; sisa ongkir 10.000 tetap bon biasa (tidak dinolkan)',
+  !RRb2.tolak && !KR(Rb).gagalBelumBeres && gagalR() === 0 && merahR(Rb).length === 0 && KR(Rb).sisaTagih === 10000 && bonNR() === bonRb0 + 10000, J([RRb2.tolak, KR(Rb).gagalBelumBeres, KR(Rb).sisaTagih, bonNR()]));
+var URb2 = ajUangSJ(KR(Rb)), UPb2 = uangNotaPesanan(psRb, '2026-11-19');
+ok('R(b) uang: sesudah beres → tidak merah, tanpa kalimat gagal, uang di pengantar 0, sisa ongkir 10.000 = bon pembeli; Pesanan "GAGAL ANTAR — sisa bon Rp10.000"',
+  URb2.uang === 0 && URb2.bon === 10000 && URb2.gagal === '' && URb2.awas === false && /^GAGAL ANTAR — sisa bon Rp ?10\.000$/.test(UPb2.kata) && UPb2.sisa === 10000, J([URb2, UPb2]));
+// gagal antar dengan baris yang tidak punya jalur retur (literan) — tidak pernah beres lewat retur
+var sjL = { id: 'sjLit', noSJ: 'SJ26-TES-0555', tanggal: '2026-11-18', trxIdJual: 'tx-lit', namaPelanggan: 'Contoh', status: 'gagal', bayarDiTempat: false, tagihRp: 0, isi: [] };
+var KL = denganCacheSementara([{ koleksi: 'suratJalan', data: sjL }, { koleksi: 'penjualan', data: { id: 'pl1', trxId: 'tx-lit', tanggal: '2026-11-18', jenis: 'karung', merkSumber: 'Angsa', totalKg: 50, jumlahKarung: 1, hargaTotal: 690000, caraBayar: 'Tunai' } },
+  { koleksi: 'penjualan', data: { id: 'pl2', trxId: 'tx-lit', tanggal: '2026-11-18', jenis: 'literan', jumlahLiter: 2, hargaTotal: 24000, caraBayar: 'Tunai' } },
+  { koleksi: 'retur', data: { id: 'rl1', tanggal: '2026-11-18', notaAsalId: 'pl1', jenisAsal: 'karung', totalKg: 50, jumlahKarung: 1 } }], function () { return ajKeadaan(sjL, '2026-11-19'); });
+ok('R(b): karung diretur semua tetapi nota memuat literan (tanpa jalur retur) → tetap belum beres', KL.gagalBelumBeres === true, J(KL.gagalBelumBeres));
+
+// ---- S · PRM-10: "Selesai hari ini" memakai tanggal kejadian (diterima / gagal / batal), bukan tanggal surat jalan dibuat
+var sjS = function (id, o) { return { koleksi: 'suratJalan', data: Object.assign({ id: id, noSJ: 'SJ26-TES-08' + id.slice(-2), tanggal: '2026-11-17', jam: '16:00', trxIdJual: 'tx-' + id, namaPelanggan: 'Pembeli Contoh', bayarDiTempat: false, tagihRp: 0, isi: [],
+  riwayatStatus: [{ status: 'berangkat', pada: '2026-11-17T09:00:00.000Z' }] }, o) }; };
+var DS = denganCacheSementara([
+  sjS('s-81', { status: 'diterima', diterimaTanggal: '2026-11-18', diterimaJam: '08:00', diterimaPada: '2026-11-18T01:00:00.000Z', riwayatStatus: [{ status: 'berangkat', pada: '2026-11-17T09:00:00.000Z' }, { status: 'diterima', pada: '2026-11-18T01:00:00.000Z', bukti: 'kertas' }] }),
+  sjS('s-82', { status: 'gagal', alasanGagal: 'toko tutup', riwayatStatus: [{ status: 'berangkat', pada: '2026-11-17T09:00:00.000Z' }, { status: 'gagal', pada: '2026-11-17T18:30:00.000Z' }] }),
+  sjS('s-83', { status: 'batal', alasanBatal: 'ambil sendiri', batalPada: '2026-11-18T02:00:00.000Z', riwayatStatus: [{ status: 'berangkat', pada: '2026-11-17T09:00:00.000Z' }, { status: 'batal', pada: '2026-11-18T02:00:00.000Z' }] }),
+  sjS('s-84', { status: 'diterima', diterimaTanggal: '2026-11-17', diterimaJam: '18:00', riwayatStatus: [{ status: 'berangkat', pada: '2026-11-17T09:00:00.000Z' }, { status: 'diterima', pada: '2026-11-17T11:00:00.000Z' }] }),
+  sjS('s-85', { status: 'gagal', alasanGagal: 'alamat salah', riwayatStatus: [{ status: 'berangkat', pada: '2026-11-17T09:00:00.000Z' }, { status: 'gagal', pada: '2026-11-17T16:30:00.000Z' }] })
+], function () { var D = ajDaftar('2026-11-18', ''); return { selesai: D.selesaiHariIni.map(function (x) { return x.id; }).filter(function (i) { return /^s-8/.test(i); }).sort(),
+  saring: ajDaftar('2026-11-18', 'SJ26-TES-0881').selesaiHariIni.map(function (x) { return x.id; }), tgl: typeof ajTanggalSelesai !== 'function' ? 'ajTanggalSelesai tidak ada' : ['s-82', 's-85'].map(function (i) { return ajTanggalSelesai(ajCari(i)); }) }; });
+ok('S: berangkat kemarin, diterima hari ini → "Selesai hari ini" (juga saat nomornya disaring); gagal pukul 01.30 WIB (UTC kemarin malam) & batal hari ini ikut; selesai kemarin (diterima / gagal 23.30 WIB) tidak',
+  J(DS.selesai) === J(['s-81', 's-82', 's-83']) && J(DS.saring) === J(['s-81']) && J(DS.tgl) === J(['2026-11-18', '2026-11-17']), J(DS));
+
 // ---- F · retur: ongkir tidak ikut dikembalikan
 mulai(); isi('karung', 'Angsa', 2, 50); terap({ antar: Object.assign(ajDrafBaru(''), { ongkir: '20000' }) }); terap(uangPas(s));
 var N4 = susunNotaDokumen(s, W); terapkanKeCache(N4.dokumen);
@@ -202,8 +283,9 @@ ok('G: bukti bukan gambar / terlalu besar ditolak', !!ajSusunBukti(sj2, 'ttd', {
 ok('G: tanda tangan cukup = ≥ 12 titik goresan', !ajTtdCukup(3) && ajTtdCukup(12));
 
 // ---- H · tanda tangan di KERTAS (owner 18 Nov: perangkat kasir cuma satu, tablet tetap di toko) — foto lembar toko WAJIB; rules v10 tidak berubah
-// sj2 sudah lunas di cache (E) → surat jalan bayar di tempat kembarannya yang belum ditandai, nomor lain
-var sjK = Object.assign({}, sj2, { id: 'sjK', noSJ: 'SJ26-TES-0099' });
+// sj2 sudah lunas di cache (E) → surat jalan bayar di tempat kembarannya yang belum ditandai, nomor lain & nota lain (PRM-3: kembaran yang menunjuk nota
+// sj2 — sudah lunas — kini benar bersisa tagih 0, jadi uang 82.000 akan ditolak)
+var sjK = Object.assign({}, sj2, { id: 'sjK', noSJ: 'SJ26-TES-0099', trxIdJual: 'tx-kembar-0099' });
 ok('H: kertas tanpa foto lembar → ditolak (walau ada id tanda tangan)', /LEMBAR TOKO/.test(ajSusunTerima(sjK, { cara: 'kertas', ttdId: 'T9', uang: '82000' }, W).tolak || ''));
 var RK = ajSusunTerima(sjK, { cara: 'kertas', fotoId: 'F1', uang: '82000', caraUang: 'Tunai', penerima: 'Deka', oleh: 'Ben Contoh' }, W);
 var UK = RK.dokumen ? RK.dokumen.filter(function (x) { return x.koleksi === 'suratJalan'; })[0].data : null;
@@ -293,6 +375,15 @@ STATIS = [
      "!(k === 'pengantar' && s.antar.pengantarKetik)", "if (kolom === 'pengantar') o.pengantarKetik = false;", '${gambarPengantar(a, A)}']),
     ('panel: cetak surat jalan = 2 kertas berurutan (NOTA berlogo + LEMBAR TOKO) di printer & dialog', 'panel', ['const lembar = ST.stLembarSuratJalan(sj, atur);', 'return lembar.reduce((p, x) => p.then(() => susun(x))',
      "x.jenis === 'nota' ? PR.susunCetak(x.garis, null, { qr: qrLembar(x), logoToko: x.logo })", "el.textContent = lembar.map(teksLembar).join(", "const teksLembar = (x) => (x.jenis === 'nota' ? x.st.teks : AJ.ajTeksCetak(x.garis, L));"]),
+    ('panel (T1): tanda terima — foto & goresan dilepas HANYA sesudah tersimpan, bukti yang sudah terkirim dipakai lagi, tulis melapor ditolak', 'panel',
+     ["if (await tulis(r, { lembar: 'antar', ajBuka: null, ajTerima: null, ajTtdN: 0 })) {\n        gores = []; foto = null; ttdUntuk = ''; terkirim = null;", 'const ulang = terkirim && terkirim.sjId === String(sj.id) && terkirim.kunci === kunci ? terkirim : null;', 'kabarAwas: true }); return false; }\n      set(Object.assign({}, r.patch, sesudah || {}', "return true;\n    } catch (e) { set({ kabar: 'GAGAL menulis: '"]),
+    ('PRM-3: kartu Antar — "BELUM SETOR" & "uang disetor →" hanya untuk uang yang dibawa pengantar (ajUangSJ); gagal antar = sisa di bon pembeli', 'panel',
+     ['const U = AJ.ajUangSJ(x);', "<div class=\"ket ${U.uang > 0 ? 'awas-teks' : ''}\">bayar di tempat", "${U.uang > 0 ? ' · BELUM SETOR ' + RP(U.uang)",
+      "U.bon > 0 ? ' · tidak ada uang di pengantar · sisa ' + RP(U.bon) + ' di bon pembeli'", "${U.uang > 0 && x.status !== 'berangkat' ? h`<span class=\"pil utamaKecil\" data-aksi=\"ajSetorBuka\""]),
+    ('PRM-3: scan lembar surat jalan — gagal antar tidak "belum disetor", merah = ajUangSJ', 'jual',
+     ["const K = AJ.ajKeadaan(sj, hariIniIso(s.sekarang || new Date())); const U = AJ.ajUangSJ(K);",
+      "(U.uang > 0 ? ' — uang bayar di tempat ' + RP(U.uang) + ' belum disetor' : U.gagal ? ' — ' + U.gagal : ''), kabarAwas: U.awas });",
+      "if (U.uang > 0 && sj.status === 'diterima') aksi.ajSetorBuka({ id: sj.id });"]),
     ('modul baru di-modulepreload', 'index', ['<link rel="modulepreload" href="js/layar/antar-logika.js">', '<link rel="modulepreload" href="js/layar/antar-panel.js">']),
     ('Pelanggan › Atur: tarif ongkir, pengantar, kendaraan', 'pelanggan', ['data-kolom="tarifOngkir"', "daftar('pengantarAntar',", "daftar('kendaraanAntar',"]),
     ('Dasbor & tutup hari memerah untuk bayar di tempat belum disetor', 'dasbor', ['data-k="db-cod"']),
@@ -338,13 +429,31 @@ RUSAK = [
     ('lembar toko tanpa perintah bawa pulang', AJ, "b('Bawa pulang ke toko, lalu foto');", ""),
     ('uang di tempat tanpa alamat surat jalan', AJ, "      untukSJ: String(sj.noSJ), catatan: 'Bayar di tempat — surat jalan ' + sj.noSJ };", "      catatan: 'Bayar di tempat — surat jalan ' + sj.noSJ };"),
     ('uang di tempat melebihi tagihan diterima', AJ, "    if (n > K.sisaTagih) return { tolak: 'Uang yang diterima '", "    if (false) return { tolak: 'Uang yang diterima '"),
-    ('retur mengembalikan ongkir', RT, "  if (caraBayarKunci(t) !== 'kredit') return ajDasarRetur(t, rtDasarNota);", "  if (caraBayarKunci(t) !== 'kredit') return rtDasarNota(t);"),
+    # PRM-3: tagihan bayar di tempat ikut turun oleh retur & bayar di layar Bon; gagal antar yang barangnya kembali semua = beres
+    ('PRM-3: tagihan bayar di tempat tidak dibatasi sisa bon notanya (retur & bayar di layar Bon diabaikan)', AJ, "B === undefined || B === null ? Infinity : ajBulat(B)", "Infinity"),
+    ('PRM-3: uang bayar di tempat ikut tertua-dulu (tidak menutup notanya sendiri)', AJ, "bayar[id] = Object.assign({}, m, { untukFaktur: ['trx:' + t] });", "bayar[id] = m;"),
+    ('PRM-3: tertua-dulu memakai urutan cache (nota terbaru dulu untuk tanggal yang sama)', AJ, "fkAlokasi(Object.assign({}, d, { mutasi: d.mutasi.slice().sort(urut) }), P)", "fkAlokasi(d, P)"),
+    ('PRM-3: gagal antar yang barangnya sudah diretur semua tetap "perlu dibereskan"', AJ, "nota !== false && !ajSudahKembali(sj.trxIdJual) });", "nota !== false });"),
+    ('PRM-3: retur sebagian dianggap barang sudah kembali semua', AJ, "x.kg > 0 && x.kg >= (Number(p.totalKg) || 0) - 0.005;", "x.kg > 0;"),
+    ('PRM-3: baris tanpa jalur retur (literan) dianggap sudah kembali', AJ, "    return false; });\n}\n/** Satu surat jalan", "    return true; });\n}\n/** Satu surat jalan"),
+    ('PRM-3: gagal antar dihitung "belum setor" atas nama pengantar (tutup hari / Dasbor)', AJ, "x.status !== 'batal' && x.status !== 'gagal' && (sampai", "x.status !== 'batal' && (sampai"),
+    ('PRM-3 susulan: gagal antar dibaca sebagai uang di pengantar', AJ, "const jalan = K.status === 'berangkat' || K.status === 'diterima';", "const jalan = K.status !== 'batal';"),
+    ('PRM-3 susulan: gagal antar belum beres tidak merah', AJ, "awas: (K.status === 'diterima' && sisa > 0) || !!gagal };", "awas: (K.status === 'diterima' && sisa > 0) };"),
+    ('PRM-3 susulan: gagal antar yang sudah beres tetap disebut belum dibatalkan / diretur', AJ, "const gagal = K.status === 'gagal' && K.gagalBelumBeres ?", "const gagal = K.status === 'gagal' ?"),
+    ('PRM-3 susulan: uang di jalan langsung merah', AJ, "awas: (K.status === 'diterima' && sisa > 0)", "awas: (sisa > 0)"),
+    ('PRM-3 susulan: Pesanan menyebut gagal antar "BAYAR DI TEMPAT — belum setor"', JL, "    if (U.uang > 0) return { lunas: false, kata: (K.lewatHari ?", "    if (K && K.sisaTagih > 0) return { lunas: false, kata: (K.lewatHari ?"),
+    ('PRM-3 susulan: Pesanan menganggap gagal antar LUNAS', JL, "    if (U.bon > 0) return { lunas: false, kata: 'GAGAL ANTAR — sisa bon '", "    if (false) return { lunas: false, kata: 'GAGAL ANTAR — sisa bon '"),
+    ('PRM-3: daftar Antar menaruh gagal antar di "belum setor"', AJ, "x.status !== 'berangkat' && x.status !== 'gagal'), gagal:", "x.status !== 'berangkat'), gagal:"),
+    # PRM-10: "Selesai hari ini" = tanggal kejadian (diterima / gagal / batal), setempat
+    ('PRM-10: "Selesai hari ini" kembali memakai tanggal surat jalan dibuat', AJ, "(String(x.tanggal) === String(hariIni) || ajTanggalSelesai(x) === String(hariIni))", "String(x.tanggal) === String(hariIni)"),
+    ('PRM-10: tanggal gagal / batal dibaca dari jam UTC, bukan jam setempat', AJ, "return t && isFinite(t.getTime()) ? hariIniIso(t) : String(x.tanggal || '');", "return t && isFinite(t.getTime()) ? t.toISOString().slice(0, 10) : String(x.tanggal || '');"),
+    ('retur mengembalikan ongkir', RT, "  if (caraBayarKunci(t) !== 'kredit') return ajDasarRetur(t, rtDasarNotaBonus);", "  if (caraBayarKunci(t) !== 'kredit') return rtDasarNotaBonus(t);"),   # paket 8 Des: penjaga bonus karung membungkus rtDasarNota
     ('struk tanpa baris ongkir', STK, "    if (ongkir > 0) baris('Ongkir antar', '+' + RP(ongkir), { jenis: 'ringkas' });", ""),
     # BUAT_STAF suratJalan ['ben'] & SERVER_BUKA antar ['ben'] = dua pagar yang sama-sama menolak karyawan (merusak satu saja tetap ditolak yang lain);
     # kesamaan BUAT_STAF dengan rules v10 dijaga periksa_rules.py (BUAT_STAF ↔ allow create), kisi dijaga kontrol di atas.
     ('penjaga menerima surat jalan baru berisi penerimaan', AK, " || KOLOM_BUKAN_SJ_BARU.some((k) => k in d))) return { tolak: tolakTindakan('antar') };", ")) return { tolak: tolakTindakan('antar') };"),
     ('penjaga menerima tandai ulang / batal oleh pengantar', AK, "(String(lama.status || '') !== 'berangkat' || ['diterima', 'gagal'].indexOf(String(d.status || '')) < 0)", "(false)"),
-    ('Atur tidak menyimpan tarif ongkir', PL, "      tarifOngkir: ab.tarifOngkir, pengantarAntar: ab.pengantarAntar, kendaraanAntar: ab.kendaraanAntar, hariIngatRutin", "      hariIngatRutin"),
+    ('Atur tidak menyimpan tarif ongkir', PL, "      tarifOngkir: ab.tarifOngkir, pengantarAntar: ab.pengantarAntar, kendaraanAntar: ab.kendaraanAntar, berlakuPenawaranHari", "      berlakuPenawaranHari"),   # B16: berlakuPenawaranHari kini di antara kendaraanAntar & hariIngatRutin
 ]
 RUSAK_LP = [
     ('Laporan per merek tidak memisahkan ongkir', LP, "    if (ong) { const o = luar.ongkir; o.nOngkir += 1;", "    if (false) { const o = luar.ongkir; o.nOngkir += 1;"),
@@ -359,6 +468,12 @@ RUSAK_STATIS = [
     ('nama orang lain tidak bisa diketik', 'panel', "!(k === 'pengantar' && s.antar.pengantarKetik)", "false"),
     ('printer tablet cuma mencetak satu lembar', 'panel', 'const lembar = ST.stLembarSuratJalan(sj, atur);', 'const lembar = ST.stLembarSuratJalan(sj, atur).slice(1);'),
     ('nota surat jalan dicetak tanpa logo toko', 'panel', "PR.susunCetak(x.garis, null, { qr: qrLembar(x), logoToko: x.logo })", "PR.susunCetak(x.garis, null, { qr: qrLembar(x), logoToko: false })"),
+    ('T1: panel melepas foto & goresan SEBELUM tanda terima tersimpan (urutan lama)', 'panel', "if (await tulis(r, { lembar: 'antar', ajBuka: null, ajTerima: null, ajTtdN: 0 })) {\n        gores = []; foto = null; ttdUntuk = ''; terkirim = null;", "gores = []; foto = null; ttdUntuk = ''; terkirim = null;\n      if (await tulis(r, { lembar: 'antar', ajBuka: null, ajTerima: null, ajTtdN: 0 })) {"),
+    ('T1: bukti yang sudah terkirim tidak dipakai lagi', 'panel', 'const ulang = terkirim && terkirim.sjId === String(sj.id) && terkirim.kunci === kunci ? terkirim : null;', "const ulang = null;"),
+    ('T1: tulis menganggap DITOLAK sebagai tersimpan', 'panel', 'kabarAwas: true }); return false; }\n      set(Object.assign({}, r.patch, sesudah || {}', 'kabarAwas: true }); return true; }\n      set(Object.assign({}, r.patch, sesudah || {}'),
+    ('PRM-3: kartu Antar memerah "BELUM SETOR" untuk sisa tagih gagal antar', 'panel', "${U.uang > 0 ? ' · BELUM SETOR ' + RP(U.uang)", "${x.sisaTagih > 0 ? ' · BELUM SETOR ' + RP(x.sisaTagih)"),
+    ('PRM-3: kartu Antar menawarkan "uang disetor →" untuk gagal antar', 'panel', "${U.uang > 0 && x.status !== 'berangkat' ? h`<span class=\"pil utamaKecil\" data-aksi=\"ajSetorBuka\"", "${x.sisaTagih > 0 && x.status !== 'berangkat' ? h`<span class=\"pil utamaKecil\" data-aksi=\"ajSetorBuka\""),
+    ('PRM-3: scan surat jalan gagal antar berkata "belum disetor" (merah = ada sisa tagih)', 'jual', "(U.uang > 0 ? ' — uang bayar di tempat ' + RP(U.uang) + ' belum disetor' : U.gagal ? ' — ' + U.gagal : ''), kabarAwas: U.awas });", "(K.sisaTagih > 0 ? ' — uang bayar di tempat ' + RP(K.sisaTagih) + ' belum disetor' : ''), kabarAwas: K.sisaTagih > 0 });"),
     ('akses.js berbeda kolom tandai dengan rules', 'akses', "'uangDiterima', 'caraUang', 'pelunasanId', 'alasanGagal', 'ditandaiOleh'];", "'uangDiterima', 'caraUang', 'pelunasanId', 'alasanGagal', 'ditandaiOleh', 'tagihRp'];"),
 ]
 

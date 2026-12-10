@@ -12,7 +12,7 @@ import { geRingkas, geBaris, geJenis } from './grosir-ecer-logika.js';
 import { hitungLabaRentang, hitungArusKasInti, barisSusutStok, bayaranBiayaBulanan, hitungNeraca, kasPada, hitungPiutang, hitungUtangPemasok } from '../mesin/beku.js';
 import { akhirBulanIso, bulanDari, namaBulanPanjang, caraBayarKunci, hppTercatat, namaSingkatTrx, kunciPelanggan, formatTanggal, hppTaksiranRetur, uangKembaliRetur, MULAI_SUSUT_LABA } from '../mesin/pembantu.js';
 import { ambilPenjualan, ambilPenjualanSemua, ambilPengeluaranHarian, ambilPiutangMutasi, ambilTutupHari, ambilTitikKas, ambilDokumenCetak, cacheMentah, kunciSampai, kunciNota, jumlahNota, returUangPerHari, ambilHargaTerbit, eraBuku, tahunDiarsip, potretTahun, potretBulan, potretHari, catatanPertama, ingatGerakanKas, ingatKasPada, ingatNeraca,
-  ambilRetur, ambilPenyesuaianStok, ambilPenyesuaianKemasan, ambilBahanKemasan, ambilBahanLiteran, petaBukuWadah, merkAsalKunci, petaUkuran, ukuranDigabung, ingatStokKarung, ingatStokKemasan, ambilProduksiBerlaku , ingatPerVersi , kunciLuarCache } from '../data/toko.js';
+  ambilRetur, ambilPenyesuaianStok, ambilPenyesuaianKemasan, ambilBahanKemasan, ambilBahanLiteran, petaBukuWadah, merkAsalKunci, petaUkuran, ukuranDigabung, ingatStokKarung, ingatStokKemasan, ambilProduksiBerlaku , ingatPerVersi , kunciLuarCache, bukuMinusStok } from '../data/toko.js';
 import { RP, ANGKA, KG, hariIniIso, tanggalPendek, lebihBayarDari, LEBIH_AMBANG, pecahLebih, ringkasLebih, geserBulan } from '../inti/format.js';
 import { ugAturDok, ugAngka, ugKosong, ugTambahHari, modalTertanam, aturKeluar, priveBulan, priveRentang, pilahHarian, adalahMdr, ugLabaBersih, ugBayaran, saldoKantong, ugLebihKurangKas, ugEfekAset, ugSaldoDenganSusulan } from './uang-logika.js';
 // owner 26 Nov 2026 (modul ERP no. 70): aset tetap & penyusutan — nilai buku per tanggal di Neraca, baris penyusutan di Laba
@@ -20,7 +20,7 @@ import { astPada } from './aset-tetap-logika.js';
 // paket A (UK-11): patokan dari salinan tutup hari — jam pasang sebenarnya + jejak koreksi patokan (modul daun waktu-tutup-logika)
 import { wtPatokanDariTutup } from './waktu-tutup-logika.js';
 import { bkEra } from './tutup-buku-logika.js';
-import { notaDari, notaDariBaris, susunStruk, stAtur, namaBaris } from './struk-logika.js';
+import { notaDari, notaDariBaris, susunStruk, stAtur, namaBaris, namaBarisCari } from './struk-logika.js';
 import { riwayatUpah } from './upah-logika.js';
 import { semuaBon } from './bon-logika.js';
 import { daftarPemasok, bukuBon } from './bon-pemasok-logika.js';
@@ -32,6 +32,10 @@ import { pjOmzetSistem, pjGabungRekap, pjTahun, PJ_LABEL } from './pajak-logika.
 import { hgSemua, aturHarga } from './harga-logika.js';
 // owner 28 Nov 2026: harga beli per kelas + varian & terlaris per varian (Laporan › Harga beli)
 import { kmHargaVarian, kmKunciVarian, kmKartuKelas } from './kelas-merek-logika.js';
+// B2 (owner 8 Des 2026): laporan menyebut nama TAMPIL pelanggan (ganti nama); pengelompokan tetap per kunci nama tercatat
+import { ntTampil } from './nama-tampil-logika.js';
+// 3b (owner 8 Des 2026): Harga beli tanpa nama yang dihapus permanen
+import { arPemeriksaHapus } from './arsip-logika.js';
 
 export const KELUARGA_LAPORAN = [['laba', 'Laba'], ['biaya', 'Biaya'], ['harian', 'Harian'], ['mingguan', 'Mingguan'], ['bulanan', 'Bulanan'], ['kuartal', 'Kuartal'], ['hargabeli', 'Harga beli'], ['pajak', 'Pajak'], ['tahunan', 'Tahunan'], ['neraca', 'Neraca'], ['aset', 'Aset tetap'], ['jurnal', 'Jurnal'], ['pondasi', 'Pondasi'], ['dokumen', 'Dokumen'], ['setelan', 'Setelan']];   // Mingguan & Tahunan: owner 23 Sep · Biaya: kendali biaya, putaran 38 (kendali-biaya-logika.js) · Aset tetap & Jurnal: owner 26 Nov 2026 (aset-tetap-logika.js, jurnal-logika.js)
 export const JENIS_LAPORAN = [['labarugi', 'Laba-Rugi'], ['neraca', 'Neraca'], ['aruskas', 'Arus Kas']];
@@ -422,8 +426,8 @@ function lpKumpulMerek(awal, akhir, P) {
     const ong = Math.round(Number(p.ongkirAntar) || 0); const harga = (p.hargaTotal || 0) - ong; const tercatat = hppTercatat(p);
     if (tercatat) { g.adaHitung = true; g.omzetHitung += harga; g.hppHitung += p.hppTotalSaatJual || 0; g.kgHitung += Number(p.totalKg) || 0; } else { g.nTanpaHpp += 1; g.omzetTanpaHpp += harga; }
     if (ong) { const o = luar.ongkir; o.nOngkir += 1; if (tercatat) { o.adaHitung = true; o.omzetHitung += ong; } else { o.nTanpaHpp += 1; o.omzetTanpaHpp += ong; } } });
-  // retur rentang itu — uang kembali memotong omzet (uangKembaliRetur), modal dibatalkan HANYA yang utuh (hppTaksiranRetur atas buku stok sekarang — ingatStokKarung /
-  // ingatStokKemasan = hitungStokKarungPerMerk / hitungStokKemasan tanpa batas tanggal, diingat per versi data: angka sama dengan mesin, tidak dihitung dua kali)
+  // retur rentang itu — uang kembali memotong omzet (uangKembaliRetur), modal dibatalkan HANYA yang utuh (hppTaksiranRetur, pembantu yang sama dengan mesin: modal
+  // kembali tersimpan di dokumen, atau buku SAMPAI hari retur — SBW-7, owner 8 Des 2026; buku sekarang yang dikirim di sini hanya cadangan retur tanpa tanggal)
   const retur = ambilRetur().filter((r) => cocok(r.tanggal)); const adaUtuh = retur.some((r) => r.kondisi === 'utuh'); const stokKrg = adaUtuh ? ingatStokKarung() : null; const stokKem = adaUtuh ? ingatStokKemasan() : null;
   retur.forEach((r) => { const g = ke(lpMerekNama(r.jenisAsal === 'karung' ? r.merkSumber : (r.namaProduk || r.merkSumber), P)); const kg = Number(r.totalKg) || 0; g.nRetur += 1; g.returUang += uangKembaliRetur(r); g.kgKembali += kg;
     if (r.kondisi === 'utuh') g.returHpp += hppTaksiranRetur(r, stokKrg, stokKem); else g.kgRusak += kg; });
@@ -601,6 +605,7 @@ export function lpKartuKelas() { return kmKartuKelas(); }
 export function lpHargaBeli(dari, sampai, urut) {
   const a = String(dari), b = String(sampai); const H = kmHargaVarian(a, b); const R = merekRentang(a, b); const T = lpTargetKg();
   const per = {}; H.kelompok.forEach((g) => { per[g.kunci] = { kunci: g.kunci, nama: g.nama, kelas: g.kelas, varian: g.varian, beli: g, jual: null, anggota: [] }; });
+  const bukuK = {}; H.kelompok.forEach((g) => { bukuK[g.kunci] = {}; g.semua.forEach((x) => String(x.merk || '').split(', ').forEach((m) => { if (m) bukuK[g.kunci][m] = true; })); });   // 3b: nama buku tiap kelompok
   let menutup = null, kalimat = '', total = null, luar = 0;
   if (!R.arsip) {
     const isi = {}; Object.keys(R.merek).forEach((m) => { const g = R.merek[m]; if (!(g.nBaris || g.nRetur)) return; const K = kmKunciVarian(m); const k = K ? K.kunci : m;
@@ -615,10 +620,17 @@ export function lpHargaBeli(dari, sampai, urut) {
   const u = LP_HB_URUT.some((x) => x[0] === urut) ? urut : 'laris';
   const hbHarga = (r) => (r.beli && r.beli.terakhir && r.beli.terakhir.harga > 0 ? r.beli.terakhir.harga : Infinity);   // tanpa harga beli = paling bawah
   const om = (r) => (r.jual ? r.jual.omzet : 0); const naikRp = (r) => (r.beli && r.beli.ubah.arah ? r.beli.ubah.selisih : -Infinity);
-  const baris = Object.keys(per).map((k) => per[k]).filter((r) => (r.beli && r.beli.semua.length) || (r.jual && (r.jual.omzet || r.jual.kg)))
+  // 3b (owner 8 Des 2026): kelompok yang SEMUA nama bukunya (kedatangan & jualan) sudah DIHAPUS PERMANEN dari daftar Arsip tidak didaftar — juga di "Naik dari
+  // pemasok" & "tanpa kelas". Dulu layar ini tidak membaca arsip sama sekali (varian yang pernah datang muncul selamanya). Jualannya di rentang ini TETAP ikut
+  // total (Σ kelompok + di luar varian + nama dihapus = omzet) dan disebut di kalimatnya. Kedatangan & nota lamanya tidak disentuh.
+  const cekH = arPemeriksaHapus(); const hilang = {}; let omHilang = 0;
+  Object.keys(per).forEach((k) => { const n = Object.keys(bukuK[k] || {}).concat(per[k].anggota || []); if (n.length && n.every(cekH)) { hilang[k] = true; omHilang += om(per[k]); } });
+  const baris = Object.keys(per).map((k) => per[k]).filter((r) => !hilang[r.kunci] && ((r.beli && r.beli.semua.length) || (r.jual && (r.jual.omzet || r.jual.kg))))
     .sort((x, y) => (u === 'harga' ? hbHarga(x) - hbHarga(y) : u === 'naik' ? naikRp(y) - naikRp(x) : u === 'laris' ? om(y) - om(x) || (y.jual ? y.jual.kg : 0) - (x.jual ? x.jual.kg : 0) : 0) || x.nama.localeCompare(y.nama));
-  return { dari: a, sampai: b, urut: u, diarsip: !!R.arsip, baris, naik: H.naik, nKedatangan: H.nKedatangan, nNaik: baris.filter((r) => r.beli && r.beli.ubah.arah === 'naik').length,
-    nTurun: baris.filter((r) => r.beli && r.beli.ubah.arah === 'turun').length, total, luar, menutup, kalimat, target: T, tanpaKelas: H.tanpaKelas };
+  const nHilang = Object.keys(hilang).length;
+  return { dari: a, sampai: b, urut: u, diarsip: !!R.arsip, baris, naik: H.naik.filter((x) => !hilang[x.kunci]), nKedatangan: H.nKedatangan, nNaik: baris.filter((r) => r.beli && r.beli.ubah.arah === 'naik').length,
+    nTurun: baris.filter((r) => r.beli && r.beli.ubah.arah === 'turun').length, total, luar, menutup, kalimat, target: T, tanpaKelas: H.tanpaKelas.filter((m) => !cekH(m)),
+    dihapus: { n: nHilang, omzet: omHilang }, dihapusTeks: nHilang ? nHilang + ' kelompok yang semua namanya sudah dihapus permanen dari daftar Arsip tidak didaftar' + (omHilang ? ' — jualannya di rentang ini ' + RP(Math.round(omHilang)) + ' tetap ikut omzet' : '') + '.' : '' };
 }
 /**
  * TREN PER MEREK PER MINGGU (B6 · B133 · A130 · A112): minggu `awal` (Senin) — omzet, laba kotor, kg, untung & HPP per kg tiap merek, dibanding minggu lalu (minggu
@@ -832,10 +844,19 @@ export function neracaPada(sampai, kini, kasBulan) {
   const harta = [['Kas (laci · brankas · rekening · amplop)', N.kas, kasAda ? '' : KB ? KB.kenapa : 'titik kas belum disetel'], ['Stok beras — karung', N.nilaiSack], ['Stok kemasan jadi', N.nilaiBags], ['Kantong & bahan', N.nilaiBahan], ['Piutang pelanggan (' + N.nPiutang + ' nama)', N.piutang], ['Kasbon pegawai & owner (' + N.nKasbon + ' nama)', N.kasbon]].concat(PP ? [['Piutang ke pemasok (' + N.nPiutangPemasok + ' potongan menunggu pembelian berikutnya)', PP]] : []).concat(AS.ada ? (AS.n ? [['Aset tetap (' + AS.n + ' barang · harga beli ' + RP(AS.harga) + ' − penyusutan ' + RP(AS.susut) + ')', AS.buku]] : []) : AT.asetTetap ? [['Aset tetap (isian owner' + (AT.asetKet ? ': ' + AT.asetKet : '') + ')', AT.asetTetap]] : []).map((r) => ({ nama: r[0], n: r[1], ket: r[2] || '' }));
   const pasiva = [['Utang ke pemasok (' + N.nBonPemasok + ' bon)', N.utangPemasok], ['Utang toko ke owner', N.utangOwner], ['Modal owner tertanam', modal], ['Laba ditahan (dihitung: aset − kewajiban − modal)', labaDitahan]].map((r) => ({ nama: r[0], n: r[1], ket: '' }));
   const kataLebih = lebihNeraca(s, kasAda).kata;   // no. 4 (lihat lebihNeraca): ikut catatan → semua kertas; bentuk objek ini TETAP (ASAP GLOBAL membandingkannya byte-sama)
-  const tolak = !kasAda ? 'Kas belum bisa dihitung — titik kas belum disetel; Tutup hari malam ini menyetelnya' : N.adaStokMinus ? 'Buku menyebut stok MINUS (' + N.sackMinus.concat(N.bagsMinus).slice(0, 3).join(', ') + ') — cocokkan dulu di Stok, neraca tidak dicetak' : '';
+  // SBW-8: buku minus = bukuMinusStok (beras ≤ −0,01 kg, kemasan < −0,001) — daftar yang SAMA dengan Tugas gudang & gerbang tutup buku; dulu sackMinus mesin (< −0,05 kg)
+  // sehingga buku −0,03 kg menahan tutup buku tetapi tidak disebut di sini. Kantong minus TIDAK jadi alasan menolak (nilai neraca menjepitnya ke 0). Rupiah N tetap dari mesin.
+  const MS = bukuMinusStok(s || iso);
+  const tolak = !kasAda ? 'Kas belum bisa dihitung — titik kas belum disetel; Tutup hari malam ini menyetelnya' : MS.ada ? 'Buku menyebut stok MINUS (' + MS.nama.slice(0, 3).join(', ') + ') — cocokkan dulu di Stok, neraca tidak dicetak' : '';
   const catatanInti = aset === null ? (KB ? 'Tanpa hitungan tutup hari akhir bulan, sisi harta tidak utuh.' : 'Tanpa titik kas, sisi harta tidak utuh.') : (KB ? 'Kas ' + RP(N.kas) + ' = ' + KB.sumber + '. ' : '') + 'Aset ' + RP(aset) + ' = kewajiban ' + RP(kewajiban) + ' + modal ' + RP(modal) + ' + laba ditahan ' + RP(labaDitahan) + '. ' + (menurutMesin === null ? '' : 'Laba bersih kumulatif mesin − ambil pribadi = ' + RP(menurutMesin) + (Math.abs(selisihBuku) > 0.5 ? '; beda ' + RP(selisihBuku) + ' belum terjelaskan buku (titik kas yang pernah disetel ulang, stok awal sebelum sistem).' : '; cocok dengan laba ditahan.')) + (AS.ada && AS.n && menurutMesin !== null && Math.abs(selisihBuku) > 0.5 && (AS.dibawa || AS.sebelum) ? ' Aset tetap: ' + [AS.dibawa ? RP(AS.dibawa) + ' dibawa owner / dibeli sebelum sistem' : '', AS.sebelum ? 'penyusutan sebelum ' + tanggalPendek(AS.mulai) + ' ' + RP(AS.sebelum) + ' (tidak memotong laba)' : ''].filter(Boolean).join(', ') + ' — ikut terbaca di beda itu.' : '');
   return { sampai: s || iso, N, modal, asetTetap: AT.asetTetap, aset, kewajiban, labaDitahan, labaKum, prive, menurutMesin, selisihBuku, harta, pasiva, total: AS.ada && N.total !== null ? N.total + AS.buku : N.total, tolak: KB && !kasAda ? KB.tolak : tolak, seimbang: aset !== null && Math.round(aset) === Math.round(kewajiban + modal + (labaDitahan || 0)),
     catatan: catatanInti + (kataLebih ? ' ' + kataLebih : '') };
+}
+/** SBW-8: buku stok MINUS untuk satu neraca (tombol "cocokkan stok" di Laporan › Neraca) — bukuMinusStok per tanggal neraca itu, sama dengan kalimat tolaknya.
+ *  Neraca tahun yang sudah diarsip = daftar yang tersimpan di potretnya (catatannya tidak dimuat lagi). Objek neracaPada sendiri tidak ditambah kolom (ASAP GLOBAL). */
+export function minusNeraca(NP) {
+  if (!NP || NP.diarsip) { const N = (NP && NP.N) || {}; const nama = (N.sackMinus || []).concat(N.bagsMinus || []); return { ada: !!N.adaStokMinus, nama, beras: N.sackMinus || [], kemasan: N.bagsMinus || [] }; }
+  return bukuMinusStok(NP.sampai);
 }
 /**
  * Keputusan owner 8 Okt 2026 (K9): modal awal saat sistem mulai mencatat (8 Agu 2026) DIBIARKAN tidak dicatat. SATU kalimat tetap — sama persis di Neraca
@@ -1087,7 +1108,9 @@ export function daftarNota(cari, kini, n) {
   const iso = hariIniIso(kini); const mulai = ugTambahHari(iso, -60); const grup = {}; const urutan = [];
   ambilPenjualanSemua().forEach((p) => { if (!p.tanggal || p.tanggal < mulai || p.tanggal > iso) return; const k = p.trxId ? 't:' + p.trxId : p.grupNota ? 'g:' + p.grupNota : 'i:' + p.id; if (!grup[k]) { grup[k] = []; urutan.push(k); } grup[k].push(p); });
   const t = String(cari || '').trim().toLowerCase(); const out = [];
-  urutan.forEach((k) => { const N = notaDariBaris(grup[k]); if (!N) return; const isi = N.baris.map(namaBaris).join(', '); if (t && (N.nama + ' ' + isi).toLowerCase().indexOf(t) < 0) return; out.push({ kunci: k, id: N.id, trxId: N.trxId || N.grupNota || N.id, tanggal: N.tanggal, jam: N.jam, nama: N.nama || 'tanpa nama', isi, total: N.total, cara: N.cara, batal: !N.berlaku || N.dibatalkan, salinan: salinanKe(N.trxId || N.grupNota || N.id) - 1 }); });
+  // JLC-1: nota sebagian (sebagian baris dibatalkan / dikoreksi) BUKAN nota batal — isi & total dari baris yang masih berlaku (notaDariBaris barisHidup)
+  // B2/B4: nama tampil pelanggan & nama baris cara lama ikut dicari (ntTampil, namaBarisCari; semua baris nota, juga yang sudah dibatalkan)
+  urutan.forEach((k) => { const N = notaDariBaris(grup[k]); if (!N) return; const isi = (N.barisHidup || N.baris).map(namaBaris).join(', '); if (t && (N.nama + ' ' + ntTampil(N.nama) + ' ' + N.baris.map(namaBarisCari).join(', ')).toLowerCase().indexOf(t) < 0) return; out.push({ kunci: k, id: N.id, trxId: N.trxId || N.grupNota || N.id, tanggal: N.tanggal, jam: N.jam, nama: N.nama ? ntTampil(N.nama) : 'tanpa nama', isi, total: N.total, cara: N.cara, batal: !N.berlaku && !N.sebagian, salinan: salinanKe(N.trxId || N.grupNota || N.id) - 1 }); });
   out.sort((a, b) => String(b.tanggal + ' ' + b.jam).localeCompare(String(a.tanggal + ' ' + a.jam))); return { daftar: out.slice(0, n || 40), cocok: out.length };
 }
 /**
@@ -1103,8 +1126,8 @@ export function dokumenKecil(jenis, pilih, cari, kini) {
   if (J.id === 'upah') { ragam = P.slip; const rows = riwayatUpah('', 60); pilihan = rows.map((r) => ({ id: r.id, nama: r.nama + ' · ' + tanggalPendek(String(r.tanggal).slice(0, 10)) + (r.jenis === 'lamaBelum' ? ' · BELUM dibayar' : ''), n: r.n })); const U = rows.find((r) => r.id === String(pilih)) || rows[0] || null;
     if (U) { sub = U.nama + ' · ' + U.ket; if (U.teks) { baris = U.teks.split('\n').slice(3).filter((x) => x.trim()).map((x) => { const m = x.match(/^(.*?)\s{2,}(−?Rp[\d.]+)$/); return m ? brs(m[1].trim(), Number(m[2].replace(/[^\d−-]/g, '').replace('−', '-')), undefined, /^DITERIMA/.test(m[1]) ? 'jumlah' : '') : brs(x.trim(), ''); }); identitas = 'Dari slip yang tersimpan saat upah dibayar (Uang → Orang & upah) — tarif × hari, dikurangi kasbon'; }
       else { baris = [brs('Gaji bulan ' + String(U.id).split('|')[1] + ' (buku bulanan sistem lama)', U.n), brs('Diterima', U.n, undefined, 'jumlah')]; identitas = 'Baris gaji dari buku bulanan sistem lama — tarif & hari per hari tidak tercatat, jadi tidak dirinci'; if (U.jenis === 'lamaBelum') tolak = 'Gaji ini belum dibayar — slip baru ada sesudah dibayar'; } } else { sub = 'belum ada pembayaran upah'; tolak = 'Belum ada upah yang dibayar'; } }
-  if (J.id === 'piutang') { ragam = P.kartu; const semua = hitungPiutang().filter((d) => d.mutasi && d.mutasi.length); const bon = semuaBon(kini); const sisaDari = {}; bon.forEach((b) => { sisaDari[b.kunci] = b.sisa; }); const kel = (x) => ((sisaDari[x.kunci] || 0) < LEBIH_AMBANG ? 0 : 1); semua.sort((a, b) => kel(a) - kel(b) || (sisaDari[b.kunci] || 0) - (sisaDari[a.kunci] || 0) || a.nama.localeCompare(b.nama)); /* B2: sisa di bawah nol DI ATAS — layar menggambar 40 pilihan */ pilihan = semua.map((d) => { const sd = sisaDari[d.kunci] || 0; const PL = pecahLebih(d); return { id: d.kunci, nama: d.nama, n: sd < LEBIH_AMBANG ? -sd : sd, ket: sd >= LEBIH_AMBANG ? 'sisa' : PL.hapus > 0.5 ? (PL.uang > 0.5 ? 'di bawah nol' : 'hapus buku terbayar') : 'kelebihan bayar' }; }); const D = semua.find((d) => d.kunci === pilih) || semua[0] || null;
-    if (D) { judul = 'Kartu Piutang'; sub = D.nama + ' · sampai ' + tanggalPendek(iso); let sd = 0, tambah = 0, bayar = 0, hapus = 0, retur = 0; const mut = D.mutasi.slice().sort((a, b) => String(a.tanggal + (a.jam || '')).localeCompare(String(b.tanggal + (b.jam || ''))));
+  if (J.id === 'piutang') { ragam = P.kartu; const semua = hitungPiutang().filter((d) => d.mutasi && d.mutasi.length); const bon = semuaBon(kini); const sisaDari = {}; bon.forEach((b) => { sisaDari[b.kunci] = b.sisa; }); const kel = (x) => ((sisaDari[x.kunci] || 0) < LEBIH_AMBANG ? 0 : 1); semua.sort((a, b) => kel(a) - kel(b) || (sisaDari[b.kunci] || 0) - (sisaDari[a.kunci] || 0) || a.nama.localeCompare(b.nama)); /* B2: sisa di bawah nol DI ATAS — layar menggambar 40 pilihan */ pilihan = semua.map((d) => { const sd = sisaDari[d.kunci] || 0; const PL = pecahLebih(d); return { id: d.kunci, nama: ntTampil(d.nama), n: sd < LEBIH_AMBANG ? -sd : sd, ket: sd >= LEBIH_AMBANG ? 'sisa' : PL.hapus > 0.5 ? (PL.uang > 0.5 ? 'di bawah nol' : 'hapus buku terbayar') : 'kelebihan bayar' }; }); const D = semua.find((d) => d.kunci === pilih) || semua[0] || null;
+    if (D) { judul = 'Kartu Piutang'; sub = ntTampil(D.nama) + ' · sampai ' + tanggalPendek(iso); let sd = 0, tambah = 0, bayar = 0, hapus = 0, retur = 0; const mut = D.mutasi.slice().sort((a, b) => String(a.tanggal + (a.jam || '')).localeCompare(String(b.tanggal + (b.jam || ''))));
       baris = mut.map((m) => { const n = Number(m.nominal) || 0; const masuk = m.jenis === 'jual' || m.jenis === 'saldoAwal'; if (masuk) tambah += n; else if (m.jenis === 'hapusBuku') hapus += n; else if (m.jenis === 'retur') retur += n; else bayar += n; sd += masuk ? n : -n; return brs(tanggalPendek(m.tanggal) + ' · ' + (m.jenis === 'jual' ? 'bon' : m.jenis === 'saldoAwal' ? 'bon lama' : m.jenis === 'hapusBuku' ? (n < 0 ? 'hapus buku dibalik (dibayar sesudah dihapus)' : 'dihapus dari buku') : m.jenis === 'retur' ? 'barang kembali (retur)' : 'bayar') + (m.ket && m.jenis !== 'bayar' ? ' · ' + String(m.ket).slice(0, 40) : ''), masuk ? n : -n, sd); });
       baris.push(brs(sd < LEBIH_AMBANG ? (pecahLebih(D).hapus > 0.5 ? 'Di bawah nol — ' + ringkasLebih(pecahLebih(D)) : 'Kelebihan bayar (uang pelanggan dipegang toko)') : 'Sisa bon', sd, undefined, 'jumlah')); identitas = 'Sisa ' + RP(sd) + ' = bon ' + RP(tambah) + ' − bayar ' + RP(bayar) + (hapus ? ' − dihapus ' + RP(hapus) : '') + (retur ? ' − retur ' + RP(retur) : ''); if (Math.abs(sd - (D.sisa || 0)) > 0.5) tolak = 'Saldo kartu ' + RP(sd) + ' ≠ sisa menurut mesin ' + RP(D.sisa) + ' — tidak dicetak sampai ketemu sebabnya'; } else { sub = 'belum ada pelanggan berbon'; tolak = 'Belum ada catatan bon pelanggan'; } }
   if (J.id === 'bon') { ragam = P.bon; const UP = {}; hitungUtangPemasok().forEach((u) => { UP[kunciPelanggan(u.pemasok)] = u; }); const pem = daftarPemasok().map((p) => Object.assign({}, p, { totalUtang: UP[p.kunci] ? UP[p.kunci].totalUtang || 0 : 0, tekor: UP[p.kunci] ? UP[p.kunci].tekor || 0 : 0 })).sort((a, b) => b.totalUtang - a.totalUtang || a.nama.localeCompare(b.nama)); pilihan = pem.map((p) => ({ id: p.kunci, nama: p.nama, n: p.totalUtang, ket: 'sisa' })); const M = pem.find((p) => p.kunci === pilih) || pem[0] || null;

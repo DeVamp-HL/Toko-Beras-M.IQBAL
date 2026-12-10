@@ -5,6 +5,8 @@ uji_laporan_baru.py — uji logika layar LAPORAN & DOKUMEN sistem baru (laporan-
 KOTAK PASIR (ANGKA CONTOH, bukan angka toko), jam dikunci 19 Sep 2026 10:00 WIB.
 Identitas yang dijaga: setiap angka layar = mesin beku yang sama (hitungLabaBersihRentang / hitungArusKasInti / hitungNeraca / kasPada); baris dokumen menutup ke jumlahnya;
 bulan belum tutup buku = DRAF; nomor cetakan urut; salinan nota ke-N naik tiap cetak ulang.
+SBW-7 (owner 8 Des 2026): modal retur utuh = modal SAAT retur (kolom hppKembali, atau buku sampai hari retur) — laba bulan retur tidak bergeser oleh adukan /
+kedatangan sesudahnya; retur kemasan baru menyimpan modal kembalinya; Per merek tetap menutup ke mesin.
 
     python3 alat-uji/uji_laporan_baru.py            → N lulus · 0 gagal
     python3 alat-uji/uji_laporan_baru.py --kontrol  → logika yang dirusak wajib ketahuan
@@ -517,6 +519,17 @@ var DU = dokumenKecil('upah', null, '', KINI); ok('slip upah: pilihan dari buku 
 var DP = dokumenKecil('piutang', null, '', KINI); ok('kartu piutang Bu Contoh: bon 300.000 (19 Sep) → bayar 100.000 → sisa 200.000; saldo berjalan tiap baris; identitas "Sisa Rp200.000 = bon Rp300.000 − bayar Rp100.000"; sisa = mesin', DP.pilihan[0].nama === 'Bu Contoh' && DP.baris.length === 3 && DP.baris[0].saldo === 300000 && DP.baris[1].saldo === 200000 && DP.baris[2].n === 200000 && /Sisa Rp200\.000 = bon Rp300\.000 − bayar Rp100\.000/.test(DP.identitas) && !DP.tolak && DP.adaSaldo, J(DP));
 var DB = dokumenKecil('bon', null, '', KINI); ok('rekap bon RODA CONTOH: bon 20.000.000 − dibayar 5.000.000 = sisa 15.000.000 = mesin utang pemasok', DB.pilihan[0].nama === 'RODA CONTOH' && DB.pilihan[0].n === 15000000 && DB.baris[DB.baris.length - 1].n === 15000000 && /Sisa Rp15\.000\.000 = bon Rp20\.000\.000 − dibayar Rp5\.000\.000/.test(DB.identitas) && !/mesin utang pemasok menyebut/.test(DB.identitas), J(DB));
 var DN = daftarNota('', KINI, 40); ok('nota 60 hari terakhir: 8 nota (Agu ikut, j6 batal ikut bertanda), terbaru dulu; cari "contoh" → 1 (Bu Contoh)', DN.daftar.length === 8 && DN.daftar[0].id === 'j7' && DN.daftar.some(function (x) { return x.id === 'j6' && x.batal; }) && daftarNota('contoh', KINI).cocok === 1, J(DN.daftar.map(function (x) { return x.id; })));
+// JLC-1: nota SEBAGIAN (satu baris dibatalkan, satu masih berlaku) BUKAN nota batal di daftar cetak ulang — isi & total dari baris yang masih berlaku (ANGKA CONTOH)
+var DNS = denganCacheSementara([{ koleksi: 'penjualan', data: { id: 'sb1', trxId: 'tsb', tanggal: '2026-09-18', jam: '11:00', caraBayar: 'Tunai', jenis: 'karung', merkSumber: 'IR64 Apex', totalKg: 50, beratKarungAcuan: 50, jumlahKarung: 1, hargaTotal: 700000, hppTotalSaatJual: 650000, dibatalkan: true } },
+  { koleksi: 'penjualan', data: { id: 'sb2', trxId: 'tsb', tanggal: '2026-09-18', jam: '11:00', caraBayar: 'Tunai', jenis: 'karung', merkSumber: 'Angsa', totalKg: 50, beratKarungAcuan: 50, jumlahKarung: 1, hargaTotal: 690000, hppTotalSaatJual: 650000 } }],
+  function () { return daftarNota('', KINI, 40).daftar.find(function (x) { return x.trxId === 'tsb'; }); });
+ok('JLC-1 daftar cetak ulang: nota sebagian tidak bertanda batal; total 690.000 & isi dari baris yang masih berlaku (baris batal tidak disebut)', DNS && DNS.batal === false && DNS.total === 690000 && DNS.isi === 'Angsa karung 50 kg', J(DNS));
+// B4 betulkan: kemasan 25 kg ditulis "Kembang karung 25 kg" di struk & daftar nota — pencarian Laporan › Nota tetap menemukannya lewat ketikan cara lama
+var DN25 = denganCacheSementara([{ koleksi: 'penjualan', data: { id: 'jk25', trxId: 'tk25', tanggal: hariIniIso(KINI), jam: '09:00', caraBayar: 'Tunai', namaPelanggan: '', jenis: 'kemasan', namaProduk: 'Kembang', ukuranKemasan: 25,
+  jumlahUnit: 1, totalKg: 25, hargaTotal: 300000, hppTotalSaatJual: 280000 } }], function () { return { lama: daftarNota('kembang 25', KINI), baru: daftarNota('Kembang karung 25', KINI), kecil: daftarNota('kembang 5 kg', KINI) }; });
+var ada25 = function (D) { return D.daftar.find(function (x) { return x.id === 'jk25'; }) || null; };
+ok('B4 betulkan: nota kemasan 25 kg (isi "Kembang karung 25 kg") ditemukan ketikan cara lama "kembang 25" maupun "Kembang karung 25"; "kembang 5 kg" tidak menemukannya',
+  !!ada25(DN25.lama) && ada25(DN25.lama).isi === 'Kembang karung 25 kg' && !!ada25(DN25.baru) && !ada25(DN25.kecil), J([DN25.lama.daftar.map(function (x) { return x.id + ':' + x.isi; }), DN25.baru.cocok, DN25.kecil.cocok]));
 var DNK = dokumenKecil('nota', null, '', KINI); ok('nota belum dipilih → tolak "Pilih notanya"; sub menyebut 8 nota cocok', /Pilih notanya/.test(DNK.tolak) && DNK.cocokN === 8);
 DNK = dokumenKecil('nota', 't:t4', '', KINI); ok('nota j4 (Tunai 250.000): cap SALINAN ke-1, baris dari penyusun struk (TOTAL 250.000), kop nota kini penuh (diputar), teks struk ada', DNK.cap === 'SALINAN ke-1' && DNK.salinanKe === 1 && DNK.baris.some(function (b) { return /TOTAL/i.test(b.nama) && b.n === 250000; }) && DNK.ragam === 'penuh' && /250\.000/.test(DNK.teksTambahan) && !DNK.tolak, J(DNK));
 // audit 39b no. 8 (tinjauan 30 Sep): Pusat Dokumen hanya memakai baris struk yang berangka — tanggal saldo bon ikut di label barisnya
@@ -699,6 +712,42 @@ denganCacheSementara(MR, function () {
   });
 });
 ok('MR sesudah cache sementara: Sep kembali ke KOTAK (margin 146.300, 2 merek, menutup)', merekBulan('2026-09', KINI).L.margin === 146300 && merekBulan('2026-09', KINI).merek.length === 2 && merekBulan('2026-09', KINI).menutup);
+
+// ==================== SBW-7 (owner 8 Des 2026): modal retur utuh = modal SAAT retur, laba bulan lalu tidak bergeser ====================
+// ANGKA CONTOH: adukan 1 Sep 10 × Kemasan Contoh 25 kg @320.000 (bahan Angsa 250 kg); 2 Sep terjual 1 unit; 3 Sep retur utuh 1 unit (dokumen lama tanpa kolom modal);
+// 4 Sep retur utuh karung Angsa 50 kg (dokumen lama, saklar FIFO mati → rata-rata 13.000). Sesudahnya (10 Okt) adukan 10 unit @380.000 dan kedatangan Angsa 1.000 kg
+// @15.000 → rata-rata HARI INI 350.000/unit & 14.000/kg. Laba September wajib tetap memakai modal saat retur: 320.000 + 650.000.
+(function () {
+  var CK = { produksiKemasan: 'produksi', penjualan: 'penjualan', retur: 'retur', batchMasuk: 'batch' }; var simpan = {}; Object.keys(CK).forEach(function (k) { simpan[k] = cacheMentah(CK[k]).slice(); });
+  var pr = function (id, tgl, unit, hpp) { return { id: id, tanggal: tgl, jam: '08:00', namaProduk: 'Kemasan Contoh', ukuranKemasan: 25, jumlahUnit: unit, hppPerUnit: hpp, sumberList: [{ merk: 'Angsa', kg: 25 * unit }], kgDipakai: 25 * unit,
+    hppSumberPerKgDipakai: 13000, biayaKemasan: 0, upahRepacking: 0, batchProduksi: id, barisKe: 1, jumlahBaris: 1 }; };
+  pasok('produksiKemasan', [pr('pk1', '2026-09-01', 10, 320000)]);
+  pasok('penjualan', simpan.penjualan.concat([{ id: 'jk1', tanggal: '2026-09-02', jam: '09:00', caraBayar: 'Tunai', jenis: 'kemasan', namaProduk: 'Kemasan Contoh', ukuranKemasan: 25, jumlahUnit: 1, totalKg: 25, hargaTotal: 350000, hppTotalSaatJual: 320000, trxId: 'tk1' }]));
+  pasok('retur', [{ id: 'rk1', tanggal: '2026-09-03', jam: '10:00', jenisAsal: 'kemasan', namaProduk: 'Kemasan Contoh', ukuranKemasan: 25, jumlahUnit: 1, totalKg: 25, kondisi: 'utuh', penyelesaian: 'refund', nominalRefund: 350000 },
+    { id: 'rk2', tanggal: '2026-09-04', jam: '10:00', jenisAsal: 'karung', merkSumber: 'Angsa', totalKg: 50, jumlahKarung: 1, kondisi: 'utuh', penyelesaian: 'refund', nominalRefund: 700000 }]);
+  var sep = function (t) { return t >= '2026-09-01' && t <= '2026-09-30'; };
+  var L0 = hitungLabaRentang(sep); var M0 = merekBulan('2026-09', KINI);
+  pasok('produksiKemasan', cacheMentah('produksi').concat([pr('pk2', '2026-10-10', 10, 380000)]));
+  pasok('batchMasuk', simpan.batchMasuk.concat([{ id: 'b9', tanggal: '2026-10-10', jam: '08:00', pemasok: 'RODA CONTOH', caraBayar: 'tunai', biayaBongkar: 0,
+    merkList: [{ id: 'b90', merk: 'Angsa', satuan: 'karung', beratKarung: 50, jumlahKarung: 20, totalKg: 1000, hargaPerKg: 15000, subtotalHarga: 15000000 }] }]));
+  var L1 = hitungLabaRentang(sep); var M1 = merekBulan('2026-09', KINI); var bukuKini = { k: hitungStokKemasan()['Kemasan Contoh|25'], a: hitungStokKarungPerMerk().Angsa };
+  ok('SBW-7: buku HARI INI sudah bergeser (kemasan 350.000/unit, Angsa 14.000/kg) — dasar uji ini', bukuKini.k && bukuKini.k.hppRataRataPerUnit === 350000 && bukuKini.a && dekat(bukuKini.a.hppTerakhirPerKg, 14000), J(bukuKini));
+  ok('SBW-7: laba September membatalkan modal SAAT retur 320.000 + 650.000 = 970.000 — sebelum DAN sesudah adukan / kedatangan Oktober (dulu jadi 350.000 + 700.000)',
+    L0.returHpp === 970000 && L1.returHpp === 970000 && L1.margin === L0.margin, J([L0.returHpp, L1.returHpp, L1.margin - L0.margin]));
+  ok('SBW-7: Per merek September tetap menutup ke mesin & tidak bergeser (laba kotor sama)', M0.menutup && M1.menutup && M1.L.margin === M0.L.margin, J([M0.L.margin, M1.L.margin, M1.kalimat]));
+  // retur kemasan baru menyimpan modal kembalinya (unit × modal buku sampai hari retur); kolom itu yang dipakai walau buku hari retur berubah sesudahnya
+  var d5 = capModalKembali({ id: 'rk3', tanggal: '2026-09-05', jenisAsal: 'kemasan', namaProduk: 'Kemasan Contoh', ukuranKemasan: 25, jumlahUnit: 2, totalKg: 50, kondisi: 'utuh', nominalRefund: 700000 });
+  var d12 = capModalKembali({ id: 'rk4', tanggal: '2026-10-12', jenisAsal: 'kemasan', namaProduk: 'Kemasan Contoh', ukuranKemasan: 25, jumlahUnit: 1, totalKg: 25, kondisi: 'utuh', nominalRefund: 350000 });
+  var dRusak = capModalKembali({ id: 'rk5', tanggal: '2026-10-12', jenisAsal: 'kemasan', namaProduk: 'Kemasan Contoh', ukuranKemasan: 25, jumlahUnit: 1, totalKg: 25, kondisi: 'tidak_utuh', nominalRefund: 350000 });
+  ok('SBW-7: retur kemasan utuh baru menyimpan modal kembali — 5 Sep 2 × 320.000 = 640.000; 12 Okt 1 × 350.000; tidak utuh tidak disentuh',
+    d5.hppKembali === 640000 && d12.hppKembali === 350000 && dRusak.hppKembali === undefined, J([d5.hppKembali, d12.hppKembali, dRusak.hppKembali]));
+  pasok('retur', cacheMentah('retur').concat([d12]));
+  pasok('produksiKemasan', cacheMentah('produksi').concat([pr('pk3', '2026-10-11', 30, 500000)]));
+  var okt = function (t) { return t >= '2026-10-01' && t <= '2026-10-31'; };
+  ok('SBW-7: laba Oktober memakai modal kembali yang TERSIMPAN (350.000) walau adukan bertanggal sebelum retur dicatat belakangan', hitungLabaRentang(okt).returHpp === 350000, hitungLabaRentang(okt).returHpp);
+  Object.keys(simpan).forEach(function (k) { pasok(k, simpan[k]); });
+})();
+ok('SBW-7 sesudah cache sementara: Sep kembali ke KOTAK (margin 146.300, tanpa retur)', merekBulan('2026-09', KINI).L.margin === 146300 && hitungLabaRentang(function (t) { return t >= '2026-09-01' && t <= '2026-09-30'; }).returJumlah === 0);
 
 // kop belum lengkap → semua dokumen ditolak dicetak
 pasok('aturanToko', cacheMentah('aturan').filter(function (d) { return d.id !== 'identitas' && d.id !== 'struk'; }));
@@ -914,7 +963,9 @@ if __name__ == '__main__':
             'paket bank disusun tanpa bulan final': js.replace("const tolak = !F ? 'Belum ada bulan yang tutup buku — bank butuh angka FINAL; sampai tutup buku pertama, cetak laporan biasa bercap DRAF' :", "const tolak = false ? '' :"),
             'kartu piutang menganggap pembayaran sebagai tambahan bon': js.replace("const masuk = m.jenis === 'jual' || m.jenis === 'saldoAwal';", "const masuk = m.jenis !== 'hapusBuku';"),
             'nota yang dibatalkan boleh dicetak ulang': js.replace("if (X.batal) tolak = 'Nota dibatalkan tidak dicetak ulang';", ""),
-            'nota batal tidak ditandai di daftar cetak ulang': js.replace("batal: !N.berlaku || N.dibatalkan, salinan:", "batal: false, salinan:"),
+            'nota batal tidak ditandai di daftar cetak ulang': js.replace("batal: !N.berlaku && !N.sebagian, salinan:", "batal: false, salinan:"),
+            'JLC-1: nota sebagian ditandai batal di daftar cetak ulang': js.replace("batal: !N.berlaku && !N.sebagian, salinan:", "batal: !N.berlaku || N.dibatalkan, salinan:"),
+            'JLC-1: isi daftar cetak ulang dari semua baris (baris batal ikut disebut)': js.replace("const isi = (N.barisHidup || N.baris).map(namaBaris).join(', ');", "const isi = N.baris.map(namaBaris).join(', ');"),
             # ---- 39b no. 38 (owner 30 Sep): selisih laci = baris lebih/kurang kas di laba
             '39b-38: Laba tanpa baris lebih/kurang kas (tangga tidak menutup)': js.replace(".concat(L.lebihKurangKas ? [[lpNamaLebihKurang(L), L.lebihKurangKas]] : []).concat(L.asetDariBiaya ?", ".concat(L.asetDariBiaya ?"),
             '39b-38: laba-rugi berkop tanpa baris lebih/kurang kas': js.replace(".concat(L.lebihKurangKas ? [{ nama: lpNamaLebihKurang(L), n: L.lebihKurangKas }] : [])", ""),
@@ -959,13 +1010,17 @@ if __name__ == '__main__':
             '39b-37 MM5: arus kas menghitung retur potong bon sebagai refund': js.replace("{ label: 'Refund retur', nominal: refund, n: returDipakai.filter(r => !(r.potongBon > 0)).length, satuan: 'retur' },", "{ label: 'Refund retur', nominal: refund, n: returDipakai.length, satuan: 'retur' },"),
             '39b-37 MM1: mesin piutang — retur kembali memotong bon tertua (bukan nota asalnya)': js.replace("const u = m.notaAsalId == null ? null : utang.find(x => x.jenis === 'jual' && String(x.idTrx) === String(m.notaAsalId));", "const u = null;"),
             '39b-37 MM1: rincian bon (Pelanggan) mengabaikan bagian nota yang diretur': js.replace("const nom = utang.map((u) => u.nominal - (u.diretur || 0));", "const nom = utang.map((u) => u.nominal);"),   # B2: fkAlokasi
-            '39b-37 MM1: Buku bon menyalakan nota yang barangnya sudah kembali': js.replace("utang.forEach((u) => { const nom = u.nominal - (u.diretur || 0); const lunas = tertutup >= nom;", "utang.forEach((u) => { const nom = u.nominal; const lunas = tertutup >= nom;"),
+            '39b-37 MM1: Buku bon menyalakan nota yang barangnya sudah kembali': js.replace("teks: u.ket || 'Belanja', n: u.nominal, jenis: x.buka ? 'bon' : 'coret' });", "teks: u.ket || 'Belanja', n: u.nominal, jenis: x.buka || (u.diretur || 0) > 0.5 ? 'bon' : 'coret' });"),   # jangkar disesuaikan PBP-1 (Buku bon membaca fkAlokasi)
             '39b-37 U37-U5: margin yang dilepas retur diambil dari bon tertua (bukan nota asalnya)': js.replace("if (c.jenis === 'retur' && c.notaAsalId != null) {", "if (false) {"),
             '39b-37: barang rusak dari nota bon tanpa karantina': js.replace("  if (draf.kondisi === 'tidak_utuh') dokumen.push(dokumenKarantina(draf));\n  return { dokumen, patch: Object.assign(returAwal(), { lembar: null, ketik: '',\n    kabar: 'Retur nota BON", "  return { dokumen, patch: Object.assign(returAwal(), { lembar: null, ketik: '',\n    kabar: 'Retur nota BON"),
             '39b-38: batas aman ambil pribadi dari laba mesin': js.replace("const laba = iso ? ugLabaBersih(ugAwalBulan(iso), iso).labaBersih : 0;", "const laba = iso ? ugLabaBersih(ugAwalBulan(iso), iso).labaMesin : 0;"),
             # ---- paket brief 9 Okt (butir 3·4·5): Per merek — margin terwujud, barang teratas, susut
             'per merek: lupa menyaring baris batal / versi lama koreksi': js.replace("  ambilPenjualan().forEach((p) => { if (!cocok(p.tanggal)) return; const g = ke(lpMerekBaris(p, P));", "  ambilPenjualanSemua().forEach((p) => { if (!cocok(p.tanggal)) return; const g = ke(lpMerekBaris(p, P));"),
             'per merek: lupa retur (uang kembali tidak memotong merek)': js.replace("retur.forEach((r) => { const g = ke(", "[].forEach((r) => { const g = ke("),
+            'SBW-7: modal retur tanpa kolom dinilai buku HARI INI (laba bulan lalu bergeser)': js.replace("    if (r.tanggal) { stokKrg = ingatStokKarung(r.tanggal); stokKem = ingatStokKemasan(r.tanggal); }\n", ""),
+            'SBW-7: modal kembali yang tersimpan di dokumen diabaikan': js.replace("    if (typeof r.hppKembali === 'number' && isFinite(r.hppKembali)) return Math.round(r.hppKembali);\n    if (r.tanggal)", "    if (r.tanggal)"),
+            'SBW-7: retur kemasan tidak menyimpan modal kembali': js.replace("return sk ? Object.assign(d, { hppKembali: Math.round((Number(d.jumlahUnit) || 0) * (sk.hppRataRataPerUnit || 0)) }) : d;", "return d;"),
+            'SBW-7: modal kembali kemasan dari buku hari ini, bukan buku sampai hari retur': js.replace("const sk = ingatStokKemasan(d.tanggal || '')[kunciKemasan(d.namaProduk, d.ukuranKemasan)];", "const sk = ingatStokKemasan()[kunciKemasan(d.namaProduk, d.ukuranKemasan)];"),
             'per merek: modal retur utuh tidak kembali': js.replace("if (r.kondisi === 'utuh') g.returHpp += hppTaksiranRetur(r, stokKrg, stokKem); else g.kgRusak += kg;", "if (r.kondisi !== 'utuh') g.kgRusak += kg;"),
             'per merek: susut dihitung dari selisih positif': js.replace("if (kg < 0 || (kg === 0 && rp < 0)) { g.susutKg -= kg; g.susutRp += rp; } else { g.naikKg += kg; g.naikRp += rp; }", "{ g.susutKg += Math.abs(kg); g.susutRp += rp; }"),
             'per merek: stok naik mengurangi susut diam-diam (selisih bersih)': js.replace("if (kg < 0 || (kg === 0 && rp < 0)) { g.susutKg -= kg; g.susutRp += rp; } else { g.naikKg += kg; g.naikRp += rp; }", "{ g.susutKg -= kg; g.susutRp += rp; }"),
@@ -985,6 +1040,8 @@ if __name__ == '__main__':
             'no.7: sumber yang bukan buku karung ikut dihitung (mesin tidak memotongnya)': js.replace("if (x && x.merk && stokK[x.merk]) keluar(", "if (x && x.merk) keluar("),
             'no.7: susut tanpa beras keluar sama sekali digambar 100% (bukan tanpaJual)': js.replace("const susutPct = ukur && alir > 0 ?", "const susutPct = ukur && alir + g.susutKg > 0 ?"),
             'no.7: se-toko ikut menjumlah beras yang diaduk/ditakar (dihitung dua kali)': js.replace("const kgJual = merek.reduce((a, g) => a + g.kgDicocok, 0);", "const kgJual = merek.reduce((a, g) => a + g.kgDicocok + g.kgKeluarDicocok, 0);"),
+            'B4 betulkan: pencarian Laporan › Nota memakai nama struk saja (ketikan "kembang 25" tidak menemukan kemasan 25 kg)': js.replace("+ N.baris.map(namaBarisCari).join(', ')).toLowerCase()", "+ N.baris.map(namaBaris).join(', ')).toLowerCase()"),
+            'B4 betulkan: teks cari tanpa bentuk lama kemasan 50/25 kg': js.replace("ST_UKURAN_KARUNG.indexOf(Number(p.ukuranKemasan)) >= 0 ? n + ' ' + (p.namaProduk", "false ? n + ' ' + (p.namaProduk"),
             'no.8: kg bersih negatif (kg kembali > kg di nota) dipakai apa adanya': js.replace("const returLebih = !g.gabungan && g.kgKembali > 0 && kg <= 0;", "const returLebih = false;"),
         }
         for nama, isi in rusak.items():

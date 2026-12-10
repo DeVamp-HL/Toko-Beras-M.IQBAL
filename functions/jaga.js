@@ -44,7 +44,7 @@ function pesanJaga(baru, hariIni, aturDok) {
  * Pemeriksaan terjadwal (tiap 15 menit di jam toko). k = { kini: Date, atur: dokumen aturanToko/kabarToko | null, jaga: jagaLog hari ini, tutup: true bila
  * tutupHari/{hari ini} ada ATAU tablet sudah mengirim hitungan laci hari ini, perangkat: dokumen perangkatStatus, sudah: { kunci: jam } kabar yang sudah dikirim
  * hari ini, antreLalu: { id perangkat: antrean } dari pemeriksaan sebelumnya }. Hasil { kabar: [{ kunci, judul, isi, tag }] yang BELUM dikirim hari ini (kunci dicatat
- * pemanggil), pulih: [kunci putus yang boleh dikabarkan lagi karena tabletnya berdenyut lagi], antre: { id: antrean } untuk pemeriksaan berikutnya }.
+ * pemanggil lewat tandaiTerkirim — hanya kabar yang SAMPAI), pulih: [kunci putus yang boleh dikabarkan lagi karena tabletnya berdenyut lagi], antre: { id: antrean } untuk pemeriksaan berikutnya }.
  *  - telatBuka: lewat jamBuka + telatMenit belum ada PIN di tablet
  *  - belumTutup: lewat jamTutup hari belum ditutup & belum ada hitungan laci
  *  - putus: tablet (aplikasi baru, akun staf) sudah berdenyut hari ini lalu diam > menitPutus, selama jam toko
@@ -87,4 +87,17 @@ function omzetHari(baris) {
   return { rp: Math.round(rp), nota: Object.keys(nota).length };
 }
 
-module.exports = { ATUR_BAWAAN, aturKabar, waktuWib, pesanJaga, periksaToko, omzetHari };
+/**
+ * Catatan kabar yang SUDAH SAMPAI (notifStatus/{tanggal}.kirim) sesudah satu putaran periksaToko (ARS-5, 4 Des 2026). kabar = H.kabar, hasil[i] = jumlah HP owner
+ * yang menerima kabar ke-i (kirimKeOwner: 0 bila belum ada token owner, token baru dibuang server, atau Google gagal untuk semua token). Kunci dicatat HANYA bila
+ * hasil[i] > 0 — kabar yang tidak sampai tidak dicatat, jadi periksaToko menilainya ulang di putaran 15 menit berikutnya dan mengirimnya lagi hanya bila keadaannya
+ * masih benar (owner yang baru menyalakan notifikasi tetap dikabari hari itu). Kunci pulih dihapus seperti biasa. Hasil = salinan baru; sudahLama tidak diubah.
+ */
+function tandaiTerkirim(sudahLama, kabar, hasil, pulih, jam) {
+  const sudah = Object.assign({}, sudahLama || {});
+  (kabar || []).forEach((p, i) => { if (p && p.kunci && Number(hasil && hasil[i]) > 0) sudah[p.kunci] = jam; });
+  (pulih || []).forEach((k) => { delete sudah[k]; });
+  return sudah;
+}
+
+module.exports = { ATUR_BAWAAN, aturKabar, waktuWib, pesanJaga, periksaToko, tandaiTerkirim, omzetHari };

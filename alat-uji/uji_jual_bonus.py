@@ -22,7 +22,7 @@ SINI = os.path.dirname(os.path.abspath(__file__)); AKAR = os.path.abspath(os.pat
 sys.path.insert(0, SINI)
 import bundel_baru, uji_jual_baru, uji_jual_nego  # noqa: E402
 JSC = uji_jual_nego.JSC
-MODUL = uji_jual_nego.MODUL
+MODUL = bundel_baru.lengkapi(uji_jual_nego.MODUL)   # JLC-3: struk (susunStruk) butuh ambil-logika & cap-logika
 SUMBER = {'jual': 'baru/js/layar/jual.js'}
 
 SKENARIO = r"""
@@ -124,14 +124,24 @@ var kB = ubahJumlahBaris(sB, idB, -1);
 ok('E: jumlah dikurangi (23 → 22) → bonus lewat jatah → DITOLAK', !kB.keranjang && /Bonus \+1 untuk/.test(kB.kabar || ''), J(kB));
 var lB = toggleBonus(sB, idB);
 ok('E: bonus dilepas → kolom bonus bersih', lB.keranjang && !lB.keranjang[0].trx.bonusUnit && !lB.keranjang[0].trx.bonusStatus, J(lB));
+
+// ---- S · struk nota berbonus (JLC-3): jumlah di struk = yang DIBAYAR (jumlahUnit nota sudah termasuk bonus), bonus baris sendiri
+var sS = keadaanAwal(); sS.sekarang = new Date('2026-10-07T10:00:00+07:00'); sS.negoAkun = OWN; sS.negoHak = 'sendiri'; sinkronKeranjang(sS);
+sS = Object.assign(sS, masukkan(Object.assign({}, sS, { pilih: susunRak(sS).kemasan.filter(function (c) { return c.kunci === 'Kembang|5'; })[0] }), 3)); sinkronKeranjang(sS);
+sS = Object.assign(sS, toggleBonus(sS, sS.keranjang[0].id)); sinkronKeranjang(sS);
+var nS = simpanNota(Object.assign({}, sS, { uang: 1e9 }), W); var bS = (nS.dokumen || []).filter(function (x) { return x.koleksi === 'penjualan'; }).map(function (x) { return x.data; });
+var stS = bS.length ? susunStruk(notaDariBaris(bS), stAtur(), {}) : null;
+ok('S: nota 3 dibayar + 1 bonus (jumlahUnit 4, uang 216.000) → struk "3 kemasan × 72.000 Rp216.000" lalu "+1 bonus (gratis)", tidak ada "4 kemasan"',
+  bS.length === 1 && bS[0].jumlahUnit === 4 && bS[0].bonusUnit === 1 && stS && stS.kertas.some(function (t) { return /^  3 kemasan × 72\.000\s+Rp216\.000$/.test(t); })
+  && stS.kertas.some(function (t) { return /^  \+1 bonus \(gratis\)$/.test(t); }) && !stS.kertas.some(function (t) { return /4 kemasan/.test(t); }) && /TOTAL\s+Rp216\.000/.test(stS.teks), stS ? stS.teks : J(nS));
 print(J({ lulus: lulus, gagal: gagal }));
 """
 
 STATIS = [
     ('layar: aksi minta owner untuk bonus memeriksa server & memakai susunMintaBonus', 'jual', ["mintaOwnerBonus: () => { const a = opsi.akun ? opsi.akun() : null; const mb = bolehMintaOwner(a) || {}; if (!mb.boleh) { set({ kabar: mb.kalimat", "tulisUmum(L.susunMintaBonus(SBN(),"]),
-    ('layar: pita permintaan bonus dengan tombol minta owner & batal', 'jual', ['data-k="pita-bonus-minta"', 'data-aksi="mintaOwnerBonus"', 'data-aksi="lepasBonusMinta"']),
+    ('layar: pita permintaan bonus dengan tombol minta owner & batal', 'jual', ['data-k="pita-bonus-minta"', '<span class="kaca-btn emas" data-aksi="mintaOwnerBonus">minta owner</span>', 'data-aksi="lepasBonusMinta"']),   # paket 8 Des: lembar Bonus punya tombol minta owner juga — pita ditunjuk persis
     ('layar: tombol bonus memakai akun yang masuk (SBN)', 'jual', ["bonus: ({ id }) => set(L.toggleBonus(SBN(), id)),"]),
-    ('layar: Buku Nego menulis baris bonus (gratis · nilai)', 'jual', ["x.jenis === 'bonus' ? '+' + DESIMAL(x.jumlah) + ' gratis · nilai ' + RP(x.nilai)"]),
+    ('layar: Buku Nego menulis baris bonus (gratis · nilai)', 'jual', ["x.jenis === 'bonus' ? '+' + DESIMAL(x.jumlah) + (x.satuanBonus ? ' ' + x.satuanBonus : '') + ' gratis · nilai ' + RP(x.nilai)"]),   # paket 8 Des: + satuan bonus (L / karung)
 ]
 
 
@@ -157,30 +167,31 @@ def muat():
     return dict((p, open(os.path.join(AKAR, p), encoding='utf-8').read()) for p in MODUL), dict((k, open(os.path.join(AKAR, v), encoding='utf-8').read()) for k, v in SUMBER.items())
 
 
-NG = 'baru/js/layar/nego-logika.js'; JL = 'baru/js/layar/jual-logika.js'; AK = 'baru/js/data/akses.js'
+NG = 'baru/js/layar/nego-logika.js'; JL = 'baru/js/layar/jual-logika.js'; AK = 'baru/js/data/akses.js'; STL = 'baru/js/layar/struk-logika.js'
 RUSAK = [
+    ('JLC-3: struk menghitung unit bonus sebagai unit dibayar ("4 kemasan × 54.000")', STL, "return { nilai: Math.max(0, (p.jumlahUnit || 0) - (p.bonusUnit || 0)), satuan: 'kemasan' };", "return { nilai: p.jumlahUnit || 0, satuan: 'kemasan' };"),
     ('rumus: margin × jatah diabaikan (bonus selalu boleh)', AK, "return margin > 0 && diberi <= margin * Math.min(J, 100) / 100 + 0.5;", "return margin > 0;"),
     ('rumus: nego tidak ikut dihitung (diberikan = katalog × bonus saja)', AK, "const margin = A * (n + b) - M; const diberi = A * (n + b) - H * n;", "const margin = A * (n + b) - M; const diberi = A * b;"),
-    ('penjaga kiriman tidak memeriksa bonus', AK, "if (!negoDalamJatah(d, jatahNego) || !bonusDalamJatah(d, jatahNego) ||", "if (!negoDalamJatah(d, jatahNego) ||"),
-    ('penjaga kiriman percaya tanda jatah tanpa menghitung ulang', AK, "  return bonusDalamBatas(asli, harga, (Number(d.jumlahUnit) || 0) - b, b, Number(d.hppTotalSaatJual) || 0, jatah);\n}", "  return true;\n}"),
+    ('penjaga kiriman tidak memeriksa bonus', AK, "if (!bonusDalamJatah(d, jatahNego)) t.nego = 1; });", "});"),   # paket 8 Des: bonus diputus per takaran (gabungTakaranKirim)
+    ('penjaga kiriman percaya tanda jatah tanpa menghitung ulang', AK, "  return bonusDalamBatas(asli, harga, B.bayar, b, Number(d.hppTotalSaatJual) || 0, jatah);\n}", "  return true;\n}"),
     ('penjaga kiriman menerima jatah di atas jatah akun', AK, "if (!(jatah > 0 && jatah <= (Number(jatahNego) || 0))) return false;", "if (!(jatah > 0)) return false;"),
-    ('penjaga kiriman menerima "disetujui" tanpa id persetujuan', AK, "if (d.bonusStatus === 'disetujui') return !!d.bonusSetujuId;", "if (d.bonusStatus === 'disetujui') return true;"),
+    ('penjaga kiriman menerima "disetujui" tanpa id persetujuan', AK, "if (d.bonusStatus === 'disetujui') return !!d.bonusSetujuId && !kantongLewatOtomatis(d);", "if (d.bonusStatus === 'disetujui') return !kantongLewatOtomatis(d);"),
     ('staf diperlakukan seperti owner (bonus bebas)', NG, "  if (ngOwner(akun)) return P('owner', 'bonus dari owner');", "  return P('owner', 'bonus dari owner');"),
     ('lewat jatah dipasang tanpa minta owner', NG, "  return P('minta', sebab + ' — minta owner');\n}", "  return P('jatah', sebab);\n}"),
     ('kisi "tidak boleh" diabaikan untuk bonus', NG, "if (o.hakNego === 'tidak') return P('tolak', 'Peran ' + nm + ' tidak boleh memberi bonus", "if (false) return P('tolak', 'Peran ' + nm + ' tidak boleh memberi bonus"),
     ('persetujuan bonus berlaku untuk jumlah lain', NG, "&& m.barang === k && Number(m.jumlah) === Number(t.jumlah) && Number(m.hargaMinta) <= Number(t.hargaSatuan)", "&& m.barang === k && Number(m.hargaMinta) <= Number(t.hargaSatuan)"),
     ('persetujuan bonus dipakai berkali-kali', NG, " if (p.bonusSetujuId) o[String(p.bonusSetujuId)] = 1; });", " });"),
     ('persetujuan bonus dipakai sebagai persetujuan nego harga', NG, "m.tindakan === 'nego' && !m.bonus && m.status === 'disetujui'", "m.tindakan === 'nego' && m.status === 'disetujui'"),
-    ('permintaan bonus tanpa tanda bonus (owner melihatnya sebagai nego Rp0)', NG, "const data = { id: w.idUnik(), tindakan: 'nego', bonus: 1, status: 'menunggu',", "const data = { id: w.idUnik(), tindakan: 'nego', status: 'menunggu',"),
-    ('papan owner tidak menghitung nilai bonus', NG, "Math.round(bon ? katalog * (jumlah + 1) - hargaMinta * jumlah : (katalog - hargaMinta) * jumlah)", "Math.round((katalog - hargaMinta) * jumlah)"),
+    ('permintaan bonus tanpa tanda bonus (owner melihatnya sebagai nego Rp0)', NG, "const data = { id: w.idUnik(), tindakan: 'nego', bonus: B.n, bonusSatuan: B.satuan, status: 'menunggu',", "const data = { id: w.idUnik(), tindakan: 'nego', status: 'menunggu',"),
+    ('papan owner tidak menghitung nilai bonus', NG, "Math.round(bon ? katalog * (jumlah + bSat) - hargaMinta * jumlah : (katalog - hargaMinta) * jumlah)", "Math.round((katalog - hargaMinta) * jumlah)"),
     ('Buku Nego tanpa baris bonus', NG, "  const baris = nota.concat(bonus, minta).sort(", "  const baris = nota.concat(minta).sort("),
-    ('bonus minta owner tetap dipasang di baris', JL, "    if (p.status === 'minta') return { bonusMinta: { id, teks: p.teks },", "    if (false) return { bonusMinta: { id, teks: p.teks },"),
-    ('baris berbonus yang diubah tidak diputus lagi', JL, "  if (!(Number(t.bonusUnit) > 0)) return { trx: t };\n  const p = putusBonusBaris(s, t, id);", "  return { trx: t };\n  const p = putusBonusBaris(s, t, id);"),
-    ('nego sesudah bonus tidak memeriksa bonus', JL, "  if (Number(trx.bonusUnit) > 0) { const pb = putusBonusBaris(s, trx, id); if (!ngBonusBolehPakai(pb))", "  if (false) { const pb = putusBonusBaris(s, trx, id); if (!ngBonusBolehPakai(pb))"),
+    ('bonus minta owner tetap dipasang di baris', JL, "    if (p.status === 'minta') return { bonusMinta: { id, teks: p.teks, n: nn, satuan: sat },", "    if (false) return { bonusMinta: { id, teks: p.teks, n: nn, satuan: sat },"),
+    ('baris berbonus yang diubah tidak diputus lagi', JL, "  if (!ngBonusBentuk(t)) return { trx: t };   // paket 8 Des: bonus bebas (kemasan / liter / karung)\n  const p = putusBonusBaris(s, t, id);", "  return { trx: t };\n  const p = putusBonusBaris(s, t, id);"),
+    ('nego sesudah bonus tidak memeriksa bonus', JL, "  if (ngBonusBentuk(trx)) { const pb = putusBonusBaris(s, trx, id); if (!ngBonusBolehPakai(pb))", "  if (false) { const pb = putusBonusBaris(s, trx, id); if (!ngBonusBolehPakai(pb))"),
 ]
 RUSAK_STATIS = [
     ('tombol minta owner bonus tanpa memeriksa server', 'jual', "mintaOwnerBonus: () => { const a = opsi.akun ? opsi.akun() : null; const mb = bolehMintaOwner(a) || {}; if (!mb.boleh) { set(", "mintaOwnerBonus: () => { const a = opsi.akun ? opsi.akun() : null; const mb = { boleh: true }; if (!mb.boleh) { set("),
-    ('pita bonus tanpa tombol minta owner', 'jual', 'data-aksi="mintaOwnerBonus"', 'data-aksi="x"'),
+    ('pita bonus tanpa tombol minta owner', 'jual', '<span class="kaca-btn emas" data-aksi="mintaOwnerBonus">minta owner</span>', '<span class="kaca-btn emas" data-aksi="x">minta owner</span>'),
 ]
 
 if __name__ == '__main__':

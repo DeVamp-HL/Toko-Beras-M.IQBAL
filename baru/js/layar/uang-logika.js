@@ -106,6 +106,15 @@ export function ugSaldoDenganSusulan(sampai, t) {
   return Object.assign({}, K, { laci: n('laci'), brankas: n('brankas'), rekening: n('rekening'), amplop: n('amplop'), total: K.total + su.laci + su.brankas + su.rekening + su.amplop, susulan: su,
     minus: ['laci', 'brankas', 'rekening', 'amplop'].filter((k) => n(k) < -0.5) });
 }
+/**
+ * uang-kas-T2 (perburuan bug 2 Des 2026): ISI TEMPAT UANG SEKARANG — titik kas sekarang + gerakan sesudahnya + catatan susulan titik itu (ugSaldoDenganSusulan,
+ * aturan yang SAMA dengan tutup hari & buku kas harian). Dipakai semua pemeriksaan "cukup" (uang keluar, bayar tagihan, pindah, setor, rutin, kasbon/upah,
+ * kas owner, bayar bon pemasok, barang masuk dibayar sebagian) dan tampilan isi tiap tempat. Dulu saldoKantong() saja: sesudah Tutup hari mengamankan laci
+ * (laci 0), isi laci dari brankas yang dicatat malam itu tidak terhitung → uang keluar dari laci ditolak "Laci cuma Rp0" sampai tutup berikutnya, dan uang
+ * keluar sesudah tutup tidak mengurangi. saldoKantong() TIDAK diubah (identitas total = kas mesin; cocok & mesin di sini tetap milik saldoKantong).
+ * Pengecualian yang memang memakai saldoKantong: cocok kas mesin buku kas harian (khBukuHari) dan Catat isi tempat (hitungTitikTempat menambah susulan sendiri).
+ */
+export function ugIsiSekarang() { return ugSaldoDenganSusulan(); }
 function ugKantongBaris(r, peta) {
   if (r.id && peta.id[String(r.id)]) return peta.id[String(r.id)];
   if (!r.id) { const m = String(r.label || '').match(/^(.*?)(?: \(kotor.*)? — biaya (.+)$/); if (m) { const bulan = ugBulanDariNama(m[2]); const t = peta.bulanan[bulan + '|' + m[1]]; if (t) return t; } }
@@ -228,8 +237,12 @@ export function aturKasKecil() {
   const angka = (id) => (k && isFinite(Number(k[id])) && Number(k[id]) >= 0 && Number(k[id]) <= KS_MAKS ? Math.round(Number(k[id])) : KS_BAWAAN[id]);
   return { batasCatatan: angka('batasCatatan'), batasHari: angka('batasHari'), notaMin: angka('notaMin'), fotoWajib: k ? k.fotoWajib === true : KS_BAWAAN.fotoWajib, dariOwner: !!k };
 }
-/** Catatan pengeluaranHarian ini ikut kas kecil? (untuk toko / karyawan, dari laci, bukan catatan otomatis / tagihan bulanan) */
-export const ksKena = (h) => !!h && h.kategori === 'toko' && String(h.dari || 'laci') === 'laci' && !h.mdr && !h.dariBayarBon && !h.dariPindah && !h.dariTutup && !/\(bulanan\)$/.test(String(h.keterangan || ''));
+// UK-9 (perburuan bug 2 Des 2026): uang keluar LEWAT AMPLOP LABA tersimpan "dari laci" (amplop → laci → keluar), jadi dulu ikut kas kecil: batas harian
+// termakan & "nota belum beres", padahal saat dicatat kas kecil tidak diperiksa (amplop bukan kas kecil, A37). Tanda `lewatAmplop` (susunKeluar) — catatan
+// lama tanpa tanda dikenali dari pasangan amplopLaba 'amk-' + id-nya (lewatAmplop).
+const ksIdAmplop = () => ingatPerVersi('ksIdAmplop', () => { const s = {}; ambilAmplopLaba().forEach((a) => { const id = String((a && a.id) || ''); if (id.indexOf('amk-') === 0) s[id.slice(4)] = true; }); return s; });
+/** Catatan pengeluaranHarian ini ikut kas kecil? (untuk toko / karyawan, dari laci — bukan lewat amplop laba —, bukan catatan otomatis / tagihan bulanan) */
+export const ksKena = (h) => !!h && h.kategori === 'toko' && String(h.dari || 'laci') === 'laci' && !h.lewatAmplop && !ksIdAmplop()[String(h.id)] && !h.mdr && !h.dariBayarBon && !h.dariPindah && !h.dariTutup && !/\(bulanan\)$/.test(String(h.keterangan || ''));
 /** Kas kecil terpakai hari `iso` (Σ catatan yang kena), tanpa catatan ber-id `kecuali`. */
 export function ksTerpakai(iso, kecuali) { return ambilPengeluaranHarian().filter((h) => h.tanggal === iso && ksKena(h) && String(h.id) !== String(kecuali === undefined ? '' : kecuali)).reduce((a, h) => a + (Number(h.nominal) || 0), 0); }
 /** Pemeriksaan satu uang keluar n rupiah hari iso (terpakai = sebelum catatan ini). → { batasCatatan, batasHari, terpakai, sesudah, sisa, lewatCatatan, lewatHari, perluNota, fotoWajib, teks } */
@@ -323,7 +336,7 @@ export function artiKeluar(untuk, dari, n, sbgKasbon) {
 }
 /** Periksa isian K1: D = { untuk: toko|karyawan|pribadi, dari: laci|brankas|rekening|dompet, perlu, ketik, catatan }. */
 export function hitungKeluar(D, kini) {
-  const iso = hariIniIso(kini); const A = aturKeluar(iso); const S = saldoKantong(); const n = Math.round(ugAngka(D.ketik)); const A4 = artiKeluar(D.untuk, D.dari, n, false);
+  const iso = hariIniIso(kini); const A = aturKeluar(iso); const S = ugIsiSekarang(); const n = Math.round(ugAngka(D.ketik)); const A4 = artiKeluar(D.untuk, D.dari, n, false);
   const P = priveBulan(iso); const sisaAman = A.aman - P.total;
   const daftarPerlu = perluUntuk(A, D.untuk); const perlu = daftarPerlu.find((p) => p.nama === D.perlu) || (D.perlu && String(D.perlu).trim() ? { nama: String(D.perlu).trim(), biasa: 0 } : null);
   let tolak = ''; let cukup = { boleh: true, teks: '' };
@@ -363,6 +376,7 @@ export function susunKeluar(D, w, pilihan) {
   const data = { id: idDok, kategori, tanggal: w.tanggal, keterangan: ket, nominal: H.n, jam: w.jam };
   if (kategori !== 'owner') data.untuk = D.untuk === 'karyawan' ? 'karyawan' : 'toko';   // putaran 29: tujuan dipilah; pribadi tetap bentuk lama
   if (D.dari !== 'dompet') data.dari = dariTulis;
+  if (lewat) data.lewatAmplop = true;   // UK-9: uangnya dari amplop laba — bukan kas kecil laci (ksKena)
   if (P.alasan) { data.alasanAman = String(P.alasan).trim().slice(0, 80); }
   if (H.ks) {   // kas kecil (A37): kolom baru hanya pada catatan yang kena
     if (H.ks.lewat) data.alasanKasKecil = String(D.alasanKas || '').trim().slice(0, 80);
@@ -419,7 +433,7 @@ export function susunBayarTagihan(kunci, ketik, dari, w) {
   if (t.lunas) return { tolak: t.nama + ' sudah dibayar ' + tanggalPendek(t.tanggal) + ' bulan ini' };
   const n = Math.round(ugKosong(ketik) ? t.biasa : ugAngka(ketik)); if (!(n > 0)) return { tolak: 'Ketik jumlahnya — belum ada nominal biasanya untuk ' + t.nama };
   if (!TEMPAT_UANG.some((x) => x[0] === dari)) return { tolak: 'Uangnya dari mana — laci, brankas, atau rekening?' };
-  const S = saldoKantong(); const c = ugCukup(S, dari, n); if (!c.boleh) return { tolak: c.teks };
+  const S = ugIsiSekarang(); const c = ugCukup(S, dari, n); if (!c.boleh) return { tolak: c.teks };
   if (t.jenis === 'tambahan') { const data = { id: w.idUnik(), kategori: 'toko', untuk: 'toko', tanggal: w.tanggal, jam: w.jam, keterangan: t.nama + ' (bulanan)', nominal: n, dari };
     return { dokumen: [{ koleksi: 'pengeluaranHarian', data }], urung: [{ koleksi: 'pengeluaranHarian', id: data.id }], patch: { kabar: t.nama + ' dibayar ' + RP(n) + ' dari ' + ugNamaTempat(dari) + ' — dicatat sebagai belanja harian hari ini (laba hari ini)' + (c.takTerperiksa ? ' · ' + c.teks : ''), kabarAwas: false, bayarT: null } }; }
   const lama = T.dok || { id: T.bulan, bulan: T.bulan }; const data = Object.assign({}, lama, { id: T.bulan, bulan: T.bulan });
@@ -455,7 +469,7 @@ export function susunAturPindah(isi, w) {
 }
 /** Setoran ke bank: keadaan brankas terhadap batas owner + setoran terakhir (pindahUang ke rekening dari laci / brankas). */
 export function ugSetor() {
-  const A = aturPindah(); const S = saldoKantong();
+  const A = aturPindah(); const S = ugIsiSekarang();
   const akhir = ambilPindahUang().filter((p) => p.ke === 'rekening' && (p.dari === 'brankas' || p.dari === 'laci') && Number(p.nominal) > 0).sort((a, b) => String(b.tanggal + ' ' + (b.jam || '')).localeCompare(String(a.tanggal + ' ' + (a.jam || ''))))[0] || null;
   const dasar = { nyala: A.setorBatas > 0, batas: A.setorBatas, sisakan: A.setorSisa, terakhir: akhir ? { tanggal: akhir.tanggal, n: Number(akhir.nominal) || 0, dari: akhir.dari } : null };
   if (!S.ada) return Object.assign(dasar, { ada: false, lewat: false, n: 0, teks: 'Isi brankas belum bisa dihitung (titik kas belum disetel) — setor ke bank tidak diperiksa' });
@@ -466,7 +480,7 @@ export function ugSetor() {
 /** D = { dari, ke, ketik, alasan, adminI }. */
 export function hitungPindah(D) {
   // owner 17 Nov: amplop laba ikut bisa jadi asal / tujuan (dokumen amplopLaba, bukan pindahUang) — tanpa biaya admin (uang amplop tidak lewat bank sendiri)
-  const S = saldoKantong(); const A = aturPindah(); const n = Math.round(ugAngka(D.ketik)); const pakaiAdmin = (D.dari === 'rekening' || D.ke === 'rekening') && D.dari !== TEMPAT_AMPLOP && D.ke !== TEMPAT_AMPLOP; const biaya = pakaiAdmin && D.adminI >= 0 ? A.admin[Number(D.adminI)] || null : null; const admin = biaya ? biaya.n : 0;
+  const S = ugIsiSekarang(); const A = aturPindah(); const n = Math.round(ugAngka(D.ketik)); const pakaiAdmin = (D.dari === 'rekening' || D.ke === 'rekening') && D.dari !== TEMPAT_AMPLOP && D.ke !== TEMPAT_AMPLOP; const biaya = pakaiAdmin && D.adminI >= 0 ? A.admin[Number(D.adminI)] || null : null; const admin = biaya ? biaya.n : 0;
   let tolak = ''; let cukup = { boleh: true, teks: '' };
   if (!D.dari || !D.ke) tolak = 'Pilih dari mana dan ke mana'; else if (D.dari === D.ke) tolak = 'Dari dan ke tidak boleh sama'; else if (!(n > 0)) tolak = 'Isi nominalnya dulu'; else if (!D.alasan) tolak = 'Pilih untuk apa';
   else { cukup = ugCukup(S, D.dari, n + admin); if (!cukup.boleh) tolak = cukup.teks + (admin ? ' (termasuk biaya admin ' + RP(admin) + ')' : ''); }
@@ -527,7 +541,7 @@ export const susunTitikRekening = (ketik, w) => susunTitikTempat('rekening', ket
 export const susunTitikBrankas = (ketik, w) => susunTitikTempat('brankas', ketik, w);
 /** Rutin sekali ketuk: angkanya dihitung dari isi tempat uang SAAT INI (bukan angka mati). */
 export function rutinPindah() {
-  const S = saldoKantong(); const A = aturPindah(); if (!S.ada) return { ada: false, S, jaga: A.jaga, daftar: [] };
+  const S = ugIsiSekarang(); const A = aturPindah(); if (!S.ada) return { ada: false, S, jaga: A.jaga, daftar: [] };
   const amankan = Math.max(0, Math.round(S.laci - A.jaga)), isi = Math.max(0, Math.round(A.jaga - S.laci));
   return { ada: true, S, jaga: A.jaga, daftar: [
     { id: 'amankan', t: 'Tutup toko — amankan laci', k: 'laci → brankas · sisakan ' + RP(A.jaga) + ' untuk kembalian besok', n: amankan, bisa: amankan > 0, dari: 'laci', ke: 'brankas', alasan: 'Amankan ke brankas' },

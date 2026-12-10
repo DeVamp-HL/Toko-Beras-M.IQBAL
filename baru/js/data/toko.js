@@ -243,6 +243,15 @@ export function stokMerekSaja(stok) {
 // stok lewat sini. Rak Jual (susunRak, stokMaksJalur, ongkos yang dijaga uji Jual) dan jalur tulis tetap memanggil mesin langsung.
 export function ingatStokKarung(sampai) { return ingatPerVersi('stokKarung|' + (sampai || ''), () => hitungStokKarungPerMerk(sampai)); }
 export function ingatStokKemasan(sampai) { return ingatPerVersi('stokKemasan|' + (sampai || ''), () => hitungStokKemasan(sampai)); }
+// SBW-8: SATU daftar buku stok yang MINUS per tanggal — Neraca (kalimat tolak & tombol cocokkan), Stok › Tugas gudang (gdMinus), gerbang tutup buku (minusBuku),
+// HPP periode & Menu membacanya dengan ambang yang SAMA: beras ≤ −0,01 kg, kemasan < −0,001 kantong (ambang minusBuku sejak dulu). Kantong tidak ikut di sini (neraca
+// menjepit kantong minus ke 0; gdMinus & minusBuku menghitung kantong sendiri). Mesin beku (hitungNeraca sackMinus < −0,05 kg / bagsMinus < 0) & rupiah neraca tidak diubah.
+export const MINUS_BERAS_KG = -0.01;
+export const MINUS_KEMASAN_UNIT = -0.001;
+export function bukuMinusStok(sampai) { return ingatPerVersi('bukuMinusStok|' + (sampai || ''), () => {
+  const K = ingatStokKarung(sampai); const KM = ingatStokKemasan(sampai);
+  const beras = Object.keys(K).sort().filter((m) => K[m].sisaKg <= MINUS_BERAS_KG); const kemasan = Object.keys(KM).sort().filter((k) => KM[k].sisaUnit < MINUS_KEMASAN_UNIT);
+  return { beras, kemasan, nama: beras.concat(kemasan.map((k) => KM[k].namaProduk + ' ' + String(KM[k].ukuranKemasan).replace('.', ',') + ' kg')), ada: beras.length + kemasan.length > 0 }; }); }
 /** semuaMerkDikenal (pembantu: nama di buku karung, kemasan, katalog karung — hanya cache) diingat; Harga & jenis beras membacanya tiap gambar. */
 export function ingatMerkDikenal() { return ingatPerVersi('merkDikenal', semuaMerkDikenal); }
 // KAS & NERACA MESIN, DIINGAT: daftarGerakanKas (seluruh riwayat gerakan kas; Uang dulu menyusunnya ±6× + kasPada ±4× per gambar) hanya membaca cache.
@@ -272,6 +281,7 @@ export function ambilPelangganCatatan() { return _cache.pelangganCat; }
 export function ambilPesanan() { return _cache.pesanan; }
 export function ambilSuratJalan() { return _cache.suratJalan || []; }   // B3 (owner 18 Nov 2026): surat jalan & antar
 export function ambilOrderRutin() { return _cache.orderRutin || []; }   // B4 (owner 18 Nov 2026): jadwal pesanan rutin pelanggan
+export function ambilPenawaran() { return _cache.penawaran || []; }   // B16 (owner 4 Des 2026, rules v29): penawaran harga — owner saja
 export function ambilTandaKenal() { return _cache.tandaKenal || []; }   // paket S2b (owner 19 Nov 2026): barcode kemasan → barang, kartu NFC → pembeli
 export function ambilWadahLiteran() { return _cache.wadah || []; }
 export function ambilSetoranKas() { return _cache.setoran; }

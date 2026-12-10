@@ -185,7 +185,7 @@ def baca_per_layar():
 # Angka di bawah BUKAN deklarasi: dihitung dari susunNotaDokumen / susunSimpanAdukan / susunBayarBon / susunOrangBaru / susunStrukKeluar
 # ASLI, dan tiap kiriman dilewatkan periksaKiriman ASLI (yang bukan-owner memang tidak boleh kirim → dilewati, bukan dihitung).
 BATAS_CI = 18   # batas Firebase 20 per batch − sisa 2 (keputusan owner). Sengaja TIDAK dibaca dari akses.js: menaikkan batas di sana tidak melonggarkan CI.
-MODUL_KIRIM = ['baru/js/data/koleksi.js', 'baru/js/data/kunci-periode.js', 'baru/js/mesin/pembantu.js', 'baru/js/data/toko.js', 'baru/js/mesin/modal-fifo.js', 'baru/js/mesin/beku.js', 'baru/js/inti/format.js', 'baru/js/data/akses.js', 'baru/js/layar/arsip-logika.js',
+MODUL_KIRIM = ['baru/js/data/koleksi.js', 'baru/js/data/kunci-periode.js', 'baru/js/mesin/pembantu.js', 'baru/js/data/toko.js', 'baru/js/layar/nama-tampil-logika.js', 'baru/js/mesin/modal-fifo.js', 'baru/js/mesin/beku.js', 'baru/js/inti/format.js', 'baru/js/data/akses.js', 'baru/js/layar/arsip-logika.js',
                'baru/js/layar/retur-logika.js', 'baru/js/layar/wadah-jual-logika.js', 'baru/js/layar/struk-logika.js', 'baru/js/layar/nego-logika.js', 'baru/js/layar/harga-tingkat-logika.js', 'baru/js/layar/faktur-logika.js', 'baru/js/layar/antar-logika.js', 'baru/js/layar/pesanan-logika.js', 'baru/js/layar/kg-liter-logika.js', 'baru/js/layar/jual-logika.js', 'baru/js/layar/wadah-bernama-logika.js', 'baru/js/layar/setengah-logika.js',
                'baru/js/layar/stok-adukan-logika.js', 'baru/js/layar/kelas-het-logika.js', 'baru/js/layar/pelanggan-logika.js', 'baru/js/layar/bon-logika.js',   # P5 (27 Nov 2026): kelas-het = pemeriksa oplos Adukan (modul daun)
                'baru/js/layar/titipan-logika.js',   # owner 21 Nov 2026: titipan dari tablet — Uang, papan Persetujuan & tutup hari memakainya
@@ -242,6 +242,19 @@ Object.keys(BARIS).forEach(function (j) { hasil.perBaris[j] = susunNotaDokumen({
     catat('nota', p, NB + ' baris ' + j + ' · ' + c + (ps ? ' · dari pesanan' : ''), kirim(p, susunNotaDokumen(s, W).dokumen));
   }); }); });
 });
+// paket 9 Des (owner 9 Des 2026): karung yang liter BONUS-nya diberi kantong toko = 2 dokumen per baris (penjualan + pakai kantong id+1), sama dengan literan
+// berkantong (dokumen.push yang SAMA — bukan jenis baris baru di BARIS). Bonus staf bertanda DISETUJUI owner (persetujuan sekali pakai), supaya yang diukur
+// jumlah dokumennya, bukan jatah nego. Kantong DIJUAL = baris wadah sendiri (sudah diukur sebagai "wadah dijual").
+var KARUNG_KANTONG = function () { return Object.assign(BARIS['karung utuh'](), { beratKarungAcuan: 50, bonusLiter: 5, bonusKg: 4.1, totalKg: 54.1, hppTotalSaatJual: 600000, bonusStatus: 'disetujui', bonusSetujuId: 'st-contoh', bonusNilai: 56580,
+  kemasanLiteran: 'paperbag5l', jumlahKemasanLiteranDipakai: 1, biayaKemasanLiteran: 305, kantongDipilih: true, biayaKantongOtomatis: 305 }); };   // owner 10 Des: bonus disetujui = kantong otomatis (patokan ditulis bangunBaris)
+var nKK = susunNotaDokumen({ keranjang: [{ id: 'kk0', trx: KARUNG_KANTONG() }], pelanggan: 'Pembeli Contoh', cara: 'Tunai', uang: 1e9, potongan: 0 }, W).dokumen.length;
+if (nKK !== hasil.perBaris['literan berkantong']) salah('karung + liter bonus berkantong menulis ' + nKK + ' dokumen per baris, literan berkantong ' + hasil.perBaris['literan berkantong']);
+['ben', 'karyawan'].forEach(function (p) { Object.keys(CARA).forEach(function (c) { [false, true].forEach(function (ps) {
+  var k = []; for (var i = 0; i < NB; i++) k.push({ id: 'kk' + i, trx: KARUNG_KANTONG() });
+  var s = { keranjang: k, pelanggan: 'Pembeli Contoh', cara: CARA[c].cara, uang: CARA[c].uang, potongan: 0, pesananId: ps ? 'ps1' : null, batasBaris: NB };
+  var kk = kirim(p, susunNotaDokumen(s, W).dokumen); if (c === 'tunai' && kk.dilewati) salah('nota ' + NB + ' baris karung + liter bonus berkantong (' + p + ') tidak terukur: ' + kk.dilewati);
+  catat('nota', p, NB + ' baris karung + liter bonus berkantong · ' + c + (ps ? ' · dari pesanan' : ''), kk);
+}); }); });
 // penjaga baris: tepat di batas masih muat, satu lebih → ditolak dengan kalimatnya (di tambah-baris DAN saat nota dicatat)
 var sLebih = { keranjang: keranjang('literan berkantong', NB + 1), pelanggan: 'Pembeli Contoh', cara: 'Tunai', uang: 1e9, potongan: 0, batasBaris: NB };
 if (alasanBatasBaris({ batasBaris: NB }, NB) !== '') salah('nota ' + NB + ' baris ditolak padahal masih di batas');
@@ -469,12 +482,19 @@ def periksa_kiriman(src):
     cacat = []
     # (a) statis: dokumen per baris nota & per hasil adukan — tiap dokumen.push di loop per baris harus ada jenis baris yang memicunya di skenario
     jl = src['baru/js/layar/jual-logika.js']; nd = badan(jl, jl.index('export function susunNotaDokumen('))
-    i = nd.index('items.forEach((t) => {'); loop = ''; d = 0; j = nd.index('{', i)
-    for k in range(j, len(nd)):
-        if nd[k] == '{': d += 1
-        elif nd[k] == '}':
-            d -= 1
-            if d == 0: loop = nd[j:k + 1]; break
+    # loop penyusun dokumen per baris = items.forEach yang MENULIS baris penjualan — dicari menurut isinya, bukan "loop pertama" (JI-3: loop putus-ulang nego
+    # berdiri lebih dulu di fungsi yang sama; paket 9 Des 2026)
+    def blok_loop(i):
+        d = 0; j = nd.index('{', i)
+        for k in range(j, len(nd)):
+            if nd[k] == '{': d += 1
+            elif nd[k] == '}':
+                d -= 1
+                if d == 0: return nd[j:k + 1]
+        return ''
+    loop = ''; i = nd.find('items.forEach((t) => {')
+    while i >= 0 and not loop:
+        b = blok_loop(i); loop = b if "koleksi: 'penjualan'" in b else ''; i = nd.find('items.forEach((t) => {', i + 1)
     push_baris = loop.count('dokumen.push(')
     sa = src['baru/js/layar/stok-adukan-logika.js']; ad = badan(sa, sa.index('export function susunSimpanAdukan('))
     push_hasil = ad[ad.index('h.sahH.forEach((x, i) => {'):].split('\n  });')[0].count('dokumen.push(')
@@ -566,6 +586,8 @@ OWNER_JALUR = {
     # putaran 39 (owner 29 Sep): karung belakang = buku sendiri; isi ulang tiga ketukan; aktivasi per wadah; cek wadah — semua bertanggal hari ini, dokumen tetap per tindakan (tanpa perulangan yang membesar)
     'wbDokBukaKB': 'buka karung berbuku: paling banyak 1 batch lahir 0 kg + 1 produksiKemasan pindah buku (merek → karung belakang) + n catatan karung (wadahLiteran, tidak dikunci), hari ini',
     'wbSusunIsiUlangTiga': 'isi ulang tiga ketukan: wbDokBukaKB (bila perlu) + 1 takar (tidak dikunci) + 1 produksiKemasan pindah buku karung belakang → wadah, hari ini — kiriman karyawan diukur di --kiriman + karung bekas (owner 7 Okt): per karung yang habis 1 stokBahanLiteran opname +1 hari ini; dicabut = hapus kelahiran HARI INI atau 1 catatan pembalik opname −1 hari ini (catatan bulan lampau tidak pernah disentuh → 0 pemeriksaan kunci)',
+    # 3c (owner 8 Des 2026): sisa buku karung (< 1 karung) → wadah literan — jumlah dokumen TETAP, semuanya bertanggal hari ini
+    'sbkSusun': 'sisa buku ke wadah: paling banyak 1 penyesuaianStok cocokkan selisih timbang (owner saja) + taruh [1 batch lahir 0 kg + 1 produksiKemasan pindah buku + 1 catatan karung] ATAU tuang [1 takar + 1 produksiKemasan pindah buku]; karung bekas mengikuti wbSertakanKarungBekas (hari ini; bulan lampau tidak disentuh)',
     'wbSusunAktifkan': 'aktivasi satu wadah (owner, Stok): 1 batch lahir + 1 pindah buku isi + per karung terbuka 1 pindah buku + 2 karungIsi, semuanya hari ini (≤ 8 kolam)',
     'wbSusunCek': 'cek wadah tutup toko: 1 catatan cek (tidak dikunci) + bila dikosongkan = wbSusunSisih (1 lahir + 1 pindah + 1 karung), hari ini — kiriman karyawan diukur di --kiriman',
     # putaran 28 (owner 28 Sep): tiga pintu karung di belakang wadah — pintu hasil adukan membuka 1 kemasan jadi
@@ -822,6 +844,8 @@ if __name__ == '__main__':
                 'penjaga baris selalu kosong': rusak(JL, "return b > 0 && nBaris > b ?", "return false && nBaris > b ?"),
                 'alasanTolak tanpa penjaga baris': rusak(JL, "const lewat = alasanBatasBaris(s, s.keranjang.length) || alasanBatasDokumen(s, s.keranjang);", "const lewat = alasanBatasDokumen(s, s.keranjang);"),
                 'baris literan menulis dokumen ketiga': rusak(JL, "    // PUTARAN 15: wadah yang DIJUAL", "    if (d.kemasanLiteran) dokumen.push({ koleksi: 'stokBahanLiteran', data: { id: d.id + 2, tipe: 'pakai' } });\n    // PUTARAN 15: wadah yang DIJUAL"),
+                # paket 9 Des: kantong liter bonus baris karung = dokumen pakai yang sama dengan literan berkantong (2 dokumen per baris, terukur di skenario sendiri)
+                'kantong liter bonus karung tidak terhitung (tanpa dokumen pakai)': rusak(JL, "    if (d.kemasanLiteran && d.jumlahKemasanLiteranDipakai > 0) {\n      dokumen.push({ koleksi: koleksiKantongLiteran(", "    if (d.kemasanLiteran && d.jumlahKemasanLiteranDipakai > 0 && d.jenis !== 'karung') {\n      dokumen.push({ koleksi: koleksiKantongLiteran("),
                 'adukan tanpa penjaga hasil': rusak(SA, "if (Number(draf.batasHasil) > 0 && h.sahH.length > Number(draf.batasHasil)) return", "if (false) return"),
                 'tindakan baru dibuka server tanpa hitungan': rusak(AK, "terimaAntar: ['ben', 'karyawan'], pesanan: ['ben'], kedatangan: ['ben'] };", "terimaAntar: ['ben', 'karyawan'], pesanan: ['ben'], kedatangan: ['ben'], cekBaru: ['ben'] };"),   # v15: + kedatangan
                 'karyawan boleh menulis aturan wadah': rusak(AK, "if (x.koleksi === 'wadahLiteran' && TIPE_WADAH_STAF.indexOf(String(d.tipe || '')) < 0) return { tolak: tolakTindakan('atur') };", ""),

@@ -17,7 +17,7 @@ import os, re, sys, json, subprocess, tempfile
 SINI = os.path.dirname(os.path.abspath(__file__)); AKAR = os.path.abspath(os.path.join(SINI, '..'))
 JSC = '/System/Library/Frameworks/JavaScriptCore.framework/Versions/Current/Helpers/jsc'
 CSS = ['identitas', 'kerangka', 'jual', 'ringkasan', 'stok', 'pelanggan', 'menu', 'harga', 'uang', 'laporan', 'adegan', 'kinerja', 'gerak', 'gerbang']
-BERKAS = ['baru/css/%s.css' % n for n in CSS] + ['baru/js/app.js', 'baru/js/layar/jual.js', 'baru/js/layar/adegan.js']
+BERKAS = ['baru/css/%s.css' % n for n in CSS] + ['baru/js/app.js', 'baru/js/layar/jual.js', 'baru/js/layar/adegan.js', 'baru/js/layar/jenis-beras-logika.js']   # B1 (8 Des): penyaring penolakan jenis beras
 
 
 def baca(ganti=None):
@@ -65,8 +65,9 @@ function sumberData() { return { jenis: __s.jenis }; }
 var statusFb = {};
 %s
 %s
+%s
 var hasil = {};
-function coba(nama, jenis, fb) { __s.jenis = jenis; statusFb = fb; hasil[nama] = statusAwas(); }
+function coba(nama, jenis, fb) { __s.jenis = jenis; statusFb = fb; hasil[nama] = statusAwas(); hasil[nama + 'Teks'] = statusTeks(); }
 coba('normal', 'firestore', { masuk: true, koleksiSiap: 56, koleksiTotal: 56, menunggu: 0, offline: false });
 coba('memuat', 'firestore', { masuk: true, koleksiSiap: 12, koleksiTotal: 56, menunggu: 0, offline: false });
 coba('menunggu', 'firestore', { masuk: true, koleksiSiap: 56, koleksiTotal: 56, menunggu: 2, offline: false });
@@ -75,6 +76,8 @@ coba('cadangan', 'cadangan', { masuk: false, offline: true });
 coba('offline', 'firestore', { masuk: true, koleksiSiap: 56, koleksiTotal: 56, menunggu: 1, offline: true });
 coba('ditolak', 'firestore', { masuk: true, koleksiSiap: 55, koleksiTotal: 56, menunggu: 0, offline: false, ditolak: ['rahasia'] });
 coba('galat', 'firestore', { masuk: true, koleksiSiap: 56, koleksiTotal: 56, menunggu: 0, offline: false, galat: 'permission-denied' });
+coba('jenisBeras', 'firestore', { masuk: true, koleksiSiap: 56, koleksiTotal: 56, menunggu: 0, offline: false, ditolak: ['pengaturan/jenisBeras'], galat: 'pengaturan/jenisBeras: permission-denied' });
+coba('jenisBerasLain', 'firestore', { masuk: true, koleksiSiap: 56, koleksiTotal: 56, menunggu: 0, offline: false, ditolak: ['pengaturan/jenisBeras', 'pengingat'], galat: 'pengingat: permission-denied' });
 print(JSON.stringify(hasil));
 """
 
@@ -171,13 +174,19 @@ def periksa(t):
     c.append(('pita: Jual mode Firestore memakai statusAwas (bukan pita tetap)', 'opsi.statusAwas' in jual and 'Nota dicatat ke data toko yang sama dengan sistem lama' not in jual, ''))
     ft, fa = fungsi(app, 'statusTeks'), fungsi(app, 'statusAwas')
     if not (ft and fa): c.append(('pita: fungsi statusTeks & statusAwas terbaca dari app.js', False, (bool(ft), bool(fa)))); return c
-    out, err = jsc(PITA_UJI % (ft, fa))
+    # B1 (owner 8 Des 2026): penyaring penolakan jenis beras (jenis-beras-logika) dijalankan APA ADANYA bersama statusTeks / statusAwas
+    jbt = t['baru/js/layar/jenis-beras-logika.js']; jb = [re.search(r'^export const ' + n + r' = .*;$', jbt, re.M) for n in ('JB_PENDENGAR', 'jbDitolakLain', 'jbGalatLain')]
+    if not all(jb): c.append(('pita: penyaring penolakan jenis beras terbaca dari jenis-beras-logika.js', False, [bool(x) for x in jb])); return c
+    out, err = jsc(PITA_UJI % ('\n'.join(x.group(0)[len('export '):] for x in jb), ft, fa))
     try: H = json.loads(out)
     except Exception: c.append(('pita: jsc jalan', False, err[:300] or out[:300])); return c
     kosong = ['normal', 'memuat', 'menunggu', 'belumMasuk', 'cadangan']
     c.append(('pita: normal / memuat / menunggu server / belum masuk / cadangan → TIDAK ada pita', all(H[k] == '' for k in kosong), {k: H[k] for k in kosong}))
     c.append(('pita: TANPA INTERNET tetap tampil', 'TANPA INTERNET' in H['offline'], H['offline']))
     c.append(('pita: koleksi ditolak / galat tetap tampil (teks statusTeks)', 'ditolak server' in H['ditolak'] and 'ditolak' in H['galat'], [H['ditolak'], H['galat']]))
+    c.append(('pita (B1 betulkan): penolakan jenis beras saja → TIDAK ada pita umum (rak Jual punya pitanya sendiri) dan teks kepala tidak menyebut "pengaturan/jenisBeras"',
+              H['jenisBeras'] == '' and 'jenisBeras' not in H['jenisBerasTeks'] and H['jenisBerasTeks'].startswith('tersambung'), [H['jenisBeras'], H['jenisBerasTeks']]))
+    c.append(('pita (B1 betulkan): penolakan lain di samping jenis beras tetap tampil, tanpa menyebut jenis beras', 'ditolak server: pengingat' in H['jenisBerasLain'] and 'jenisBeras' not in H['jenisBerasLain'], H['jenisBerasLain']))
     return c
 
 
@@ -205,13 +214,16 @@ KONTROL = [
     ('panggung tidak disejajarkan ulang saat lembar berganti', {'baru/js/layar/jual.js': [('    if (muncul) sejajarkanLagi();', '')]}),
     ('tetes emas di bawah panggung lagi', {'baru/css/jual.css': [('.tetes-gerak { position: fixed; z-index: 71;', '.tetes-gerak { position: fixed; z-index: 60;')]}),
     ('kalimat tolak takaran hanya di kabar atas layar lagi', {'baru/js/layar/jual.js': [('        ${kabarDiLembar ? h`<div class="pita-info awas" data-k="kabar-jumlah">${kabarDiLembar}</div>` : \'\'}\n', '')]}),
-    ('kalimat panel isi ulang tergambar dua kali', {'baru/js/layar/jual.js': [('s.kabar && s.kabarAwas && !(s.kabarW && s.kabarW.teks === s.kabar) ? s.kabar', 's.kabar && s.kabarAwas ? s.kabar')]}),
+    ('kalimat panel isi ulang tergambar dua kali', {'baru/js/layar/jual.js': [('s.kabar && s.kabarAwas && !(s.kabarW && s.kabarW.teks === s.kabar) && s.kabarSB !== s.kabar ? s.kabar', 's.kabar && s.kabarAwas && s.kabarSB !== s.kabar ? s.kabar')]}),
     ('kalimat tolak bayar hanya di kabar atas layar lagi', {'baru/js/layar/jual.js': [("        ${pitaTolak(s, 'bayar')}", '        ')]}),
     ('kalimat tolak batal karcis hilang dari formulir', {'baru/js/layar/jual.js': [("${pitaTolak(s, 'kcbatal')}<div class=\"tombol-baris\">", '<div class="tombol-baris">')]}),
     ('kalimat tolak karcis hilang', {'baru/js/layar/jual.js': [("        ${s.kcBatal ? '' : pitaTolak(s, 'karcis')}\n", '')]}),
     ('tombol jual dulu cuma di atas layar lagi', {'baru/js/layar/jual.js': [('data-aksi="simpanTembus" data-k="tembus-bayar"', 'data-aksi="tutup" data-k="tembus-bayar"')]}),
     ('pembuka bayar membawa kalimat basi', {'baru/js/layar/jual.js': [("lembar: 'bayar', ketik: '', kabar: ''", "lembar: 'bayar', ketik: ''")]}),
     ('WA dibuka dengan noopener lagi (selalu dianggap ditahan)', {'baru/js/layar/jual.js': [("window.open(ST.tautanWa(teks), '_blank');", "window.open(ST.tautanWa(teks), '_blank', 'noopener');")]}),
+    ('B1: pita umum mengulang penolakan jenis beras', {'baru/js/app.js': [("  if (jbDitolakLain(statusFb.ditolak).length || jbGalatLain(statusFb.galat)) return statusTeks();", "  if ((statusFb.ditolak && statusFb.ditolak.length) || statusFb.galat) return statusTeks();")]}),
+    ('B1: teks kepala menyebut pengaturan/jenisBeras', {'baru/js/app.js': [("  const tolakLain = jbDitolakLain(statusFb.ditolak); const galatLain = jbGalatLain(statusFb.galat);", "  const tolakLain = statusFb.ditolak || []; const galatLain = statusFb.galat;")]}),
+    ('B1: penyaring jenis beras ikut membuang penolakan lain', {'baru/js/layar/jenis-beras-logika.js': [("(ditolak || []).filter((n) => n !== JB_PENDENGAR);", "(ditolak || []).filter((n) => false);")]}),
     ('pita status selalu tampil', {'baru/js/app.js': [("  return statusFb.offline ? 'TANPA INTERNET — angka dari simpanan perangkat, catatan mengantre' : '';", '  return statusTeks();')]}),
     ('pita tanpa internet hilang', {'baru/js/app.js': [("  return statusFb.offline ? 'TANPA INTERNET — angka dari simpanan perangkat, catatan mengantre' : '';", "  return '';")]}),
 ]

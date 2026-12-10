@@ -297,6 +297,11 @@ cek('Tahap 5 OWNER menyetujui 20 Sep (tangan): kedatangan + potonganPakai 130.00
 tulis5(S7);
 cek('Tahap 5 sesudah disetujui (tangan): bon PEMASOK P TEPAT Rp6.370.000 (6.500.000 − 130.000); kas di buku TIDAK berubah; potongan tidak menunggu lagi, piutang ke pemasok Rp0 — tetapi neraca 19 Sep (sebelum disetujui) masih membawanya Rp130.000; tidak bisa disetujui dua kali', bonNama('PEMASOK P') === 6370000 && kasPada() - kas7 === 0 && ptMenunggu('PEMASOK P').length === 0 && piutangPemasokPada().rp === 0 && piutangPemasokPada('2026-09-19').rp === 130000 && piutangPemasokPada('2026-09-20').rp === 0
   && /tidak punya usul/.test(susunSetujuPakaiPotong(BM7.id, W2).tolak || '') && /sudah dipotong di kedatangan/.test(J(cpBaca(cacheMentah('batch').find(function (b) { return String(b.id) === String(idP); })).potongan.map(function (x) { return x.dipakai ? 'sudah dipotong di kedatangan' : ''; }))), [bonNama('PEMASOK P'), kasPada() - kas7, piutangPemasokPada('2026-09-19')]);
+// SCM-3: tanda terima untuk supir dari kedatangan bon yang memakai potongan — potongan Rp130.000 tercetak SEKALI (baris Potongan), bukan juga sebagai "Bayar"
+var BB7 = ckBayarBonId(BM7.id); var TT7 = tbmData(batchKedatangan(BM7.id), { terbaca: true, dibayar: BB7.dibayarMesin, rinci: BB7.bayar }); var GT7 = tbmGaris(TT7, { nama: 'Toko Contoh' }, 'pemasok', { tanggal: W2.tanggal, jam: W2.jam, oleh: 'Owner' });
+cek('SCM-3 tanda terima bon berpotongan (jalur nyata ckBayarBon → tbmData): bayar potongan bertanda dariPotongan; lembar "belum dibayar" (bukan "sebagian"), dibayar 0, Potongan Rp130.000 sekali, tanpa baris "Bayar …", SISA BON Rp6.370.000',
+  BB7.dibayarMesin === 130000 && BB7.bayar.length === 1 && BB7.bayar[0].dariPotongan === true && TT7.bayar.keadaan === 'belum' && TT7.bayar.dibayar === 0 && TT7.bayar.potongan === 130000 && TT7.bayar.sisa === 6370000
+  && GT7.filter(function (g) { return /^Bayar /.test(g.kiri || ''); }).length === 0 && GT7.filter(function (g) { return g.kanan === 'Rp130.000' || g.kanan === 'Rp 130.000'; }).length === 1 && !GT7.some(function (g) { return /sebagian/.test(g.kanan || ''); }), [BB7, TT7.bayar]);
 // usul yang potongannya keburu dipakai di tempat lain → ditolak dengan kalimat; kedatangan TUNAI tidak punya jalan ini
 cek('Tahap 5 usul pakai potongan: potongannya sudah tidak menunggu → DITOLAK dengan kalimat (tanpa dokumen)', (function () { var b = JSON.parse(J(cacheMentah('batch').find(function (x) { return String(x.id) === String(BM6.id); }))); b.usulPakaiPotong = { rp: 130000, dari: [{ id: String(idP), i: 0, rp: 130000 }] }; var a = cacheMentah('batch').map(function (x) { return String(x.id) === String(b.id) ? b : x; }); pasok('batchMasuk', a);
   var X = susunSetujuPakaiPotong(BM6.id, W2); var Y = ptUsulPakai(BM6.id, W2.tanggal); delete b.usulPakaiPotong; pasok('batchMasuk', cacheMentah('batch').map(function (x) { return String(x.id) === String(b.id) ? b : x; })); return /sudah tidak menunggu/.test(X.tolak || '') && !X.dokumen && Y.ada === true && Y.usulRp === 130000; })());
@@ -411,7 +416,7 @@ def jalankan(t):
 def periksa_statis(t):
     c = []; ok = lambda n, x, k='': c.append({'nama': 'statis: ' + n, 'ok': bool(x), 'ket': k})
     S = t[STK]
-    ok('Stok: akun tablet menyimpan lewat mtSusunSimpan (owner tetap susunSimpanMasuk)', "const r = bukanOwner(akM) ? MT.mtSusunSimpan(d, akM, waktu(), st().yakinM) : C.susunSimpanMasuk(d, waktu(), st().yakinM, saldoKantong());" in S)
+    ok('Stok: akun tablet menyimpan lewat mtSusunSimpan (owner tetap susunSimpanMasuk)', "const r = bukanOwner(akM) ? MT.mtSusunSimpan(d, akM, waktu(), st().yakinM) : C.susunSimpanMasuk(d, waktu(), st().yakinM, ugIsiSekarang());" in S)
     ok('Stok: akun tablet menggambar form tablet', "if (bukanOwner(opsi.akun ? opsi.akun() : null)) return gambarMasukTablet(s);" in S)
     m = re.search(r'\n  function gambarMasukTablet\(s\) \{\n(.*?)\n  \}\n', S, re.S); f = m.group(1) if m else ''
     ok('form tablet: tanpa pilihan cara bayar / tanggal / koreksi / hapus / aturan; ada upah bongkar & bayar ke supir', f and not re.search(r"caraBayar|mTanggal|mKoreksi|mHapus|bukaAturC|mKelas|mVarian", f) and 'data-kolom="bongkar"' in f and 'data-kolom="bayarSupir"' in f, len(f))
@@ -510,6 +515,7 @@ def main():
             ('timbang tidak wajib: tablet menolak baris belum ditimbang lagi', SC, t[SC].replace("  // Baris yang belum ditimbang disimpan dengan kg nota;", "  if (h.ikutTimbang.belum.length) return { tolak: 'Baris belum ditimbang' }; //")),
             ('Tahap 6: tablet membukukan kg nota (bukan hasil timbang)', SC, t[SC].replace("const kgBuku = !ikut ? kgTagih : kgTerima !== null ? ckB2(kgTerima - kgRetur) : ckB2(kgTagih - kgRetur);", "const kgBuku = kgTagih;")),
             ('Tahap 6: kabar tablet tidak menyebut kg nota → dibukukan', MT, M.replace("const ikutT = h.ikutTimbang && h.ikutTimbang.baris ? ", "const ikutT = false ? ")),
+            ('SCM-3: ckBayarBon membuang tanda dariPotongan (potongan tercetak lagi sebagai Bayar)', SC, t[SC].replace(", dariPotongan: m.dariPotongan === true }))", " }))")),
             ('tanda terima melupakan uang ke supir', TBL, TB.replace("hasil.titipSupir = bon ? Math.max(0, Math.round(bil(B.titipSupir))) : 0;", "hasil.titipSupir = 0;")),
             # paket C (SL-1, 2 Des 2026): setujui sekaligus berurutan
             ('SL-1: setujui sekaligus kembali ke loop lama (semua putusan di atas cache yang sama)', SL, t[SL].replace("const B = susunBerantai(urut, (m) => susunPutusPersetujuan(m.id, true, '', w));", "const B = { hasil: urut.map((m) => susunPutusPersetujuan(m.id, true, '', w)) }; B.dokumen = [].concat.apply([], B.hasil.map((r) => r.dokumen || []));")),

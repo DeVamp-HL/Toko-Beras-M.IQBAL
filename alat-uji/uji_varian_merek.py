@@ -99,6 +99,25 @@ pulih();
 // ---- 5 · tanpa nama mutu → tanggal datang
 var r5 = susunSimpanMasuk(draf([brs('LL', 4, 16000, { varian: 'beda', namaMutu: '' })]), W, true);
 ok('beda mutu tanpa nama → "LL · 19 Sep" (tanggal datang)', !r5.tolak && r5.dokumen[0].data.merkList[0].merk === 'LL · 19 Sep', J(r5.tolak || r5.dokumen[0].data.merkList));
+// SCM-9: nama bertanggal TANPA tahun. (a) "LL · 19 Sep" 2026 sudah berbuku; 19 Sep 2027 barang LL lain lagi "beda mutu" tanpa nama → nama sama → DITOLAK
+// (modalnya akan dirata-rata dengan barang tahun lalu); (a2) nama itu cuma dikenal lewat katalog (kedatangannya sudah diarsip tutup buku) → DITOLAK;
+// (b) truk kedua di HARI yang sama → tetap bergabung ke varian hari itu; (c) nama bermutu tidak terpengaruh.
+var W27 = { tanggal: '2027-09-19', jam: '10:00', kini: '2027-09-19T03:00:00.000Z', idUnik: W.idUnik };
+terapkan(r5);
+var r5b = susunSimpanMasuk(draf([brs('LL', 2, 16100, { varian: 'beda', namaMutu: '' })], { pemasok: 'PEMASOK LAIN' }), W, true);
+var h27 = hitungMasuk(draf([brs('LL', 4, 17000, { varian: 'beda', namaMutu: '' })], { tanggal: '2027-09-19' })); var r27 = susunSimpanMasuk(draf([brs('LL', 4, 17000, { varian: 'beda', namaMutu: '' })], { tanggal: '2027-09-19' }), W27, true);
+ok('SCM-9 (a): 19 Sep 2027 "beda mutu" tanpa nama = "LL · 19 Sep" yang sudah dipakai barang 2026 → baris bermasalah (pertanyaan varian tetap terbuka) & simpan DITOLAK meminta nama mutu; (b) truk kedua 19 Sep 2026 tetap bergabung',
+  /nama "LL · 19 Sep" sudah dipakai barang lain \(bukan kedatangan hari ini\) — tulis nama mutunya/.test(h27.baris[0].masalah) && h27.baris[0].sah === true && h27.bermasalah.length === 1 && /tulis nama mutunya/.test(r27.tolak || '') && !r27.dokumen
+  && !r5b.tolak && r5b.dokumen[0].data.merkList[0].merk === 'LL · 19 Sep', J([h27.baris[0].masalah, r27.tolak, r5b.tolak]));
+var r27m = susunSimpanMasuk(draf([brs('LL', 4, 17000, { varian: 'beda', namaMutu: 'Wangi' })], { tanggal: '2027-09-19' }), W27, true);
+ok('SCM-9 (a): bila nama mutunya ditulis → lolos jadi "LL · Wangi"', !r27m.tolak && r27m.dokumen[0].data.merkList[0].merk === 'LL · Wangi', J(r27m.tolak || r27m.dokumen[0].data.merkList));
+pulih();
+pasok('katalogHargaKarung', JSON.parse(J(KOTAK.katalogHargaKarung)).concat([{ id: 'LL · 19 Sep', merk: 'LL · 19 Sep', hargaPerKg: 16800 }]));
+var h5k = hitungMasuk(draf([brs('LL', 4, 16000, { varian: 'beda', namaMutu: '' })]));
+ok('SCM-9 (a2): "LL · 19 Sep" hanya dikenal lewat KATALOG (tanpa kedatangan hidup hari itu, mis. sudah diarsip tutup buku) → DITOLAK; nama bermutu (c) & nama tanggal yang belum dikenal tidak terpengaruh',
+  /sudah dipakai barang lain/.test(h5k.baris[0].masalah) && !hitungMasuk(draf([brs('LL', 4, 16000, { varian: 'beda', namaMutu: 'Premium' })])).baris[0].masalah
+  && !hitungMasuk(draf([brs('LL', 4, 16000, { varian: 'beda', namaMutu: '' })], { tanggal: '2026-09-18' })).baris[0].masalah, J(h5k.baris[0].masalah));
+pulih();
 ok('nama mutu bertitik tengah ditolak; dua baris jadi nama sama ditolak', !!susunSimpanMasuk(draf([brs('LL', 4, 16000, { varian: 'beda', namaMutu: 'A · B' })]), W, true).tolak
   && /tertulis dua kali/.test(susunSimpanMasuk(draf([brs('LL', 4, 16000, { varian: 'beda', namaMutu: 'X' }), brs('LL', 2, 16500, { varian: 'beda', namaMutu: 'X' })]), W, true).tolak || ''));
 // ---- 6 · batas diatur owner
@@ -412,6 +431,10 @@ RUSAK = {
     'varian ditanya walau di bawah batas': ("return { perlu: beda > batas + 1e-9,", "return { perlu: beda > 0,"),
     'batas owner (catatStok.batasVarian) diabaikan': ("return a && a.batasVarian !== undefined && a.batasVarian !== null && isFinite(n) && n >= 0 ? n : VR_BATAS_BAWAAN;", "return VR_BATAS_BAWAAN;"),
     'pertanyaan varian dilewati (langsung gabung)': ("  if (h.tanyaVarian.length) { const x = h.tanyaVarian[0];", "  if (false) { const x = h.tanyaVarian[0];"),
+    'SCM-9: nama tanggal tanpa tahun yang sudah dipakai tidak dijaga': ("const masalahVr = !draf.id && !masalah && !ditolak && pilih === 'beda'", "const masalahVr = false && pilih === 'beda'"),
+    'SCM-9: kedatangan lain hari yang sama ikut ditolak (truk kedua tidak bisa bergabung)': ("&& !ckVarianHariIni(merkVarian, draf.tanggal, draf.id)\n", "\n"),
+    'SCM-9: varian hari ini dicocokkan per hari-bulan (tahun diabaikan)': ("String(x.tanggal || '') === String(tanggal || '')\n", "String(x.tanggal || '').slice(5) === String(tanggal || '').slice(5)\n"),
+    'SCM-9: masalah nama varian menutup pertanyaan varian (owner tak bisa menulis nama mutu)': ("sah: terisi && !masalah && !ditolak,", "sah: terisi && !(masalah || masalahVr) && !ditolak,"),
     'beda mutu tetap dicatat atas nama lama (kolam lama berubah)': ("const merkVarian = pilih === 'beda' ? vrNama(merk, b.namaMutu, draf.tanggal) : merk;", "const merkVarian = merk;"),
     'jenis beras varian tidak diwarisi': ("peta[x.varian] = jenisUntukMerk(x.induk); ubah = true;", "peta[x.varian] = ''; ubah = true;"),
     'nama varian tanpa pemisah titik tengah': ("if (m) return vrBersih(induk) + VR_PEMISAH + m;", "if (m) return vrBersih(induk) + ' ' + m;"),

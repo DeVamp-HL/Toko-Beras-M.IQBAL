@@ -10,11 +10,11 @@
 // Modal per kg = modal rata-rata di buku (mesin yang sama dengan laba & neraca; sama dengan layar HPP), harga beli terbaru dibawa sebagai pembanding.
 import { kunciKemasan, hargaKarungUtuh, merkPunyaKarungBerat } from '../mesin/pembantu.js';
 import { ambilHargaKarung, ambilHargaKemasan, ambilHargaLiteran, ambilSemuaBatch, ambilPenjualan, ambilHargaPasar, ambilHargaTerbit, cacheMentah, stokMerekSaja, petaUkuran, ingatStokKarung, ingatStokKemasan, indukTerpisah } from '../data/toko.js';
-import { RP, hariIniIso } from '../inti/format.js';
+import { RP, hariIniIso, tanggalPendek } from '../inti/format.js';
 import { arPeta, arSembunyiHarga, arBeras } from './arsip-logika.js';
 import { aturWadah } from './jual-logika.js';
 import { wbLiteranLangsung, wbModalPerKg, wbBeliPerKg, wbKomposisi, wbRasio } from './wadah-bernama-logika.js';
-import { hppKeluar, hppKeluarPerKg } from '../mesin/modal-fifo.js';
+import { hppKeluar, hppKeluarPerKg, mfMasaBerlaku } from '../mesin/modal-fifo.js';
 import { baAda, baKgKarung } from './berat-asli-logika.js';
 
 export const ATUR_HARGA_BAWAAN = { targetPerKg: 0, bulatLiter: 500, bulatKemasan: 1000, bulatKarung: 100, langkahRp: 50, ambangDampak: 50000, bongkarKg: 0, mdrPersen: 30, mdrBatas: 500000 };
@@ -89,10 +89,15 @@ export function lakuHarga(kini) {
     else if (p.jenis === 'kemasan' && p.namaProduk) { const u = Number(p.ukuranKemasan); if (isFinite(u) && u > 0) o[kunciHarga(p.namaProduk, 'K' + u)] = (o[kunciHarga(p.namaProduk, 'K' + u)] || 0) + (Number(p.jumlahUnit) || 0); } });
   return o;
 }
+/**
+ * HG-6: tanggal SETEMPAT sebuah cap waktu katalog (diubahPada = ISO UTC, w.kini). Simpan UTC, gambar setempat: harga yang diterbitkan 00.00–06.59 WIB
+ * dulu tertulis "disetel" kemarin dan kedatangan hari itu terlewat. Isi tanpa jam (tanggal saja / bentuk lain) dibaca apa adanya (10 huruf pertama).
+ */
+const hgTglLokal = (v) => { const s = String(v || ''); const d = /T\d{2}:\d{2}/.test(s) ? new Date(s) : null; return d && isFinite(d.getTime()) ? hariIniIso(d) : s.slice(0, 10); };
 /** Harga beli per kg yang berlaku saat sebuah harga disetel: kolom modalSaatSetel (sistem baru) atau kedatangan terakhir merk itu di/sebelum diubahPada. 0 = tidak diketahui. */
 function hgModalSetel(dok, merk) {
   if (!dok) return 0; if (Number(dok.modalSaatSetel) > 0) return Number(dok.modalSaatSetel);
-  const iso = String(dok.diubahPada || dok.diperbaruiPada || '').slice(0, 10); if (!iso) return 0; let pilih = null;
+  const iso = hgTglLokal(dok.diubahPada || dok.diperbaruiPada); if (!iso) return 0; let pilih = null;
   ambilSemuaBatch().forEach((b) => { if (b.stokAwal || (b.tanggal || '') > iso) return; (b.merkList || []).forEach((m) => { if (m.merk !== merk || !(Number(m.hargaPerKg) > 0)) return; if (!pilih || (b.tanggal || '') > pilih.t || ((b.tanggal || '') === pilih.t && (Number(b.id) || 0) > pilih.id)) pilih = { t: b.tanggal || '', id: Number(b.id) || 0, h: Number(m.hargaPerKg) }; }); });
   return pilih ? pilih.h : 0;
 }
@@ -144,10 +149,12 @@ export function hgSemua(kini) {
     const setel = hgModalSetel(dok, bkK || m); const naik = setel > 0 && bT > setel + 0.5; const naikRp = naik ? bT - setel : 0;
     const n = draf[k] !== undefined ? draf[k] : lamaN; const N = nilaiHarga(n, modalUnit, st.kg, target, naik);
     const usul = modalUnit > 0 ? hgBulatAtas(modalUnit + target * st.kg, atur[st.bulat]) : 0;
-    const sj = sengaja[k]; const sengajaAktif = !!sj && draf[k] === undefined && Number(sj.modal) === Math.round(modalUnit) && Number(sj.n) === lamaN && HG_PERLU.indexOf(N.status) >= 0;
+    // HG-9: "memang tidak dijual" (lubang) tidak gugur karena modal bergeser (lapisan FIFO / kedatangan / adukan baru) — modal tidak ada hubungannya dengan
+    // keputusan itu; gugur bila harganya diisi (n ≠ 0 / status berubah). Status lain tetap gugur saat modal atau harga berubah (rancangan V6).
+    const sj = sengaja[k]; const sengajaAktif = !!sj && draf[k] === undefined && (N.status === 'lubang' || Number(sj.modal) === Math.round(modalUnit)) && Number(sj.n) === lamaN && HG_PERLU.indexOf(N.status) >= 0;
     const NT = modalDari === 'beras' && bT > 0 && n > 0 ? nilaiHarga(n, bT * st.kg, st.kg, target, false) : null;
     baris.push({ k, merk: m, st, judul: m + ' · ' + (wd ? 'Literan wadah' : st.nama), n, lamaN, adaDraf: draf[k] !== undefined, status: N.status, perKg: N.perKg, margin: N.margin, marginTerbaru: NT ? NT.margin : null, modalUnit, modalDari, modalKg: sid === 'L' || sid === 'S' ? mKg : bkK && modalDari === 'beras' ? modalUnit / kgModal : modalKg(m), beliTerbaru: sid === 'L' || sid === 'S' || bkK ? bT : beliTerbaru(m), kgModal, bukuKarung: bkK, wadah: !!wd,
-      usul, setelTanggal: dok ? String(dok.diubahPada || '').slice(0, 10) : '', naik, naikRp, naikTeks: naik ? 'harga beli naik ' + RP(naikRp) + '/kg sejak harga ini disetel' + (dok && dok.diubahPada ? ' ' + String(dok.diubahPada).slice(0, 10) : '') : '',
+      usul, setelTanggal: dok ? hgTglLokal(dok.diubahPada) : '', naik, naikRp, naikTeks: naik ? 'harga beli naik ' + RP(naikRp) + '/kg sejak harga ini disetel' + (dok && dok.diubahPada ? ' ' + tanggalPendek(hgTglLokal(dok.diubahPada)) : '') : '',
       sengaja: sengajaAktif, dok: dok || null, koleksi: st.koleksi, laku: Math.round((laku[k] || 0) * 100) / 100, pasar: pasar[k] || null, labelBasi: labelBasi.find((x) => x.k === k) || null, cap: HG_CAP[N.status] });
   }));
   const hit = (u) => baris.filter((b) => b.status === u && !b.sengaja).length;
@@ -174,6 +181,7 @@ export function susunHapusLiter(merk, w, yakin) {
 /**
  * putaran 27 (Bagian 5): Katalog › Literan — 8 wadah (nama, harga per liter, modal isi, untung per liter, komposisi) + merek literan LANGSUNG + harga liter
  * yang masih tersimpan tapi tidak dipakai rak (bukan wadah, bukan literan langsung). Harga per liter = baris 'L' katalog yang sama (draf/terbit biasa).
+ * modalTeks: SBW-3 (owner 8 Des 2026) — saklar FIFO nyala = modal wadah isi ulang yang paling lama masuk (wbModalPerKg), bukan rata-rata isi wadah.
  */
 export function hgLiteran(S) {
   const stokK = ingatStokKarung(); const L = wbLiteranLangsung(); const wadahD = aturWadah().daftar; const arsip = arPeta();
@@ -185,7 +193,9 @@ export function hgLiteran(S) {
   const pakai = {}; wadahD.concat(L.daftar).forEach((m) => { pakai[m] = true; });
   const tidakDipakai = ambilHargaLiteran().filter((h) => Number(h.hargaPerLiter) > 0 && !pakai[h.merk]).map((h) => ({ merk: h.merk, harga: Number(h.hargaPerLiter), adaBuku: !!stokK[h.merk], arsip: arBeras(h.merk, arsip) })).sort((a, b) => a.merk.localeCompare(b.merk));
   const calon = Object.keys(stokK).filter((m) => !pakai[m] && !arBeras(m, arsip)).sort((a, b) => a.localeCompare(b));
-  return { wadah, langsung, tidakDipakai, calon, dariOwner: L.dariOwner };
+  const modalFifo = !!mfMasaBerlaku(cacheMentah('aturan'));
+  const modalTeks = modalFifo ? 'Modal literan = modal isi ulang yang paling lama masuk dan belum habis terjual (FIFO: isi yang masuk duluan keluar duluan), bukan rata-rata isi wadah.' : 'Modal literan = rata-rata isi wadah.';
+  return { wadah, langsung, tidakDipakai, calon, dariOwner: L.dariOwner, modalFifo, modalTeks };
 }
 
 // ---- LEMBAR UBAH satu harga → DRAF (atau catatan harga pasar)
@@ -213,7 +223,8 @@ export function susunBuangDraf(k, w) {
   const d = k ? Object.assign({}, draf) : {}; if (k) delete d[k];
   return { dokumen: [hgDokDraf(d, w)], patch: { ubah: null, terbit: false, yakinRugi: false, kabar: k ? 'Draf dibuang — kembali ke harga yang berlaku' : 'Semua draf dibuang — tidak ada yang berubah', kabarAwas: false } };
 }
-/** "Biarkan — ini sengaja" DIINGAT (aturanToko/hargaSengaja): layar berhenti menagih sampai modal atau harganya berubah lagi. Ketuk lagi = tagih lagi. */
+/** "Biarkan — ini sengaja" DIINGAT (aturanToko/hargaSengaja): layar berhenti menagih sampai modal atau harganya berubah lagi ("memang tidak dijual" = sampai harganya
+ *  diisi; HG-9). Ketuk lagi = tagih lagi. */
 export function susunSengaja(k, w) {
   const S = hgSemua(new Date(w.kini)); const b = cariBaris(S, k); if (!b) return { tolak: 'Harga itu sudah tidak ada di daftar' };
   const peta = Object.assign({}, petaSengaja());
@@ -221,7 +232,7 @@ export function susunSengaja(k, w) {
   if (b.adaDraf) return { tolak: 'Harga ini sedang jadi draf — buang drafnya dulu kalau mau dibiarkan' };
   if (HG_PERLU.indexOf(b.status) < 0) return { tolak: 'Harga ini tidak sedang ditagih' };
   peta[k] = { modal: Math.round(b.modalUnit), n: b.lamaN, tanggal: w.tanggal };
-  return { dokumen: [{ koleksi: 'aturanToko', data: { id: 'hargaSengaja', tanggal: w.tanggal, jam: w.jam, peta } }], patch: { ubah: null, ketik: '', kabar: 'Dicatat sebagai keputusan lu: ' + b.judul + (b.status === 'lubang' ? ' memang tidak dijual' : ' dibiarkan di ' + RP(b.lamaN)) + '. Layar berhenti menagihnya sampai modal atau harganya berubah lagi.', kabarAwas: false } };
+  return { dokumen: [{ koleksi: 'aturanToko', data: { id: 'hargaSengaja', tanggal: w.tanggal, jam: w.jam, peta } }], patch: { ubah: null, ketik: '', kabar: 'Dicatat sebagai keputusan lu: ' + b.judul + (b.status === 'lubang' ? ' memang tidak dijual. Layar tidak menagihnya sampai harganya diisi.' : ' dibiarkan di ' + RP(b.lamaN) + '. Layar berhenti menagihnya sampai modal atau harganya berubah lagi.'), kabarAwas: false } };
 }
 /** Pakai usul untuk semua yang perlu → tetap DRAF, bukan terbit. */
 export function susunUsulSemua(w) {

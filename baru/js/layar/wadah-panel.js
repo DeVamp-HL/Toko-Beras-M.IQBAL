@@ -8,9 +8,10 @@
 // karung bila perlu + takar + pindah buku (wbSusunIsiUlangTiga). Panel − / + takar tetap ada sebagai cara kedua ("Serok takar", 30 Sep: satu cara tampil sekaligus). Buku merek asal
 // kurang → tidak menulis diam-diam: pita dengan dua pintu — catat barang masuk dulu, atau TANDAI UNTUK DICOCOKKAN (ketukan kedua).
 import { h, mentah } from '../inti/dom.js';
-import { DESIMAL, tanggalPendek, hariIniIso } from '../inti/format.js';
+import { DESIMAL, tanggalPendek, hariIniIso, angkaTokoKetik } from '../inti/format.js';
 import * as L from './jual-logika.js';
 import * as WB from './wadah-bernama-logika.js';
+import * as SBK from './sisa-buku-logika.js';
 import { tombolAkun } from './akses-layar.js';
 import { gambarWadah, gambarKarungStok } from './gambar.js';
 
@@ -35,18 +36,93 @@ const pitaKabar = (s, merk) => { const k = s && s.kabarW; if (!k || k.wadah !== 
 /** Takaran tiga ketukan dari draf → { jenis, kg? } untuk wbSusunIsiUlangTiga. */
 const takaranDraf = (d) => (d.takaranTiga === 'karung' ? { jenis: 'karung' } : d.takaranTiga === 'setengah' ? { jenis: 'setengah' } : { jenis: 'kg', kg: d.kgTiga });
 
-/** Blok ISI ULANG TIGA KETUKAN (wadah aktif). */
-function blokTiga(merk, d, nyata, atur, tb, s) {
+// ---------- SISA BUKU karung (< 1 karung) → taruh di belakang wadah / tuang ke wadah (owner 8 Des 2026, butir 3c; logika: sisa-buku-logika.js) ----------
+// Satu blok untuk tiga pintu: panel "habis" di Jual (pilih wadah → taruh / tuang), slot kosong "?" deretan di Stok (taruh di sini), isi ulang tiga ketukan
+// (merek bersisa → tuang semua). Draf di s.sisaB per merek: wadah & cara (yang belum ditetapkan pintunya), hasil timbang, alasan selisih, ketukan kedua.
+const sbKG = (n) => DESIMAL(n) + ' kg';
+// Draf milik pintu lain (merek sama, wadah / cara lain — mis. slot W7 lalu isi ulang W2) tidak dibawa: hasil timbang & alasannya milik pintu tempat diketik.
+const sbDraf = (s, merk, O) => { const d0 = s && s.sisaB && s.sisaB.merk === merk ? s.sisaB : {}; const o = O || {};
+  const d = (o.wadah && d0.wadah && d0.wadah !== o.wadah) || (o.cara && d0.cara && d0.cara !== o.cara) ? {} : d0;
+  return { merk, wadah: (O && O.wadah) || d.wadah || '', cara: (O && O.cara) || d.cara || '', kg: String(d.kg || ''), alasan: String(d.alasan || ''), yakin: d.yakin && typeof d.yakin === 'object' ? d.yakin : {} }; };
+/**
+ * Blok SISA BUKU. S = SBK.sbkSisa(…) yang ada (ada:true); s = keadaan layar (punya sisaB). opsi: { wadah?, cara? (sudah ditetapkan pintunya), judul? (false = tanpa
+ * baris judul), keranjang (keadaan keranjang Jual — isi wadah & yang dipegang nota), akun }.
+ */
+export function blokSisaBuku(S, s, opsi) {
+  // kk: satu merek bisa tampil di dua pintu sekaligus (Stok: slot kosong + isi ulang wadah yang dibuka) — kunci data-k ikut pintunya
+  const O = opsi || {}; const M = S.merk; const kk = M + '|' + (O.wadah || '') + '|' + (O.cara || ''); const d = sbDraf(s, M, O); const tb = tombolAkun(O.akun || null, 'isiUlang');
+  const kgK = d.kg.trim(); const nK = kgK ? angkaTokoKetik(kgK) : S.bukuKg; const X = isFinite(nK) ? Math.round(nK * 100) / 100 : 0; const beda = !!kgK && Math.abs(X - S.bukuKg) >= 0.005;
+  const P = SBK.sbkPintu(X > 0 ? X : S.bukuKg, O.keranjang || null); const p = d.wadah ? P.find((x) => x.W === d.wadah) : null;
+  const boleh = !!p && !!d.cara && (d.cara === 'belakang' ? p.bolehTaruh : p.bolehTuang); const tolak = p && d.cara ? (d.cara === 'belakang' ? p.alasanTaruh : p.alasanTuang) : '';
+  const pratinjau = !p || !d.cara ? '' : (d.cara === 'belakang' ? '→ jadi karung terbuka ' + M + ' ±' + sbKG(X) + ' di belakang wadah ' + p.W + ' (' + p.no + ', slot kosong) — dituang ke kotaknya nanti lewat isi ulang'
+    : '→ isi wadah ' + p.W + ' ±' + sbKG(p.isiKg) + ' → ±' + sbKG(p.isiKg + X)) + ' · buku ' + M + ' ' + sbKG(S.bukuKg) + ' → 0 kg, lalu bisa diarsipkan'
+    + (beda ? ' · selisih timbang ' + (X > S.bukuKg ? '+' : '−') + sbKG(Math.abs(X - S.bukuKg)) + ' dicatat sebagai cocokkan' : '');
+  const label = !p ? '' : d.cara === 'belakang' ? 'TARUH SISA ' + sbKG(X) + ' DI BELAKANG ' + p.W : 'TUANG SISA ' + sbKG(X) + ' KE WADAH ' + p.W;
+  return h`<div class="kartu sisa-buku" data-k="sisa-buku-${kk}" style="gap: 6px;">
+    ${O.judul === false ? '' : h`<div class="label">Sisa buku ${M} · ${sbKG(S.bukuKg)} — kurang dari satu karung (${S.beratKarung} kg)</div>`}
+    ${O.wadah ? '' : h`<div class="ket">Pindahkan ke wadah literan — buku ${M} jadi 0, lalu bisa diarsipkan:</div>
+      <div class="rak-merek" data-k="sb-wadah-${kk}">${P.length ? P.map((x) => h`<div class="kaca-btn merek ${d.wadah === x.W ? 'aktif' : ''}" data-k="sbw-${kk}-${x.W}" data-aksi="sbWadah" data-merk="${M}" data-w="${x.W}"><span>${x.no} · ${x.W}</span><span class="ket">${x.slotKosong ? 'slot karung kosong' : 'karung ' + x.karungSlot} · isi ±${sbKG(x.isiKg)}</span></div>`)
+        : h`<div class="ket">Belum ada wadah yang punya buku sendiri — aktifkan dulu di Stok › Wadah literan.</div>`}</div>`}
+    ${p && !O.cara ? h`<div class="tombol-baris rapat" data-k="sb-cara-${kk}">
+      <div class="kaca-btn ${d.cara === 'belakang' ? 'aktif' : ''} ${p.bolehTaruh ? '' : 'putus'}" data-aksi="sbCara" data-merk="${M}" data-w="${p.W}" data-cara="belakang">taruh di belakang ${p.no}</div>
+      <div class="kaca-btn ${d.cara === 'tuang' ? 'aktif' : ''} ${p.bolehTuang ? '' : 'putus'}" data-aksi="sbCara" data-merk="${M}" data-w="${p.W}" data-cara="tuang">tuang ke wadah ${p.no}</div></div>` : ''}
+    ${p && d.cara ? (boleh ? h`<div class="ket" data-k="sb-pratinjau-${kk}">${pratinjau}</div>
+      <div class="tombol-baris rapat"><input class="ketik-nama sempit" type="text" inputmode="decimal" placeholder="ditimbang? kg" value="${d.kg}" data-ketik="sbKg" data-merk="${M}" data-w="${p.W}" data-cara="${d.cara}" data-k="sbkg-${kk}"><span class="ket">kosong = sesuai buku ${sbKG(S.bukuKg)}</span></div>
+      ${beda ? h`<input class="ketik-nama" type="text" placeholder="alasan selisih timbang (mis. tumpah, timbangan beda)" value="${d.alasan}" data-ketik="sbAlasan" data-merk="${M}" data-w="${p.W}" data-cara="${d.cara}" data-k="sbal-${kk}">` : ''}
+      ${tb.boleh ? h`<div class="kaca-btn ${Object.keys(d.yakin).length ? 'awas' : 'aktif emas'}" data-k="sb-simpan-${kk}" data-aksi="sbSimpan" data-merk="${M}" data-w="${p.W}" data-cara="${d.cara}">${label}</div>`
+        : h`<div class="kaca-btn mati" data-k="sb-simpan-${kk}" data-aksi="tombolMati" data-kal="${tb.kalimat}">${label}</div>`}`
+      : h`<div class="ket awas-teks" data-k="sb-tolak-${kk}">${tolak}</div>`) : ''}
+  </div>`;
+}
+
+/** Pita kabar blok sisa buku: kabarSB = kabar yang lahir dari blok itu dan masih berlaku. selainPanel = kabar yang juga ditambat ke panel isi ulang (kabarW,
+ * tuang ke wadah) tidak digambar dua kali di layar yang sama-sama menggambar panelnya. */
+export function pitaKabarSisa(s, k, selainPanel) {
+  if (!s || !s.kabarSB || s.kabarSB !== s.kabar || (selainPanel && s.kabarW && s.kabarW.teks === s.kabar)) return '';
+  return h`<div class="pita-info ${s.kabarAwas ? 'awas' : 'emas'}" data-k="${k}">${s.kabar}</div>`;
+}
+/**
+ * PINTU JUAL — bagian SISA BUKU di panel "habis" lembar Jual (chip habis, buku belum 0). K = AR.arKeadaan(kunci); s = keadaan Jual (juga keranjangnya).
+ * → { SS, saran (sambungan kalimat "(buku: sisa …"), blok (blok sisa / sebab yang menahan / pita kabarnya) }. Digambar jual.js; diuji di jsc (uji_sisa_buku).
+ */
+export function sisaPanelHabis(K, s, opsi) {
+  const O = opsi || {}; const SS = K && K.jenis === 'beras' && !K.nol ? SBK.sbkSisa(K.nama, s) : null;
+  return { SS, saran: SS && SS.ada ? ' — pindahkan ke wadah literan (taruh di belakang / tuang), atau cocokkan, sebelum diarsipkan' : ' — cocokkan dulu sebelum diarsipkan',
+    blok: h`${SS && SS.ada ? blokSisaBuku(SS, s, { keranjang: s, akun: O.akun || null }) : SS && SS.kurangSatu ? h`<div class="ket awas-teks" data-k="sisa-tertahan-${K.kunci}">Sisa ${DESIMAL(SS.bukuKg)} kg ini belum bisa dipindah ke wadah literan: ${SS.alasan}</div>` : ''}
+      ${pitaKabarSisa(s, 'kabar-sisa-' + K.kunci, false)}` };
+}
+/**
+ * PINTU STOK — slot kosong "?" deretan (Stok › Wadah literan): selain karung baru lewat isi ulang, SISA BUKU merek yang tinggal < 1 karung bisa ditaruh di slot W
+ * (bukunya jadi 0). Di sini sisa cuma bisa DITARUH: sisa ≤ 0,5 kg (dianggap karung habis di deretan — taruhnya pasti ditolak) tidak ditawarkan sebagai chip,
+ * cukup disebut dengan jalannya (tuang lewat isi ulang wadah). opsi: { keranjang, akun }. Digambar stok.js; diuji di jsc (uji_sisa_buku).
+ */
+export function blokSisaSlot(W, s, opsi) {
+  const O = opsi || {}; const C = WB.wbAktif(W) && !L.karungUntukWadah(W).dariCatatan ? SBK.sbkCalonSlot(O.keranjang || null) : { taruh: [], kecil: [] }; const CS = C.taruh;
+  const pilih = CS.find((c) => s && s.sisaB && s.sisaB.merk === c.merk && s.sisaB.wadah === W) || null;
+  return h`${CS.length ? h`<div class="label" style="font-size: 9px;">Atau taruh SISA BUKU di sini — merek yang bukunya tinggal kurang dari satu karung (bukunya jadi 0, lalu bisa diarsipkan)</div>
+      <div class="rak-merek" data-k="sb-calon-${W}">${CS.map((c) => h`<div class="kaca-btn merek ${pilih && pilih.merk === c.merk ? 'aktif' : ''}" data-k="sbc-${c.merk}" data-aksi="sbPilih" data-merk="${c.merk}" data-w="${W}" data-cara="belakang"><span>${c.merk}</span><span class="ket">sisa ${sbKG(c.bukuKg)}</span></div>`)}</div>` : ''}
+    ${C.kecil.length ? h`<div class="ket" data-k="sb-kecil-${W}">Sisa buku ${C.kecil.map((c) => c.merk + ' ' + sbKG(c.bukuKg)).join(', ')} terlalu kecil untuk ditaruh di deretan (${DESIMAL(WB.WB_KB_HABIS_KG)} kg ke bawah = karung habis) — tuang langsung ke wadahnya: ketuk "buka wadah ›", pilih mereknya, takaran "sisa · semua".</div>` : ''}
+    ${pilih ? blokSisaBuku(pilih, s, { wadah: W, cara: 'belakang', judul: false, keranjang: O.keranjang || null, akun: O.akun || null }) : ''}`;
+}
+
+/** Blok ISI ULANG TIGA KETUKAN (wadah aktif). keranjang = keadaan keranjang Jual; akun = akun yang memegang perangkat (hak tombol). */
+function blokTiga(merk, d, nyata, atur, tb, s, keranjang, akun) {
   const KB = WB.wbKarungBelakangWadah(merk).filter((k) => k.bukuKg > 0.004); const ada = {}; KB.forEach((k) => { ada[k.merk] = 1; });
   const gudang = L.calonKarung().filter((t) => !ada[t.merk]); const KW = WB.wbKarungWadah(merk);
   const M = d.merkTiga; const berat = M ? L.beratKarungBuka(M) : 0;
-  const kg = !M ? 0 : d.takaranTiga === 'karung' ? berat : d.takaranTiga === 'setengah' ? Math.round(berat / 2 * 100) / 100 : d.takaranTiga === 'kg' ? L.angkaKetik(d.kgTiga) : 0;
-  const isiBaru = kg > 0 ? Math.round((nyata.sisaNyataKg + kg) * 100) / 100 : 0; const lewat = isiBaru > atur.puncakKg + 0.0001;
-  const takaranTeks = d.takaranTiga === 'karung' ? '1 karung' : d.takaranTiga === 'setengah' ? '½ karung' : kg > 0 ? wpKG(kg) : 'kg';
-  const siap = !!(M && d.takaranTiga && kg > 0 && !lewat);
   const KBk = KB.find((k) => k.merk === M); const TG = M ? L.tumpukanGudang(M) : null;
+  // 3c (owner 8 Des 2026): merek yang bukunya tinggal SISA (< 1 karung, dari tumpukan gudang) → "sisa X kg · semua" jadi takaran PERTAMA (bawaan) — dituang lewat
+  // blok sisa buku. 1 karung / ½ / kg TETAP ada (karung baru yang belum dicatat masuk → buku kurang → pita TANDAI UNTUK DICOCOKKAN, putaran 39 d).
+  // 'sisa' yang tertinggal di draf padahal sisanya kini tertahan = belum memilih takaran (tanpa tombol ISI ULANG).
+  const tM = M && !KBk ? gudang.find((t) => t.merk === M) : null; const SSM = tM ? SBK.sbkSisa(M, keranjang, tM) : null;
+  const tk = SSM && SSM.ada && !d.takaranTiga ? 'sisa' : d.takaranTiga; const sisaTiga = tk === 'sisa' && !!(SSM && SSM.ada);
+  const kg = !M ? 0 : tk === 'karung' ? berat : tk === 'setengah' ? Math.round(berat / 2 * 100) / 100 : tk === 'kg' ? L.angkaKetik(d.kgTiga) : 0;
   // 39c: karung di belakang yang masih bersisa tapi kurang dari yang diminta → dituang SEADANYA dulu (tanpa karung baru); karung baru baru ditanya sesudah sisanya 0
   const seadanya = !!(kg > 0 && KBk && KBk.bukuKg + 0.004 < kg); const kgTuang = seadanya ? Math.round(KBk.bukuKg * 100) / 100 : kg;
+  // SBW-5: batas menggunung diperiksa dengan kg yang BENAR-BENAR dituang (seadanya = sisa karung di belakang), sama dengan wbSusunIsiUlangTiga
+  const isiBaru = kgTuang > 0 ? Math.round((nyata.sisaNyataKg + kgTuang) * 100) / 100 : 0; const lewat = isiBaru > atur.puncakKg + 0.0001;
+  const takaranTeks = tk === 'karung' ? '1 karung' : tk === 'setengah' ? '½ karung' : kg > 0 ? wpKG(kg) : 'kg';
+  const siap = !!(M && tk && tk !== 'sisa' && kg > 0 && !lewat);
   const butuhBuka = kg > 0 && !seadanya ? Math.max(0, Math.round((kg - (KBk ? KBk.bukuKg : 0)) * 100) / 100) : 0; const nBuka = butuhBuka > 0.004 ? Math.ceil((butuhBuka - 0.0001) / berat) : 0;
   // putaran 39c (owner 30 Sep): karung di belakang habis / kosong → PERINGATAN + dua ketukan sebelum karung baru dibuka dari tumpukan gudang; beras berganti merek disebut
   const slot = L.karungUntukWadah(merk); const berganti = !!(M && !KBk && slot.terakhirMerk && slot.terakhirMerk !== M);
@@ -54,25 +130,30 @@ function blokTiga(merk, d, nyata, atur, tb, s) {
   const awasBuka = !nBuka ? '' : (KBk ? 'Karung ' + M + ' di belakang wadah ' + merk + ' tinggal ±' + wpKG(KBk.bukuKg) + ', kurang ' + wpKG(butuhBuka)
     : slot.kosong ? 'Tidak ada karung di belakang wadah ' + merk + ' (' + slot.alasanKosong + ')' : slotAsal && slotAsal !== M ? 'Tidak ada karung ' + M + ' di belakang wadah ' + merk + ' (yang berdiri di situ: ' + slotAsal + ')' : slot.dariCatatan ? 'Karung ' + M + ' di belakang wadah ' + merk + ' habis' : 'Belum ada karung di belakang wadah ' + merk) + ' — ' + nBuka + ' karung baru diambil dari tumpukan gudang'
     + (TG && TG.adaBuku ? ' (' + wpKG(TG.kg) + ' → ' + wpKG(TG.kg - nBuka * berat) + (TG.kg - nBuka * berat < -0.004 ? ', KURANG — nanti ditanya' : '') + ')' : '') + (berganti ? ' · beras di belakang ' + merk + ' berganti: ' + slot.terakhirMerk + ' → ' + M : '') + '. Ketuk ISI ULANG sekali lagi untuk membuka & mengisi.';
-  const pratinjau = !kg ? '' : lewat ? 'Kalau dituang ' + wpKG(kg) + ' wadah jadi ±' + wpKG(isiBaru) + ' — MELEBIHI ' + wpKG(atur.puncakKg) + ' yang muat; paling banyak ±' + wpKG(Math.max(0, atur.puncakKg - nyata.sisaNyataKg)) + ' (pilih takaran kg)'
+  const pratinjau = !kg ? '' : lewat ? 'Kalau dituang ' + (seadanya ? 'sisa karung di belakang ' : '') + wpKG(kgTuang) + ' wadah jadi ±' + wpKG(isiBaru) + ' — MELEBIHI ' + wpKG(atur.puncakKg) + ' yang muat; paling banyak ±' + wpKG(Math.max(0, atur.puncakKg - nyata.sisaNyataKg)) + ' (pilih takaran kg)'
     : seadanya ? '→ karung ' + M + ' di belakang tinggal ±' + wpKG(KBk.bukuKg) + ' (minta ' + wpKG(kg) + ') — dituang SEADANYA ' + wpKG(kgTuang) + ' sampai karungnya bersih 0; isi wadah jadi ±' + wpKG(Math.round((nyata.sisaNyataKg + kgTuang) * 100) / 100) + '. Karung baru dari tumpukan ditanya sesudahnya.'
     : '→ isi wadah jadi ±' + wpKG(isiBaru) + (KBk ? ' · dari karung ' + M + ' di belakang (sisa ±' + wpKG(KBk.bukuKg) + ')' : '')
       + (nBuka ? ' · ' + nBuka + ' karung ' + M + ' dibuka dari tumpukan gudang' + (TG && TG.adaBuku ? ' (' + wpKG(TG.kg) + ' → ' + wpKG(TG.kg - nBuka * berat) + (TG.kg - nBuka * berat < -0.004 ? ', KURANG — nanti ditanya' : '') + ')' : '') : '');
-  return h`<div class="isi-tiga" data-k="isi-tiga-${merk}">
-    <div class="label">1 · Beras apa yang dituang</div>
+  const langkah1 = h`<div class="label">1 · Beras apa yang dituang</div>
     <div class="rak-merek" data-k="rak-merek-${merk}">
       ${KB.map((k) => h`<div class="kaca-btn merek ${M === k.merk ? 'aktif' : ''}" data-k="mt-kb-${k.merk}" data-aksi="wdMerkTiga" data-wadah="${merk}" data-merk="${k.merk}"><span>${k.merk}</span><span class="ket">karung di belakang · sisa ±${wpKG(k.bukuKg)}</span></div>`)}
-      ${KB.length && !(s && s.gudangW === merk) && !gudang.some((t) => t.merk === M) ? (gudang.length ? h`<div class="kaca-btn merek putus" data-k="gd-buka-${merk}" data-aksi="wdGudangBuka" data-wadah="${merk}"><span>karung lain dari gudang</span><span class="ket">${gudang.length} merek · ketuk untuk memilih</span></div>` : '') : gudang.map((t) => h`<div class="kaca-btn merek ${M === t.merk ? 'aktif' : ''}" data-k="mt-gd-${t.merk}" data-aksi="wdMerkTiga" data-wadah="${merk}" data-merk="${t.merk}"><span>${t.merk}</span><span class="ket">tumpukan gudang ${wpKG(t.kg)}${t.karung ? ' · ' + t.karung + ' karung' : ''}</span></div>`)}
+      ${KB.length && !(s && s.gudangW === merk) && !gudang.some((t) => t.merk === M) ? (gudang.length ? h`<div class="kaca-btn merek putus" data-k="gd-buka-${merk}" data-aksi="wdGudangBuka" data-wadah="${merk}"><span>karung lain dari gudang</span><span class="ket">${gudang.length} merek · ketuk untuk memilih</span></div>` : '') : gudang.map((t) => { const sisaT = SBK.sbkSisa(t.merk, keranjang, t);
+        return h`<div class="kaca-btn merek ${M === t.merk ? 'aktif' : ''}" data-k="mt-gd-${t.merk}" data-aksi="wdMerkTiga" data-wadah="${merk}" data-merk="${t.merk}"><span>${t.merk}</span><span class="ket">${sisaT.ada ? 'sisa ' + sbKG(sisaT.bukuKg) + ' · kurang dari 1 karung' : 'tumpukan gudang ' + wpKG(t.kg) + (t.karung ? ' · ' + t.karung + ' karung' : '')}</span></div>`; })}
       ${KW.bukuKg > 0.004 ? h`<div class="kaca-btn merek putus" data-k="mt-kw-${merk}" data-aksi="wdKeKarungWadah" data-wadah="${merk}"><span>Karung wadah ${merk}</span><span class="ket">sisihan ±${wpKG(KW.bukuKg)} · tuang balik lewat Stok › Wadah literan</span></div>` : ''}
       ${!KB.length && !gudang.length ? h`<div class="ket">Tidak ada karung yang bisa dituang — tumpukan gudang kosong di buku. Catat barang masuknya dulu.</div>` : ''}
-    </div>
+    </div>`;
+  // buku M memang tinggal < 1 karung tapi tertahan (dipegang nota / sebagian di karung terbuka) → sebabnya disebut di atas takaran, tidak diam
+  return h`<div class="isi-tiga" data-k="isi-tiga-${merk}">${langkah1}
+    ${SSM && SSM.kurangSatu && !SSM.ada ? h`<div class="ket awas-teks" data-k="sisa-tertahan-${merk}">Buku ${M} tinggal ${sbKG(SSM.bukuKg)} (kurang dari satu karung) — belum bisa dituang semua sebagai sisa: ${SSM.alasan}</div>` : ''}
     ${M ? h`<div class="label">2 · Takarannya</div>
-      <div class="tombol-baris rapat" data-k="takaran-${merk}">${WB.WB_TAKARAN.map(([id, nm]) => h`<div class="kaca-btn ${d.takaranTiga === id ? 'aktif' : ''}" data-aksi="wdTakaranTiga" data-wadah="${merk}" data-t="${id}">${nm}${id === 'karung' ? ' (' + wpKG(berat) + ')' : id === 'setengah' ? ' (' + wpKG(berat / 2) + ')' : ''}</div>`)}</div>
-      ${d.takaranTiga === 'kg' ? h`<div class="angka" data-k="angka-tiga-${merk}">${d.kgTiga || '0'} <span class="ket">kg</span></div>
+      <div class="tombol-baris rapat" data-k="takaran-${merk}">${SSM && SSM.ada ? h`<div class="kaca-btn ${tk === 'sisa' ? 'aktif' : ''}" data-k="takaran-sisa-${merk}" data-aksi="wdTakaranTiga" data-wadah="${merk}" data-t="sisa">sisa ${sbKG(SSM.bukuKg)} · semua</div>` : ''}${WB.WB_TAKARAN.map(([id, nm]) => h`<div class="kaca-btn ${tk === id ? 'aktif' : ''}" data-aksi="wdTakaranTiga" data-wadah="${merk}" data-t="${id}">${nm}${id === 'karung' ? ' (' + wpKG(berat) + ')' : id === 'setengah' ? ' (' + wpKG(berat / 2) + ')' : ''}</div>`)}</div>
+      ${sisaTiga ? h`<div class="ket" data-k="sisa-tiga-${merk}">Buku ${M} tinggal sisa ${sbKG(SSM.bukuKg)} (kurang dari satu karung) — dituang semua ke wadah ini. Yang dituang karung baru ${M} yang belum dicatat masuk? Pilih 1 karung / ½ / kg.</div>
+        ${blokSisaBuku(SSM, s, { wadah: merk, cara: 'tuang', judul: false, keranjang, akun })}` : ''}
+      ${tk === 'kg' ? h`<div class="angka" data-k="angka-tiga-${merk}">${d.kgTiga || '0'} <span class="ket">kg</span></div>
         <div class="tuts" data-k="tuts-tiga-${merk}">${TUTS_TIGA.map((k) => h`<div class="k ${/^\d$/.test(k) ? '' : 'f'}" data-aksi="wdTutsTiga" data-wadah="${merk}" data-t="${k}">${k}</div>`)}</div>` : ''}
       ${pratinjau ? h`<div class="ket ${lewat ? 'awas-teks' : ''}" data-k="pratinjau-tiga-${merk}">${pratinjau}</div>` : ''}
       ${siap && nBuka ? h`<div class="pita-info ${d.yakinBuka ? 'awas' : 'emas'}" data-k="awas-buka-${merk}">${awasBuka}</div>` : ''}` : ''}
-    ${M && d.takaranTiga ? (tb.boleh ? h`<div class="kaca-btn ${siap ? (nBuka && d.yakinBuka ? 'awas' : 'aktif emas') : 'mati'}" data-k="tombol-tiga-${merk}" data-aksi="wdIsiTiga" data-wadah="${merk}">${siap ? (seadanya ? 'ISI ULANG · seadanya ' + wpKG(kgTuang) + ' ' + M + ' (karung bersih 0)' : nBuka ? (d.yakinBuka ? 'YAKIN — buka ' + nBuka + ' karung ' + M + ' dari tumpukan & ISI ULANG' : 'ISI ULANG · ' + takaranTeks + ' ' + M + ' — buka ' + nBuka + ' karung dari tumpukan?') : 'ISI ULANG · ' + takaranTeks + ' ' + M) : d.takaranTiga === 'kg' && !(kg > 0) ? 'ISI ULANG — ketik dulu berapa kg' : 'ISI ULANG — kurangi takarannya'}</div>`
+    ${M && tk && tk !== 'sisa' ? (tb.boleh ? h`<div class="kaca-btn ${siap ? (nBuka && d.yakinBuka ? 'awas' : 'aktif emas') : 'mati'}" data-k="tombol-tiga-${merk}" data-aksi="wdIsiTiga" data-wadah="${merk}">${siap ? (seadanya ? 'ISI ULANG · seadanya ' + wpKG(kgTuang) + ' ' + M + ' (karung bersih 0)' : nBuka ? (d.yakinBuka ? 'YAKIN — buka ' + nBuka + ' karung ' + M + ' dari tumpukan & ISI ULANG' : 'ISI ULANG · ' + takaranTeks + ' ' + M + ' — buka ' + nBuka + ' karung dari tumpukan?') : 'ISI ULANG · ' + takaranTeks + ' ' + M) : tk === 'kg' && !(kg > 0) ? 'ISI ULANG — ketik dulu berapa kg' : 'ISI ULANG — kurangi takarannya'}</div>`
       : h`<div class="kaca-btn mati" data-k="tombol-tiga-${merk}" data-aksi="tombolMati" data-wadah="${merk}" data-kal="${tb.kalimat}">ISI ULANG · ${takaranTeks} ${M}</div>`) : ''}
   </div>`;
 }
@@ -99,7 +180,7 @@ export function panelIsiUlang(merk, s, keranjang, opsi) {
         ${aktif ? h`<div class="ket" data-k="komposisi-${merk}">${nyata.perluIsi ? 'SAATNYA ISI ULANG · ' : ''}${KT.teks}${KT.terakhir && KT.terakhir.tanggal && KT.terakhir.tanggal !== hari ? ' (' + tanggalPendek(KT.terakhir.tanggal) + ')' : ''}</div>${SEL.ada ? h`<div class="ket awas-teks" data-k="selisih-${merk}">${SEL.teks}</div>` : ''}`
           : h`${nyata.diketahui ? h`<div class="ket">${nyata.perluIsi ? 'SAATNYA ISI ULANG · ' : ''}isi terakhir ${tanggalPendek(nyata.isiTerakhirTanggal)} ${nyata.isiTerakhirJam}</div>` : ''}<div class="ket" data-k="belum-aktif-${merk}">Buku wadah belum aktif — aktifkan di Stok › Wadah literan</div>`}</div></div>
     ${opsi && opsi.lipat ? h`<div class="kaca-btn ${lipat && (!nyata.diketahui || nyata.perluIsi) ? 'aktif' : ''}" data-aksi="wdBuka" data-wadah="${merk}">${lipat ? (nyata.diketahui ? (aktif ? (cara === 'takar' ? (nyata.perluIsi ? 'ISI ULANG WADAH — serok takar' : 'Isi ulang wadah (serok takar)') : nyata.perluIsi ? 'ISI ULANG WADAH — pilih beras & takarannya' : 'Isi ulang wadah (karung / kg)') : (nyata.perluIsi ? 'ISI ULANG WADAH — takar demi takar' : 'Isi ulang wadah (− / + takar)')) : 'Tandai isi wadah sekarang') : 'tutup isi ulang'}</div>` : ''}
-    ${lipat ? '' : h`${pitaTandai}${aktif && nyata.diketahui ? h`<div class="jalur rapat" data-k="cara-isi-${merk}"><div class="seg ${cara === 'tiga' ? 'aktif' : ''}" data-aksi="wdCara" data-wadah="${merk}" data-cara="tiga">Karung / ½ / kg</div><div class="seg ${cara === 'takar' ? 'aktif' : ''}" data-aksi="wdCara" data-wadah="${merk}" data-cara="takar">Serok takar · bisa campur</div></div>` : ''}${aktif && (cara === 'tiga' || !nyata.diketahui) ? blokTiga(merk, d, nyata, atur, tb, s) : ''}${nyata.diketahui && (!aktif || cara === 'takar') ? h`
+    ${lipat ? '' : h`${pitaTandai}${aktif && nyata.diketahui ? h`<div class="jalur rapat" data-k="cara-isi-${merk}"><div class="seg ${cara === 'tiga' ? 'aktif' : ''}" data-aksi="wdCara" data-wadah="${merk}" data-cara="tiga">Karung / ½ / kg</div><div class="seg ${cara === 'takar' ? 'aktif' : ''}" data-aksi="wdCara" data-wadah="${merk}" data-cara="takar">Serok takar · bisa campur</div></div>` : ''}${aktif && (cara === 'tiga' || !nyata.diketahui) ? blokTiga(merk, d, nyata, atur, tb, s, keranjang, opsi && opsi.akun ? opsi.akun : null) : ''}${nyata.diketahui && (!aktif || cara === 'takar') ? h`
       <div class="deretan-karung" data-k="deretan-${merk}"><div class="label" style="font-size: 9px;">Deretan karung terbuka di belakang · ketuk = +1 takar dari karung itu</div>
         <div class="deretan-isi">${DR.map((k) => { const dipakai = d.baris.filter((x) => x.merk === k.merk && (x.dari !== undefined ? String(x.dari) : L.lokasiSumber(x.merk, merk)) === k.lokasi).reduce((a, x) => a + x.takar, 0);
           return h`<div class="karung-deret ${dipakai ? 'dipakai' : ''} ${k.lokasi === merk ? 'sendiri' : ''}" data-k="dk-${k.merk}|${k.lokasi}" data-aksi="wdDariKarung" data-wadah="${merk}" data-merk="${k.merk}" data-dari="${k.lokasi}" title="${k.letak}"><div class="gambar-chip">${mentah(gambarKarungStok(k))}</div><div class="nm">${k.merkAsal || k.merk}</div><div class="ket">${k.no ? k.no + ' · ' : ''}${k.diketahui ? '±' + wpKG(k.sisaKg) : 'belum ditandai'}</div>${dipakai ? h`<div class="pil kecil">${dipakai} takar</div>` : ''}</div>`; })}${DR.length ? '' : h`<div class="ket">Belum ada karung terbuka yang ditandai — buka karung di Stok → Wadah literan.</div>`}</div></div>
@@ -169,7 +250,7 @@ export function aksiPanelWadah({ set, st, tulis, keranjang, waktu, sesudahCatat,
     wdTutsTiga: ({ wadah, t }) => ubah(wadah, (d) => { d.kgTiga = tekanTutsKg(d.kgTiga, t); d.tandai = null; d.yakinBuka = false; }),
     wdIsiTiga: async ({ wadah, tandai }, el) => { const d = draf(wadah);
       if (!d.merkTiga) return set({ kabar: 'Pilih dulu beras apa yang dituang', kabarAwas: true });
-      if (!d.takaranTiga) return set({ kabar: 'Pilih takarannya: 1 karung, ½ karung, atau kg', kabarAwas: true });
+      if (!d.takaranTiga || d.takaranTiga === 'sisa') return set({ kabar: 'Pilih takarannya: 1 karung, ½ karung, atau kg' + (d.takaranTiga === 'sisa' ? ' — sisa buku dituang lewat tombol TUANG SISA' : ''), kabarAwas: true });
       const r = WB.wbSusunIsiUlangTiga(wadah, d.merkTiga, takaranDraf(d), waktu(), keranjang(), tandai === '1' ? { tandai: true } : {});
       if (r.perluTandai) return tandaiDulu(wadah, r, 'tiga');
       // putaran 39c: karung baru dari tumpukan tidak dibuka diam-diam — ketukan pertama cuma memperingatkan, ketukan kedua (yakinBuka) yang menulis
@@ -194,5 +275,24 @@ export function aksiPanelWadah({ set, st, tulis, keranjang, waktu, sesudahCatat,
     H[n] = (arg, el, ev) => { const wadah = arg && typeof arg === 'object' && arg.wadah !== undefined ? arg.wadah : el && el.dataset ? el.dataset.wadah : undefined; const sebelum = st().kabar;
       const catat = () => { const k = st().kabar; if (!wadah) return; if (k && (AKSI[n] || k !== sebelum)) set({ kabarW: { wadah, teks: k } }); else if (st().kabarW && st().kabarW.wadah === wadah) set({ kabarW: null }); };
       const r = f(arg, el, ev); if (r && typeof r.then === 'function') return r.then((x) => { catat(); return x; }); catat(); return r; }; });
+  // ---- 3c (owner 8 Des 2026): blok SISA BUKU — penangannya di LUAR tambatan di atas (elemennya bertanda data-w, bukan data-wadah). Kabarnya ditambatkan
+  // sendiri: kabarSB (pita di pintu Jual / Stok) dan, bila dituang ke wadah, kabarW wadah itu (pita panel isi ulang).
+  const sbSet = (ds, f) => { const d = sbDraf(st(), ds.merk, { wadah: ds.w || '', cara: ds.cara || '' }); f(d); set({ sisaB: d }); };
+  const sbAksi = {
+    sbPilih: ({ merk, w, cara }) => { const d0 = st().sisaB; const sama = !!d0 && d0.merk === merk && d0.wadah === w; set({ sisaB: sama ? null : { merk, wadah: w, cara: cara || '', kg: '', alasan: '', yakin: {} }, kabarSB: '' }); },
+    sbWadah: ({ merk, w }) => { const d = sbDraf(st(), merk, {}); const sama = d.wadah === w; set({ sisaB: Object.assign(d, { wadah: sama ? '' : w, cara: '', yakin: {} }), kabarSB: '' }); },
+    sbCara: ({ merk, w, cara }) => { const d = sbDraf(st(), merk, { wadah: w }); set({ sisaB: Object.assign(d, { wadah: w, cara: d.cara === cara ? '' : cara, yakin: {} }), kabarSB: '' }); },
+    sbKg: (v, el) => sbSet((el && el.dataset) || {}, (d) => { d.kg = String(v || '').replace(/[^\d,.]/g, '').slice(0, 6); d.yakin = {}; }),
+    sbAlasan: (v, el) => sbSet((el && el.dataset) || {}, (d) => { d.alasan = String(v || '').slice(0, 120); d.yakin = {}; }),
+    sbSimpan: async ({ merk, w, cara }, el) => { const d = sbDraf(st(), merk, { wadah: w, cara });
+      const r = SBK.sbkSusun(merk, w, cara, d.kg, d.alasan, waktu(), keranjang(), { staf: Number((keranjang() || {}).batasDok) > 0, yakin: d.yakin });
+      const tambat = () => { const k = st().kabar; set(Object.assign({ kabarSB: k }, cara === 'tuang' && k ? { kabarW: { wadah: w, teks: k } } : {})); };
+      // ketukan kedua (angka aneh / stok bertambah / baru saja dicocokkan — penjaga Cocokkan): tanda yakinnya disimpan di draf, ketukan berikutnya mengirim
+      if (r.tolak) { set({ sisaB: r.perluYakin ? Object.assign(d, { yakin: Object.assign({}, d.yakin, { [r.perluYakin]: true }) }) : d, kabar: r.tolak, kabarAwas: true }); tambat(); return; }
+      const jadi = await tulis(r); tambat(); if (jadi === false) return;
+      const iw = st().isiW; if (iw && iw.wadah === w && iw.merkTiga === merk) set({ isiW: Object.assign(drafIsi(w), { buka: iw.buka }) });
+      if (cara === 'tuang' && sesudahCatat) sesudahCatat(w, r, el); },
+  };
+  Object.assign(H, sbAksi);
   return H;
 }

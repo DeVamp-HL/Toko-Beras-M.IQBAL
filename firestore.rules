@@ -1,4 +1,27 @@
 // ============================================================================
+// ATURAN FIRESTORE v29 FINAL — Toko Beras M.IQBAL (DRAF 9 Des 2026, GABUNGAN PAKET 8 DES) = v28 FINAL + PERSIS tiga ubahan: satu blok baru `penawaran`
+// (owner saja), potongan kasir@ KD-2 (tiga fungsi baru + satu baris create penjualan) dan satu baris baca pengaturan yang diperluas (jenisBeras) — tanpa
+// baris lain yang berubah (alat-uji/periksa_rules.py membandingkannya dengan firestore.rules.v28; uji server: docs/uji-rules-v29.md). Ubahan KEEMPAT ARS-3
+// OPSIONAL — commit terpisah, tercatat di bawah selama terpasang; selama itu periksa_rules.py mencabut balik keempatnya dan uji server memuat kasus ★AR.
+// Owner menerbitkan v29 SEKALI lewat Console SEBELUM kode paket 8 Des tayang (tanpa v29 pendengar penawaran di HP / Mac owner ditolak server: Jual di HP / Mac owner
+// memasang pita merah "koleksi ditolak server: penawaran" tiap dibuka sampai v29 terbit & aplikasi dimuat ulang — bukan kerusakan penjualan, nota tetap
+// tercatat; juga disebut di Menu › Toko ini › Perangkat & antrean; menyimpan penawaran ditolak dengan kabar "rules v29 belum terbit"; rak Jual di tablet
+// menyebut bahwa aturan server yang baru belum diterbitkan owner dan memakai tebakan nama untuk jenis beras; karcis HP penjaga tetap masuk seperti dulu):
+//   (v29-1) blok penawaran — penawaran harga (quotation) per pelanggan usaha: nomor, isi dari katalog, harga pembeli DIBEKUKAN, berlaku sampai, status
+//           dibuat → terkirim → diterima | ditolak | batal → jadiPesanan. read, write: owner saja (owner 4 Des 2026: "Bikin yang sederhana"). Penjaga laci,
+//           karyawan, kasir@, akun belum terdaftar: TIDAK (baca, buat, ubah, hapus). Bukan uang & bukan stok: tidak ada kunci periode / pintu tutup buku.
+//   (v29-2) penjualan create cabang kasir@ (KD-2, keputusan owner 4 Des 2026 "perketat kasir@ di rules v29"): kasir() && kasirBuatJual() && tglBaru — karcis
+//           kasir@ HANYA bentuk karcis HP penjaga (angka polos / tuts kemasan / tuts karung), hargaTotal angka ≥ 0, Tunai/QRIS/Kredit, kolom karcis semua versi
+//           kasir darurat (tanpa kolom batal/koreksi), HPP (kalau ada) ≥ 0, jumlah & berat (kalau ada) > 0, pembulatan ≥ 0, capServer (kalau ada) = jam server,
+//           tanggal paling lambat BESOK menurut WIB. Fungsi baru hariNilai, besokWib, kasirBuatJual disalin PERSIS dari alat-uji/uji_rules_kasir_karcis.py
+//           (sebelum stafJejak). Cabang owner & staf tidak berubah.
+//   (v29-3) pengaturan read: id == 'tempatSimpan' → id in ['tempatSimpan', 'jenisBeras'] untuk staf(['ben', 'karyawan']) (B1, owner 8 Des 2026: tab
+//           Kemasan/Karung/Repack di Jual tablet mengelompokkan rak per jenis beras; = akses.js DOK_STAF). Dokumen pengaturan lain & semua tulis tetap owner.
+//   (v29-4) ARS-3 — COMMIT TERPISAH (bisa dibuang bila owner menolak; periksa_rules.py menerima v29 dengan atau tanpa potongan ini): fungsi baru
+//           stafMilikSendiri (sesudah hakDari) + `allow get: if stafMilikSendiri(['ben', 'karyawan'])` di jagaLog & fotoBukti — staf aktif membaca SATU absen
+//           jaga / foto bukti buatannya sendiri (olehUid = penulis), supaya kiriman ulang absen yang sudah masuk tidak dicap "ditolak server". Daftar tetap owner.
+// Kepala v28 di bawah ini apa adanya.
+// ----------------------------------------------------------------------------
 // ATURAN FIRESTORE v28 FINAL — Toko Beras M.IQBAL (DRAF 3 Des 2026, PENGINGAT DIBACA PENJAGA LACI) = v27 FINAL + PERSIS satu baris baca yang diperluas di
 // blok pengingat (alat-uji/periksa_rules.py membandingkannya dengan firestore.rules.v27; uji server: docs/uji-rules-v28.md). Owner menerbitkan v28 SEKALI lewat
 // Console SEBELUM kode K34 tayang (tanpa v28 pendengar pengingat di tablet Penjaga laci ditolak server: Jual di tablet Penjaga laci memasang pita merah
@@ -381,6 +404,10 @@ service cloud.firestore {
     // v27 (owner 28 Nov 2026, tablet saat owner pergi): hak baca yang DITANDAI owner per akun Penjaga laci (aksesAkun/{uid}.<k> == true) — satu get() seperti staf()
     function stafHak(k) { return masuk() && hakDari(akun(), k); }
     function hakDari(a, k) { return a.aktif == true && a.peran == 'ben' && a.get(k, false) == true; }
+    // v29-4 (ARS-3, tinjauan 9 Des 2026; commit TERPISAH — bisa dibuang bila owner menolak): staf aktif boleh membaca (get, BUKAN daftar) SATU dokumen absen
+    // jaga / foto bukti buatannya sendiri. Kiriman ulang absen jaga yang sebenarnya sudah masuk dibaca dulu dari server (firebase.js nilaiKirimanDitolak) sebelum
+    // dicap "ditolak server". Dokumen orang lain, daftar, akun nonaktif, dan ubah tetap ditolak.
+    function stafMilikSendiri(peranBoleh) { return staf(peranBoleh) && resource.data.get('olehUid', '') == request.auth.uid; }
     // v27: USUL dari tablet — hargaJual · belanja · kabarToko · tugasSelesai; "menunggu", atas nama penulisnya (mintaUid), teks 1–500 huruf, tanpa kolom keputusan
     function stafUsulTablet(peranBoleh) {
       let d = request.resource.data;
@@ -417,6 +444,35 @@ service cloud.firestore {
       return masuk() && aktifDengan(a, peranBoleh) && jujur()
         && !d.keys().hasAny(['dibatalkan', 'dikoreksiOleh', 'dikoreksiPada', 'dibatalkanPada', 'namaDihapus'])
         && (string(d.get('caraBayar', '')).lower() != 'kredit' || a.peran in peranKredit);
+    }
+    // v29 (KD-2, keputusan owner 4 Des 2026): karcis kasir@ = HANYA bentuk yang dibuat HP penjaga (kasir-darurat-nominal.html). Sampai v28 kasir@ boleh
+    // membuat nota bentuk apa saja lewat REST: potongan minus (kas tercatat turun), nota bertanda dibatalkan/dikoreksi, HPP minus, tanggal bulan depan.
+    // Tanggal: paling lambat BESOK menurut WIB — HP yang jamnya sedikit lebih cepat di pergantian hari tetap masuk (karcis 403 pindah permanen ke daftar
+    // "ditolak" di HP). Kolom = kolom karcis SEMUA versi kasir darurat (operator: sebelum KD-8; capServer: kasir-v33+). Jumlah & berat (kalau ada) angka > 0,
+    // pembulatan ≥ 0 — HP selalu menulis angka positif; minus menaikkan stok di mesin, teks membuat sisa stok NaN. Tetap terbuka tanpa get() ke katalog: HPP,
+    // jumlah & berat karangan yang bernilai positif, nama pelanggan Kredit karangan. Uji: alat-uji/uji_rules_kasir_karcis.py (penafsir mini + cadangan toko).
+    function hariNilai(s) { return int(s[0:4]) * 10000 + int(s[5:7]) * 100 + int(s[8:10]); }
+    function besokWib() {
+      let b = timestamp.value(request.time.toMillis() + 25200000 + 86400000);
+      return b.year() * 10000 + b.month() * 100 + b.day();
+    }
+    function kasirBuatJual() {
+      let d = request.resource.data;
+      return d.get('jenis', '') in ['kasir_darurat_nominal', 'kemasan', 'karung']
+        && d.get('hargaTotal', '') is number && d.hargaTotal >= 0
+        && d.get('caraBayar', '') in ['Tunai', 'QRIS', 'Kredit']
+        && d.get('tanggal', 0) is string && d.tanggal.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}') && hariNilai(d.tanggal) <= besokWib()
+        && d.keys().hasOnly(['id', 'tanggal', 'jam', 'jenis', 'namaProduk', 'hargaTotal', 'caraBayar', 'namaPelanggan', 'grupNota', 'oleh', 'perangkat',
+          'operator', 'keteranganDarurat', 'pembulatan', 'viaDarurat', 'ukuranKemasan', 'jumlahUnit', 'totalKg', 'hppTotalSaatJual', 'merkSumber',
+          'jumlahKarung', 'beratKarungAcuan', 'capServer'])
+        && (!d.keys().hasAny(['hppTotalSaatJual']) || (d.hppTotalSaatJual is number && d.hppTotalSaatJual >= 0))
+        && (!d.keys().hasAny(['pembulatan']) || (d.pembulatan is number && d.pembulatan >= 0))
+        && (!d.keys().hasAny(['totalKg']) || (d.totalKg is number && d.totalKg > 0))
+        && (!d.keys().hasAny(['jumlahUnit']) || (d.jumlahUnit is number && d.jumlahUnit > 0))
+        && (!d.keys().hasAny(['jumlahKarung']) || (d.jumlahKarung is number && d.jumlahKarung > 0))
+        && (!d.keys().hasAny(['ukuranKemasan']) || (d.ukuranKemasan is number && d.ukuranKemasan > 0))
+        && (!d.keys().hasAny(['beratKarungAcuan']) || (d.beratKarungAcuan is number && d.beratKarungAcuan > 0))
+        && (!d.keys().hasAny(['capServer']) || d.capServer == request.time);
     }
     function stafJejak(peranBoleh) {
       let d = request.resource.data;
@@ -711,7 +767,7 @@ service cloud.firestore {
 
     match /penjualan/{id} {
       allow read: if owner() || staf(['ben', 'karyawan']);
-      allow create: if ((owner() || kasir()) && tglBaru('tanggal')) || (owner() && pintuTulis('penjualan', id, bulanDok(request.resource.data, 'tanggal'))) || (stafBuatJual(['ben', 'karyawan'], ['ben']) && tglStaf('tanggal'));   // Kredit (jualBon): ben saja
+      allow create: if (owner() && tglBaru('tanggal')) || (kasir() && kasirBuatJual() && tglBaru('tanggal')) || (owner() && pintuTulis('penjualan', id, bulanDok(request.resource.data, 'tanggal'))) || (stafBuatJual(['ben', 'karyawan'], ['ben']) && tglStaf('tanggal'));   // Kredit (jualBon): ben saja · v29 (KD-2): kasir@ hanya bentuk karcis HP penjaga (kasirBuatJual)
       allow update: if (owner() && tglUbah('tanggal')) || (kasir() && tulisUlangSama()) || (kasir() && ulangKasirBercap());
       allow delete: if owner() && (tglLama('tanggal') || pintuHapus('penjualan', id, bulanDok(resource.data, 'tanggal')));
     }
@@ -959,7 +1015,7 @@ service cloud.firestore {
     }
 
     match /pengaturan/{id} {
-      allow read: if owner() || (id == 'tempatSimpan' && staf(['ben', 'karyawan'])) || (id == 'titikKas' && stafBacaUang());   // keamanan, aksesKasir, pintuBuku: owner saja (v7: kasir@ dicabut); titikKas: + akun bacaUang (v14)
+      allow read: if owner() || (id in ['tempatSimpan', 'jenisBeras'] && staf(['ben', 'karyawan'])) || (id == 'titikKas' && stafBacaUang());   // keamanan, aksesKasir, pintuBuku: owner saja (v7: kasir@ dicabut); titikKas: + akun bacaUang (v14); jenisBeras: + Penjaga laci & karyawan (v29, rak Jual tablet per jenis beras)
       // titik kas boleh MAJU dari bulan terkunci, tidak boleh mundur ke dalamnya — kecuali lewat pintu tutup buku (≤ 31 Des tahun pintu). v7: pintu tutup buku
       // (pintuBuku) dibuka hanya dengan syarat pintuSah(); ditutup (status 'tutup') kapan saja
       allow create, update: if owner() && (id != 'titikKas' || tglBaru('tanggal') || pintuTitik()) && (id != 'pintuBuku' || request.resource.data.get('status', '') == 'tutup' || pintuSah());
@@ -1169,6 +1225,7 @@ service cloud.firestore {
     // v27 (owner 28 Nov 2026, tablet saat owner pergi): ABSEN JAGA — satu catatan tiap PIN "Siapa yang jaga?" berhasil; dibaca owner (rekap & kabar ganti jaga)
     match /jagaLog/{id} {
       allow read: if owner();
+      allow get: if stafMilikSendiri(['ben', 'karyawan']);   // v29-4 ARS-3: buatannya sendiri
       allow create: if owner() || stafJaga(['ben', 'karyawan'], id);
       allow update, delete: if owner();
     }
@@ -1176,6 +1233,7 @@ service cloud.firestore {
     // v27: FOTO BUKTI yang diminta owner (tugas berwajib foto) — dibaca owner saja, tambah-saja dari tablet
     match /fotoBukti/{id} {
       allow read: if owner();
+      allow get: if stafMilikSendiri(['ben', 'karyawan']);   // v29-4 ARS-3: buatannya sendiri
       allow create: if owner() || stafFotoBukti(['ben', 'karyawan'], id);
       allow delete: if owner();
     }
@@ -1186,6 +1244,11 @@ service cloud.firestore {
       allow list: if owner();
       allow create, update: if owner() && request.resource.data.get('sampai', 0) is timestamp && request.resource.data.sampai <= request.time + duration.value(91, 'd');
       allow delete: if owner();
+    }
+
+    // v29 (B16, owner 4 Des 2026): PENAWARAN HARGA — owner saja (baca & tulis); tablet tidak mendengarkannya dan tidak punya tombolnya
+    match /penawaran/{id} {
+      allow read, write: if owner();
     }
 
     match /ringkasanKasir/{id} {

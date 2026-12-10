@@ -114,7 +114,8 @@ export function aksiPanelArsipAudit(o) {
       let F = []; try { F = aaServer() && o.opsi.bacaFotoBulan ? await o.opsi.bacaFotoBulan(key) : []; } catch (e) { ubah({ afMuat: '' }); return set({ kabar: 'Foto belum bisa dibaca: ' + String((e && (e.code || e.message)) || e), kabarAwas: true }); }
       ubah({ afMuat: '' }); const B = AF.afBerkasArsip(F, key, o.kini()); if (B.tolak) return set({ kabar: (aaServer() ? '' : 'SIMULASI (cadangan): foto tidak ada di berkas cadangan — ') + B.tolak, kabarAwas: !aaServer() });
       try { aaUnduh(B.nama, B.isi, 'text/html'); } catch (e) { return set({ kabar: 'Peramban ini tidak bisa mengunduh berkas: ' + (e && e.message ? e.message : e), kabarAwas: true }); }
-      const T = AF.afSusunTandaKurang(F); if (!T.kosong) await o.tulis(T); set({ kabar: B.kabar + (T.kosong ? '' : ' · ' + T.patch.kabar), kabarAwas: false });
+      // TB-8: hasil tulis tanda foto lama diperiksa — ditolak / gagal = awas, antre = "menunggu server" (kabar penulis pusat dibawa, tidak ditimpa)
+      const T = AF.afSusunTandaKurang(F); const ok = T.kosong || await o.tulis(T); set(AF.afKabarSesudahUnduh(B.kabar, T, { ok, kabar: st().kabar }));
     },
     aaDpbBagian: ({ id }) => { const b = A().dpbBagian.slice(); const i = b.indexOf(id); if (i >= 0) b.splice(i, 1); else b.push(id); ubah({ dpbBagian: b, dpbYakin: null }); },
     aaDpbHari: ({ n }) => ubah({ dpbHari: Number(n), dpbYakin: null }),

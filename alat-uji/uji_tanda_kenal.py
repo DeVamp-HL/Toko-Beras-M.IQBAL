@@ -268,7 +268,7 @@ def periksa_statis(logika, jual, app):
        and blok.index("u.jenis === 'rusak'") < blok.index("u.jenis === 'sj'") < blok.index('TK.tkLembarBolehDiganti(S().lembar)') and "id: u.kunci.id, scan: true });" in blok)
     sj = jual[jual.index('  function pindaiSJ(id) {'):]; sj = sj[:sj.index('\n  }\n') + 5]
     urut = [sj.find(x) for x in ("TK.tkLembarBolehDiganti(s.lembar) && s.lembar !== 'antar'", 'const sj = AJ.ajCari(id); if (!sj) {', "lampu('lampuKenal')", "if (sj.status === 'berangkat') return aksi.ajTerimaBuka({ id: sj.id });",
-                                 "set({ lembar: 'antar', ajSaring: String(sj.noSJ || '')", "if (K.sisaTagih > 0 && sj.status === 'diterima') aksi.ajSetorBuka({ id: sj.id });")]
+                                 "set({ lembar: 'antar', ajSaring: String(sj.noSJ || '')", "if (U.uang > 0 && sj.status === 'diterima') aksi.ajSetorBuka({ id: sj.id });")]   # PRM-3: uang yang dibawa pengantar (ajUangSJ)
     ok('jual.js QR1: scan surat jalan — lembar, ada?, BARU tanda terima (masih di jalan) / daftar + setor (uang bayar di tempat belum pulang); tidak menulis apa pun',
        all(x >= 0 for x in urut) and urut == sorted(urut) and 'tulis' not in sj and sj.count('kabarAwas: true') == 2, urut)
     ok('jual.js QR2: pita keadaan nota hanya saat struk dibuka dari scan; bukaStruk biasa mematikannya', "${s.strukScan ? pitaScan(n.nota, s) : ''}" in jual

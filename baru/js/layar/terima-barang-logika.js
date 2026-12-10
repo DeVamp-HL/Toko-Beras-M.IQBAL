@@ -48,8 +48,11 @@ export function tbmNomor(batch) {
  * bayar = { terbaca, dibayar, rinci }:
  *   terbaca — akun ini membaca pembayaran pemasok? false = angka bayar bon TIDAK diketahui di perangkat ini (bukan nol).
  *   dibayar — uang yang sudah masuk ke bon ini menurut buku utang pemasok (ckBayarBon().dibayarMesin).
- *   rinci   — pembayaran yang menunjuk bon ini [{ tanggal, nominal }]; dipakai hanya bila jumlahnya persis = dibayar.
+ *   rinci   — pembayaran yang menunjuk bon ini [{ tanggal, nominal, dariPotongan }]; dipakai hanya bila jumlah yang UANG persis = uang yang dibayar.
  * Hasil.bayar.keadaan: 'tunai' | 'belum' | 'sebagian' | 'lunas' | 'takTerbaca'.
+ * SCM-3: potongan klaim / retur lalu pada kedatangan BON dibukukan sebagai "bayar bon" bertanda dariPotongan (ptSusunPakai / susunSetujuPakaiPotong) —
+ * itu bukan uang. Di lembar ia tertulis SEKALI, di baris Potongan; "dibayar", keadaan & rincian Bayar dihitung dari uang sungguhan. Sisa tetap
+ * angka buku bon (nilai − dibayar mesin), jadi di kertas berlaku nilai − potongan − dibayar = sisa.
  */
 export function tbmData(batch, bayar, catatan) {
   const B = bayar || {};
@@ -68,13 +71,17 @@ export function tbmData(batch, bayar, catatan) {
   else {
     // batas 0…nilai bukan penjepit diam: uang di atas nilai bon sudah mengalir ke bon lain dan bukan milik lembar ini (aturan ckBayarBon)
     const dibayar = Math.max(0, Math.min(nilai, Math.round(bil(B.dibayar))));
-    const rinci = (B.rinci || []).map((x) => ({ tanggal: String(x.tanggal || ''), nominal: Math.round(bil(x.nominal)) })).filter((x) => x.nominal > 0);
-    const cocok = rinci.length > 0 && rinci.reduce((a, x) => a + x.nominal, 0) === dibayar;
-    hasil = { keadaan: dibayar <= 0 ? 'belum' : dibayar >= nilai ? 'lunas' : 'sebagian', dibayar, sisa: nilai - dibayar, rinci: cocok ? rinci : [] };
+    const semua = (B.rinci || []).map((x) => ({ tanggal: String(x.tanggal || ''), nominal: Math.round(bil(x.nominal)), pot: x.dariPotongan === true })).filter((x) => x.nominal > 0);
+    const potBuku = Math.min(dibayar, semua.reduce((a, x) => a + (x.pot ? x.nominal : 0), 0));
+    const uang = dibayar - potBuku; const sisa = nilai - dibayar;
+    const rinci = semua.filter((x) => !x.pot).map((x) => ({ tanggal: x.tanggal, nominal: x.nominal }));
+    const cocok = rinci.length > 0 && rinci.reduce((a, x) => a + x.nominal, 0) === uang;
+    hasil = { keadaan: dibayar <= 0 ? 'belum' : sisa <= 0 ? 'lunas' : uang <= 0 ? 'belum' : 'sebagian', dibayar: uang, sisa, rinci: cocok ? rinci : [] };
+    hasil.potongan = potBuku;
   }
   // owner 22 Nov 2026 (paket ③): uang yang dibayar ke supir lewat titipan tablet (belum / tidak terbaca di buku bon perangkat ini) — disebut apa adanya
   hasil.titipSupir = bon ? Math.max(0, Math.round(bil(B.titipSupir))) : 0;
-  hasil.potongan = potongan;
+  if (hasil.potongan === undefined) hasil.potongan = potongan;
   return { no: tbmNomor(batch), tanggal: String(batch.tanggal || ''), jam: String(batch.jam || ''), pemasok: String(batch.pemasok || '').trim(), baris, jumlah, nilai, bon, bayar: hasil,
     catatan: Array.isArray(catatan) ? catatan : [] };
 }
@@ -101,9 +108,10 @@ export function tbmKalimatBayar(d) {
   const b = d.bayar;
   if (b.keadaan === 'tunai') return 'tunai, lunas';
   if (b.keadaan === 'takTerbaca') return b.titipSupir > 0 ? 'bon, dibayar ke supir ' + RP(b.titipSupir) + ' (titipan ke owner)' : 'bon, angka bayarnya tidak terbaca di akun ini';
-  if (b.keadaan === 'belum') return 'bon, belum dibayar';
-  if (b.keadaan === 'lunas') return 'bon, sudah lunas';
-  return 'bon, sudah dibayar ' + RP(b.dibayar) + ', sisa ' + RP(b.sisa);
+  const pot = b.potongan > 0 ? ', dipotong klaim / retur lalu ' + RP(b.potongan) : '';
+  if (b.keadaan === 'belum') return 'bon, belum dibayar' + (pot ? pot + ', sisa ' + RP(b.sisa) : '');
+  if (b.keadaan === 'lunas') return 'bon, sudah lunas' + pot;
+  return 'bon, sudah dibayar ' + RP(b.dibayar) + pot + ', sisa ' + RP(b.sisa);
 }
 
 const sebutJumlah = (j) => [j.karung ? j.karung + ' karung' : '', j.kemasan ? j.kemasan + ' kemasan' : '', j.bal ? j.bal + ' bal' : '', KG(j.kg)].filter(Boolean).join(', ');

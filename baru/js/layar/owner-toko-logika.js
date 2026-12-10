@@ -21,7 +21,7 @@ import { daftarModalOwner } from '../mesin/pembantu.js';
 import { ambilUtangOwnerMutasi, ambilKasbonMutasi, ambilPengeluaranHarian } from '../data/toko.js';
 import { RP, hariIniIso, tanggalPendek } from '../inti/format.js';
 import { TEMPAT_UANG } from './bon-pemasok-logika.js';
-import { NAMA_KASBON_OWNER, ugAngka, ugNamaTempat, ugKiniDari, saldoKantong, ugCukup, modalTertanam, kasbonOwner, priveBulan } from './uang-logika.js';
+import { NAMA_KASBON_OWNER, ugAngka, ugNamaTempat, ugKiniDari, ugIsiSekarang, ugCukup, modalTertanam, kasbonOwner, priveBulan } from './uang-logika.js';
 
 // arah: +1 uang MASUK ke toko, −1 uang KELUAR dari toko, 0 tidak ada uang yang bergerak
 export const JENIS_OWNER = {
@@ -36,7 +36,7 @@ export const JENIS_OWNER = {
 };
 /** Posisi hari ini: modal tertanam · toko berutang ke owner · owner berutang ke toko (kasbon) · ambil pribadi bulan ini · isi tempat uang. */
 export function posisiOwner(kini) {
-  const iso = hariIniIso(kini); const U = hitungUtangOwner(); const K = kasbonOwner(); const P = priveBulan(iso); const S = saldoKantong();
+  const iso = hariIniIso(kini); const U = hitungUtangOwner(); const K = kasbonOwner(); const P = priveBulan(iso); const S = ugIsiSekarang();
   const bersih = U.sisa - K.sisa;
   return { modal: modalTertanam(), utangToko: U.sisa, tekorUtang: U.tekor, kasbonOwner: K.sisa, prive: P.total, priveRinci: P, S,
     bersihTeks: U.sisa === 0 && K.sisa === 0 ? 'Impas — tidak ada yang berutang' : bersih === 0 ? 'Sama besar — kalau saling dilunaskan, impas' : bersih > 0 ? 'Kalau saling dilunaskan: toko masih berutang ' + RP(bersih) + ' ke owner' : 'Kalau saling dilunaskan: owner masih berutang ' + RP(-bersih) + ' ke toko',

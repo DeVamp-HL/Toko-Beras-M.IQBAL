@@ -11,6 +11,7 @@ KOTAK PASIR (nama & angka CONTOH), jsc saja, TANPA peramban.
   A43   batas simpan kedua (bawaan 120 hari, wajib > ambang lambat laku) + hama per tumpukan (Cocokkan) → Umur, Tugas gudang, Dasbor.
   A92   opname kejutan: tanggal & merek diundi dari benih rahasia owner (tetap, tanpa tulis tiap bulan); selesai / terlewat; pengingat owner saja.
   A20   rencana beli bulan depan dari rata-rata pemakaian 3 bulan selesai (tanpa musim): turun/naik tajam = bulan terakhir; nama berhenti tidak diramal.
+        SBW-1: berhenti = juga buku habis & tak ada yang keluar 14 hari; nama baru bulan ini masuk rencana; karung yang kembali ke tumpukan bukan pemakaian.
   B51   modal stok yang sudah dipesan pelanggan (pesanan belum jadi nota) × nilai buku; kurang di buku; pesanan tanpa barang disebut.
   B72   produksi per bulan = kemasRentang (Laporan › Pondasi) + per adukan susut %, sampel isi, oplos, lebih berat; rencana produksi = "aduk N unit" Stok › Gudang.
   A50   Adukan: timbang sampel isi (kurang isi ditandai), hasil lebih berat ditandai, OPLOS (bahan kelas HET lebih rendah dari label) DITAHAN untuk staf, owner dua
@@ -209,6 +210,35 @@ ok('7: Kembang: Okt turun tajam (60 < ½ rata-rata) → laju Okt saja 60 ÷ 31; 
 var lk = 60 / 31; var kur = lk * 31 + lk * 7 - Math.max(0, 40 - lk * 12);
 ok('7: Kembang: butuh Des + cadangan 7 hari (batas bawah hari stok) − perkiraan sisa 1 Des → 2 karung 100 kg ±Rp1.000.000 (harga beli terakhir contoh)', dekat(K_.kurang, kur, 0.01) && K_.karung === Math.ceil(kur / 50) && K_.karung === 2 && K_.kg === 100 && K_.rp === 1000000, J([K_.kurang, kur, K_]));
 ok('7: Pelita (tanpa pemakaian Okt & Nov) = berhenti dipakai, tidak diramal; total = Σ merek', !rb('Pelita') && RB.berhenti.some(function (x) { return x.merk === 'Pelita'; }) && RB.total.karung === RB.daftar.reduce(function (a, x) { return a + x.karung; }, 0) && RB.total.kg === 100, J([RB.berhenti.map(function (x) { return x.merk; }), RB.total]));
+// SBW-1: berhenti = juga buku habis & tak ada yang KELUAR 14 hari (bukan menunggu bulan selesai ikut nol); nama baru bulan ini masuk rencana; karung yang dibuka ke
+// belakang wadah lalu dikembalikan ke tumpukan bukan pemakaian. Data contoh ditambah lalu dikembalikan sesudah bagian ini.
+var simpan7 = { b: cacheMentah('batch').slice(), p: cacheMentah('penjualan').slice(), pr: cacheMentah('produksi').slice(), s: cacheMentah('penyesuaian').slice() };
+var KB1 = 'Karung belakang W1 · Kembali Contoh', KB2 = 'Karung belakang W2 · Mati Contoh';
+var m7 = function (id, tgl, merk, kg) { return { id: id, tanggal: tgl, jam: '07:00', pemasok: 'Pemasok Contoh', caraBayar: 'Tunai', biayaBongkar: 0, merkList: [{ merk: merk, satuan: 'karung', beratKarung: 50, jumlahKarung: kg / 50, totalKg: kg, subtotalHarga: kg * 11000, hargaPerKg: 11000 }] }; };
+var kb7 = function (kunci, w, asal) { return { merk: kunci, satuan: 'karung', beratKarung: 50, jumlahKarung: 0, totalKg: 0, subtotalHarga: 0, hargaPerKg: 0, karungBelakang: w, merkAsal: asal }; };
+var j7 = function (id, tgl, merk, kg) { return { id: id, tanggal: tgl, jam: '09:00', caraBayar: 'Tunai', namaPelanggan: '', jenis: 'karung', merkSumber: merk, beratKarungAcuan: 50, jumlahKarung: kg / 50, totalKg: kg, hargaTotal: kg * 13000, hppTotalSaatJual: kg * 11000, grupNota: 'g' + id }; };
+var p7 = function (id, tgl, dari, ke, kg, x) { return Object.assign({ id: id, tanggal: tgl, jam: '11:00', merkSumber: dari, namaProduk: ke, ukuranKemasan: kg, jumlahUnit: 1, biayaKemasan: 0, upahRepacking: 0, kantongJenis: null, kantongJumlah: 0, hppSumberPerKgDipakai: 11000, hppPerUnit: 11000 * kg,
+  sumberList: [{ merk: dari, kg: kg }], kgDipakai: kg, sumberKemasanList: [], kgKemasanDipakai: 0, batchProduksi: id, barisKe: 1, jumlahBaris: 1, jadiKarungUtuh: true, merkTujuan: ke, dariTakar: true }, x || {}); };
+pasok('batchMasuk', simpan7.b.concat([m7('h7a', '2026-08-01', 'Habis Contoh', 300), m7('h7b', '2026-11-03', 'Datang Baru', 200), m7('h7c', '2026-08-01', 'Kembali Contoh', 500), m7('h7d', '2026-08-01', 'Mati Contoh', 300),
+  { id: 'h7e', tanggal: '2026-08-01', jam: '07:00', pemasok: 'LAHIR BUKU', lahirBuku: true, stokAwal: true, biayaBongkar: 0, merkList: [kb7(KB1, 'W1', 'Kembali Contoh'), kb7(KB2, 'W2', 'Mati Contoh')] }]));
+pasok('penjualan', simpan7.p.concat([j7('j7a', '2026-08-10', 'Habis Contoh', 100), j7('j7b', '2026-09-10', 'Habis Contoh', 100), j7('j7c', '2026-10-25', 'Habis Contoh', 100),
+  j7('j7d', '2026-11-05', 'Datang Baru', 50), j7('j7e', '2026-11-10', 'Datang Baru', 40),
+  j7('j7f', '2026-08-10', 'Kembali Contoh', 100), j7('j7g', '2026-09-10', 'Kembali Contoh', 100), j7('j7h', '2026-10-10', 'Kembali Contoh', 100),
+  j7('j7i', '2026-08-10', 'Mati Contoh', 100), j7('j7j', '2026-09-10', 'Mati Contoh', 100), j7('j7k', '2026-10-20', 'Mati Contoh', 50)]));
+pasok('produksiKemasan', simpan7.pr.concat([p7('q7a', '2026-10-12', 'Kembali Contoh', KB1, 50), p7('q7b', '2026-10-17', KB1, 'Kembali Contoh', 50, { kembaliTumpukan: 'W1' }),
+  p7('q7c', '2026-10-20', 'Mati Contoh', KB2, 50), p7('q7d', '2026-11-08', KB2, 'Mati Contoh', 20, { kembaliTumpukan: 'W2' })]));
+pasok('penyesuaianStok', simpan7.s.concat([{ id: 'c7a', tanggal: '2026-11-09', jam: '10:00', merk: 'Mati Contoh', kgSistem: 20, kgFisik: 0, selisihKg: -20, alasan: 'Cocokkan stok', bagian: 'tumpukan', nilaiRp: -220000, hppPerKgSaatOpname: 11000 }]));
+var RB7 = sgRencanaBeli(KINI); var rb7 = function (m) { return RB7.daftar.find(function (x) { return x.merk === m; }) || null; }; var henti7 = function (m) { return RB7.berhenti.some(function (x) { return x.merk === m; }); };
+ok('7 SBW-1: buku contoh siap (Habis 0 · Datang Baru 110 · Kembali 200 · Mati 0 kg)', buku('Habis Contoh') === 0 && buku('Datang Baru') === 110 && buku('Kembali Contoh') === 200 && buku('Mati Contoh') === 0, J([buku('Habis Contoh'), buku('Datang Baru'), buku('Kembali Contoh'), buku('Mati Contoh')]));
+ok('7 SBW-1: nama yang terakhir dipakai 25 Okt & bukunya habis = berhenti dipakai (walau Oktober masih ada pemakaian), tidak disarankan dibeli', !rb7('Habis Contoh') && henti7('Habis Contoh'), J([rb7('Habis Contoh'), RB7.berhenti.map(function (x) { return x.merk; })]));
+var DB7 = rb7('Datang Baru'); var lb7 = 90 / 18; var kb7k = Math.max(0, lb7 * 31 + lb7 * 7 - Math.max(0, 110 - lb7 * 12));
+ok('7 SBW-1: nama yang baru datang & dipakai November saja tercantum: arah "baru", laju = pemakaian bulan ini ÷ 18 hari', !!DB7 && DB7.arah === 'baru' && dekat(DB7.ini, 90) && dekat(DB7.laju, lb7, 1e-9) && DB7.karung === Math.ceil(kb7k / 50 - 1e-9) && DB7.karung === 3 && RB7.hariIni === 18, J(DB7));
+var KC7 = rb7('Kembali Contoh');
+ok('7 SBW-1: karung yang dibuka ke belakang wadah lalu DIKEMBALIKAN ke tumpukan tidak dihitung terpakai (Okt 100, bukan 150)', !!KC7 && J(KC7.perBulan) === '[100,100,100]' && !KC7.berhenti, J(KC7));
+ok('7 SBW-1: karung yang kembali < 14 hari lalu ke nama mati (bukunya lalu dicocokkan habis) bukan tanda dipakai — tetap berhenti', !rb7('Mati Contoh') && henti7('Mati Contoh'), J([rb7('Mati Contoh'), RB7.berhenti.map(function (x) { return x.merk; })]));
+ok('7 SBW-1: rumus menyebut aturan berhenti 14 hari & karung yang kembali ke tumpukan', /tak ada yang keluar 14 hari/.test(RB7.rumus) && /karung yang kembali ke tumpukan/.test(RB7.rumus) && RB7.lamaHari === 14, RB7.rumus);
+pasok('batchMasuk', simpan7.b); pasok('penjualan', simpan7.p); pasok('produksiKemasan', simpan7.pr); pasok('penyesuaianStok', simpan7.s);
+ok('7 SBW-1: data contoh dikembalikan (rencana kembali seperti semula)', J(sgRencanaBeli(KINI).total) === J(RB.total));
 
 // ==================== 8 · STOK YANG DIPESAN (B51) ====================
 var PS = sgPesananRp(KINI); var pK = PS.daftar.find(function (x) { return x.kunci === 'karung|Angsa'; }); var pM = PS.daftar.find(function (x) { return x.kunci === 'kemasan|' + KUNCI5; });
@@ -292,7 +322,8 @@ STATIS = [
     ('Stok › Adukan: sampel isi + oplos ditahan', 'stok', ['data-kolom="sampelUnit"', 'data-kolom="sampelKg"', "ha.kelas.status === 'oplos'", 'data-kolom="alasanOplos"', "ha.lebihBerat"]),
     ('Stok › Umur: batas simpan di Atur', 'stok', ["isian('umBatasSimpan', 'batasSimpanHari'", "batasSimpanHari: String(a.batasSimpanHari)"]),
     ('Laporan: barang masuk di Harian + WA, hitung karung di Mingguan', 'laporan', ["import * as SG from './stok-pantau-logika.js';", "kartuMasukHari(SG.sgMasukHari(t))", "LP.teksRekapHari(R, D.kop, SG.sgMasukHari(t).teks)", "kartuHitungMinggu(SG.sgHitungMinggu(awal, kini()), s)"]),
-    ('Harga › Belanja: rencana beli bulan depan', 'harga', ["import * as SG from './stok-pantau-logika.js';", "${gambarRencanaBulan(s)}", "SG.sgRencanaBeli(kini())", "${R.musim}"]),
+    ('Harga › Belanja: rencana beli bulan depan', 'harga', ["import * as SG from './stok-pantau-logika.js';", "${gambarRencanaBulan(s)}", "SG.sgRencanaBeli(kini())", "${R.musim}",
+        "x.arah === 'baru' ? 'baru — pakai bulan ini ' + KGt(x.ini)", "tak ada yang keluar ${R.lamaHari} hari terakhir"]),
     ('app.js: pengingat opname kejutan HANYA owner + lonceng', 'app', ["import { sgSumberPengingat } from './layar/stok-pantau-logika.js';", "if (a.jenis === 'owner') { try { sgSumberPengingat(k)", "LC_JENIS.push('kejutan');"]),
     ('index.html: modul baru ikut pramuat', 'index', ['<link rel="modulepreload" href="js/layar/kelas-het-logika.js">', '<link rel="modulepreload" href="js/layar/stok-pantau-logika.js">']),
     ('pages.yml menjalankan uji ini + kontrol', 'pages', ['python3 alat-uji/uji_stok_p5.py && python3 alat-uji/uji_stok_p5.py --kontrol']),
@@ -319,7 +350,13 @@ RUSAK = [
     ('rencana: cadangan hari stok hilang', SG, "const cadangan = laju * A.targetHariMin;", "const cadangan = 0;"),
     ('rencana: pindah buku ke merek lain dihitung pemakaian', SG, "(r.jenis === 'aduk' && (!r.tujuan || !!bw[r.tujuan]))", "r.jenis === 'aduk'"),
     ('rencana: turun tajam tidak dipakai', SG, "lajuAkhir < lajuRata * 0.5 ? 'turun'", "false ? 'turun'"),
-    ('rencana: nama berhenti tetap diramal', SG, "const berhenti = bulan.length > 0 && !(perBulan[perBulan.length - 1] > 0.05) && !(ini > 0.05);", "const berhenti = false;"),
+    # keputusan owner 9 Des 2026: rumus berhenti satu untuk nama & kelas; aturan 14 hari SBW-1 hanya untuk nama (aturanNama)
+    ('rencana: nama berhenti tetap diramal', SG, "const berhenti = (bulan.length > 0 && !(perBulan[perBulan.length - 1] > 0.05) && !(ini > 0.05)) || (aturanNama && !(sisa > 0.004) && !keluarBaru);", "const berhenti = false;"),
+    ('SBW-1 rencana: buku habis tanpa keluar 14 hari tetap diramal', SG, "|| (aturanNama && !(sisa > 0.004) && !keluarBaru);", "|| false;"),
+    ('SBW-1 rencana: nama baru bulan ini dibuang', SG, "const baru = nHari > 0 && !berhenti && !(pakai > 0.05) && ini > 0.05;", "const baru = false;"),
+    ('SBW-1 rencana: karung kembali ke tumpukan tetap terpakai', SG, " || (r.jenis === 'karung' && !!bw[r.dari]);", ";"),
+    ('SBW-1 rencana: karung kembali / retur dianggap keluar terakhir', SG, "pakaiR(r) && -r.kg > 0) };", "pakaiR(r)) };"),
+    ('SBW-1 kartu: asal pindah tidak dicatat', SG, "dari: String(dari),", "dari: '',"),
     ('pesanan: yang sudah dibayar ikut', SG, "if (!p || !pesananBelumTuntas(p)) return; nPesanan += 1;", "if (!p) return; nPesanan += 1;"),
     ('pesanan: dinilai harga beli terakhir, bukan buku', SG, "(kem ? Number(st.hppRataRataPerUnit) || 0 : Number(st.hppTerakhirPerKg) || 0)", "(kem ? Number(st.hppRataRataPerUnit) || 0 : Number(st.hargaTerakhirPerKg) || 0)"),
     ('produksi: takar ke wadah ikut', SG, "const sgBarisKemas = (pr) => !pr.jadiKarungUtuh && !pr.dariTakar &&", "const sgBarisKemas = (pr) => !pr.jadiKarungUtuh &&"),
@@ -350,6 +387,7 @@ RUSAK_STATIS = [
     ('pengingat kejutan untuk semua akun', 'app', "if (a.jenis === 'owner') { try { sgSumberPengingat(k)", "if (true) { try { sgSumberPengingat(k)"),
     ('rules: staf membaca setelan kejutan', 'rules', "'produkArsip', 'bukuPegangan', 'rutin']", "'produkArsip', 'bukuPegangan', 'rutin', 'opnameKejutan']"),   # v25 (paket P6): daftar baca staf kini berakhir 'rutin'
     ('modul tidak dipramuat', 'index', '<link rel="modulepreload" href="js/layar/stok-pantau-logika.js">', ''),
+    ('SBW-1 Harga: label nama baru hilang (jatuh ke "turun")', 'harga', "x.arah === 'baru' ? 'baru — pakai bulan ini ' + KGt(x.ini) + ' dalam ' + R.hariIni + ' hari' : ", ''),
     ('komentar // menelan kode', 'sg', "export function sgAcak(s) {", "// pengundi\nexport function sgAcak(s) { // FNV; const x = 1;\n"),
     ('modul logika menyentuh DOM', 'kh', "export function khPetaHet() {", "export function khPetaHet() { document.title = '';"),
     ('pages.yml tanpa uji ini', 'pages', 'python3 alat-uji/uji_stok_p5.py && python3 alat-uji/uji_stok_p5.py --kontrol', 'true'),
@@ -367,6 +405,10 @@ var hari = []; for (var i = 0; i < 60; i++) { var t = new Date(Date.UTC(+iso.sli
 out.hariMasuk = hari.length; out.masukTidakMenutup = hari.filter(function (x) { return !x; }).length;
 var HM = aman('minggu', function () { return sgHitungMinggu(iso, kini); }); out.minggu = HM ? { hitungan: HM.total.hitungan, merek: HM.total.merek, belum: HM.total.belum, tanpaPendamping: HM.total.tanpaPendamping } : null;
 var RB = aman('rencana', function () { return sgRencanaBeli(kini); }); out.rencana = RB ? { bulan: RB.bulan.map(function (b) { return b.key; }), karung: RB.total.karung, kg: RB.total.kg, merek: RB.total.merek, berhenti: RB.berhenti.length } : null;
+// SBW-1: nama yang disarankan dibeli padahal bukunya habis & tak ada beras keluar 14 hari terakhir (harus 0); nama baru bulan ini (hanya dihitung)
+// keputusan owner 9 Des 2026: aturan 14 hari SBW-1 hanya untuk NAMA tanpa kelas (kelas = Σ anggota, nama berganti tidak membuatnya berhenti)
+if (RB) { var GR = sgGerak(iso); var dari14 = sgTambah(iso, -14); out.rencana.kelas = RB.total.kelas; out.rencana.nama = RB.total.nama; out.rencana.mati = RB.daftar.filter(function (x) { return x.jenis === 'nama' && x.karung > 0 && !(x.sisa > 0.004) && !(GR[x.merk] || []).some(function (r) { return r.tanggal >= dari14 && r.tanggal <= iso && -r.kg > 0 && (r.jenis === 'jual' || r.jenis === 'aduk'); }); }).length;
+  out.rencana.baru = RB.daftar.filter(function (x) { return x.arah === 'baru'; }).length; }
 var PS = aman('pesanan', function () { return sgPesananRp(kini); }); out.pesanan = PS ? { n: PS.nPesanan, tanpa: PS.nTanpa, kurang: PS.kurang.length } : null;
 var PD = aman('produksi', function () { return sgProduksiDeret(kini, 6); }); out.produksi = PD ? PD.map(function (b) { return b.sebelum ? b.key + ' sebelum' : b.key + ' ' + b.adukan + ' adukan · ' + b.kgJadi + ' kg · susut ' + b.susutPersen + '% · menutup ' + b.menutup; }) : null;
 out.produksiMenutup = PD ? PD.every(function (b) { return b.sebelum || b.menutup; }) : false;
@@ -449,7 +491,7 @@ if __name__ == '__main__':
         if r.returncode != 0 or not out.startswith('{'): print('ASAP DATA TOKO: JSC JATUH ' + (r.stderr or r.stdout)[-600:]); g.append('asap')
         else:
             h = json.loads(out)
-            beres = (not h['galat'] and h['tidakMenutup'] == 0 and h['masukTidakMenutup'] == 0 and h['produksiMenutup'] and h['kelasBeda'] == 0 and h['minggu'] is not None and h['rencana'] is not None
+            beres = (not h['galat'] and h['tidakMenutup'] == 0 and h['masukTidakMenutup'] == 0 and h['produksiMenutup'] and h['kelasBeda'] == 0 and h['minggu'] is not None and h['rencana'] is not None and h['rencana'].get('mati') == 0
                      and h['tugas'] and not h['tugas']['galat'] and h['dasbor'] and not h['dasbor']['galat'] and not h['dasbor']['wg'])
             # angka RUPIAH toko TIDAK dicetak (repo publik) — hanya keadaan, jumlah, kg
             print('ASAP DATA TOKO (%s, hari terakhir %s): %s — %s' % (os.path.basename(cad[-1]), h['akhir'], 'MENUTUP' if beres else 'GAGAL', json.dumps(h, ensure_ascii=False)))

@@ -373,6 +373,20 @@ pasok('penjualan', cacheMentah('penjualan').filter(function (p) { return p.id !=
 var HPA = susunHapusAdukan(batchA, 'salah ketik ukuran', WA);
 ok('hapus: tanpa alasan DITOLAK; dengan alasan → mencabut 2 dokumen produksi + 2 pasangan kantong (id + 1), jejak ke bukuHapus koleksi produksiKemasan; kabar menyebut bahan kembali & hasil dicabut',
   /alasan/.test(susunHapusAdukan(batchA, '', WA).tolak || '') && HPA.hapus.length === 4 && HPA.hapus.filter(function (x) { return x.koleksi === 'stokBahanKemasan'; }).map(function (x) { return x.id; }).sort().join(',') === [dokA[0].id + 1, dokA[1].id + 1].sort().join(',') && HPA.dokumen[0].koleksi === 'bukuHapus' && HPA.dokumen[0].data.koleksi === 'produksiKemasan' && HPA.dokumen[0].data.idDok === String(batchA) && /kembali ke stok asal/.test(HPA.patch.kabar), JSON.stringify(HPA));
+// SCM-4: satu adukan dengan DUA baris hasil berkunci sama (Pandan Contoh 5 kg × 10 tanpa kantong + × 10 berkantong — kantong beda itu sah). Penjaga hapus
+// menjumlah per kunci: 20 unit dicabut, bukan 10 + 10 yang masing-masing dibanding sisa 15. Keadaan kotak pasir dipulihkan sesudahnya.
+ok('SCM-4: hasil kembar seadukan — sebelum terjual boleh dihapus; 5 dari 20 terjual (sisa 15) → hapus DITOLAK dengan kalimat SATU kali "Pandan Contoh 5 kg: 5 dari 20 unit"; tiap baris menyebut sisa & kurang per kunci', (function () {
+  var simpanP = cacheMentah('produksi').slice(), simpanB = cacheMentah('bahanKemasan').slice(), simpanJ = cacheMentah('penjualan').slice();
+  var d = drafAdukanKosong(WA); d.bahan = [{ merk: 'Perahu Layar', kg: '100' }]; d.hasil = [{ nama: 'Pandan Contoh', ukuran: '5', unit: '10', kantongJenis: '', kantongJumlah: '' }, { nama: 'Pandan Contoh', ukuran: '5', unit: '10', kantongJenis: '5kg_kembang', kantongJumlah: '10' }];
+  var S = susunSimpanAdukan(d, WA, {}); if (S.tolak || !S.dokumen) { pasok('produksiKemasan', simpanP); return false; }
+  adTerapkan(S); var bt = S.dokumen.filter(function (x) { return x.koleksi === 'produksiKemasan'; })[0].data.batchProduksi;
+  var sisa0 = (hitungStokKemasan()['Pandan Contoh|5'] || {}).sisaUnit; var r0 = rincianAdukan(bt);
+  pasok('penjualan', simpanJ.concat([{ id: 'j-scm4', tanggal: '2026-09-19', jam: '11:40', caraBayar: 'Tunai', jenis: 'kemasan', namaProduk: 'Pandan Contoh', ukuranKemasan: 5, jumlahUnit: 5, totalKg: 25, hargaTotal: 400000, hppTotalSaatJual: 300000 }]));
+  var r1 = rincianAdukan(bt); var H = susunHapusAdukan(bt, 'salah catat', WA);
+  var hasil = sisa0 === 20 && r0.bisaHapus && r1.hasil.length === 2 && !r1.bisaHapus && r1.hasil.every(function (x) { return x.sisaKini === 15 && x.kurangBilaDihapus === 5; })
+    && /Pandan Contoh 5 kg: 5 dari 20 unit sudah terjual/.test(H.tolak || '') && (H.tolak.match(/Pandan Contoh/g) || []).length === 1 && !H.hapus;
+  pasok('produksiKemasan', simpanP); pasok('stokBahanKemasan', simpanB); pasok('penjualan', simpanJ);
+  return hasil; })());
 var KA = susunKoreksiAdukan(batchA, '1.300.000', 'lupa upah kemas', WA);
 ok('koreksi: tanpa alasan DITOLAK; total sama DITOLAK; total 1.300.000 → 4 dokumen: 2 pengganti (koreksiDari, hppPerUnit baru, tanpa dikoreksiOleh) + 2 lama ditandai dikoreksiOleh = id pengganti; modal baru 325.000 & 65.000 (Σ persis 1.300.000)',
   /alasan/.test(susunKoreksiAdukan(batchA, '1.300.000', '', WA).tolak || '') && /sama dengan yang tercatat/.test(susunKoreksiAdukan(batchA, '1.236.250', 'x', WA).tolak || '') && !KA.tolak && KA.dokumen.length === 4
@@ -520,6 +534,29 @@ ok('ST6 saklar FIFO menyala (mulai 1 Sep): replika FIFO mandiri = mesin untuk se
 ok('ST6 saklar FIFO menyala: pembanding CARA LAMA (rata-rata = mesin untuk semua nama) berbunyi untuk Angsa — itulah sebab asap data toko dulu gagal sejak saklar dinyalakan', st6CaraLama.indexOf('Angsa') >= 0, JSON.stringify(st6CaraLama));
 ok('ST6 nama yang cuma punya batch FONDASI (stok awal): kartu bisaKoreksi false, nilaiKoreksi DITOLAK menyebut fondasi (tidak diubah dari sini)', kh('Beras Awal Contoh') && kh('Beras Awal Contoh').bisaKoreksi === false && /fondasi/.test(nilaiKoreksi('Beras Awal Contoh', '13000').tolak) && /stok awal \(fondasi\)/.test(kh('Beras Awal Contoh').sumber), JSON.stringify([kh('Beras Awal Contoh'), nilaiKoreksi('Beras Awal Contoh', '13000')]));
 ok('ST6 koreksi kedatangan berbongkar: harga 18.000 → 18.500 → HPP kedatangan 18.600 (bongkar 100/kg tetap ikut), teksTarget menyebut bongkar', (function () { var v = nilaiKoreksi('Ketan Contoh', '18500'); return !v.tolak && Math.abs(v.hppBaru - 18600) < 1e-6 && /bongkar Rp100\/kg/.test(v.teksTarget) && Math.abs(v.modalBaru - 18600) < 1e-6; })(), JSON.stringify(nilaiKoreksi('Ketan Contoh', '18500')));
+// SCM-5 (ANGKA CONTOH): kedatangan BON ikut timbang — nota 10 × 50 kg @14.100 = Rp7.050.000, timbang 480 kg (kg buku), sudah dibayar Rp7.000.000. Koreksi HPP
+// menulis lewat susunSimpanMasuk: subtotal = kg TAGIHAN (500) × harga. Dulu nilaiKoreksi menghitung 480 × harga → harga sama / 14.050 DITOLAK "di bawah yang dibayar",
+// dan pratinjau Δ nilai rak meleset dari mesin. b7: ikut timbang tetapi BELUM ditimbang, retur 20 kg (kg buku 480 tanpa kgTerima) — tagihan tetap 500 kg.
+var scm5 = (function () {
+  var simpanB = cacheMentah('batch').slice(), simpanU = cacheMentah('utangPemasok').slice(), o = {};
+  pasok('batchMasuk', simpanB.concat([{ id: 'b6', tanggal: '2026-09-10', jam: '09:00', pemasok: 'PEMASOK TIMBANG', caraBayar: 'utang', biayaBongkar: 0, ikutTimbang: true, merkList: [{ id: '1', merk: 'Timbang Contoh', satuan: 'karung', beratKarung: 50, jumlahKarung: 10, totalKg: 480, kgTerima: 480, timbangKg: 480, hargaPerKg: 14100, subtotalHarga: 7050000 }] },
+    { id: 'b7', tanggal: '2026-09-11', jam: '09:00', pemasok: 'PEMASOK TIMBANG', caraBayar: 'utang', biayaBongkar: 0, ikutTimbang: true, merkList: [{ id: '1', merk: 'Retur Contoh', satuan: 'karung', beratKarung: 50, jumlahKarung: 10, totalKg: 480, kgRetur: 20, hargaPerKg: 14100, subtotalHarga: 7050000 }] }]));
+  pasok('utangPemasokMutasi', simpanU.concat([{ id: 'u-scm5a', tanggal: '2026-09-12', jam: '10:00', tipe: 'bayar', pemasok: 'PEMASOK TIMBANG', nominal: 7000000, bonId: 'b6', bonTanggal: '2026-09-10' },
+    { id: 'u-scm5b', tanggal: '2026-09-12', jam: '10:05', tipe: 'bayar', pemasok: 'PEMASOK TIMBANG', nominal: 7000000, bonId: 'b7', bonTanggal: '2026-09-11' }]));
+  var cekMesin = function (merk, harga) { var v = nilaiKoreksi(merk, harga); var K = susunKoreksiHpp(merk, harga, 'salah ketik', WK, true); if (v.tolak || !K.dokumen) return { v: v, K: K, ok: false };
+    var st0 = hitungStokKarungPerMerk()[merk]; var st1 = denganCacheSementara(K.dokumen.filter(function (d) { return d.koleksi === 'batchMasuk'; }), function () { return { st: hitungStokKarungPerMerk()[merk], riw: riwayatModal(merk) }; });
+    var log = K.dokumen.find(function (d) { return d.koleksi === 'koreksiHpp'; }).data; var sub = K.dokumen[0].data.merkList[0].subtotalHarga;
+    var dMesin = st1.st.hppTerakhirPerKg * st1.st.sisaKg - st0.hppTerakhirPerKg * st0.sisaKg;
+    return { v: v, sub: sub, dMesin: dMesin, log: log, ok: st1.st.sisaKg === st0.sisaKg && Math.abs(v.modalBaru - st1.st.hppTerakhirPerKg) < 1e-6 && Math.abs(v.delta - dMesin) < 0.01 && log.deltaNilai === Math.round(dMesin) && Math.abs(v.hppBaru - st1.riw[st1.riw.length - 1].hppPerKg) < 1e-6 }; };
+  o.sama = nilaiKoreksi('Timbang Contoh', '14100'); o.turunTipis = nilaiKoreksi('Timbang Contoh', '14050'); o.terlaluTurun = nilaiKoreksi('Timbang Contoh', '13950');
+  o.rata = cekMesin('Timbang Contoh', '14050'); o.retur = nilaiKoreksi('Retur Contoh', '14050'); o.returMesin = cekMesin('Retur Contoh', '14200');
+  terapkanKeCache([{ koleksi: 'aturanToko', data: { id: 'catatStok', modalFifoMulai: '2026-09-01' } }]); o.fifo = cekMesin('Timbang Contoh', '14300'); terapkanKeCache([{ koleksi: 'aturanToko', hapus: 'catatStok' }]);
+  pasok('batchMasuk', simpanB); pasok('utangPemasokMutasi', simpanU); return o; })();
+ok('SCM-5: bon ikut timbang sudah dibayar Rp7.000.000 (nota 500 kg, buku 480 kg) — harga SAMA & turun tipis 14.050 (bon 7.025.000) LOLOS; 13.950 (bon 6.975.000) DITOLAK menyebut nilai bon dari kg nota; teksTarget tanpa "bongkar" palsu',
+  !scm5.sama.tolak && scm5.sama.sama === true && !scm5.turunTipis.tolak && /nilai bonnya Rp6\.975\.000/.test(scm5.terlaluTurun.tolak || '') && !/bongkar/.test(scm5.turunTipis.teksTarget || ''), JSON.stringify([scm5.sama.tolak, scm5.turunTipis.tolak, scm5.terlaluTurun.tolak, scm5.turunTipis.teksTarget]));
+ok('SCM-5: pratinjau = MESIN sesudah dokumen koreksi diterapkan (modal rata-rata, HPP kedatangan, Δ nilai rak & deltaNilai log) — subtotal tertulis 500 × 14.050 = 7.025.000; juga saklar FIFO menyala',
+  scm5.rata.ok && scm5.rata.sub === 7025000 && scm5.fifo.ok && scm5.fifo.sub === 7150000, JSON.stringify([scm5.rata.ok && 1, scm5.rata.sub, scm5.rata.v && scm5.rata.v.delta, scm5.rata.dMesin, scm5.fifo.ok && 1, scm5.fifo.v && scm5.fifo.v.delta, scm5.fifo.dMesin]));
+ok('SCM-5: baris ikut timbang yang BELUM ditimbang tetapi punya retur 20 kg (kg buku 480 tanpa kgTerima) — tagihan tetap 500 kg: 14.050 lolos, pratinjau = mesin', !scm5.retur.tolak && scm5.returMesin.ok && scm5.returMesin.sub === 7100000, JSON.stringify([scm5.retur.tolak, scm5.returMesin.sub, scm5.returMesin.v && scm5.returMesin.v.tolak]));
 ok('ST6 kartu Angsa: modal rata-rata 13.045,45 (buku), harga beli terbaru 13.500 (aturan owner, pembanding), jual 13.400 → margin 355 untung; nilai rak 90 × modal; sumber = kedatangan terakhir', Math.abs(kh('Angsa').modal - 14350000 / 1100) < 0.001 && kh('Angsa').hargaTerbaru === 13500 && kh('Angsa').jual === 13400 && kh('Angsa').margin === 355 && kh('Angsa').kelasMargin === 'untung' && Math.abs(kh('Angsa').nilaiRak - 90 * 14350000 / 1100) < 0.01 && /kedatangan PEMASOK CONTOH · 2026-09-19/.test(kh('Angsa').sumber), JSON.stringify(kh('Angsa')));
 ok('ST6 ambang rugi pakai > bukan >=: IR64 Apex jual 14.000 = modal 14.000 → "margin Rp0/kg (disengaja?)", bukan RUGI; Pandan Wangi tanpa harga jual → disebut, bukan margin 0', kh('IR64 Apex').margin === 0 && kh('IR64 Apex').teksMargin === 'margin Rp0/kg (disengaja?)' && kh('IR64 Apex').kelasMargin === 'nol' && kh('Pandan Wangi').margin === null && /belum ada di katalog/.test(kh('Pandan Wangi').teksMargin) && KH.ringkas.nol === 1 && KH.ringkas.rugi === 0 && /1 margin nol/.test(KH.ringkasTeks), KH.ringkasTeks);
 var GW = garisWaktu().find(function (g) { return g.merk === 'Angsa'; });
@@ -590,7 +627,7 @@ print(JSON.stringify({ lulus: lulus, gagal: gagal }));
 # Sejak saklar modal FIFO (owner 9 Okt 2026) hppTerakhirPerKg mesin = NILAI SISA per kg menurut lapisan kedatangan, bukan lagi rata-rata seluruh kedatangan.
 # Asap lama menuntut "rata-rata = mesin untuk SEMUA nama" → begitu saklar menyala di data toko, tiap nama ber-FIFO yang sisanya bukan campuran
 # seluruh kedatangan dilaporkan "HPP replika ≠ mesin" walau hitungan benar. Yang dijaga kini, per nama:
-#   bukan FIFO (saklar mati / wadah campuran / tanpa lapisan) → rata-rata Σ nilai ÷ Σ kg (totalMasuk layar) = hppTerakhirPerKg — persis yang dulu;
+#   bukan FIFO (saklar mati / tanpa lapisan; buku wadah ikut FIFO sejak SBW-3, owner 8 Des 2026) → rata-rata Σ nilai ÷ Σ kg (totalMasuk layar) = hppTerakhirPerKg — persis yang dulu;
 #   FIFO → rata-rata itu = hppRataPerKg (angka lama yang tetap dibawa mesin) DAN replika FIFO di bawah = hppTerakhirPerKg.
 # Replika FIFO MANDIRI (tidak memanggil modal-fifo.js; aturannya dari kepala berkas itu): lapisan pembuka = sisa buku sehari sebelum hari mulai × rata-rata
 # kedatangan SEBELUM hari mulai; lalu tiap kedatangan / adukan-jadi-karung sejak hari mulai (riwayatModal layar, lama → baru). Sisa diisi dari lapisan
@@ -881,7 +918,7 @@ if __name__ == '__main__':
             'kembalikan karung tanpa ketukan kedua': js.replace("if (!yakin) return { tolak: 'Ketuk sekali lagi untuk mengembalikan karung '", "if (false) return { tolak: 'Ketuk sekali lagi untuk mengembalikan karung '"),
             'kembalikan karung yang belum ditakar ditulis 0 (catatan buka tidak dihapus, papan kapur tetap menyebutnya)': js.replace("const bersih = !berbuku && !dasar && buka.length && !adaTakar;", "const bersih = false;"),
             'deretan karung: karung lepas / yatim yang masih berisi tidak ikut': js.replace("semuaKarungTerbuka().forEach((k) => { if (ada[k.merk + '|' + k.lokasi] || k.sisaMentahKg <= 0.0001) return;", "semuaKarungTerbuka().forEach((k) => { if (true) return;"),
-            'tempat berisi dilepas tanpa ketukan kedua (barang hilang tempatnya diam-diam)': js.replace("if (berisi.length && !isi.yakin) { const nm = berisi[0].tempat;", "if (false) { const nm = berisi[0].tempat;"),
+            'tempat berisi dilepas tanpa ketukan kedua (barang hilang tempatnya diam-diam)': js.replace("if (tampak.length && !isi.yakin) { const nm = tampak[0].tempat;", "if (false) { const nm = tampak[0].tempat;"),
             'geser tumpukan tidak menyimpan urutan (susunan kosong)': js.replace("const A = aturTempat(); const susunan = Object.assign({}, A.susunan); daftar.forEach((k, n) => { susunan[k] = n; });", "const A = aturTempat(); const susunan = Object.assign({}, A.susunan);"),
             'tinggi tumpukan 3D dari buku, bukan rantai stok (karung terbuka & wadah tidak dikurangi)': js.replace("const g = tumpukanGudang(b.nama, siap); if (g.adaBuku) return Math.max(0, g.karung);", "const g = tumpukanGudang(b.nama, siap); if (g.adaBuku) return Math.max(0, Math.floor(g.bukuKg / 50));"),
             'kunci kotak lama tidak dipetakan ke denah baru (setelan tersimpan hilang)': js.replace("return KOTAK_DENAH[k] ? k : (KOTAK_LAMA[k] || '');", "return KOTAK_DENAH[k] ? k : '';"),
@@ -942,6 +979,11 @@ if __name__ == '__main__':
             'koreksi mengubah SATU baris saja (Σ tidak lagi = biaya adukan)': js.replace("baris.forEach((x, i) => { const idBaru = w.idUnik(); const pengganti", "baris.slice(0, 1).forEach((x, i) => { const idBaru = w.idUnik(); const pengganti"),
             'dokumen lama tidak ditandai dikoreksiOleh (dihitung dua kali)': js.replace("dokumen.push({ koleksi: 'produksiKemasan', data: pengganti }); dokumen.push({ koleksi: 'produksiKemasan', data: Object.assign({}, x, { dikoreksiOleh: idBaru, alasanKoreksi: String(alasan).trim() }) }); });", "dokumen.push({ koleksi: 'produksiKemasan', data: pengganti }); });"),
             'koreksi dengan baris seadukan tidak lengkap diterima': js.replace("if (baris.length !== r.jumlahBaris) return { tolak: 'Koreksi ditolak: adukan ini seharusnya", "if (false) return { tolak: 'Koreksi ditolak: adukan ini seharusnya"),
+            'SCM-4: penjaga hapus adukan membandingkan PER BARIS (hasil kembar seadukan lolos)': js.replace("perKunci[k].unit += x.jumlahUnit || 0; });", "perKunci[k].unit = Math.max(perKunci[k].unit, x.jumlahUnit || 0); });"),
+            'SCM-5: koreksi HPP menghitung nilai bon dari kg buku (timbang), bukan kg tagihan nota': js.replace("const hpKgTagih = (bt, m) => (m.bentuk !== 'bal' && kedatanganIkutTimbang(bt)", "const hpKgTagih = (bt, m) => (false"),
+            'SCM-5: helper tagihan hanya membaca kgTerima per baris (baris belum ditimbang ber-retur salah)': js.replace("const hpKgTagih = (bt, m) => (m.bentuk !== 'bal' && kedatanganIkutTimbang(bt)", "const hpKgTagih = (bt, m) => (m.bentuk !== 'bal' && Number(m.kgTerima) > 0"),
+            'SCM-5: pratinjau modal memakai rumus lama harga + bongkar per kg': js.replace("const hppBaru = mT ? target.hppPerKg + ubahSub(mT) / target.totalKg : n + bongkarPerKg;", "const hppBaru = n + target.hppPerKg - target.hargaPerKg;").replace("const nilaiBaru = mT ? T.nilai + barisN.reduce((a, m) => a + ubahSub(m), 0) :", "const nilaiBaru = false ? 0 :"),
+            'SCM-5: cabang FIFO menulis subtotal kg buku × harga': js.replace("subtotalHarga: Math.round(hpKgTagih(bt, m) * n) }) : m)) });", "subtotalHarga: Math.round((Number(m.totalKg) || 0) * n) }) : m)) });"),
             'hapus adukan yang hasilnya sudah terjual diperbolehkan (stok kemasan minus)': js.replace("if (!r.bisaHapus) return { tolak: 'Hapus ditolak: ' + r.takBisaHapus };", ""),
             'hapus adukan tidak mencabut pasangan kantong (id + 1)': js.replace("hapus.push({ koleksi: 'stokBahanKemasan', id: p.id + 1 });", ""),
             'beli-jadi dari kedatangan tampil sebagai adukan': js.replace("if (jenis === 'beliJadi' || jenis === 'pindahBuku') return null;", "if (false) return null;"),
@@ -1002,13 +1044,16 @@ if __name__ == '__main__':
             'tinjauan 30 Sep (e): koreksi tanggal / bongkar / kg kedatangan ber-bal lolos (pasangan beli-jadi basi)': js.replace("    if (ubah.length) return { tolak: 'Kedatangan ini memuat '", "    if (false) return { tolak: 'Kedatangan ini memuat '"),
             'koreksi kedatangan membuang baris bal (bon & porsi bongkar bergeser)': js.replace(".concat(ckBarisBal(lama).map((m, j) => Object.assign({}, m, { id: String(h.sah.length + h.kemasan.length + j + 1) })))", ".concat([])"),
             'baris bal tertulis tapi nilainya tidak dihitung di pagar bon dibayar': js.replace("if (h.nilaiBeras + h.nilaiBal + 0.5 < bb.dibayar) return", "if (h.nilaiBeras + 0.5 < bb.dibayar) return"),
-            'koreksi HPP satu nama: nilai bal tidak dihitung di pagar bon dibayar': js.replace("(m.bentuk === 'bal' ? (Number(m.subtotalHarga) || 0) : m.merk === merk ?", "(m.bentuk === 'bal' ? 0 : m.merk === merk ?"),
-            'koreksi HPP massal: nilai bal tidak dihitung di pagar bon dibayar bersama': js.replace("(x.bentuk === 'bal' ? (Number(x.subtotalHarga) || 0) : ms.indexOf(x.merk) >= 0 ?", "(x.bentuk === 'bal' ? 0 : ms.indexOf(x.merk) >= 0 ?"),
+            # jangkar disesuaikan SCM-5: pagar bon satu nama & massal kini lewat satu penghitung hpNilaiBon (kg tagihan) — tiap pintu dirusak sendiri, plus penghitungnya
+            'koreksi HPP satu nama: nilai bal tidak dihitung di pagar bon dibayar': js.replace("const nilaiBon = hpNilaiBon(bt, { [merk]: n });", "const nilaiBon = hpNilaiBon(Object.assign({}, bt, { merkList: (bt.merkList || []).filter((x) => x.bentuk !== 'bal') }), { [merk]: n });"),
+            'koreksi HPP massal: nilai bal tidak dihitung di pagar bon dibayar bersama': js.replace("const nilaiBon = hpNilaiBon(bt, harga);", "const nilaiBon = hpNilaiBon(Object.assign({}, bt, { merkList: (bt.merkList || []).filter((x) => x.bentuk !== 'bal') }), harga);"),
+            'koreksi HPP: penghitung nilai bon membuang baris bal': js.replace(": (Number(m.subtotalHarga) || 0)), 0);\n", ": (m.bentuk === 'bal' ? 0 : (Number(m.subtotalHarga) || 0))), 0);\n"),
             'kabar koreksi diam soal baris bal': js.replace("(h.nilaiBal ? ' + baris bal ' + RP(h.nilaiBal) + ' (tidak diubah)' : '')", "''"),
             'pratinjau koreksi: bongkar tidak dibagi ke baris bal (modal karung kelebihan)': js.replace(".concat(bal.map((m) => ({ merk: m.merk, totalKg: Number(m.totalKg) || 0, subtotalHarga: Number(m.subtotalHarga) || 0 }))), bongkar + ongkir);", ", bongkar + ongkir);"),
             'kartu Jumlah: total tanpa nilai bal': js.replace("total: nilaiBeras + nilaiKemasan + nilaiBal + bongkar + ongkir,", "total: nilaiBeras + nilaiKemasan + bongkar + ongkir,"),
             'riwayat modal: bongkar tidak dibagi ke baris bal (beda dengan mesin)': js.replace("hitungHppMerkDalamBatch(k.merkList || [], Number(k.biayaBongkar) || 0).forEach((m) => { if (m.bentuk === 'bal' ||", "hitungHppMerkDalamBatch((k.merkList || []).filter((m) => m.bentuk !== 'bal'), Number(k.biayaBongkar) || 0).forEach((m) => { if (m.bentuk === 'bal' ||"),
-            'riwayat modal: baris bal ikut jadi kedatangan karung': js.replace("forEach((m) => { if (m.bentuk === 'bal' || m.merk !== merk || !(m.totalKg > 0)) return;", "forEach((m) => { if (m.merk !== merk || !(m.totalKg > 0)) return;"),
+            # tinjauan 9 Des: riwayatModal membaca baris kedatangan dari satu lintasan per versi (hpKedatanganPerMerk) — saringan bal pindah ke sana
+            'riwayat modal: baris bal ikut jadi kedatangan karung': js.replace("forEach((m) => { if (m.bentuk === 'bal' || !(m.totalKg > 0)) return;", "forEach((m) => { if (!(m.totalKg > 0)) return;"),
             'hpp: batas lonjakan setelan diabaikan': js.replace("lonjak: Math.abs(pct) > atur.batasLonjak ? (K.fifo ? 'nilai rak per kg ' : 'modal rata-rata ')", "lonjak: Math.abs(pct) > 10 ? (K.fifo ? 'nilai rak per kg ' : 'modal rata-rata ')"),
         }
         kode = 0
@@ -1044,7 +1089,7 @@ if __name__ == '__main__':
             print('ASAP DATA TOKO: kolom dokumen catat (barang masuk, cocokkan, adukan, kantong) vs cadangan: %s · %d adukan di buku · %d menunggu di karantina' % (', '.join(h['kunciAsingCatat']) or 'semua dikenal', h['adukan'], h['karantinaAntre']))
             if h['kunciAsingCatat']: g.append('asap: dokumen catat punya kolom yang tidak dikenal cadangan')
             s6 = h.get('st6') or {}
-            print('   ST6 — replika modal vs mesin: %d nama ber-FIFO (replika FIFO mandiri; %d di antaranya memang ≠ rata-rata lama) · %d nama rata-rata (saklar mati / wadah campuran / tanpa lapisan)' % (s6.get('fifo', 0), s6.get('fifoBedaRata', 0), s6.get('lain', 0)))
+            print('   ST6 — replika modal vs mesin: %d nama ber-FIFO (replika FIFO mandiri; %d di antaranya memang ≠ rata-rata lama) · %d nama rata-rata (saklar mati / tanpa lapisan)' % (s6.get('fifo', 0), s6.get('fifoBedaRata', 0), s6.get('lain', 0)))
             b2 = h.get('bon2') or {}
             print('   39b no. 2 — kedatangan bon di data toko: %d bon · %d sudah dibayar bertunjuk (Rp%s) · terkunci %d · di bulan terkunci %d · lolos %s · bon belum dibayar yang salah dikunci %s · Σ sisa vs mesin selisih %s · bertunjuk ≠ mesin %s · ejaan pemasok yang digeser %s'
                   % (b2.get('bon', 0), b2.get('dibayar', 0), format(b2.get('rpDibayar', 0), ',').replace(',', '.'), b2.get('kunci', 0), b2.get('kunciPeriode', 0), b2.get('lolos') or 'nihil', b2.get('bebasSalah') or 'nihil', b2.get('selisihMesin'), b2.get('bedaMesin') or 'nihil', b2.get('ejaanGeser') or 'nihil'))

@@ -6,6 +6,8 @@
 // memberi peran owner; jalur kasir@ tetap milik kasir@ saja; satu baris jejak per kiriman bukan-owner memuat daftar dokumennya.
 import { KOLEKSI } from './koleksi.js';
 import { kpNilaiKiriman, kpNamaBulan } from './kunci-periode.js';
+// paket 8 Des: bonus bebas — satu rumus dengan layar Jual (nego-logika)
+import { bonusBaris, kantongLewatOtomatis } from '../inti/format.js';
 
 export const EMAIL_OWNER = 'owner@tokoberasmiqbal.web.app';
 export const EMAIL_KASIR = 'kasir@tokoberasmiqbal.web.app';
@@ -25,7 +27,14 @@ export const BATAS_HASIL_ADUKAN_STAF = 8;   // adukan: 8 hasil × (produksi + ka
 export const BACA_STAF = ['penjualan', 'piutangMutasi', 'pelangganCatatan', 'pelangganTitip', 'pesanan', 'tagihPelanggan', 'strukKeluar', 'tandaKenal',
   'batchMasuk', 'produksiKemasan', 'penyesuaianStok', 'penyesuaianKemasan', 'retur', 'karantina', 'stokBahanKemasan', 'stokBahanLiteran', 'wadahLiteran', 'pindahTempat',
   'katalogHargaKarung', 'katalogHargaKemasan', 'katalogHargaLiteran', 'hargaWadah', 'persetujuan', 'suratJalan', 'orderRutin', 'cekGudang', 'ambilBarang'];   // v23: titipan & ambil barang (bonPublik TIDAK — owner saja)   // v19 (paket KPI laba): cek mingguan gudang   // rules v10 (B3): surat jalan & antar · v11 (B4): jadwal order rutin
-export const DOK_STAF = { aturanToko: ['struk', 'pelanggan', 'pelangganKembar', 'catatStok', 'kantong', 'tempat', 'peran', 'perangkat', 'hargaTingkat', 'produkArsip', 'bukuPegangan'], pengaturan: ['tempatSimpan'] };
+// rules v29 (B16, owner 4 Des 2026): koleksi `penawaran` (penawaran harga) OWNER SAJA — sengaja TIDAK di BACA_STAF / BUAT_STAF / UBAH_STAF: tablet tidak
+// mendengarkannya dan kiriman bukan-owner ke sana ditolak di sini sebelum dikirim (server v29: allow read, write: if owner()). Daftar ini dicocokkan
+// alat-uji/periksa_rules.py dengan rules v29 (koleksi lama yang owner saja cukup tidak disebut di daftar staf mana pun).
+export const KOLEKSI_OWNER_SAJA = ['penawaran'];
+export const DOK_STAF = { aturanToko: ['struk', 'pelanggan', 'pelangganKembar', 'catatStok', 'kantong', 'tempat', 'peran', 'perangkat', 'hargaTingkat', 'produkArsip', 'bukuPegangan'], pengaturan: ['tempatSimpan', 'jenisBeras'] };
+// rules v29 (owner 8 Des 2026): + pengaturan/jenisBeras — tab Kemasan/Karung/Repack di Jual tablet mengelompokkan rak per jenis beras; tanpa dokumen ini
+// semua nama jatuh ke "Belum diisi jenisnya". Sebelum rules v29 terbit server MENOLAK pendengarnya (firebase.js tolak → status.ditolak 'pengaturan/jenisBeras') —
+// rak Jual menyebut sebabnya dengan jujur (jenis-beras-logika jbKabarTerbaca), sisanya jalan.
 // rules v8 (B1, owner 16 Nov 2026): + hargaTingkat (harga pelanggan usaha dipakai kasir) + produkArsip (barang yang diarsipkan tidak tampil sebagai chip habis di tablet)
 // rules v14 (owner 21 Nov 2026): RINGKAS HARI INI di tablet — akun Penjaga laci yang DITANDAI owner (aksesAkun.bacaUang) membaca data uang untuk laci
 // seharusnya & uang keluar. TIDAK masuk pendengarPeran: firebase.js memasangnya HANYA selama orang yang jaga = orang pilihan owner (aturanToko/peran.ringkasOrang)
@@ -115,6 +124,9 @@ export function keadaanAkun(email, uid, dok) {
   return { jenis: 'aktif', peran, nama: String(dok.nama || '').trim() || e, uid, email: e, bacaUang: peran === 'ben' && dok.bacaUang === true, hakFotoNota: peran === 'ben' && dok.hakFotoNota === true };
 }
 export const bisaBekerja = (akun) => !!akun && (akun.jenis === 'owner' || akun.jenis === 'aktif');
+/** data-lapisan DL-2 dibetulkan (tinjauan): dokumen aksesAkun/{uid} yang ADA tetapi tidak lagi memberi akses (dinonaktifkan owner / peran tidak dikenal — sama
+ *  dengan keadaanAkun) = kiriman akun itu tidak akan pernah diterima server lagi. Tanpa dokumen = tidak tahu (false). */
+export const aksesDicabut = (dok) => !!dok && keadaanAkun('', String(dok.uid || dok.id || '-'), dok).jenis === 'nonaktif';
 export const teksMasukSebagai = (akun) => (!akun || !bisaBekerja(akun) ? '' : akun.jenis === 'owner' ? 'Owner' : akun.nama + ' (' + namaPeran(akun.peran) + ')');
 
 /** Isi permintaanAkses/{uid} yang ditulis akun yang belum terdaftar (rules: create oleh pemilik uid, kolom persis ini). */
@@ -198,12 +210,13 @@ export function beriAtribusiAkun(data, akun, konteks, ada) {
 
 // koleksi/operasi → tindakan SS2 yang biasanya menulisnya (hanya untuk kalimat penolakan yang bisa dipahami)
 const TINDAKAN_DARI = { batchMasuk: 'kedatangan', pengeluaranHarian: 'uangKeluar', kasbonMutasi: 'uangKeluar', tutupHari: 'hitungLaci', aturanToko: 'atur', koreksiHpp: 'hargaBeli',
-  katalogHargaKarung: 'hargaBeli', katalogHargaKemasan: 'hargaBeli', katalogHargaLiteran: 'hargaBeli', wadahLiteran: 'isiUlang', suratJalan: 'antar', pesanan: 'pesanan', orderRutin: 'pesanan', pesananPemasok: 'kedatangan' };
+  katalogHargaKarung: 'hargaBeli', katalogHargaKemasan: 'hargaBeli', katalogHargaLiteran: 'hargaBeli', wadahLiteran: 'isiUlang', suratJalan: 'antar', pesanan: 'pesanan', orderRutin: 'pesanan', pesananPemasok: 'kedatangan',
+  penawaran: 'penawaran' };   // rules v29 (B16): penawaran harga = owner saja
 const NAMA_TINDAKAN = { kedatangan: 'hitung truk & draf kedatangan', uangKeluar: 'catat uang keluar dari laci', hitungLaci: 'hitung & rapikan laci', atur: 'ubah setelan (Atur)',
   hargaBeli: 'isi harga beli / modal', hapus: 'hapus catatan', koreksi: 'koreksi nota yang sudah tersimpan', jualBon: 'jual dengan bon', isiUlang: 'isi ulang & cek wadah literan',
   jualTunai: 'jual tunai & kembalian', nego: 'nego di bawah jatah margin', terimaBon: 'terima pembayaran bon', adukan: 'catat adukan (bongkar kemasan)', pelangganBaru: 'daftarkan pelanggan baru',
   hargaPelanggan: 'mengatur harga pelanggan usaha', antar: 'bikin surat jalan & antar', terimaAntar: 'tandai barang antaran diterima',
-  pesanan: 'bikin & ubah pesanan, PO, jadwal rutin' };
+  pesanan: 'bikin & ubah pesanan, PO, jadwal rutin', penawaran: 'membuat & mengubah penawaran harga (owner saja)' };
 /** rules v5 stafBuatLahir: batch LAHIR BUKU 0 kg (buku baru wadah / karung belakang) — bukan kedatangan. */
 const batchLahir = (d) => !!d && d.lahirBuku === true && d.stokAwal === true && !(Number(d.biayaBongkar) || 0) && String(d.pemasok || '') === 'LAHIR BUKU' && (d.merkList || []).every((r) => !(Number(r.totalKg) || 0) && !(Number(r.subtotalHarga) || 0));
 // rules v15 (owner 22 Nov 2026): kedatangan dari tablet = Penjaga laci, langsung BON, upah bongkar 0 (jadi titipan), tanpa kolom buku baru / koreksi owner (stafCatatMasuk)
@@ -255,12 +268,23 @@ export function bonusDalamBatas(asli, harga, bayar, bonus, modal, jatah) {
  * Selain itu (bentuk tanpa tanda, lewat jatah, rugi) = tindakan nego → kisi "minta owner" menolaknya.
  */
 export function bonusDalamJatah(d, jatahNego) {
-  const b = Number(d && d.bonusUnit) || 0; if (!(b > 0)) return true;
-  if (d.bonusStatus === 'disetujui') return !!d.bonusSetujuId;
+  const B = bonusBaris(d); const b = B.bonus; if (!(b > 0)) return true;
+  if (d.bonusStatus === 'disetujui') return !!d.bonusSetujuId && !kantongLewatOtomatis(d);   // owner 10 Des: persetujuan bonus hanya dengan kantong otomatis
   if (d.bonusStatus !== 'jatah') return false;
   const jatah = Number(d.bonusJatah); if (!(jatah > 0 && jatah <= (Number(jatahNego) || 0))) return false;
   const asli = Number(d.hargaAsliSatuan) || 0; const harga = asli + (Number(d.negoSelisih) || 0);
-  return bonusDalamBatas(asli, harga, (Number(d.jumlahUnit) || 0) - b, b, Number(d.hppTotalSaatJual) || 0, jatah);
+  return bonusDalamBatas(asli, harga, B.bayar, b, Number(d.hppTotalSaatJual) || 0, jatah);
+}
+// paket 8 Des: bonusBaris (bayar & bonus satu baris, kemasan / literan / karung) tinggal di inti/format.js — modul daun yang ikut di tiap bundel yang memuat
+// berkas ini atau nego-logika, supaya rumusnya tetap SATU untuk layar Jual dan penjaga kiriman.
+export { bonusBaris };
+/** Baris penjualan satu kiriman dengan pecahan satu takaran wadah (takaranId sama) digabung: liter, bonus liter, kg, rupiah & modal dijumlah (kolom lain = pecahan pertama). */
+export function gabungTakaranKirim(daftar) {
+  const out = []; const peta = {};
+  (daftar || []).forEach((d) => { const k = d && d.takaranId ? String(d.takaranId) : ''; if (!k) { out.push(d); return; }
+    if (!peta[k]) { peta[k] = Object.assign({}, d); out.push(peta[k]); return; }
+    ['jumlahLiter', 'bonusLiter', 'totalKg', 'hargaTotal', 'hppTotalSaatJual'].forEach((f) => { if (d[f] !== undefined || peta[k][f] !== undefined) peta[k][f] = Math.round(((Number(peta[k][f]) || 0) + (Number(d[f]) || 0)) * 1000) / 1000; }); });
+  return out;
 }
 /**
  * audit 39b no. 22: tindakan kisi SS2 yang dijalankan SATU kiriman bukan-owner (dokumen baru saja; update pesanan menumpang notanya).
@@ -273,7 +297,10 @@ export function tindakanKiriman(D, jatahNego) {
   const baru = (D || []).filter((x) => !x.ada); const t = {}; const ada = (k) => baru.some((x) => x.koleksi === k);
   const jual = baru.filter((x) => x.koleksi === 'penjualan');
   jual.forEach((x) => { const d = x.data || {}; t[String(d.caraBayar || '').toLowerCase() === 'kredit' ? 'jualBon' : 'jualTunai'] = 1;
-    if (!negoDalamJatah(d, jatahNego) || !bonusDalamJatah(d, jatahNego) || (Number(d.potonganTransaksi) || 0) > 0) t.nego = 1; });   // owner 23 Nov: bonus +1 ikut jatah nego
+    if (!negoDalamJatah(d, jatahNego) || (Number(d.potonganTransaksi) || 0) > 0) t.nego = 1; });
+  // owner 23 Nov: bonus ikut jatah nego. Paket 8 Des: literan wadah campuran ditulis satu baris per merek asal (takaranId sama) — bonusnya diputus atas SATU takaran
+  // (liter, bonus & modal dijumlah), sama dengan putusan di keranjang; tiap pecahan sendiri-sendiri bisa jatuh di luar jatah karena modal merek asalnya beda.
+  gabungTakaranKirim(jual.map((x) => x.data || {})).forEach((d) => { if (!bonusDalamJatah(d, jatahNego)) t.nego = 1; });
   if (!jual.length && baru.some((x) => x.koleksi === 'piutangMutasi')) t.terimaBon = 1;
   // B3 (rules v10): surat jalan baru = antar (ikut notanya) · surat jalan yang ditandai (update) = terima antar
   if (ada('suratJalan')) t.antar = 1;

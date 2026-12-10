@@ -35,7 +35,8 @@ DOM.pasang = function (akar, isi) { var s = isi && isi.__mentah ? isi.html : Str
 DOM.delegasi = function (akar, p) { akar.__aksi = p; };
 GR.gulirkan = function () {}; GR.sekali = function () {}; GR.terbangkan = function () {};
 var HITUNG = { 'baru/js/layar/ringkasan-logika.js': ['susunPerhatian', 'susunKas', 'susunRingkasan', 'bangunIndeks'], 'baru/js/mesin/beku.js': ['hitungStokKarungPerMerk', 'kasPada'],
-  'baru/js/layar/stok-logika.js': ['umRingkas', 'daftarBarang'], 'baru/js/layar/laporan-logika.js': ['rekapHari'], 'baru/js/data/toko.js': ['ingatStokKarung', 'ambilPenjualanSemua'] };
+  'baru/js/layar/stok-logika.js': ['umRingkas', 'daftarBarang'], 'baru/js/layar/laporan-logika.js': ['rekapHari'], 'baru/js/data/toko.js': ['ingatStokKarung', 'ambilPenjualanSemua'],
+  'baru/js/layar/jual-logika.js': ['rakBarang'] };   // JI-10: tebakan karcis menyusun calon karung & kemasan dari rakBarang (bukan ingatStokKarung lagi)
 var __n = {};
 Object.keys(HITUNG).forEach(function (m) { HITUNG[m].forEach(function (f) { var asli = __E[m][f]; __E[m][f] = function () { __n[f] = (__n[f] || 0) + 1; return asli.apply(this, arguments); }; }); });
 __sambungSemua();
@@ -147,7 +148,7 @@ AKUN = { jenis: 'owner', peran: 'owner', nama: 'Owner', uid: 'u-owner' };
   nom.forEach(function (n) {
     var a = J(K.tebakanKarcis(n)), b = J(D.tanpaIngatan(function () { return K.tebakanKarcis(n); }));
     nol(); var a2 = J(K.tebakanKarcis(n));
-    ok('karcis: tebakan ' + n + ' = hitung ulang penuh, panggilan kedua tanpa membaca stok', a === b && a2 === b && !__n.ingatStokKarung, [a.slice(0, 160), b.slice(0, 160), __n]);
+    ok('karcis: tebakan ' + n + ' = hitung ulang penuh, panggilan kedua tanpa membaca rak & stok', a === b && a2 === b && !__n.rakBarang && !__n.ingatStokKarung, [a.slice(0, 160), b.slice(0, 160), __n]);
   });
   var iso = F.hariIniIso(new Date());
   var ra = J(K.riwayatRinci(iso)), rb = J(D.tanpaIngatan(function () { return K.riwayatRinci(iso); }));

@@ -7,14 +7,15 @@
 //   · hitung karung mingguan (A127)    → hitungan tumpukan Cocokkan (penyesuaianStok bagian tumpukan) Senin–Minggu: buku vs dihitung, siapa & didampingi (A70).
 //   · opname kejutan (A92)             → tanggal & merek DIUNDI dari benih rahasia owner (aturanToko/opnameKejutan — staf tidak bisa membacanya, rules aturanToko
 //                                         read = daftar id); tiap bulan kaliSebulan tanggal, tiap tanggal nMerek merek berisi. Selesai = merek itu dihitung di Cocokkan.
-//   · rencana beli bulanan (A20)       → pemakaian per merek (nota + adukan / pindah buku − retur utuh) rata-rata bulan selesai, tanpa musim (owner 27 Nov 2026).
+//   · rencana beli bulanan (A20)       → pemakaian (nota + adukan / pindah buku − retur utuh) rata-rata bulan selesai, tanpa musim (owner 27 Nov 2026); sejak 9 Des 2026
+//                                         per KELAS (Σ semua nama anggota, patokan harga = kedatangan nyata terakhir kelas, rata-rata tertimbang kg) + nama tanpa kelas per nama.
 //   · stok yang dipesan (B51)          → pesanan pelanggan yang belum jadi nota × modal per kg / unit di buku (nilai yang sama dengan neraca).
 //   · produksi per bulan (B72)         → kemasRentang (Laporan › Pondasi, angka di catatan adukannya) + per adukan: susut %, sampel isi & oplos (A50); rencana produksi
 //                                         = "aduk N unit" yang sama dengan Stok › Gudang (laju 14 hari × HARI_TARGET − sisa).
 import { ambilSemuaBatch, ambilPenjualan, ambilProduksiBerlaku, ambilRetur, ambilPenyesuaianStok, ambilPenyesuaianKemasan, ingatStokKarung, ingatStokKemasan, cacheMentah, ambilPesanan,
-  stokMerekSaja, petaBukuWadah, catatanPertama, ingatPerVersi, tahunDiarsip } from '../data/toko.js';
+  stokMerekSaja, petaBukuWadah, petaUkuran, ukuranDigabung, catatanPertama, ingatPerVersi, tahunDiarsip } from '../data/toko.js';
 import { hitungHppMerkDalamBatch, hitungStokBahanKemasan } from '../mesin/beku.js';
-import { pesananBelumTuntas, kunciKemasan, LABEL_BAHAN_KEMASAN } from '../mesin/pembantu.js';
+import { pesananBelumTuntas, kunciKemasan, LABEL_BAHAN_KEMASAN, JENDELA_LAJU_HARI } from '../mesin/pembantu.js';
 import { RP, KG, ANGKA, hariIniIso, tanggalPendek, geserBulan } from '../inti/format.js';
 import { aturCatat, tmKedatangan, rekapTimbangMutu } from './stok-catat-logika.js';
 import { hitunganFisik } from './jual-logika.js';
@@ -22,6 +23,10 @@ import { umAtur, daftarBarang, HARI_TARGET } from './stok-logika.js';
 import { poBarisSah } from './pesanan-logika.js';
 import { kemasRentang } from './laporan-logika.js';
 import { jenisProduksi } from './stok-adukan-logika.js';
+import { arSaringBukuKarung } from './arsip-logika.js';
+// keputusan owner 9 Des 2026: rencana beli PER KELAS (patokan harga) — kelas & harga beli terakhir kelas dari lapisan kelas mutu (riwayatModal), bukan sumber ketiga
+import { kmKelasMerk, kmHargaLaluMerk, kmRiwayatKelas, kmArah } from './kelas-merek-logika.js';
+import { riwayatModal } from './stok-hpp-logika.js';
 
 const sgB2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
 const sgMili = (n) => Math.round((Number(n) || 0) * 1000);   // kg → gram bulat: penjumlahan panjang tanpa ekor pecahan (data kg ≤ 3 desimal)
@@ -31,6 +36,13 @@ const sgGeser = (iso, n) => sgIso(sgHariKe(iso) + n);
 const sgAkhirBulan = (key) => { const [y, m] = String(key).split('-').map(Number); return key + '-' + String(new Date(Date.UTC(y, m, 0)).getUTCDate()).padStart(2, '0'); };
 const sgGeserBulan = geserBulan;   // DB-13: satu rumus (inti/format.js)
 const sgTgl = (iso) => tanggalPendek(iso).replace(/ \d{4}$/, '');
+const sgKgT = (n) => { const v = sgB2(n); return (Math.round(v) === v ? ANGKA(v) : String(v).replace('.', ',')) + ' kg'; };   // 1.000 kg · 32,5 kg
+// FONDASI sebagai patokan (temuan peninjau 9 Des): baris SALDO PEMBUKA tutup buku membawa modal rata-rata buku (termasuk bongkar, tutup-buku-logika pembukaBuku),
+// BUKAN harga beli — sesudah tutup buku kedatangan tahun lalu tidak dimuat, jadi kelas / nama yang belum datang lagi tahun ini hanya punya angka itu. Disebut jujur.
+const sgSaldoBuka = (r) => /^saldo pembuka/.test(String((r && r.sumber) || '')) || /^(TUTUP BUKU|saldo pembuka)/i.test(String((r && r.pemasok) || ''));
+const sgTahunArsip = (r) => { const m = /(\d{4})/.exec(String((r && r.pemasok) || '')); return m ? m[1] : String(Number(String((r && r.tanggal) || '').slice(0, 4)) - 1); };
+const sgTeksFondasi = (r, tglTeks, nama, kelas) => (sgSaldoBuka(r) ? 'modal saldo pembuka ' + tglTeks + (nama ? ' · ' + nama : '') + ' — bukan harga beli: kedatangan ' + sgTahunArsip(r) + ' sudah diarsip tutup buku'
+  : 'harga stok awal ' + tglTeks + (nama ? ' · ' + nama : '') + (kelas ? ' — kelas ini belum punya kedatangan nyata' : ' — belum ada kedatangan nyata'));
 const sgUrut = (a, b) => String(a.tanggal).localeCompare(String(b.tanggal)) || String(a.jam || '').localeCompare(String(b.jam || '')) || (Number(a.id) || 0) - (Number(b.id) || 0) || String(a.id).localeCompare(String(b.id));
 export const SG_NAMA_BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
 const sgNamaBulan = (key) => SG_NAMA_BULAN[Number(String(key).slice(5, 7)) - 1] + ' ' + String(key).slice(0, 4);
@@ -63,13 +75,16 @@ function sgGerakHitung(sampai) {
     taruh(o.merk, { tanggal: o.tanggal || '', jam: o.jam || '', id: o.id, jenis: o.dariTutup ? 'tutup' : fisik ? 'cocok' : 'sesuai', kg: Number(o.selisihKg) || 0, ket: String(o.alasan || '').slice(0, 80) + (o.bagian === 'wadah' ? ' (wadah ' + (o.wadah || '') + ')' : ''),
       dihitungOleh: o.dihitungOleh || '', didampingi: o.didampingi || '' }); });
   prod.forEach((pr) => { if (!pr.jadiKarungUtuh || !pr.merkTujuan) return; const kg = (pr.ukuranKemasan || 0) * (pr.jumlahUnit || 0); if (kg <= 0) return;
-    taruh(pr.merkTujuan, { tanggal: pr.tanggal || '', jam: pr.jam || '', id: pr.id, jenis: 'karung', kg, ket: pr.merkSumber ? 'dari ' + pr.merkSumber : 'pindah buku masuk', modal: pr.kgDipakai > 0 && kg > 0 ? (pr.hppSumberPerKgDipakai || 0) * (pr.kgDipakai || 0) / kg : 0 }); });
+    // dari = buku asal pindahnya (penanda saja, kartu stok tidak berubah): karung yang kembali ke tumpukan dari karung belakang / wadah dibedakan dari pindah antar-merek (SBW-1)
+    const dari = (Array.isArray(pr.sumberList) && pr.sumberList[0] && pr.sumberList[0].merk) || pr.merkSumber || '';
+    taruh(pr.merkTujuan, { tanggal: pr.tanggal || '', jam: pr.jam || '', id: pr.id, jenis: 'karung', kg, ket: pr.merkSumber ? 'dari ' + pr.merkSumber : 'pindah buku masuk', dari: String(dari), modal: pr.kgDipakai > 0 && kg > 0 ? (pr.hppSumberPerKgDipakai || 0) * (pr.kgDipakai || 0) / kg : 0 }); });
   Object.keys(out).forEach((k) => out[k].sort(sgUrut));
   return out;
 }
-/** Daftar buku untuk dipilih di kartu stok: merek (bukan buku wadah / karung belakang) dulu menurut sisa terbanyak, lalu buku wadah. */
+/** Daftar buku untuk dipilih di kartu stok: merek (bukan buku wadah / karung belakang) dulu menurut sisa terbanyak, lalu buku wadah.
+ *  3b: buku nol milik nama yang dihapus permanen tidak ikut (arSaringBukuKarung). */
 export function sgDaftarKartu() {
-  const st = ingatStokKarung(); const bw = petaBukuWadah();
+  const st = arSaringBukuKarung(ingatStokKarung()); const bw = petaBukuWadah();
   return Object.keys(st).map((k) => ({ kunci: k, sisa: sgB2(st[k].sisaKg), wadah: !!bw[k] })).sort((a, b) => (a.wadah ? 1 : 0) - (b.wadah ? 1 : 0) || b.sisa - a.sisa || a.kunci.localeCompare(b.kunci));
 }
 export const SG_KARTU_HARI = 30;
@@ -214,46 +229,170 @@ export function sgSumberPengingat(kini) {
     ket: 'diundi ' + x.merek.length + ' merek · hitung tumpukannya di Stok › Cocokkan sampai ' + sgTgl(x.batas) + (x.sudah.length ? ' · sudah: ' + x.sudah.join(', ') : '') }));
 }
 
-// ==================== A20 · RENCANA BELI BULANAN (tanpa musim) ====================
+// ==================== A20 · RENCANA BELI BULANAN (tanpa musim) — PER KELAS, patokan HARGA (keputusan owner 9 Des 2026) ====================
 export const SG_RENCANA_BULAN = 3;   // rata-rata pemakaian dari 3 bulan selesai terakhir (keputusan owner 27 Nov 2026: bangun sekarang, tanpa musim)
+// SBW-1: nama yang bukunya habis & tak ada beras KELUAR (terjual / diaduk / dipindah ke wadah) JENDELA_LAJU_HARI hari terakhir = berhenti dipakai. Angkanya SAMA dengan
+// tanda 'lama' di Barang masuk › varian (paket varian 3 Des: buku 0 & laju pakai 14 hari = 0) dan laju Stok › Gudang / Dasbor — bukan angka kebijakan baru. Dibaca di
+// dalam sgRencanaBeli (bukan konstanta tingkat modul), supaya urutan modul di bundel uji tidak menentukan.
+// Keputusan owner 9 Des 2026: patokan belanja = HARGA, bukan merek. Nama merek / varian IR64 dari pemasok berganti tiap kiriman, jadi rencana dihitung per KELAS
+// (kmKelasMerk: nama wadah, kelas tanpa wadah, peta owner, tebakan) — pemakaian SEMUA anggota dijumlah (nama yang sudah habis / berganti tetap ikut, pemakaian kelas
+// bersambung). Aturan 14 hari SBW-1 hanya untuk NAMA (nama berganti, kelas tidak): kelas berhenti = bulan selesai terakhir & bulan ini tanpa pemakaian.
+const sgUrutDatang = (a, b) => String(a.tanggal || '').localeCompare(String(b.tanggal || '')) || String(a.jam || '').localeCompare(String(b.jam || '')) || (Number(a.batchId) || 0) - (Number(b.batchId) || 0)
+  || String(a.batchId).localeCompare(String(b.batchId));
+/** Berat karung yang PALING SERING datang (seri → yang terakhir datang) dari baris kedatangan urut lama → baru; 0 = tidak ada kedatangan. */
+export function sgBeratLazim(baris) {
+  const n = {}; const akhir = {}; (baris || []).forEach((r, i) => { const b = Number(r.beratKarung) || 50; n[b] = (n[b] || 0) + 1; akhir[b] = i; });
+  const k = Object.keys(n).sort((a, b) => n[b] - n[a] || akhir[b] - akhir[a])[0]; return k ? Number(k) : 0;
+}
 /**
- * Rencana beli bulan DEPAN per merek: pemakaian (nota karung/repack/literan + adukan & pindah buku − retur utuh; BUKAN selisih cocokkan) per hari, rata-rata atas
- * hari tercatat dalam SG_RENCANA_BULAN bulan selesai terakhir (bulan sebelum catatan pertama toko dilewati, bulan pertama dipendekkan). Kebutuhan = laju × hari bulan
- * depan; perkiraan sisa awal bulan depan = sisa sekarang − laju × hari tersisa bulan ini; cadangan akhir = laju × batas bawah hari stok (Stok › Umur, P1).
- * Beli = kebutuhan + cadangan − sisa awal, dibulatkan ke karung penuh; rupiah = perkiraan atas harga beli terakhir. Tanpa penyesuaian musim (disebut).
+ * Rencana beli bulan DEPAN per KELAS (+ nama yang belum punya kelas, per nama): pemakaian (nota karung/repack/literan + adukan & pindah buku − retur utuh; BUKAN selisih
+ * cocokkan) per hari, rata-rata atas hari tercatat dalam SG_RENCANA_BULAN bulan selesai terakhir (bulan sebelum catatan pertama toko dilewati, bulan pertama dipendekkan,
+ * tahun yang diarsip tutup buku dilewati). Kelas = Σ semua anggotanya (sisa buku = Σ sisa anggota). Kebutuhan = laju × hari bulan depan; perkiraan sisa awal bulan depan =
+ * sisa sekarang − laju × hari tersisa bulan ini; cadangan akhir = laju × batas bawah hari stok (Stok › Umur, P1). Beli = kebutuhan + cadangan − sisa awal, dibulatkan ke
+ * karung penuh (kelas: berat karung yang paling sering datang di kelas itu, seri → yang terakhir); rupiah = karung × berat × harga beli terakhir KELAS (kedatangan
+ * nyata terbaru nama mana pun di kelas itu; beberapa baris sekelas di kedatangan itu = rata-rata tertimbang kg) — nama tanpa kelas: harga beli terakhir nama itu. Tanpa penyesuaian musim (disebut). Diingat per versi data & hari.
  */
 export function sgRencanaBeli(kini, nBulan) {
-  const hari = hariIniIso(kini); const key = hari.slice(0, 7); const depan = sgGeserBulan(key, 1); const N = Math.max(1, Math.min(6, Number(nBulan) || SG_RENCANA_BULAN));
+  const hari = hariIniIso(kini); const N = Math.max(1, Math.min(6, Number(nBulan) || SG_RENCANA_BULAN));
+  return ingatPerVersi('sgRencanaBeli|' + hari + '|' + N, () => sgRencanaHitung(hari, N));
+}
+function sgRencanaHitung(hari, N) {
+  const key = hari.slice(0, 7); const depan = sgGeserBulan(key, 1);
   const pertama = catatanPertama() || ''; const bulan = []; const diarsip = [];
   // stok-buku-wadah-T1 (paket E, 3 Des 2026): bulan di tahun yang sudah DIARSIP tutup buku tidak dihitung (catatannya tidak dimuat → pemakaian 0 palsu: Januari 2027
   // menulis "stok cukup", Maret kebutuhannya terpotong ±⅓). Sama dengan umPeriode (stok-logika) yang melewati tahun diarsip.
   for (let i = N; i >= 1; i--) { const k = sgGeserBulan(key, -i); const a = k + '-01', b = sgAkhirBulan(k); if (pertama && b < pertama) continue; if (tahunDiarsip(k)) { diarsip.push(k); continue; } const d = pertama && pertama > a ? pertama : a; bulan.push({ key: k, dari: d, sampai: b, hari: sgHariKe(b) - sgHariKe(d) + 1 }); }
-  const nHari = bulan.reduce((a, x) => a + x.hari, 0); const G = sgGerak(hari); const st = stokMerekSaja(ingatStokKarung()); const bw = petaBukuWadah(); const brt = {}; daftarBarang().forEach((b) => { if (b.jenis === 'karung') brt[b.kunci] = b.beratKarung || 50; });
+  const nHari = bulan.reduce((a, x) => a + x.hari, 0); const G = sgGerak(hari); const st = stokMerekSaja(ingatStokKarung()); const bw = petaBukuWadah(); const uk = petaUkuran(); const brt = {}; daftarBarang().forEach((b) => { if (b.jenis === 'karung') brt[b.kunci] = b.beratKarung || 50; });
   const A = umAtur(); const hariDepan = Number(sgAkhirBulan(depan).slice(8)); const sisaHari = sgHariKe(sgAkhirBulan(key)) - sgHariKe(hari);   // hari sesudah hari ini sampai akhir bulan
-  const daftar = Object.keys(st).filter((m) => !bw[m]).map((m) => {
-    // pemakaian: nota, adukan, pindah ke karung belakang / wadah (beras yang akan dijual literan) − retur utuh. Pindah buku ke MEREK lain (ganti nama, gabung ukuran) bukan pemakaian.
-    const pakaiR = (r) => r.jenis === 'jual' || r.jenis === 'retur' || (r.jenis === 'aduk' && (!r.tujuan || !!bw[r.tujuan]));
+  const awalIni = pertama && pertama > key + '-01' ? pertama : key + '-01'; const hariIni = Math.max(1, sgHariKe(hari) - sgHariKe(awalIni) + 1);   // hari berjalan bulan ini
+  const lamaHari = JENDELA_LAJU_HARI; const dariLama = sgGeser(hari, -lamaHari); const dariAcuan = bulan.length ? bulan[0].dari : key + '-01';
+  // pemakaian: nota, adukan, pindah ke karung belakang / wadah (beras yang akan dijual literan) − retur utuh − karung yang KEMBALI ke tumpukan dari karung belakang /
+  // wadah (SBW-1: dibuka lalu dikembalikan = tidak terpakai). Pindah buku ke / dari MEREK lain (ganti nama, gabung ukuran) bukan pemakaian.
+  const pakaiR = (r) => r.jenis === 'jual' || r.jenis === 'retur' || (r.jenis === 'aduk' && (!r.tujuan || !!bw[r.tujuan])) || (r.jenis === 'karung' && !!bw[r.dari]);
+  // bahan satu nama buku: pemakaian per bulan acuan, bulan ini, sisa buku, beras keluar nyata 14 hari terakhir (retur pembeli & karung kembali bukan tanda dipakai)
+  const bahan = (m) => {
     const perBulan = bulan.map((b) => sgB2((G[m] || []).reduce((a, r) => a + (r.tanggal >= b.dari && r.tanggal <= b.sampai && pakaiR(r) ? -r.kg : 0), 0)));
     const ini = sgB2((G[m] || []).reduce((a, r) => a + (r.tanggal >= key + '-01' && r.tanggal <= hari && pakaiR(r) ? -r.kg : 0), 0));
-    // nama yang BERHENTI dipakai (bulan selesai terakhir & bulan ini tanpa pemakaian, mis. nama lama yang sudah diganti) tidak diramal dari bulan-bulan sebelumnya
-    const berhenti = bulan.length > 0 && !(perBulan[perBulan.length - 1] > 0.05) && !(ini > 0.05);
-    const pakai = perBulan.reduce((a, x) => a + x, 0); const lajuRata = nHari > 0 && !berhenti ? Math.max(0, pakai) / nHari : 0; const sisa = sgB2(st[m].sisaKg);
-    // pemakaian bulan selesai terakhir yang BERUBAH TAJAM (< ½ atau > 2× rata-rata — merek baru, nama yang diganti) → laju bulan terakhir itu saja (disebut "naik" / "turun")
+    return { merk: m, perBulan, ini, sisa: sgB2(st[m].sisaKg), keluarBaru: (G[m] || []).some((r) => r.tanggal >= dariLama && r.tanggal <= hari && pakaiR(r) && -r.kg > 0) };
+  };
+  // rumus yang SAMA untuk satu nama dan satu kelas (Σ anggota). aturanNama = aturan berhenti 14 hari SBW-1 (hanya nama: nama IR64 berganti tiap kiriman)
+  const hitung = (x, berat, harga, aturanNama) => {
+    const perBulan = x.perBulan, ini = x.ini, sisa = x.sisa, keluarBaru = x.keluarBaru;
+    // BERHENTI dipakai tidak diramal dari bulan-bulan sebelumnya: (a) bulan selesai terakhir & bulan ini tanpa pemakaian, atau (b) [nama saja] bukunya habis & tak ada yang
+    // keluar lamaHari hari — nama bulan lalu yang sudah habis jangan menunggu bulan berikutnya ikut nol (SBW-1)
+    const berhenti = (bulan.length > 0 && !(perBulan[perBulan.length - 1] > 0.05) && !(ini > 0.05)) || (aturanNama && !(sisa > 0.004) && !keluarBaru);
+    const pakai = perBulan.reduce((a, v) => a + v, 0); const lajuRata = nHari > 0 && !berhenti ? Math.max(0, pakai) / nHari : 0;
+    // BARU (tanpa pemakaian di bulan-bulan acuan, sudah dipakai bulan ini — kelas baru / kiriman yang ganti nama) → laju bulan ini (SBW-1)
+    const baru = nHari > 0 && !berhenti && !(pakai > 0.05) && ini > 0.05;
+    // pemakaian bulan selesai terakhir yang BERUBAH TAJAM (< ½ atau > 2× rata-rata) → laju bulan terakhir itu saja (disebut "naik" / "turun")
     const bA = bulan[bulan.length - 1]; const lajuAkhir = bA && bA.hari > 0 ? Math.max(0, perBulan[perBulan.length - 1]) / bA.hari : 0;
-    const arah = berhenti || bulan.length < 2 || !(lajuRata > 0) ? '' : lajuAkhir < lajuRata * 0.5 ? 'turun' : lajuAkhir > lajuRata * 2 ? 'naik' : '';
-    const laju = arah ? lajuAkhir : lajuRata;
+    const arah = baru ? 'baru' : berhenti || bulan.length < 2 || !(lajuRata > 0) ? '' : lajuAkhir < lajuRata * 0.5 ? 'turun' : lajuAkhir > lajuRata * 2 ? 'naik' : '';
+    const laju = baru ? ini / hariIni : arah ? lajuAkhir : lajuRata;
     const butuh = laju * hariDepan; const sisaAwal = Math.max(0, sisa - laju * sisaHari); const cadangan = laju * A.targetHariMin; const kurang = Math.max(0, butuh + cadangan - sisaAwal);
-    const berat = brt[m] || 50; const karung = kurang > 0.05 ? Math.ceil(kurang / berat - 1e-9) : 0; const harga = Number(st[m].hargaTerakhirPerKg) || 0;
-    return { merk: m, perBulan, ini, berhenti, arah, lajuRata, pakai: sgB2(pakai), laju, sisa, butuh: sgB2(butuh), sisaAwal: sgB2(sisaAwal), cadangan: sgB2(cadangan), kurang: sgB2(kurang), berat, karung, kg: karung * berat, harga, rp: Math.round(karung * berat * harga) };
-  }).filter((x) => x.pakai > 0.05 || x.karung > 0).sort((a, b) => b.kg - a.kg || b.butuh - a.butuh || a.merk.localeCompare(b.merk));
-  const berhenti = daftar.filter((x) => x.berhenti); const dipakai = daftar.filter((x) => !x.berhenti);
+    const karung = kurang > 0.05 ? Math.ceil(kurang / berat - 1e-9) : 0;
+    return Object.assign(x, { berhenti, arah, lajuRata, pakai: sgB2(pakai), laju, butuh: sgB2(butuh), sisaAwal: sgB2(sisaAwal), cadangan: sgB2(cadangan), kurang: sgB2(kurang), berat, karung, kg: karung * berat, harga, rp: Math.round(karung * berat * harga) });
+  };
+  const dipakaiX = (x) => x.pakai > 0.05 || x.karung > 0 || x.arah === 'baru';
+  const urutX = (a, b) => b.kg - a.kg || b.butuh - a.butuh || a.merk.localeCompare(b.merk);
+  // kelas tiap buku = kmKelasMerk (tebakan dipakai & ditandai; kelas '' = belum punya kelas / owner memilih tanpa kelas). Buku per ukuran ("Merek 25 kg") ikut kelas
+  // induknya tetapi jadi baris SENDIRI "kelas · karung 25 kg": karung 25 kg dan 50 kg datang & dibeli terpisah (beratnya tetap, bukan "paling sering").
+  // Buku per ukuran yang sudah DIGABUNG balik ke induknya (Stok › Gudang "gabungkan", ukuranDigabung) bukan baris sendiri lagi: pemakaiannya sebelum digabung ikut
+  // baris induknya (kelas, atau nama induk bila tanpa kelas) — temuan peninjau 9 Des: dulu tertinggal di baris ukuran yang lalu berhenti, kelas induk kehilangan
+  // pemakaian bulan-bulan itu. Kedatangannya (karung ukuran itu) tidak ikut menentukan berat karung & patokan induk.
+  const per = {}; const tanpaPer = {}; const ug = ukuranDigabung();
+  const tambahBahan = (t, x) => { t.perBulan = t.perBulan.map((v, i) => sgB2(v + x.perBulan[i])); t.ini = sgB2(t.ini + x.ini); t.sisa = sgB2(t.sisa + x.sisa); t.keluarBaru = t.keluarBaru || x.keluarBaru; };
+  Object.keys(st).filter((m) => !bw[m]).forEach((m) => { const x = bahan(m);
+    const gab = uk[m] && uk[m].induk && Object.prototype.hasOwnProperty.call(ug, m) ? String(ug[m] || uk[m].induk) : '';
+    const U = uk[m] && uk[m].induk && !gab ? uk[m] : null; const K = kmKelasMerk(gab || (U ? U.induk : m));
+    if (!K.kelas) { const kunci = gab || m;   // nama tanpa kelas: satu baris per nama; buku ukuran yang sudah digabung masuk baris nama induknya
+      const t = tanpaPer[kunci] || (tanpaPer[kunci] = { merk: kunci, perBulan: bulan.map(() => 0), ini: 0, sisa: 0, keluarBaru: false, asalKelas: K.asal, gabung: [] });
+      tambahBahan(t, x); if (gab) t.gabung.push(m); return; }
+    const ukuran = U ? Number(U.berat) || 25 : 0; const g = K.kelas + (ukuran ? '|' + ukuran : '');
+    (per[g] = per[g] || { kelas: K.kelas, ukuran, ang: [] }).ang.push(Object.assign(x, { asal: K.asal, digabungKe: gab })); });
+  const tanpa = Object.keys(tanpaPer).map((k) => tanpaPer[k]);
+  // KEDATANGAN satu kelompok (temuan peninjau 9 Des): baris-baris kelompok yang datang di SATU kedatangan digabung — kg dijumlah, harga = rata-rata tertimbang kg (cara
+  // yang sama dengan kmRiwayatVarian & rata-rata per bulan kartu Per kelas). Dulu patokan = satu baris kedatangan terakhir yang namanya paling akhir menurut abjad
+  // (bukan yang terbesar) dan naik/turun membandingkan dua baris pilihan abjad itu — bisa terbalik. Urut lama → baru; di dalam satu kedatangan: kg terbesar dulu.
+  const perDatang = (rows) => { const ix = {}; const out = [];
+    rows.forEach((r) => { const id = String(r.batchId); let d = ix[id];
+      if (!d) { d = ix[id] = { batchId: r.batchId, tanggal: r.tanggal, jam: r.jam, pemasok: r.pemasok, sumber: r.sumber, fondasi: !!r.fondasi, kg: 0, nilai: 0, baris: [] }; out.push(d); }
+      d.kg += Number(r.totalKg) || 0; d.nilai += (Number(r.hargaPerKg) || 0) * (Number(r.totalKg) || 0); d.baris.push(r); });
+    return out.sort(sgUrutDatang).map((d) => { const baris = d.baris.slice().sort((a, b) => (Number(b.totalKg) || 0) - (Number(a.totalKg) || 0) || String(a.merk).localeCompare(String(b.merk)));
+      return Object.assign(d, { baris, utama: baris[0], n: baris.length, harga: d.kg > 0 ? Math.round(d.nilai / d.kg) : 0, tanggalTeks: sgTgl(d.tanggal) }); }); };
+  // nama asal satu kedatangan: satu baris = nama (merek pemasok); beberapa baris sekelas = "rata-rata N baris (nama kg, …)" — owner melihat apa saja yang dirata-rata
+  const namaDatang = (d) => (d.n > 1 ? 'rata-rata ' + d.n + ' baris (' + d.baris.slice(0, 3).map((r) => r.merk + ' ' + sgKgT(r.totalKg)).join(', ') + (d.n > 3 ? ', +' + (d.n - 3) + ' lagi' : '') + ')'
+    : d.utama.merk + (d.utama.merkPemasok ? ' (merek ' + d.utama.merkPemasok + ')' : ''));
+  const bersihP = (p) => String(p || '').replace(/\s+/g, ' ').trim();
+  // kedatangan tiap kelompok: riwayatModal SEKALI per anggota (baris bal tidak ikut; fondasi = stok awal / saldo pembuka) — patokan, pemasok lain, berat karung &
+  // "terakhir datang" dibaca dari sini (dulu riwayatModal tiap anggota dibaca lagi lewat kmHargaLaluKelas & kmRiwayatKelas — temuan peninjau, hitungan ±5× lebih berat)
+  Object.keys(per).forEach((g) => { const G0 = per[g]; const semua = [];
+    G0.ang.filter((y) => !y.digabungKe).forEach((y) => riwayatModal(y.merk).forEach((r) => { if (r.jenis === 'kedatangan') semua.push(Object.assign({}, r, { merk: y.merk, merkPemasok: String(r.merkPemasok || '') })); }));
+    semua.sort(sgUrutDatang); G0.semua = semua; G0.nyata = semua.filter((r) => !r.fondasi); G0.datang = perDatang(G0.nyata); });
+  const kelas = Object.keys(per).map((g) => {
+    const G0 = per[g]; const k = G0.kelas; const ukuran = G0.ukuran; const ang = G0.ang; const nyata = G0.nyata;
+    const x = { jenis: 'kelas', merk: ukuran ? k + ' ' + ukuran + ' kg' : k, kelas: k, ukuran, kunci: 'kelas|' + g, perBulan: bulan.map((b, i) => sgB2(ang.reduce((a, y) => a + y.perBulan[i], 0))),
+      ini: sgB2(ang.reduce((a, y) => a + y.ini, 0)), sisa: sgB2(ang.reduce((a, y) => a + y.sisa, 0)), keluarBaru: ang.some((y) => y.keluarBaru) };
+    const berat = ukuran || sgBeratLazim(nyata.filter((r) => r.tanggal >= dariAcuan && r.tanggal <= hari)) || sgBeratLazim(nyata.slice(-1)) || sgBeratLazim(ang.map((y) => ({ beratKarung: brt[y.merk] || 50 }))) || 50;
+    // PATOKAN HARGA = harga beli terakhir kelas: kedatangan nyata terbaru nama mana pun di kelas itu (kmHargaLaluKelas, tetapi satu kedatangan = rata-rata tertimbang kg
+    // semua baris kelasnya); baris karung per ukuran = kedatangan buku ukurannya, tanpa kedatangan sendiri (lahir dari pisah stok) → kedatangan kelas induknya. Naik /
+    // turun = kedatangan terakhir dibanding kedatangan SEBELUMNYA (rata-rata dengan rata-rata). Tanpa kedatangan nyata → kedatangan fondasi terakhir (stok awal /
+    // saldo pembuka), disebut.
+    const induk = ukuran && !G0.datang.length ? (per[k] ? per[k].datang : perDatang(kmRiwayatKelas(k))) : null;
+    const datang = induk || G0.datang; const D = datang[datang.length - 1] || null; const Dl = datang.length > 1 ? datang[datang.length - 2] : null;
+    const F = !D ? perDatang(G0.semua.filter((r) => r.fondasi)).slice(-1)[0] || null : null;
+    const harga = D ? D.harga : F ? F.harga : 0;
+    const Ar = D && Dl ? kmArah(D.harga, Dl.harga) : { arah: '', selisih: 0 };
+    const ubahTeks = Ar.arah === 'naik' || Ar.arah === 'turun' ? (Ar.arah === 'naik' ? '▲ naik ' + RP(Ar.selisih) : '▼ turun ' + RP(-Ar.selisih)) + '/kg dari kedatangan ' + Dl.tanggalTeks + (Dl.pemasok ? ' · ' + Dl.pemasok : '')
+      + (D.n > 1 || Dl.n > 1 ? ' (rata-rata per kedatangan)' : '') : '';
+    // pemasok lain: kedatangan terbaru tiap pemasok selain pemasok patokan, terbaru dulu, paling banyak 2 (seperti lain[] kmHargaLaluKelas)
+    const perP = {}; datang.forEach((d) => { perP[bersihP(d.pemasok)] = d; });
+    const lain = D ? Object.keys(perP).filter((p) => p !== bersihP(D.pemasok)).map((p) => perP[p]).sort((a, b) => sgUrutDatang(b, a)).slice(0, 2)
+      .map((d) => ({ pemasok: d.pemasok, harga: d.harga, tanggal: d.tanggal, tanggalTeks: d.tanggalTeks, merk: d.utama.merk, nBaris: d.n })) : [];
+    const sumberTeks = D ? 'harga beli terakhir ' + D.tanggalTeks + ' · ' + namaDatang(D) + (D.pemasok ? ' · ' + D.pemasok : '') + (induk ? ' (harga kelas ' + k + ')' : '')
+      : F ? sgTeksFondasi(F, F.tanggalTeks, namaDatang(F), true) : 'belum ada harga beli di kelas ini';
+    const P0 = D || F;
+    const patokan = { harga, karung: harga * berat, tanggal: P0 ? P0.tanggal : '', pemasok: P0 ? P0.pemasok : '', merk: P0 ? P0.utama.merk : '', merkPemasok: P0 ? P0.utama.merkPemasok : '', nBaris: P0 ? P0.n : 0,
+      baris: P0 ? P0.baris.map((r) => ({ merk: r.merk, kg: sgB2(r.totalKg), harga: Math.round(Number(r.hargaPerKg) || 0) })) : [], fondasi: !D && !!F, saldoPembuka: !D && !!F && sgSaldoBuka(F), lain, arah: Ar.arah || '', selisih: Ar.selisih || 0,
+      lalu: Dl ? { tanggal: Dl.tanggal, harga: Dl.harga, pemasok: Dl.pemasok, merk: Dl.utama.merk, nBaris: Dl.n } : null, ubahTeks, sumberTeks,
+      teks: harga > 0 ? 'patokan ' + RP(harga) + '/kg · ' + RP(harga * berat) + '/karung' + (berat !== 50 ? ' ' + ANGKA(berat) + ' kg' : '') + ' — ' + sumberTeks + (ubahTeks ? ' · ' + ubahTeks : '') : sumberTeks };
+    hitung(x, berat, harga, false);
+    // rincian (dilipat di layar): anggota yang dipakai di bulan acuan & bulan ini / masih berbuku, tebakan ditandai; merek / varian & pemasok yang terakhir datang
+    const anggota = ang.map((y) => ({ merk: y.merk, asal: y.asal, tebakan: y.asal === 'tebakan', perBulan: y.perBulan, acuan: sgB2(y.perBulan.reduce((a, v) => a + v, 0)), ini: y.ini, sisa: y.sisa, adaBuku: y.sisa > 0.004, digabungKe: y.digabungKe || '' }))
+      .filter((y) => y.acuan > 0.05 || y.ini > 0.05 || y.adaBuku).sort((a, b) => (b.acuan + b.ini) - (a.acuan + a.ini) || b.sisa - a.sisa || a.merk.localeCompare(b.merk));
+    // 3 baris kedatangan nyata terbaru: kedatangan terbaru dulu, di dalam satu kedatangan kg terbesar dulu (baris pertama = nama terbesar di kedatangan patokan)
+    const datangAkhir = []; G0.datang.slice().reverse().forEach((d) => d.baris.forEach((r) => { if (datangAkhir.length < 3) datangAkhir.push({ tanggal: r.tanggal, tanggalTeks: sgTgl(r.tanggal), merk: r.merk,
+      merkPemasok: String(r.merkPemasok || ''), pemasok: r.pemasok, harga: Math.round(r.hargaPerKg), berat: Number(r.beratKarung) || 50, kg: sgB2(r.totalKg), nBaris: d.n }); }));
+    return Object.assign(x, { patokan, anggota, anggotaNama: ang.map((y) => y.merk).sort((a, b) => a.localeCompare(b)), nAnggota: ang.length, anggotaDiam: ang.length - anggota.length, tebakan: anggota.filter((y) => y.tebakan).length,
+      datangAkhir, beratTeks: berat !== 50 ? 'karung ' + ANGKA(berat) + ' kg' : '' });
+  }).filter(dipakaiX).sort(urutX);
+  // nama tanpa kelas yang berupa buku per ukuran ("X 25 kg", belum digabung) dibulatkan dengan berat karungnya sendiri (temuan peninjau 9 Des: dulu karung 50 kg →
+  // jumlah karung separuh dari karung 25 kg yang harus dipesan; daftarBarang memberi beratKarung 50 untuk buku ukuran)
+  const nama = tanpa.map((x) => { const harga = st[x.merk] ? Number(st[x.merk].hargaTerakhirPerKg) || 0 : 0;
+    const Un = uk[x.merk] && uk[x.merk].induk && !x.gabung.length && !Object.prototype.hasOwnProperty.call(ug, x.merk) ? uk[x.merk] : null;
+    const berat = Un ? Number(Un.berat) || 25 : brt[x.merk] || 50; hitung(x, berat, harga, true);
+    const L = harga > 0 ? kmHargaLaluMerk(x.merk) : null;   // angka = mesin (harga beli terakhir nama itu), tanggal & pemasok dari riwayatModal
+    // kedatangan terakhir nama itu = fondasi (stok awal / saldo pembuka sesudah tutup buku) → angka mesin = modal / harga stok awal, BUKAN harga beli (disebut)
+    const sumberTeks = !(harga > 0) ? 'belum ada harga beli' : L && L.tanggal ? (L.fondasi ? sgTeksFondasi(L, L.tanggalTeks, '', false) : 'harga beli terakhir ' + L.tanggalTeks + (L.pemasok ? ' · ' + L.pemasok : '')) : 'harga beli terakhir';
+    // petakanKe = nama yang kelasnya dipilih di Katalog › Kelas mutu: buku ukuran ikut kelas INDUKNYA (lembar buku ukuran menolak tiap kelas — temuan peninjau 9 Des)
+    return Object.assign(x, { jenis: 'nama', kelas: '', kunci: 'nama|' + x.merk, ukuran: Un ? berat : 0, beratTeks: berat !== 50 ? 'karung ' + ANGKA(berat) + ' kg' : '', petakanKe: Un ? String(Un.induk) : x.merk, patokan: { harga, karung: harga * berat, tanggal: L ? L.tanggal : '', pemasok: L ? L.pemasok : '', fondasi: !!(L && L.fondasi), saldoPembuka: !!(L && L.fondasi && sgSaldoBuka(L)), sumberTeks,
+      teks: harga > 0 ? RP(harga) + '/kg — ' + sumberTeks : sumberTeks } }); }).filter(dipakaiX).sort(urutX);
+  const semuaBaris = kelas.concat(nama); const berhenti = semuaBaris.filter((x) => x.berhenti);
+  const kelasPakai = kelas.filter((x) => !x.berhenti); const namaPakai = nama.filter((x) => !x.berhenti); const dipakai = kelasPakai.concat(namaPakai);
   const sig = (f) => dipakai.reduce((a, x) => a + x[f], 0);
-  const total = { merek: daftar.filter((x) => x.karung > 0).length, karung: sig('karung'), kg: sig('kg'), rp: sig('rp'), butuh: sgB2(sig('butuh')), pakai: sgB2(sig('pakai')), tanpaHarga: daftar.filter((x) => x.karung > 0 && !(x.harga > 0)).length };
+  // "K kelas" = kelas UNIK yang perlu dibeli (temuan peninjau 9 Des: baris karung per ukuran dulu terhitung kelas sendiri — Angsa 50 kg & Angsa 25 kg = 2 kelas).
+  // Kelas yang dibeli dalam dua ukuran disebut terpisah: "(N juga karung 25 kg)".
+  const kelasBeli = kelasPakai.filter((x) => x.karung > 0); const nBaris = {}; kelasBeli.forEach((x) => { nBaris[x.kelas] = (nBaris[x.kelas] || 0) + 1; });
+  const dua = kelasBeli.filter((x) => x.ukuran && nBaris[x.kelas] > 1); const beratDua = dua.map((x) => x.ukuran).filter((b, i, a) => a.indexOf(b) === i);
+  const total = { merek: dipakai.filter((x) => x.karung > 0).length, kelas: Object.keys(nBaris).length, barisKelas: kelasBeli.length, nama: namaPakai.filter((x) => x.karung > 0).length,
+    ukuranTeks: dua.length ? dua.length + ' juga karung ' + (beratDua.length === 1 ? ANGKA(beratDua[0]) + ' kg' : 'per ukuran') : '',
+    karung: sig('karung'), kg: sig('kg'), rp: sig('rp'), butuh: sgB2(sig('butuh')), pakai: sgB2(sig('pakai')), tanpaHarga: dipakai.filter((x) => x.karung > 0 && !(x.harga > 0)).length };
+  const tanpaKelas = { belum: namaPakai.filter((x) => !x.asalKelas).map((x) => x.merk), pilihanOwner: namaPakai.filter((x) => x.asalKelas === 'owner').map((x) => x.merk) };
   const arsipTeks = diarsip.length ? sgNamaBulan(diarsip[0]).split(' ')[0] + (diarsip.length > 1 ? ' – ' + sgNamaBulan(diarsip[diarsip.length - 1]) : ' ' + diarsip[0].slice(0, 4)) + ' sudah diarsip tutup buku' : '';
-  return { hari, key, depan, namaDepan: sgNamaBulan(depan), bulan: bulan.map((b) => Object.assign({ nama: sgNamaBulan(b.key) }, b)), nHari, targetHariMin: A.targetHariMin, daftar: dipakai, berhenti, total, diarsip, arsipTeks,
+  return { hari, key, depan, namaDepan: sgNamaBulan(depan), bulan: bulan.map((b) => Object.assign({ nama: sgNamaBulan(b.key) }, b)), nHari, hariIni, lamaHari, targetHariMin: A.targetHariMin,
+    daftar: dipakai, kelas: kelasPakai, nama: namaPakai, berhenti, total, tanpaKelas, diarsip, arsipTeks,
     musim: 'Belum memperhitungkan musim (panen / paceklik) — penyesuaian musim baru bisa dihitung sesudah data setahun (±Agustus 2027).',
-    rumus: (diarsip.length ? arsipTeks + ' — tidak ikut dihitung · ' : '') + 'pemakaian per hari = (terjual + diaduk / dipindah ke wadah − retur utuh) ÷ ' + nHari + ' hari tercatat (' + bulan.map((b) => sgNamaBulan(b.key)).join(', ') + '); bulan terakhir berubah tajam (< ½ atau > 2× rata-rata) = laju bulan terakhir saja; nama tanpa pemakaian bulan terakhir & bulan ini = berhenti dipakai · butuh ' + sgNamaBulan(depan) + ' = laju × ' + hariDepan + ' hari · beli = butuh + cadangan ' + A.targetHariMin + ' hari − perkiraan sisa 1 ' + SG_NAMA_BULAN[Number(depan.slice(5)) - 1] + ', dibulatkan ke karung penuh · rupiah = perkiraan dengan harga beli terakhir',
-    kalimat: !nHari ? (diarsip.length ? arsipTeks + ' — rencana beli belum bisa dihitung sampai ' + sgNamaBulan(key) + ' selesai' : 'Belum ada bulan selesai yang tercatat — rencana belum bisa dihitung') : total.karung ? 'Rencana beli ' + sgNamaBulan(depan) + ': ' + ANGKA(total.karung) + ' karung · ' + KG(total.kg) + ' · ±' + RP(total.rp) + ' (' + total.merek + ' merek)' : 'Stok sekarang cukup untuk ' + sgNamaBulan(depan) + ' menurut rata-rata pemakaian' };
+    rumus: (diarsip.length ? arsipTeks + ' — tidak ikut dihitung · ' : '') + 'dihitung per KELAS (patokan harga): pemakaian kelas = jumlah semua nama di kelas itu, juga nama yang sudah habis atau berganti; sisa = jumlah sisa buku anggotanya; nama yang belum punya kelas dihitung per nama · pemakaian per hari = (terjual + diaduk / dipindah ke wadah − retur utuh − karung yang kembali ke tumpukan) ÷ ' + nHari + ' hari tercatat (' + bulan.map((b) => sgNamaBulan(b.key)).join(', ') + '); bulan terakhir berubah tajam (< ½ atau > 2× rata-rata) = laju bulan terakhir saja; kelas / nama yang baru dipakai bulan ini = pemakaian bulan ini ÷ ' + hariIni + ' hari; berhenti dipakai = tanpa pemakaian bulan terakhir & bulan ini — nama juga bila bukunya habis & tak ada yang keluar ' + lamaHari + ' hari terakhir · butuh ' + sgNamaBulan(depan) + ' = laju × ' + hariDepan + ' hari · beli = butuh + cadangan ' + A.targetHariMin + ' hari − perkiraan sisa 1 ' + SG_NAMA_BULAN[Number(depan.slice(5)) - 1] + ', dibulatkan ke karung penuh (kelas: berat karung yang paling sering datang di kelas itu, seri → yang terakhir) · rupiah = perkiraan: karung × berat × harga beli terakhir kelas (kedatangan nyata terbaru nama mana pun di kelas itu; beberapa nama sekelas di kedatangan itu = rata-rata tertimbang kg, naik / turun dibanding rata-rata kedatangan sebelumnya); nama tanpa kelas: harga beli terakhir nama itu; tanpa kedatangan nyata (hanya stok awal, atau sesudah tutup buku kedatangan tahun lalu diarsip): harga stok awal / modal saldo pembuka — disebut, bukan harga beli',
+    kalimat: !nHari ? (diarsip.length ? arsipTeks + ' — rencana beli belum bisa dihitung sampai ' + sgNamaBulan(key) + ' selesai' : 'Belum ada bulan selesai yang tercatat — rencana belum bisa dihitung') : total.karung ? 'Rencana beli ' + sgNamaBulan(depan) + ': ' + ANGKA(total.karung) + ' karung · ' + ANGKA(total.kg) + ' kg · ±' + RP(total.rp) + ' (' + total.kelas + ' kelas + ' + total.nama + ' nama)' : 'Stok sekarang cukup untuk ' + sgNamaBulan(depan) + ' menurut rata-rata pemakaian' };
 }
 
 // ==================== B51 · STOK YANG SUDAH DIPESAN (pesanan pelanggan belum jadi nota) ====================

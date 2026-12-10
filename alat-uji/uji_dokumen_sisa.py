@@ -42,7 +42,7 @@ MODUL = list(dict.fromkeys(UL.MODUL + ['baru/js/data/akses.js', 'baru/js/layar/s
 WAJIB_TAG = '--wajib-tag' in sys.argv
 AKL = 'baru/js/layar/akses-layar.js'
 LL = 'baru/js/layar/laporan-logika.js'; LAP = 'baru/js/layar/laporan.js'; SL = 'baru/js/layar/sistem-logika.js'; MENU = 'baru/js/layar/menu.js'
-HARGA = 'baru/js/layar/harga.js'; PEL = 'baru/js/layar/pelanggan.js'; APP = 'baru/js/app.js'; UANG = 'baru/js/layar/uang.js'; AKP = 'baru/js/layar/akses-kasir-logika.js'
+HARGA = 'baru/js/layar/harga.js'; PEL = 'baru/js/layar/pelanggan.js'; PLL = 'baru/js/layar/pelanggan-logika.js'; APP = 'baru/js/app.js'; UANG = 'baru/js/layar/uang.js'; AKP = 'baru/js/layar/akses-kasir-logika.js'
 DARURAT = 'kasir-darurat-nominal.html'
 PROS = 'docs/prosedur-pulih-darurat.md'; RULES = 'firestore.rules'; RULES3 = 'firestore.rules.v3'; TBL = 'baru/js/layar/tutup-buku-logika.js'
 KPL = 'baru/js/layar/kunci-periode-logika.js'
@@ -263,13 +263,18 @@ def periksa_statis(t):
     # ---- D3 kalimat layar "lewat sistem lama"
     LARANG = [r'lewat sistem lama', r'bereskan di sistem lama', r'tetap di sistem lama', r'Setelan sistem lama', r'bon pemasok \(sistem lama\)', r'gembok sistem lama',
               r'karcis darurat belum dirinci[^<]{0,12}\(sistem lama\)', r'kasir sistem lama', r'yang dicatat di sistem lama', r'sistem lama & baru', r'minta Claude',
-              r'docs/prosedur', r'prosedur-pulih-darurat\.md', r'repo toko', r'tidak dibaca siapa pun', r'tidak dibaca sistem mana pun']
+              r'docs/prosedur', r'prosedur-pulih-darurat\.md', r'repo toko', r'tidak dibaca siapa pun', r'tidak dibaca sistem mana pun',
+              r'Sistem baru belum punya tombol']   # UK-14: Riwayat & batal sudah bisa membatalkan uang keluar & bayar bon
     temu = []
-    for b in (UANG, HARGA, PEL, MENU, AKP, SL, LAP):
+    for b in (UANG, HARGA, PEL, PLL, MENU, AKP, SL, LAP):   # PLL: kalimat pratinjau Bersihkan ciri disusun di pelanggan-logika sejak PBP-8 tinjauan 9 Des
         isi = re.sub(r'^\s*//.*$', '', t[b], flags=re.M)
         for pola in LARANG:
             for m in re.finditer(pola, isi): temu.append(b.split('/')[-1] + ':' + str(isi[:m.start()].count('\n') + 1) + ' «' + m.group(0) + '»')
-    ok('kalimat layar tidak lagi menyuruh lewat sistem lama / minta Claude / menyebut jalur berkas repo / "tidak dibaca siapa pun" (uang, harga, pelanggan, menu, akses-kasir-logika, sistem-logika, laporan)', not temu, temu)
+    ok('kalimat layar tidak lagi menyuruh lewat sistem lama / minta Claude / menyebut jalur berkas repo / "tidak dibaca siapa pun" (uang, harga, pelanggan, pelanggan-logika, menu, akses-kasir-logika, sistem-logika, laporan)', not temu, temu)
+    # UK-14 (perburuan bug 2 Des): lewat 90 detik → tunjuk jalan batal yang ada (Menu › Toko ini › Riwayat & batal › Uang), bukan "belum punya tombol"
+    ok('uang.js & harga.js: sesudah 90 detik kabar menunjuk Menu › Toko ini › Riwayat & batal › Uang (bayar bon: biaya admin ikut dibatalkan)',
+       "'Sudah lewat 90 detik — catatannya tetap. Kalau salah catat, batalkan lewat Menu › Toko ini › Riwayat & batal › Uang (pilih harinya)'" in t[UANG]
+       and "'Sudah lewat 90 detik — pembayaran tadi tetap tercatat. Kalau salah, batalkan lewat Menu › Toko ini › Riwayat & batal › Uang (pilih harinya); biaya admin banknya, bila ada, baris tersendiri — batalkan juga'" in t[HARGA])
     return out
 
 
@@ -353,18 +358,21 @@ KONTROL = [
     ('laporan: pilihan bukan rupiah digambar sebagai rupiah lagi', {LAP: [("${p.teksN !== undefined ? p.teksN : RP(p.n)}", "${RP(p.n)}")]}, ('statis',)),
     ('laporan: buka() mengabaikan nama yang dibawa', {LAP: [("if (t && t.jenis && t.pilih && keluarga === 'dokumen') set({ pilihK: Object.assign({}, st().pilihK, { [t.jenis]: t.pilih }), kabar: '' }); ", "")]}, ('statis',)),
     ('app.js: Pelanggan tanpa keTujuan (tombol kartu piutang tidak tampil)', {APP: [("statusRingkas, pindah: (t) => pindah(t),\n  keTujuan: (t) => keTujuan(t) });   // owner 7 Okt: lembar bon", "statusRingkas, pindah: (t) => pindah(t) });   // owner 7 Okt: lembar bon")]}, ('statis',)),
-    ('uang: kalimat "hapus lewat sistem lama" kembali', {UANG: [("Sistem baru belum punya tombol menghapus uang keluar yang lebih lama dari 90 detik", "kalau salah, hapus lewat sistem lama")]}, ('statis',)),
+    ('uang: kalimat "hapus lewat sistem lama" kembali', {UANG: [("Kalau salah catat, batalkan lewat Menu › Toko ini › Riwayat & batal › Uang (pilih harinya)", "kalau salah, hapus lewat sistem lama")]}, ('statis',)),
+    ('UK-14: uang keluar lewat 90 detik kembali "belum punya tombol"', {UANG: [("Kalau salah catat, batalkan lewat Menu › Toko ini › Riwayat & batal › Uang (pilih harinya)", "Sistem baru belum punya tombol menghapus uang keluar yang lebih lama dari 90 detik")]}, ('statis',)),
+    ('UK-14: bayar bon lewat 90 detik kembali "belum punya tombol"', {HARGA: [("Kalau salah, batalkan lewat Menu › Toko ini › Riwayat & batal › Uang (pilih harinya); biaya admin banknya, bila ada, baris tersendiri — batalkan juga", "Sistem baru belum punya tombol membatalkan pembayaran bon yang lebih lama dari 90 detik")]}, ('statis',)),
+    ('UK-14: bayar bon tidak menyebut biaya admin ikut dibatalkan', {HARGA: [("; biaya admin banknya, bila ada, baris tersendiri — batalkan juga'", "'")]}, ('statis',)),
     ('menu: "bayar bon pemasok tetap di sistem lama" kembali', {MENU: [("bayar bon pemasok di Harga & Pemasok → Bon pemasok, bayar pelanggan", "bayar bon pemasok tetap di sistem lama, bayar pelanggan")]}, ('statis',)),
     ('sistem: "bersihkan dari Setelan sistem lama" kembali', {SL: [("bersihkan sisa sistem lama dengan tombol di bawah' :", "bersihkan cadangan lokalnya dari Setelan sistem lama' :")]}, ('statis', 'jsc')),
-    ('pelanggan: "kasir sistem lama" kembali', {PEL: [("jadi tetap dikenali di Jual.'", "jadi tetap dikenal di kasir sistem lama.'")]}, ('statis',)),
+    ('pelanggan: "kasir sistem lama" kembali', {PLL: [("jadi tetap dikenali di Jual.'", "jadi tetap dikenal di kasir sistem lama.'")]}, ('statis',)),   # jangkar pindah ke pelanggan-logika (PBP-8 tinjauan 9 Des)
     # ---- prosedur pulih darurat (sanggahan audit akhir P1, 8 Okt 2026)
     ('prosedur: firestore.rules berubah (ukuran sama), sidik di langkah 3 tidak diperbarui', {RULES: [('DRAF 7 Okt 2026 — owner menerbitkan SEKALI', 'DRAF 8 Okt 2026 — owner menerbitkan SEKALI')]}, ('prosedur',)),
     ('prosedur: sidik aturan darurat v3 salah ketik', {PROS: [('SHA-256 berawalan `32c55d58`', 'SHA-256 berawalan `32c55d59`')]}, ('prosedur',)),
-    ('prosedur: satu kutipan baris 2 masih menyebut versi lama (rules v28 pengingat dibaca Penjaga laci)', {PROS: [('(b) Baris 2 editor berbunyi `ATURAN FIRESTORE v28 FINAL`', '(b) Baris 2 editor berbunyi `ATURAN FIRESTORE v27 FINAL`')]}, ('prosedur',)),
+    ('prosedur: satu kutipan baris 2 masih menyebut versi lama (rules v29 penawaran owner saja)', {PROS: [('(b) Baris 2 editor berbunyi `ATURAN FIRESTORE v29 FINAL`', '(b) Baris 2 editor berbunyi `ATURAN FIRESTORE v28 FINAL`')]}, ('prosedur',)),
     ('prosedur: jalur "Menu › Sistem › Perangkat" kembali', {PROS: [('31 Des malam: Menu › Toko ini › Perangkat & antrean', '31 Des malam: Menu › Sistem › Perangkat')]}, ('prosedur',)),
     ('prosedur: langkah 4 kembali menunjuk kasus uji-rules-v6.md', {PROS: [('Isian & akunnya di `docs/uji-rules-v7.md`', 'Isian & akunnya di `docs/uji-rules-v6.md`')]}, ('prosedur',)),
     ('prosedur: langkah 4 berhenti walau baris 2 bukan v7 (aturan darurat tertinggal — sanggahan 8 Okt, sedang)',
-     {PROS: [('**(b) baris 2 BUKAN `ATURAN FIRESTORE v28 FINAL`** (aturan darurat atau aturan lain masih terpasang) → JANGAN berhenti.', '(b) baris 2 berbeda → sama seperti di bawah.')]}, ('prosedur',)),
+     {PROS: [('**(b) baris 2 BUKAN `ATURAN FIRESTORE v29 FINAL`** (aturan darurat atau aturan lain masih terpasang) → JANGAN berhenti.', '(b) baris 2 berbeda → sama seperti di bawah.')]}, ('prosedur',)),
     ('prosedur: langkah 4 menyalin ulang firestore.rules.v3 (aturan darurat) saat baris 2 bukan v7',
      {PROS: [('`git show origin/main:firestore.rules | LANG=en_US.UTF-8 pbcopy`, tempel, Publish', '`git show origin/main:firestore.rules.v3 | LANG=en_US.UTF-8 pbcopy`, tempel, Publish')]}, ('prosedur',)),
     ('prosedur: kutipan pita "arsip habis" kembali (teks layar: "Tahun 2026 terkunci dan arsipnya habis")', {PROS: [('jangan dibuka sampai pita "Tahun 2026 terkunci dan arsipnya habis"', 'jangan dibuka sampai pita "arsip habis"')]}, ('prosedur',)),

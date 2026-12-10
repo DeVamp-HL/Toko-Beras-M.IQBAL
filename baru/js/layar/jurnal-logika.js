@@ -302,7 +302,8 @@ export function jrCocok(s, kini) {
   const penjelas = []; penyesuaian.forEach((r) => { if (r.akun === 'kasDihitung' && uangPertama) { penjelas.push(['Uang saat patokan pertama ' + tanggalPendek(uangPertama.tanggal) + ' (' + uangPertama.sumber + ') dibanding catatan sejak mulai — posisi uang awal & yang tidak tercatat sebelumnya', uangPertama.n], ['Uang dihitung ulang sesudah ' + tanggalPendek(uangPertama.tanggal) + ' (selisih patokan, catatan sesudah tutup)', r.n - uangPertama.n]); } else penjelas.push([r.nama, r.n]); });
   const pecahan = ada ? [['Baris khusus jurnal: kewajiban', kewX], ['Baris khusus jurnal: harta (dikurangkan)', -asetX], ['Modal jurnal − modal Laporan', jrKredit(S, 'modal') - NP.modal], [eraBuku() === null ? 'Laba & biaya bertanggal sebelum catatan pertama ' + tanggalPendek(catatanPertama()) + ' (jatah biaya bulanan, uang keluar) — ikut jurnal, tidak ikut pembanding Neraca' : 'Laba kumulatif jurnal − laba kumulatif mesin (tahun yang sudah ditutup ada di saldo pembuka)', labaKumJ - NP.labaKum],
     ['Ambil pribadi mesin − jurnal', NP.prive - priveJ]].concat(penjelas).filter((r) => Math.abs(r[1]) >= 0.5).map((r) => ({ nama: r[0], n: jrBulat(r[1]) })) : [];
-  const jumlah = jrBulat(pecahan.reduce((a, r) => a + r.n, 0)); const pecahCocok = ada && Math.abs(jumlah - NP.selisihBuku) < 1;
+  // TB-5: tiga keadaan — true menutup · false tidak menutup · null beda buku belum bisa dihitung (bukan "salah")
+  const jumlah = jrBulat(pecahan.reduce((a, r) => a + r.n, 0)); const pecahCocok = ada ? Math.abs(jumlah - NP.selisihBuku) < 1 : null;
   const bedaBuku = jrKredit(S, 'bedaBuku'); const antara = jrKredit(S, 'antara');
   return { s, kini: hariIniIso(kini), NP, uang, uangAda: Z.uangAda, uangCocok: uang.every((u) => u.cocok), bersama, bersamaCocok: bersama.filter((r) => r.laporan !== null).every((r) => r.cocok), khusus, penyesuaian, pecahan,
     pecahanJumlah: jumlah, selisihBuku: ada ? NP.selisihBuku : null, pecahCocok, labaKum: { jurnal: labaKumJ, mesin: NP.labaKum }, prive: { jurnal: priveJ, mesin: NP.prive }, bedaBuku: jrBulat(bedaBuku), antara: jrBulat(antara),
@@ -361,6 +362,18 @@ export function jrBukuBesar(akun, dari, sampai) {
 export const jrBarisTampil = (e) => e.b.slice().sort((x, y) => y[1] - x[1]).map((x) => ({ akun: x[0], nama: (jrAkun(x[0]) || { nama: x[0] }).nama, debit: x[1] > 0 ? x[1] : 0, kredit: x[1] < 0 ? -x[1] : 0 }));
 export const JR_JENIS = { jual: 'Nota', bon: 'Bon pelanggan', retur: 'Retur', kasbon: 'Kasbon', modal: 'Modal owner', beli: 'Barang masuk', pemasok: 'Bon pemasok', bulanan: 'Bayar biaya bulanan', keluar: 'Uang keluar',
   owner: 'Utang ke owner', bahan: 'Kantong & bahan', susut: 'Susut', tutup: 'Tutup hari', pindah: 'Pindah uang', aset: 'Aset tetap', koreksi: 'Koreksi owner', jatah: 'Jatah biaya bulanan', penyusutan: 'Penyusutan', patokan: 'Patokan uang', nilai: 'Penilaian akhir' };
+/**
+ * TB-5: empat lampu penjaga Laporan › Jurnal dari ringkasan bulan (jrBulan). nyala: true hijau · false merah · null netral (belum bisa dihitung — bukan salah):
+ * uang tanpa patokan / tempat uang belum bisa dihitung, dan neraca yang barisnya sama tetapi beda bukunya belum bisa dihitung.
+ */
+export function jrLampu(B) {
+  const J = B.J, Lb = B.Lb, C = B.C; const uangBisa = C.uangAda && C.uang.every((u) => u.mesin !== null);
+  const neraca = C.bersamaCocok ? C.pecahCocok : false;
+  return [{ id: 'seimbang', nyala: J.seimbang && J.menutup, nama: 'Σ debit = Σ kredit', ket: J.seimbang ? (J.menutup ? RP(J.debit) : 'saldo tidak menutup') : J.nTidakSeimbang + ' entri tidak seimbang' },
+    { id: 'laba', nyala: Lb.cocok, nama: 'Laba jurnal = Laporan', ket: Lb.cocok ? RP(Lb.laba) + (Lb.koreksi ? ' (koreksi ' + RP(Lb.koreksi) + ')' : '') : 'beda ' + RP(Lb.beda) },
+    { id: 'uang', nyala: uangBisa ? C.uangCocok : null, nama: 'Uang = tempat uang', ket: !C.uangAda ? 'belum ada patokan' : !uangBisa ? 'tempat uang belum bisa dihitung' : C.uangCocok ? 'empat tempat cocok' : C.uang.filter((u) => !u.cocok).map((u) => u.nama).join(', ') },
+    { id: 'neraca', nyala: neraca, nama: 'Neraca = Laporan', ket: !C.bersamaCocok ? C.bersama.filter((r) => r.laporan !== null && !r.cocok).map((r) => r.nama).join(', ') : neraca === null ? 'baris sama · beda buku belum bisa dihitung' : neraca ? 'beda buku terurai' : 'beda buku tidak menutup' }];
+}
 /** Ringkasan satu bulan untuk Laporan › Jurnal (bulan berjalan: s.d. hari ini). */
 export function jrBulan(key, kini) {
   const hari = hariIniIso(kini || new Date()); const dari = key + '-01'; const sampai = akhirBulanIso(key) < hari ? akhirBulanIso(key) : hari; const tolak = jrTolakArsip(dari, sampai); if (tolak) return { key, tolak };

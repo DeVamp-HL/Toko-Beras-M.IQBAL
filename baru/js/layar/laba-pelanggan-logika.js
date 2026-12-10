@@ -26,6 +26,8 @@ import { ugLabaBersih, ugBayaran } from './uang-logika.js';
 import { lpFinal, lpNamaBulan, lpBulanPendek, lpPersenTeks } from './laporan-logika.js';
 import { fkSemua, fkPeta, fkTujuanBayar } from './faktur-logika.js';
 import { htAtur, htTingkat } from './harga-tingkat-logika.js';
+// B2 (owner 8 Des 2026): laporan menyebut nama TAMPIL pelanggan (ganti nama); pengelompokan tetap per kunci nama tercatat
+import { ntTampil } from './nama-tampil-logika.js';
 
 export const PG_RENTANG = [[1, '1 bulan'], [3, '3 bulan'], [12, '12 bulan']].map((x) => ({ n: x[0], nama: x[1] }));
 export const PG_ECERAN = 'eceran';
@@ -157,7 +159,7 @@ function pgHitung(key, n, iso, bayaran) {
   const kunciUsaha = {}; Object.keys(per).forEach((k) => { if (tingkatOrang(k)) kunciUsaha[k] = 1; });
   Object.keys(A.orang || {}).forEach((k) => { if (htTingkat(A, A.orang[k]) && ((piutang[k] && piutang[k].sisa > 0.5) || lewatOrang[k])) kunciUsaha[k] = 1; });
   const orang = Object.keys(kunciUsaha).map((k) => { const T = tingkatOrang(k); const g = pgJadi(per[k] || pgKosong()); const d = piutang[k];
-    return Object.assign(g, { kunci: k, nama: namaAkhir[k] ? namaAkhir[k].nama : d ? d.nama : k, tingkatId: T.id, tingkatNama: T.nama, tingkatDulu: T.dulu, tempo: tempo(k), lewat: lewatOrang[k] || { rp: 0, n: 0, hariMaks: 0 }, tanpaJualan: !per[k] }); })
+    return Object.assign(g, { kunci: k, nama: ntTampil(namaAkhir[k] ? namaAkhir[k].nama : d ? d.nama : k), tingkatId: T.id, tingkatNama: T.nama, tingkatDulu: T.dulu, tempo: tempo(k), lewat: lewatOrang[k] || { rp: 0, n: 0, hariMaks: 0 }, tanpaJualan: !per[k] }); })
     .sort((a, b) => (a.labaKotor === null ? (b.labaKotor === null ? 0 : 1) : b.labaKotor === null ? -1 : b.labaKotor - a.labaKotor) || b.omzet - a.omzet || a.nama.localeCompare(b.nama));
   const kunciEceran = Object.keys(per).filter((k) => !kunciUsaha[k]);
   const eceranG = pgJadi(pgGabung(kunciEceran.map((k) => per[k]).concat([tanpaNama])));

@@ -29,6 +29,8 @@ import { lgUrlCari, lgBacaCari, lgLokasiSah } from '../inti/langit-logika.js';
 import * as OW from './owner-tablet-logika.js';   // owner 22 Nov 2026: sidik jari owner di tablet (Tahap A)
 import * as RU from './riwayat-uang-logika.js';   // owner 22 Nov 2026: riwayat & batal — tahap 1 uang
 import * as RB from './riwayat-barang-logika.js';   // owner 22 Nov 2026: riwayat & batal — tahap 2 barang
+// 3b (owner 8 Des 2026): nama yang dihapus permanen dari daftar Arsip — daftar baca + pulihkan
+import * as AR from './arsip-logika.js';
 import * as RS from './riwayat-setelan-logika.js';   // owner 22 Nov 2026: riwayat & batal — tahap 3 setelan & harga (lihat saja)
 import * as RT from './ringkas-tablet-logika.js';
 import * as TB from './tablet-logika.js';
@@ -74,7 +76,7 @@ const ik = (n, w) => mentah('<svg viewBox="0 0 24 24" fill="none" stroke="curren
 const KUNCI_TAB = 'miqbal_baru_menu_tab', KUNCI_LACI = 'miqbal_baru_menu_laci';
 const bacaLokal = (k) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : null; } catch (e) { return null; } }; const simpanLokal = (k, v) => { try { if (v) localStorage.setItem(k, JSON.stringify(v)); else localStorage.removeItem(k); } catch (e) { /* abaikan */ } };
 // owner 7 Okt 2026: tab Hemat baca di Sistem › Perangkat (tab Kasir & PIN dicabut paket dokumen & sisa, #108)
-const TAB_SISTEM = { perangkat: [['perangkat', 'Perangkat'], ['antrean', 'Antrean kirim'], ['jejak', 'Jejak pencatat'], ['hemat', 'Hemat baca']], peran: [['peran', 'Peran & hak'], ['minta', 'Persetujuan'], ['tablet', 'Orang di tablet']], cadangan: [['berkas', 'Cadangan'], ['foto', 'Arsip foto'], ['tautan', 'Tautan Dasbor']], lokasi: [['lokasi', 'Lokasi'], ['pindah', 'Pindah stok'], ['lapor', 'Laporan']], pengingat: [['kal', 'Kalender'], ['aturan', 'Aturan']], riwayat: [['uang', 'Uang'], ['barang', 'Barang'], ['setelan', 'Setelan & harga'], ['batal', 'Dibatalkan']], target: [], pegangan: [], rutin: [['hari', 'Hari ini'], ['riwayat', 'Siapa mencentang'], ['atur', 'Atur daftar']] };   // owner 22 Nov 2026: riwayat & batal (tahap 1 uang) · paket P6: rutin
+const TAB_SISTEM = { perangkat: [['perangkat', 'Perangkat'], ['antrean', 'Antrean kirim'], ['jejak', 'Jejak pencatat'], ['hemat', 'Hemat baca']], peran: [['peran', 'Peran & hak'], ['minta', 'Persetujuan'], ['tablet', 'Orang di tablet']], cadangan: [['berkas', 'Cadangan'], ['foto', 'Arsip foto'], ['tautan', 'Tautan Dasbor']], lokasi: [['lokasi', 'Lokasi'], ['pindah', 'Pindah stok'], ['lapor', 'Laporan']], pengingat: [['kal', 'Kalender'], ['aturan', 'Aturan']], riwayat: [['uang', 'Uang'], ['barang', 'Barang'], ['setelan', 'Setelan & harga'], ['batal', 'Dibatalkan'], ['nama', 'Nama dihapus']], target: [], pegangan: [], rutin: [['hari', 'Hari ini'], ['riwayat', 'Siapa mencentang'], ['atur', 'Atur daftar']] };   // owner 22 Nov 2026: riwayat & batal (tahap 1 uang) · paket P6: rutin
 const JUDUL_SISTEM = { perangkat: 'Perangkat & antrean', peran: 'Peran & persetujuan', cadangan: 'Cadangan & simpanan', lokasi: 'Lokasi', pengingat: 'Pengingat', riwayat: 'Riwayat & batal', target: 'Target & ambang', pegangan: 'Buku pegangan', rutin: 'Rutin' };   // paket KPI laba (owner 24 Nov 2026): target omzet harian & ambang kas minimum
 
 /** opsi: gantiMode, mode, sekarang, statusRingkas, pindah(tujuan), bukaStok(lembar|tab), bukaPelanggan(keluarga, orang), lokal() → { antre, idPerangkat, pemegang, lokasi, namaPerangkat, koleksiSiap, koleksiTotal, offline }, periksaSambungan(), setelLokasi, namaiPerangkat, akun(), antreLokal(), buangDitolak(id), tulisUlangDitolak(id) */
@@ -154,7 +156,7 @@ export function pasangLayarMenu(akar, opsi) {
     sistem: ({ s }) => { set({ sistem: s || null, kabar: '', atur: null, pilihP: null, mintaKe: null, pilihG: null }); if (s) ukurSimpanan(); }, tabS: ({ t }) => set({ tabS: Object.assign({}, st().tabS, { [st().sistem]: t }), kabar: '', atur: null }),
     pilihP: ({ id }) => set({ pilihP: st().pilihP === id ? null : id }), saring: ({ nama }) => set({ saring: st().saring === nama ? '' : nama }),
     stafKe: ({ t }) => opsi.pindah(t),
-    periksaSambung: async () => { set({ sambungTeks: 'memeriksa…' }); const r = opsi.periksaSambungan ? await opsi.periksaSambungan() : { teks: 'tidak tersedia di mode ini' }; set({ sambungTeks: r.teks, kabar: r.teks, kabarAwas: r.hasil === 'gagal' }); },
+    periksaSambung: async () => { set({ sambungTeks: 'memeriksa…' }); const r = opsi.periksaSambungan ? await opsi.periksaSambungan() : { teks: 'tidak tersedia di mode ini' }; set({ sambungTeks: r.teks, kabar: r.teks, kabarAwas: r.hasil === 'gagal' || !!r.nDitolak }); },
     // putaran 23: akun per orang — owner mendaftarkan / menolak permintaan, mengubah peran, menonaktifkan (dua ketukan)
     akunPilihPeran: ({ uid, peran }) => { const a = Object.assign({}, st().akunPilih); a[uid] = peran; set({ akunPilih: a }); },
     daftarkan: ({ uid }) => tulis(S.susunDaftarkan(uid, st().akunPilih[uid], waktu())),
@@ -224,7 +226,7 @@ export function pasangLayarMenu(akar, opsi) {
     lokasiPilih: ({ id }) => set({ lokasiPilih: id }), lokasiIni: ({ id }) => { if (!opsi.setelLokasi) return; opsi.setelLokasi(id); set({ kabar: 'Perangkat ini kini mencatat di ' + (S.ssLokasi().daftar.find((l) => l.id === id) || { nama: id }).nama + ' — catatan berikutnya membawa lokasi itu', kabarAwas: false }); },
     jadikanUtama: async ({ id }) => { await tulis(S.susunJadikanUtama(id, waktu())); },
     pindahIsi: (v, el) => { const p = Object.assign({}, st().pindah); p[el.dataset.kolom] = String(v).slice(0, 10); set({ pindah: p }); }, pindahPilih: ({ kolom, nilai }) => { const p = Object.assign({}, st().pindah); p[kolom] = p[kolom] === nilai ? '' : nilai; set({ pindah: p, kabar: '' }); },
-    pindahSimpan: async () => { const p = st().pindah; if (await tulis(S.susunPindahStok(p.merk, p.dari, p.ke, p.kg, p.pengantar, waktu()))) set({ pindah: { merk: '', dari: '', ke: '', kg: '', pengantar: '' } }); },
+    pindahSimpan: async () => { const p = st().pindah; const B = S.ssPindahBawaan(p); if (await tulis(S.susunPindahStok(p.merk, B.dari, B.ke, p.kg, p.pengantar, waktu()))) set({ pindah: { merk: '', dari: '', ke: '', kg: '', pengantar: '' } }); },
     // paket KPI laba: Target & ambang (aturanToko/kpiLaba)
     kpiKetik: (v, el) => { const A = KL.klAtur(); const a = Object.assign({ targetHarian: A.targetHarian ? String(A.targetHarian) : '', kasMinimum: A.kasMinimum ? String(A.kasMinimum) : '', bungaModal: A.bungaDariOwner ? String(A.bungaModal).replace('.', ',') : '' }, st().aturKpi || {}); a[el.dataset.kolom] = String(v).slice(0, 16); set({ aturKpi: a }); },
     // paket KPI laba (butir 14): cek mingguan gudang — jawab hal, catatan, simpan (owner & Penjaga laci)
@@ -352,6 +354,9 @@ export function pasangLayarMenu(akar, opsi) {
       set({ yakinRu: null }); const x = RU.ruDibatalkan().find((b) => b.id === String(id)); await tulis((x && x.jenisBatal === 'barang' ? RB.rbSusunPulih : RU.ruSusunPulih)(id, waktu())); },
     ruHapus: async ({ id }) => { if (st().yakinRu !== 'h:' + id) return set({ yakinRu: 'h:' + id, kabar: 'Ketuk sekali lagi: salinannya hilang selamanya dari daftar Dibatalkan', kabarAwas: true });
       set({ yakinRu: null }); await tulis(RU.ruSusunHapusPermanen(id)); },
+    // 3b (owner 8 Des 2026): nama yang dihapus permanen → kembali ke Produk arsip (dua ketukan; harga katalognya tidak ikut kembali)
+    ndPulih: async ({ kunci }) => { if (st().yakinRu !== 'n:' + kunci) return set({ yakinRu: 'n:' + kunci, kabar: 'Ketuk sekali lagi: nama ini kembali ke Produk arsip (masih diarsipkan, harga katalognya tidak ikut kembali)', kabarAwas: true });
+      set({ yakinRu: null }); await tulis(AR.arSusunPulihHapus(kunci, waktu())); },
     rtIntip: ({ d }) => tulis(S.susunAturSistem('peran', { intipDetik: Number(d) }, waktu())),   // owner 22 Nov 2026: lama intip uang (detik)
     rtBacaUang: async ({ uid, nyala }) => { const kunci = uid + ':' + nyala; const r = S.susunUbahAkun(uid, { bacaUang: nyala === '1' }, waktu(), st().yakinRt === kunci);
       if (r.perluYakin) return set({ yakinRt: kunci, kabar: r.tolak, kabarAwas: true }); set({ yakinRt: null }); await tulis(r); },
@@ -569,11 +574,12 @@ export function pasangLayarMenu(akar, opsi) {
       ${(() => { const AL = opsi.antreLokal ? opsi.antreLokal() : { belum: [], ditolak: [] }; const owner = !opsi.akun || !opsi.akun() || opsi.akun().jenis === 'owner';
         return h`<div class="kartu ${AL.ditolak.length ? 'awas' : ''}" data-k="ditolak-server" style="gap: 6px;"><div style="font-weight: 700;">${AL.ditolak.length ? AL.ditolak.length + ' kiriman DITOLAK SERVER' : 'Tidak ada kiriman yang ditolak server'}</div>
           <div class="k2">Salinan tiap kiriman disimpan di perangkat ini sampai server mengaku (${AL.belum.length} masih menunggu). Yang ditolak (mis. akunnya dinonaktifkan saat perangkat offline) tidak hilang — tampil di sini sampai owner memutuskan.</div>
+          ${(AL.akunLain || []).map((t, i) => h`<div class="k2" data-k="antre-akun-lain-${i}">${t}</div>`)}
           ${AL.ditolak.length || AL.belum.length ? h`<div class="hg-pil"><div class="seg" data-k="unduh-ditolak" data-aksi="unduhDitolak">unduh salinan (JSON)</div></div>` : ''}
           ${AL.ditolak.map((x) => { const kp = kpAlasanDitolak(x, (k, i) => !!dokDiCache(k, i));
             // owner 3 Okt: berapa dokumen kiriman ini SUDAH ada di data toko (sama atau lebih baru) — "ditolak saat sinkron" bisa saja sudah masuk
             const nDok = (x.dokumen || []).length; const nAda = (x.dokumen || []).filter((d) => { const c = dokDiCache(d.koleksi, d.data && d.data.id); return !!c && String(c.diubahPada || '') >= String((d.data && d.data.diubahPada) || ''); }).length;
-            return h`<div class="pr-antre lama" data-k="dt-${x.id}"><span class="j">${jamSetempat(x.padaTolak || x.pada)}</span><span>${x.akunNama} (${x.peran || '?'}) · ${(x.dokumen || []).map((d) => d.koleksi).join(', ')} <div class="k2">${(x.dokumen || []).length} dokumen · alasan: ${kp ? kp.kalimat : (x.alasan || '-')}</div><div class="k2" data-k="dt-ada-${x.id}">sudah ada di data toko: ${nAda} dari ${nDok} dokumen${nDok && nAda === nDok ? ' — isinya sudah masuk' : ''}</div>
+            return h`<div class="pr-antre lama" data-k="dt-${x.id}"><span class="j">${jamSetempat(x.padaTolak || x.pada)}</span><span>${x.akunNama} (${x.peran || '?'}) · ${(x.dokumen || []).map((d) => d.koleksi).join(', ')} <div class="k2">${(x.dokumen || []).length} dokumen${(x.hapus || []).length ? ' + ' + x.hapus.length + ' dihapus' : ''} · alasan: ${kp ? kp.kalimat : (x.alasan || '-')}</div><div class="k2" data-k="dt-ada-${x.id}">sudah ada di data toko: ${nAda} dari ${nDok} dokumen${nDok && nAda === nDok ? ' — isinya sudah masuk' : ''}</div>
             ${owner && kp && kp.bisaHariIni ? h`<div class="hg-pil"><div class="seg aktif" data-aksi="tulisUlangHariIni" data-id="${x.id}">catat ulang bertanggal hari ini</div></div>` : ''}
             ${owner ? h`<div class="hg-pil">${kp ? '' : h`<div class="seg" data-aksi="tulisUlangDitolak" data-id="${x.id}">tulis ulang atas nama owner</div>`}<div class="seg ${s.yakinBuang === x.id ? 'aktif' : ''}" data-aksi="buangDitolak" data-id="${x.id}">${s.yakinBuang === x.id ? 'yakin buang' : 'buang'}</div></div>` : h`<div class="k2">Menunggu owner memutuskan.</div>`}</span></div>`; })}</div>`; })()}
       ${(() => { const BT = bertahapTertunda(); return BT ? h`<div class="kartu awas" data-k="bertahap" style="gap: 6px;"><div style="font-weight: 700;">Kiriman bertahap belum selesai: ${BT.judul}</div><div class="k2">${BT.sudah} dari ${BT.total} kiriman sudah masuk (mulai ${waktuSetempat(BT.pada)}). Yang sudah masuk tidak dikirim ulang.</div>
@@ -764,7 +770,7 @@ export function pasangLayarMenu(akar, opsi) {
   }
   function gambarLokasi(s, d, tab) {
     const LK = S.ssLokasi(); const L = lokal(); const lapor = S.ssLaporLokasi(d);
-    if (tab === 'pindah') { const p = s.pindah; const stok = S.ssStokLokasi(); const merek = Object.keys(stok).sort(); const dari = p.dari || LK.utama.id; const ke = p.ke || ((LK.daftar.find((l) => l.id !== dari) || {}).id || '');
+    if (tab === 'pindah') { const p = s.pindah; const stok = S.ssStokLokasi(); const merek = Object.keys(stok).sort(); const { dari, ke } = S.ssPindahBawaan(p);   // PRM-11: yang menyala = yang dikirim PINDAHKAN
       return h`<div class="kartu" data-k="pindah" style="gap: 6px;"><div class="label">Pindah stok antarlokasi</div>
         ${LK.daftar.length < 2 ? h`<div class="pita-info awas">Belum ada lokasi lain — tambahkan di Atur. Sampai itu, pindah stok tidak bisa dicatat.</div>` : ''}
         <div class="hg-pil">${merek.map((m) => h`<div class="seg ${p.merk === m ? 'aktif' : ''}" data-aksi="pindahPilih" data-kolom="merk" data-nilai="${m}">${m} · ${ANGKA(Math.round(Object.keys(stok[m]).reduce((a, k) => a + stok[m][k], 0)))} kg</div>`)}</div>
@@ -796,6 +802,15 @@ export function pasangLayarMenu(akar, opsi) {
             <div class="k2">${r.oleh || '—'}</div>${r.rinci.map((t) => h`<div class="k2">· ${t}</div>`)}</div></div>`)}
           ${R.total > R.baris.length ? h`<div class="kaca-btn kecil" data-aksi="rsLagi">tampilkan ${Math.min(40, R.total - R.baris.length)} lagi</div>` : ''}</div>
         <div class="ket" style="font-size: 11px;">Lihat saja — setelan & harga dibetulkan di layarnya masing-masing. Harga katalog: tiap terbit (sejak 26 Sep 2026). Setelan dicatat dari → ke mulai ${tanggalPendek(RS.RS_MULAI)} (30 perubahan terakhir per setelan); sebelum itu hanya kapan terakhir disimpan.</div>`;
+    }
+    // 3b (owner 8 Des 2026): NAMA DIHAPUS — nama arsip yang dihapus permanen di Katalog harga › Produk arsip. Lihat + pulihkan (kembali ke Produk arsip).
+    if (tab === 'nama') {
+      const D = AR.arRingkasDihapus();
+      return h`<div class="kartu" data-k="nd-daftar" style="gap: 2px;"><div class="label">${D.length ? D.length + ' nama dihapus permanen dari daftar Arsip' : 'Belum ada nama yang dihapus permanen'}</div>
+        ${D.map((x, i) => h`<div class="rt-baris nd-baris" data-k="nd-${x.kunci}" style="--urut: ${Math.min(i, 16)}; align-items: center;"><div style="min-width: 0; display: flex; flex-direction: column; gap: 1px;"><div><b>${x.judul}</b> <span class="k2">${x.jenis === 'kemasan' ? 'kemasan' : 'beras'}</span></div>
+            <div class="k2">dihapus ${tanggalPendek(x.dihapus)}${x.jam ? ' ' + x.jam : ''}${x.oleh ? ' · ' + x.oleh : ''}${x.diarsip ? ' · diarsipkan ' + tanggalPendek(x.diarsip) : ''}</div></div>
+          <div class="kaca-btn kecil ${s.yakinRu === 'n:' + x.kunci ? 'aktif emas' : ''}" data-aksi="ndPulih" data-kunci="${x.kunci}" data-k="ndp-${x.kunci}">${s.yakinRu === 'n:' + x.kunci ? 'KETUK LAGI · pulihkan' : 'Pulihkan'}</div></div>`)}</div>
+        <div class="ket" style="font-size: 11px;">Nama yang dihapus permanen dari daftar Arsip (Katalog harga › Produk arsip) tidak tampil di daftar & pilihan mana pun — Jual, katalog harga, Stok, Laporan › Harga beli, Barang masuk, Belanja, tablet. Nota, kedatangan, dan laporan lama tetap menyebutnya; laba & neraca tidak berubah. Pulihkan = kembali ke Produk arsip (masih diarsipkan, belum dijual); harga katalognya tidak ikut kembali. Barang masuk atas nama ini menanyakan "pulihkan atau varian" seperti nama arsip.</div>`;
     }
     if (tab === 'batal') {
       const D = RU.ruDibatalkan();

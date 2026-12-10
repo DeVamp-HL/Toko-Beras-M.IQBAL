@@ -42,12 +42,22 @@ export function aturBelanja() {
   const muat = ambil('muatanKg', (n) => n > 0);
   return { ambangHari: ambil('ambangHari', (n) => n >= 0 && n <= 60) ?? ATUR_BELANJA_BAWAAN.ambangHari, targetHari: ambil('targetHari', (n) => n > 0 && n <= 90) ?? ATUR_BELANJA_BAWAAN.targetHari, muatanKg: muat === null ? muatanTerukur() : muat, muatanTerukur: muat === null, dariOwner: !!a };
 }
+/**
+ * SCM-7: isi awal lembar Atur belanja. Muatan truk yang masih TERUKUR dibiarkan KOSONG (angka terukurnya jadi petunjuk di kotak) — kotak kosong = ikut
+ * kedatangan. Dulu kotak terisi angka terukur dan ikut tersimpan sebagai angka owner: owner yang hanya mengganti "disarankan kalau habis dalam"
+ * membekukan muatan truk, dan muatan tidak lagi ikut kedatangan nyata.
+ */
+export const blIsiAturL = (a) => ({ ambangHari: String(a.ambangHari), targetHari: String(a.targetHari), muatanKg: a.muatanTerukur ? '' : String(a.muatanKg) });
 export function susunAturBelanja(isi, w) {
   const kini = aturBelanja(); const data = { id: 'belanja', tanggal: w.tanggal, jam: w.jam };
-  const baca = (k, syarat, teks) => { if (blKosong(isi[k])) { data[k] = kini[k]; return ''; } const n = Math.round(blAngka(isi[k])); if (!syarat(n)) return teks; data[k] = n; return ''; };
-  const salah = baca('ambangHari', (n) => n >= 0 && n <= 60, 'Disarankan kalau habis dalam: 0–60 hari') || baca('targetHari', (n) => n > 0 && n <= 90, 'Belanja untuk berapa hari: 1–90 (tidak boleh nol)') || baca('muatanKg', (n) => n > 0 && n <= 30000, 'Muatan satu truk: 1–30.000 kg (tidak boleh nol)');
+  // ambang & target kosong = angka yang berlaku sekarang; muatan kosong = TIDAK ditulis (ikut kedatangan). Dokumen aturanToko ditulis utuh, jadi angka
+  // muatan owner yang lama ikut hilang — itulah jalan kembali ke muatan terukur.
+  const baca = (k, syarat, teks, ikutKosong) => { if (blKosong(isi[k])) { if (!ikutKosong) data[k] = kini[k]; return ''; } const n = Math.round(blAngka(isi[k])); if (!syarat(n)) return teks; data[k] = n; return ''; };
+  const salah = baca('ambangHari', (n) => n >= 0 && n <= 60, 'Disarankan kalau habis dalam: 0–60 hari') || baca('targetHari', (n) => n > 0 && n <= 90, 'Belanja untuk berapa hari: 1–90 (tidak boleh nol)') || baca('muatanKg', (n) => n > 0 && n <= 30000, 'Muatan satu truk: 1–30.000 kg (tidak boleh nol)', true);
   if (salah) return { tolak: salah };
-  return { dokumen: [{ koleksi: 'aturanToko', data }], patch: { aturL: null, kabar: 'Aturan belanja disimpan — disarankan bila habis ≤ ' + data.ambangHari + ' hari · belanja untuk ' + data.targetHari + ' hari · muatan truk ' + blKG(data.muatanKg), kabarAwas: false } };
+  const ukur = data.muatanKg === undefined ? muatanTerukur() : 0;
+  const muat = data.muatanKg !== undefined ? 'muatan truk ' + blKG(data.muatanKg) + ' (angka owner)' : 'muatan truk ikut kedatangan' + (ukur > 0 ? ' (terukur ' + blKG(ukur) + ')' : ' (belum ada kedatangan untuk diukur)');
+  return { dokumen: [{ koleksi: 'aturanToko', data }], patch: { aturL: null, kabar: 'Aturan belanja disimpan — disarankan bila habis ≤ ' + data.ambangHari + ' hari · belanja untuk ' + data.targetHari + ' hari · ' + muat, kabarAwas: false } };
 }
 // tinjauan E1: stok 0 (atau buku minus) yang MASIH laku = habis hari ini — dulu ikut "belum ada gerak, tidak ditebak" sehingga baris harga yang stok gabungannya
 // habis tidak pernah disarankan (Stok › Apa yang harus dibeli sudah menghitungnya habis). Tanpa laju tetap tidak ditebak.

@@ -4,27 +4,25 @@
 // berganti warna saat datanya berubah.
 import { h } from '../inti/dom.js';
 import { RP, tanggalPendek } from '../inti/format.js';
-import { JR_KEL, JR_AKUN_KOREKSI, JR_JENIS, jrAkun, jrBulan, jrBukuBesar, jrBarisTampil, jrKoreksi, susunKoreksi, susunHapusKoreksi } from './jurnal-logika.js';
+import { JR_KEL, JR_UANG, JR_AKUN_KOREKSI, JR_JENIS, jrAkun, jrBulan, jrBukuBesar, jrBarisTampil, jrKoreksi, jrLampu, susunKoreksi, susunHapusKoreksi } from './jurnal-logika.js';
 
 export const JR_TAB = [['saldo', 'Neraca saldo'], ['entri', 'Entri'], ['besar', 'Buku besar'], ['cocok', 'Cocokkan'], ['koreksi', 'Koreksi owner']];
 const JR_HAL = 40;
 const jrpNilai = (r, f) => (r.normal === 'D' ? r[f] : -r[f]);   // saldo di sisi normal akun (harta & beban: debit; kewajiban, modal, pendapatan: kredit)
 const jrpDrafKosong = (t) => ({ id: '', tanggal: t, ket: '', baris: [{ akun: 'labaKoreksi', d: '', k: '' }, { akun: 'utangLain', d: '', k: '' }] });
 
+// TB-5: lampu bernilai null (belum bisa dihitung) digambar netral — titik redup, tanpa kedip merah
+const jrpKelas = (n) => (n === null ? '' : n ? 'hijau' : 'merah');
 function jrpLampu(B) {
-  const J = B.J, Lb = B.Lb, C = B.C;
-  const l = [['seimbang', J.seimbang && J.menutup, 'Σ debit = Σ kredit', J.seimbang ? (J.menutup ? RP(J.debit) : 'saldo tidak menutup') : J.nTidakSeimbang + ' entri tidak seimbang'],
-    ['laba', Lb.cocok, 'Laba jurnal = Laporan', Lb.cocok ? RP(Lb.laba) + (Lb.koreksi ? ' (koreksi ' + RP(Lb.koreksi) + ')' : '') : 'beda ' + RP(Lb.beda)],
-    ['uang', C.uangCocok, 'Uang = tempat uang', C.uangAda ? (C.uangCocok ? 'empat tempat cocok' : C.uang.filter((u) => !u.cocok).map((u) => u.nama).join(', ')) : 'belum ada patokan'],
-    ['neraca', C.bersamaCocok && C.pecahCocok !== false, 'Neraca = Laporan', C.bersamaCocok ? (C.selisihBuku === null ? 'baris sama' : 'beda buku terurai') : C.bersama.filter((r) => r.laporan !== null && !r.cocok).map((r) => r.nama).join(', ')]];
-  return h`<div class="jr-lampu" data-k="jr-lampu">${l.map((x) => h`<div class="${x[1] ? 'hijau' : 'merah'}" data-aksi="jrTab" data-t="cocok" data-k="jl-${x[0]}"><i></i><span>${x[2]}</span><b>${x[3]}</b></div>`)}</div>`;
+  return h`<div class="jr-lampu" data-k="jr-lampu">${jrLampu(B).map((x) => h`<div class="${jrpKelas(x.nyala)}" data-aksi="jrTab" data-t="cocok" data-k="jl-${x.id}"><i></i><span>${x.nama}</span><b>${x.ket}</b></div>`)}</div>`;
 }
 function jrpSaldo(B) {
   const rows = B.J.baris.filter((r) => r.awal || r.debit || r.kredit || r.akhir); const maks = Math.max(1, ...rows.map((r) => Math.max(r.debit, r.kredit))); let urut = 0;
+  const tanpaPatokan = !B.J.akhir.uangAda;   // TB-5: uang belum berpatokan = hasil hitung dari nol, bukan isi tempat uang
   return h`<div class="kartu" data-k="jr-saldo" style="gap: 4px;"><div class="label">Neraca saldo · ${tanggalPendek(B.dari)} s.d. ${tanggalPendek(B.sampai)} · saldo di sisi normal akun</div>
     <div class="jr-kepala"><span>Akun</span><span>Awal</span><span>Debit</span><span>Kredit</span><span>Akhir</span></div>
     ${JR_KEL.map(([kel, nama]) => { const r = rows.filter((x) => x.kel === kel); return r.length ? h`<div class="jr-kel" data-k="jk-${kel}">${nama}</div>${r.map((x) => h`<div class="jr-akun ${x.sifat}" style="--urut: ${Math.min(urut++, 18)};" data-aksi="jrAkun" data-a="${x.akun}" data-k="ja-${x.akun}">
-      <span>${x.nama}${x.sifat === 'khusus' ? h` <em>hanya di jurnal</em>` : x.sifat === 'penyesuaian' ? h` <em>penjelas beda</em>` : ''}</span><span>${RP(jrpNilai(x, 'awal'))}</span><span>${x.debit ? RP(x.debit) : '—'}</span><span>${x.kredit ? RP(x.kredit) : '—'}</span><b>${RP(jrpNilai(x, 'akhir'))}</b>
+      <span>${x.nama}${x.sifat === 'khusus' ? h` <em>hanya di jurnal</em>` : x.sifat === 'penyesuaian' ? h` <em>penjelas beda</em>` : ''}${tanpaPatokan && JR_UANG.indexOf(x.akun) >= 0 ? h` <em>belum ada patokan — dihitung dari nol</em>` : ''}</span><span>${RP(jrpNilai(x, 'awal'))}</span><span>${x.debit ? RP(x.debit) : '—'}</span><span>${x.kredit ? RP(x.kredit) : '—'}</span><b>${RP(jrpNilai(x, 'akhir'))}</b>
       <div class="jr-pita"><i class="d" style="width: ${Math.round(x.debit / maks * 100)}%;"></i><i class="k" style="width: ${Math.round(x.kredit / maks * 100)}%;"></i></div></div>`)}` : ''; })}
     <div class="jr-akun jumlah" data-k="ja-jumlah"><span>Jumlah mutasi</span><span></span><span data-gulir="${B.J.debit}">${RP(B.J.debit)}</span><span data-gulir="${B.J.kredit}">${RP(B.J.kredit)}</span><b>${B.J.seimbang ? 'seimbang' : 'TIDAK seimbang'}</b></div>
     <div class="k2">${B.nEntri} entri · laba bulan ini menurut jurnal ${RP(B.Lb.laba)} (Laporan ${RP(B.Lb.laporan)}${B.Lb.koreksi ? ', koreksi owner ' + RP(B.Lb.koreksi) : ''}). Ketuk akun untuk buku besarnya.</div></div>`;
@@ -49,7 +47,7 @@ function jrpBesar(B, s) {
 function jrpCocok(B) {
   const C = B.C; const ok = (b) => (b ? 'hijau' : 'merah'); const maks = Math.max(1, ...C.pecahan.map((r) => Math.abs(r.n)));
   return h`<div class="kartu" data-k="jr-cocok-uang" style="gap: 2px;"><div class="label">Uang per tempat · jurnal vs tempat uang (${C.uangAda ? 'patokan ' + tanggalPendek(B.J.akhir.patokan.tanggal) : 'belum ada patokan'})</div>
-      ${C.uang.map((u) => h`<div class="jr-cek ${ok(u.cocok)}" data-k="jcu-${u.id}"><span>${u.nama}</span><span>${RP(u.jurnal)}</span><span>${u.mesin === null ? '—' : RP(u.mesin)}</span></div>`)}</div>
+      ${C.uang.map((u) => h`<div class="jr-cek ${u.mesin === null ? '' : ok(u.cocok)}" data-k="jcu-${u.id}"><span>${u.nama}</span><span>${RP(u.jurnal)}</span><span>${u.mesin === null ? '—' : RP(u.mesin)}</span></div>`)}</div>
     <div class="kartu" data-k="jr-cocok-neraca" style="gap: 2px;"><div class="label">Neraca ${tanggalPendek(B.sampai)} · jurnal vs Laporan › Neraca</div>
       ${C.bersama.map((r, i) => h`<div class="jr-cek ${r.laporan === null ? '' : ok(r.cocok)}" data-k="jcn-${i}"><span>${r.nama}</span><span>${RP(r.jurnal)}</span><span>${r.laporan === null ? 'belum bisa dihitung' : RP(r.laporan)}</span></div>`)}
       ${C.khusus.length ? h`<div class="label" style="margin-top: 4px;">Hanya di jurnal</div>${C.khusus.map((r) => h`<div class="jr-cek" data-k="jck-${r.akun}"><span>${r.nama}${r.n < 0 && r.kel === 'kewajiban' ? ' (minus = sudah dibayar lebih dulu dari jatahnya)' : ''}</span><span>${RP(r.n)}</span><span>${r.kel}</span></div>`)}` : ''}</div>

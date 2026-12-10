@@ -24,8 +24,10 @@ KOTAK = {
   # b1: Angsa datang DUA ukuran (4 × 50 @13.000 + 6 × 25 @13.400) — satu buku lama; Perahu cuma 50 kg; Ketan Paris cuma 25 kg
   'batchMasuk': [{'id': 'b1', 'tanggal': '2026-09-10', 'jam': '08:00', 'pemasok': 'PEMASOK CONTOH', 'caraBayar': 'tunai', 'biayaBongkar': 0,
                   'merkList': [brs(1, 'Angsa', 4, 13000), brs(2, 'Angsa', 6, 13400, 25), brs(3, 'Perahu', 2, 14000), brs(4, 'Ketan Paris', 3, 20000, 25)]}],
-  'katalogHargaKemasan': [{'id': 'Angsa|50', 'merk': 'Angsa', 'ukuran': 50, 'hargaPerUnit': 760000}, {'id': 'Angsa|25', 'merk': 'Angsa', 'ukuran': 25, 'hargaPerUnit': 380000}],
-  'katalogHargaKarung': [{'id': 'Angsa', 'merk': 'Angsa', 'hargaPerKg': 15200}, {'id': 'Perahu', 'merk': 'Perahu', 'hargaPerKg': 15600}, {'id': 'Ketan Paris', 'merk': 'Ketan Paris', 'hargaPerKg': 22000}],
+  # harga jual REKAAN (repo publik — bukan salinan katalog toko; tinjauan gabungan 8 Des): karung utuh Angsa di katalog kemasan sengaja ≠ per kg × berat,
+  # jadi uji membedakan harga katalog karung utuh dari harga per kg. Skenario membaca angka ini dari KOTAK (hA25, hA50, hP25, hP50, hK25), tidak diketik ulang.
+  'katalogHargaKemasan': [{'id': 'Angsa|50', 'merk': 'Angsa', 'ukuran': 50, 'hargaPerUnit': 709000}, {'id': 'Angsa|25', 'merk': 'Angsa', 'ukuran': 25, 'hargaPerUnit': 354500}],
+  'katalogHargaKarung': [{'id': 'Angsa', 'merk': 'Angsa', 'hargaPerKg': 14250}, {'id': 'Perahu', 'merk': 'Perahu', 'hargaPerKg': 14750}, {'id': 'Ketan Paris', 'merk': 'Ketan Paris', 'hargaPerKg': 21750}],
 }
 
 # audit 39b no. 35: kedatangan Ketan Putih 25 kg (dipasok di tengah skenario, sesudah Ketan Putih 50 kg) — merek per liter yang datang dua ukuran
@@ -44,9 +46,13 @@ var buku = function (m) { return (hitungStokKarungPerMerk()[m] || { sisaKg: 0 })
 var B2 = function (n) { return Math.round(n * 100) / 100; };
 var nilai = function () { var st = hitungStokKarungPerMerk(); var v = 0; Object.keys(st).forEach(function (m) { v += st[m].sisaKg * st[m].hppTerakhirPerKg; }); return Math.round(v); };
 var dok = function (R, k) { return (R.dokumen || []).filter(function (d) { return d.koleksi === k; }).map(function (d) { return d.data; }); };
+// harga jual REKAAN dibaca dari KOTAK: karung utuh Angsa = katalog kemasan Angsa|50 / Angsa|25; Perahu & Ketan Paris = per kg × berat
+var hgKm = function (m, u) { return (KOTAK.katalogHargaKemasan.find(function (x) { return x.merk === m && x.ukuran === u; }) || {}).hargaPerUnit; };
+var hgKg = function (m) { return (KOTAK.katalogHargaKarung.find(function (x) { return x.merk === m; }) || {}).hargaPerKg; };
+var hA50 = hgKm('Angsa', 50), hA25 = hgKm('Angsa', 25), hP50 = hgKg('Perahu') * 50, hP25 = hgKg('Perahu') * 25, hK25 = hgKg('Ketan Paris') * 25;
 
 ok('sebelum: buku Angsa campur 50 & 25 kg (350 kg) — rak menawarkan Angsa 50 & 25 kg dari buku yang sama; calon pisah = Angsa saja (Perahu cuma 50, Ketan Paris cuma 25)',
-  buku('Angsa') === 350 && J(karung()) === J(['Angsa|25|380000', 'Angsa|50|760000', 'Ketan Paris|25|550000', 'Perahu|50|780000']) && J(ckCalonPisahUkuran().map(function (x) { return x.merk; })) === J(['Angsa']), J([karung(), ckCalonPisahUkuran()]));
+  buku('Angsa') === 350 && J(karung()) === J(['Angsa|25|' + hA25, 'Angsa|50|' + hA50, 'Ketan Paris|25|' + hK25, 'Perahu|50|' + hP50]) && J(ckCalonPisahUkuran().map(function (x) { return x.merk; })) === J(['Angsa']), J([karung(), ckCalonPisahUkuran()]));
 
 // ---- BARANG MASUK: baris 25 kg merek yang punya karung 50 kg → buku 'Merek 25 kg'
 var draf = { id: null, tanggal: '2026-09-20', pemasok: 'PEMASOK CONTOH', caraBayar: 'tunai', bongkar: '', alasan: '', baris: [
@@ -60,10 +66,33 @@ ok('kedatangan tersimpan: baris 25 kg yang dipisah bertanda indukUkuran, baris l
   !SM.tolak && J(bm.merkList.map(function (r) { return [r.merk, r.beratKarung, r.indukUkuran || '']; })) === J([['Angsa 25 kg', 25, 'Angsa'], ['Angsa', 50, ''], ['Ketan Paris', 25, ''], ['Perahu 25 kg', 25, 'Perahu']])
   && bm.merkList.filter(function (r) { return !r.indukUkuran; }).every(function (r) { return !('indukUkuran' in r); }), J([SM.tolak, bm.merkList]));
 terapkanKeCache(SM.dokumen || []);
-ok('sesudah kedatangan: rak — Angsa cuma 50 kg; "Angsa 25 kg" dari bukunya sendiri Rp380.000 (katalog Angsa 25); "Perahu 25 kg" Rp390.000 (per kg Perahu × 25); induk tidak menawarkan 25 kg',
-  J(karung()) === J(['Angsa 25 kg|25|380000', 'Angsa|50|760000', 'Ketan Paris|25|550000', 'Perahu 25 kg|25|390000', 'Perahu|50|780000']), J(karung()));
+ok('sesudah kedatangan: rak — Angsa cuma 50 kg; "Angsa 25 kg" dari bukunya sendiri seharga katalog Angsa 25; "Perahu 25 kg" = per kg Perahu × 25; induk tidak menawarkan 25 kg',
+  J(karung()) === J(['Angsa 25 kg|25|' + hA25, 'Angsa|50|' + hA50, 'Ketan Paris|25|' + hK25, 'Perahu 25 kg|25|' + hP25, 'Perahu|50|' + hP50]), J(karung()));
 var c25 = susunRak(s0()).karung.find(function (c) { return c.kunci === 'Angsa 25 kg'; });
 ok('chip karung 25 kg: nama tampil merek induk, sisa 2 karung (buku sendiri 50 kg), jenis beras ikut induk', !!c25 && c25.nama === 'Angsa' && c25.sisa === 2 && jbMerkChip(c25) === 'Angsa', J(c25));
+// ---- JI-10 (sisa bug 4 Des 2026): tebakan karcis menyusun calon KARUNG dari chip rak — karung 25 kg merek yang bukunya dipisah ditebak dari buku
+// ukurannya ('Angsa 25 kg'), bukan dari buku induk yang tidak lagi menawarkan 25 kg (dulu: "Angsa tidak ada di rak … pilih barangnya sendiri")
+var karungTebak = function (T) { var out = []; T.forEach(function (t) { (t.pilihan || [t]).forEach(function (p) { p.isi.forEach(function (x) { if (x.jalur === 'karung') out.push(x.kunci + '|' + x.berat); }); }); }); return out; };
+var TA25 = tebakanKarcis(hA25); var tA = TA25.find(function (t) { return t.isi && t.isi.length === 1 && t.isi[0].jalur === 'karung' && t.isi[0].kunci === 'Angsa 25 kg'; });
+ok('JI-10: karcis seharga karung 25 kg Angsa → "Karung 25 kg Angsa × 1" berkunci buku "Angsa 25 kg"; tidak ada tebakan karung 25 kg dari buku induk Angsa',
+  !!tA && tA.label === 'Karung 25 kg Angsa × 1' && tA.isi[0].berat === 25 && tA.isi[0].jumlah === 1 && karungTebak(TA25).indexOf('Angsa|25') < 0, J(TA25));
+var PA = tA ? pakaiTebakan(s0(), tA) : {};
+ok('JI-10: tebakan itu bisa dipakai — keranjang berisi 1 karung dari buku "Angsa 25 kg" seharga katalog Angsa 25', !PA.kabarAwas && (PA.keranjang || []).length === 1 && PA.keranjang[0].trx.merkSumber === 'Angsa 25 kg' && PA.keranjang[0].trx.hargaTotal === hA25, J(PA));
+var TAP = tebakanKarcis(hA25 + hP25);
+ok('JI-10: karcis seharga karung 25 kg Angsa + karung 25 kg Perahu = kombinasi keduanya, masing-masing dari buku ukurannya; tidak ada calon karung dari buku induk yang sudah dipisah',
+  TAP.some(function (t) { return t.isi && t.isi.length === 2 && J(t.isi.map(function (x) { return x.kunci + '|' + x.berat; }).sort()) === J(['Angsa 25 kg|25', 'Perahu 25 kg|25']); })
+  && karungTebak(TAP).every(function (k) { return k !== 'Angsa|25' && k !== 'Perahu|25'; }), J(TAP));
+var nCoba = 0, buntu = [];
+[hA25, hP25, hK25, hA50, hA25 + hP25, hP50, 2 * hK25, hA50 + hA25].forEach(function (n) { tebakanKarcis(n).forEach(function (t) { (t.pilihan || [t]).forEach(function (p) {
+  if (!p.isi.every(function (x) { return x.jalur === 'karung'; })) return; nCoba++; var r = pakaiTebakan(s0(), p); if (/tidak ada di rak/.test(r.kabar || '')) buntu.push(n + ': ' + p.label + ' → ' + r.kabar); }); }); });
+ok('JI-10: semua tebakan karung untuk 8 nominal bisa dipakai (tidak ada yang buntu "tidak ada di rak") — juga ukuran yang tidak pernah dibeli (Perahu 25 kg dari buku induk, Ketan Paris 50 kg)',
+  nCoba >= 8 && buntu.length === 0, J([nCoba, buntu]));
+// jual-inti-T1: katalog kemasan kotak ini cuma harga karung utuh Angsa 50 & 25 kg (tanpa buku kemasan) — tidak ditebak sebagai kemasan; semua tebakan dipakai
+var nT1 = 0, buntuT1 = [], kemT1 = [];
+[hA25, hP25, hA50, hA25 + hP25, hA50 + hA25].forEach(function (n) { tebakanKarcis(n).forEach(function (t) { (t.pilihan || [t]).forEach(function (p) { nT1++;
+  p.isi.forEach(function (x) { if (x.jalur === 'kemasan') kemT1.push(n + ': ' + p.label); }); var r = pakaiTebakan(s0(), p); if (/tidak ada di rak/.test(r.kabar || '')) buntuT1.push(n + ': ' + p.label); }); }); });
+ok('jual-inti-T1: katalog kemasan Angsa 50/25 kg (harga karung utuh, tanpa buku kemasan) tidak ditebak sebagai kemasan; semua tebakan 5 nominal bisa dipakai',
+  nT1 >= 5 && !kemT1.length && !buntuT1.length, J([nT1, kemT1, buntuT1]));
 var HM2 = hitungMasuk({ id: null, tanggal: '2026-09-20', pemasok: 'X', caraBayar: 'tunai', bongkar: '', baris: [{ merk: 'Angsa 25 kg', jumlahKarung: '1', beratKarung: 25, hargaPerKg: '13500' }] });
 ok('nama buku ukuran yang DIKETIK di barang masuk ditolak dengan kalimat (tulis mereknya, bukunya dipilih otomatis)', /dipilih otomatis/.test(HM2.baris[0].masalah) && calonMerkMasuk().indexOf('Angsa 25 kg') < 0, J([HM2.baris[0].masalah, calonMerkMasuk()]));
 var DK = drafDariKedatangan(bm.id); var HK = hitungMasuk(Object.assign({}, DK, { alasan: 'salah ketik' }));
@@ -96,13 +125,13 @@ ok('39b-10 kartu HPP buku "Merpati 25 kg" hasil pisah (tanpa kedatangan sendiri)
 // ---- JUAL, RETUR, KATALOG, HARGA, BUKA KARUNG
 var s = s0(); var c25j = susunRak(s0()).karung.find(function (c) { return c.kunci === 'Angsa 25 kg'; }); var rk = c25j ? masukkan(Object.assign({}, s, { pilih: c25j }), 1) : {}; s = Object.assign({}, s, { keranjang: rk.keranjang || [], urutBaris: rk.urutBaris });
 var N = simpanNota(Object.assign({}, s, { cara: 'QRIS' }), W); var nj = dok(N, 'penjualan');
-ok('jual 1 karung Angsa 25 kg: merkSumber "Angsa 25 kg", 25 kg, Rp380.000, modal = modal buku 25 kg × 25', !N.tolak && nj.length === 1 && nj[0].merkSumber === 'Angsa 25 kg' && nj[0].totalKg === 25 && nj[0].hargaTotal === 380000
+ok('jual 1 karung Angsa 25 kg: merkSumber "Angsa 25 kg", 25 kg, seharga katalog Angsa 25, modal = modal buku 25 kg × 25', !N.tolak && nj.length === 1 && nj[0].merkSumber === 'Angsa 25 kg' && nj[0].totalKg === 25 && nj[0].hargaTotal === hA25
   && nj[0].hppTotalSaatJual === Math.round(hitungStokKarungPerMerk()['Angsa 25 kg'].hppTerakhirPerKg * 25), J([N.tolak, nj]));
 var R = daftarBarangRetur().karung.map(function (x) { return x.kunci; }).sort();
 ok('retur tanpa nota: Angsa 50, Angsa 25 kg 25 — tidak ada lagi "Angsa 25" di buku induk', R.indexOf('Angsa|50') >= 0 && R.indexOf('Angsa 25 kg|25') >= 0 && R.indexOf('Angsa|25') < 0 && R.indexOf('Angsa 25 kg|50') < 0, J(R));
 var kk = kkIsi(); var km = function (m) { return kk.merkKarung.find(function (x) { return x.merk === m; }); };
-ok('katalog HP kasir: Angsa tanpa karung 25 kg; "Angsa 25 kg" karung 25 kg Rp380.000, tanpa 50 kg & tanpa literan; Ketan Paris tidak berubah',
-  km('Angsa').karung25 === false && km('Angsa').hargaKarung25 === 0 && km('Angsa').karung50 === true && km('Angsa 25 kg').karung25 === true && km('Angsa 25 kg').hargaKarung25 === 380000 && km('Angsa 25 kg').karung50 === false
+ok('katalog HP kasir: Angsa tanpa karung 25 kg; "Angsa 25 kg" karung 25 kg seharga katalog Angsa 25, tanpa 50 kg & tanpa literan; Ketan Paris tidak berubah',
+  km('Angsa').karung25 === false && km('Angsa').hargaKarung25 === 0 && km('Angsa').karung50 === true && km('Angsa 25 kg').karung25 === true && km('Angsa 25 kg').hargaKarung25 === hA25 && km('Angsa 25 kg').karung50 === false
   && km('Angsa 25 kg').hargaPerLiter === 0 && km('Ketan Paris').karung25 === true, J([km('Angsa'), km('Angsa 25 kg'), km('Ketan Paris')]));
 var HG = hgSemua(new Date(Date.now())).baris;
 ok('katalog harga: buku ukuran tidak ditagih harga sendiri (harganya harga induk); baris Angsa 25 kg (kemasan katalog) tetap', !HG.some(function (b) { return /25 kg$/.test(b.merk); }) && HG.some(function (b) { return b.merk === 'Angsa' && b.st.id === 'K25'; }), J(HG.filter(function (b) { return /Angsa|Perahu/.test(b.merk); }).map(function (b) { return b.merk + ' ' + b.st.id; })));
@@ -189,6 +218,12 @@ RUSAK = {
     'buku yang sudah digabung masih memisah induknya': ("Object.keys(u).forEach((n) => { if (g[n]) return; (out[u[n].induk]", "Object.keys(u).forEach((n) => { (out[u[n].induk]"),
     'gabung tanpa tanda gabungUkuran (induk tetap terpisah)': ("{ gabungUkuran: { dari: K, induk: c.induk, berat: c.berat }, keterangan:", "{ keterangan:"),
     'gabung tanpa ketukan kedua': ("if (!yakin) return { tolak: 'Gabungkan buku: '", "if (false) return { tolak: 'Gabungkan buku: '"),
+    # JI-10 (sisa bug 4 Des 2026): tebakan karcis — calon karung dari chip rak
+    'JI-10: calon karung tebakan karcis kembali ke kunci buku mentah × [50, 25]': ("const karung = rakBarang().karung.filter((c) => c.harga > 0);",
+        "const karung = []; Object.keys(hitungStokKarungPerMerk()).forEach((m) => [50, 25].forEach((b) => { const hu = (hargaKarungUtuh(m, b) || {}).perUnit || 0; if (hu > 0) karung.push({ kunci: m, nama: m, berat: b, harga: hu }); }));"),
+    'JI-10: tebakan satu karung berkunci nama induk (bukan buku ukurannya)': ("isi: [{ jalur: 'karung', kunci: c.kunci, berat: c.berat, jumlah: k }] }); });", "isi: [{ jalur: 'karung', kunci: c.nama, berat: c.berat, jumlah: k }] }); });"),
+    'JI-10: kolam kombinasi karung berkunci nama induk': ("kolam.push({ jalur: 'karung', kunci: c.kunci, berat: c.berat,", "kolam.push({ jalur: 'karung', kunci: c.nama, berat: c.berat,"),
+    'jual-inti-T1: calon kemasan tebakan karcis dari katalog harga mentah': ('  const kemasan = rakBarang().kemasan.filter((c) => c.harga > 0);', '  const kemasan = ambilHargaKemasan().filter((h) => h.hargaPerUnit > 0).map((h) => ({ kunci: kunciKemasan(h.merk, h.ukuran), nama: h.merk, ukuranKg: h.ukuran, harga: h.hargaPerUnit }));'),
     'kedatangan tidak menulis tanda indukUkuran': ("b.indukUkuran ? { indukUkuran: b.indukUkuran } : {}, b.merkPemasok ? { merkPemasok: b.merkPemasok } : {},", "{}, b.merkPemasok ? { merkPemasok: b.merkPemasok } : {},"),   # putaran 30: baris merkList membawa merkPemasok bila ada
 }
 

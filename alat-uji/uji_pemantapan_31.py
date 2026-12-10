@@ -52,8 +52,11 @@ Object.keys(KOTAK).forEach(function (n) { pasok(n, KOTAK[n]); });
 var nId = 9000; var W = { tanggal: '2026-09-20', jam: '10:00', kini: '2026-09-20T03:00:00.000Z', idUnik: function () { nId += 1; return nId; } };
 // ================= 31.1 rinci karcis: nama seharga ditanyakan =================
 var T = tebakanKarcis(700000); var G = T.filter(function (t) { return t.seharga; }); var g = G[0];
-ok('nominal 700.000: Karung 50 kg IR64 Ascent dan IR64 Elevate seharga (14.000/kg) → SATU tebakan bertanda seharga dengan 2 pilihan (bukan dua tebakan / bukan yang pertama saja); label menyebut kedua nama & "harga sama, pilih namanya"; bentuk 25 kg × 2 = kelompok sendiri',
-  G.length === 2 && G[1].pilihan.every(function (p) { return p.isi[0].berat === 25 && p.isi[0].jumlah === 2; }) && g.pilihan.length === 2 && g.tepat === true && !g.isi && J(g.pilihan.map(function (p) { return p.label; })) === J(['Karung 50 kg IR64 Ascent × 1', 'Karung 50 kg IR64 Elevate × 1']) && /harga sama, pilih namanya$/.test(g.label), J(T));
+// JI-10 (sisa bug 4 Des 2026): calon karung = chip rak. IR64 Ascent/Elevate di kotak ini cuma pernah datang 50 kg — rak tidak punya chip 25 kg-nya, jadi
+// "Karung 25 kg … × 2" (dulu kelompok seharga kedua) adalah tebakan BUNTU ("tidak ada di rak") dan tidak ditawarkan lagi. Bentuk beda = kelompok sendiri
+// tetap diuji lewat kelompokkanTebakan di bawah.
+ok('nominal 700.000: Karung 50 kg IR64 Ascent dan IR64 Elevate seharga (14.000/kg) → SATU tebakan bertanda seharga dengan 2 pilihan (bukan dua tebakan / bukan yang pertama saja); label menyebut kedua nama & "harga sama, pilih namanya"; karung 25 kg yang tidak ada di rak tidak ditebak (JI-10)',
+  G.length === 1 && !T.some(function (t) { return (t.pilihan || [t]).some(function (p) { return p.isi.some(function (x) { return x.jalur === 'karung' && x.berat === 25; }); }); }) && g.pilihan.length === 2 && g.tepat === true && !g.isi && J(g.pilihan.map(function (p) { return p.label; })) === J(['Karung 50 kg IR64 Ascent × 1', 'Karung 50 kg IR64 Elevate × 1']) && /harga sama, pilih namanya$/.test(g.label), J(T));
 ok('tebakan yang namanya tunggal tetap tebakan biasa (tanpa seharga) — Angsa 730.000 ≠ 700.000 tidak ikut', !T.some(function (t) { return !t.seharga && t.isi && t.isi[0].kunci === 'Angsa'; }) && T.every(function (t) { return t.seharga || (t.isi && t.isi.length); }));
 var TL = tebakanKarcis(25000); var gl = TL.find(function (t) { return t.seharga; });
 ok('literan 25.000: 2 L IR64 Ascent / 2 L IR64 Elevate (12.500/L) seharga → satu tebakan bertanya; Angsa 13.000/L (2 L = 26.000 → bulat −1.000 > toleransi) tidak ikut', gl && gl.pilihan.length === 2 && gl.pilihan.every(function (p) { return p.isi[0].jalur === 'literan' && p.isi[0].jumlah === 2; }), J(TL));

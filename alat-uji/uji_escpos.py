@@ -129,14 +129,14 @@ cek('label TSPL: label sempit (30 mm) — huruf tidak diperbesar, kode pendek ti
 if (typeof btoa === 'function') cek('base64: byte → teks', epBase64(new Uint8Array([0x1b, 0x40, 0x41])) === 'G0BB', epBase64(new Uint8Array([0x1b, 0x40, 0x41])));
 // ---- teks polos → garis struk (owner 21 Nov 2026: slip upah & rekap tutup hari dicetak langsung di tablet) ----
 {
-  const slip = 'TOKO BERAS M.IQBAL\nSlip upah · Hasan\n1–7 Nov 2026\n\n6 hari penuh × Rp100.000 = Rp600.000\nUpah               Rp600.000\nBonus (rajin)   +Rp50.000\nPotong kasbon     −Rp100.000\nDITERIMA           Rp550.000\n\nDibayar 7 Nov dari laci toko\n\n';
+  const slip = 'TOKO BERAS M.IQBAL\nSlip upah · Staf Contoh\n1–7 Nov 2026\n\n6 hari penuh × Rp100.000 = Rp600.000\nUpah               Rp600.000\nBonus (rajin)   +Rp50.000\nPotong kasbon     −Rp100.000\nDITERIMA           Rp550.000\n\nDibayar 7 Nov dari laci toko\n\n';
   const G = epGarisDariTeks(slip);
   cek('teks → garis: baris pertama = judul (tengah, tebal); baris kosong di ekor dibuang; baris kosong di tengah tetap', G[0].kiri === 'TOKO BERAS M.IQBAL' && G[0].tengah === true && G[0].tebal === true && G.length === 11 && G[3].kiri === '' && G[9].kiri === '' && !G[1].tengah, JSON.stringify(G.map((g) => g.kiri)));
   cek('teks → garis: "label   nilai" (satu celah dua spasi atau lebih) dipisah jadi kiri/kanan', G[5].kiri === 'Upah' && G[5].kanan === 'Rp600.000' && G[6].kiri === 'Bonus (rajin)' && G[6].kanan === '+Rp50.000' && G[8].kiri === 'DITERIMA' && G[8].kanan === 'Rp550.000', JSON.stringify(G.slice(5, 9)));
   cek('teks → garis: baris biasa (spasi tunggal) tidak dipisah', G[4].kiri === '6 hari penuh × Rp100.000 = Rp600.000' && G[4].kanan === '' && G[10].kanan === '');
   const baris = epSusun(G, { kertas: 80 }).teks;
   cek('teks dicetak: nilai rata kanan selebar kertas, tiap baris ≤ 48 huruf, semuanya ASCII', baris.every((b) => b.length <= 48 && ascii(b)) && baris.some((b) => b.length === 48 && /^Upah +Rp600\.000$/.test(b)) && baris.some((b) => b.length === 48 && /^DITERIMA +Rp550\.000$/.test(b)), JSON.stringify(baris));
-  cek('teks dicetak: tanda yang tidak ada di printer diganti padanannya (× → x, − → -, · → -, ÷ → /, ≈ → ~), bukan hilang', baris.some((b) => b.indexOf('6 hari penuh x Rp100.000 = Rp600.000') === 0) && baris.some((b) => /-Rp100\.000$/.test(b)) && baris.some((b) => b.indexOf('Slip upah - Hasan') === 0)
+  cek('teks dicetak: tanda yang tidak ada di printer diganti padanannya (× → x, − → -, · → -, ÷ → /, ≈ → ~), bukan hilang', baris.some((b) => b.indexOf('6 hari penuh x Rp100.000 = Rp600.000') === 0) && baris.some((b) => /-Rp100\.000$/.test(b)) && baris.some((b) => b.indexOf('Slip upah - Staf Contoh') === 0)
     && epAscii('Rp600.000 ÷ 6 hari ≈ Rp100.000') === 'Rp600.000 / 6 hari ~ Rp100.000', JSON.stringify(baris));
   cek('teks → garis: tiga kolom TIDAK ditebak (dicetak apa adanya); teks kosong = tanpa garis; baris kosong di depan bukan judul', epGarisDariTeks('JUDUL\na   b   c')[1].kanan === '' && epGarisDariTeks('JUDUL\na   b   c')[1].kiri === 'a   b   c'
     && epGarisDariTeks('').length === 0 && epGarisDariTeks(null).length === 0 && epGarisDariTeks('\n\n').length === 0 && epGarisDariTeks('\n  Judul dulu\nisi')[1].tengah === true && !epGarisDariTeks('\n  Judul dulu\nisi')[0].tengah);

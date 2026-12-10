@@ -172,7 +172,7 @@ Isi "PINTU": `{ id: "pintuBuku", tahun: 2025, status: "berjalan", sampai: <times
 
 | # | Kasus | Akun | Operasi · jalur | Isi | Wajib | Kenapa |
 |---|---|---|---|---|---|---|
-| 1 | ★A1 | kasir@ | create `penjualan/uji-v7-baru` | `{ id: "uji-v7-baru", tanggal: <hari ini>, hargaTotal: 1000, namaProduk: "Contoh" }` | LOLOS | nota HP kasir tetap masuk |
+| 1 | ★A1 | kasir@ | create `penjualan/uji-v7-baru` | `{ id: "uji-v7-baru", tanggal: <hari ini>, hargaTotal: 1000, namaProduk: "Contoh", jenis: "kasir_darurat_nominal", caraBayar: "Tunai" }` (sejak v29 KD-2 isinya berbentuk karcis HP penjaga — `jenis` & `caraBayar`; di v7 hasilnya sama) | LOLOS | nota HP kasir tetap masuk |
 | 2 | ★B2 | kasir@ | update `penjualan/uji-v7-nota` | `capServer` = timestamp **ketikan** | DITOLAK | cap dari jam HP tidak diterima |
 | 3 | ★K3 | kasir@ | create `piutangMutasi/uji-v7-k` | `{ id: "uji-v7-k", tipe: "bayar", tanggal: <hari ini>, nominal: 1000 }` | DITOLAK | jalur kasir.html lama dicabut |
 | 4 | ★F1 | owner@ | create `fotoBon/uji-v7-foto` | `{ id: "uji-v7-foto", idBon: "b-uji", jenis: "image/jpeg", base64: "QUJD" }` | LOLOS | owner menyimpan foto bon |

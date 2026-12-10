@@ -13,6 +13,8 @@ import { kunciPelanggan, penjualanMasihBerlaku } from '../mesin/pembantu.js';
 import { RP, tanggalPendek, LEBIH_AMBANG } from '../inti/format.js';
 import { notaDari, bayarSaatBeli } from './struk-logika.js';
 import { ajUntukNota } from './antar-logika.js';
+// B2 (owner 8 Des 2026): nama tampil pelanggan diketik → ditulis atas nama tercatatnya
+import { ntSimpan, ntTampil } from './nama-tampil-logika.js';
 
 export const GP_ALASAN = [['salah', 'Salah orang'], ['ketik', 'Salah ketik nama']];
 const gpBersih = (nm) => String(nm || '').replace(/\s+/g, ' ').trim().slice(0, 60);
@@ -23,9 +25,9 @@ export function gpPeriksa(kunci, namaBaru) {
   const rows = nota.baris; const hidup = rows.filter(penjualanMasihBerlaku);
   if (!hidup.length || hidup.length !== rows.length) return { tolak: 'Nota ini sudah dibatalkan / dirinci (seluruhnya atau sebagian) — pembelinya tidak diganti dari sini' };
   const kunciBulan = rows.map((p) => tolakKunci('penjualan', p, 'nota di bulan itu tidak diubah lagi') || tolakBukuDitutup(p, 'notanya tidak diubah lagi')).find(Boolean); if (kunciBulan) return { tolak: kunciBulan };
-  const lama = gpBersih(nota.nama); const baru = gpBersih(namaBaru);
+  const lama = gpBersih(nota.nama); const baru = gpBersih(ntSimpan(namaBaru));
   // nama yang persis sama ditolak; beda huruf besar / spasi saja BOLEH (membetulkan ejaan nama di nota itu)
-  if (lama === baru) return { tolak: baru ? 'Nama pembelinya sudah "' + baru + '"' : 'Nota ini memang tanpa nama' };
+  if (lama === baru) return { tolak: baru ? 'Nama pembelinya sudah "' + ntTampil(baru) + '"' : 'Nota ini memang tanpa nama' };
   const ids = rows.map((p) => String(p.id)); const trxId = String(nota.trxId || nota.grupNota || nota.id);
   if ((ambilRetur() || []).some((r) => ids.indexOf(String(r.notaAsalId)) >= 0)) return { tolak: 'Barang dari nota ini sudah diretur — pembelinya tidak diganti dari sini (retur & bonnya ikut nama lama). Kalau salah orang, catat ulang lewat batal nota + nota baru.' };
   if (rows.some((p) => p.tukarReturId)) return { tolak: 'Nota tukar (pengganti retur) — pembelinya tidak diganti dari sini' };

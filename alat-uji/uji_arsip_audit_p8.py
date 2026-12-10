@@ -23,7 +23,8 @@ import bundel_baru, uji_dasbor_sensus, uji_kunci_periode, uji_sisa_sensus  # noq
 AF = 'baru/js/layar/arsip-foto-logika.js'; ORP = 'baru/js/layar/omzet-perangkat-logika.js'; JC = 'baru/js/layar/jejak-cari-logika.js'; DPB = 'baru/js/layar/dasbor-publik-logika.js'
 BP = 'baru/js/layar/bon-publik-logika.js'; FB = 'baru/js/layar/foto-bon-logika.js'; AK = 'baru/js/data/akses.js'; CD = 'baru/js/data/cadangan.js'; DL = 'baru/js/layar/dasbor-logika.js'
 FNP = 'baru/js/layar/foto-nota-panel.js'   # paket C (SL-9, 2 Des 2026): kartu foto nota dijalankan di jsc (h dari dom.js, gerbang akun dari akses-layar.js)
-MODUL = bundel_baru.lengkapi(list(dict.fromkeys(uji_dasbor_sensus.MODUL + [AF, ORP, JC, DPB, BP, FB, AK, CD, 'baru/js/inti/dom.js', 'baru/js/layar/akses-layar.js', FNP])))
+AAP = 'baru/js/layar/arsip-audit-panel.js'   # TB-8: ketukan Unduh arsip foto dijalankan di jsc (penulis palsu, unduh berkas dipalsukan)
+MODUL = bundel_baru.lengkapi(list(dict.fromkeys(uji_dasbor_sensus.MODUL + [AF, ORP, JC, DPB, BP, FB, AK, CD, 'baru/js/inti/dom.js', 'baru/js/layar/akses-layar.js', FNP, AAP])))
 SUMBER = {'pages': '.github/workflows/pages.yml', 'baca': 'baru/BACA-DULU.md', 'html': 'baru/dasbor-publik.html', 'hal': 'baru/js/dasbor-publik-halaman.js', 'fb': 'baru/js/data/firebase.js',
           'rules': 'firestore.rules', 'koleksi': 'baru/js/data/koleksi.js', 'app': 'baru/js/app.js', 'stok': 'baru/js/layar/stok.js', 'menu': 'baru/js/layar/menu.js', 'dasbor': 'baru/js/layar/dasbor.js',
           'kisi': 'baru/js/layar/dasbor-kisi.js', 'index': 'baru/index.html', 'panel': 'baru/js/layar/arsip-audit-panel.js', 'fnp': 'baru/js/layar/foto-nota-panel.js', 'bundel': 'alat-uji/bundel_baru.py',
@@ -118,6 +119,61 @@ var SF = { fn: { id: '1764000000001.5', muat: 'ada', daftar: [{ id: 'f1.5', idBo
 var kTF = KF('1764000000001.5', AT, SF), kNF = KF('1764000000001.5', AN, SF), kOF = KF('1764000000001.5', AO, SF);
 ok('SL-9: foto yang sudah dimuat — tablet berhak bisa MEMPERBESAR (fnBesar) tetapi TIDAK menghapus; tablet tanpa hak tidak memperbesar; owner memperbesar & menghapus',
   /data-aksi="fnBesar"/.test(kTF) && !/fnHapus/.test(kTF) && !/data-aksi="fnBesar"/.test(kNF) && /data-aksi="fnBesar"/.test(kOF) && /fnHapus/.test(kOF) && fnBolehLihat(AT) && !fnBolehLihat(AN) && fnBolehLihat(AO), kTF.slice(0, 300));
+
+// ==================== SL-5 (8 Des 2026) · batas 6 foto per kedatangan menghitung SEMUA foto yang diketahui perangkat, bukan daftar layar saja ====================
+// Panel asli dijalankan: kotak pilih galeri (penangan 'change' di akar), pengecil foto tiruan, penyimpan tiruan yang TIDAK menambah tanda foto di cache (kiriman belum kembali).
+globalThis.AF.afIdFoto = afIdFoto; globalThis.AF.afTandaDari = afTandaDari;
+globalThis.FB.fbnSusunSimpan = fbnSusunSimpan; globalThis.FB.fbnKabarAntre = fbnKabarAntre;
+globalThis.FB.fbnKecilkan = function () { return Promise.resolve({ jenis: 'image/jpeg', base64: 'QUJD', byte: 3, lebar: 10, tinggi: 10 }); };
+var ID5 = '1764000000001.5';
+var tanda5 = function (n) { var out = []; for (var i = 1; i <= n; i++) out.push({ id: 't5-' + i, idBon: ID5, jenis: 'tunai', pemasok: 'Pemasok Tunai', tanggalBon: '2026-11-28', tanggal: '2026-11-28', jam: '08:0' + i, byte: 3 }); return out; };
+// server tiruan: foto yang tersimpan ikut terbaca lagi (seperti fotoBon sungguhan); kabarBaca = kalimat di layar saat server dibaca
+var panel5 = function (akun, bacaan, bacaGagal) {
+  var keadaan = {}; var dengar = null; var simpan = []; var nBaca = 0; var server = (bacaan || []).slice(); var kabarBaca = [];
+  var akar = { addEventListener: function (n, f) { if (n === 'change') dengar = f; }, querySelector: function () { return null; } };
+  var A = aksiPanelFotoNota({ set: function (p) { Object.assign(keadaan, p); }, st: function () { return keadaan; }, akun: function () { return akun; }, waktu: function () { return W; }, akar: akar,
+    foto: { ada: function () { return true; }, simpan: function (data) { simpan.push(String(data.id)); server.push(data); return Promise.resolve({ ok: true, data: data }); },
+      baca: function () { nBaca += 1; kabarBaca.push(keadaan.kabar); return bacaGagal ? Promise.reject(new Error('server belum menjawab dalam 15 detik')) : Promise.resolve(server.slice()); } } });
+  A.fnAmbil({ id: ID5, cara: 'galeri' });
+  return { keadaan: keadaan, simpan: simpan, server: server, kabarBaca: kabarBaca, A: A, nBaca: function () { return nBaca; },
+    pilih: function (n) { var f = []; for (var i = 0; i < n; i++) f.push({ nama: 'foto-' + i }); var el = { files: f, value: 'x' }; dengar({ target: { closest: function () { return el; } } }); drainMicrotasks(); } };
+};
+pasok('fotoTanda', K0.fotoTanda.concat(tanda5(6)));
+var P5a = panel5(AO); P5a.pilih(1);
+ok('SL-5: kedatangan sudah 6 foto bertanda, panel owner BELUM memuat foto ("lihat foto" belum diketuk) → foto ke-7 DITOLAK; kalimatnya menyebut kedatangan',
+  P5a.simpan.length === 0 && /Kedatangan ini sudah punya 6 foto/.test(P5a.keadaan.kabar || '') && P5a.keadaan.kabarAwas === true && !P5a.keadaan.fn.proses, J([P5a.simpan, P5a.keadaan.kabar]));
+pasok('fotoTanda', K0.fotoTanda.concat(tanda5(5)));
+var P5b = panel5(AO); P5b.pilih(3);
+ok('SL-5: 5 foto bertanda + 3 foto galeri sekaligus (tanda foto baru belum kembali ke cache selama putaran) → hanya 1 yang tersimpan, 2 sisanya ditolak & disebut',
+  P5b.simpan.length === 1 && /^1 foto tersimpan; sisanya tidak: Kedatangan ini sudah punya 6 foto/.test(P5b.keadaan.kabar || ''), J([P5b.simpan, P5b.keadaan.kabar]));
+pasok('fotoTanda', []);
+var foto6 = tanda5(6).map(function (t) { return Object.assign({}, t, { base64: 'QUJD' }); });
+var P5c = panel5(AT, foto6); P5c.pilih(1);
+ok('SL-5: tablet BERHAK lihat foto (tanpa tanda foto di cache) yang belum memuat daftar → foto kedatangan dibaca SEKALI sebelum putaran; 6 foto → yang ke-7 ditolak',
+  P5c.nBaca() === 1 && P5c.simpan.length === 0 && /sudah punya 6 foto/.test(P5c.keadaan.kabar || ''), J([P5c.nBaca(), P5c.simpan, P5c.keadaan.kabar]));
+var P5d = panel5(AN, foto6); P5d.pilih(2);
+ok('SL-5: tablet TANPA hak lihat tidak membaca foto (rules) — batasnya batas sesi: 2 foto tersimpan, tidak ada bacaan', P5d.nBaca() === 0 && P5d.simpan.length === 2, J([P5d.nBaca(), P5d.simpan, P5d.keadaan.kabar]));
+// SL-5 susulan (9 Des 2026): bacaan server SEKALI per kartu kedatangan — tiap ketukan tidak lagi mengunduh ulang semua foto kedatangan itu (±300 KB per foto, tunggu sampai 15 detik)
+var foto2 = foto6.slice(0, 2), foto4 = foto6.slice(0, 4), foto5 = foto6.slice(0, 5);
+var P5e = panel5(AT, foto2); P5e.pilih(1); P5e.pilih(1); P5e.pilih(1);
+ok('SL-5: tablet berhak memotret 3 lembar satu per satu → foto kedatangan dibaca dari server SEKALI (hasilnya diingat kartu), ketiganya tersimpan',
+  P5e.nBaca() === 1 && P5e.simpan.length === 3 && !P5e.keadaan.fn.proses, J([P5e.nBaca(), P5e.simpan, P5e.keadaan.kabar]));
+ok('SL-5: selama server dibaca layar menulis sedang memeriksa foto yang sudah tersimpan — bukan "Mengecilkan foto…" (foto belum dikecilkan)',
+  P5e.kabarBaca.length === 1 && /^Memeriksa foto yang sudah tersimpan/.test(P5e.kabarBaca[0] || '') && !/Mengecilkan/.test(P5e.kabarBaca[0] || ''), J(P5e.kabarBaca));
+var P5f = panel5(AT, foto4); P5f.pilih(1); P5f.pilih(1); P5f.pilih(1);
+ok('SL-5: 4 foto di server + tiga ketukan satu foto → bacaan yang diingat DITAMBAH foto yang baru tersimpan: 2 tersimpan, ketukan ketiga ditolak (6 foto), server dibaca sekali',
+  P5f.nBaca() === 1 && P5f.simpan.length === 2 && /Kedatangan ini sudah punya 6 foto/.test(P5f.keadaan.kabar || ''), J([P5f.nBaca(), P5f.simpan, P5f.keadaan.kabar]));
+var P5g = panel5(AT, foto4); P5g.pilih(1); P5g.A.fnAmbil({ id: '1764000000003.5', cara: 'galeri' }); P5g.A.fnAmbil({ id: ID5, cara: 'galeri' }); P5g.pilih(2);
+ok('SL-5: pindah ke kedatangan lain lalu kembali → kartu baru membaca server lagi (foto yang tadi tersimpan ikut terhitung): 4 + 1 + 1 = 6, foto berikutnya ditolak',
+  P5g.nBaca() === 2 && P5g.simpan.length === 2 && /^1 foto tersimpan; sisanya tidak: Kedatangan ini sudah punya 6 foto/.test(P5g.keadaan.kabar || ''), J([P5g.nBaca(), P5g.simpan, P5g.keadaan.kabar]));
+var P5h = panel5(AT, foto5); P5h.pilih(1); P5h.server.splice(0, 3); P5h.A.fnLihat({ id: ID5 }); drainMicrotasks(); P5h.pilih(1);
+ok('SL-5: "lihat foto" memuat daftar server yang baru (3 foto dihapus owner di perangkat lain) → bacaan lama dibuang, foto berikutnya tersimpan',
+  P5h.keadaan.fn.muat === 'ada' && P5h.simpan.length === 2 && P5h.nBaca() === 2 && !P5h.keadaan.fn.proses, J([P5h.nBaca(), P5h.simpan, P5h.keadaan.fn.muat, P5h.keadaan.kabar]));
+var P5i = panel5(AT, foto2, true); P5i.pilih(1); P5i.pilih(1);
+ok('SL-5: bacaan server GAGAL (sinyal lemah, lewat 15 detik) juga diingat kartu → foto kedua tidak menunggu server lagi; batasnya batas sesi, kedua foto tersimpan',
+  P5i.nBaca() === 1 && P5i.simpan.length === 2 && !P5i.keadaan.fn.proses, J([P5i.nBaca(), P5i.simpan, P5i.keadaan.kabar]));
+pasok('fotoTanda', K0.fotoTanda);
+ok('SL-5: afIdFoto = id tanda foto satu kedatangan (data kotak dikembalikan)', J(afIdFoto('1764000000002.5')) === J(['9001.5']) && afIdFoto(ID5).length === 0);
 
 // ==================== ORP · OMZET PER PERANGKAT (B13) ====================
 ok('ORP: label = perangkat pencatat; kasir darurat tanpa nama; tanpa keterangan = tidak tercatat', orpLabel({ perangkat: ' Mac Owner ' }) === 'Mac Owner' && orpLabel({ asalDarurat: true }) === 'kasir darurat' && orpLabel({}) === ORP_TANPA);
@@ -220,6 +276,36 @@ ok('DPB: pesan WhatsApp — tautan, berlaku sampai, jangan disebarkan', /https:\
 var PR = dpbPratinjau(['omzet', 'kas'], KINI);
 ok('DPB: kg berpemisah ribuan (18.198,3 kg), kosong = —', dpbKgTeks(18198.34) === '18.198,3 kg' && dpbKgTeks(5) === '5 kg' && dpbKgTeks(null) === '—');
 ok('DPB: pratinjau sebelum dibuat = angka yang akan dibekukan (bagian dicentang saja)', PR.baris.length === 2 && /^Omzet Desember 2026/.test(PR.baris[0][0]) && PR.baris[1][0] === 'Kas & rekening', J(PR.baris));
+// ==================== TB-8 · Unduh arsip foto: hasil tulis tanda foto lama diperiksa ====================
+// aaUnduhFoto dijalankan apa adanya: sumber = server (setelSumber firestore), bacaFotoBulan & tulis dipalsukan; unduh berkas (Blob/URL/<a>) dipalsukan lalu dipulihkan.
+(function () {
+  var simpan = { AF: globalThis.AF, DPB: globalThis.DPB, buat: document.createElement, body: document.body, waktuTunda: globalThis.setTimeout };
+  globalThis.AF = { afNamaBulan: afNamaBulan, afBerkasArsip: afBerkasArsip, afSusunTandaKurang: afSusunTandaKurang, afKabarSesudahUnduh: afKabarSesudahUnduh, afKedatangan: afKedatangan };
+  globalThis.DPB = { dpbBagianBawaan: dpbBagianBawaan, DPB_HARI_BAWAAN: DPB_HARI_BAWAAN };
+  globalThis.Blob = function (a) { this.size = String(a[0]).length; }; globalThis.URL = { createObjectURL: function () { return 'blob:uji'; }, revokeObjectURL: function () {} };
+  document.createElement = function () { return { click: function () {} }; }; document.body = { appendChild: function () {}, removeChild: function () {} }; globalThis.setTimeout = function () {};
+  setelSumber('firestore', 'uji TB-8');
+  var foto = function (n) { var a = []; for (var i = 0; i < n; i++) a.push(Object.assign({}, FD, { id: String(7000 + i) + '.5', idBon: '1764000000001.5', tanggal: '2026-11-28', jam: '07:00', pemasok: 'Pemasok Tunai' })); return a; };
+  var unduh = function (fotos, cara) {
+    var S = {}; var kiriman = []; var set = function (p) { Object.assign(S, p); };
+    var tulis = function (r) { kiriman.push(r); if (cara === 'tolak') { set({ kabar: 'DITOLAK: izin ditolak server (uji)', kabarAwas: true }); return Promise.resolve(false); }
+      set(Object.assign({}, r.patch || {}, { kabar: kabarKiriman(cara === 'antre' ? { antre: true } : {}, (r.patch && r.patch.kabar) || 'Tersimpan') })); return Promise.resolve(true); };
+    var A = aksiPanelArsipAudit({ set: set, st: function () { return S; }, tulis: tulis, waktu: function () { return W; }, kini: function () { return KINI; }, akun: function () { return { jenis: 'owner', peran: 'owner' }; },
+      opsi: { bacaFotoBulan: function () { return Promise.resolve(fotos); } } });
+    var galat = null; A.aaUnduhFoto({ key: '2026-11' }).catch(function (e) { galat = String(e && e.message || e); }); drainMicrotasks();
+    return { kabar: String(S.kabar || ''), awas: S.kabarAwas, kiriman: kiriman, galat: galat };
+  };
+  try {
+    var Rt = unduh(foto(3), 'tolak'), Ra = unduh(foto(3), 'antre'), Rk = unduh(foto(3), 'beres'), Rb = unduh(foto(250), 'beres'), Rs = unduh([FOTO[0]], 'beres');
+    ok('TB-8 tanda foto lama DITOLAK server: kabar AWAS, menyebut "BELUM terdaftar" + sebab penolakannya, TIDAK menyebut "didaftarkan"', !Rt.galat && Rt.kiriman.length === 1 && Rt.awas === true && /BELUM terdaftar/.test(Rt.kabar) && /DITOLAK: izin ditolak server/.test(Rt.kabar) && !/didaftarkan/.test(Rt.kabar) && /^Arsip foto November 2026 diunduh/.test(Rt.kabar), J(Rt));
+    ok('TB-8 tanda foto lama masih ANTRE: kabar menyebut "menunggu server" (tidak ditimpa kalimat sukses polos)', !Ra.galat && Ra.awas === false && /Tersimpan di perangkat, menunggu server — 3 foto lama didaftarkan/.test(Ra.kabar), J(Ra));
+    ok('TB-8 tanda foto lama tersimpan: "3 foto lama didaftarkan", tidak awas', !Rk.galat && Rk.awas === false && / · 3 foto lama didaftarkan — kini ikut hitungan/.test(Rk.kabar) && !/menunggu server/.test(Rk.kabar), J(Rk));
+    ok('TB-8 250 foto lama: sekali kirim 200 tanda, kalimat menyebut 50 foto lama lagi & unduh sekali lagi', !Rb.galat && Rb.kiriman.length === 1 && Rb.kiriman[0].dokumen.length === AF_TANDA_MAKS && Rb.kiriman[0].sisa === 50 && /200 foto lama didaftarkan/.test(Rb.kabar) && /50 foto lama lagi belum didaftarkan — unduh arsip bulan ini sekali lagi/.test(Rb.kabar), J([Rb.kabar, Rb.kiriman[0] && Rb.kiriman[0].dokumen.length]));
+    ok('TB-8 semua foto sudah bertanda: tidak menulis, kabar = kalimat unduh saja', !Rs.galat && Rs.kiriman.length === 0 && Rs.awas === false && /^Arsip foto November 2026 diunduh: 1 foto/.test(Rs.kabar) && !/didaftarkan|BELUM/.test(Rs.kabar), J(Rs));
+  } catch (e) { gagal.push('TB-8 JATUH: ' + (e && e.message) + ' ' + String(e && e.stack).slice(0, 300)); }
+  setelSumber('cadangan', 'kotak pasir'); globalThis.AF = simpan.AF; globalThis.DPB = simpan.DPB; delete globalThis.Blob; delete globalThis.URL;
+  document.createElement = simpan.buat; document.body = simpan.body; globalThis.setTimeout = simpan.waktuTunda;
+})();
 print(JSON.stringify({ lulus: lulus, gagal: gagal }));
 })();
 """
@@ -254,6 +340,11 @@ RUSAK = [
     ('foto: nota kas kecil yang sudah berfoto tetap dihitung', AF, " && !(Array.isArray(h.fotoNota) && h.fotoNota.length))", ")"),
     ('foto: kedatangan bertanda tetap dihitung belum', AF, "const belum = semua.filter((x) => !x.nFoto);", "const belum = semua.slice();"),
     ('foto: tanda kurang menulis ulang yang sudah ada', AF, "filter((f) => f && f.id !== undefined && !ada[String(f.id)])", "filter((f) => f && f.id !== undefined)"),
+    # TB-8: unduh arsip foto melaporkan tanda foto lama apa adanya
+    ('TB-8: hasil tulis tanda foto lama diabaikan (selalu dianggap tersimpan)', AAP, "const ok = T.kosong || await o.tulis(T);", "if (!T.kosong) await o.tulis(T); const ok = true;"),
+    ('TB-8: kabar penulis (antre "menunggu server") ditimpa kalimat sukses', AF, "return { kabar: kabarBerkas + ' · ' + String(tulis.kabar || T.patch.kabar), kabarAwas: false };", "return { kabar: kabarBerkas + ' · ' + T.patch.kabar, kabarAwas: false };"),
+    ('TB-8: tanda ditolak tanpa awas', AF, "belum memasukkannya — ' + String((tulis && tulis.kabar) || 'tidak tersimpan'), kabarAwas: true };", "belum memasukkannya — ' + String((tulis && tulis.kabar) || 'tidak tersimpan'), kabarAwas: false };"),
+    ('TB-8: sisa foto lama di atas 200 tidak disebut', AF, "+ (sisa ? ' · ' + sisa + ' foto lama lagi belum didaftarkan — unduh arsip bulan ini sekali lagi' : '')", "+ ''"),
     ('foto: berkas arsip tanpa escape nama', AF, ".replace(/&/g, '&amp;').replace(/</g, '&lt;')", ".replace(/&/g, '&amp;').replace(/@@@/g, '&lt;')"),
     ('LH-4: karcis darurat yang dirinci dihitung ke perangkat perinci', ORP, "const L = orpLabel(p, semua);", "const L = orpLabel(p);"),
     ('LH-4: kartu tidak membawa karcis asli ke label', ORP, "const J = orpJumlah(nota, semua);", "const J = orpJumlah(nota);"),
@@ -277,6 +368,17 @@ RUSAK = [
     ('SL-9: tombol lihat tablet kembali bergantung jumlah tanda foto (tablet tidak membacanya → tombol tak pernah tampil)', FNP, "        : !owner && lihat && F.muat !== 'ada' && F.muat !== 'muat' ? h`", "        : !owner && lihat && F.muat !== 'ada' && F.muat !== 'muat' && K.nFoto ? h`"),
     ('SL-9: tombol hapus foto memakai hak lihat (tablet bisa menghapus)', FNP, "${owner && !f.antre ? h`<div class=\"kaca-btn kecil", "${lihat && !f.antre ? h`<div class=\"kaca-btn kecil"),
     ('SL-9: hak lihat dari peran saja (bukan tanda hakFotoNota akun)', FNP, "export const fnBolehLihat = (a) => !bukanOwner(a) || !!(a && a.hakFotoNota === true);", "export const fnBolehLihat = (a) => !bukanOwner(a) || !!(a && a.peran === 'ben');"),
+    ('SL-5: batas foto kembali menghitung daftar layar saja', FNP, "const r = FB.fbnSusunSimpan(bon, hasil, waktu(), sudahAda(), antre);", "const r = FB.fbnSusunSimpan(bon, hasil, waktu(), (st().fn || {}).daftar || [], antre);"),
+    ('SL-5: batas foto = terbesar dari daftar layar & jumlah tanda (bukan gabungan id)', FNP, "const r = FB.fbnSusunSimpan(bon, hasil, waktu(), sudahAda(), antre);", "const r = FB.fbnSusunSimpan(bon, hasil, waktu(), new Array(Math.max(((st().fn || {}).daftar || []).length, (AF.afKedatangan(K.id) || {}).nFoto || 0)), antre);"),
+    ('SL-5: tablet berhak lihat tidak membaca foto sebelum putaran', FNP, "const perluBaca = fotoServer() && bukanOwner(ak()) && fnBolehLihat(ak()) && (st().fn || {}).muat !== 'ada' && !Array.isArray((st().fn || {}).idServer);", "const perluBaca = false;"),
+    ('SL-5 susulan: hasil baca server tidak disimpan di kartu (tiap ketukan membaca ulang & bacaannya hilang)', FNP, "ubah(F.id, { idServer: ids }); ", ""),
+    ('SL-5 susulan: tiap ketukan membaca server lagi walau bacaannya sudah diingat', FNP, " && (st().fn || {}).muat !== 'ada' && !Array.isArray((st().fn || {}).idServer);", " && (st().fn || {}).muat !== 'ada';"),
+    ('SL-5 susulan: bacaan gagal tidak diingat (tiap foto menunggu server sampai 15 detik lagi)', FNP, "catch (e) { ids = []; }", "catch (e) { ids = null; }"),
+    ('SL-5 susulan: selama membaca server layar menulis "Mengecilkan foto…"', FNP, "perluBaca ? 'Memeriksa foto yang sudah tersimpan untuk kedatangan ini…' : 'Mengecilkan foto…'", "'Mengecilkan foto…'"),
+    ('SL-5 susulan: "lihat foto" tidak membuang bacaan server yang lama (foto yang sudah dihapus tetap terhitung)', FNP, "daftar: d || [], idServer: null, pesan:", "daftar: d || [], pesan:"),
+    ('SL-5 susulan: kartu kedatangan baru mewarisi bacaan server kartu sebelumnya (foto yang tadi tersimpan tidak terhitung)', FNP, "{ id: String(id), muat: 'belum', daftar: [], pesan: '' }; set({ fn:", "{ id: String(id), muat: 'belum', daftar: [], pesan: '', idServer: (st().fn || {}).idServer }; set({ fn:"),
+    ('SL-5: foto yang tersimpan di putaran tidak dicatat (kabar tanpa jumlah tersimpan)', FNP, "      tersimpan.add(String((x && x.data ? x.data : r.data).id));\n", ""),
+    ('SL-5: id tanda foto kedatangan lain ikut', AF, "filter((t) => t && String(t.idBon) === String(idBon) && t.id !== undefined", "filter((t) => t && t.id !== undefined"),
     ('akses: karyawan boleh memotret nota', AK, "export const FOTO_STAF = ['ben'];", "export const FOTO_STAF = ['ben', 'karyawan'];"),
     ('akses: foto nota kas kecil dari tablet diterima', AK, "return ID_KEDATANGAN_SAH.test(String(d.idBon || '')) && typeof d.idBon === 'string' && ", "return typeof d.idBon === 'string' && "),
 ]

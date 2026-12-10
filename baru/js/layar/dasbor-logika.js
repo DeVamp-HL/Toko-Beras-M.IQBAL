@@ -2,7 +2,7 @@
 //
 // "Dalam 10 detik owner tahu": HARI INI · BULAN INI · STOK & WADAH · PIUTANG & UTANG PEMASOK yang jatuh tempo · PEMICU biaya yang naik.
 // ATURAN: TIDAK ADA RUMUS UANG BARU di sini. Tiap angka diambil apa adanya dari fungsi yang sudah dipakai layar lain (satu sumber):
-//   hari ini  → rekapHari (Laporan › Harian) · saldoKantong (Uang › Pindah uang) · daftarKarcis (Jual › Karcis kasir)
+//   hari ini  → rekapHari (Laporan › Harian) · ugIsiSekarang (Uang › Pindah uang) · daftarKarcis (Jual › Karcis kasir)
 //   bulan ini → kendaliBulan · titikImpas · pemicuBiaya · peringatanBiaya (Laporan › Biaya; laba bersih = mesin yang sama dengan Laporan › Laba)
 //   stok      → daftarBarang (Stok › Gudang) · susunWadah + wbCekHari hari tutup aktif (Stok › Wadah literan; cek wadah di Tutup hari)
 //   tagihan   → semuaBon (Pelanggan › Bon) · susunBon pemasok (Harga & Pemasok › Bon pemasok › Jatuh tempo)
@@ -17,7 +17,7 @@ import { hariIniIso, tanggalPendek, tanggalTutupAktif, geserBulan } from '../int
 import { RP } from '../inti/format.js';
 import { rekapHari, hariTerakhir, daftarMinggu, daftarBulan, lpPertama, lpHariRentang, merekBulan, merekTeratas } from './laporan-logika.js';
 import { kendaliBulan, titikImpas, pemicuBiaya, peringatanBiaya } from './kendali-biaya-logika.js';
-import { saldoKantong, ugNamaTempat, ksHari, ugSetor, ugTambahHari } from './uang-logika.js';
+import { ugIsiSekarang, ugNamaTempat, ksHari, ugSetor, ugTambahHari } from './uang-logika.js';
 // owner 26 Nov 2026 (kas & rekening): awal hari semua tempat (buku kas harian) & cocok rekening — APA ADANYA dari kas-rekening-logika (Laporan › Harian, Uang › Rekening)
 import { khPosisi, crRingkas } from './kas-rekening-logika.js';
 import { daftarKarcis } from './karcis-logika.js';
@@ -87,6 +87,8 @@ import { identitasUsaha } from './laporan-logika.js';
 import { sgMasukHari, sgProduksiDeret, sgPesananRp } from './stok-pantau-logika.js';
 // paket P4 (owner 27 Nov 2026): kelompok tambahan beli4
 import { pbBukuPembelian, pbPemasokBulan, pbUmurUtang, pbBebanGudang } from './pembelian-logika.js';
+// B2 (owner 8 Des 2026): nama pelanggan yang sudah diganti tampil dengan nama barunya (tujuan tetap per kunci nama tercatat)
+import { ntTampil } from './nama-tampil-logika.js';
 
 export const DB_RENTANG = [['hari', 'Hari'], ['minggu', 'Minggu'], ['bulan', 'Bulan']];
 DB_RENTANG.push(['tahun', 'Tahun']);   // P3 B98 (owner 27 Nov 2026): 12 batang bulanan
@@ -100,7 +102,7 @@ const DB_JATUH = ['janjiLewat', 'macet', 'perluTagih'];
  *  + pembanding periode sebelumnya (dbPeriode — angka kartu Periode); awal = uang toko sebelum hari pertama rentang. Kas per tempat, kas kecil, setor, rekening &
  *  karcis = posisi SEKARANG (tidak bisa disaring; disebut di kartu). */
 export function dbHariIni(kini, SR) {
-  const iso = hariIniIso(kini); const sar = !!(SR && !SR.bawaan); const R = sar ? lpRekapRentang(SR.dari, SR.sampai) : rekapHari(iso); const S = saldoKantong(); const KC = daftarKarcis(kini);
+  const iso = hariIniIso(kini); const sar = !!(SR && !SR.bawaan); const R = sar ? lpRekapRentang(SR.dari, SR.sampai) : rekapHari(iso); const S = ugIsiSekarang(); const KC = daftarKarcis(kini);
   const awalIso = sar ? ugTambahHari(SR.dari, -1) : ugTambahHari(iso, -1);
   const P = sar ? dbCoba(() => dbPeriode({ id: SR.id, dari: SR.dari, sampai: SR.sampai }, kini)) : null;
   return {
@@ -171,7 +173,7 @@ export function dbTagihan(kini) {
   const SB = semuaBon(kini); const bon = SB.filter((b) => b.sisa > 0);
   const perStatus = DB_STATUS_BON.map((s) => { const d = bon.filter((b) => b.status === s); return { status: s, kata: KATA_STATUS[s], n: d.length, rp: d.reduce((a, b) => a + b.sisa, 0), jatuh: DB_JATUH.indexOf(s) >= 0 }; });
   const jatuh = bon.filter((b) => DB_JATUH.indexOf(b.status) >= 0).sort((a, b) => DB_JATUH.indexOf(a.status) - DB_JATUH.indexOf(b.status) || b.sisa - a.sisa)
-    .map((b) => ({ kunci: b.kunci, nama: b.nama, sisa: b.sisa, kata: b.cap, ket: b.ket, tujuan: { ke: 'pelanggan', keluarga: 'bon', orang: b.kunci } }));
+    .map((b) => ({ kunci: b.kunci, nama: ntTampil(b.nama), sisa: b.sisa, kata: b.cap, ket: b.ket, tujuan: { ke: 'pelanggan', keluarga: 'bon', orang: b.kunci } }));
   const BP = bpSusunBon(kini); const jauh = BP.bon.filter((b) => b.status === 'jauh'); const satuBon = (b) => ({ id: b.id, pemasok: b.pemasok, sisa: b.sisa, tempoTeks: b.tempoTeks, tanggal: b.tanggal, tujuan: { ke: 'harga', keluarga: 'bon', pemasok: b.pemasok } });
   const FP = fkPengingat(kini); const tujuF = { ke: 'pelanggan', keluarga: 'usaha', tab: 'faktur' };
   const COD = ajCodBelumSetor(hariIniIso(kini), true); const AJD = ajDaftar(hariIniIso(kini), '');
@@ -179,10 +181,10 @@ export function dbTagihan(kini) {
   const DEKAT = poDaftarAktif('').filter((o) => o.tanggalKirim && poHariKe(o.tanggalKirim) - hP <= 2);
   let STP = []; try { STP = poCekStok(isoP, daftarBarang()).filter((x) => x.awas); } catch (e) { STP = []; }
   return {
-    pesanan: { nIngat: ING.length, ingat: ING.slice(0, 4).map((x) => ({ id: x.jadwal.id + ':' + x.tanggal, nama: x.jadwal.nama, ket: x.kata + ' · ' + x.jadwal.isi, tanggal: x.tanggal, awas: x.hariLagi <= 0, tujuan: tujuP })),
-      nDekat: DEKAT.length, dekat: DEKAT.slice(0, 4).map((o) => ({ id: o.id, nama: o.nama, ket: 'kirim ' + tanggalPendek(o.tanggalKirim) + ' · ' + o.isi + (o.dp > 0 ? ' · DP' : ''), rp: o.nilai, tujuan: tujuP })),
+    pesanan: { nIngat: ING.length, ingat: ING.slice(0, 4).map((x) => ({ id: x.jadwal.id + ':' + x.tanggal, nama: ntTampil(x.jadwal.nama), ket: x.kata + ' · ' + x.jadwal.isi, tanggal: x.tanggal, awas: x.hariLagi <= 0, tujuan: tujuP })),
+      nDekat: DEKAT.length, dekat: DEKAT.slice(0, 4).map((o) => ({ id: o.id, nama: ntTampil(o.nama), ket: 'kirim ' + tanggalPendek(o.tanggalKirim) + ' · ' + o.isi + (o.dp > 0 ? ' · DP' : ''), rp: o.nilai, tujuan: tujuP })),
       stok: STP.slice(0, 3).map(poKataStok), sumber: 'Jual › Pesanan', tujuan: tujuP },
-    antar: { cod: COD.map((x) => ({ noSJ: x.noSJ, nama: x.nama, pengantar: x.pengantar, sisa: x.sisa, tanggal: x.tanggal, lewat: x.lewat, tujuan: { ke: 'pelanggan', keluarga: 'bon', orang: kunciPelanggan(x.nama) } })),
+    antar: { cod: COD.map((x) => ({ noSJ: x.noSJ, nama: ntTampil(x.nama), pengantar: x.pengantar, sisa: x.sisa, tanggal: x.tanggal, lewat: x.lewat, tujuan: { ke: 'pelanggan', keluarga: 'bon', orang: kunciPelanggan(x.nama) } })),
       rpCod: COD.reduce((a, x) => a + x.sisa, 0), kalimat: ajKalimatCod(COD), nJalan: AJD.jalan.length, nGagal: AJD.gagal.length, sumber: 'Jual › Antar' },
     faktur: { n: FP.daftar.length, rpLewat: FP.lewat, rpSegera: FP.segera, nLewat: FP.daftar.filter((f) => f.status === 'lewat').length, sumber: 'Pelanggan › Usaha › Faktur', tujuan: tujuF,
       daftar: FP.daftar.slice(0, 4).map((f) => ({ no: f.no, nama: f.nama, sisa: f.sisa, ket: fkTeksTempo(f), awas: f.status === 'lewat', tujuan: tujuF })) },

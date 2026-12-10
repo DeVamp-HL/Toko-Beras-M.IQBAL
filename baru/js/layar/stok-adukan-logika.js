@@ -196,11 +196,15 @@ export function rincianAdukan(batch) {
   const p1 = adPertama(baris); const jenis = adJenisProduksi(p1); const stokM = ingatStokKemasan();
   const kgMasuk = adB3((p1.kgDipakai || 0) + (p1.kgKemasanDipakai || 0)); const kgJadi = adB3(baris.reduce((a, x) => a + (x.ukuranKemasan || 0) * (x.jumlahUnit || 0), 0));
   const bahanRp = (p1.hppSumberPerKgDipakai || 0) * kgMasuk; const kantongRp = baris.reduce((a, x) => a + (x.biayaKemasan || 0), 0); const upahRp = baris.reduce((a, x) => a + (x.upahRepacking || 0), 0); const total = adTotal(baris);
-  const hasil = baris.map((x) => { const st = stokM[kunciKemasan(x.namaProduk, x.ukuranKemasan)] || {}; const sisa = st.sisaUnit || 0; const kurang = Math.max(0, (x.jumlahUnit || 0) - sisa);
-    return { id: x.id, nama: x.namaProduk || '', ukuran: x.ukuranKemasan, unit: x.jumlahUnit || 0, hppPerUnit: x.hppPerUnit || 0, bagian: (x.hppPerUnit || 0) * (x.jumlahUnit || 0), kantong: x.kantongJenis ? adLabelKantong(x.kantongJenis) + (x.kantongJumlah ? ' × ' + x.kantongJumlah : '') : 'tanpa kantong', sisaKini: sisa, kurangBilaDihapus: kurang }; });
-  const tersangkut = hasil.filter((x) => x.kurangBilaDihapus > 0);
+  // SCM-4: hapus mencabut SEMUA baris seadukan sekaligus — baris hasil berkunci sama (nama + ukuran sama, kantong beda; sah) dijumlah per kunci dulu
+  // sebelum dibandingkan dengan sisa buku kemasan. Dulu tiap baris (10) dibanding sisa (15) → lolos, padahal yang dicabut 20.
+  const perKunci = {}; baris.forEach((x) => { const k = kunciKemasan(x.namaProduk, x.ukuranKemasan); if (!perKunci[k]) perKunci[k] = { nama: x.namaProduk || '', ukuran: x.ukuranKemasan, unit: 0 }; perKunci[k].unit += x.jumlahUnit || 0; });
+  Object.keys(perKunci).forEach((k) => { const P = perKunci[k]; P.sisa = (stokM[k] || {}).sisaUnit || 0; P.kurang = Math.max(0, P.unit - P.sisa); });
+  const hasil = baris.map((x) => { const P = perKunci[kunciKemasan(x.namaProduk, x.ukuranKemasan)];
+    return { id: x.id, nama: x.namaProduk || '', ukuran: x.ukuranKemasan, unit: x.jumlahUnit || 0, hppPerUnit: x.hppPerUnit || 0, bagian: (x.hppPerUnit || 0) * (x.jumlahUnit || 0), kantong: x.kantongJenis ? adLabelKantong(x.kantongJenis) + (x.kantongJumlah ? ' × ' + x.kantongJumlah : '') : 'tanpa kantong', sisaKini: P.sisa, kurangBilaDihapus: P.kurang }; });
+  const tersangkut = Object.keys(perKunci).map((k) => perKunci[k]).filter((P) => P.kurang > 0);
   const takBisa = jenis === 'rework' ? 'hasil rework dari karantina — keputusannya ada di tab Karantina, bukan di sini' : jenis === 'gabungKarung' ? 'catatan lama gabung-karung (Agu 2026) sengaja dibiarkan' : jenis !== 'adukan' ? 'bukan adukan' : '';
-  const takBisaHapus = takBisa || (tersangkut.length ? tersangkut.map((x) => x.nama + ' ' + adUkuranTeks(x.ukuran) + ' kg: ' + x.kurangBilaDihapus + ' dari ' + x.unit + ' unit sudah terjual/terpakai').join('; ') + ' — kalau dihapus stok kemasan jadi minus; koreksi biayanya saja' : '');
+  const takBisaHapus = takBisa || (tersangkut.length ? tersangkut.map((P) => P.nama + ' ' + adUkuranTeks(P.ukuran) + ' kg: ' + P.kurang + ' dari ' + P.unit + ' unit sudah terjual/terpakai').join('; ') + ' — kalau dihapus stok kemasan jadi minus; koreksi biayanya saja' : '');
   const riwayat = semua.filter((x) => x.koreksiDari || x.dikoreksiOleh).sort((a, b) => String(a.dikoreksiPada || '').localeCompare(String(b.dikoreksiPada || ''))).filter((x) => x.koreksiDari)
     .map((x) => ({ pada: waktuSetempat(x.dikoreksiPada), alasan: x.alasanKoreksi || '', hppPerUnit: x.hppPerUnit || 0, nama: (x.namaProduk || '') + ' ' + adUkuranTeks(x.ukuranKemasan) + ' kg' }));
   return { batch: String(batch), tanggal: p1.tanggal || '', jam: p1.jam || '', jenis, bahanTeks: jenis === 'rework' ? 'dari karantina (' + (p1.catatan || '') + ')' : adTeksBahan(p1), hasilTeks: adTeksHasil(baris), jumlahBaris: p1.jumlahBaris || baris.length, barisBerlaku: baris.length,

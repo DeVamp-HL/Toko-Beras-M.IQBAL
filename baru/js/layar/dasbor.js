@@ -193,7 +193,8 @@ export function pasangDasbor(akar, opsi) {
   function barisPph(X) {
     if (!X) return ''; if (X.galat && !X.keadaan) return '<div class="ket awas-teks" data-k="db-pph">PPh final gagal dihitung: ' + esc(X.galat) + '</div>';
     const isi = { judul: X.nama + ' · ' + (D.bulan ? D.bulan.nama : ''), baris: [['Perkiraan', X.n === null ? 'belum bisa dihitung' : RP(X.n)], ['Anggaran', X.anggaran > 0 ? RP(X.anggaran) + ' sebulan' : 'belum diatur (Laporan › Biaya › Atur)'], ['Lampu', DB_KATA_LAMPU[X.lampu] + (X.lampu === 'tanpa' ? '' : ' · ' + X.lampuTeks)]]
-      .concat(X.proyeksi !== null ? [['Perkiraan sebulan', RP(X.proyeksi)]] : []).concat([['Sudah disetor', RP(X.setor)], ['Sisihkan', X.sisihkan === null ? '—' : RP(X.sisihkan)]]).concat(X.diBiaya ? [['Sudah dicatat di uang keluar', RP(X.diBiaya) + ' (sudah ikut biaya toko)']] : []),
+      .concat(X.proyeksi !== null ? [['Perkiraan sebulan', RP(X.proyeksi)]] : []).concat([['Sudah disetor', RP(X.setor)], ['Sisihkan', X.sisihkan === null ? '—' : RP(X.sisihkan)]]).concat(X.diBiaya ? [['Sudah dicatat di uang keluar', RP(X.diBiaya) + ' (sudah ikut biaya toko' + (X.diBiayaSebut ? ' · dianggap PPh: ' + X.diBiayaSebut : '') + ')']] : [])
+      .concat(X.bukanPph ? [['Pajak lain (bukan PPh)', X.bukanPph + ' — tidak dihitung sebagai PPh']] : []),
       tujuan: X.tujuan, ke: 'Laporan › Pajak', catatan: X.label + ' · ' + X.ket };
     return '<div class="db-sub" data-k="db-pph-sub">Pos sisihan · di luar biaya & laba bersih</div><div class="db-baris db-ketuk' + (X.lampu === 'merah' ? ' awas-teks' : '') + '" data-k="db-pph"' + daftar('bulan:pph', isi) + '><span class="db-nama"><i class="db-lampu ' + esc(X.lampu) + '"></i>' + esc(X.nama) + '</span><span class="ket">'
       + esc(X.n === null ? 'belum bisa diperkirakan' : 'sisihkan ' + RP(X.sisihkan)) + '</span><span class="db-nilai angka">' + esc(X.n === null ? '—' : dbRpPendek(X.n)) + ' ›</span></div>';
@@ -630,7 +631,8 @@ export function pasangDasbor(akar, opsi) {
     const pita = '<div class="pita db-rentang" data-k="db-rapor-pita">' + [['laba', 'Laba'], ['kas', 'Kas']].map(([id, nm]) => '<div class="seg' + (id === R.mode ? ' aktif' : '') + '" data-db-rapor="' + id + '">' + nm + '</div>').join('') + '</div>';
     const baris = R.baris.concat(R.mode === 'laba' ? R.sekarang : []).map((b) => {
       const arah = b.membaik === null || b.membaik === undefined ? '' : b.membaik ? ' db-naik' : ' db-turun';
-      const isi = { judul: b.nama + ' · ' + R.nama, baris: [[R.nama + (b.perkiraan ? ' (sampai hari ini)' : ''), b.iniTeks]].concat(b.perkiraan ? [['Perkiraan sebulan', b.perkiraanTeks]] : []).concat(b.laluTeks !== undefined ? [[R.namaLalu, b.laluTeks], ['Perubahan', b.ubahTeks || '—']] : [])
+      // lintas-beda-hitung-T2 (sisa bug 4 Des 2026): laba bersih bulan berjalan = gaji & tagihan SEBULAN PENUH, bukan "sampai hari ini" — dua baris, labelnya jujur
+      const isi = { judul: b.nama + ' · ' + R.nama, baris: (b.sampaiTeks ? [[R.nama + ' (gaji & tagihan sebulan penuh)', b.iniTeks], ['Sampai hari ini', b.sampaiTeks]] : [[R.nama + (b.perkiraan ? ' (sampai hari ini)' : ''), b.iniTeks]]).concat(b.perkiraan ? [['Perkiraan sebulan', b.perkiraanTeks]] : []).concat(b.laluTeks !== undefined ? [[R.namaLalu, b.laluTeks], ['Perubahan', b.ubahTeks || '—']] : [])
         .concat(b.rpTeks ? [['Rupiah', b.rpTeks]] : []).concat(b.targetTeks ? [['Target owner', b.targetTeks + (b.lampuKata ? ' · ' + b.lampuKata : '')]] : [])
         .concat(b.catatan ? [['Sebab', b.catatan.sebab || '—'], ['Tindakan', b.catatan.tindakan || '—']] : []), tujuan: b.tujuan || R.tujuan, ke: b.tujuan ? 'layarnya' : R.sumber, catatan: b.ket || '' };
       return '<div class="db-baris db-ketuk db-rapor-baris' + (b.lampu === 'merah' ? ' awas-teks' : '') + '"' + daftar('rapor:' + R.mode + ':' + b.id, isi) + '><span class="db-nama">' + (b.lampu && b.lampu !== 'tanpa' ? '<i class="db-lampu ' + esc(b.lampu) + '"></i>' : '') + esc(b.nama) + '</span>'

@@ -59,7 +59,12 @@ function morfSimpul(lama, baru) {
   const fokus = document.activeElement === lama;
   Array.from(lama.attributes).forEach((a) => { if (!baru.hasAttribute(a.name)) lama.removeAttribute(a.name); });
   Array.from(baru.attributes).forEach((a) => { if (fokus && a.name === 'value') return; if (lama.getAttribute(a.name) !== a.value) lama.setAttribute(a.name, a.value); });
-  if ((lama.nodeName === 'INPUT' || lama.nodeName === 'TEXTAREA') && !fokus) { const v = baru.getAttribute('value') || ''; if (lama.value !== v) lama.value = v; }
+  // KD-5 (8 Des 2026): isi TEXTAREA = teks anaknya, bukan atribut value (tidak ada). Dulu v = '' dan kotak panjang yang tidak sedang diketik tampak
+  // KOSONG sesudah gambar ulang — catatan lama yang ditambah satu kalimat tersimpan hanya kalimat itu. INPUT tetap mengikuti atribut value.
+  if ((lama.nodeName === 'INPUT' || lama.nodeName === 'TEXTAREA') && !fokus) {
+    const v = lama.nodeName === 'TEXTAREA' ? baru.textContent : (baru.getAttribute('value') || '');
+    if (lama.value !== v) lama.value = v;
+  }
   morfAnak(lama, baru);
 }
 

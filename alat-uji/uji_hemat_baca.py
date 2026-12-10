@@ -1344,12 +1344,20 @@ function where(f, op, v) { return { where: [f, op, v] }; } function orderBy(f, a
 function onSnapshot(ref, a, b, c) { var opsi = a && typeof a === 'object' ? a : null; var cb = typeof a === 'function' ? a : b; var galat = typeof a === 'function' ? b : c;
   var L = { ref: ref, opsi: opsi, cb: cb, galat: galat, aktif: true }; __rek.dengar.push(L); return function () { L.aktif = false; }; }
 function writeBatch() { var ops = []; return { set: function (r, d) { ops.push(['set', r.nama, r.id, d]); }, update: function (r, d) { ops.push(['update', r.nama, r.id, d]); }, delete: function (r) { ops.push(['delete', r.nama, r.id]); },
-  commit: function () { __rek.tulis.push(ops); return __rek.tahan ? new Promise(function () {}) : Promise.resolve(); } }; }
+  commit: function () { __rek.tulis.push(ops); return __rek.tolak ? Promise.reject({ code: __rek.tolak }) : __rek.tahan ? new Promise(function () {}) : Promise.resolve(); } }; }
 function setDoc(r, d) { __rek.tulis.push([['set', r.nama, r.id, d]]); return Promise.resolve(); }
 function serverTimestamp() { return { __sentinel: 'serverTimestamp' }; }
 var Timestamp = { fromMillis: function (ms) { return { toMillis: function () { return ms; } }; } };
 var CACHE_SIZE_UNLIMITED = -1;
 function getDocs() { return Promise.resolve({ forEach: function () {} }); } function getDocsFromServer() { return Promise.resolve({ docs: [] }); }
+// ARS-3: firebase.js membaca ulang kiriman staf yang ditolak langsung dari server — isi server mainan di __rek.server[koleksi][id]; 'galat' = tak terbaca
+// ARS-3 susulan: __rek.tahanBaca = baca server ditahan sampai uji melepas __rek.bacaTertahan (baca ulang yang LAMBAT)
+function getDocFromServer(r) { __rek.dibaca = (__rek.dibaca || 0) + 1;
+  var jawab = function () { var d = ((__rek.server || {})[r.nama] || {})[r.id]; if (d === 'galat') return Promise.reject({ code: 'unavailable' });
+    if (d === 'tolak') return Promise.reject({ code: 'permission-denied' });   // koleksi yang dibaca owner saja (rules) — staf tidak boleh membacanya
+    return Promise.resolve({ id: r.id, exists: function () { return !!d; }, data: function () { return d ? JSON.parse(JSON.stringify(d)) : undefined; } }); };
+  if (__rek.tahanBaca) return new Promise(function (selesai) { __rek.bacaTertahan.push(function () { selesai(jawab()); }); });
+  return jawab(); }
 function getCountFromServer() { return Promise.resolve({ data: function () { return { count: 0 }; } }); } function waitForPendingWrites() { return Promise.resolve(); } function terminate() { return Promise.resolve(); }
 function getAuth() { return {}; } function signInWithEmailAndPassword() { return Promise.reject({}); } function onAuthStateChanged() {} function setPersistence() { return Promise.resolve(); } var browserLocalPersistence = {}; function signOut() { return Promise.resolve(); }
 """
@@ -1564,6 +1572,107 @@ var KOLOM_V24 = ['janjiTanggal', 'janjiRiwayat', 'diubahOleh', 'diubahOlehUid', 
 ok('J2 tablet menggeser janji 8 → 10 Okt: kiriman yang sampai SDK hanya mengubah kolom janji + atribusi (rules v24 menerima) — tanpa cap jam server',
   !!G.dokumen && !!opJ && !CAP(kirimJ) && kirimJ.janjiTanggal === '2026-10-10' && berubahJ.indexOf('janjiTanggal') >= 0 && berubahJ.every(function (k) { return KOLOM_V24.indexOf(k) >= 0; }),
   J({ tolak: G.tolak, hasil: hJ, berubah: berubahJ }));
+// ARS-3 (perburuan bug 4 Des 2026): kiriman tablet yang SUDAH MASUK, jawabannya hilang (internet putus-sambung), lalu dikirim ulang Firebase → server menilai UBAH
+// dan menolak (permission-denied). Dulu langsung dicap "ditolak server" (denyut gagal, owner dikabari). Kini dokumennya dibaca dari server dulu.
+function kirimDitolak(kode, isiServer) {
+  __rek.tulis = []; __rek.tolak = kode; __rek.dibaca = 0; __rek.server = {}; status.galat = ''; var hasil = null, n0 = antre.ditolak().length, b0 = antre.belumTerkirim().length;
+  tulisBerkas(G.dokumen || []).then(function (r) { hasil = r; });
+  var op = (__rek.tulis[0] || []).find(function (o) { return o[0] === 'set' && o[1] === 'pesananPemasok' && o[2] === 'pp1'; });
+  var balik = {}; if (op) Object.keys(op[3]).reverse().forEach(function (k) { balik[k] = salin(op[3][k]); });   // urutan kolom di server berbeda
+  __rek.server = { pesananPemasok: { pp1: isiServer ? isiServer(balik) : balik } };
+  drainMicrotasks(); __rek.tolak = null;
+  return { hasil: hasil, ditolakBaru: antre.ditolak().length - n0, belumBaru: antre.belumTerkirim().length - b0, dibaca: __rek.dibaca, galat: status.galat, ops: (__rek.tulis[0] || []).length };
+}
+var K1 = kirimDitolak('permission-denied');
+ok('ARS-3 a · kiriman staf ditolak permission-denied, isinya SAMA di server (kiriman ulang dari yang sudah masuk) → { ok: true }, salinan antre dikonfirmasi (bukan "ditolak"), tanpa galat',
+  !!K1.hasil && K1.hasil.ok === true && K1.ditolakBaru === 0 && K1.belumBaru === 0 && K1.dibaca === 1 && K1.galat === '' && K1.ops === 2, J(K1));
+var K2 = kirimDitolak('permission-denied', function (x) { x.janjiTanggal = '2026-10-12'; x.diubahOleh = 'Owner'; x.diubahPada = '2026-10-07T05:00:00.000Z'; return x; });
+var K3 = kirimDitolak('permission-denied', function () { return undefined; });
+var K4 = kirimDitolak('permission-denied', function () { return 'galat'; });
+ok('ARS-3 b · server berisi ubahan owner yang lebih baru / dokumen tidak ada / tak terbaca → tetap dicap "ditolak server" seperti dulu',
+  [K2, K3, K4].every(function (k) { return !!k.hasil && k.hasil.gagal === true && k.ditolakBaru === 1 && k.dibaca === 1 && /tulis ditolak: permission-denied/.test(k.galat); }), J([K2, K3, K4]));
+var K5 = kirimDitolak('invalid-argument');
+ok('ARS-3 c · penolakan dengan kode lain → langsung "ditolak", server tidak dibaca', !!K5.hasil && K5.hasil.gagal === true && K5.ditolakBaru === 1 && K5.dibaca === 0, J(K5));
+// ARS-3 susulan (tinjauan): penolakan datang CEPAT (sebelum jendela 1,5 detik habis) tetapi baca ulang server LAMBAT. Dulu layar menerima { gagal } begitu
+// penolakan datang; kini nasib akhirnya (sesudah baca ulang) tetap sampai ke layar, bukan { antre } — Jual mempertahankan keranjang untuk penolakan sungguhan.
+function kirimTolakLambat(isiServer, bacaLewatBatas, commitDiam) {
+  __rek.tulis = []; __rek.tolak = commitDiam ? null : 'permission-denied'; __rek.tahan = !!commitDiam; __rek.dibaca = 0; __rek.server = {}; __rek.tahanBaca = true; __rek.bacaTertahan = [];
+  status.galat = ''; var hasil = null, n0 = antre.ditolak().length, b0 = antre.belumTerkirim().length, nT = __timer.length;
+  tulisBerkas(G.dokumen || []).then(function (r) { hasil = r; });
+  var op = (__rek.tulis[0] || []).find(function (o) { return o[0] === 'set' && o[1] === 'pesananPemasok' && o[2] === 'pp1'; });
+  var balik = {}; if (op) Object.keys(op[3]).reverse().forEach(function (k) { balik[k] = salin(op[3][k]); });
+  __rek.server = { pesananPemasok: { pp1: isiServer ? isiServer(balik) : balik } };
+  drainMicrotasks(); __rek.tolak = null; __rek.tahan = false;
+  var sebelum15 = hasil; var t15 = __timer.slice(nT).filter(function (t) { return t.ms === 1500; });
+  if (t15.length) t15[0].f(); drainMicrotasks(); var sesudah15 = hasil;
+  var tLanjut = __timer.slice(nT).filter(function (t) { return t.ms > 1500 && t.ms < 30000; });
+  if (bacaLewatBatas && tLanjut.length) { tLanjut[0].f(); drainMicrotasks(); }
+  var sebelumBaca = hasil, nBaca = __rek.bacaTertahan.length;
+  __rek.tahanBaca = false; __rek.bacaTertahan.forEach(function (f) { f(); }); __rek.bacaTertahan = []; drainMicrotasks();
+  return { sebelum15: sebelum15, sesudah15: sesudah15, sebelumBaca: sebelumBaca, hasil: hasil, nBaca: nBaca, tLanjut: tLanjut.map(function (t) { return t.ms; }),
+    ditolakBaru: antre.ditolak().length - n0, belumBaru: antre.belumTerkirim().length - b0, galat: status.galat };
+}
+var L1 = kirimTolakLambat(), L2 = kirimTolakLambat(function () { return undefined; });
+ok('ARS-3 d · penolakan cepat, baca ulang server LAMBAT (lewat jendela 1,5 detik): layar MENUNGGU hasil bacanya (bukan { antre }) — isi sama → { ok }, salinan dikonfirmasi; dokumen tidak ada → { gagal } (Jual mempertahankan keranjang), salinan "ditolak"',
+  L1.sebelum15 === null && L1.sesudah15 === null && L1.nBaca === 1 && !!L1.hasil && L1.hasil.ok === true && L1.ditolakBaru === 0 && L1.belumBaru === 0
+  && L2.sesudah15 === null && !!L2.hasil && L2.hasil.gagal === true && L2.ditolakBaru === 1 && /tulis ditolak: permission-denied/.test(L2.galat), J([L1, L2]));
+var L3 = kirimTolakLambat(function () { return undefined; }, true);
+ok('ARS-3 e · baca ulang lebih lama dari batas tunggu tambahan (3,5 detik sesudah jendela 1,5 detik) → layar { antre } (nasibnya belum pasti); salinan antre tetap DITANDAI sesudah bacanya selesai',
+  L3.sesudah15 === null && J(L3.tLanjut) === '[3500]' && !!L3.sebelumBaca && L3.sebelumBaca.antre === true && L3.ditolakBaru === 1 && L3.belumBaru === 0, J(L3));
+// ARS-3 batas (tinjauan): ABSEN JAGA (jagaLog, catatJaga app.js) dibaca owner SAJA (rules v27 — keputusan owner). Kiriman ulang absen jaga yang sudah masuk
+// ditolak sebagai UBAH, dan tablet TIDAK BISA membacanya dari server untuk memastikan. Tak bisa diperiksa ≠ masuk: tetap dicap ditolak seperti sebelum ARS-3.
+// Menutupnya butuh keputusan owner (rules: staf boleh get absen jaganya sendiri) — tercatat di sini supaya tidak "dibetulkan" dengan menganggapnya masuk.
+(function () {
+  var JG = { id: 'jg-1790000000000-1234', tanggal: '2026-10-07', jam: '10:00', pada: '2026-10-07T03:00:00.000Z', nama: 'Ben Contoh', peran: 'ben', orangId: 'o-contoh' };
+  // bolehBaca: rules v27 (false — dibaca owner saja) atau usul v29 stafMilikSendiri (true — staf boleh get absen jaganya sendiri, isi server = yang dikirim)
+  function kirimAbsen(bolehBaca) {
+    __rek.tulis = []; __rek.tolak = 'permission-denied'; __rek.dibaca = 0; __rek.server = { jagaLog: {} }; status.galat = ''; var hasil = null, n0 = antre.ditolak().length, b0 = antre.belumTerkirim().length;
+    tulisBerkas([{ koleksi: 'jagaLog', data: salin(JG) }]).then(function (r) { hasil = r; });
+    var op = (__rek.tulis[0] || []).find(function (o) { return o[0] === 'set' && o[1] === 'jagaLog'; });
+    __rek.server.jagaLog[JG.id] = bolehBaca && op ? salin(op[3]) : 'tolak';
+    drainMicrotasks(); __rek.tolak = null;
+    return { hasil: hasil, ditolakBaru: antre.ditolak().length - n0, belumBaru: antre.belumTerkirim().length - b0, dibaca: __rek.dibaca, galat: status.galat, ops: (__rek.tulis[0] || []).length };
+  }
+  var M = kirimAbsen(false);
+  ok('ARS-3 batas · absen jaga tablet (jagaLog, dibaca owner saja) ditolak permission-denied → server DICOBA dibaca, bacanya ditolak rules → tetap "ditolak server" (tak bisa diperiksa ≠ sudah masuk)',
+    !!M.hasil && M.hasil.gagal === true && M.ditolakBaru === 1 && M.belumBaru === 0 && M.dibaca === 1 && M.ops === 2 && /tulis ditolak: permission-denied/.test(M.galat), J(M));
+  // Jalan menutupnya (usul rules v29, keputusan owner): staf boleh `get` absen jaga buatannya sendiri. Kode ARS-3 tidak perlu diubah lagi — jagaLog bukan
+  // dokumen turunan, isi absen yang dikirim tablet (sesudah atribusi) sama persis dengan isi di server → kiriman ulang yang sudah masuk dikonfirmasi.
+  var M2 = kirimAbsen(true);
+  ok('ARS-3 batas · sesudah usul rules v29 terbit (staf boleh membaca absen jaganya sendiri): absen yang sudah masuk lalu dikirim ulang → { ok }, salinan antre dikonfirmasi, tidak dicap ditolak',
+    !!M2.hasil && M2.hasil.ok === true && M2.ditolakBaru === 0 && M2.belumBaru === 0 && M2.dibaca === 1 && M2.galat === '', J(M2));
+})();
+// ARS-3 susulan (tinjauan): FOTO nota kedatangan / foto bukti yang SUDAH MASUK lalu dikirim ulang → server menilai UBAH; fotoBon & fotoBukti tanpa izin ubah,
+// owner pun → seluruh kiriman ditolak. Dulu panel foto menulis "DITOLAK server — TIDAK tersimpan" dan membuang fotonya; orangnya memotret ulang (dobel).
+var FOTO_CONTOH = { id: 'f-contoh-1', idBon: '1790000000123', pemasok: 'Pemasok Contoh', tanggalBon: '2026-10-07', noBon: 'B-1', tanggal: '2026-10-07', jam: '10:00',
+  jenis: 'image/jpeg', base64: 'QUJDRA==', byte: 4, lebar: 10, tinggi: 10 };
+var TANDA_CONTOH = { id: 'f-contoh-1', idBon: '1790000000123', jenis: 'bon', pemasok: 'Pemasok Contoh', tanggalBon: '2026-10-07', tanggal: '2026-10-07', jam: '10:00', byte: 4 };
+var BUKTI_CONTOH = { id: 'fb-contoh-1', tugasId: 'tg-contoh-1', tanggal: '2026-10-07', jam: '10:00', jenis: 'image/jpeg', base64: 'QUJDRA==', byte: 4, lebar: 10, tinggi: 10 };
+var AKUN_TABLET = status.akun, AKUN_OWNER = keadaanAkun(EMAIL_OWNER, 'uid-owner', null);
+function kirimFoto(akun, simpan, koleksi, data, tanda, isiServer, kode) {
+  status.akun = akun; __rek.tulis = []; __rek.tolak = kode || 'permission-denied'; __rek.dibaca = 0; __rek.server = {}; var hasil = null;
+  simpan(salin(data), tanda ? salin(tanda) : null).then(function (r) { hasil = r; }, function (e) { hasil = { lempar: String(e) }; });
+  var op = (__rek.tulis[0] || []).find(function (o) { return o[0] === 'set' && o[1] === koleksi; });
+  var balik = {}; if (op) Object.keys(op[3]).reverse().forEach(function (k) { balik[k] = salin(op[3][k]); });
+  __rek.server = {}; __rek.server[koleksi] = {}; if (op) __rek.server[koleksi][op[2]] = isiServer ? isiServer(balik) : balik;
+  __rek.server.fotoTanda = { 'f-contoh-1': 'tolak' };   // tanda foto dibaca owner saja — tidak perlu dibaca untuk menilai
+  drainMicrotasks(); __rek.tolak = null; status.akun = AKUN_TABLET;
+  return { hasil: hasil && hasil.data ? { ok: hasil.ok, gagal: hasil.gagal, pesan: hasil.pesan, id: hasil.data.id } : hasil, dibaca: __rek.dibaca, ops: (__rek.tulis[0] || []).map(function (o) { return o[1]; }) };
+}
+var F1 = kirimFoto(AKUN_TABLET, simpanFotoBon, 'fotoBon', FOTO_CONTOH, TANDA_CONTOH), F2 = kirimFoto(AKUN_OWNER, simpanFotoBon, 'fotoBon', FOTO_CONTOH, TANDA_CONTOH);
+var F3 = kirimFoto(AKUN_OWNER, simpanFotoBukti, 'fotoBukti', BUKTI_CONTOH, null);
+ok('ARS-3 g · foto nota kedatangan (Penjaga laci & owner) dan foto bukti (owner) yang dikirim ulang lalu ditolak permission-denied, fotonya ADA di server dengan isi SAMA → tersimpan ({ ok }), bukan "DITOLAK — TIDAK tersimpan"; hanya fotonya yang dibaca (tanda & jejak tidak)',
+  [F1, F2, F3].every(function (f) { return !!f.hasil && f.hasil.ok === true && !f.hasil.gagal && f.dibaca === 1; }) && J(F1.ops) === '["fotoBon","fotoTanda","logAktivitas"]' && J(F3.ops) === '["fotoBukti","logAktivitas"]', J([F1, F2, F3]));
+var F4 = kirimFoto(AKUN_TABLET, simpanFotoBon, 'fotoBon', FOTO_CONTOH, TANDA_CONTOH, function () { return undefined; });
+var F5 = kirimFoto(AKUN_OWNER, simpanFotoBon, 'fotoBon', FOTO_CONTOH, TANDA_CONTOH, function (x) { x.base64 = 'QkFEQQ=='; return x; });
+var F6 = kirimFoto(AKUN_TABLET, simpanFotoBukti, 'fotoBukti', BUKTI_CONTOH, null, function () { return 'tolak'; });
+ok('ARS-3 h · foto TIDAK ada di server / isinya beda / tak boleh dibaca (foto bukti dari tablet: dibaca owner saja) → tetap ditolak seperti dulu ({ gagal } permission-denied)',
+  [F4, F5, F6].every(function (f) { return !!f.hasil && f.hasil.gagal === true && /permission-denied/.test(f.hasil.pesan || '') && f.dibaca === 1; }), J([F4, F5, F6]));
+var F7 = kirimFoto(AKUN_OWNER, simpanFotoBon, 'fotoBon', FOTO_CONTOH, TANDA_CONTOH, null, 'invalid-argument');
+ok('ARS-3 i · foto ditolak dengan kode lain → langsung ditolak, server tidak dibaca', !!F7.hasil && F7.hasil.gagal === true && F7.dibaca === 0, J(F7));
+var L4 = kirimTolakLambat(null, false, true);
+ok('ARS-3 f · server belum menjawab sama sekali dalam 1,5 detik → { antre } seperti dulu, tanpa batas tunggu tambahan dan tanpa baca server',
+  L4.sebelum15 === null && !!L4.sesudah15 && L4.sesudah15.antre === true && L4.tLanjut.length === 0 && L4.nBaca === 0 && L4.ditolakBaru === 0 && L4.belumBaru === 1, J(L4));
 print(J({ lulus: lulus, gagal: gagal }));
 """
 
@@ -1649,7 +1758,7 @@ def statis(t):
     vs = re.search(r"const VERSI = '([^']+)';", t['sw-kasir.js']); va = re.search(r"var VERSI_APLIKASI = '([^']+)';", d); kk = re.search(r"export const KK_VERSI_KASIR_TERBARU = '([^']+)';", t['baru/js/data/katalog-kasir.js'])
     hc = re.search(r"export const HB_VERSI_KASIR_CAP = '([^']+)';", t['baru/js/data/hemat-baca.js'])
     nilai = [x.group(1) if x else None for x in (vs, va, kk, hc)]
-    ok('rantai versi: sw-kasir VERSI = VERSI_APLIKASI = KK_VERSI_KASIR_TERBARU = kasir-v34; HB_VERSI_KASIR_CAP tetap kasir-v33 (versi PERTAMA yang mengecap — gerbang penulis mengenali v33 ke atas)', nilai == ['kasir-v34'] * 3 + ['kasir-v33'], nilai)
+    ok('rantai versi: sw-kasir VERSI = VERSI_APLIKASI = KK_VERSI_KASIR_TERBARU = kasir-v35; HB_VERSI_KASIR_CAP tetap kasir-v33 (versi PERTAMA yang mengecap — gerbang penulis mengenali v33 ke atas)', nilai == ['kasir-v35'] * 3 + ['kasir-v33'], nilai)
     ap = t['baru/js/app.js']; mf = fungsi(ap, 'mulaiFirebase'); jk = fungsi(ap, 'jagaKunciTab')
     kunci_tab = re.search(r"export const HB_KUNCI_TAB = '([^']+)';", t['baru/js/data/hemat-baca.js'])
     ok('app.js: saklar MATI → Firebase dimulai persis seperti sebelumnya; NYALA → kunci tab diambil SEBELUM Firebase dimulai, tab kedua ditanya "Pakai di sini"',
@@ -1814,8 +1923,20 @@ def rusak(t, ganti):
     return t
 
 
-HB = 'baru/js/data/hemat-baca.js'; FB = 'baru/js/data/firebase.js'; KD = 'kasir-darurat-nominal.html'; KO = 'baru/js/data/koleksi.js'; AK = 'baru/js/data/akses.js'
+AL = 'baru/js/data/antre-lokal.js'; HB = 'baru/js/data/hemat-baca.js'; FB = 'baru/js/data/firebase.js'; KD = 'kasir-darurat-nominal.html'; KO = 'baru/js/data/koleksi.js'; AK = 'baru/js/data/akses.js'
 KONTROL = [
+    ('(ARS-3) kiriman staf permission-denied langsung dicap ditolak tanpa membaca server (cara lama)', {FB: [("      if (!owner && kode === 'permission-denied' && (await nilaiKirimanDitolak(ditulis, bacaDokServer, turunanKiriman, batasDokumenKirim(akun)).catch(() => 'ditolak')) === 'masuk') { antre.konfirmasi(idKiriman); return { ok: true }; }\n", '')]}),
+    ('(ARS-3) server dibaca untuk kode penolakan apa saja', {FB: [("if (!owner && kode === 'permission-denied' && (await nilaiKirimanDitolak(", "if (!owner && (await nilaiKirimanDitolak(")]}),
+    ('(ARS-3) yang masuk tetap ditandai ditolak (tanpa konfirmasi)', {FB: [("=== 'masuk') { antre.konfirmasi(idKiriman); return { ok: true }; }", "=== 'masuk') { return { ok: true }; }")]}),
+    ('(ARS-3 foto) simpanFotoBon tanpa membaca server (cara lama)', {FB: [("const janji = commitFoto(b, KOLEKSI_FOTO_BON, d);", "const janji = b.commit();")]}),
+    ('(ARS-3 foto) simpanFotoBukti tanpa membaca server (cara lama)', {FB: [("const janji = commitFoto(b, KOLEKSI_FOTO_BUKTI, d);", "const janji = b.commit();")]}),
+    ('(ARS-3 foto) server dibaca untuk kode penolakan apa saja', {FB: [("  if (String((e && e.code) || '') === 'permission-denied' && (await nilaiKirimanDitolak([{ koleksi, data: d }]", "  if ((await nilaiKirimanDitolak([{ koleksi, data: d }]")]}),
+    ('(ARS-3 foto) tanda foto ikut dibaca (Penjaga laci tidak boleh membacanya)', {FB: [("const janji = commitFoto(b, KOLEKSI_FOTO_BON, d);", "const janji = t ? b.commit().catch(async (e) => { if ((await nilaiKirimanDitolak([{ koleksi: KOLEKSI_FOTO_BON, data: d }, { koleksi: KOLEKSI_TANDA_FOTO, data: t }], bacaDokServer, null, 2).catch(() => 'ditolak')) === 'masuk') return; throw e; }) : commitFoto(b, KOLEKSI_FOTO_BON, d);")]}),
+    ('(ARS-3 batas) absen jaga dianggap dokumen turunan — tidak pernah diperiksa, juga sesudah rules v29', {FB: [("const turunanKiriman = (koleksi) => kkMentah(koleksi) || koleksi === 'bonPublik'", "const turunanKiriman = (koleksi) => kkMentah(koleksi) || koleksi === 'jagaLog' || koleksi === 'bonPublik'")]}),
+    ('(ARS-3 batas) dokumen yang TIDAK BOLEH dibaca staf (absen jaga) dianggap sudah masuk', {AL: [("bacaServer(d.koleksi, String(d.data && d.data.id))).catch(() => undefined)));", "bacaServer(d.koleksi, String(d.data && d.data.id))).catch((e) => (e && e.code === 'permission-denied' ? d.data : undefined))));")]}),
+    ('(ARS-3 susulan) penolakan cepat + baca ulang lambat dicap antre (jendela 1,5 detik cara lama)', {FB: [("  return Promise.race([janji, jeda(1500).then(() => (dijawab ? Promise.race([janji, jeda(JEDA_PERIKSA_TOLAK_MS, { antre: true })]) : { antre: true }))]);", "  return Promise.race([janji, new Promise((r) => setTimeout(() => r({ antre: true }), 1500))]);")]}),
+    ('(ARS-3 susulan) penolakan tidak menandai "server sudah menjawab"', {FB: [("      dijawab = true;\n", "")]}),
+    ('(ARS-3 susulan) baca ulang ditunggu tanpa batas', {FB: [("Promise.race([janji, jeda(JEDA_PERIKSA_TOLAK_MS, { antre: true })])", "janji")]}),
     ('(J1) pesananPemasok kembali tanpa kelas tetap (geser janji dari tablet ikut dicap jam server → ditolak rules v24)', {KO: [("{ nama: 'pesananPemasok',      urut: 'id',    cache: 'pesananPemasok', kelas: 'tetap' }", "{ nama: 'pesananPemasok',      urut: 'id',    cache: 'pesananPemasok' }")]}),
     ('(J2) koleksi hemat masuk UBAH_STAF (kolom staf dibatasi rules, tapi kirimannya dicap jam server)', {AK: [("export const UBAH_STAF = {\n", "export const UBAH_STAF = {\n  penjualan: { peran: ['ben'], kolom: ['catatan'] },\n")]}),
     ('(a) delta mendengar diubahPada (jam HP), bukan capServer', {FB: [("const lewat = (B) => where('capServer', '>', Timestamp.fromMillis(B));", "const lewat = (B) => where('diubahPada', '>', new Date(B).toISOString());")]}),

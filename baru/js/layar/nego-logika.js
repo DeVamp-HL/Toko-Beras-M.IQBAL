@@ -15,6 +15,8 @@ import { NEGO_LANTAI, kunciKemasan, hargaKarungUtuh, cariHargaKarungPerKg } from
 import { RP } from '../inti/format.js';
 // owner 23 Nov 2026: bonus +1 staf masuk jatah nego — rumus batasnya satu dengan penjaga kiriman
 import { bonusDalamBatas } from '../data/akses.js';
+// paket 8 Des: bonus bebas — rumus satu dengan penjaga kiriman
+import { bonusBaris } from '../inti/format.js';
 // B1: nego di atas harga pelanggan bertingkat
 import { htHarga, htKgBarang } from './harga-tingkat-logika.js';
 
@@ -180,19 +182,34 @@ export function ngSusunMinta(t, p, akun, w) {
     nominal: Math.round((asli - p.harga) * jumlah), barang: ngKunciBarang(t), label: t.label, satuan: t.satuan, jumlah, hargaAsli: asli, hargaMinta: p.harga, batas: p.batas, jatah: p.jatah, alasan: p.alasan || '' };
   return { dokumen: [{ koleksi: 'persetujuan', data }], patch: { kabar: 'Permintaan nego ' + t.label + ' ' + RP(p.harga) + ' terkirim ke owner — harga nota tetap ' + RP(t.hargaSatuan) + ' sampai disetujui. Sesudah disetujui, ketik harga yang sama lagi.', kabarAwas: false } };
 }
-// ---- BONUS +1 KEMASAN (owner 23 Nov 2026: "masuk jatah nego", lewat batas → minta owner, tercatat di Buku Nego) ----
-/** Angka bonus satu baris: harga katalog, harga bayar per unit, unit bayar, bonus, modal baris, yang diberikan & margin (rupiah). */
+// ---- BONUS KEMASAN (owner 23 Nov 2026: "masuk jatah nego", lewat batas → minta owner, tercatat di Buku Nego) ----
+// Paket 8 Des (owner 5 Des 2026): bonus BEBAS 1, 2, 3, … dan bukan cuma kemasan — literan (liter), karung (karung ATAU liter). Rumusnya tetap satu (akses.js
+// bonusBaris + bonusDalamBatas): bonus dihitung dalam satuan baris itu; bonus liter di baris karung = pecahan karung (kg bonus ÷ kg per karung).
+/** Bonus satu baris dalam bentuk yang dipilih kasir: { n, satuan: 'unit'|'L'|'karung', kg (bonus liter di karung) } — null = tanpa bonus. */
+export function ngBonusBentuk(t) {
+  if (!t) return null;
+  if (t.jenis === 'kemasan' && Number(t.bonusUnit) > 0) return { n: Number(t.bonusUnit), satuan: 'unit' };
+  if (t.jenis === 'literan' && Number(t.bonusLiter) > 0) return { n: Number(t.bonusLiter), satuan: 'L' };
+  if (t.jenis === 'karung' && Number(t.bonusKarung) > 0) return { n: Number(t.bonusKarung), satuan: 'karung' };
+  if (t.jenis === 'karung' && Number(t.bonusLiter) > 0) return { n: Number(t.bonusLiter), satuan: 'L', kg: Number(t.bonusKg) || 0 };
+  return null;
+}
+/** Kalimat bonus untuk kasir, Riwayat & struk: kemasan "+2" (bentuk lama "+1 bonus"), literan "+3 L", karung "+1 karung" / "+2 L" ('' = tanpa bonus). */
+export function ngBonusTeks(t) { const B = ngBonusBentuk(t); return B ? '+' + String(B.n).replace('.', ',') + (B.satuan === 'unit' ? '' : ' ' + B.satuan) : ''; }
+/** Angka bonus satu baris: harga katalog, harga bayar per satuan, satuan bayar, bonus (satuan baris), modal baris, yang diberikan & margin (rupiah). */
 export function ngBonusAngka(t) {
-  const asli = Number(t && t.hargaAsli) || 0; const harga = Number(t && t.hargaSatuan) || 0; const bayar = Number(t && t.jumlah) || 0; const bonus = Number(t && t.bonusUnit) || 0;
+  const asli = Number(t && t.hargaAsli) || 0; const harga = Number(t && t.hargaSatuan) || 0; const bayar = Number(t && t.jumlah) || 0; const bonus = bonusBaris(t).bonus;
   const modal = Number(t && t.hppTotalSaatJual) || 0;
   return { asli, harga, bayar, bonus, modal: modal > 0 ? modal : null, diberi: Math.round(asli * (bayar + bonus) - harga * bayar), margin: modal > 0 ? Math.round(asli * (bayar + bonus) - modal) : null };
 }
-/** Persetujuan BONUS owner yang cocok untuk baris ini: milik akun ini, barang sama, jumlah bayar SAMA (bonus atas sedikit unit lebih berat), harga ≤ harga baris, belum dipakai. */
+/** Persetujuan BONUS owner yang cocok untuk baris ini: milik akun ini, barang sama, jumlah bayar SAMA (bonus atas sedikit unit lebih berat), bonus yang SAMA
+ *  (banyak & satuannya; permintaan lama tanpa satuan = +1 kemasan), harga ≤ harga baris, belum dipakai. */
 export function ngSetujuBonusUntuk(t, akun, opsi) {
-  if (ngOwner(akun) || !t || !(Number(t.bonusUnit) > 0)) return null;
+  const B = ngBonusBentuk(t); if (ngOwner(akun) || !t || !B) return null;
   const o = opsi || {}; const k = ngKunciBarang(t);
   const calon = cacheMentah('persetujuan').filter((m) => m && m.tindakan === 'nego' && m.bonus && m.status === 'disetujui' && String(m.negoUid || '') === String(akun.uid || '')
-    && m.barang === k && Number(m.jumlah) === Number(t.jumlah) && Number(m.hargaMinta) <= Number(t.hargaSatuan) && (!o.tanggal || m.tanggal === o.tanggal));
+    && m.barang === k && Number(m.jumlah) === Number(t.jumlah) && Number(m.hargaMinta) <= Number(t.hargaSatuan) && (!o.tanggal || m.tanggal === o.tanggal)
+    && Number(m.bonus) === B.n && String(m.bonusSatuan || 'unit') === B.satuan);
   if (!calon.length) return null;
   const pakai = ngSetujuTerpakai(o.dipakai);
   return calon.filter((m) => !pakai[String(m.id)]).sort((a, b) => String(b.id).localeCompare(String(a.id)))[0] || null;
@@ -217,7 +234,7 @@ export function ngPutusBonus(t, akun, opsi) {
 /** Kolom bonus baris keranjang sesudah putusan yang boleh dipakai ('tanpa' membersihkan). */
 export function ngTandaiBonus(t, p) {
   const x = Object.assign({}, t); NG_KOLOM_BONUS.forEach((k) => { delete x[k]; });
-  if (!p || p.status === 'tanpa' || !(Number(x.bonusUnit) > 0)) return x;
+  if (!p || p.status === 'tanpa' || !ngBonusBentuk(x)) return x;
   x.bonusStatus = p.status; x.bonusNilai = p.nilai;
   if (p.status === 'jatah') x.bonusJatah = p.jatah;
   if (p.setujuId) x.bonusSetujuId = p.setujuId;
@@ -228,11 +245,13 @@ export const ngBonusBolehPakai = (p) => ['tanpa', 'owner', 'jatah', 'disetujui']
 export function ngSusunMintaBonus(t, p, akun, w) {
   if (!t || !p || p.status !== 'minta') return { tolak: 'Tidak ada bonus yang perlu dimintakan ke owner' };
   if (ngOwner(akun)) return { tolak: 'Owner tidak perlu minta persetujuan' };
-  const N = ngBonusAngka(t);
-  const data = { id: w.idUnik(), tindakan: 'nego', bonus: 1, status: 'menunggu', tanggal: w.tanggal, jam: w.jam, pada: w.kini, dari: String(akun.nama || ''), peran: String(akun.peran || ''), negoUid: String(akun.uid || ''),
-    teks: t.label + ': bonus +1 untuk ' + String(N.bayar).replace('.', ',') + ' ' + t.satuan + ' @ ' + RP(N.harga), nominal: N.diberi, barang: ngKunciBarang(t), label: t.label, satuan: t.satuan,
+  const N = ngBonusAngka(t); const B = ngBonusBentuk(t) || { n: 1, satuan: 'unit' };
+  // paket 8 Des: bonus = banyaknya (1, 2, 3, …) + satuannya ('unit' kemasan · 'L' · 'karung'); bonus liter di karung membawa kg-nya (papan owner menghitung nilainya)
+  const data = { id: w.idUnik(), tindakan: 'nego', bonus: B.n, bonusSatuan: B.satuan, status: 'menunggu', tanggal: w.tanggal, jam: w.jam, pada: w.kini, dari: String(akun.nama || ''), peran: String(akun.peran || ''), negoUid: String(akun.uid || ''),
+    teks: t.label + ': bonus ' + ngBonusTeks(t) + ' untuk ' + String(N.bayar).replace('.', ',') + ' ' + t.satuan + ' @ ' + RP(N.harga), nominal: N.diberi, barang: ngKunciBarang(t), label: t.label, satuan: t.satuan,
     jumlah: N.bayar, hargaAsli: N.asli, hargaMinta: N.harga, jatah: p.jatah, alasan: '' };
-  return { dokumen: [{ koleksi: 'persetujuan', data }], patch: { kabar: 'Permintaan bonus ' + t.label + ' terkirim ke owner — bonusnya belum dipasang. Sesudah disetujui, ketuk bonus lagi.', kabarAwas: false } };
+  if (B.kg) data.bonusKg = B.kg;
+  return { dokumen: [{ koleksi: 'persetujuan', data }], patch: { kabar: 'Permintaan bonus ' + ngBonusTeks(t) + ' ' + t.label + ' terkirim ke owner — bonusnya belum dipasang. Sesudah disetujui, pasang bonus yang sama lagi.', kabarAwas: false } };
 }
 // ---- PERIKSA ULANG di perangkat OWNER (sanggahan rules 7 Okt): rules tidak mengikat nominal / teks / batas / label kiriman staf ke harga barang, jadi papan
 // persetujuan & Buku Nego menghitung angkanya sendiri dari kolom yang benar-benar dipakai persetujuan (ngSetujuUntuk: barang, hargaMinta, jumlah) + harga
@@ -261,19 +280,24 @@ export function ngPeriksaMinta(m) {
   const hargaMinta = Math.round(Number(m && m.hargaMinta) || 0); const jumlah = Number(m && m.jumlah) || 0; const eceran = ngHargaKatalog(m && m.barang);
   // B1 (owner 16 Nov 2026): nego di atas harga pelanggan bertingkat — dasar hitungnya harga pelanggan itu SEKARANG (bukan eceran), supaya potongannya tidak membesar
   const H = m && m.pelanggan && eceran !== null ? htHarga({ orang: m.pelanggan, barang: m.barang, eceran, kg: htKgBarang(m.barang) }) : null; const katalog = H ? H.harga : eceran;
-  // owner 23 Nov 2026: permintaan BONUS +1 — yang diberikan = katalog × (jumlah + 1) − harga × jumlah (unit gratis + tawar, bila ada)
-  const bon = !!(m && m.bonus);
-  const nominal = katalog !== null && hargaMinta > 0 && jumlah > 0 ? Math.max(0, Math.round(bon ? katalog * (jumlah + 1) - hargaMinta * jumlah : (katalog - hargaMinta) * jumlah)) : null; const nama = ngNamaBarang(m && m.barang);
-  const teks = nama + ': ' + (bon ? 'BONUS +1 · ' : '') + (katalog !== null ? (H ? 'harga ' + H.nama + ' ' : 'katalog ') + RP(katalog) + ' → ' : '') + RP(hargaMinta) + ' × ' + String(jumlah).replace('.', ',')
-    + (bon ? ' + 1 gratis' : '') + (nominal !== null ? (bon ? ' = diberikan ' : ' = potongan ') + RP(nominal) : ' — harga katalog barang ini tidak ditemukan, periksa di rak dulu') + (m && m.alasan ? ' · alasan: ' + String(m.alasan).slice(0, 80) : '');
-  return { nama, katalog, hargaMinta, jumlah, nominal, teks, bonus: bon };
+  // owner 23 Nov 2026: permintaan BONUS — yang diberikan = katalog × (jumlah + bonus) − harga × jumlah (barang gratis + tawar, bila ada). Paket 8 Des: bonus = banyaknya
+  // dalam satuan barisnya (permintaan lama tanpa banyak/satuan: 1 kemasan); bonus LITER di karung = kg bonus ÷ berat karung (pecahan karung), rumus penjaga kiriman.
+  const bon = !!(m && m.bonus); const nB = bon ? (Number(m.bonus) > 0 ? Number(m.bonus) : 1) : 0; const satB = bon ? String(m.bonusSatuan || 'unit') : '';
+  const beratK = String((m && m.barang) || '').indexOf('karung|') === 0 ? Number(String(m.barang).split('|').pop()) || 50 : 0;
+  const bSat = satB === 'L' && beratK ? (Number(m.bonusKg) || 0) / beratK : nB;
+  const nominal = katalog !== null && hargaMinta > 0 && jumlah > 0 ? Math.max(0, Math.round(bon ? katalog * (jumlah + bSat) - hargaMinta * jumlah : (katalog - hargaMinta) * jumlah)) : null; const nama = ngNamaBarang(m && m.barang);
+  const teksB = String(nB).replace('.', ',') + (satB === 'L' ? ' L' : satB === 'karung' ? ' karung' : '');
+  const teks = nama + ': ' + (bon ? 'BONUS +' + teksB + ' · ' : '') + (katalog !== null ? (H ? 'harga ' + H.nama + ' ' : 'katalog ') + RP(katalog) + ' → ' : '') + RP(hargaMinta) + ' × ' + String(jumlah).replace('.', ',')
+    + (bon ? ' + ' + teksB + ' gratis' : '') + (nominal !== null ? (bon ? ' = diberikan ' : ' = potongan ') + RP(nominal) : ' — harga katalog barang ini tidak ditemukan, periksa di rak dulu') + (m && m.alasan ? ' · alasan: ' + String(m.alasan).slice(0, 80) : '');
+  return { nama, katalog, hargaMinta, jumlah, nominal, teks, bonus: bon, nBonus: nB, satuanBonus: satB };
 }
 /** Permintaan nego yang masih menunggu owner (terbaru dulu). */
 export function ngMenunggu() {
   return cacheMentah('persetujuan').filter((m) => m && m.tindakan === 'nego' && (m.status || 'menunggu') === 'menunggu').sort((a, b) => String(b.pada || b.tanggal || '').localeCompare(String(a.pada || a.tanggal || '')));
 }
 // jumlah yang DIBAYAR satu baris penjualan (kemasan: unit tanpa bonus) & nama barangnya
-const ngJumlahBayar = (p) => (p.jenis === 'karung' ? Number(p.jumlahKarung) || 0 : p.jenis === 'kemasan' ? (Number(p.jumlahUnit) || 0) - (Number(p.bonusUnit) || 0) : p.jenis === 'literan' ? Number(p.jumlahLiter) || 0 : p.jenis === 'repacking' ? Number(p.totalKg) || 0 : Number(p.jumlahUnit) || 0);
+// paket 8 Des: bonus (kemasan / liter / karung) tidak dibayar — satu rumus dengan penjaga kiriman (bonusBaris)
+const ngJumlahBayar = (p) => (p.jenis === 'karung' || p.jenis === 'kemasan' || p.jenis === 'literan' ? bonusBaris(p).bayar : p.jenis === 'repacking' ? Number(p.totalKg) || 0 : Number(p.jumlahUnit) || 0);
 const ngNamaBaris = (p) => (p.jenis === 'kemasan' ? String(p.namaProduk || '') + ' ' + String(p.ukuranKemasan || '').replace('.', ',') + ' kg' : p.jenis === 'karung' ? String(p.merkSumber || '') + ' ' + (p.beratKarungAcuan || 50) + ' kg'
   : p.jenis === 'literan' ? String(p.dariWadah || p.merkSumber || '') + ' literan' : p.jenis === 'repacking' ? 'Repack ' + String(p.namaProduk || '') : String(p.namaProduk || p.jenis || ''));
 /**
@@ -291,18 +315,21 @@ export function ngBuku(tanggal) {
       totalSelisih: (Number(p.negoSelisih) || 0) * ngJumlahBayar(p), status: p.negoStatus || 'lama', alasan: String(p.negoAlasan || ''), batas: p.negoBatas, jatah: p.negoJatah };
   });
   const nota = Object.keys(grup).map((k) => Object.assign(grup[k], { totalSelisih: Math.round(grup[k].totalSelisih) }));
-  // owner 23 Nov 2026: bonus +1 yang sudah jadi nota — siapa · barang · nilai bonus (harga katalog unit gratis) · status jatah / disetujui / owner / lama
-  const bonus = ambilPenjualan().filter((p) => p.tanggal === tanggal && (Number(p.bonusUnit) || 0) > 0).map((p) => {
-    const n = Number(p.bonusUnit) || 0; const nilai = Number(p.bonusNilai) > 0 ? Number(p.bonusNilai) : Math.round((Number(p.hargaAsliSatuan) || 0) * n);
+  // owner 23 Nov 2026: bonus yang sudah jadi nota — siapa · barang · nilai bonus (harga katalog barang gratis) · status jatah / disetujui / owner / lama.
+  // Paket 8 Des: bonus bebas (kemasan / liter / karung); literan wadah campuran = satu takaran (pecahan per merek asal digabung lewat takaranId)
+  const bonusP = {}; ambilPenjualan().forEach((p) => { if (p.tanggal !== tanggal || !ngBonusBentuk(p)) return; const k = String(p.takaranId || p.id);
+    if (!bonusP[k]) bonusP[k] = Object.assign({}, p); else ['bonusLiter', 'bonusNilai'].forEach((f) => { bonusP[k][f] = Math.round(((Number(bonusP[k][f]) || 0) + (Number(p[f]) || 0)) * 1000) / 1000; }); });
+  const bonus = Object.keys(bonusP).map((k) => {
+    const p = bonusP[k]; const B = ngBonusBentuk(p); const n = B.n; const nilai = Number(p.bonusNilai) > 0 ? Number(p.bonusNilai) : Math.round((Number(p.hargaAsliSatuan) || 0) * bonusBaris(p).bonus);
     return { jenis: 'bonus', id: 'bonus-' + String(p.id), trxId: String(p.trxId || p.grupNota || p.id), jam: String(p.jam || ''), oleh: String(p.oleh || ''), barang: ngNamaBaris(p), pembeli: String(p.namaPelanggan || ''),
-      hargaAsli: Number(p.hargaAsliSatuan) || 0, harga: 0, selisih: 0, jumlah: n, totalSelisih: -nilai, nilai, status: p.bonusStatus ? 'bonus' + p.bonusStatus[0].toUpperCase() + p.bonusStatus.slice(1) : 'bonusLama', alasan: '' };
+      hargaAsli: Number(p.hargaAsliSatuan) || 0, harga: 0, selisih: 0, jumlah: n, satuanBonus: B.satuan === 'unit' ? '' : B.satuan, totalSelisih: -nilai, nilai, status: p.bonusStatus ? 'bonus' + p.bonusStatus[0].toUpperCase() + p.bonusStatus.slice(1) : 'bonusLama', alasan: '' };
   });
   const pakai = ngSetujuTerpakai();
   const minta = cacheMentah('persetujuan').filter((m) => m && m.tindakan === 'nego' && (m.tanggal === tanggal || (m.status || 'menunggu') === 'menunggu')).map((m) => {
     const st = m.status || 'menunggu'; const Q = ngPeriksaMinta(m);   // sanggahan rules 7 Okt: angka dihitung ulang dari barang / hargaMinta / jumlah + katalog sekarang
     return { jenis: 'minta', id: String(m.id), jam: String(m.jam || ''), tanggal: String(m.tanggal || ''), oleh: String(m.dari || ''), barang: Q.nama, hargaAsli: Q.katalog !== null ? Q.katalog : 0, harga: Q.hargaMinta,
       selisih: Q.katalog !== null ? Q.hargaMinta - Q.katalog : 0, jumlah: Q.jumlah, totalSelisih: Q.nominal !== null ? -Q.nominal : 0, alasan: String(m.alasan || ''), batas: m.batas, jatah: m.jatah,
-      periksa: Q.katalog === null ? 'harga katalog barang ini tidak ditemukan — periksa di rak dulu' : '', bonus: Q.bonus, status: st === 'disetujui' && pakai[String(m.id)] ? 'dipakai' : st, alasanTolak: String(m.alasanTolak || '') };
+      periksa: Q.katalog === null ? 'harga katalog barang ini tidak ditemukan — periksa di rak dulu' : '', bonus: Q.bonus, nBonus: Q.nBonus, satuanBonus: Q.satuanBonus === 'unit' ? '' : Q.satuanBonus, status: st === 'disetujui' && pakai[String(m.id)] ? 'dipakai' : st, alasanTolak: String(m.alasanTolak || '') };
   });
   const baris = nota.concat(bonus, minta).sort((a, b) => String(b.jam).localeCompare(String(a.jam)) || (a.jenis === 'minta' ? -1 : 1));
   const turun = nota.filter((x) => x.selisih < 0); const potongan = -turun.reduce((a, x) => a + x.totalSelisih, 0);

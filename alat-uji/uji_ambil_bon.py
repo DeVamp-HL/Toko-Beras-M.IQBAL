@@ -5,7 +5,9 @@ uji_ambil_bon.py — paket QR kedua, rules v23 (owner 26 Nov 2026): KARCIS AMBIL
   AB titipan: baris karung & kemasan nota ikut dititip (literan / pengganti retur tidak), catatan titip ikut kiriman nota yang SAMA (nota diantar tidak dititip),
      bentuk dokumen = stafAmbilBarang (penjaga kiriman akses.js menerimanya), serahkan sebagian-sebagian (melebihi sisa / ½ karung / pecahan kemasan / kosong
      ditolak), sisa per baris, titipan HABIS, nota DIBATALKAN = titipan gugur, nota yang sudah diarsip tutup buku = titipan tetap, daftar tertua dulu, ringkasan
-     barang untuk Cocokkan, baris struk.
+     barang untuk Cocokkan, baris struk. PRM-4: barang yang diretur mengurangi titipan (karung & kemasan, sesudah sebagian diambil, retur sebagian kg →
+     sisa pecahan bisa diserahkan habis), struk & lembar Serahkan menyebutnya; titipan yang habis karena retur disebut
+     "diambil / dikembalikan lewat retur" (abKataHabis) di struk, tolak Serahkan, tombol Serahkan & pita lembar Serahkan.
   BP cek bon: kode 22 huruf dari pembangkit acak (byte ≥ 248 dibuang), ringkasan = semuaBon & pnNota (sisa per nota menutup), buat (ditolak bila sudah ada / tanpa
      bon), cabut = hapus, tulis ulang HANYA yang berubah (jam tidak dihitung), orang yang bonnya lunas → sisa 0, tautan & pesan WhatsApp.
   ST statis: halaman bon.html (CSP: skrip dari asal sendiri, sambungan hanya ke Firestore, tanpa penyimpanan / tautan keluar), penulis pusat menulis bonPublik
@@ -41,6 +43,11 @@ KOTAK = {
         jual(303, '2026-11-26', 'Tunai', 'Pak Budi', 'T1', 24000, jenis='literan', jumlahLiter=2),
         jual(304, '2026-11-26', 'Tunai', 'Pak Budi', 'T1', 3000, jenis='wadah', namaProduk='Karung bekas', jumlahUnit=1, jumlahKarung=0),
         jual(311, '2026-11-27', 'Tunai', 'Bu Ani', 'T2', 700000, dibatalkan=True),
+        # PRM-4: nota titipan yang barangnya diretur
+        jual(331, '2026-11-27', 'Tunai', 'Pembeli Contoh', 'T3', 1400000, jumlahKarung=2, totalKg=100),
+        jual(332, '2026-11-27', 'Tunai', 'Pembeli Contoh', 'T3', 140000, jenis='kemasan', namaProduk='Kembang', ukuranKemasan=5, jumlahUnit=2),
+        jual(341, '2026-11-27', 'Tunai', 'Pembeli Contoh', 'T4', 1400000, jumlahKarung=2, totalKg=100),
+        jual(351, '2026-11-27', 'Tunai', 'Pembeli Contoh', 'T5', 1400000, jumlahKarung=2, totalKg=100),
     ],
     'piutangMutasi': [{'id': 201, 'tanggal': '2026-11-12', 'jam': '10:00', 'tipe': 'bayar', 'namaPelanggan': 'Bu Sari', 'nominal': 350000, 'caraBayar': 'Tunai'}],
     'pelangganCatatan': [{'id': 'bu sari', 'nama': 'Bu Sari', 'catatan': 'warung', 'kontak': '0812 0000 2222'}],
@@ -92,6 +99,33 @@ var N1 = susunNotaDokumen(sN, W); var tt = (N1.dokumen || []).filter(function (x
 ok('AB: nota "diambil nanti" → SATU catatan titip di kiriman yang sama, menunjuk baris nota & trxId-nya; kabar menyebut DITITIP', tt.length === 1 && tt[0].data.trxId === String(N1.trxId) && tt[0].data.isi[0].idBaris === String(N1.idPenjualan[0]) && N1.titip === true && /DITITIP/.test(N1.ringkas), J(N1.ringkas));
 ok('AB: tanpa saklar → tanpa titipan', susunNotaDokumen(Object.assign({}, sN, { ambilNanti: false }), W).dokumen.every(function (x) { return x.koleksi !== 'ambilBarang'; }));
 ok('AB: keadaan awal tanpa saklar titip', keadaanAwal().ambilNanti === false);
+// JI-9 (sisa bug 4 Des 2026): saklar "barang diambil nanti" ikut struk yang diparkir — dulu mati saat dibuka lagi, nota tercatat tanpa titipan
+var pkA = parkir(sN); var sA2 = Object.assign({}, sN, pkA); var bkA = pakaiAntrean(sA2, sN.aktifId); var NA = susunNotaDokumen(Object.assign({}, sA2, bkA), W);
+ok('AB (JI-9): struk "diambil nanti" diparkir → keranjang berikutnya tanpa saklar; dibuka lagi → saklar tetap menyala dan nota membawa catatan titip',
+  pkA.ambilNanti === false && pkA.antrean[0].beku.ambilNanti === true && bkA.ambilNanti === true && NA.dokumen.some(function (x) { return x.koleksi === 'ambilBarang'; }), J([pkA.antrean[0].beku.ambilNanti, bkA.ambilNanti, NA.ringkas]));
+var bAntar = Object.assign({}, pkA.antrean[0].beku, { antar: { alamat: 'Jl. Contoh 2', ongkir: '0' } });
+ok('AB (JI-9): struk parkir yang diantar → dibuka tanpa saklar titip (diantar & diambil nanti tidak bersamaan)', pakaiAntrean(Object.assign({}, sA2, { antrean: [{ id: 7, beku: bAntar }] }), 7).ambilNanti === false);
+// PRM-4: barang titipan yang DIRETUR (uang kembali, stok buku bertambah) bukan titipan lagi
+var titipNota = function (trx) { var d = abSusunTitip(trx, 'Pembeli Contoh', abIsiTitip(pj(trx)), W); terapkanKeCache([d]); return d.data; };
+var returAB = function (id, n) { var r = susunRetur(Object.assign(returAwal(), { rtNotaId: id, ketik: String(n), rtAlasan: 'batal beli', rtKondisi: 'utuh', rtPenyelesaian: 'refund' }), W); if (r.dokumen) terapkanKeCache(r.dokumen); return r; };
+var barisAB = function (trx, id) { return (abKeadaan(trx).isi || []).find(function (x) { return x.idBaris === id; }); };
+titipNota('T3'); var R3 = returAB('331', 50);
+ok('AB (PRM-4): titip 2 karung, 1 karung DIRETUR (uang kembali) → sisa titipan 1, kolom diretur 1; kemasan nota itu tidak tersentuh',
+  !R3.tolak && barisAB('T3', '331').diretur === 1 && barisAB('T3', '331').sisa === 1 && barisAB('T3', '332').sisa === 2, J([R3.tolak, abKeadaan('T3').isi]));
+var RA3 = abRingkasBarang().find(function (x) { return x.nama === 'Angsa karung 50 kg'; });
+ok('AB (PRM-4): Stok › Cocokkan — titipan Angsa tinggal 1 karung (yang diretur tidak lagi "jangan ikut dihitung")', RA3 && RA3.jumlah === 1, J(abRingkasBarang()));
+ok('AB (PRM-4): serahkan 2 karung DITOLAK — sisa titipan 1 karung', /sisa titipan 1 karung/.test(String(abSusunAmbil('T3', { '331': '2' }, W).tolak)), J(abSusunAmbil('T3', { '331': '2' }, W)));
+ok('AB (PRM-4): struk menyebut yang diretur', /Angsa karung 50 kg 1 karung \(dari 2 karung, 1 karung diretur\)/.test(abBarisStruk('T3').join(' | ')), J(abBarisStruk('T3')));
+var R3k = returAB('332', 1);
+ok('AB (PRM-4): retur 1 kemasan → titipan kemasan tinggal 1 (unit retur)', !R3k.tolak && barisAB('T3', '332').diretur === 1 && barisAB('T3', '332').sisa === 1, J([R3k.tolak, barisAB('T3', '332')]));
+titipNota('T4'); terapkanKeCache(abSusunAmbil('T4', { '341': '1' }, W).dokumen); var R4 = returAB('341', 50);
+ok('AB (PRM-4): titip 2 + diambil 1 + diretur 1 → sisa 0, titipan habis & hilang dari daftar, serahkan ditolak, struk menyebut retur',
+  !R4.tolak && abKeadaan('T4').habis && !abDaftar().some(function (k) { return k.trxId === 'T4'; }) && /dikembalikan lewat retur/.test(String(abSusunAmbil('T4', { '341': '1' }, W).tolak)) && /dikembalikan lewat retur/.test(abBarisStruk('T4')[0]),
+  J([R4.tolak, abKeadaan('T4'), abBarisStruk('T4')]));
+titipNota('T5'); var R5 = returAB('351', 41.5);
+ok('AB (PRM-4): retur 41,5 kg dari titipan 2 karung → sisa pecahan 1,17 karung', !R5.tolak && barisAB('T5', '351').diretur === 0.83 && barisAB('T5', '351').sisa === 1.17, J([R5.tolak, barisAB('T5', '351')]));
+var A5x = abSusunAmbil('T5', { '351': '1,1' }, W), A5 = abSusunAmbil('T5', { '351': '1,17' }, W);
+ok('AB (PRM-4): sisa pecahan bisa diserahkan HABIS (tepat seluruh sisanya); pecahan lain tetap ditolak', !!A5x.tolak && !A5.tolak && A5.habis, J([A5x.tolak, A5.tolak, A5.habis]));
 
 // ==================== BP · CEK BON ====================
 var urutan = function (arr) { var i = 0; return function (n) { var b = new Uint8Array(n); for (var j = 0; j < n; j++) { b[j] = arr[i % arr.length]; i++; } return b; }; };
@@ -107,6 +141,16 @@ ok('BP: tanpa bon → ditolak', !!bpSusunBuat('Orang Baru', KINI, W).tolak);
 terapkanKeCache(B1.dokumen);
 ok('BP: sudah ada → ditolak (cabut dulu); bpUntuk menemukannya per nama', !!bpSusunBuat('bu sari', KINI, W).tolak && bpUntuk('BU SARI').id === B1.kode);
 ok('BP: ringkasan sama (jam berbeda tidak dihitung) → tidak ada yang ditulis ulang', bpPerluTulis(KINI, { kini: '2026-11-29T00:00:00.000Z' }).length === 0);
+// lintas-kode-dobel-mati-T1 (sisa bug 4 Des 2026): Firestore mengembalikan peta dengan urutan kuncinya sendiri — isi sama, urutan kolom beda ≠ "berubah"
+var dSrv = cacheMentah('bonPublik').find(function (d) { return d.id === B1.kode; });
+var balik = function (o) { var r = {}; Object.keys(o).reverse().forEach(function (k) { r[k] = o[k]; }); return r; };
+terapkanKeCache([{ koleksi: 'bonPublik', data: balik(Object.assign({}, dSrv, { nota: dSrv.nota.map(balik) })) }]);
+var dBalik = cacheMentah('bonPublik').find(function (d) { return d.id === B1.kode; }); var UB = bpPerluTulis(KINI, { kini: '2026-11-29T00:00:00.000Z' });
+terapkanKeCache([{ koleksi: 'bonPublik', data: Object.assign({}, dBalik, { nota: dBalik.nota.map(function (x, i) { return i === 0 ? Object.assign({}, x, { sisa: x.sisa - 1000 }) : x; }) }) }]);
+var UU = bpPerluTulis(KINI, { kini: '2026-11-29T00:00:00.000Z' }); terapkanKeCache(B1.dokumen);
+ok('lintas-kode-dobel-mati-T1 cek bon: ringkasan dari server dengan urutan kolom nota TERBALIK (isi sama) → TIDAK ditulis ulang (dulu tiap ±8 detik, HP & Mac owner bolak-balik); sisa satu nota beda → tepat satu tulisan dengan nota yang benar',
+  J(Object.keys(dBalik.nota[0])) === J(['faktur', 'jatuhTempo', 'sisa', 'tanggal']) && UB.length === 0 && UU.length === 1 && UU[0].data.id === B1.kode && UU[0].data.nota[0].sisa === 150000
+  && J(Object.keys(UU[0].data.nota[0])) === J(['tanggal', 'sisa', 'jatuhTempo', 'faktur']), J([Object.keys(dBalik.nota[0]), UB, UU]));
 terapkanKeCache([{ koleksi: 'piutangMutasi', data: { id: 202, tanggal: '2026-11-28', jam: '09:30', tipe: 'bayar', namaPelanggan: 'Bu Sari', nominal: 150000, caraBayar: 'Tunai' } }]);
 var U = bpPerluTulis(KINI, { kini: '2026-11-28T03:30:00.000Z' });
 ok('BP: bon berubah (bayar 150.000) → ringkasan ditulis ulang: sisa 150.000, satu nota, jam baru', U.length === 1 && U[0].data.id === B1.kode && U[0].data.sisa === 150000 && U[0].data.nota.length === 1 && U[0].data.diperbarui === '2026-11-28T03:30:00.000Z', J(U));
@@ -132,10 +176,19 @@ RUSAK = [
     ('titip: nota yang diarsip dianggap batal', AB, "return r.length > 0 && r.every((p) => p.dibatalkan);", "return r.every((p) => p.dibatalkan);"),
     ('nota: titipan tidak ikut kiriman', JL, "  if (isiTitip.length) dokumen.push(abSusunTitip(trxId, nama, isiTitip, w));\n", ""),
     ('nota: titipan ikut walau saklar mati', JL, "const isiTitip = s.ambilNanti && !antar ?", "const isiTitip = !antar ?"),
+    ('JI-9: saklar titip tidak ikut struk parkir', JL, "ambilNanti: !!s.ambilNanti, capTukar: !!s.capTukar, cara: s.cara,", "capTukar: !!s.capTukar, cara: s.cara,"),
+    ('JI-9: saklar titip dipulihkan walau struknya diantar', JL, "ambilNanti: !!a.beku.ambilNanti && !a.beku.antar, capTukar: cap.capTukar,", "ambilNanti: !!a.beku.ambilNanti, capTukar: cap.capTukar,"),
     ('cek bon: byte ≥ 248 tidak dibuang (tidak merata)', BP, "if (b[i] < 248) k += BP_HURUF[b[i] % 62];", "k += BP_HURUF[b[i] % 62];"),
     ('cek bon: jam ikut dibandingkan (tulis tiap kali)', BP, "return bpSama(d, R) ? null :", "return false ? null :"),
-    ('cek bon: lunas = ringkasan tidak ditulis', BP, "|| { kunci: d.kunci, nama: d.nama, sisa: 0, nota: [], toko: 'Toko Beras M.IQBAL' }", "|| null; if (!R) return null"),
+    ('lintas-kode-dobel-mati-T1: nota dibandingkan JSON apa adanya (peka urutan kunci)', BP, "JSON.stringify(bpUrut(d.nota || [])) === JSON.stringify(bpUrut(R.nota))", "JSON.stringify(d.nota || []) === JSON.stringify(R.nota)"),
+    ('lintas-kode-dobel-mati-T1: isi nota tidak dibandingkan sama sekali', BP, "JSON.stringify(bpUrut(d.nota || [])) === JSON.stringify(bpUrut(R.nota))", "(d.nota || []).length === R.nota.length"),
+    ('cek bon: lunas = ringkasan tidak ditulis', BP,"|| { kunci: d.kunci, nama: d.nama, sisa: 0, nota: [], toko: 'Toko Beras M.IQBAL' }", "|| null; if (!R) return null"),
     ('cek bon: buat dua tautan untuk satu orang', BP, "  if (bpUntuk(nama)) return { tolak:", "  if (false) return { tolak:"),
+    ('PRM-4: retur tidak mengurangi titipan', AB, "sisa: Math.max(0, abAngka(j - d - r))", "sisa: Math.max(0, abAngka(j - d))"),
+    ('PRM-4: retur kemasan dibaca dari kolom karung', AB, "[x.satuan === 'karung' ? 'karung' : 'kemasan']", "['karung']"),
+    ('PRM-4: sisa pecahan sesudah retur tidak bisa diserahkan habis', AB, "if (Math.abs(n - x.sisa) > 1e-9 && (x.satuan", "if ((x.satuan"),
+    ('PRM-4: struk diam soal barang yang diretur', AB, "(x.diretur > 0 ? ', ' + abJumlahTeks(x.diretur, x.satuan) + ' diretur' : '')", "''"),
+    ('PRM-4: titipan habis karena retur disebut "sudah diambil semua"', AB, "(K && K.diretur > 0 ? 'sudah habis — diambil / dikembalikan lewat retur' : 'sudah diambil semua')", "'sudah diambil semua'"),
     ('akses: penjaga kiriman titipan menerima kolom asing', AK, "if (Object.keys(d).some((k) => AMBIL_KOLOM.indexOf(k) < 0)) return false;\n  return /^\\d{4}", "\n  return /^\\d{4}"),
 ]
 STATIS = [
@@ -154,12 +207,19 @@ STATIS = [
     ('Pelanggan: cek bon hanya untuk owner, cabut bertanya dulu', 'pelanggan', ["${!bukanOwner(opsi.akun ? opsi.akun() : null) && (O.sisa > 0 || BP.bpUntuk(O.nama)) ? gambarCekBon(s, O) : ''}", 'data-aksi="cekBonCabutTanya"', 'YA, CABUT']),
     ('Jual: saklar diambil nanti, daftar titipan, lembar serahkan, tombol serahkan di pita scan', 'jual',
      ['data-aksi="ambilNantiSaklar"', 'data-aksi="bukaTitipan"', "if (s.lembar === 'ambil') return gambarAmbil(s, L1, muncul, kepala);", 'data-aksi="ambilBuka" data-trx="${K.titip.trxId}"', "const r = AB.abSusunAmbil(s.abTrx, isi, tkWaktu(), s.abCatatan || '');"]),
+    ('PRM-4: lembar Serahkan menyebut barang titipan yang diretur', 'jual', ["${x.diretur > 0 ? ' · diretur ' + AB.abJumlahTeks(x.diretur, x.satuan) + ' (bukan titipan lagi)' : ''}"]),
+    ('PRM-4: tombol Serahkan (daftar titipan & pita scan) dan pita lembar Serahkan memakai kalimat habis yang menyebut retur (abKataHabis), bukan "sudah diambil"', 'jual',
+     ["if (K.habis) return set({ kabar: 'Barang titipan ' + (K.nama || 'nota ini') + ' ' + AB.abKataHabis(K), kabarAwas: true });",
+      "${K.habis ? h`<div class=\"pita-info\">Barang titipan nota ini ${AB.abKataHabis(K)}.</div>`"]),
     ('Stok › Cocokkan menyebut barang titipan', 'stok', ['data-k="cocok-titipan"', 'AB.abRingkasBarang()']),
-    ('struk menulis baris titipan', 'struk', ["if (nota.berlaku && nota.trxId) abBarisStruk(nota.trxId).forEach("]),
+    ('struk menulis baris titipan', 'struk', ["if ((nota.berlaku || nota.sebagian) && nota.trxId) abBarisStruk(nota.trxId).forEach("]),
     ('index.html memuat modul baru lebih dulu', 'index', ['<link rel="modulepreload" href="js/layar/ambil-logika.js">', '<link rel="modulepreload" href="js/layar/bon-publik-logika.js">']),
 ]
 RUSAK_STATIS = [
     ('pages.yml tanpa uji ini', 'pages', 'python3 alat-uji/uji_ambil_bon.py', 'true'),
+    ('PRM-4: lembar Serahkan diam soal yang diretur', 'jual', "${x.diretur > 0 ? ' · diretur ' + AB.abJumlahTeks(x.diretur, x.satuan) + ' (bukan titipan lagi)' : ''}", ''),
+    ('PRM-4: tombol Serahkan menolak titipan yang habis karena retur dengan "sudah diambil"', 'jual', "' ' + AB.abKataHabis(K), kabarAwas: true });", "' sudah diambil', kabarAwas: true });"),
+    ('PRM-4: pita lembar Serahkan menyebut titipan yang habis karena retur "sudah diambil"', 'jual', "Barang titipan nota ini ${AB.abKataHabis(K)}.</div>", "Semua barang titipan nota ini sudah diambil.</div>"),
     ('DB-6: halaman cek bon membaca proyek Firebase mana pun', 'hal', "proyek: !o.p ? PROYEK_TOKO : PROYEK_SAH.indexOf(o.p) >= 0 ? o.p : '' };", "proyek: /^[a-z0-9-]{4,40}$/.test(o.p || '') ? o.p : PROYEK_TOKO };"),
     ('DB-6: halaman cek bon memajang nama toko dari dokumen', 'hal', "el('div', 'toko', 'Toko Beras M.IQBAL' + (H.proyek !== PROYEK_TOKO ?", "el('div', 'toko', String(d.toko || 'Toko Beras M.IQBAL') + (H.proyek !== PROYEK_TOKO ?"),
     ('bon.html boleh menyambung ke mana saja', 'html', 'connect-src https://firestore.googleapis.com;', 'connect-src *;'),

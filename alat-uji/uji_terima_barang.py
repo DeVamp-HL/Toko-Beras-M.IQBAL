@@ -101,6 +101,27 @@ cek('bon di akun yang TIDAK membaca pembayaran: keadaan "takTerbaca", bukan nol'
 cek('tanpa keterangan bayar sama sekali = tidak terbaca', tbmData(kedatangan()).bayar.keadaan === 'takTerbaca');
 cek('kalimat layar: lima keadaan berbeda', new Set([dTunai, dBelum, dSebagian, dLunas, dTablet].map(tbmKalimatBayar)).size === 5, [dTunai, dBelum, dSebagian, dLunas, dTablet].map(tbmKalimatBayar));
 cek('kalimat layar bon sebagian menyebut dibayar & sisa', /Rp4\.000\.000/.test(tbmKalimatBayar(dSebagian)) && /Rp5\.250\.000/.test(tbmKalimatBayar(dSebagian)), tbmKalimatBayar(dSebagian));
+// SCM-3: potongan klaim / retur lalu pada kedatangan BON dibukukan sebagai "bayar bon" bertanda dariPotongan (bukan uang). Angka contoh: potongan 140.000.
+const POT = { rp: 140000, dari: [] }; const potBayar = { tanggal: '2026-11-28', nominal: 140000, dariPotongan: true };
+const dPotSaja = tbmData(kedatangan({ potonganPakai: POT }), { terbaca: true, dibayar: 140000, rinci: [potBayar] });
+const tPotSaja = teks(dPotSaja, 58); const gPotSaja = tPotSaja.join('\n');
+cek('SCM-3: bon dengan potongan saja (belum ada uang): keadaan "belum", dibayar 0, potongan Rp140.000 SEKALI, tanpa baris "Bayar …" & tanpa "dibayar sebagian"; sisa = nilai − potongan',
+  dPotSaja.bayar.keadaan === 'belum' && dPotSaja.bayar.dibayar === 0 && dPotSaja.bayar.potongan === 140000 && dPotSaja.bayar.sisa === NILAI - 140000 && dPotSaja.bayar.rinci.length === 0
+  && (gPotSaja.match(/Rp140\.000/g) || []).length === 1 && /Potongan klaim/.test(gPotSaja) && !tPotSaja.some((s) => /^Bayar /.test(s)) && !/dibayar sebagian/.test(gPotSaja) && /SISA BON\s+Rp9\.110\.000$/m.test(gPotSaja)
+  && /belum dibayar, dipotong klaim \/ retur lalu Rp140\.000, sisa Rp9\.110\.000/.test(tbmKalimatBayar(dPotSaja)), [dPotSaja.bayar, tPotSaja.filter((s) => /Rp|BON|Bayar/.test(s)), tbmKalimatBayar(dPotSaja)]);
+const dPotUang = tbmData(kedatangan({ potonganPakai: POT }), { terbaca: true, dibayar: 1140000, rinci: [potBayar, { tanggal: '2026-11-30', nominal: 1000000 }] });
+const tPotUang = teks(dPotUang, 80);
+cek('SCM-3: potongan + uang sungguhan 1.000.000: "sebagian", dibayar 1.000.000 dengan SATU baris Bayar 30 Nov; potongan 140.000; nilai − potongan − dibayar = sisa',
+  dPotUang.bayar.keadaan === 'sebagian' && dPotUang.bayar.dibayar === 1000000 && dPotUang.bayar.potongan === 140000 && dPotUang.bayar.rinci.length === 1 && dPotUang.bayar.rinci[0].nominal === 1000000
+  && dPotUang.nilai - dPotUang.bayar.potongan - dPotUang.bayar.dibayar === dPotUang.bayar.sisa && tPotUang.filter((s) => /^Bayar /.test(s)).length === 1 && ujung(tPotUang, 'Bayar 30 Nov 2026', 'Rp1.000.000', EP_KOLOM[80])
+  && /sudah dibayar Rp1\.000\.000, dipotong klaim \/ retur lalu Rp140\.000, sisa Rp8\.110\.000/.test(tbmKalimatBayar(dPotUang)), [dPotUang.bayar, tPotUang.filter((s) => /Rp|BON|Bayar/.test(s))]);
+const dPotPenuh = tbmData(kedatangan({ potonganPakai: { rp: NILAI, dari: [] } }), { terbaca: true, dibayar: NILAI, rinci: [Object.assign({}, potBayar, { nominal: NILAI })] });
+cek('SCM-3: potongan = seluruh nilai nota: "lunas" (bukan "belum"), dibayar 0, sisa LUNAS', dPotPenuh.bayar.keadaan === 'lunas' && dPotPenuh.bayar.dibayar === 0 && dPotPenuh.bayar.sisa === 0 && dPotPenuh.bayar.potongan === NILAI
+  && teks(dPotPenuh, 58).some((s) => /^SISA BON\s+LUNAS$/.test(s)), dPotPenuh.bayar);
+const dPotLepas = tbmData(kedatangan({ potonganPakai: POT }), { terbaca: true, dibayar: 0, rinci: [] });
+cek('SCM-3: di jalur bon potongan = angka yang ADA di buku bon — kedatangan berkolom potongan tetapi buku bonnya tidak memuatnya: lembar tanpa baris Potongan, sisa = nilai (nilai − potongan − dibayar = sisa)',
+  dPotLepas.bayar.potongan === 0 && dPotLepas.bayar.sisa === NILAI && dPotLepas.bayar.keadaan === 'belum' && !teks(dPotLepas, 58).some((s) => /Potongan/.test(s)), dPotLepas.bayar);
+cek('SCM-3: tanpa tanda dariPotongan (bayar biasa) tetap uang — tidak berubah', tbmData(kedatangan(), { terbaca: true, dibayar: 140000, rinci: [{ tanggal: '2026-11-28', nominal: 140000 }] }).bayar.keadaan === 'sebagian');
 
 // ---------- kertas ----------
 const ascii = (s) => /^[\x20-\x7e]*$/.test(s);
@@ -237,6 +258,7 @@ def periksa_statis(t):
     lg, pn, st, al, ak, ct, ix = t[LOGIKA], t[PANEL], t[STOK], t[AKSES_LAYAR], t[AKSES], t[CATAT], t[INDEX]
     ok('logika hanya mengimpor format (tanpa data toko, tanpa penulis)', re.findall(r"^import\s[^;]*;", lg, flags=re.M) == ["import { RP, KG, DESIMAL, tanggalPendek } from '../inti/format.js';"])
     ok('panel TIDAK menulis ke buku (tanpa tulisDokumen / hapusDokumen / tulisBertahap)', not re.search(r'tulisDokumen|hapusDokumen|tulisBertahap|\btulis\(', pn))
+    ok('SCM-3: ckBayarBon membawa tanda dariPotongan di tiap pembayaran (dibayar & dibayarMesin tetap)', "nominal: Number(m.nominal) || 0, dariPotongan: m.dariPotongan === true }))" in ct)
     ok('pembayaran pemasok dibaca hanya bila akun ini membacanya', "const KOLEKSI_BAYAR = 'utangPemasokMutasi';" in pn and "const terbaca = akunMembaca(akun, KOLEKSI_BAYAR); const bb = terbaca ? C.ckBayarBon(batch) : null;" in pn)
     ok('angka "sudah dibayar" = angka buku utang pemasok (mesin), bukan hitungan sendiri', "TBM.tbmData(batch, { terbaca, dibayar: bb ? bb.dibayarMesin : 0, rinci: bb ? bb.bayar : [], titipSupir: titipSupir(batch, terbaca) }, TBM.tbmCatatan(" in pn)
     ok('akunMembaca: owner ya; selain owner hanya koleksi yang dibuka server', "export const akunMembaca = (akun, koleksi) => !bukanOwner(akun) || BACA_STAF.indexOf(koleksi) >= 0;" in al)
@@ -306,8 +328,13 @@ MUTASI = [
     ('uang di atas nilai bon ikut dicetak', LOGIKA, "Math.max(0, Math.min(nilai, Math.round(bil(B.dibayar))))", "Math.max(0, Math.round(bil(B.dibayar)))"),
     ('angka bayar minus dicetak apa adanya', LOGIKA, "Math.max(0, Math.min(nilai, Math.round(bil(B.dibayar))))", "Math.min(nilai, Math.round(bil(B.dibayar)))"),
     ('rincian bayar dicetak walau jumlahnya tidak cocok', LOGIKA, "rinci: cocok ? rinci : [] };", "rinci };"),
-    ('sisa bon tidak dikurangi yang dibayar', LOGIKA, "sisa: nilai - dibayar, rinci", "sisa: nilai, rinci"),
-    ('bon lunas dicetak sebagai sebagian', LOGIKA, "dibayar >= nilai ? 'lunas' : 'sebagian'", "dibayar > nilai ? 'lunas' : 'sebagian'"),
+    ('sisa bon tidak dikurangi yang dibayar', LOGIKA, "const sisa = nilai - dibayar;", "const sisa = nilai;"),   # jangkar disesuaikan SCM-3
+    ('bon lunas dicetak sebagai sebagian', LOGIKA, "sisa <= 0 ? 'lunas'", "sisa < 0 ? 'lunas'"),   # jangkar disesuaikan SCM-3
+    ('SCM-3: potongan bon dihitung sebagai uang (saringan dariPotongan dibuang)', LOGIKA, "pot: x.dariPotongan === true }))", "pot: false }))"),
+    ('SCM-3: potongan = seluruh nilai dicetak "belum"', LOGIKA, "sisa <= 0 ? 'lunas' : uang <= 0 ? 'belum'", "uang <= 0 ? 'belum' : sisa <= 0 ? 'lunas'"),
+    ('SCM-3: potongan bon dari kedatangan, bukan buku bon (dobel bila buku belum memuatnya)', LOGIKA, "    hasil.potongan = potBuku;\n", ""),
+    ('SCM-3: kalimat layar tidak menyebut potongan', LOGIKA, "const pot = b.potongan > 0 ? ', dipotong klaim / retur lalu ' + RP(b.potongan) : '';", "const pot = '';"),
+    ('SCM-3: ckBayarBon membuang tanda dariPotongan', CATAT, ", dariPotongan: m.dariPotongan === true }))", " }))"),
     ('subtotal per baris ikut tercetak', LOGIKA, ": x.jumlah + ' x ' + DESIMAL(x.berat) + ' = ' + KG(kgNota);", ": x.jumlah + ' x ' + DESIMAL(x.berat) + ' = ' + KG(kgNota) + ' ' + RP(x.nilai);"),   # jangkar disesuaikan Tahap 6 & 28 Nov
     ('baris bal dihitung karung', LOGIKA, "karung: baris.reduce((a, x) => a + (x.bal ? 0 : x.jumlah), 0)", "karung: baris.reduce((a, x) => a + x.jumlah, 0)"),
     ('stok awal diberi tanda terima', LOGIKA, "if (batch.stokAwal || batch.tutupBuku || batch.lahirBuku) return", "if (batch.tutupBuku || batch.lahirBuku) return"),

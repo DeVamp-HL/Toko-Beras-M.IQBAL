@@ -180,12 +180,12 @@ if __name__ == '__main__':
             'JI-2: batal karcis tanpa koreksi tutup hari (penyusun dicabut)': js.replace("const K = kcKoreksiBatal(p, kini); if (K && K.tolak)", "const K = null; if (K && K.tolak)"),
             'JI-2: uang laci karcis selalu nominalnya (QRIS ikut laci)': js.replace("const kcLaci = (cara, n) => (['qris', 'transfer', 'kredit'].indexOf(caraBayarKunci({ caraBayar: cara })) >= 0 ? 0 : Math.round(Number(n) || 0));", "const kcLaci = (cara, n) => Math.round(Number(n) || 0);"),
             'penanda dibatalkan hilang (jenis baru dipakai)': js.replace("const data = Object.assign({}, p, { dibatalkan: true, alasanKoreksi:", "const data = Object.assign({}, p, { jenis: 'batal_karcis', alasanKoreksi:"),
-            'field tambahan di luar bentuk sistem lama': js.replace("dikoreksiPada: kini, dibatalkanPada: kini });\n  const hapus = p.jenis", "dikoreksiPada: kini, dibatalkanPada: kini, batalDariBaru: true });\n  const hapus = p.jenis"),
+            'field tambahan di luar bentuk sistem lama': js.replace("dikoreksiPada: kini, dibatalkanPada: kini });\n  const hapus = barisBerkantong(p)", "dikoreksiPada: kini, dibatalkanPada: kini, batalDariBaru: true });\n  const hapus = barisBerkantong(p)"),
             'alasan tidak wajib': js.replace("if (a.length < 3) return { tolak: 'Tulis alasannya dulu", "if (false) return { tolak: 'Tulis alasannya dulu"),
             'bulan terkunci tidak diperiksa': js.replace("const kunci = tolakKunci('penjualan', p, KC_BATAL_TERKUNCI); if (kunci) return { tolak: kunci };", ""),
             'nota bukan kasir darurat ikut bisa dibatalkan': js.replace("if (!kcDariDarurat(p)) return { tolak:", "if (false) return { tolak:"),
             'dibatalkan dua kali': js.replace("if (!penjualanMasihBerlaku(p)) return { tolak: 'Karcis ' + kcEkor(p.id) + ' sudah '", "if (false) return { tolak: 'Karcis ' + kcEkor(p.id) + ' sudah '"),
-            'kantong literan tidak dicabut': js.replace("const hapus = p.jenis === 'literan' && p.kemasanLiteran ? [{ koleksi: 'stokBahanLiteran', id: p.id + 1 }] : [];", "const hapus = [];"),
+            'kantong literan tidak dicabut': js.replace("const hapus = barisBerkantong(p) ? [{ koleksi: koleksiKantongLiteran(p.kemasanLiteran), id: p.id + 1 }] : [];", "const hapus = [];"),   # paket 8 Des: koleksi kantongnya sendiri · paket 9 Des: + kantong liter bonus karung (barisBerkantong)
             'daftar hari ini memuat yang sudah dibatalkan': js.replace("return ambilPenjualan().filter((p) => kcDariDarurat(p) && p.tanggal === hari)", "return ambilPenjualanSemua().filter((p) => kcDariDarurat(p) && p.tanggal === hari)"),
         }
         kode = 0

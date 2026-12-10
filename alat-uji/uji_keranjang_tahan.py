@@ -4,7 +4,8 @@
 uji_keranjang_tahan.py — owner 7 Okt 2026 ("Ya, simpan di perangkat"): keranjang & nota PARKIR Jual BERTAHAN saat halaman dimuat ulang.
 Layar Jual ASLI (baru/js/layar/jual.js) dijalankan di jsc dengan tiruan peramban (pola uji_cache_chip_literan) + penyimpanan SESI tiruan + jendela tiruan
 (pagehide / pageshow). KOTAK PASIR = uji_rak_inkremental.KOTAK (angka & nama CONTOH), jam dikunci 21 Sep 2026 10:00 WIB.
-  · yang disimpan: keranjang, struk parkir, struk aktif, pelanggan, cara bayar, potongan, ikatan pesanan — per AKUN (uid) + TANGGAL + TAB; TIDAK: tukar, karcis
+  · yang disimpan: keranjang, struk parkir, struk aktif, pelanggan, cara bayar, potongan, ikatan pesanan, saklar titip & tanda hadiah cap (JLC-6) — per AKUN (uid)
+    + TANGGAL + TAB; TIDAK: tukar, karcis
     yang dirinci, nota terakhir, uang diterima, buka kredit sekali;
   · muat ulang (halaman lama menerima pagehide, layar baru di atas penyimpanan yang sama) + akun yang sama hari itu → dipulihkan persis, kabar menyebutnya, cermin
     stok yang dipegang (sinkronKeranjang) ikut; akun lain / hari lain → TIDAK dipulihkan dan simpanannya dibuang; layar yang sudah berisi tidak ditimpa;
@@ -75,6 +76,24 @@ ok('tersimpan per akun + tanggal hari ini + TAB: keranjang 1 baris, 1 struk park
   && S1.isi.pelanggan === 'Pembeli Contoh B' && S1.isi.cara === 'QRIS' && S1.isi.potongan === 2000 && S1.isi.aktifId === sAsli.aktifId && !S1.isi.mencatat, J(S1));
 ok('TIDAK disimpan: uang diterima, buka kredit sekali, nota terakhir (juga di struk parkir: uang 0, kredit tertutup, tanpa tukar)',
   !('uang' in S1.isi) && !('kreditDibuka' in S1.isi) && !('notaTerakhir' in S1.isi) && S1.isi.antrean[0].beku.uang === 0 && S1.isi.antrean[0].beku.kreditDibuka === false && S1.isi.antrean[0].beku.tukar === null, J(S1.isi.antrean[0].beku));
+
+// ---- JLC-6 (sisa bug 4 Des 2026) · saklar "barang diambil nanti" & tanda "hadiah cap diberikan" keranjang AKTIF ikut tersimpan; saat dipulihkan aturannya sama
+// dengan struk parkir (JI-9): titip tidak bersama antar, tanda hadiah hanya bila hadiah pembeli itu MASIH tersedia (tidak dicatat dua kali)
+var sC = Object.assign({}, sAsli, { ambilNanti: true, capTukar: true, pelanggan: 'Pembeli Cap' }); var hariC = hariIniIso(KINI);
+var VC = susunSimpanKeranjang(sC, 'uid-a', hariC, { tab: 'tab-c' }); var kosongC = Object.assign(keadaanAwal(), { keranjang: [], antrean: [] });
+ok('JLC-6: simpanan keranjang aktif membawa saklar titip & tanda hadiah', !!VC && VC.isi.ambilNanti === true && VC.isi.capTukar === true, J(VC && VC.isi));
+var aturCap = { koleksi: 'aturanToko', data: { id: 'pelanggan', cap: { mulai: '2026-09-01', minRp: 0, penuh: 2, hadiah: 'hadiah contoh' } } };
+var notaCap = [1, 2].map(function (k) { return { koleksi: 'penjualan', data: { id: 'cap' + k, trxId: 'tcap' + k, tanggal: '2026-09-10', jam: '09:0' + k, caraBayar: 'Tunai', namaPelanggan: 'Pembeli Cap', jenis: 'kemasan',
+  namaProduk: 'Kembang', ukuranKemasan: 5, jumlahUnit: 1, totalKg: 5, hargaTotal: 72000, hppTotalSaatJual: 66000 } }; });
+var PC1 = denganCacheSementara([aturCap].concat(notaCap), function () { return pulihSimpanKeranjang(VC, 'uid-a', hariC, kosongC, 'tab-c'); });
+ok('JLC-6: dipulihkan (hadiah cap pembeli masih tersedia) → saklar titip & tanda hadiah kembali, tanpa kabar awas', !!PC1 && PC1.ambilNanti === true && PC1.capTukar === true && !PC1.kabarAwas, J(PC1 && [PC1.ambilNanti, PC1.capTukar, PC1.kabar]));
+var PC0 = pulihSimpanKeranjang(VC, 'uid-a', hariC, kosongC, 'tab-c');
+ok('JLC-6: hadiah cap pembeli tidak tersedia lagi → tanda hadiah DILEPAS dan disebut (kabar awas), saklar titip tetap kembali',
+  !!PC0 && PC0.ambilNanti === true && PC0.capTukar === false && PC0.kabarAwas === true && /tanda hadiah cap DILEPAS: hadiah cap Pembeli Cap belum bisa dipastikan masih ada saat keranjang dipulihkan; nyalakan lagi di Bayar kalau masih ada/.test(PC0.kabar || ''), J(PC0 && [PC0.capTukar, PC0.kabar]));
+var VA = susunSimpanKeranjang(Object.assign({}, sC, { antar: { alamat: 'Jl. Contoh 3', ongkir: '0' } }), 'uid-a', hariC, { tab: 'tab-c' }); var PA = pulihSimpanKeranjang(VA, 'uid-a', hariC, kosongC, 'tab-c');
+ok('JLC-6: keranjang yang diantar → saklar titip tidak dipulihkan (diantar & diambil nanti tidak bersamaan)', !!PA && PA.ambilNanti === false && !!PA.antar, J(PA && [PA.ambilNanti, PA.antar]));
+var PL = pulihSimpanKeranjang(Object.assign({}, VC, { isi: (function () { var x = Object.assign({}, VC.isi); delete x.ambilNanti; delete x.capTukar; return x; })() }), 'uid-a', hariC, kosongC, 'tab-c');
+ok('JLC-6: simpanan lama tanpa kolomnya → dipulihkan tanpa saklar & tanda, tanpa kabar awas', !!PL && PL.ambilNanti === false && PL.capTukar === false && !PL.kabarAwas, J(PL && [PL.ambilNanti, PL.capTukar, PL.kabar]));
 
 // ---- 2 · muat ulang, akun yang sama → dipulihkan persis + stok yang dipegang ikut
 var Y = muatUlang(X);
@@ -239,6 +258,13 @@ RUSAK = [
     ('ganti orang tetap menyimpan', 'layar', "function lupakanSimpanan() { _simpanUid = null; tulisSimpanan(null); }", "function lupakanSimpanan() { tulisSimpanan(null); }"),
     ('penyimpanan melempar tidak ditangkap', 'layar', "const tulisSesi = (k, v) => { try { if (v) sessionStorage.setItem(k, JSON.stringify(v)); else sessionStorage.removeItem(k); } catch (e) { /* mode privat / penuh */ } };",
      "const tulisSesi = (k, v) => { if (v) sessionStorage.setItem(k, JSON.stringify(v)); else sessionStorage.removeItem(k); };"),
+    # JLC-6 (sisa bug 4 Des 2026): saklar titip & tanda hadiah keranjang aktif
+    ('JLC-6: saklar titip & tanda hadiah keranjang aktif tidak disimpan', 'logika', "  if (keranjang.length) Object.assign(isi, { ambilNanti: !!s.ambilNanti, capTukar: !!s.capTukar });\n", ""),
+    ('JLC-6: kalimat pulih menuduh "dipakai nota lain" padahal data nota bisa belum terbaca', 'logika', "(simpanan ? ' belum bisa dipastikan masih ada saat keranjang dipulihkan'", "(false ? ' belum bisa dipastikan masih ada saat keranjang dipulihkan'"),
+    ('JLC-6: tanda hadiah simpanan dipulihkan tanpa memeriksa hadiahnya', 'logika', "const cap = keranjang.length ? pulihCapTukar(i.capTukar, i.pelanggan, true) : { capTukar: false, lepas: false, kabar: '' };",
+     "const cap = { capTukar: !!(keranjang.length && i.capTukar), lepas: false, kabar: '' };"),
+    ('JLC-6: saklar titip dipulihkan walau keranjangnya diantar', 'logika', "ambilNanti: !!(keranjang.length && i.ambilNanti) && !antarPulih,", "ambilNanti: !!(keranjang.length && i.ambilNanti),"),
+    ('JLC-6: saklar titip & tanda hadiah tidak dipulihkan', 'logika', "ambilNanti: !!(keranjang.length && i.ambilNanti) && !antarPulih, capTukar: cap.capTukar,", "ambilNanti: false, capTukar: false,"),
     ('uang diterima ikut tersimpan', 'logika', "if (keranjang.length) Object.assign(isi, { pelanggan: s.pelanggan || '', cara: s.cara || 'Tunai',", "if (keranjang.length) Object.assign(isi, { uang: s.uang, pelanggan: s.pelanggan || '', cara: s.cara || 'Tunai',"),
     # tinjauan 7 Okt — NOTA GANDA
     ('NOTA GANDA: penanda "sedang mencatat" tidak ditulis sebelum dikirim', 'layar', "      tahanSimpanan({ trxId: r.nota.trxId, ringkas: r.ringkas });\n", ""),

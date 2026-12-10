@@ -37,7 +37,8 @@ var initializeApp = __diam, initializeFirestore = __diam, persistentLocalCache =
   writeBatch = __diam, query = __diam, orderBy = __diam, limit = __diam, where = __diam, getDocs = __diam, waitForPendingWrites = __diam, getAuth = __diam,
   signInWithEmailAndPassword = __diam, onAuthStateChanged = __diam, setPersistence = __diam, browserLocalPersistence = {}, signOut = __diam;
 // hemat baca (owner 7 Okt 2026): permukaan SDK baru yang diimpor firebase.js — serverTimestamp dipakai denyut OWNER (capServer = jam server), sisanya tidak di uji ini
-var getDocsFromServer = __diam, getCountFromServer = __diam, terminate = __diam, CACHE_SIZE_UNLIMITED = -1, Timestamp = { fromMillis: __diam };
+// ARS-3: getDocFromServer (baca ulang kiriman staf yang ditolak) ikut diimpor firebase.js — tidak dipakai di uji ini
+var getDocsFromServer = __diam, getDocFromServer = __diam, getCountFromServer = __diam, terminate = __diam, CACHE_SIZE_UNLIMITED = -1, Timestamp = { fromMillis: __diam };
 function serverTimestamp() { return { __capServerPalsu: true }; }
 function doc(db, kol, id) { return { kol: kol, id: String(id) }; }
 function setDoc(ref, data) {

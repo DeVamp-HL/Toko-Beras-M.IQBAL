@@ -15,6 +15,8 @@ import { aturWadah, wdTerbaru } from './jual-logika.js';
 import { wbLiteranLangsung, wbSusunGantiNama } from './wadah-bernama-logika.js';
 import { VR_PEMISAH, vrBatas } from './varian-logika.js';
 import { riwayatModal } from './stok-hpp-logika.js';
+// 3b (owner 8 Des 2026): nama yang dihapus permanen tidak ditawarkan di Kelas mutu
+import { arPemeriksaHapus } from './arsip-logika.js';
 
 export const KM_ID = 'kelasMerek';
 const KM_BLN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
@@ -81,8 +83,9 @@ export function kmKelasMerk(merk) {
 export const kmTerisi = (asal) => asal === 'owner' || asal === 'wadah' || asal === 'sendiri' || asal === 'dipakai';
 /** Daftar "Kelas mutu · N/M terisi": tiap merek berbuku + kelas & asalnya + petunjuk jenis beras; usulan kelas tanpa wadah = literan langsung yang belum ditandai. */
 export function kmDaftar() {
-  const sendiri = kmKelasSendiri(); const W = kmWadah(); const L = wbLiteranLangsung().daftar;
-  const baris = kmNamaBerbuku().map((m) => { const K = kmKelasMerk(m); return { merk: m, kelas: K.kelas, asal: K.asal, petunjuk: jenisUntukMerk(m) || '', sendiri: !!sendiri[m], wadah: !!W[m], varian: m.indexOf(VR_PEMISAH) >= 0 }; });
+  const sendiri = kmKelasSendiri(); const W = kmWadah(); const L = wbLiteranLangsung().daftar; const cekH = arPemeriksaHapus();
+  // 3b (owner 8 Des 2026): nama yang DIHAPUS PERMANEN dari daftar Arsip tidak ditawarkan lagi di Kelas mutu (petanya tetap — laporan lama per kelas sama)
+  const baris = kmNamaBerbuku().filter((m) => !cekH(m)).map((m) => { const K = kmKelasMerk(m); return { merk: m, kelas: K.kelas, asal: K.asal, petunjuk: jenisUntukMerk(m) || '', sendiri: !!sendiri[m], wadah: !!W[m], varian: m.indexOf(VR_PEMISAH) >= 0 }; });
   const usulSendiri = baris.filter((b) => !b.wadah && !b.sendiri && !b.varian && L.indexOf(b.merk) >= 0 && !(b.kelas && b.asal === 'owner')).map((b) => b.merk);
   return { baris, terisi: baris.filter((b) => kmTerisi(b.asal)).length, total: baris.length, belumKonfirmasi: baris.filter((b) => !kmTerisi(b.asal)).map((b) => b.merk), usulSendiri };
 }
@@ -180,8 +183,9 @@ export function kmKalimatKelas(harga, laluKelas) {
 export function kmKartuKelas() {
   const P = kmPeta(); const W = aturWadah().daftar; const nama = W.slice(); P.kelasSendiri.forEach((n) => { if (nama.indexOf(n) < 0) nama.push(n); });
   Object.keys(P.peta).forEach((m) => { const k = kmBersih(P.peta[m]); if (k && nama.indexOf(k) < 0) nama.push(k); });
-  let dari = '', sampai = ''; const bulanSemua = {}; const kuartalSemua = {};
-  const kartu = nama.map((k) => { const riw = kmRiwayatKelas(k); const anggota = kmAnggota(k); const maks = Math.max(...riw.map((r) => r.hargaPerKg), 1);
+  let dari = '', sampai = ''; const bulanSemua = {}; const kuartalSemua = {}; const cekH = arPemeriksaHapus();
+  // 3b (owner 8 Des 2026): daftar ANGGOTA yang ditulis tanpa nama yang dihapus permanen; garis kedatangan (riwayat harga kelas) tetap utuh
+  const kartu = nama.map((k) => { const riw = kmRiwayatKelas(k); const anggota = kmAnggota(k).filter((m) => !cekH(m)); const maks = Math.max(...riw.map((r) => r.hargaPerKg), 1);
     const baris = riw.map((r, i) => { const lalu = i > 0 ? riw[i - 1].hargaPerKg : 0; const p = lalu > 0 ? Math.round((r.hargaPerKg - lalu) / lalu * 100) : 0;
       if (!dari || r.tanggal < dari) dari = r.tanggal; if (r.tanggal > sampai) sampai = r.tanggal; bulanSemua[String(r.tanggal).slice(0, 7)] = 1; kuartalSemua[String(r.tanggal).slice(0, 4) + '-K' + (Math.floor((Number(String(r.tanggal).slice(5, 7)) - 1) / 3) + 1)] = 1;
       return { tanggal: r.tanggal, tanggalTeks: kmTgl(r.tanggal), merk: r.merk, merkPemasok: r.merkPemasok, pemasok: r.pemasok, harga: Math.round(r.hargaPerKg), hpp: Math.round(r.hppPerKg), kg: r.totalKg, lebar: Math.round(r.hargaPerKg / maks * 1000) / 10, koreksi: !!r.dikoreksi, lonjak: i > 0 && p !== 0 ? (p > 0 ? '▲' : '▼') + Math.abs(p) + ' %' : '' }; });

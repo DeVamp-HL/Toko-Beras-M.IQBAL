@@ -26,7 +26,7 @@
 // acara 'selesai' / 'dibatalkan' selalu satu kiriman dengan pintu yang ditutup (server menolaknya bila pintu tahun itu masih terbuka).
 import { hitungSaldoTutup, tbDaftarKoleksi, hitungStokKarungPerMerk, hitungStokKemasan, hitungStokBahanKemasan, hitungStokBahanLiteran, hitungPiutang, hitungKasbon, hitungUtangPemasok, hitungUtangOwner, saldoAmplop } from '../mesin/beku.js';
 import { tbCutoff, tbPunyaBerat, kunciPelanggan, merkPunyaKarungBerat, labelBahan, pesananBelumTuntas, KOLEKSI_PESANAN } from '../mesin/pembantu.js';
-import { potonganMenunggu, piutangPemasokPada, ambilPenjualan, ambilPenjualanSemua, ambilPesanan, ambilPiutangMutasi, ambilSemuaBatch, ambilTutupHari, ambilTutupBukuAcara, ambilTitikKas, cacheMentah, kunciSampai, pintuBuku, pintuDari, petaStokWadah, petaBukuWadah, petaUkuran, ukuranDigabung, dokDiCache, dokTertunda, pembukaBerlaku, koleksiDariCache, hapusTertunda, CACHE_PEMBUKA, eraBuku, ringkasKreditLaju, kunciNota, versiCache, ingatStokKarung, ingatStokKemasan, denganCacheSaring } from '../data/toko.js';
+import { potonganMenunggu, piutangPemasokPada, ambilPenjualan, ambilPenjualanSemua, ambilPesanan, ambilPiutangMutasi, ambilSemuaBatch, ambilTutupHari, ambilTutupBukuAcara, ambilTitikKas, cacheMentah, kunciSampai, pintuBuku, pintuDari, petaStokWadah, petaBukuWadah, petaUkuran, ukuranDigabung, dokDiCache, dokTertunda, pembukaBerlaku, koleksiDariCache, hapusTertunda, CACHE_PEMBUKA, eraBuku, ringkasKreditLaju, kunciNota, versiCache, ingatStokKarung, ingatStokKemasan, denganCacheSaring, bukuMinusStok } from '../data/toko.js';
 import { KOLEKSI } from '../data/koleksi.js';
 import { KP_BATAS_GET, kpPotong, kpNilaiKiriman, kpWib, kpNamaBulan, KP_ID_PINTU, KP_PINTU_JAM, KP_PINTU_SISA_JAM, kpPecahBiaya } from '../data/kunci-periode.js';
 import { RP, ANGKA, KG, hariIniIso, jamKini, tanggalPendek, lebihBayarDari, kalimatLebih } from '../inti/format.js';
@@ -193,8 +193,10 @@ export function bkTitipanMenunggu(tahun) {
 }
 export function minusBuku(sampai) {
   const d = []; const tambah = (jenis, teks, jalan) => d.push({ jenis, teks, jalan });
-  const K = ingatStokKarung(sampai); Object.keys(K).sort().forEach((m) => { const s = K[m].sisaKg; if (s <= -0.01) tambah('beras', 'Buku ' + m + ' minus ' + KG(-s), 'hitung isinya di Stok › Cocokkan (opname), atau catat kedatangan / pindah buku yang terlupa'); });
-  const KM = ingatStokKemasan(sampai); Object.keys(KM).sort().forEach((k) => { const s = KM[k]; if (s.sisaUnit < -0.001) tambah('kemasan', s.namaProduk + ' ' + String(s.ukuranKemasan).replace('.', ',') + ' kg minus ' + ANGKA(-s.sisaUnit) + ' kantong', 'hitung kemasannya di Stok › Cocokkan › kemasan, atau catat adukan yang terlupa'); });
+  // SBW-8: buku beras & kemasan minus = bukuMinusStok (satu daftar dengan Neraca & Tugas gudang; ambang sama: beras ≤ −0,01 kg, kemasan < −0,001)
+  const MS = bukuMinusStok(sampai);
+  const K = ingatStokKarung(sampai); MS.beras.forEach((m) => { const s = K[m].sisaKg; tambah('beras', 'Buku ' + m + ' minus ' + KG(-s), 'hitung isinya di Stok › Cocokkan (opname), atau catat kedatangan / pindah buku yang terlupa'); });
+  const KM = ingatStokKemasan(sampai); MS.kemasan.forEach((k) => { const s = KM[k]; tambah('kemasan', s.namaProduk + ' ' + String(s.ukuranKemasan).replace('.', ',') + ' kg minus ' + ANGKA(-s.sisaUnit) + ' kantong', 'hitung kemasannya di Stok › Cocokkan › kemasan, atau catat adukan yang terlupa'); });
   const BK = hitungStokBahanKemasan(sampai), BL = hitungStokBahanLiteran(sampai);
   [[BK, 'kantong kemasan'], [BL, 'kantong literan']].forEach(([peta, jenis]) => Object.keys(peta).sort().forEach((j) => { if (peta[j].sisaPcs < -0.001) tambah('kantong', labelBahan(j) + ' minus ' + ANGKA(-peta[j].sisaPcs) + ' lembar', 'hitung ' + jenis + ' di Stok › Kantong, atau catat pembelian kantong yang terlupa'); }));
   // K-A: kelebihan yang lahir dari uang muka pesanan yang belum jadi nota — jalannya jadikan nota / batalkan pesanannya (butir g8), bukan "kembalikan uangnya"
@@ -963,7 +965,10 @@ export function kabarBerhentiBuku(jenis, tahun, ke, total, h, info) {
 /** Teks berita acara (cetak/WA). */
 export function teksAcara(tahun, D, B, sebelum, saksi, w) {
   const L = ['TOKO BERAS M.IQBAL', 'BERITA ACARA TUTUP BUKU ' + tahun, tanggalPendek(w.tanggal) + ' · ' + w.jam + (D.latihan ? ' · LATIHAN' : ''), '', 'Harta toko akhir ' + tahun + ':'];
-  B.baris.forEach((b) => L.push('  ' + (b.nama + '                                    ').slice(0, 38) + (b.a === null ? 'tidak bisa dihitung' : RP(b.a)) + (b.ada ? (b.a === null ? '  ?' : b.sama ? '  ✓' : '  ≠ ' + RP(b.b)) : '')));
+  // TB-9: nama lebih dari 36 huruf ditulis UTUH di barisnya sendiri dan angkanya di baris berikut (kolom angka yang sama); yang lebih pendek tetap sebaris,
+  // dijamin berjarak ≥ 2 spasi dari angkanya (dulu dipotong di 38 huruf & menempel: "… · 1.234 lemRp…", "… bukan piRp…")
+  B.baris.forEach((b) => { const nama = String(b.nama); const angka = (b.a === null ? 'tidak bisa dihitung' : RP(b.a)) + (b.ada ? (b.a === null ? '  ?' : b.sama ? '  ✓' : '  ≠ ' + RP(b.b)) : '');
+    if (nama.length > 36) L.push('  ' + nama, ' '.repeat(40) + angka); else L.push('  ' + (nama + ' '.repeat(38)).slice(0, 38) + angka); });
   const rpA = (n) => (n === null ? 'tidak bisa dihitung' : RP(n));   // 39b no. 12: bukan Rp0
   L.push('', 'Jumlah harta   ' + rpA(sebelum.hartaJml), 'Jumlah utang   ' + RP(sebelum.utangJml), 'Modal owner    ' + RP(sebelum.modal), 'Laba tinggal   ' + rpA(sebelum.labaTinggal));
   // keputusan owner 8 Okt 2026 (K9): modal awal saat sistem mulai mencatat DIBIARKAN tidak dicatat — berita acara menyebut asalnya dengan SATU kalimat tetap

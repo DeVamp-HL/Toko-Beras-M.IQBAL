@@ -13,7 +13,7 @@
 //  - refund: uang keluar sebesar hitungan; boleh DITIMPA hanya ke BAWAH dengan alasan (nominalSistem + alasanTimpaNominal);
 //  - tukar: TIDAK ditulis di sini — disusun lengkap lalu DIIKAT ke keranjang Jual (tukarModel 'kreditBarangGabung');
 //    retur + penjualan penggantinya lahir dalam SATU tulisan saat nota dicatat (jual-logika.js susunNotaDokumen).
-import { rtDasarNota, rtKalimatLebih, rtKunciNota, kunciPelanggan, bakuCaraBayar, formatTanggal, merkPunyaKarungBerat, namaSingkatTrx, tkApakahYatim, tkSetTertaut, tkTargetPengganti, tkPenjualanHidup, caraBayarKunci } from '../mesin/pembantu.js';
+import { rtDasarNota, rtKalimatLebih, rtKunciNota, kunciPelanggan, kunciKemasan, bakuCaraBayar, formatTanggal, merkPunyaKarungBerat, namaSingkatTrx, tkApakahYatim, tkSetTertaut, tkTargetPengganti, tkPenjualanHidup, caraBayarKunci } from '../mesin/pembantu.js';
 import { hitungPiutang } from '../mesin/beku.js';
 import { ambilPenjualan, ambilRetur, tolakKunci, stokMerekSaja, petaUkuran, indukTerpisah, ingatStokKarung, ingatStokKemasan , ingatPerVersi } from '../data/toko.js';
 import { hariIniIso, RP, DESIMAL, LEBIH_AMBANG } from '../inti/format.js';
@@ -22,13 +22,20 @@ import { nilaiSelisihKg } from '../mesin/modal-fifo.js';
 import { ajDasarRetur } from './antar-logika.js';
 // Tahap 6 (owner 25 Nov 2026): retur tanpa nota = berat asli karung yang terakhir keluar
 import { baKgKembali } from './berat-asli-logika.js';
+import { arSaringBukuKarung, arSaringBukuKemasan } from './arsip-logika.js';
 
 /**
  * Modal FIFO (tinjauan 9 Okt): karung UTUH yang diretur kembali ke DEPAN antrean — rupiah yang dibatalkan dari modal laba = irisan itu SAAT retur
  * dicatat, disimpan di dokumen (`hppKembali`) supaya laba bulan retur tidak bergeser setiap ada penjualan sesudahnya (mesin pembantu hppTaksiranRetur
- * membacanya). Hanya merek karung yang sedang FIFO; saklar mati / kemasan / tidak utuh = dokumen tidak berubah (rumus lama).
+ * membacanya). Hanya merek karung yang sedang FIFO; saklar mati / tidak utuh = dokumen tidak berubah (rumus lama).
+ * SBW-7 (owner 8 Des 2026): KEMASAN utuh juga menyimpan modal kembalinya = unit × modal rata-rata kemasan itu menurut buku SAMPAI hari retur (angka
+ * yang sama dengan yang dipakai laba bila kolomnya tidak ada) — adukan sesudahnya tidak menggeser laba bulan retur.
  */
 export function capModalKembali(d) {
+  if (d && d.jenisAsal === 'kemasan' && d.kondisi === 'utuh') {
+    const sk = ingatStokKemasan(d.tanggal || '')[kunciKemasan(d.namaProduk, d.ukuranKemasan)];
+    return sk ? Object.assign(d, { hppKembali: Math.round((Number(d.jumlahUnit) || 0) * (sk.hppRataRataPerUnit || 0)) }) : d;
+  }
   if (!d || d.jenisAsal !== 'karung' || d.kondisi !== 'utuh' || !d.merkSumber) return d;
   const st = ingatStokKarung()[d.merkSumber];
   if (!st || st.metode !== 'fifo') return d;
@@ -49,16 +56,26 @@ function teksBarang(t) {
 }
 
 /**
+ * paket 8 Des (owner 5 Des 2026): nota KARUNG berbonus (karung atau liter gratis) ditolak seperti kemasan berbonus di rtDasarNota beku — harga per kg nota
+ * (uang ÷ kg fisik, bonus ikut) tidak bisa diturunkan tanpa tahu bagian mana yang kembali. `cadangan`: jalan retur ketik tangan tetap terbuka (nota tunai).
+ */
+export function rtDasarNotaBonus(t) {
+  if (t && t.jenis === 'karung' && (Number(t.bonusKarung) > 0 || Number(t.bonusLiter) > 0 || Number(t.bonusKg) > 0)) {
+    return { ok: false, cadangan: true, sebab: 'Nota ini memuat BONUS (gratis), jadi harga per kg tidak bisa diturunkan tanpa tahu bagian mana yang kembali.' };
+  }
+  return rtDasarNota(t);
+}
+/**
  * Dasar retur satu baris nota. Audit 39b no. 37: rtDasarNota (verbatim sistem lama) menolak nota KREDIT karena sistem lama tidak punya jalan potong bon;
  * sistem baru punya, jadi nota bon dihitung dengan aturan yang SAMA (harga per satuan dari nota, potongan nota diprorata, sisa yang boleh kembali di seluruh
  * rantai koreksi) — rtDasarNota dipanggil atas salinan barisnya bercara bayar tunai. Hasilnya bertanda `bon` + nama pembeli. Nota bon yang nilainya tidak
  * bisa dihitung (bonus, perlu koreksi) TIDAK diberi jalan ketik tangan (`cadangan`): jalan itu mengeluarkan uang laci padahal bonnya belum tentu dibayar.
  */
 export function rtDasarRetur(t) {
-  if (caraBayarKunci(t) !== 'kredit') return ajDasarRetur(t, rtDasarNota);   // B3: ongkir antar yang menempel di nota tidak ikut dikembalikan
+  if (caraBayarKunci(t) !== 'kredit') return ajDasarRetur(t, rtDasarNotaBonus);   // B3: ongkir antar yang menempel di nota tidak ikut dikembalikan · paket 8 Des: karung berbonus ditolak
   const nama = String(t.namaPelanggan || '').trim();
   if (!kunciPelanggan(nama)) return { ok: false, sebab: 'Nota BON tanpa nama pembeli — tidak ada bon yang bisa dipotong retur. Betulkan nama notanya dulu.' };
-  const d = ajDasarRetur(Object.assign({}, t, { caraBayar: 'Tunai' }), rtDasarNota);
+  const d = ajDasarRetur(Object.assign({}, t, { caraBayar: 'Tunai' }), rtDasarNotaBonus);
   if (!d.ok) return { ok: false, sebab: 'Nota BON: ' + d.sebab + (d.cadangan ? ' Retur ketik tangan tidak bisa dipakai untuk nota bon — jalan itu mengeluarkan uang laci, padahal bonnya belum tentu dibayar.' : '') };
   return Object.assign(d, { bon: true, nama });
 }
@@ -247,7 +264,7 @@ export function susunRetur(s, w) {
 export function cekDrafTukar(draf) {
   const t = ambilPenjualan().find((x) => String(x.id) === String(draf.notaAsalId));
   if (!t) return 'Nota yang ditunjuk tukar ini tidak ditemukan lagi (dibatalkan/dikoreksi/dihapus). Batal tukar, lalu ulangi dari Retur.';
-  const d = ajDasarRetur(t, rtDasarNota);
+  const d = ajDasarRetur(t, rtDasarNotaBonus);
   if (!d.ok) return d.sebab;
   if ((draf.jumlahDikembalikan || 0) > d.sisa) return rtKalimatLebih(d, draf.jumlahDikembalikan);
   return null;
@@ -262,11 +279,12 @@ export function daftarBarangRetur() {
   const jual = ambilPenjualan(); const retur = ambilRetur(); const karung = []; const kemasan = [];
   // putaran 28: buku per ukuran — 'Merek 25 kg' cuma karung 25 kg; induknya yang sudah dipisah tidak lagi menerima retur ukuran itu (masuk ke buku ukurannya)
   const uk = petaUkuran(); const tp = indukTerpisah();
-  Object.keys(stokMerekSaja(ingatStokKarung())).sort().forEach((merk) => { [50, 25].forEach((b) => { if (uk[merk] ? b !== uk[merk].berat : !!(tp[merk] && tp[merk][b])) return; if (!merkPunyaKarungBerat(merk, b)) return;
+  // 3b: nama yang dihapus permanen & bukunya nol tidak ditawarkan (retur tanpa nota atas nama itu: pulihkan dulu di Menu › Riwayat & batal › Nama dihapus)
+  Object.keys(arSaringBukuKarung(stokMerekSaja(ingatStokKarung()))).sort().forEach((merk) => { [50, 25].forEach((b) => { if (uk[merk] ? b !== uk[merk].berat : !!(tp[merk] && tp[merk][b])) return; if (!merkPunyaKarungBerat(merk, b)) return;
     const terjual = jual.filter((p) => p.jenis === 'karung' && p.merkSumber === merk && (p.beratKarungAcuan || 50) === b).reduce((a, p) => a + (p.jumlahKarung || 0), 0);
     const diretur = retur.filter((r) => r.jenisAsal === 'karung' && r.merkSumber === merk && (r.beratKarungAcuan || 50) === b).reduce((a, r) => a + (r.jumlahKarung || 0), 0);
     karung.push({ kunci: merk + '|' + b, merk, berat: b, nama: merk + ' ' + b + ' kg', terjual, diretur, satuan: 'karung' }); }); });
-  const sk = ingatStokKemasan(); Object.keys(sk).sort().forEach((k) => { const x = sk[k]; const uk = parseFloat(x.ukuranKemasan);
+  const sk = arSaringBukuKemasan(ingatStokKemasan()); Object.keys(sk).sort().forEach((k) => { const x = sk[k]; const uk = parseFloat(x.ukuranKemasan);
     const terjual = jual.filter((p) => p.jenis === 'kemasan' && p.namaProduk === x.namaProduk && parseFloat(p.ukuranKemasan) === uk).reduce((a, p) => a + (p.jumlahUnit || 0), 0);
     const diretur = retur.filter((r) => r.jenisAsal === 'kemasan' && r.namaProduk === x.namaProduk && parseFloat(r.ukuranKemasan) === uk).reduce((a, r) => a + (r.jumlahUnit || 0), 0);
     kemasan.push({ kunci: k, namaProduk: x.namaProduk, ukuran: uk, nama: x.namaProduk + ' ' + uk + ' kg', terjual, diretur, satuan: 'unit' }); });

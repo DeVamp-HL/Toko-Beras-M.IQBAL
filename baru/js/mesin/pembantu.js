@@ -1,7 +1,7 @@
 // SUMBER KEBENARAN MESIN UANG BEKU sejak 3 Okt 2026 (dulu disalin byte demi byte dari index.html oleh pindah_mesin.py, kini pensiun) — JANGAN DISUNTING tanpa izin owner.
 // Gerbang: `python3 alat-uji/beku2.py --sidik` (sidik tiap fungsi di alat-uji/beku.sha256 & pembantu.sha256); membuka mesin = izin owner → `beku2.py --catat`.
 // Pembantu: konstanta & fungsi yang dipanggil mesin beku (bukan mesin, tapi ikut verbatim).
-import { ambilAmplopLaba, ambilBahanKemasan, ambilBahanLiteran, ambilBiayaBulanan, ambilHargaKarung, ambilHargaKemasan, ambilHargaLiteran, ambilKarantina, ambilKasbonMutasi, ambilModalOwner, ambilPelangganCatatan, ambilPengeluaranHarian, ambilPenjualan, ambilPenjualanSemua, ambilPenyesuaianKemasan, ambilPenyesuaianStok, ambilPesanan, ambilPetaJenisBeras, ambilPiutangMutasi, ambilProduksi, ambilProduksiBerlaku, ambilRetur, ambilSemuaBatch, ambilSetoranKas, ambilTembusanStok, ambilTitikKas, ambilTutupHari, ambilUtangOwnerMutasi, ambilUtangPemasokMutasi, wzDiKeranjangAktif, wzDiKeranjangParkir } from '../data/toko.js';
+import { ambilAmplopLaba, ambilBahanKemasan, ambilBahanLiteran, ambilBiayaBulanan, ambilHargaKarung, ambilHargaKemasan, ambilHargaLiteran, ambilKarantina, ambilKasbonMutasi, ambilModalOwner, ambilPelangganCatatan, ambilPengeluaranHarian, ambilPenjualan, ambilPenjualanSemua, ambilPenyesuaianKemasan, ambilPenyesuaianStok, ambilPesanan, ambilPetaJenisBeras, ambilPiutangMutasi, ambilProduksi, ambilProduksiBerlaku, ambilRetur, ambilSemuaBatch, ambilSetoranKas, ambilTembusanStok, ambilTitikKas, ambilTutupHari, ambilUtangOwnerMutasi, ambilUtangPemasokMutasi, wzDiKeranjangAktif, wzDiKeranjangParkir, ingatStokKarung, ingatStokKemasan } from '../data/toko.js';
 import { bayaranBiayaBulanan, hitungPiutang, hitungStokBahanLiteran, hitungStokKarungPerMerk, hitungStokKemasan, hitungUtangPemasok } from './beku.js';
 
   const AMBANG_HARI_KRITIS = 4;
@@ -82,11 +82,14 @@ import { bayaranBiayaBulanan, hitungPiutang, hitungStokBahanLiteran, hitungStokK
     return String(nama || '') + '|' + (isFinite(u) ? u : String(ukuran || ''));
   }
   function hppTaksiranRetur(r, stokKrg, stokKem) {
+    // SBW-7 (owner 8 Des 2026): modal yang dibatalkan = modal SAAT RETUR, bukan buku hari ini — dulu laba bulan retur bergeser tiap ada adukan /
+    // kedatangan sesudahnya. Modal kembali yang tersimpan di dokumen (hppKembali: karung FIFO, kemasan) dipakai apa adanya; tanpa kolom itu dinilai
+    // buku SAMPAI hari retur. Retur tanpa tanggal = buku yang diberikan pemanggil (rumus lama).
+    if (typeof r.hppKembali === 'number' && isFinite(r.hppKembali)) return Math.round(r.hppKembali);
+    if (r.tanggal) { stokKrg = ingatStokKarung(r.tanggal); stokKem = ingatStokKemasan(r.tanggal); }
     if (r.jenisAsal === 'karung') {
       // Modal FIFO (owner 9 Okt 2026, tinjauan): retur yang dicatat saat merek FIFO menyimpan modal kembalinya sendiri (hppKembali = irisan depan
-      // antrean saat retur) — laba bulan retur tidak bergeser oleh penjualan sesudahnya. Tanpa kolom itu: modal rata-rata (hppRataPerKg bila buku
-      // sedang FIFO, karena hppTerakhirPerKg di sana = nilai sisa per kg). Saklar mati = rumus lama persis.
-      if (typeof r.hppKembali === 'number' && isFinite(r.hppKembali)) return Math.round(r.hppKembali);
+      // antrean saat retur). Tanpa kolom itu: modal rata-rata (hppRataPerKg bila buku sedang FIFO, karena hppTerakhirPerKg di sana = nilai sisa per kg).
       const st = stokKrg[r.merkSumber];
       return Math.round((r.totalKg || 0) * ((st && (st.hppRataPerKg !== undefined ? st.hppRataPerKg : st.hppTerakhirPerKg)) || 0));
     }

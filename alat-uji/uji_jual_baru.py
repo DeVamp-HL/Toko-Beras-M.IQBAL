@@ -253,6 +253,29 @@ terapkanKeCache([{ koleksi: 'retur', data: { id: 'rB', tanggal: '2026-09-19', tu
 p = togglePenggantiRetur(s, id); ok('J: hari ini ada tukar BERNOTA → ketukan pertama cuma memperingatkan (penjaga model B)', /MENUNJUK NOTA/.test(p.kabar) && p.penggantiTanya === id && !s.keranjang[0].trx.penggantiRetur, p.kabar); terap(p);
 terap(togglePenggantiRetur(s, id)); ok('J: ketukan kedua pada baris yang sama → jadi pengganti', s.keranjang[0].trx.penggantiRetur === true && s.penggantiTanya === null);
 terapkanKeCache([{ koleksi: 'retur', hapus: 'rB' }]);
+// ---- JI-7 (sisa bug 4 Des 2026) · potongan nota dibagi HANYA ke baris bernilai: Σ potongan = potongan persis, tidak ada baris minus, nota = tagihan di layar.
+// Dulu sisa pembulatan jatuh ke baris TERAKHIR apa pun (pengganti retur Rp0 jadi −Rp1) dan sisa minus dilewati (nota Rp1 lebih kecil dari yang ditagih)
+var cekPot = function (nKembang, pot, ekor) {
+  mulaiNota(); for (var i = 0; i < nKembang; i++) { terap(ketukChip(s, chip('kemasan', 'Kembang|5'))); terap({ ketik: '1' }); terap(masukkan(s)); }
+  if (ekor) { terap(ketukChip(s, chip('literan', 'Angsa'))); terap({ ketik: '1' }); terap(masukkan(s)); if (ekor === 'pengganti') terap(togglePenggantiRetur(s, s.keranjang[s.keranjang.length - 1].id)); }
+  terap(pilihCara(s, 'QRIS')); terap(setelPotongan(s, pot));
+  var Np = susunNotaDokumen(s, W); var rows = Np.dokumen.filter(function (x) { return x.koleksi === 'penjualan'; }).map(function (x) { return x.data; });
+  return { n: s.keranjang.length, pot: rows.map(function (p) { return p.potonganTransaksi || 0; }), sumPot: rows.reduce(function (a, p) { return a + (p.potonganTransaksi || 0); }, 0),
+    minus: rows.some(function (p) { return p.hargaTotal < 0; }), total: Np.totalBayar, tagih: hitungTagihan(s).total, peng: rows.filter(function (p) { return p.penggantiRetur; }) };
+};
+var PA7 = cekPot(3, 1000, 'pengganti');
+ok('JI-7 (a): 3 × Kembang + pengganti retur di akhir, potongan 1.000 → Σ potongan 1.000, pengganti tetap Rp0 tanpa potongan, tidak ada baris minus, nota 215.000 = tagihan',
+  PA7.n === 4 && PA7.sumPot === 1000 && !PA7.minus && PA7.peng.length === 1 && PA7.peng[0].hargaTotal === 0 && !('potonganTransaksi' in PA7.peng[0]) && PA7.total === 215000 && PA7.tagih === 215000, JSON.stringify(PA7));
+var PB7 = cekPot(2, 5001, 'pengganti');
+ok('JI-7 (b): 2 × Kembang + pengganti, potongan 5.001 QRIS → nota 138.999 = yang ditagih layar (bukan 138.998), Σ potongan 5.001', PB7.n === 3 && PB7.sumPot === 5001 && !PB7.minus && PB7.total === 138999 && PB7.tagih === 138999, JSON.stringify(PB7));
+var PC7 = cekPot(4, 2, '');
+ok('JI-7 (c): 4 baris sama, potongan Rp2 → Σ potongan 2 (bukan 3), nota 287.998 = tagihan', PC7.n === 4 && PC7.sumPot === 2 && !PC7.minus && PC7.total === 287998 && PC7.tagih === 287998, JSON.stringify(PC7));
+var PE7 = cekPot(3, 229492, 'literan');
+ok('JI-7 (e): potongan hampir seluruh nota (229.492 dari 229.500): sisa 13.501 > baris terakhir 13.500 → kelebihannya mengisi baris sebelumnya; tidak ada baris minus, Σ potongan persis, nota 8 = tagihan',
+  PE7.n === 4 && PE7.sumPot === 229492 && !PE7.minus && PE7.total === 8 && PE7.tagih === 8, JSON.stringify(PE7));
+var PD7 = cekPot(2, 1000, '');
+ok('JI-7 (d): keranjang biasa tidak berubah: 2 × 72.000 potongan 1.000 → 500 + 500', PD7.sumPot === 1000 && PD7.pot.join() === '500,500' && PD7.total === 143000, JSON.stringify(PD7));
+mulaiNota();
 // K. PESANAN: dipesan → diantar → JADI NOTA (data 'dibayar') hanya lewat nota; ikatan ikut parkir; batal nota memulihkan
 // pesanan bentuk LAMA (isian teks; 5 dari 7 dokumen pesanan toko masih begini) — isian pesanan Jual lama dibuang (PRM-9), panel Pesanan B4 tetap membacanya
 mulaiNota(); var PS = { dokumen: [{ koleksi: 'pesanan', data: { id: W.idUnik(), tanggal: W.tanggal, jam: W.jam, namaPelanggan: 'Bu Ani', isi: '2 karung Angsa', alamat: 'Jl. Melati 3', nilaiPerkiraan: 1380000, status: 'dipesan', trxIdJual: null, riwayatStatus: [{ status: 'dipesan', pada: W.kini }] } }], patch: {} };
@@ -307,6 +330,9 @@ terap({ ketik: '1', rtTimpa: true, rtNominal: '80.000', rtAlasanTimpa: 'sepakat'
 terap({ rtNominal: '70.000', rtAlasanTimpa: 'ok' }); ok('L: menimpa tanpa alasan cukup DITOLAK', /Alasan menimpa wajib/.test(susunRetur(s, W).tolak || ''));
 terap({ rtAlasanTimpa: 'kantong sobek, disepakati 70 rb' }); RT = susunRetur(s, W); rd = RT.dokumen[0].data;
 ok('L: timpa ke bawah: nominalRefund 70.000, nominalSistem 72.000, alasanTimpaNominal tercatat; kemasan {namaProduk, ukuranKemasan, jumlahUnit 1, totalKg 5}', rd.nominalRefund === 70000 && rd.nominalSistem === 72000 && /kantong sobek/.test(rd.alasanTimpaNominal) && rd.jenisAsal === 'kemasan' && rd.jumlahUnit === 1 && rd.totalKg === 5 && rd.ukuranKemasan === 5, JSON.stringify(rd));
+// SBW-7 (owner 8 Des 2026): retur kemasan UTUH lewat layar Retur menyimpan modal kembalinya = unit × modal kemasan menurut buku SAMPAI hari retur
+var bkR = hitungStokKemasan(W.tanggal)[kunciKemasan(rd.namaProduk, rd.ukuranKemasan)];
+ok('SBW-7: retur kemasan utuh menyimpan modal kembali (hppKembali) = 1 unit × modal buku kemasan sampai hari retur', !!bkR && bkR.hppRataRataPerUnit > 0 && rd.hppKembali === Math.round(bkR.hppRataRataPerUnit), JSON.stringify([rd.hppKembali, bkR]));
 terap({ rtNotaId: 'tidak-ada' }); ok('L: nota yang hilang DITOLAK', /tidak ditemukan lagi/.test(susunRetur(s, W).tolak || ''));
 // 39b no. 37 (owner 2 Okt "37 buka"): nota BON s2 (Deka, 690.000 ÷ 50 kg = 13.800/kg) — returnya memotong bon, bukan uang laci; tukar langsung ditolak
 terap(Object.assign(returAwal(), { rtNotaId: 's2', ketik: '10', rtAlasan: 'kualitas kurang', rtKondisi: 'utuh' })); var RB37 = susunRetur(s, W); var rb37 = RB37.dokumen ? RB37.dokumen[0].data : {}, mb37 = RB37.dokumen && RB37.dokumen[1] ? RB37.dokumen[1].data : {};
@@ -621,6 +647,16 @@ ok('S: nota baru (kemasan 72.000 + karung bekas 3 × 1.500 + repack 2 kg 27.600 
 ok('S: HITUNGAN MENUTUP: jumlah baris kotor − potongan + pembulatan + upah = TOTAL', nS.baris.reduce(function (a, p) { return a + kotorBaris(p); }, 0) - stS.pot + stS.bulat + stS.upah === stS.total, JSON.stringify([nS.baris.map(kotorBaris), stS.pot, stS.bulat, stS.upah, stS.total]));
 ok('S: uang diterima 105.000 & kembalian tertulis', stS.kertas.some(function (t) { return /^Uang diterima\s+Rp105\.000$/.test(t); }) && stS.kertas.some(function (t) { return new RegExp('^Kembali\\s+' + RP(105000 - NS.totalBayar).replace('.', '\\.') + '$').test(t); }), stS.teks);
 ok('S: nota tanpa nama ditulis "Tanpa nama"; nota QRIS ditulis Bayar: QRIS tanpa MDR/rekening', (function () { terapkanKeCache([{ koleksi: 'penjualan', data: { id: 'sq1', trxId: 'tq1', tanggal: '2026-09-19', jam: '12:00', caraBayar: 'QRIS', namaPelanggan: '', jenis: 'kemasan', namaProduk: 'Kembang', ukuranKemasan: 5, jumlahUnit: 1, totalKg: 5, hargaTotal: 72000, hppTotalSaatJual: 66000 } }]); var x = susunStruk(notaDari({ trxId: 'tq1' }), A0, null); terapkanKeCache([{ koleksi: 'penjualan', hapus: 'sq1' }]); return x.kertas.indexOf('Pembeli: tanpa nama') >= 0 && x.kertas.some(function (t) { return t === 'Bayar: QRIS'; }) && !/MDR|rekening/i.test(x.teks); })());
+// B4 (owner 8 Des 2026): kemasan hasil adukan berukuran 50 & 25 kg ditulis "karung" di struk ("Kembang karung 25 kg"); kemasan 5 / 2,5 kg tetap "Kembang 5 kg"
+ok('B4 struk: kemasan 25 kg & 50 kg hasil adukan → "Kembang karung 25 kg" / "Kembang karung 50 kg" (ukuran teks "25" juga); kemasan 5 kg & 2,5 kg tetap tanpa kata karung; karung utuh tetap "… karung 50 kg"', (function () {
+  var B = [{ id: 'sk1', ukuranKemasan: 25, jumlahUnit: 2, totalKg: 50, hargaTotal: 600000 }, { id: 'sk2', ukuranKemasan: 50, jumlahUnit: 1, totalKg: 50, hargaTotal: 590000 }, { id: 'sk3', ukuranKemasan: '25', jumlahUnit: 1, totalKg: 25, hargaTotal: 300000 },
+    { id: 'sk4', ukuranKemasan: 5, jumlahUnit: 1, totalKg: 5, hargaTotal: 72000 }, { id: 'sk5', ukuranKemasan: 2.5, jumlahUnit: 1, totalKg: 2.5, hargaTotal: 36000 }].map(function (x) { return Object.assign({ trxId: 'tk25', tanggal: '2026-09-19', jam: '12:05', caraBayar: 'Tunai', namaPelanggan: '', jenis: 'kemasan', namaProduk: 'Kembang', hppTotalSaatJual: 0 }, x); });
+  terapkanKeCache(B.map(function (x) { return { koleksi: 'penjualan', data: x }; })); var k = susunStruk(notaDari({ trxId: 'tk25' }), A0, null).kertas.map(function (x) { return x.trim(); });
+  terapkanKeCache(B.map(function (x) { return { koleksi: 'penjualan', hapus: x.id }; }));
+  var n25 = k.filter(function (x) { return x.indexOf('Kembang karung 25 kg') === 0; }).length, n50 = k.filter(function (x) { return x.indexOf('Kembang karung 50 kg') === 0; }).length;
+  return n25 === 2 && n50 === 1 && k.some(function (x) { return x.indexOf('Kembang 5 kg') === 0; }) && k.some(function (x) { return x.indexOf('Kembang 2,5 kg') === 0; }) && !k.some(function (x) { return /^Kembang (25|50) kg/.test(x) || /karung (5|2,5) kg/.test(x); })
+    && namaBaris({ jenis: 'karung', merkSumber: 'Angsa', beratKarungAcuan: 50 }) === 'Angsa karung 50 kg' && namaBaris({ jenis: 'kemasan', namaProduk: 'Kembang', ukuranKemasan: 10 }) === 'Kembang 10 kg';
+})());
 var PS = susunPembatalan({ trxId: NS.trxId, idPenjualan: NS.idPenjualan, piutangId: null, pesanan: null, retur: null }, 'uji', { kini: '2026-09-19T10:30:00.000Z' }); terapkanKeCache(PS.dokumen);
 ok('S: nota yang dibatalkan: struknya berkata "(catatan ini sudah dibatalkan)" dan kepalanya tidak berlaku', (function () { var x = notaDari({ trxId: NS.trxId }); return x.berlaku === false && x.dibatalkan === true && susunStruk(x, A0, null).kertas.some(function (t) { return /sudah dibatalkan/.test(t); }); })());
 NS.idPenjualan.forEach(function (id) { terapkanKeCache([{ koleksi: 'penjualan', hapus: id }]); }); PS.hapus.forEach(function (x) { terapkanKeCache([{ koleksi: x.koleksi, hapus: x.id }]); }); terap({ keranjang: [], pelanggan: '', uang: 0, potongan: 0 });
@@ -704,6 +740,39 @@ var grupK3 = riwayatRinci('2026-09-19').find(function (r) { return r.asliId === 
 terapkanKeCache([{ koleksi: 'penjualan', data: Object.assign({}, barisK3, { dikoreksiOleh: 'zzz' }) }]);
 ok('T: grup yang sebagian sudah dikoreksi TIDAK bisa ditarik balik (menyebut catatannya); riwayat menandai tidak utuh', /sudah dikoreksi\/dirinci lagi/.test(susunUrungRinci({ grupNota: grupK3.grupNota, asliId: 'k3' }, W).tolak) && riwayatRinci('2026-09-19').find(function (r) { return r.asliId === 'k3'; }).utuh === false, susunUrungRinci({ grupNota: grupK3.grupNota, asliId: 'k3' }, W).tolak);
 terapkanKeCache([{ koleksi: 'penjualan', data: barisK3 }]);
+// ---- JI-6 (sisa bug 4 Des 2026) · harga PAS karcis = bendera baris (hargaPas): bertahan saat baris dibangun ulang (nama pembeli dibetulkan), gugur saat jumlah
+// diubah, tidak ikut dokumen. Dulu hargaTotal cuma ditimpa sekali → dibangun ulang jadi 13.667 × 1,5 = 20.501 dan SIMPAN RINCIAN menolak "KELEBIHAN Rp1"
+terap(Object.assign(keadaanAwal(), { sekarang: new Date('2026-09-19T10:00:00') }));
+terapkanKeCache([{ koleksi: 'penjualan', data: { id: 'k6', tanggal: '2026-09-19', jam: '11:00', caraBayar: 'Tunai', jenis: 'kasir_darurat_nominal', hargaTotal: 20500, namaPelanggan: 'Bu Contoh' } }]);
+terap(ikatKarcis(s, 'k6', s.sekarang));
+var TB6 = tebakanKarcis(20500).find(function (t) { return t.label === 'Angsa 1,5 L · bulat +Rp250'; });
+if (TB6) terap(pakaiTebakan(s, TB6)); var b6 = (s.keranjang[0] || {}).trx || {};
+ok('JI-6: tebakan "Angsa 1,5 L · bulat +Rp250" → baris 20.500 PAS (harga satuan 13.667, harga pas dipegang baris)', !!TB6 && s.keranjang.length === 1 && b6.hargaTotal === 20500 && b6.hargaSatuan === 13667 && b6.hargaPas === 20500 && hitungKarcis(s).pas,
+  JSON.stringify([!!TB6, b6.hargaTotal, b6.hargaSatuan, b6.hargaPas, s.kabar]));
+var G6 = gantiPelanggan(s, 'Bu Contoh Rahayu'); terap(G6); b6 = (s.keranjang[0] || {}).trx || {}; var RR6 = susunRinciDokumen(s, W);
+var pj6 = (RR6.dokumen || []).filter(function (d) { return d.koleksi === 'penjualan' && d.data.rinciDari === 'k6' && d.data.jenis === 'literan'; });
+ok('JI-6: nama pembeli dibetulkan (baris dibangun ulang) → tetap 20.500 PAS tanpa kabar harga berubah; SIMPAN RINCIAN lolos, dokumen menulis 20.500 tanpa kolom hargaPas',
+  b6.hargaTotal === 20500 && hitungKarcis(s).pas && !G6.kabar && !RR6.tolak && pj6.length === 1 && pj6[0].data.hargaTotal === 20500 && !('hargaPas' in pj6[0].data),
+  JSON.stringify([b6.hargaTotal, G6.kabar, RR6.tolak, pj6.map(function (d) { return [d.data.hargaTotal, 'hargaPas' in d.data]; })]));
+terap(ubahJumlahBaris(s, s.keranjang[0].id, 0.5)); b6 = (s.keranjang[0] || {}).trx || {};
+ok('JI-6: jumlah diubah ke 2 L → harga pas gugur: 2 × 13.667 = 27.334 (nego tetap), bendera dibuang', b6.jumlah === 2 && b6.hargaTotal === 27334 && b6.nego === true && !('hargaPas' in b6), JSON.stringify(b6));
+terap(lepasKarcis(s)); terap({ keranjang: [] }); terapkanKeCache([{ koleksi: 'penjualan', hapus: 'k6' }]);
+// ---- jual-inti-T1 (sisa bug 4 Des 2026) · calon KEMASAN tebakan = chip rak: entri katalog kemasan tanpa buku kemasan (di kotak ini 'Angsa 25' Rp340.000 =
+// harga karung utuh) tidak ditebak lagi — dulu "Angsa 25 kg × 1" sebagai kemasan selalu buntu "Angsa|25 tidak ada di rak" dan menggeser tebakan yang benar
+var isiT = function (T) { var out = []; T.forEach(function (t) { (t.pilihan || [t]).forEach(function (p) { p.isi.forEach(function (x) { out.push(x); }); }); }); return out; };
+var sT1 = function () { return Object.assign(keadaanAwal(), { sekarang: new Date('2026-09-19T10:00:00') }); };
+var TB8 = tebakanKarcis(340000); var tk8 = TB8.filter(function (t) { return !t.seharga && t.isi.length === 1 && t.isi[0].jalur === 'karung'; });
+var pk8 = tk8.length ? pakaiTebakan(sT1(), tk8[0]) : {};
+ok('jual-inti-T1: 340.000 → TIDAK ada tebakan kemasan "Angsa|25" (katalog kemasan tanpa buku kemasan), juga di kombinasi; "Karung 25 kg Angsa × 1" jadi tebakan pertama dan bisa dipakai',
+  !isiT(TB8).some(function (x) { return x.jalur === 'kemasan' && x.kunci === 'Angsa|25'; }) && TB8.length >= 1 && TB8[0].label === 'Karung 25 kg Angsa × 1' && tk8.length === 1 && !!pk8.keranjang && pk8.keranjang.length === 1 && !pk8.kabarAwas,
+  JSON.stringify([TB8.map(function (t) { return t.label; }), pk8.kabar]));
+var TB9 = tebakanKarcis(144000);
+ok('jual-inti-T1: kemasan yang punya buku stok & harga tetap ditebak: 144.000 = Kembang 5 kg × 2 (berkunci buku Kembang|5)', TB9.some(function (t) { return t.label === 'Kembang 5 kg × 2' && t.isi[0].kunci === 'Kembang|5' && t.isi[0].jumlah === 2; }),
+  JSON.stringify(TB9.map(function (t) { return t.label; })));
+var nT1 = 0, buntuT1 = [];
+[72000, 144000, 340000, 412000, 680000, 690000, 762000].forEach(function (n) { tebakanKarcis(n).forEach(function (t) { (t.pilihan || [t]).forEach(function (p) { nT1++; var r = pakaiTebakan(sT1(), p);
+  if (/tidak ada di rak/.test(r.kabar || '')) buntuT1.push(n + ': ' + p.label + ' → ' + r.kabar); }); }); });
+ok('jual-inti-T1: semua tebakan (karung, kemasan, literan, kombinasi) untuk 7 nominal bisa dipakai — tidak ada yang buntu "tidak ada di rak"', nT1 >= 7 && buntuT1.length === 0, JSON.stringify([nT1, buntuT1]));
 // ---- RETUR TANPA NOTA (ketik tangan)
 mulaiNota(); terap(Object.assign(returAwal(), { lembar: 'returTanpa' }));
 var DB = daftarBarangRetur();
@@ -1398,7 +1467,10 @@ KUNCI_DOK_LAMA = {
     'retur': ['jenisAsal', 'namaProduk', 'ukuranKemasan', 'jumlahUnit', 'totalKg', 'notaAsalId', 'notaAsalTanggal', 'notaAsalKunci', 'hargaPerSatuanNota',
               'satuanNota', 'jumlahDikembalikan', 'nilaiDikembalikan', 'dasarHargaNota', 'kondisi', 'penyelesaian', 'catatan', 'id', 'tanggal', 'jam',
               'nominalSistem', 'alasanTimpaNominal', 'nominalRefund', 'merkSumber', 'jumlahKarung', 'beratKarungAcuan', 'selisihHargaTukar', 'tukarModel',
-              'penjualanPenggantiTrxId', 'hitunganTukarSistem'],
+              'penjualanPenggantiTrxId', 'hitunganTukarSistem',
+              # SENGAJA (SBW-7, owner 8 Des 2026): retur kemasan UTUH menyimpan modal kembalinya (unit × modal buku sampai hari retur) — laba bulan retur
+              # tidak bergeser oleh adukan sesudahnya; kolom yang sama sudah ditulis retur karung FIFO sejak 9 Okt (saklar mati di kotak pasir ini)
+              'hppKembali'],
     'karantina': ['id', 'tanggal', 'asalRetur', 'jenisAsal', 'namaProduk', 'ukuranKemasan', 'merkSumber', 'totalKg', 'catatan', 'statusTindakan'],
 }
 
@@ -1450,10 +1522,26 @@ if __name__ == '__main__':
     js = bundel_baru.bundel(MODUL)
     if '--kontrol' in sys.argv:
         rusak = {
+            # ---- jual-inti-T1 (sisa bug 4 Des 2026): calon kemasan tebakan dari chip rak
+            'jual-inti-T1: calon kemasan dari katalog harga mentah (entri tanpa buku kemasan ikut ditebak)': js.replace('  const kemasan = rakBarang().kemasan.filter((c) => c.harga > 0);', '  const kemasan = ambilHargaKemasan().filter((h) => h.hargaPerUnit > 0).map((h) => ({ kunci: kunciKemasan(h.merk, h.ukuran), nama: h.merk, ukuranKg: h.ukuran, harga: h.hargaPerUnit }));'),
+            # ---- JI-7 (sisa bug 4 Des 2026): potongan nota hanya ke baris bernilai, Σ persis, tanpa baris minus
+            'JI-7: rumus lama (sisa ke baris terakhir apa pun, sisa minus dilewati)': js.replace("  const bagianPot = bagiPotongan(items.map((t) => t.hargaTotal), potDipakai);",
+                "  let terpakai = 0; const bagianPot = items.map((t, i) => { const b = i === items.length - 1 ? potDipakai - terpakai : Math.min(t.hargaTotal, Math.round(potDipakai * t.hargaTotal / (subtotal || 1))); terpakai += b; return b; });"),
+            'JI-7: pengganti retur Rp0 ikut menerima sisa potongan': js.replace("nilai.forEach((h, i) => { if (h > 0) idx.push(i); });", "nilai.forEach((h, i) => { idx.push(i); });").replace("const isi = Math.min(sisa, nilai[i] - bagian[i]);", "const isi = sisa;"),
+            'JI-7: sisa minus tidak diambil kembali dari baris sebelumnya (Σ potongan lebih)': js.replace("else { const ambil = Math.min(-sisa, bagian[i]); bagian[i] -= ambil; sisa += ambil; }", "else break;"),
+            'JI-7: kelebihan sisa tidak dialirkan ke baris sebelumnya (baris terakhir minus)': js.replace("const isi = Math.min(sisa, nilai[i] - bagian[i]);", "const isi = sisa;"),
+            # ---- JI-6 (sisa bug 4 Des 2026): harga pas karcis = bendera baris
+            'JI-6: bendera harga pas tidak dibawa saat baris dibangun ulang (ganti pembeli → lebih Rp1)': js.replace("hargaSatuan: t.hargaSatuan, nego: !!t.nego, hargaPas: t.hargaPas,", "hargaSatuan: t.hargaSatuan, nego: !!t.nego,"),
+            'JI-6: harga pas tidak gugur saat jumlah diubah': js.replace("const pakaiPas = pas > 0 && Number(t.jumlah) > 0 && Math.round(pas / t.jumlah) === t.hargaSatuan;", "const pakaiPas = pas > 0;"),
+            'JI-6: kolom hargaPas ikut dokumen nota / rincian karcis': js.replace("'_takaran', 'pakaiGrosir', 'hargaPas', 'kantongPilih',", "'_takaran', 'pakaiGrosir', 'kantongPilih',"),
+            'JI-6: tebakan tidak memasang harga pas sebagai bendera baris': js.replace("trx: Object.assign({}, b.trx, { hargaPas: pas }) }]);", "trx: b.trx }]);"),
+            'B4: struk menulis kemasan 25/50 kg tanpa kata karung (cara lama)': js.replace("if (p.jenis === 'kemasan' && ST_UKURAN_KARUNG.indexOf(Number(p.ukuranKemasan)) >= 0) return", "if (false) return"),
+            'B4: hanya kemasan 50 kg yang ditulis karung (25 kg terlewat)': js.replace("const ST_UKURAN_KARUNG = [50, 25];", "const ST_UKURAN_KARUNG = [50];"),
+            'B4: semua kemasan ditulis karung': js.replace("if (p.jenis === 'kemasan' && ST_UKURAN_KARUNG.indexOf(Number(p.ukuranKemasan)) >= 0) return", "if (p.jenis === 'kemasan' && p.ukuranKemasan) return"),
             'JI-12: rincian karcis membawa kolom layar pakaiGrosir': js.replace("const kcBersih = (t) => { const d = Object.assign({}, t); KOLOM_LAYAR_BARIS.forEach((k) => { delete d[k]; }); return d; };", "const kcBersih = (t) => { const d = Object.assign({}, t); ['label', 'satuan'].forEach((k) => { delete d[k]; }); return d; };"),
             'KDM-1: tombol "nilainya memang berubah" tidak pernah tampil (susulan macet)': js.replace("/MELEBIHI yang belum tercatat/.test(alasanTolak(s) || '')); }", "false); }"),
             # ---- Tahap 6 (owner 25 Nov 2026): "50 kg hanya tampilan" — berat asli karung per kedatangan
-            'Tahap 6: baris karung memotong karung × 50 (bukan berat asli)': js.replace("const totalKg = baAda(chip.kunci) ? baKgKarung(chip.kunci, chip.berat, j, kgDipegangKarung(chip.kunci)) : j * chip.berat;", "const totalKg = j * chip.berat;"),
+            'Tahap 6: baris karung memotong karung × 50 (bukan berat asli)': js.replace("const kgK = baAda(chip.kunci) ? baKgKarung(chip.kunci, chip.berat, fisik, kgDipegangKarung(chip.kunci)) : fisik * chip.berat;", "const kgK = fisik * chip.berat;"),
             'Tahap 6: nota memakai kg keranjang sementara (tidak dihitung ulang saat dicatat)': js.replace("if (t.jenis === 'karung' && t.merkSumber && baAda(t.merkSumber)) {", "if (false) {"),
             'Tahap 6: modal nota dari kg sementara (bukan kg pasti)': js.replace("if (!st0 || st0.metode !== 'fifo') t.hppTotalSaatJual = Math.round(((st0 && st0.hppTerakhirPerKg) || 0) * kg);", ""),
             'Tahap 6: sisa karung di rak = rumus mesin (kg ÷ 50)': js.replace("const ba = baMaksKarung(merk, berat, kgDipegangKarung(merk)); const maks = ba !== null ? ba : stokMaksJalur('karung', merk);", "const maks = stokMaksJalur('karung', merk);"),
@@ -1591,7 +1679,7 @@ if __name__ == '__main__':
             'kantong literan tidak masuk HPP': js.replace("hppTotalSaatJual: Math.round((chip.hppPerKg || 0) * totalKg) + biayaK,", "hppTotalSaatJual: Math.round((chip.hppPerKg || 0) * totalKg),").replace("+ (k === 0 ? (t.biayaKemasanLiteran || 0) : 0);", "+ 0;"),   # putaran 27: literan wadah dihitung ulang saat dipecah
             'membuka struk lain MEMBUANG keranjang yang sedang jalan': js.replace("const dasar = s.keranjang.length ? parkir(s) : { antrean: s.antrean };", "const dasar = { antrean: s.antrean };"),
             # ---- putaran 2 ----
-            'potongan tidak proporsional (semua ke baris pertama)': js.replace("const bagian = i === items.length - 1 ? potDipakai - terpakai : Math.min(t.hargaTotal, Math.round(potDipakai * t.hargaTotal / (subtotal || 1)));", "const bagian = i === 0 ? potDipakai : 0;"),
+            'potongan tidak proporsional (semua ke baris pertama)': js.replace("idx.slice(0, -1).forEach((i) => { const b = Math.min(nilai[i], Math.round(total * nilai[i] / sub)); bagian[i] = b; sisa -= b; });", "idx.slice(0, 1).forEach((i) => { const b = Math.min(nilai[i], total); bagian[i] = b; sisa -= b; });"),   # JI-7: jangkar pindah ke bagiPotongan
             'pembulatan melekat ke baris PERTAMA': js.replace("for (let i = items.length - 1; i >= 0; i--) { if (items[i].hargaTotal > 0) { items[i].pembulatan = bulatNota; items[i].hargaTotal += bulatNota; break; } }", "for (let i = 0; i < items.length; i++) { if (items[i].hargaTotal > 0) { items[i].pembulatan = bulatNota; items[i].hargaTotal += bulatNota; break; } }"),
             'bayar sebagian dicatat Tunai (kekurangan hilang dari buku bon)': js.replace("if (cara !== 'Kredit' && uang > 0 && uang < tagihan) { bayarSebagian = uang; cara = 'Kredit'; }", "if (false) { }"),
             'pelunasan sebagian tidak dicatat': js.replace("if (bayarSebagian > 0) {\n    piutangId = w.idUnik();", "if (false) {\n    piutangId = w.idUnik();"),
@@ -1607,8 +1695,8 @@ if __name__ == '__main__':
             'pencocokan pelunasan lama tanpa syarat jam': js.replace(" && String(m.jam || '') === String(nota.jam || '') && kunciPelanggan(m.namaPelanggan) === k", " && kunciPelanggan(m.namaPelanggan) === k"),
             'pencocokan pelunasan lama tanpa syarat catatan': js.replace("&& String(m.catatan || '').indexOf(ST_CATATAN_BAYAR_BELI) === 0 && sisaCatatan(m)", "&& sisaCatatan(m)"),
             'pencocokan pelunasan lama ikut memakai pelunasan bertautan': js.replace("const calon = semua.filter((m) => !ada(m.notaTrxId) && ", "const calon = semua.filter((m) => "),
-            'pencocokan pelunasan lama tanpa angka yang menutup': js.replace(" && sisaCatatan(m) !== null && Math.abs((Number(m.nominal) || 0) + sisaCatatan(m) - nota.total) < 1);", ");"),
-            'sisa nota ini = TOTAL (uang yang diterima tidak dikurangkan)': js.replace("sisaNota = nota.total - bb.nominal;", "sisaNota = nota.total;"),
+            'pencocokan pelunasan lama tanpa angka yang menutup': js.replace(" && sisaCatatan(m) !== null && totalBeli.some((t) => Math.abs((Number(m.nominal) || 0) + sisaCatatan(m) - t) < 1));", ");"),
+            'sisa nota ini = TOTAL (uang yang diterima tidak dikurangkan)': js.replace("sisaNota = sisaDari(nota.total - bb.nominal);", "sisaNota = nota.total;"),
             'saldo bon tanpa tanggal saat struk disusun': js.replace(" baris('  per ' + formatTanggal(sisaBonPer), '', { jenis: 'catatan' });", ""),
             'pembatalan tidak melepas pelunasan sebagian': js.replace("[].concat(notaTerakhir.piutangId || []).forEach((id) => hapus.push({ koleksi: 'piutangMutasi', id }));", ""),
             'isian layar bocor ke dokumen (label/satuan)': js.replace("    KOLOM_LAYAR_BARIS.forEach((k) => { delete d[k]; });", ""),   # putaran 27: + bendera ½ karung
@@ -1619,9 +1707,9 @@ if __name__ == '__main__':
             # ---- putaran 3 ----
             'repacking tidak menimba kolam kg (stok karung tidak turun)': js.replace("(t.jenis === 'karung' || t.jenis === 'literan' || t.jenis === 'repacking')", "(t.jenis === 'karung' || t.jenis === 'literan')"),
             'repacking tanpa langit-langit kg': js.replace("if (chip.jalur === 'repack') return bebasKg(chip.kunci);", "if (chip.jalur === 'repack') return null;"),
-            'bonus ikut ditagih (uang = unit + bonus)': js.replace("const nilai = Math.round(t.hargaSatuan * t.jumlah) + (t.upahRepack || 0);", "const nilai = Math.round(t.hargaSatuan * (t.jumlahUnit || t.jumlah)) + (t.upahRepack || 0);"),
-            'bonus tidak memotong stok & HPP': js.replace("const bonus = e.bonusUnit ? 1 : 0; const unit = j + bonus;", "const bonus = e.bonusUnit ? 1 : 0; const unit = j;"),
-            'pemeriksaan stok buta bonus': js.replace("const butuhStok = (t) => t.jenis === 'kemasan' ? t.jumlah + (t.bonusUnit || 0) : t.jumlah;", "const butuhStok = (t) => t.jumlah;"),
+            'bonus ikut ditagih (uang = unit + bonus)': js.replace("const nilai = (pakaiPas ? pas : Math.round(t.hargaSatuan * t.jumlah)) + (t.upahRepack || 0);", "const nilai = (pakaiPas ? pas : Math.round(t.hargaSatuan * (t.jumlahUnit || t.jumlah))) + (t.upahRepack || 0);"),
+            'bonus tidak memotong stok & HPP': js.replace("const bonus = bonusBulat(e.bonusUnit, 1); const unit = j + bonus;", "const bonus = bonusBulat(e.bonusUnit, 1); const unit = j;"),
+            'pemeriksaan stok buta bonus': js.replace("const butuhStok = (t) => (t.jenis === 'kemasan' ? t.jumlah + (t.bonusUnit || 0)", "const butuhStok = (t) => (t.jenis === 'kemasan' ? t.jumlah"),
             'pengganti retur tetap memakan omzet': js.replace("if (penggantiRetur) { t.penggantiRetur = true; t.nilaiBarangPengganti = nilai; t.hargaTotal = 0; }", "if (penggantiRetur) { t.penggantiRetur = true; t.nilaiBarangPengganti = nilai; t.hargaTotal = nilai; }"),
             'penjaga model B dilewati (tukar bernota tidak diperingatkan)': js.replace("if (nyalakan && s.penggantiTanya !== id) {", "if (false) {"),
             'pesanan tidak ditutup saat nota dicatat': js.replace("if (ps && pesananBelumTuntas(ps)) { dokumen.push(pesananGanti(ps, 'dibayar', w, trxId));", "if (false) { dokumen.push(pesananGanti(ps, 'dibayar', w, trxId));"),
@@ -1633,8 +1721,10 @@ if __name__ == '__main__':
             'nilai retur ikut memuat pembulatan tunai nota': js.replace("const bersih = (p.hargaTotal || 0) - (p.pembulatan || 0);", "const bersih = (p.hargaTotal || 0);"),
             'retur melebihi sisa nota lolos': js.replace("if (jml > d.sisa) return { tolak: rtKalimatLebih(d, jml) };", ""),
             'retur yang sudah terjadi tidak mengurangi sisa nota': js.replace(".reduce((a, r) => a + (r.jumlahDikembalikan || 0), 0);\n    const sisa", ".reduce((a, r) => a + 0, 0);\n    const sisa"),
+            'SBW-7: retur kemasan utuh tidak menyimpan modal kembali': js.replace("return sk ? Object.assign(d, { hppKembali: Math.round((Number(d.jumlahUnit) || 0) * (sk.hppRataRataPerUnit || 0)) }) : d;", "return d;"),
+            'SBW-7: retur bernota (refund) ditulis tanpa cap modal kembali': js.replace("  const dokumen = [{ koleksi: 'retur', data: capModalKembali(draf) }];\n", "  const dokumen = [{ koleksi: 'retur', data: draf }];\n", 1),
             '39b-37: nota BON di-refund dari laci (bukan potong bon)': js.replace("  if (r.d.bon) return susunReturBon(s, w, r);\n", ""),
-            '39b-37: nota BON kembali ditolak (rtDasarNota apa adanya)': js.replace("if (caraBayarKunci(t) !== 'kredit') return ajDasarRetur(t, rtDasarNota);", "return ajDasarRetur(t, rtDasarNota);"),
+            '39b-37: nota BON kembali ditolak (rtDasarNota apa adanya)': js.replace("if (caraBayarKunci(t) !== 'kredit') return ajDasarRetur(t, rtDasarNotaBonus);", "return ajDasarRetur(t, rtDasarNotaBonus);"),   # paket 8 Des: penjaga bonus karung
             '39b-37: retur nota BON tanpa mutasi piutang (bon tidak turun)': js.replace("const dokumen = [{ koleksi: 'retur', data: capModalKembali(draf) }, { koleksi: 'piutangMutasi', data: mutasi }];", "const dokumen = [{ koleksi: 'retur', data: capModalKembali(draf) }];"),
             '39b-37: tukar nota BON lolos': js.replace("if (s.rtPenyelesaian === 'tukar') return { tolak: 'Nota BON tidak bisa ditukar langsung", "if (false) return { tolak: 'Nota BON tidak bisa ditukar langsung"),
             '39b-37 U37-U1: nota yang sudah diretur memotong bon boleh diurungkan (bon jadi minus)': js.replace("const tolakRb = tolakBatalReturBon(baris.map((p) => p.id)); if (tolakRb) return { tolak: tolakRb };", ""),
@@ -1731,22 +1821,22 @@ if __name__ == '__main__':
             'wadah tanpa modal ditulis HPP 0 (mesin laba menganggapnya margin penuh)': js.replace("if (chip.adaModal) t.hppTotalSaatJual = Math.round(chip.modal * j);", "t.hppTotalSaatJual = chip.adaModal ? Math.round(chip.modal * j) : 0;"),
             'modal kantong dipakai walau buku belinya kosong (Rp0 jadi modal)': js.replace("const ada = (st.totalBeli || 0) > 0 && (st.hppPerPcs || 0) > 0;", "const ada = true;"),
             'wadah ditanggung toko tidak masuk HPP baris repack': js.replace("t.kemasanRepack = e.kemasanRepack; t.jumlahKemasanRepackDipakai = b.lembar; t.biayaKemasanRepack = b.biaya; t.hppTotalSaatJual += b.biaya;", "t.kemasanRepack = e.kemasanRepack; t.jumlahKemasanRepackDipakai = b.lembar; t.biayaKemasanRepack = b.biaya;"),
-            'upah repack tidak ikut ditagih': js.replace("const nilai = Math.round(t.hargaSatuan * t.jumlah) + (t.upahRepack || 0);", "const nilai = Math.round(t.hargaSatuan * t.jumlah);"),
-            'wadah & upah hilang saat baris repack dibangun ulang (+1 kg)': js.replace("kemasanRepack: t.kemasanRepack, jumlahKemasanRepack: t.jumlahKemasanRepackDipakai, upahRepack: t.upahRepack, pakaiGrosir: !!t.pakaiGrosir }, NG_KOLOM", "pakaiGrosir: !!t.pakaiGrosir }, NG_KOLOM"),
+            'upah repack tidak ikut ditagih': js.replace("const nilai = (pakaiPas ? pas : Math.round(t.hargaSatuan * t.jumlah)) + (t.upahRepack || 0);", "const nilai = (pakaiPas ? pas : Math.round(t.hargaSatuan * t.jumlah));"),
+            'wadah & upah hilang saat baris repack dibangun ulang (+1 kg)': js.replace("kemasanRepack: t.kemasanRepack, jumlahKemasanRepack: t.jumlahKemasanRepackDipakai, upahRepack: t.upahRepack, pakaiGrosir: !!t.pakaiGrosir,\n", "pakaiGrosir: !!t.pakaiGrosir,\n"),
             'pembatalan tidak memulihkan buku kantong wadah': js.replace("baris.forEach((p) => { if (p.jenis === 'wadah' && p.jenisWadah) hapus.push({ koleksi: koleksiWadah(p.jenisWadah), id: p.id + 1 });", "baris.forEach((p) => { if (false) hapus.push({ koleksi: koleksiWadah(p.jenisWadah), id: p.id + 1 });"),
             'lantai Rp100/lembar dilewati (Rp50 diterima)': js.replace("if (n > 0 && n < WJ_LANTAI_LEMBAR) { salah.push(d.label + ': ' + RP(n) + ' per lembar'); return; }", ""),
             'saran lembar dibulatkan ke bawah': js.replace("return Math.max(1, Math.ceil(Math.round(k / d.ukuranKg * 1000) / 1000));", "return Math.max(1, Math.floor(Math.round(k / d.ukuranKg * 1000) / 1000));"),
             'struk parkir tidak memegang lembar wadah': js.replace("function wadahDipegangParkir(jenis) { return _antreanKini.reduce(", "function wadahDipegangParkir(jenis) { return [].reduce("),
             # ---- putaran 15: struk ----
-            'TOTAL struk bukan jumlah hargaTotal': js.replace("total: rows.reduce((a, x) => a + (x.hargaTotal || 0), 0), berlaku: berlaku.length === rows.length,", "total: rows.reduce((a, x) => a + kotorBaris(x), 0), berlaku: berlaku.length === rows.length,"),
+            'TOTAL struk bukan jumlah hargaTotal': js.replace("total: pakai.reduce((a, x) => a + (x.hargaTotal || 0), 0),", "total: pakai.reduce((a, x) => a + kotorBaris(x), 0),"),
             'potongan tidak tertulis di struk': js.replace(" baris('Potongan', '−' + RP(pot), { jenis: 'ringkas' }); }", " }"),
             'sisa bon selalu ikut walau dimatikan': js.replace("if (S.bon && nota.nama) { const r = hitungPiutang()", "if (nota.nama) { const r = hitungPiutang()"),
             'kolom 80 mm sama dengan 58 mm': js.replace("const ST_KOLOM = { 58: 30, 80: 42 };", "const ST_KOLOM = { 58: 30, 80: 30 };"),
-            'pilihan pelanggan tidak mengalahkan aturan': js.replace("if (p === 'tidak') return { cetak: false, wa: false, teks: 'tidak (pilihan ' + nota.nama + ')' };", ""),
+            'pilihan pelanggan tidak mengalahkan aturan': js.replace("if (p === 'tidak') return { cetak: false, wa: false, teks: 'tidak (pilihan ' + ntTampil(nota.nama) + ')' };", ""),   # B2 (8 Des): kalimat menyebut nama tampil
             'aturan WA bon menyala untuk nota tunai juga': js.replace("const wa = A.oto.wa === 'semua' || (A.oto.wa === 'bon' && nota.cara === 'Kredit');", "const wa = A.oto.wa === 'semua' || A.oto.wa === 'bon';"),
             'kop tidak dari setelan owner': js.replace("baris(A.kop.nama.toUpperCase(), '', { tebal: true, tengah: true, jenis: 'kop' });", "baris('TOKO BERAS M.IQBAL', '', { tebal: true, tengah: true, jenis: 'kop' });"),
             'kembalian tidak tertulis': js.replace("if (nota.uangDiterima > 0) { baris('Uang diterima', RP(nota.uangDiterima), { jenis: 'bayar' }); if (nota.kembalian > 0) baris('Kembali', RP(nota.kembalian), { jenis: 'bayar' }); }", ""),
-            'nota dibatalkan disusun seolah masih berlaku': js.replace("if (!nota.berlaku) baris('(catatan ini sudah ' + (nota.dibatalkan ? 'dibatalkan' : 'dikoreksi') + ')', '', { jenis: 'catatan', tebal: true });", ""),
+            'nota dibatalkan disusun seolah masih berlaku': js.replace("  else if (!nota.berlaku) baris('(catatan ini sudah ' + (nota.dibatalkan ? 'dibatalkan' : 'dikoreksi') + ')', '', { jenis: 'catatan', tebal: true });", ""),
             'setelan kertas 70 mm diterima': js.replace("const kertas = Number(a.kertas); if (!ST_KOLOM[kertas]) return { tolak: 'Lebar kertas hanya 58 atau 80 mm' };", "const kertas = Number(a.kertas);"),
         }
         kode = 0

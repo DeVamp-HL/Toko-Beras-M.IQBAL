@@ -1,5 +1,7 @@
-// MODAL FIFO (owner 9 Okt 2026): "pakai metode FIFO bukan average — barang yang dijual duluan itu barang yang lama dulu"; KECUALI wadah kotak literan
-// yang dicampur = rata-rata. Owner memilih "Bangun, saklar di lu": selama saklar mati mesin tetap rata-rata seluruh kedatangan (tidak satu angka pun berubah).
+// MODAL FIFO (owner 9 Okt 2026): "pakai metode FIFO bukan average — barang yang dijual duluan itu barang yang lama dulu". Wadah kotak literan dulu
+// dikecualikan (rata-rata); SBW-3 (owner 8 Des 2026: "Literan FIFO jangan pakai average") — buku wadah ikut FIFO, lapisannya = ISI ULANG wadah (takar /
+// tuang balik, berurutan): isi yang masuk duluan keluar duluan. Owner memilih "Bangun, saklar di lu": selama saklar mati mesin tetap rata-rata seluruh
+// kedatangan (tidak satu angka pun berubah).
 // Saklar = aturanToko/catatStok.modalFifoMulai ('YYYY-MM-DD', hari pertama FIFO). Dokumen itu yang dipilih karena HP karyawan sudah boleh membacanya
 // (firestore.rules: aturanToko read per dokumen) — kasir di HP karyawan wajib menghitung modal nota dengan cara yang sama dengan Mac owner.
 //
@@ -25,9 +27,6 @@ export function mfMulaiDari(aturan) {
   const t = a ? String(a[MF_KOLOM] || '') : '';
   return mfTglSah(t) ? t : '';
 }
-
-/** Wadah kotak literan (kunci buku 'Wadah <nama>', data/toko.js kunciStokWadah) = isi campuran → tetap rata-rata (owner 9 Okt). */
-export const mfWadah = (merk) => /^Wadah /.test(String(merk || ''));
 
 /** Hari ini menurut jam perangkat (zona setempat), 'YYYY-MM-DD'. */
 export function mfHariIni() { const d = new Date(Date.now()); const n = (x) => String(x).padStart(2, '0'); return d.getFullYear() + '-' + n(d.getMonth() + 1) + '-' + n(d.getDate()); }
@@ -83,7 +82,7 @@ export function mfIrisan(L, dari, sampai) {
 /**
  * Rupiah modal untuk kg yang KELUAR berikutnya dari satu merek (st = isi hitungStokKarungPerMerk()[merk]).
  * sudah = kg merek yang sama yang sudah diambil lebih dulu di kiriman yang sama (keranjang berisi dua baris merek sama).
- * Saklar mati / wadah / tanpa lapisan → kg × modal rata-rata (persis cara lama).
+ * Saklar mati / tanpa lapisan → kg × modal rata-rata (persis cara lama).
  */
 export function hppKeluar(st, kg, sudah) {
   const n = Number(kg) || 0; if (!st) return 0;
@@ -106,8 +105,8 @@ export function hppKeluarPerKg(st, kg, sudah) {
  * hppKeluarPerKg (modal nota berikutnya) dan hppRataPerKg (angka lama, pembanding berlabel).
  */
 export function mfPasang(hasil, buka, baru, mulai) {
+  // SBW-3 (owner 8 Des 2026): buku 'Wadah <nama>' tidak lagi dilewati — isi ulangnya (pindah buku jadi-karung-utuh) sudah ikut `baru` di mesin beku
   Object.keys(hasil).forEach((merk) => {
-    if (mfWadah(merk)) return;
     const h = hasil[merk]; const b = buka[merk];
     const L = [];
     if (b && b.sisaKg > 0) L.push({ tanggal: mfHariSebelum(mulai), id: 0, kg: b.sisaKg, harga: b.hppTerakhirPerKg || 0, asal: 'buka' });
@@ -123,9 +122,6 @@ export function mfPasang(hasil, buka, baru, mulai) {
   });
   return hasil;
 }
-
-/** Modal rata-rata merek (angka lama) — dipakai isi wadah literan campuran model lama (owner 9 Okt: wadah campuran = rata-rata). */
-export function modalRataPerKg(st) { return !st ? 0 : st.hppRataPerKg !== undefined ? st.hppRataPerKg : (st.hppTerakhirPerKg || 0); }
 
 /**
  * Rupiah selisih hitung fisik (selisihKg = fisik − buku) satu merek karung. Kurang = barang keluar dari DEPAN antrean (yang terlama) → minus modal

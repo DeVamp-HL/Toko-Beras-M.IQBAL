@@ -116,6 +116,7 @@ function rbSusunBaris(daftar, X, XL, TB, ambang, catatan, ST) {
     const c = catatan[b.id] || null;
     return { id: b.id, nama: b.nama, satuan: b.satuan, ket: b.ket, ini, lalu, pembanding, perkiraan: b.arus && X.berjalan, ubah, ubahTeks: rbUbahTeks(ubah), membaik, baik: b.baik,
       iniTeks: rbNilaiTeks(ini, b.satuan), laluTeks: rbNilaiTeks(lalu, b.satuan), perkiraanTeks: b.arus && X.berjalan ? rbNilaiTeks(pembanding, b.satuan) : '', rpTeks: b.rp ? rbNilaiTeks(b.rp(X), 'rp') : '',
+      sampaiTeks: b.kira && X.berjalan ? rbNilaiTeks(b.kira(X), b.satuan) : '',   // lintas-beda-hitung-T2: laba bersih bulan berjalan — iniTeks sudah memotong gaji & tagihan sebulan penuh
       tgId: b.tg || (b.id === 'susutPct' || b.id === 'hariStok' ? b.id : ''), target, targetTeks, lampu: L.lampu, lampuKata: b.id === 'hariStok' ? (L.lampu === 'hijau' ? 'pas' : L.lampu === 'amber' ? (X.stokStatus === 'tipis' ? 'stok tipis' : 'modal diam') : '') : rbKataLampu(t ? t.arah : 'maks', L.lampu), dasar: L.dasar, selisih: L.selisih, aktual, aktualTeks: rbNilaiTeks(aktual, b.satuan), catatan: c };
   });
 }

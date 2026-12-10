@@ -25,8 +25,8 @@ SINI = os.path.dirname(os.path.abspath(__file__)); AKAR = os.path.abspath(os.pat
 sys.path.insert(0, SINI)
 import bundel_baru, beku2, uji_jual_baru  # noqa: E402
 JSC = '/System/Library/Frameworks/JavaScriptCore.framework/Versions/Current/Helpers/jsc'
-MODUL = bundel_baru.lengkapi(uji_jual_baru.MODUL + ['baru/js/layar/jenis-beras-logika.js'])   # Tahap 6: modul daun (berat-asli-logika) ikut lewat lengkapi
-BERKAS = list(dict.fromkeys(MODUL + ['baru/js/mesin/pembantu.js', 'baru/js/layar/harga.js', 'baru/js/layar/stok.js', 'baru/js/layar/jual.js', 'baru/js/layar/sistem-logika.js']))
+MODUL = bundel_baru.lengkapi(uji_jual_baru.MODUL + ['baru/js/layar/jenis-beras-logika.js', 'baru/js/data/akses.js'])   # B1 (8 Des): akses.js = pendengar tablet   # Tahap 6: modul daun (berat-asli-logika) ikut lewat lengkapi
+BERKAS = list(dict.fromkeys(MODUL + ['baru/js/mesin/pembantu.js', 'baru/js/layar/harga.js', 'baru/js/layar/stok.js', 'baru/js/layar/jual.js', 'baru/js/layar/sistem-logika.js', 'baru/js/app.js', 'baru/js/data/firebase.js']))
 JAM = "var __KINI = new Date('2026-09-19T10:00:00+07:00').getTime(); Date.now = function () { return __KINI; };\n"
 KOTAK = json.loads(json.dumps(uji_jual_baru.KOTAK))
 KOTAK['pengaturan'] = []
@@ -87,6 +87,17 @@ var ST = jbKelompokStok();
 ok('Stok: kelompok Setra Ramos berisi Angsa dengan total kg = sisa buku Angsa; IR64 lebih dulu dari jenis lain; yang belum diisi paling bawah', ST.some(function (x) { return x.jenis === 'Setra Ramos' && J(x.merk) === J(['Angsa']) && Math.abs(x.kg - hitungStokKarungPerMerk().Angsa.sisaKg) < 1e-9; })
   && (ST[0].jenis === 'IR64' || !ST.some(function (x) { return x.jenis === 'IR64'; })) && ST.every(function (x, i) { return x.jenis !== JB_BELUM || i === ST.length - 1; }), J(ST));
 ok('cadangan /baru/ membawa peta dari DOKUMEN (bukan salinan perangkat yang basi)', ambilPetaJenisBeras().Angsa === 'Setra Ramos');
+// ---- 4 · B1 (owner 8 Des 2026): TABLET ikut membaca pengaturan/jenisBeras (DOK_STAF; rules v29) — dulu hanya tempatSimpan, rak Jual tablet "Belum diisi jenisnya"
+var akB = keadaanAkun('ben.contoh@tokoberasmiqbal.web.app', 'uid-b', { uid: 'uid-b', nama: 'Ben Contoh', peran: 'ben', aktif: true });
+var akK = keadaanAkun('kry.contoh@tokoberasmiqbal.web.app', 'uid-k', { uid: 'uid-k', nama: 'Karyawan Contoh', peran: 'karyawan', aktif: true });
+var dokP = function (a) { return ((pendengarPeran(a).find(function (p) { return p.nama === 'pengaturan'; }) || {}).dok) || []; };
+ok('B1: Penjaga laci & karyawan mendengar dokumen pengaturan/jenisBeras (dan tetap tempatSimpan); dokumen pengaturan lain (titikKas, keamanan, aksesKasir) TIDAK',
+  dokP(akB).indexOf('jenisBeras') >= 0 && dokP(akK).indexOf('jenisBeras') >= 0 && dokP(akK).indexOf('tempatSimpan') >= 0 && !dokP(akB).some(function (d) { return ['titikKas', 'keamanan', 'aksesKasir', 'pintuBuku'].indexOf(d) >= 0; }), J([dokP(akB), dokP(akK)]));
+ok('B1: kabar jujur — pendengar pengaturan/jenisBeras DITOLAK server (rules v29 belum terbit) → rak menyebut sebabnya (aturan server belum diterbitkan owner, rak dari tebakan nama, buka lagi aplikasinya); terbaca / ditolak yang lain → tanpa kabar',
+  /aturan server yang baru belum diterbitkan owner/.test(jbKabarTerbaca(['pengaturan/jenisBeras'])) && /tebakan nama/.test(jbKabarTerbaca(['pengaturan/jenisBeras'])) && jbKabarTerbaca([]) === '' && jbKabarTerbaca(['pengaturan/tempatSimpan', 'pesananPemasok']) === '' && jbKabarTerbaca(undefined) === '' && JB_PENDENGAR === 'pengaturan/jenisBeras');
+ok('B1 betulkan: penolakan jenis beras disaring dari pita merah umum & teks kepala (sudah punya pita sendiri); penolakan lain tetap disebut',
+  J(jbDitolakLain(['pengaturan/jenisBeras'])) === '[]' && J(jbDitolakLain(['pesananPemasok', 'pengaturan/jenisBeras'])) === '["pesananPemasok"]' && J(jbDitolakLain(undefined)) === '[]'
+  && jbGalatLain('pengaturan/jenisBeras: permission-denied') === '' && jbGalatLain('pesananPemasok: permission-denied') === 'pesananPemasok: permission-denied' && jbGalatLain('') === '' && jbGalatLain(undefined) === '');
 print(J({ lulus: lulus, gagal: gagal }));
 """
 
@@ -115,6 +126,15 @@ def periksa_statis(t):
     jl = t['baru/js/layar/jual.js']
     ok('Jual: baris saring per jenis (jbJenisRak) & rak disaring (jbSaringRak) — juga rak yang dikelompokkan per ukuran', 'jbJenisRak(daftarRak)' in jl and 'jbSaringRak(daftarRak, jenisAktif)' in jl and 'jbSaringRak(g.daftar, jenisAktif)' in jl)
     ok('cadangan /baru/: peta jenis beras dari ambilPetaJenisBeras() (dokumen dulu)', 'isi.petaJenisBeras = ambilPetaJenisBeras();' in t['baru/js/layar/sistem-logika.js'])
+    # B1 (owner 8 Des 2026): nama pendengar ditolak = '<koleksi>/<dokumen>' persis dari firebase.js; Jual menampilkan kabarnya di atas baris jenis; app.js meneruskan daftar ditolak
+    ok('B1 Jual: kabar jenis beras tertolak digambar di atas baris saring jenis (jbKabarTerbaca dari opsi.ditolak), app.js meneruskan status.ditolak server; firebase.js menamai pendengar dokumen <koleksi>/<dokumen>',
+       "const kabarJenis = JR.length ? jbKabarTerbaca(opsi.ditolak ? opsi.ditolak() : []) : '';" in jl and 'data-k="jenis-rak-tertolak">${kabarJenis}</div>${saringJenis}' in jl
+       and "ditolak: () => (sumberData().jenis === 'firestore' && statusFb.ditolak) || []," in t['baru/js/app.js'] and "}, (err) => tolak(p.nama + '/' + id, err, p.nama));" in t['baru/js/data/firebase.js'])
+    ap = t['baru/js/app.js']; fb = t['baru/js/data/firebase.js']
+    ok('B1 betulkan: pita merah umum (statusAwas) & teks kepala Jual (statusTeks) tidak mengulang penolakan jenis beras; penolakan dokumen menandai siap per KOLEKSI (koleksiSiap tidak melewati koleksiTotal)',
+       "const tolakLain = jbDitolakLain(statusFb.ditolak); const galatLain = jbGalatLain(statusFb.galat);\n  if (tolakLain.length) return 'koleksi ditolak server: ' + tolakLain.join(', ');\n  if (galatLain) return 'ada yang ditolak: ' + galatLain;" in ap
+       and "  if (jbDitolakLain(statusFb.ditolak).length || jbGalatLain(statusFb.galat)) return statusTeks();" in ap and "import { jbDitolakLain, jbGalatLain } from './layar/jenis-beras-logika.js';" in ap
+       and "const tolak = (nama, err, kunciSiap) => {" in fb and "status.galat = nama + ': ' + kode; tandaiSiap(kunciSiap || nama);" in fb)
     return out
 
 
@@ -137,6 +157,18 @@ KONTROL = [
     ('Stok: yang belum diisi tidak paling bawah', {'baru/js/layar/jenis-beras-logika.js': [("return Object.keys(per).sort((a, b) => (a === JB_BELUM) - (b === JB_BELUM) || (b === 'IR64')", "return Object.keys(per).sort((a, b) => (b === JB_BELUM) - (a === JB_BELUM) || (b === 'IR64')")]}, ('jsc',)),
     ('pilihan jenis beras /baru/ beda dari sistem lama (sidik konstanta)', {'baru/js/mesin/pembantu.js': [("const PILIHAN_JENIS_BERAS = ['IR64', 'Pandan Wangi',", "const PILIHAN_JENIS_BERAS = ['Pandan Wangi', 'IR64',")]}, ('statis',)),
     # (pensiun 3 Okt 2026) kontrol "index.html: jenis beras dibuka lagi" & "salinan HP diubah walau server menolak" dihapus bersama objeknya (index.html)
+    ('B1: tablet tidak mendengar pengaturan/jenisBeras (DOK_STAF cuma tempatSimpan)', {'baru/js/data/akses.js': [("pengaturan: ['tempatSimpan', 'jenisBeras'] };", "pengaturan: ['tempatSimpan'] };")]}, ('jsc',)),
+    ('B1: kabar diam saat pendengar jenis beras ditolak', {'baru/js/layar/jenis-beras-logika.js': [("export const jbKabarTerbaca = (ditolak) => ((ditolak || []).indexOf(JB_PENDENGAR) >= 0", "export const jbKabarTerbaca = (ditolak) => (false")]}, ('jsc',)),
+    ('B1: kabar menunggu nama pendengar yang tidak pernah dipakai firebase.js', {'baru/js/layar/jenis-beras-logika.js': [("export const JB_PENDENGAR = 'pengaturan/jenisBeras';", "export const JB_PENDENGAR = 'jenisBeras';")]}, ('jsc',)),
+    ('B1: Jual tidak menggambar kabar jenis beras tertolak', {'baru/js/layar/jual.js': [('data-k="jenis-rak-tertolak">${kabarJenis}</div>${saringJenis}', 'data-k="jenis-rak-tertolak"></div>${saringJenis}')]}, ('statis',)),
+    ('B1: app.js tidak meneruskan daftar ditolak ke Jual', {'baru/js/app.js': [("  ditolak: () => (sumberData().jenis === 'firestore' && statusFb.ditolak) || [],", "")]}, ('statis',)),
+    ('B1: firebase.js menamai pendengar dokumen yang ditolak tanpa nama dokumennya', {'baru/js/data/firebase.js': [("}, (err) => tolak(p.nama + '/' + id, err, p.nama));", "}, (err) => tolak(p.nama, err, p.nama));")]}, ('statis',)),
+    ('B1 betulkan: penyaring penolakan jenis beras tidak menyaring', {'baru/js/layar/jenis-beras-logika.js': [("(ditolak || []).filter((n) => n !== JB_PENDENGAR);", "(ditolak || []).filter((n) => true);")]}, ('jsc',)),
+    ('B1 betulkan: galat jenis beras tetap diulang pita umum', {'baru/js/layar/jenis-beras-logika.js': [("(String(galat || '').indexOf(JB_PENDENGAR + ':') === 0 ? '' :", "(false ? '' :")]}, ('jsc',)),
+    ('B1 betulkan: pita merah umum Jual mengulang penolakan jenis beras', {'baru/js/app.js': [("  if (jbDitolakLain(statusFb.ditolak).length || jbGalatLain(statusFb.galat)) return statusTeks();", "  if ((statusFb.ditolak && statusFb.ditolak.length) || statusFb.galat) return statusTeks();")]}, ('statis',)),
+    ('B1 betulkan: teks kepala Jual menyebut "koleksi ditolak server: pengaturan/jenisBeras"', {'baru/js/app.js': [("  if (tolakLain.length) return 'koleksi ditolak server: ' + tolakLain.join(', ');", "  if (statusFb.ditolak && statusFb.ditolak.length) return 'koleksi ditolak server: ' + statusFb.ditolak.join(', ');")]}, ('statis',)),
+    ('B1 betulkan: dokumen yang ditolak menambah hitungan siap dengan kuncinya sendiri', {'baru/js/data/firebase.js': [("status.galat = nama + ': ' + kode; tandaiSiap(kunciSiap || nama);", "status.galat = nama + ': ' + kode; tandaiSiap(nama);")]}, ('statis',)),
+    ('B1 betulkan: dokumen yang ditolak tidak membawa nama koleksinya', {'baru/js/data/firebase.js': [("}, (err) => tolak(p.nama + '/' + id, err, p.nama));", "}, (err) => tolak(p.nama + '/' + id, err));")]}, ('statis',)),
     ('Jual tanpa baris saring jenis', {'baru/js/layar/jual.js': [("const daftar = jbSaringRak(daftarRak, jenisAktif);", "const daftar = daftarRak;")]}, ('statis',)),
 ]
 

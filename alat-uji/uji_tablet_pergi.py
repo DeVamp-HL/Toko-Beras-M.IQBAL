@@ -129,6 +129,22 @@ ok('kabar toko: Angsa HABIS + Angsa di BAWAH modal (600.000 < 640.000); IR64 Ape
   J(KS.map(function (d) { return d.data.jenis + ':' + d.data.merk; })) === J(['habis:Angsa', 'bawahModal:Angsa-T1', 'menipis:IR64 Apex']) && KS.every(function (d) { return usulTabletSah(d.data, 'uTab') && d.data.dari === 'Pagi'; }), J(KS));
 ok('kabar toko: yang sudah ada hari itu tidak dikirim lagi; owner tidak pernah mengirim', kbKabarToko([{ id: 'n1', trxId: 'T9', merkSumber: 'Angsa' }], { Angsa: 0 }, {}, KS.map(function (d) { return d.data; }), W, TAB, 'Pagi').length === 0
   && kbKabarToko([{ id: 'n1', merkSumber: 'Angsa' }], { Angsa: 0 }, {}, [], W, OWNER, 'Owner').length === 0);
+// SL-7 (sisa bug 4 Des 2026): buku yang sudah MINUS ditulis apa adanya — dulu dijepit jadi "sisa 0 kg" (penjepit diam); jenis & id tetap 'habis'
+var KM = kbKabarToko([{ id: 'm1', trxId: 'T7', merkSumber: 'IR64 Apex' }, { id: 'm2', trxId: 'T7', merkSumber: 'Angsa' }, { id: 'm3', trxId: 'T7', merkSumber: 'Pandan Wangi' }],
+  { 'IR64 Apex': -12.4, Angsa: 0.3, 'Pandan Wangi': -0.03 }, {}, [], W, TAB, 'Pagi');
+var km = function (m) { var d = KM.find(function (x) { return x.data.merk === m; }); return d ? d.data : {}; };
+ok('SL-7 kabar ke HP owner: buku IR64 Apex −12,4 kg → "buku MINUS 12,4 kg … perlu dicocokkan (Stok › Cocokkan)", bukan "sisa 0 kg"; Angsa 0,3 kg tetap "HABIS … sisa 0,3 kg"; '
+  + 'minus sepele −0,03 (pembulatan) tetap "sisa 0 kg"; jenis & id tetap habis (satu kabar per barang per hari), lolos penjaga kiriman',
+  km('IR64 Apex').teks === 'IR64 Apex buku MINUS 12,4 kg sesudah nota T7 — perlu dicocokkan (Stok › Cocokkan)' && !/sisa 0 kg/.test(km('IR64 Apex').teks) && km('IR64 Apex').jenis === 'habis' && km('IR64 Apex').id === 'kt-20260919-habis-ir64-apex'
+  && km('Angsa').teks === 'Angsa HABIS di buku sesudah nota T7 — sisa 0,3 kg' && km('Pandan Wangi').teks === 'Pandan Wangi HABIS di buku sesudah nota T7 — sisa 0 kg'
+  && KM.every(function (d) { return usulTabletSah(d.data, 'uTab'); }), J(KM.map(function (d) { return d.data.teks; })));
+// SL-6 (sisa bug 4 Des 2026): rantai asli — kabar HABIS dari tablet → owner menandai DIBACA di papan Persetujuan tanpa balasan → tablet diam (sama dengan push server)
+var simpanPS = cacheMentah('persetujuan').slice(); pasok('persetujuan', simpanPS.concat([KS[0].data]));
+var PSd = susunPutusPersetujuan(KS[0].data.id, true, '', W), PSb = susunPutusPersetujuan(KS[0].data.id, true, 'oke, besok pesan', W); pasok('persetujuan', simpanPS);
+var sKT0 = kbSidik(TAB, [KS[0].data]); var evD = kbBanding(sKT0, kbSidik(TAB, [PSd.dokumen[0].data])), evB = kbBanding(sKT0, kbSidik(TAB, [PSb.dokumen[0].data]));
+ok('SL-6 kabar HABIS dari tablet ditandai DIBACA owner tanpa balasan → tablet tidak berbunyi (push server juga diam); dengan balasan → satu kabar "Kabar toko dibaca owner"',
+  PSd.dokumen[0].data.status === 'dibaca' && !PSd.dokumen[0].data.balasan && evD.length === 0 && __fp.pesanPutus(KS[0].data, PSd.dokumen[0].data, 'k') === null
+  && evB.length === 1 && evB[0].judul === 'Kabar toko dibaca owner' && !!__fp.pesanPutus(KS[0].data, PSb.dokumen[0].data, 'k'), J([evD, evB, PSd.dokumen[0].data]));
 
 // ---- 5 · tugas owner
 var TG = kbSusunTugasOwner('  Foto rak depan  ', true, W, OWNER, 'tt1');
@@ -180,6 +196,18 @@ var PG = __fj.periksaToko({ kini: kini('11:00'), jaga: hari, perangkat: [dv('10:
 var PA1 = __fj.periksaToko({ kini: kini('11:00'), jaga: hari, perangkat: [dv('10:58', { antrean: 3 })], sudah: {} });
 var PA2 = __fj.periksaToko({ kini: kini('11:15'), jaga: hari, perangkat: [dv('11:13', { antrean: 3 })], sudah: {}, antreLalu: PA1.antre });
 ok('periksaToko: ditolak server = langsung dikabarkan; antrean baru dikabarkan bila masih menunggu di pemeriksaan berikutnya', PG.kabar[0].kunci === 'gagal-cpad~uTab' && PA1.kabar.length === 0 && PA2.kabar.map(function (x) { return x.kunci; }).join() === 'antre-cpad~uTab', J([PG, PA1, PA2]));
+// ARS-5 (4 Des 2026): kabar yang TIDAK SAMPAI (belum ada token owner / token baru dibuang / Google gagal → kirimKeOwner 0) tidak dicatat sudah, jadi dinilai
+// ulang di putaran berikutnya. 07:31 belum ada PIN → "Toko belum dibuka"; terkirim 0 → 07:45 dikabarkan lagi (owner baru menyalakan notifikasi); terkirim 1 → diam
+var T1 = __fj.periksaToko({ kini: kini('07:31'), jaga: [], sudah: {} });
+var S0 = __fj.tandaiTerkirim({}, T1.kabar, [0], T1.pulih, '07:31'); var S1 = __fj.tandaiTerkirim({}, T1.kabar, [1], T1.pulih, '07:31');
+ok('ARS-5: kabar tidak sampai (terkirim 0) tidak dicatat → putaran 07:45 mengirim "Toko belum dibuka" lagi; sampai (terkirim 1) → dicatat, 07:45 & 08:30 diam',
+  T1.kabar.map(function (x) { return x.kunci; }).join() === 'telatBuka' && J(S0) === '{}' && __fj.periksaToko({ kini: kini('07:45'), jaga: [], sudah: S0 }).kabar.map(function (x) { return x.kunci; }).join() === 'telatBuka'
+  && J(S1) === J({ telatBuka: '07:31' }) && __fj.periksaToko({ kini: kini('07:45'), jaga: [], sudah: S1 }).kabar.length === 0 && __fj.periksaToko({ kini: kini('08:30'), jaga: [], sudah: S1 }).kabar.length === 0, J([T1, S0, S1]));
+var SL0 = { belumTutup: '21:10', 'putus-cpad~uTab': '10:45' };
+var SM = __fj.tandaiTerkirim(SL0, [{ kunci: 'gagal-cpad~uTab' }, { kunci: 'telatBuka' }, { kunci: 'antre-cpad~uTab' }], [2, 0, 1], ['putus-cpad~uTab'], '11:00');
+ok('ARS-5: tandaiTerkirim per kabar — yang sampai dicatat jamnya, yang 0 tidak; kunci pulih tetap dihapus; catatan lama tidak diubah',
+  J(SM) === J({ belumTutup: '21:10', 'gagal-cpad~uTab': '11:00', 'antre-cpad~uTab': '11:00' }) && J(SL0) === J({ belumTutup: '21:10', 'putus-cpad~uTab': '10:45' })
+  && J(__fj.tandaiTerkirim(null, [{ kunci: 'telatBuka' }], null, null, '07:31')) === '{}', J([SM, SL0]));
 ok('omzet hari: Σ baris tidak batal + nota unik', J(__fj.omzetHari([{ hargaTotal: 100, trxId: 1 }, { hargaTotal: 50, trxId: 1 }, { hargaTotal: 70, trxId: 2 }, { hargaTotal: 999, trxId: 3, dibatalkan: true }])) === J({ rp: 220, nota: 2 }));
 // 2 Des 2026: rumus kabar server = rumus aplikasi (penjualanMasihBerlaku + kunciNota). Karcis darurat K1 sudah dirinci jadi dua baris nota G1 → dihitung sekali;
 // baris tablet (grupNota G2) & baris ber-id saja masing-masing satu nota
@@ -255,6 +283,12 @@ def statis(t):
     ok('lonceng owner: Pesan / Tugas / Tugas + wajib foto', "['tugasFoto', 'Tugas + wajib foto']" in lc and "kbSusunTugasOwner(_lcTulis, _lcJenis === 'tugasFoto', w, _lcAkun, '')" in lc)
     ok('firebase: foto nota terbaca akun bertanda hakFotoNota, foto bukti dijaga buktiSah, dibaca owner saja', "status.akun.hakFotoNota === true" in fb and "if (!owner0 && !buktiSah(d))" in fb and 'export async function bacaFotoBukti(tugasId) {\n  if (!db) throw new Error(\'belum tersambung\');\n  if (pemilikSaja())' in fb)
     ok('fungsi server: kabarJaga (jagaLog dibuat) + periksaToko tiap 15 menit WIB + omzet di kabar hitungan laci', "exports.kabarJaga = onDocumentCreated('jagaLog/{id}'" in fi and "schedule: '*/15 6-23 * * *', timeZone: 'Asia/Jakarta'" in fi and 'pesanNotif(d, event.params.id, tambah)' in fi)
+    # ARS-5 (4 Des 2026): periksaToko mencatat hasil kirim PER KABAR dan hanya menandai yang sampai (tandaiTerkirim) — bukan semua kabar seperti dulu
+    pt = fi[fi.index('exports.periksaToko = onSchedule('):]
+    ok('ARS-5: periksaToko mengumpulkan hasil kirimKeOwner per kabar lalu tandaiTerkirim (kabar yang tidak sampai tidak dicatat sudah)',
+       "try { n = await kirimKeOwner({ judul: p.judul, isi: p.isi, tag: p.tag, layar: 'menu' }); }" in pt and 'hasil.push(n); kirim += n;' in pt
+       and 'const sudah = tandaiTerkirim(S.kirim || {}, H.kabar, hasil, H.pulih, W.jam);' in pt and 'H.kabar.forEach((p) => { sudah[p.kunci] = W.jam; })' not in pt
+       and "const { pesanJaga, periksaToko, tandaiTerkirim, waktuWib, omzetHari } = require('./jaga');" in fi)
     return out
 
 
@@ -278,6 +312,10 @@ RUSAK = [
     ('usul harga jual di bawah modal ikut terbit', HL, "if (N && N.status === 'rugi') return", "if (false) return"),
     ('kabar toko dibaca tanpa balasan', SL, "if (m.tindakan === 'kabarToko' || m.tindakan === 'tugasSelesai') { const bal = String(alasan || '').trim().slice(0, 200);", "if (m.tindakan === 'tugasSelesai') { const bal = String(alasan || '').trim().slice(0, 200);"),
     ('kabar toko dobel per hari', KB, "if (sudah[id] || pernah[id]) return; pernah[id] = true;", "pernah[id] = true;"),
+    ('SL-6: tablet berbunyi untuk kabar toko yang dibaca owner tanpa balasan', KB, "(x.tindakan === TP_PESAN || x.tindakan === KB_KABAR_TOKO)", "x.tindakan === TP_PESAN"),
+    ('SL-7: buku minus kembali dijepit "sisa 0 kg"', KB, "    if (sisa !== null && sisa < -0.05) tambah('habis', m, m + ' buku MINUS ' + kbKg(-sisa) + ' kg sesudah nota ' + (p.trxId || '') + ' — perlu dicocokkan (Stok › Cocokkan)');\n    else if", "    if"),
+    ('SL-7: minus sepele (pembulatan) disebut MINUS', KB, "sisa < -0.05) tambah('habis'", "sisa < 0) tambah('habis'"),
+    ('SL-7: kabar minus memakai jenis lain (kabar dobel per hari)', KB, "tambah('habis', m, m + ' buku MINUS '", "tambah('minus', m, m + ' buku MINUS '"),
     ('kabar bawah modal tidak diperiksa', KB, "if (hpp > 0 && harga > 0 && harga + 0.5 < hpp)", "if (false)"),
     ('tugas wajib foto tanpa foto lolos', KB, "if (tugas.wajibFoto && !fotoId) return { tolak:", "if (false) return { tolak:"),
     ('tugas terjawab tetap terbuka', KB, "m.tindakan === KB_TUGAS_OWNER && !jawab[String(m.id)]", "m.tindakan === KB_TUGAS_OWNER"),
@@ -291,6 +329,10 @@ RUSAK = [
     ('server: perangkat owner dikira tablet', FJ, "String(p.id || '').indexOf('~') < 0 ||", ""),
     ('server: antrean sesaat langsung dikabarkan', FJ, "if (k.antreLalu && Number(k.antreLalu[p.id]) > 0) tambah(", "tambah("),
     ('server: karcis darurat yang dirinci ikut terhitung lagi', FJ, "if (!p || p.dibatalkan || p.dikoreksiOleh) return;", "if (!p || p.dibatalkan) return;"),
+    # ARS-5 (4 Des 2026)
+    ('ARS-5: kabar yang tidak sampai ikut dicatat sudah (tandaiTerkirim)', FJ, "if (p && p.kunci && Number(hasil && hasil[i]) > 0) sudah[p.kunci] = jam;", "if (p && p.kunci) sudah[p.kunci] = jam;"),
+    ('ARS-5: tandaiTerkirim lupa menghapus kunci pulih', FJ, "  (pulih || []).forEach((k) => { delete sudah[k]; });\n  return sudah;", "  return sudah;"),
+    ('ARS-5: periksaToko kembali menandai semua kabar', FI, "const sudah = tandaiTerkirim(S.kirim || {}, H.kabar, hasil, H.pulih, W.jam);", "const sudah = Object.assign({}, S.kirim || {}); H.kabar.forEach((p) => { sudah[p.kunci] = W.jam; }); H.pulih.forEach((k) => { delete sudah[k]; });"),
     ('server: nota dikunci trxId saja', FJ, "nota[String(p.grupNota || p.trxId || p.id)] = true;", "if (p.trxId !== undefined && p.trxId !== null) nota[String(p.trxId)] = true;"),
     ('server: omzet hilang dari kabar tutup', FP, "+ (tambah && Number(tambah.nota) > 0 ? ' · omzet '", "+ (false ? ' · omzet '"),
     ('server: tugas owner tidak sampai tablet', FP, "(d.tindakan !== 'pesanOwner' && d.tindakan !== 'tugasOwner')", "d.tindakan !== 'pesanOwner'"),

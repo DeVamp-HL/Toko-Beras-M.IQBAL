@@ -37,9 +37,9 @@ import { gulirkan, terbangkan, tengah, sekali } from '../inti/gerak.js';
 import { adeganSerok, adeganKemasanMasuk, adeganSerahTerima, adeganTerimaUang, adeganIsiUlang, adeganPanggul, adeganMuat, adeganTuangJahit, sejajarkanLagi } from './adegan.js';
 
 import { gambarChipBarang } from './gambar.js';
-import { panelIsiUlang, aksiPanelWadah, drafIsi } from './wadah-panel.js';
+import { panelIsiUlang, aksiPanelWadah, drafIsi, sisaPanelHabis } from './wadah-panel.js';   // sisaPanelHabis: owner 8 Des 2026 (3c), sisa buku karung → wadah literan
 import * as WB from './wadah-bernama-logika.js';   // putaran 39: komposisi turunan & selisih di chip wadah, cek wadah tutup toko, buku wadah aktif
-import { jbJenisRak, jbSaringRak } from './jenis-beras-logika.js';
+import { jbJenisRak, jbSaringRak, jbKabarTerbaca } from './jenis-beras-logika.js';
 import * as AR from './arsip-logika.js';
 import * as SK from './setengah-logika.js';
 import { aturUpah } from './upah-logika.js';   // owner 17 Nov: daftar karyawan aktif untuk pilihan "Dilayani"
@@ -52,6 +52,8 @@ import * as AJ from './antar-logika.js';   // owner 26 Nov 2026 (QR satu pintu):
 // B4 (owner 18 Nov 2026): lembar Pesanan — pesanan dari katalog, PO, uang muka, batal, jadwal rutin & pengingatnya, cek stok
 import { buatPanelPesanan } from './pesanan-panel.js';
 import * as RW from './riwayat-logika.js';   // riwayat penjualan (owner 28 Sep): Jual › tab Riwayat   // 25c: saring rak per jenis beras (owner 27 Sep)
+// B2 (owner 8 Des 2026): nama pembeli digambar dengan nama TAMPIL-nya; nilai yang dikirim ke logika tetap nama tercatat
+import { ntTampil } from './nama-tampil-logika.js';
 
 const IKON = {
   gelap: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>',
@@ -107,7 +109,7 @@ export function pasangLayarJual(akar, opsi) {
     // owner 26 Nov 2026 (karcis ambil nanti, rules v23): saklar di Bayar, daftar titipan, serahkan barang (catatan 'ambil' tambah-saja; stok & uang tidak disentuh)
     ambilNantiSaklar: () => { const s = S(); if (s.antar) return set({ kabar: 'Nota ini diantar — pilih salah satu: diantar atau diambil nanti', kabarAwas: true }); set({ ambilNanti: !s.ambilNanti, kabar: '' }); },
     bukaTitipan: () => set({ lembar: 'titipan', kabar: '' }),
-    ambilBuka: ({ trx }) => { const K = AB.abKeadaan(trx); if (!K || K.batal) return set({ kabar: 'Nota ini tidak punya barang titipan', kabarAwas: true }); if (K.habis) return set({ kabar: 'Semua barang titipan ' + (K.nama || 'nota ini') + ' sudah diambil', kabarAwas: true });
+    ambilBuka: ({ trx }) => { const K = AB.abKeadaan(trx); if (!K || K.batal) return set({ kabar: 'Nota ini tidak punya barang titipan', kabarAwas: true }); if (K.habis) return set({ kabar: 'Barang titipan ' + (K.nama || 'nota ini') + ' ' + AB.abKataHabis(K), kabarAwas: true });
       set({ lembar: 'ambil', abTrx: String(trx), abIsi: null, abCatatan: null, kabar: '' }); },   // abIsi = HANYA yang diketik (isian dijaga); kosong = ambil semua sisanya
     ambilKetik: (v, el) => { const o = Object.assign({}, S().abIsi || {}); o[el.dataset.id] = String(v || '').replace(/[^\d,.]/g, '').slice(0, 6); set({ abIsi: o }); },
     ambilCatatan: (v) => set({ abCatatan: String(v || '').slice(0, 160) }),
@@ -115,7 +117,7 @@ export function pasangLayarJual(akar, opsi) {
       const r = AB.abSusunAmbil(s.abTrx, isi, tkWaktu(), s.abCatatan || ''); if (r.patch) Object.assign(r.patch, { lembar: r.habis ? 'titipan' : 'ambil', abIsi: null, abCatatan: null }); return tulisUmum(r); },
     // owner 26 Nov 2026 (cap langganan): tandai nota ini membawa hadiah cap — hanya bila pembelinya punya hadiah yang belum diberikan (batal = ketuk lagi)
     capTandai: () => { const s = S(); const C = s.pelanggan ? CP.capHitung(s.pelanggan) : null;
-      if (!s.capTukar && !(C && C.tersedia > 0)) return set({ kabar: 'Belum ada hadiah cap untuk ' + (s.pelanggan || 'pembeli tanpa nama'), kabarAwas: true });
+      if (!s.capTukar && !(C && C.tersedia > 0)) return set({ kabar: 'Belum ada hadiah cap untuk ' + (s.pelanggan ? ntTampil(s.pelanggan) : 'pembeli tanpa nama'), kabarAwas: true });
       set({ capTukar: !s.capTukar, kabar: s.capTukar ? '' : 'Nota ini ditandai: hadiah cap diberikan' + (C && C.hadiah ? ' (' + C.hadiah + ')' : '') + ' — berikan hadiahnya lewat Potongan / bonus seperti biasa', kabarAwas: false }); },
     // paket QR kedua (owner 26 Nov 2026): "Ulangi belanja ini" dari lembar struk (struk di-scan / dibuka dari Riwayat) — barang & jumlah nota itu masuk keranjang
     // dengan HARGA HARI INI lewat jalan ulangiPembelian (ulangiBarisNota). Pembeli nota itu dipasang dulu (harga tingkat ikut); keranjang berisi belanja
@@ -134,7 +136,7 @@ export function pasangLayarJual(akar, opsi) {
     setengah: (arg, el) => { const s = SB(); const c = SK.skChip(s.pilih, s.setengahHarga); if (!c) return; masukDenganGerak(L.masukkan(Object.assign({}, s, { pilih: c }), 1), el); set({ setengahHarga: '' }); },
     setengahKetik: (v) => set({ setengahHarga: String(v).replace(/[^\d.]/g, '').slice(0, 9) }),
     masukkan: (arg, el) => masukDenganGerak(L.masukkan(SB()), el),
-    tutup: () => set({ lembar: null, pilih: null, negoId: null, ketik: '', isiW: null, cwYakin: null }),
+    tutup: () => set({ lembar: null, pilih: null, negoId: null, ketik: '', isiW: null, cwYakin: null, bonusId: null, kantongId: null }),
     // tombolMati (tombol peran mati dengan kalimat sebabnya) datang dari aksiPanelWadah (wadah-panel.js) — dulu ditulis dua kali, yang panel menang diam-diam
     // ---- putaran 39 (owner e): CEK WADAH tutup toko — sesuai · lupa isi ulang · dikosongkan, per wadah aktif; jam & siapa dari atribusi pusat
     bukaCekWadah: () => set({ lembar: 'cekWadah', cwYakin: null, kabar: '' }),
@@ -334,6 +336,24 @@ export function pasangLayarJual(akar, opsi) {
     // ---- putaran 3 ----
     namaRepack: (v) => set({ namaRepack: String(v || '').slice(0, 60) }),
     bonus: ({ id }) => set(L.toggleBonus(SBN(), id)),
+    // paket 8 Des (owner 5 Des 2026): lembar BONUS — banyak bebas (1, 2, 3, …), satuan kemasan unit · literan L · karung karung atau L (kasir pilih); bonus staf
+    // tetap lewat jatah nego (setelBonus memutusnya atas nama akun yang masuk — SBN)
+    bukaBonus: ({ id }) => { const b = S().keranjang.find((x) => x.id === id); const sat = b ? L.satuanBonusBaris(b.trx) : null; if (!sat) return set({ kabar: 'Bonus hanya untuk kemasan, literan, dan karung', kabarAwas: true });
+      const B = NG.ngBonusBentuk(b.trx); set({ lembar: 'bonus', bonusId: id, bnSatuan: B ? B.satuan : sat[0], ketik: B ? String(B.n).replace('.', ',') : '', kabar: '' }); },
+    bnSatuan: ({ v }) => set({ bnSatuan: v, ketik: '' }),
+    bnPreset: ({ n }) => set(L.setelBonus(SBN(), S().bonusId, Number(n), S().bnSatuan)),
+    bnPasang: () => set(L.setelBonus(SBN(), S().bonusId, L.angkaKetik(S().ketik), S().bnSatuan)),
+    bnLepas: () => set(L.setelBonus(SBN(), S().bonusId, 0, S().bnSatuan)),
+    // paket 8 Des (owner 5 Des 2026): lembar KANTONG baris literan — paper bag / kantong kemasan semua merek berstok / karung bekas, lembar bebas, gratis atau dijual
+    // paket 9 Des (owner 9 Des 2026): lembar yang SAMA untuk liter BONUS baris karung (bawaan tanpa kantong toko); isi awalnya dari logika (awalLembarKantong)
+    bukaKantong: ({ id }) => { const b = S().keranjang.find((x) => x.id === id); const A = b ? L.awalLembarKantong(b.trx) : null; if (!A) return;
+      set(Object.assign({ lembar: 'kantong', kantongId: id, kabar: '' }, A)); },
+    ktPilih: ({ jenis }) => set({ ktJenis: String(jenis || '') }),
+    ktLembar: ({ d }) => set({ ktLembar: Math.max(1, Math.round(Number(S().ktLembar) || 1) + Number(d)) }),
+    ktDijual: ({ v }) => set({ ktDijual: v === '1' }),
+    ktPakai: () => { const s = S(); if (!s.ktJenis) return set({ kabar: 'Pilih kantongnya dulu', kabarAwas: true }); const r = L.pasangKantong(SBN(), s.kantongId, { jenis: s.ktJenis, lembar: s.ktLembar, dijual: s.ktDijual }); set(r); gerakKantongBonus(r, s.kantongId); },
+    ktTanpa: () => set(L.pasangKantong(SBN(), S().kantongId, { jenis: '' })),
+    ktOtomatis: () => { const id = S().kantongId; const r = L.pasangKantong(SBN(), id, L.KANTONG_OTOMATIS); set(r); gerakKantongBonus(r, id); },
     // owner 24 Nov 2026: saran harga grosir per jumlah karung
     grosir: ({ id }) => set(L.toggleGrosir(SBN(), id)),
     // tinjauan no. 22: pengganti retur (nota Rp0) = retur & tukar → owner saja; bukan-owner: tombol menyebut sebabnya (penjaga kiriman juga menolak)
@@ -521,6 +541,14 @@ export function pasangLayarJual(akar, opsi) {
     } catch (e) { set({ kabar: 'GAGAL menulis: ' + (e && e.message ? e.message : e), kabarAwas: true }); return false; }
   }
   // barang masuk keranjang → tetes emas terbang dari tombol yang diketuk ke bilah keranjang, bilahnya memegas
+  // paket 9 Des (owner 9 Des 2026): liter BONUS baris karung diberi kantong toko → adegan serok yang sama dengan literan (serok dari karung terbuka → kantong →
+  // ikat); adegan.js sendiri diam bila saklar Animasi mati / "kurangi gerakan" / tab tersembunyi. Tanpa kantong toko = tanpa adegan (bonusnya dituang ke wadah pembeli).
+  function gerakKantongBonus(patch, id) {
+    const b = patch && patch.keranjang ? patch.keranjang.find((x) => x.id === id) : null; const t = b && b.trx;
+    const jenis = t && t.jenis === 'karung' ? (t.kemasanLiteran || (t.kantongPilih && t.kantongPilih.dijual ? t.kantongPilih.jenis : '')) : '';
+    if (!jenis) return;
+    const kg = Number(t.bonusKg) || 0; adeganSerok({ nama: t.label, jumlahTeks: '+' + DESIMAL(t.bonusLiter) + ' L bonus', dariKarung: true, kemasanLiteran: jenis, serokan: kg <= 2 ? 1 : kg <= 6 ? 2 : 3 });
+  }
   function masukDenganGerak(patch, el) {
     const dari = el ? tengah(el) : null; const masuk = patch.keranjang && patch.keranjang.length > S().keranjang.length;
     const baris = masuk ? patch.keranjang[patch.keranjang.length - 1].trx : null;
@@ -653,7 +681,8 @@ export function pasangLayarJual(akar, opsi) {
   function adeganNota(nota, keranjang, uangDiterima) {
     const utama = keranjang.slice().sort((a, b) => (b.trx.nilaiBarangPengganti || b.trx.hargaTotal || 0) - (a.trx.nilaiBarangPengganti || a.trx.hargaTotal || 0))[0]; if (!utama) return;
     const t = utama.trx; const cara = nota.cara; const kembali = cara === 'Tunai' && uangDiterima > nota.tagihan ? 'kembali ' + RP(uangDiterima - nota.tagihan) : nota.bayarSebagian ? 'sisa jadi bon' : '';
-    const uang = { cara: nota.bayarSebagian ? 'Tunai' : cara, jumlahRp: RP(nota.bayarSebagian || nota.tagihan), ket: kembali };
+    // SL-7: bayar sebagian lewat QRIS / Transfer (sisa pesanan ber-uang muka) digambar dengan alat bayar aslinya, bukan uang tunai
+    const uang = { cara: nota.bayarSebagian ? (nota.caraAsli === 'QRIS' || nota.caraAsli === 'Transfer' ? nota.caraAsli : 'Tunai') : cara, jumlahRp: RP(nota.bayarSebagian || nota.tagihan), ket: kembali };
     const kend = kendaraanUntuk(keranjang);
     const banyakTeks = (t.jenis === 'karung' ? DESIMAL(t.jumlah) + ' karung ' + (t.merkSumber || '') : t.jenis === 'kemasan' ? DESIMAL(t.jumlahUnit) + ' kemasan ' + String(t.ukuranKemasan).replace('.', ',') + ' kg' : DESIMAL(t.jumlah) + ' ' + (t.satuan || '') + ' ' + (t.merkSumber || t.namaProduk || '')) + (keranjang.length > 1 ? ' + ' + (keranjang.length - 1) + ' baris lain' : '');
     const barang = () => {
@@ -701,7 +730,9 @@ export function pasangLayarJual(akar, opsi) {
   // B4 (owner 18 Nov 2026): panel Pesanan — harga perkiraan baris = harga pembeli itu (tingkat / eceran) lewat bangunBaris yang sama dengan keranjang
   const PP = buatPanelPesanan({ set, S, akun: () => (opsi.akun ? opsi.akun() : null), waktu: () => L.waktuSekarang(S().sekarang || undefined), rak: () => rakKini(),
     hargaBaris: (chip, jumlah, nama) => { const t = L.bangunBaris(chip, jumlah, Object.assign({}, S(), { pelanggan: String(nama || '').trim(), keranjang: [] })); return t ? Number(t.hargaTotal) || 0 : 0; },
-    jadiNota: (saring, hari) => L.daftarPesananJadiNota(saring, hari) });
+    jadiNota: (saring, hari) => L.daftarPesananJadiNota(saring, hari),
+    // tinjauan B16: pendengar koleksi ditolak server (app.js statusFb.ditolak) — bagian Penawaran jujur sebelum rules v29 terbit
+    ditolak: (nama) => !!(opsi.koleksiDitolak && opsi.koleksiDitolak(nama)) });
   Object.assign(aksi, PP.aksi);
   // ---- paket S2b (19 Nov 2026): TANDA KENAL — barcode kemasan → barang di rak, kartu NFC → pembeli (koleksi tandaKenal, rules v12) ----
   // Kode yang belum dikenal masuk "mode daftar" (s.tk): ketukan rak / nama pembeli BERIKUTNYA ikut dipasangkan ke kode itu, lalu jalan seperti biasa.
@@ -748,8 +779,8 @@ export function pasangLayarJual(akar, opsi) {
     Object.assign(aksi, { lbAturKetik: (v, el) => { const a = Object.assign({}, S().lbAtur || {}); a[el.dataset.kolom] = String(v).replace(/[^0-9]/g, '').slice(0, 3); set({ lbAtur: a }); } });   // draf dijaga ISIAN_JUAL_LAIN (lbAtur)
     aksi.lbAturKelas = ({ kunci, kelas }) => { const a = Object.assign({}, S().lbAtur || {}); a.kelas = Object.assign({}, a.kelas || {}); a.kelas[kunci] = a.kelas[kunci] === kelas ? '' : kelas; set({ lbAtur: a }); };
     aksi.lbAturKedaluwarsa = () => { const a = Object.assign({}, S().lbAtur || {}); a.kedaluwarsa = !a.kedaluwarsa; set({ lbAtur: a }); };
-    aksi.lbAturSimpan = async () => { const a = S().lbAtur; if (!a) return; const r = LB.susunAturLabel(a, tkWaktu()); if (r.tolak) return set({ kabar: r.tolak, kabarAwas: true });
-      try { const hsl = await tulisDokumen(r.dokumen); if (hsl && hsl.gagal) return set({ kabar: 'DITOLAK: ' + hsl.pesan, kabarAwas: true }); set(r.patch); } catch (e) { set({ kabar: 'GAGAL menyimpan setelan label: ' + (e && e.message ? e.message : e), kabarAwas: true }); } };
+    // JLC-8: lewat tulisUmum seperti simpan setelan lain — tolak, "Sedang menyimpan…", DITOLAK / GAGAL, dan kabarKiriman (tanpa sinyal = "menunggu server", bukan "disimpan")
+    aksi.lbAturSimpan = () => { const a = S().lbAtur; if (!a) return; return tulisUmum(LB.susunAturLabel(a, tkWaktu())); };
     aksi.tkLabelN = ({ n }) => set({ tkLabelN: TK.tkJumlahLabel(n) || 1 });
     aksi.tkLabelBatal = () => set({ tkLabel: null });
     aksi.tkLabelCetak = async () => {
@@ -758,7 +789,7 @@ export function pasangLayarJual(akar, opsi) {
       // printer diperiksa DULU: tanpa printer (HP owner) kode label tidak dibuat — kode tanpa label di kemasan cuma mengotori daftar
       if (await PR.jalurCetak() === 'dialog') return set({ kabar: 'Tidak ada printer di perangkat ini — label dicetak dari tablet kasir', kabarAwas: true });
       // owner 26 Nov 2026 (A78): karung + kedatangan dipilih = label TANGGAL MASUK tumpukan (tanpa QR, tanpa kode baru)
-      if (!t.kode && t.jalur === 'karung' && st.tkPilih) { const KD = LB.lbKedatanganMerek(String(t.kunci), 8).find((x) => x.id === st.tkPilih); if (!KD) return set({ kabar: 'Kedatangan itu tidak ditemukan lagi', kabarAwas: true });
+      if (!t.kode && t.jalur === 'karung' && st.tkPilih) { const KD = LB.lbKedatanganMerek(String(t.kunci), 8, Number(t.berat) || 0).find((x) => x.id === st.tkPilih); if (!KD) return set({ kabar: 'Kedatangan itu tidak ditemukan lagi', kabarAwas: true });
         const r0 = await lbpCetak(LB.lbIsiTumpukan(String(t.kunci), KD.tanggal, KD.baris), n, false); if (r0.peringatan) lampu('lampuKertas'); if (r0.gagal) lampu('lampuGagal');
         return set({ tkLabel: null, tkPilih: '', kabar: r0.kabar + ' · label tanggal masuk ' + tanggalPendek(KD.tanggal), kabarAwas: r0.kabarAwas }); }
       let kode = ''; let sasaran = null; let dokumen = [];
@@ -813,7 +844,8 @@ export function pasangLayarJual(akar, opsi) {
     const s = S(); L.sinkronKeranjang(s);
     // rak bergantung pada ISI keranjang (jumlah + bonus), bukan cuma banyaknya baris — +1 unit atau bonus mengubah sisa chip
     const dasar = (s.tukar ? 'tk' : '') + (s.karcis ? 'kc' + s.karcis.id : '') + s.pelanggan;
-    const tanda = dasar + '|' + s.keranjang.map((b) => b.trx.jenis + ':' + b.trx.jumlah + ':' + (b.trx.bonusUnit || 0) + ':' + (b.trx.kemasanRepack || '') + (b.trx.jumlahKemasanRepackDipakai || '')).join(',') + '|' + s.antrean.length + '|' + versiIsi();   // mulus Android paket 3: versi isi TANPA denyut & jejak (dulu versi semua kabar → tiap denyut rak disusun penuh)
+    // paket 8 Des: + bonus liter / karung & kantong literan pilihan (memegang buku kantong) ikut tanda
+    const tanda = dasar + '|' + s.keranjang.map((b) => b.trx.jenis + ':' + b.trx.jumlah + ':' + (b.trx.bonusUnit || 0) + ':' + (b.trx.kemasanRepack || '') + (b.trx.jumlahKemasanRepackDipakai || '') + (b.trx.bonusLiter || b.trx.bonusKarung ? ':b' + (b.trx.bonusLiter || 0) + '/' + (b.trx.bonusKarung || 0) : '') + (b.trx.kantongDipilih ? ':k' + b.trx.kemasanLiteran + (b.trx.jumlahKemasanLiteranDipakai || 0) : '')).join(',') + '|' + s.antrean.length + '|' + versiIsi();   // mulus Android paket 3: versi isi TANPA denyut & jejak (dulu versi semua kabar → tiap denyut rak disusun penuh)
     if (_rak && Date.now() < _rakTahanSampai) return _rak;
     // owner 3 Okt (patah-patah tiap tambah barang): yang berubah CUMA isi keranjang → layar digambar dulu dengan rak lama (keranjang & lembar langsung
     // bereaksi), rak disusun ulang di bingkai berikutnya. Aksi (ketuk chip, Sering, ulangi) memanggil rakKini() tanpa tunda → selalu rak segar.
@@ -879,7 +911,7 @@ export function pasangLayarJual(akar, opsi) {
         ${s.tk && s.tk.jenis === 'barcode' && s.tk.mode === 'kenal' ? h`<div class="pita-info" data-k="pita-tk-kenal" style="display: flex; justify-content: space-between; gap: 8px; align-items: center; flex-wrap: wrap;"><span>Barcode <b>${TK.tkRingkasKode(s.tk.kode)}</b> = ${s.tk.nama}</span><span style="display: flex; gap: 6px;"><span class="kaca-btn" data-aksi="tkGanti">Salah barang? Ganti</span><span class="kaca-btn" data-aksi="tkBatal">Tutup</span></span></div>` : ''}
         ${s.tembusTanya && s.tembusTanya.length && s.keranjang.length && s.lembar !== 'bayar' ? h`<div class="pita-info emas" data-k="pita-tembus" style="display: flex; justify-content: space-between; gap: 8px; align-items: center; flex-wrap: wrap;"><span>Jual dulu, tandai untuk dicocokkan: ${s.tembusTanya.map((t) => t.nama + ' kurang ' + String(Math.round(t.selisihKg * 10) / 10).replace('.', ',') + ' kg').join(', ')} — buku dibiarkan minus sampai dicocokkan</span><span class="kaca-btn awas" data-aksi="simpanTembus">JUAL DULU, TANDAI</span></div>` : ''}
         ${NGM && s.lembar !== 'bukuNego' ? h`<div class="pita-info awas" data-k="pita-nego-menunggu" data-aksi="bukaBukuNego" style="cursor: pointer;">${NGM} permintaan nego menunggu owner — ketuk untuk menyetujui / menolak (Buku nego)</div>` : ''}
-        ${s.bonusMinta && s.keranjang.some((b) => b.id === s.bonusMinta.id) ? h`<div class="pita-info awas" data-k="pita-bonus-minta" style="display: flex; justify-content: space-between; gap: 8px; align-items: center; flex-wrap: wrap;"><span>Bonus +1: ${s.bonusMinta.teks}</span><span style="display: flex; gap: 6px;">${(bolehMintaOwner(opsi.akun ? opsi.akun() : null) || {}).boleh ? h`<span class="kaca-btn emas" data-aksi="mintaOwnerBonus">minta owner</span>` : ''}<span class="kaca-btn putus" data-aksi="lepasBonusMinta">batal</span></span></div>` : ''}
+        ${s.bonusMinta && s.keranjang.some((b) => b.id === s.bonusMinta.id) ? h`<div class="pita-info awas" data-k="pita-bonus-minta" style="display: flex; justify-content: space-between; gap: 8px; align-items: center; flex-wrap: wrap;"><span>Bonus +${DESIMAL(Number(s.bonusMinta.n) > 0 ? s.bonusMinta.n : 1)}${s.bonusMinta.satuan && s.bonusMinta.satuan !== 'unit' ? ' ' + s.bonusMinta.satuan : ''}: ${s.bonusMinta.teks}</span><span style="display: flex; gap: 6px;">${(bolehMintaOwner(opsi.akun ? opsi.akun() : null) || {}).boleh ? h`<span class="kaca-btn emas" data-aksi="mintaOwnerBonus">minta owner</span>` : ''}<span class="kaca-btn putus" data-aksi="lepasBonusMinta">batal</span></span></div>` : ''}
         ${NGS.map((x) => h`<div class="pita-info emas" data-k="pita-nego-siap-${x.id}" style="display: flex; justify-content: space-between; gap: 8px; align-items: center; flex-wrap: wrap;"><span>Owner menyetujui nego ${x.label} ${RP(x.harga)}</span><span class="kaca-btn" data-aksi="pakaiSetuju" data-id="${x.id}" data-harga="${x.harga}">pakai</span></div>`)}
         ${TB.n && s.lembar !== 'karcis' ? h`<div class="pita-info awas" data-k="pita-tembus-belum">${TB.n} nota tembus stok belum dicocokkan: ${TB.ringkas} — cocokkan di Stok › Cocokkan (tanda tuntas sendiri)</div>` : ''}
         ${s.karcis ? h`<div class="pita-info emas" data-k="pita-karcis" style="display: flex; justify-content: space-between; gap: 8px; align-items: center; flex-wrap: wrap;"><span>${s.karcis.jenisAsal === 'karcis' ? 'RINCI KARCIS' : 'RAPIKAN NOTA'} ${KC.kcEkor(s.karcis.id)} · ${KH && KH.N.diubah ? RP(KH.N.asli) + ' → ' + RP(KH.nominal) : RP(s.karcis.nominal)} · ${KH ? KH.teks : ''}</span><span style="display: flex; gap: 6px;"><span class="kaca-btn" data-aksi="bukaKarcis">tebakan ›</span><span class="kaca-btn putus" data-aksi="karcisLepas">lepas</span></span></div>` : ''}
@@ -893,7 +925,7 @@ export function pasangLayarJual(akar, opsi) {
           ${L.JALUR.map(([id, nama]) => h`<div class="seg ${s.jalur === id ? 'aktif' : ''}" data-aksi="jalur" data-jalur="${id}">${nama}</div>`)}
         </div>
         ${s.antrean.length ? h`<div class="bilah-antre">
-          ${s.antrean.map((a) => h`<div class="tab-antre ${a.beku.pelanggan ? 'bernama' : ''}"><span data-aksi="antrean" data-id="${a.id}">${a.beku.pelanggan || 'tanpa nama'} · ${a.beku.items.length} brg · ${RP(a.beku.items.reduce((x, b) => x + b.trx.hargaTotal, 0))}</span><span class="buang" data-aksi="buangAntrean" data-id="${a.id}" title="buang struk">${mentah(IKON.hapus)}</span></div>`)}
+          ${s.antrean.map((a) => h`<div class="tab-antre ${a.beku.pelanggan ? 'bernama' : ''}"><span data-aksi="antrean" data-id="${a.id}">${a.beku.pelanggan ? ntTampil(a.beku.pelanggan) : 'tanpa nama'} · ${a.beku.items.length} brg · ${RP(a.beku.items.reduce((x, b) => x + b.trx.hargaTotal, 0))}</span><span class="buang" data-aksi="buangAntrean" data-id="${a.id}" title="buang struk">${mentah(IKON.hapus)}</span></div>`)}
         </div>` : ''}
         ${gambarChip(s, rak)}
       </section>
@@ -906,13 +938,15 @@ export function pasangLayarJual(akar, opsi) {
         <div class="isi-keranjang">
           <div class="keranjang" data-k="keranjang-${s.aktifId}">
             ${s.keranjang.length ? s.keranjang.map((b) => h`<div class="b ${b.trx.penggantiRetur ? 'pengganti' : ''}" data-k="baris-${b.id}">
-              <div class="t"><div style="font-weight: 600;">${b.trx.label}</div><div class="ket">${DESIMAL(b.trx.jumlah)} ${b.trx.satuan} × ${RP(b.trx.hargaSatuan)}${b.trx.nego ? ' · nego' + (b.trx.negoStatus === 'disetujui' ? ' disetujui owner' : b.trx.negoStatus === 'bawahModal' ? ' di bawah modal (' + (b.trx.negoAlasan || '') + ')' : '') : ''}${b.trx.kemasanLiteran ? ' · ' + (b.trx.jumlahKemasanLiteranDipakai || 1) + ' kantong' : ''}${b.trx.bonusUnit ? ' · +1 bonus (stok ' + b.trx.jumlahUnit + ')' : ''}${b.trx.penggantiRetur ? ' · PENGGANTI RETUR, nilai ' + RP(b.trx.nilaiBarangPengganti) : ''}${b.trx.kemasanRepack ? ' · ' + b.trx.jumlahKemasanRepackDipakai + ' lembar ' + ((WJ.jenisWadah(b.trx.kemasanRepack) || {}).label || b.trx.kemasanRepack) + ' ditanggung toko' + (b.trx.biayaKemasanRepack ? ' (HPP +' + RP(b.trx.biayaKemasanRepack) + ')' : ' (modal belum ada)') : ''}${b.trx.upahRepack ? ' · upah repack ' + RP(b.trx.upahRepack) : ''}${b.trx.jenis === 'wadah' && b.trx.hppTotalSaatJual === undefined ? ' · tanpa modal: belum masuk hitungan laba' : ''}</div></div>
+              <div class="t"><div style="font-weight: 600;">${b.trx.label}</div><div class="ket">${DESIMAL(b.trx.jumlah)} ${b.trx.satuan} × ${RP(b.trx.hargaSatuan)}${b.trx.nego ? ' · nego' + (b.trx.negoStatus === 'disetujui' ? ' disetujui owner' : b.trx.negoStatus === 'bawahModal' ? ' di bawah modal (' + (b.trx.negoAlasan || '') + ')' : '') : ''}${L.teksBonusKantongBaris(b.trx)}${L.teksKantongUntuk(s.keranjang, b.trx)}${b.trx.penggantiRetur ? ' · PENGGANTI RETUR, nilai ' + RP(b.trx.nilaiBarangPengganti) : ''}${b.trx.kemasanRepack ? ' · ' + b.trx.jumlahKemasanRepackDipakai + ' lembar ' + ((WJ.jenisWadah(b.trx.kemasanRepack) || {}).label || b.trx.kemasanRepack) + ' ditanggung toko' + (b.trx.biayaKemasanRepack ? ' (HPP +' + RP(b.trx.biayaKemasanRepack) + ')' : ' (modal belum ada)') : ''}${b.trx.upahRepack ? ' · upah repack ' + RP(b.trx.upahRepack) : ''}${b.trx.jenis === 'wadah' && b.trx.hppTotalSaatJual === undefined ? ' · tanpa modal: belum masuk hitungan laba' : ''}</div></div>
               <span class="step"><span data-aksi="kurangBaris" data-id="${b.id}" data-langkah="${b.trx.satuan === 'karung' ? 0.5 : 1}">−</span><span class="n">${DESIMAL(b.trx.jumlah)}</span><span data-aksi="tambahBaris" data-id="${b.id}" data-langkah="${b.trx.satuan === 'karung' ? 0.5 : 1}">+</span></span>
               <div class="h" data-aksi="nego" data-id="${b.id}" title="ketuk untuk nego">${RP(b.trx.hargaTotal)}</div>
               <span class="hapus" data-aksi="hapusBaris" data-id="${b.id}">${mentah(IKON.hapus)}</span>
               <div class="bendera">
                 ${b.trx.pakaiGrosir ? h`<span class="pil nyala" data-aksi="grosir" data-id="${b.id}" data-k="grosir-${b.id}" title="ketuk untuk kembali ke harga biasa">✓ ${b.trx.grosirMin ? 'harga grosir ≥ ' + b.trx.grosirMin + ' karung' : 'grosir (jumlah belum mencapai jenjang)'}</span>` : (() => { const G = L.saranGrosir(b); return G ? h`<span class="pil emas" data-aksi="grosir" data-id="${b.id}" data-k="grosir-${b.id}" title="harga grosir per jumlah karung (diatur owner)">pakai harga grosir ${RP(G.harga)}/karung · hemat ${RP(G.hemat)}</span>` : ''; })()}
-                ${b.trx.jenis === 'kemasan' && !b.trx.setengahDari ? h`<span class="pil ${b.trx.bonusUnit ? 'nyala' : ''}" data-aksi="bonus" data-id="${b.id}" title="1 unit gratis: stok & modal ikut, uang tidak">${b.trx.bonusUnit ? '✓ bonus +1' : '+1 bonus'}</span>` : ''}
+                ${b.trx.jenis === 'kemasan' && !b.trx.setengahDari && !(b.trx.bonusUnit > 1) ? h`<span class="pil ${b.trx.bonusUnit ? 'nyala' : ''}" data-aksi="bonus" data-id="${b.id}" title="1 unit gratis: stok & modal ikut, uang tidak">${b.trx.bonusUnit ? '✓ bonus +1' : '+1 bonus'}</span>` : ''}
+                ${L.satuanBonusBaris(b.trx) ? h`<span class="pil ${NG.ngBonusBentuk(b.trx) && (b.trx.jenis !== 'kemasan' || b.trx.bonusUnit > 1) ? 'nyala' : ''}" data-aksi="bukaBonus" data-id="${b.id}" data-k="bonus-${b.id}" title="gratis untuk pembeli: stok & modal ikut, uang tidak">${NG.ngBonusBentuk(b.trx) && (b.trx.jenis !== 'kemasan' || b.trx.bonusUnit > 1) ? '✓ bonus ' + NG.ngBonusTeks(b.trx) : b.trx.jenis === 'kemasan' ? 'bonus lain…' : '+ bonus'}</span>` : ''}
+                ${(() => { const K = L.teksKantongBaris(b.trx); return K ? h`<span class="pil ${K.pilih ? 'nyala' : ''}" data-aksi="bukaKantong" data-id="${b.id}" data-k="kantong-${b.id}" title="${b.trx.jenis === 'karung' ? 'kantong untuk liter bonus: tanpa kantong toko (bawaan), gratis, atau dijual' : 'kantong literan: gratis atau dijual'}">${K.pil}</span>` : ''; })()}
                 <span class="pil awas ${b.trx.penggantiRetur ? 'nyala' : ''} ${s.penggantiTanya === b.id ? 'nyala' : ''}" data-aksi="penggantiRetur" data-id="${b.id}" title="tukar tanpa nota: omzet & kas Rp0, modal tetap keluar">${b.trx.penggantiRetur ? '✓ pengganti retur' : s.penggantiTanya === b.id ? 'ketuk lagi: pengganti retur' : 'pengganti retur'}</span>
               </div>
             </div>`) : h`<div class="kosong">Ketuk barang di rak untuk mulai.</div>`}
@@ -921,7 +955,7 @@ export function pasangLayarJual(akar, opsi) {
           ${s.pesananId && psIkat ? h`<div class="pita-info emas">Keranjang ini untuk PESANAN ${psIkat.namaPelanggan || ''} — ${psIkat.isi || ''}. Begitu nota dicatat, pesanannya JADI NOTA — lunas kalau dibayar penuh sekarang; bon / bayar di tempat baru lunas setelah uangnya masuk. <span style="text-decoration: underline; cursor: pointer;" data-aksi="lepasPesanan">lepas</span></div>` : ''}
           ${(() => { const BN = s.pelanggan ? L.saranBenang(s.pelanggan) : null; return BN ? h`<div class="pita-info" data-k="benang-${kunciPelanggan(s.pelanggan)}">${BN.teks} — <span class="tautan" data-aksi="pakaiBenang" data-nama="${BN.untuk}">catat atas nama ${BN.untuk}</span></div>` : ''; })()}
           <div class="tombol-baris">
-            <div class="kaca-btn ${s.pelanggan ? 'aktif' : ''}" data-aksi="bukaPelanggan">${s.pelanggan ? s.pelanggan : 'Nama pembeli'}</div>
+            <div class="kaca-btn ${s.pelanggan ? 'aktif' : ''}" data-aksi="bukaPelanggan">${s.pelanggan ? ntTampil(s.pelanggan) : 'Nama pembeli'}</div>
             <div class="kaca-btn ${t.potongan ? 'aktif' : ''}" data-aksi="bukaPotongan">${t.potongan ? 'Potongan ' + RP(t.potongan) : 'Potongan'}</div>
             <div class="kaca-btn ${nPesanan ? 'aktif' : ''}" data-aksi="bukaPesanan" data-saring="">Pesanan${nPesanan ? ' · ' + nPesanan : ''}</div>
             ${AP.tombolDaftar()}
@@ -929,9 +963,9 @@ export function pasangLayarJual(akar, opsi) {
             ${(() => { const n = AB.abDaftar().length; return h`<div class="kaca-btn ${n ? 'aktif' : ''}" data-aksi="bukaTitipan" data-k="tb-titipan">Titipan${n ? ' · ' + n : ''}</div>`; })()}
             <div class="kaca-btn" data-aksi="pembeliLain">Pembeli lain</div>
           </div>
-          ${(() => { const TP = s.pelanggan ? L.tingkatPembeli(s.pelanggan, s.sekarang) : null; return TP ? h`<div class="pita-info emas tingkat-pita" data-k="tg-${kunciPelanggan(s.pelanggan)}">Harga ${TP.nama} untuk ${s.pelanggan} · ${TP.teks}</div>` : ''; })()}
-          ${info && info.sisa > 0 ? h`<div class="ket">Bon ${s.pelanggan} sekarang ${RP(info.sisa)} · biasa belanja ${RP(info.rataBulanan)}/bulan</div>` : info && info.lebih > 0 ? h`<div class="ket awas-teks" data-k="jl-lebih">${s.pelanggan}: ${kalimatLebih({ uang: info.lebihUang, hapus: info.lebihHapus })}. ${info.lebihHapus > 0.5 ? 'Nota Kredit atas nama ini ikut dipotong dari sisa di bawah nol itu — balik dulu hapus bukunya.' : 'Nota Kredit atas nama ini memakai kelebihan itu lebih dulu.'}</div>` : ''}
-          ${info && info.pesanan && info.pesanan.length && !s.pesananId ? h`<div class="pita-info" data-aksi="bukaPesanan" data-saring="${s.pelanggan}" style="cursor: pointer;">${info.pesanan.length} pesanan ${s.pelanggan} belum tuntas — ketuk untuk melihat / mencatat jualnya</div>` : ''}
+          ${(() => { const TP = s.pelanggan ? L.tingkatPembeli(s.pelanggan, s.sekarang) : null; return TP ? h`<div class="pita-info emas tingkat-pita" data-k="tg-${kunciPelanggan(s.pelanggan)}">Harga ${TP.nama} untuk ${ntTampil(s.pelanggan)} · ${TP.teks}</div>` : ''; })()}
+          ${info && info.sisa > 0 ? h`<div class="ket">Bon ${ntTampil(s.pelanggan)} sekarang ${RP(info.sisa)} · biasa belanja ${RP(info.rataBulanan)}/bulan</div>` : info && info.lebih > 0 ? h`<div class="ket awas-teks" data-k="jl-lebih">${ntTampil(s.pelanggan)}: ${kalimatLebih({ uang: info.lebihUang, hapus: info.lebihHapus })}. ${info.lebihHapus > 0.5 ? 'Nota Kredit atas nama ini ikut dipotong dari sisa di bawah nol itu — balik dulu hapus bukunya.' : 'Nota Kredit atas nama ini memakai kelebihan itu lebih dulu.'}</div>` : ''}
+          ${info && info.pesanan && info.pesanan.length && !s.pesananId ? h`<div class="pita-info" data-aksi="bukaPesanan" data-saring="${s.pelanggan}" style="cursor: pointer;">${info.pesanan.length} pesanan ${ntTampil(s.pelanggan)} belum tuntas — ketuk untuk melihat / mencatat jualnya</div>` : ''}
           <div class="bulat"></div>
           <div class="total"><span class="label">Subtotal</span><span class="n" style="font-size: 16px;">${RP(t.subtotal)}</span></div>
           ${t.potongan ? h`<div class="total"><span class="label">Potongan</span><span class="n" style="font-size: 16px;">− ${RP(t.potongan)}</span></div>` : ''}
@@ -971,7 +1005,7 @@ export function pasangLayarJual(akar, opsi) {
       <div class="kaca-btn putus" data-aksi="rtTanpaBuka" data-k="tanpa-nota" style="min-height: 40px;">Tidak ada notanya? Retur ketik tangan ›</div>
       <input class="ketik-nama" id="rtCari" type="text" value="${s.rtCari}" data-ketik="rtCari" placeholder="cari nama pembeli / barang (60 hari terakhir)">
       <div class="kartu daftar-nota">${daftar.map((o) => h`<div class="baris-nota ${o.bisa ? '' : 'tak-bisa'}" ${o.bisa ? mentah('data-aksi="tunjukNota"') : ''} data-id="${o.id}">
-        <div class="atas"><span><b>${o.teks}</b>${o.nama ? ' · ' + o.nama : ''}</span><span class="n">${RP(o.hargaTotal)}</span></div>
+        <div class="atas"><span><b>${o.teks}</b>${o.nama ? ' · ' + ntTampil(o.nama) : ''}</span><span class="n">${RP(o.hargaTotal)}</span></div>
         <div class="ket">${tanggalPendek(o.tanggal)} ${o.jam} · ${o.cara === 'Kredit' ? 'Bon' : o.cara}${o.bisa ? ' · boleh kembali ' + DESIMAL(o.sisa) + ' ' + o.satuan + (o.bon ? ' · memotong bon' : '') : ''}</div>
         ${o.bisa ? '' : h`<div class="ket awas-teks">${o.sebab}${o.cadangan ? ' Yang seperti ini dicatat lewat “Tidak ada notanya? Retur ketik tangan” di atas — nominalnya diketik sendiri.' : ''}</div>`}
       </div>`)}${daftar.length ? '' : h`<div class="ket" style="padding: 10px 4px;">Tidak ada nota karung/kemasan yang cocok.</div>`}</div>`;
@@ -999,7 +1033,7 @@ export function pasangLayarJual(akar, opsi) {
     return h`<div class="kartu" data-k="gp-form" data-aksi="bnDiam" style="gap: 6px; margin-top: 6px;">
       <div class="label">Ganti pembeli nota ini</div>
       <input class="ketik-nama" id="gpNama" type="text" value="${b.nama || ''}" data-ketik="gpNama" placeholder="Nama pembeli yang benar (kosong = tanpa nama, hanya nota lunas)">
-      ${saran.length ? h`<div class="bendera" data-k="gp-saran">${saran.map((o, i) => h`<span class="pil ${String(b.nama || '') === o.nama ? 'nyala' : ''}" data-aksi="gpNamaPil" data-nama="${o.nama}" data-k="gps-${i}">${o.nama}</span>`)}</div>` : ''}
+      ${saran.length ? h`<div class="bendera" data-k="gp-saran">${saran.map((o, i) => h`<span class="pil ${String(b.nama || '') === o.nama ? 'nyala' : ''}" data-aksi="gpNamaPil" data-nama="${o.nama}" data-k="gps-${i}">${o.tampil || o.nama}</span>`)}</div>` : ''}
       ${P.tolak ? h`<div class="ket" data-k="gp-belum">${P.tolak}</div>` : P.akibat.map((t, i) => h`<div class="ket" data-k="gp-ak-${i}">• ${t}</div>`)}
       <div class="bendera" data-k="gp-alasan-pil">${GP.GP_ALASAN.map(([v, nm]) => h`<span class="pil ${String(b.alasan || '') === nm ? 'nyala' : ''}" data-aksi="gpAlasanPil" data-v="${nm}" data-k="gpp-${v}">${nm}</span>`)}</div>
       <input class="ketik-nama" id="gpAlasan" type="text" value="${b.alasan || ''}" data-ketik="gpAlasan" placeholder="Alasan (wajib) — mis. salah orang">
@@ -1019,7 +1053,7 @@ export function pasangLayarJual(akar, opsi) {
       ${R.kosong ? h`<div class="pita-info" data-k="rw-kosong">${R.kosong}</div>` : ''}
       ${R.hari.map((g) => h`<div class="label" data-k="rwh-${g.tanggal}" style="padding: 10px 4px 2px;">${g.judul} · ${g.nNota} nota · ${RP(g.omzet)}${g.retur ? ' − retur ' + RP(g.retur) + ' = omzet ' + RP(g.bersih) : ''}</div>
         <div class="kartu daftar-nota" data-k="rwd-${g.tanggal}" style="max-height: none;">${g.nota.map((o) => h`<div class="baris-nota ${o.status === 'batal' || o.status === 'dirinci' ? 'tak-bisa' : ''}" data-aksi="rwBuka" data-k="${o.kunci}">
-          <div class="atas"><span><b>${o.baris.length ? o.baris[0].teks : '—'}</b>${o.nBaris > 1 ? ' + ' + (o.nBaris - 1) + ' barang' : ''}${o.nama ? ' · ' + o.nama : ''}</span><span class="n">${RP(o.status === 'batal' || o.status === 'dirinci' ? o.totalAsli : o.total)}</span></div>
+          <div class="atas"><span><b>${o.baris.length ? o.baris[0].teks : '—'}</b>${o.nBaris > 1 ? ' + ' + (o.nBaris - 1) + ' barang' : ''}${o.nama ? ' · ' + ntTampil(o.nama) : ''}</span><span class="n">${RP(o.status === 'batal' || o.status === 'dirinci' ? o.totalAsli : o.total)}</span></div>
           <div class="ket">${o.jam} · ${o.cara === 'Kredit' ? 'Bon' : o.cara}${o.dilayani ? ' · dilayani ' + o.dilayani : o.oleh ? ' · ' + o.oleh : ''}${status[o.status] ? ' · ' + status[o.status] : ''}${o.tandai ? ' · jual dulu, tandai dicocokkan' : ''}</div>
           ${s.rwBuka === o.kunci ? h`<div class="rw-rinci" data-k="rwr-${o.kunci}" style="display: flex; flex-direction: column; gap: 4px; padding-top: 6px;">${RW.rwNotaLengkap(o.kunci).baris.map((b) => h`<div class="atas" data-k="rwb-${b.id}" style="font-size: 13px;"><span>${b.teks}${b.pengganti ? ' · pengganti retur' : ''}${b.tandai ? ' · tembus stok' : ''}</span><span style="display: flex; gap: 6px; align-items: center;"><span class="n">${RP(b.n)}</span>${b.bisaRetur ? h`<span class="kaca-btn kecil" data-aksi="tunjukNota" data-id="${b.id}">retur</span>` : ''}</span></div>${b.sebabRetur ? h`<div class="ket" style="font-size: 11px;">retur: ${b.sebabRetur}</div>` : ''}`)}
             <div class="tombol-baris rapat"><div class="kaca-btn" data-aksi="bukaStruk" data-trx="${o.trxId || ''}" data-grup="${o.grupNota || ''}" data-id="${o.id}">Struk ›</div>${akunOwner() && o.status === 'berlaku' && !(s.bnBuka && s.bnBuka.k === o.kunci) ? h`<div class="kaca-btn putus" data-aksi="bnBuka" data-k="${o.kunci}" data-trx="${o.trxId || ''}" data-grup="${o.grupNota ? o.grupNota : ''}" data-id="${o.id}">Batalkan nota</div>` : ''}${akunOwner() && o.status === 'berlaku' && !(s.gpBuka && s.gpBuka.k === o.kunci) ? h`<div class="kaca-btn" data-aksi="gpBuka" data-k="${o.kunci}" data-trx="${o.trxId || ''}" data-grup="${o.grupNota ? o.grupNota : ''}" data-id="${o.id}">Ganti pembeli</div>` : ''}${RW.rwNotaLengkap(o.kunci).bisaRetur ? '' : h`<span class="ket" style="align-self: center;">${o.status === 'batal' || o.status === 'dirinci' ? 'nota ini tidak berlaku lagi' : 'tidak ada baris karung/kemasan yang bisa diretur dari sini'}</span>`}</div>${s.bnBuka && s.bnBuka.k === o.kunci ? formBatalNota(s) : ''}${s.gpBuka && s.gpBuka.k === o.kunci ? formGantiPembeli(s) : ''}</div>` : ''}
@@ -1034,16 +1068,20 @@ export function pasangLayarJual(akar, opsi) {
     const JR = ['karung', 'kemasan', 'literan', 'repack'].indexOf(s.jalur) >= 0 ? jbJenisRak(daftarRak) : [];
     const jenisAktif = JR.some((x) => x.jenis === jenisRak) ? jenisRak : '';
     const daftar = jbSaringRak(daftarRak, jenisAktif);
-    const barisJenis = JR.length > 1 ? h`<div class="jalur" data-k="jenis-rak-${s.jalur}" title="saring rak per jenis beras">${[{ jenis: '', n: daftarRak.length }].concat(JR).map((x) => h`<div class="seg ${jenisAktif === x.jenis ? 'aktif' : ''}" data-aksi="jenisRak" data-j="${x.jenis}" data-k="jr-${x.jenis || 'semua'}">${x.jenis || 'Semua jenis'} · ${x.n}</div>`)}</div>` : '';
+    const saringJenis = JR.length > 1 ? h`<div class="jalur" data-k="jenis-rak-${s.jalur}" title="saring rak per jenis beras">${[{ jenis: '', n: daftarRak.length }].concat(JR).map((x) => h`<div class="seg ${jenisAktif === x.jenis ? 'aktif' : ''}" data-aksi="jenisRak" data-j="${x.jenis}" data-k="jr-${x.jenis || 'semua'}">${x.jenis || 'Semua jenis'} · ${x.n}</div>`)}</div>` : '';
+    // B1 (owner 8 Des 2026): perangkat yang belum boleh membaca pengaturan/jenisBeras (rules v29 belum terbit) diberi tahu sebabnya di atas rak —
+    // bukan diam-diam "Belum diisi jenisnya" seolah owner belum mengisi
+    const kabarJenis = JR.length ? jbKabarTerbaca(opsi.ditolak ? opsi.ditolak() : []) : '';
+    const barisJenis = kabarJenis ? h`<div class="pita-info awas" data-k="jenis-rak-tertolak">${kabarJenis}</div>${saringJenis}` : saringJenis;
     // belanja terakhir orang bernama (owner 23 Sep): nota-nota terakhirnya, ketuk = ulangi dengan harga hari ini
     const PT = s.jalur === 'sering' && s.pelanggan ? L.pembelianTerakhir(s, 3) : [];
-    const kartuPT = PT.length ? h`<div class="kartu pt-kartu" data-k="pt-${kunciPelanggan(s.pelanggan)}" style="gap: 4px;"><div class="label">Belanja terakhir ${s.pelanggan} · ketuk untuk mengulang (harga hari ini)</div>
+    const kartuPT = PT.length ? h`<div class="kartu pt-kartu" data-k="pt-${kunciPelanggan(s.pelanggan)}" style="gap: 4px;"><div class="label">Belanja terakhir ${ntTampil(s.pelanggan)} · ketuk untuk mengulang (harga hari ini)</div>
       ${PT.map((x, i) => h`<div class="pt-baris ${i ? '' : 'utama'}" data-k="ptb-${x.grup}" data-aksi="ulangiTerakhir" data-g="${x.grup}"><div style="min-width: 0;"><div class="nm">${x.teks}</div><div class="ket">${tanggalPendek(x.tanggal)} ${x.jam} · ${x.cara} · ${x.hariLalu === 0 ? 'hari ini' : x.hariLalu === null ? '' : x.hariLalu + ' hari lalu'}${x.baris.length > 1 ? ' · ' + x.baris.length + ' baris' : ''}</div></div><div class="kanan"><span class="n">${RP(x.total)}</span><span class="kaca-btn kecil ${i ? '' : 'aktif'}">ulangi</span></div></div>`)}</div>` : '';
     const pitaWadah = s.jalur === 'wadah' ? h`<div class="pita-info" data-k="pita-wadah">Wadah = <b>barang dagangan</b> (keputusan owner 17 Sep): tiap lembar jadi baris nota & menambah omzet, buku kantong/karung bekas turun. Yang belum punya harga jual tidak tampil. <span class="tautan" data-aksi="bukaAturWadah">Atur harga jual wadah ›</span></div>` : '';
     // putaran 39 (owner e): CEK WADAH tutup toko — tombol kecil di rak Literan: N dari M wadah aktif sudah dicek hari ini
     const tombolCek = s.jalur === 'literan' && L.aturWadah().daftar.length ? (() => { const CW = cekWadahRak(s); const nA = CW.daftar.filter((x) => x.aktif && x.dicek).length;
       return h`<div class="baris-cek-wadah" data-k="cek-wadah-baris"><div class="kaca-btn kecil ${CW.nAktif && nA >= CW.nAktif ? 'aktif' : ''}" data-aksi="bukaCekWadah" data-k="cek-wadah-btn">Cek wadah · ${nA}/${CW.nAktif} hari ini</div><span class="ket">tutup toko: sesuai · lupa isi ulang · dikosongkan</span></div>`; })() : '';
-    if (!daftar.length) return h`${kartuPT}${pitaWadah}${tombolCek}<div class="pita-info">${s.jalur === 'sering' ? (s.pelanggan ? s.pelanggan + ' belum punya kebiasaan belanja 90 hari terakhir' : 'Belum ada yang laku 28 hari terakhir') : s.jalur === 'wadah' ? 'Belum ada wadah yang diberi harga jual — ketuk "Atur harga jual wadah" di atas.' : 'Belum ada barang berharga di jalur ini — isi harganya di Katalog'}</div>`;
+    if (!daftar.length) return h`${kartuPT}${pitaWadah}${tombolCek}<div class="pita-info">${s.jalur === 'sering' ? (s.pelanggan ? ntTampil(s.pelanggan) + ' belum punya kebiasaan belanja 90 hari terakhir' : 'Belum ada yang laku 28 hari terakhir') : s.jalur === 'wadah' ? 'Belum ada wadah yang diberi harga jual — ketuk "Atur harga jual wadah" di atas.' : 'Belum ada barang berharga di jalur ini — isi harganya di Katalog'}</div>`;
     // isi gambar = sisa relatif terhadap yang paling banyak DI KELOMPOKNYA (wadah literan memakai isinya sendiri, bukan perbandingan)
     const satuChip = (c, penuh, i) => h`<div class="chip ${s.pilih && s.pilih.kunci === c.kunci && s.pilih.jalur === c.jalur && (s.pilih.berat || 0) === (c.berat || 0) ? 'dipilih' : ''} ${c.sisa <= 0 && !c.tanpaBatas ? 'habis' : c.sisa <= 2 && !c.tanpaBatas ? 'kurang' : ''} ${c.wadah && c.wadah.diketahui && c.wadah.perluIsi ? 'isi-ulang' : ''}"
         data-k="chip-${s.jalur}-${c.jalur}-${c.kunci}-${c.berat || ''}" style="--urut: ${Math.min(i, 14)};"
@@ -1111,14 +1149,17 @@ export function pasangLayarJual(akar, opsi) {
       const preset = c.jalur === 'karung' ? [1, 2, 5, 10] : c.jalur === 'kemasan' ? [1, 2, 3, 5] : c.jalur === 'repack' ? [5, 10, 20, 25] : c.jalur === 'wadah' ? [1, 2, 5, 10] : [1, 2, 5, 10];
       // 1 Okt: takaran / MASUKKAN yang DITOLAK (mis. "yang bebas dijual 3 L, diminta 5 L") dulu cuma tergambar di kotak kabar atas layar — di HP tertutup lembar ini,
       // jadi ketukannya terasa mati. Kalimat tolaknya digambar juga di dalam lembar, di bawah tombol takaran; kabar panel isi ulang (kabarW) sudah punya tempat sendiri.
-      const kabarDiLembar = s.kabar && s.kabarAwas && !(s.kabarW && s.kabarW.teks === s.kabar) ? s.kabar : '';
+      const kabarDiLembar = s.kabar && s.kabarAwas && !(s.kabarW && s.kabarW.teks === s.kabar) && s.kabarSB !== s.kabar ? s.kabar : '';   // 3c: kabar blok sisa buku punya pita sendiri
       return h`${L1}<div class="lembar ${muncul}" data-k="lembar-${s.lembar}">
         ${kepala(c.nama + ' ' + c.ukuran, RP(c.hargaTingkat || c.harga) + '/' + c.satuan + (c.tingkatNama ? ' (' + c.tingkatNama + ')' : '') + ' · bebas dijual ' + (c.jalur === 'literan' && c.wadah && !WB.wbAktif(c.kunci) ? '(buku merek asal) ' : '') + (maks === null ? (c.tanpaBatas ? 'tidak dibatasi buku (hasil samping)' : '—') : DESIMAL(maks) + ' ' + c.satuan))}
         ${c.jalur === 'literan' && c.wadah ? panelIsiUlang(c.kunci, s, s, { lipat: true, akun: opsi.akun ? opsi.akun() : null }) : ''}
         ${c.jalur === 'wadah' ? h`<div class="ket ${c.modalAneh ? 'awas-teks' : ''}">${c.teksModal}</div>` : ''}
         ${c.sisa <= 0 && !c.tanpaBatas && ['karung', 'kemasan', 'repack', 'literan'].indexOf(c.jalur) >= 0 && !c.wadah ? (() => { const kunci = c.jalur === 'kemasan' ? 'M:' + c.kunci : 'K:' + c.kunci; const K = AR.arKeadaan(kunci);
-          return h`<div class="pita-info" data-k="ar-${kunci}">${K.judul} habis${K.nol ? '' : ' (buku: sisa ' + K.sisaTeks + ' — cocokkan dulu sebelum diarsipkan)'} — mau diapakan?
+          // owner 8 Des 2026 (3c): buku tinggal SISA (< 1 karung, di tumpukan gudang) → pindahkan ke wadah literan (taruh di belakang / tuang) supaya bukunya 0 — wadah-panel.js
+          const SH = sisaPanelHabis(K, s, { akun: opsi.akun ? opsi.akun() : null });
+          return h`<div class="pita-info" data-k="ar-${kunci}">${K.judul} habis${K.nol ? '' : ' (buku: sisa ' + K.sisaTeks + SH.saran + ')'} — mau diapakan?
             <div class="tombol-baris rapat"><div class="kaca-btn aktif" data-aksi="arIsi" data-kunci="${kunci}">Isi — ${K.jenis === 'kemasan' ? 'adukan' : 'barang masuk'}</div>${K.nol ? h`<div class="kaca-btn" data-aksi="arArsip" data-kunci="${kunci}">Arsipkan</div>` : ''}${K.bisaHapus ? h`<div class="kaca-btn ${s.arYakin === kunci ? 'awas' : 'putus'}" data-aksi="arHapus" data-kunci="${kunci}">${s.arYakin === kunci ? 'YAKIN hapus' : 'Hapus'}</div>` : ''}</div>
+            ${SH.blok}
             <div class="ket" style="font-size: 10.5px;">Arsipkan = hilang dari Jual, katalog harga, label, dan katalog HP kasir; riwayat & laporan tetap. ${K.bisaHapus ? 'Hapus = belum pernah ada transaksinya, jadi cuma harga & setelannya yang dibuang.' : 'Pernah bertransaksi — tidak bisa dihapus, arsipkan saja.'}</div></div>`; })() : ''}
         ${(() => { const I = SK.skInfo(c); if (!I || !(c.sisa >= 1)) return ''; const nilai = I.dariKatalog ? I.harga25 : (L.angkaRupiah(s.setengahHarga) || I.usul);
           return h`<div class="kartu" data-k="setengah" style="gap: 6px;"><div class="label">Jual ½ karung · 25 kg</div>
@@ -1161,6 +1202,8 @@ export function pasangLayarJual(akar, opsi) {
         ${owner ? h`<div class="ket" style="text-align: center; cursor: pointer; text-decoration: underline;" data-aksi="bukaBukuNego">buku nego hari ini ›</div>` : ''}
       </div>`;
     }
+    if (s.lembar === 'bonus') return gambarLembarBonus(s, L1, muncul, kepala, tuts);
+    if (s.lembar === 'kantong') return gambarLembarKantong(s, L1, muncul, kepala);
     if (s.lembar === 'bukuNego') return gambarBukuNego(s, L1, muncul, kepala);
     if (s.lembar === 'potongan') {
       return h`${L1}<div class="lembar ${muncul}" data-k="lembar-${s.lembar}">
@@ -1178,7 +1221,7 @@ export function pasangLayarJual(akar, opsi) {
         <input class="ketik-nama" id="cariPelanggan" type="text" value="${s.cariPelanggan}" data-ketik="cariPelanggan" data-enter="enterPelanggan" placeholder="Ketik namanya — Enter untuk memakai nama baru">
         ${s.pelanggan ? h`<div class="kaca-btn putus" data-aksi="lepasPelanggan">Tanpa nama</div>` : ''}
         <div class="daftar-nama">${daftar.map((o) => h`<div class="baris-nama ${o.sisaBon > 0 ? 'berutang' : ''}" data-aksi="pilihPelanggan" data-nama="${o.nama}">
-          <span>${o.nama}${o.terdaftar ? ' ✓' : ''}${o.tingkat ? h` <span class="pil tingkat-pil">${o.tingkat}</span>` : ''}</span><span class="ket">${o.sisaBon > 0 ? 'bon ' + RP(o.sisaBon) + (o.umurHari ? ' · ' + o.umurHari + ' hari' : '') : o.lebih > 0 ? ringkasLebih({ uang: o.lebihUang, hapus: o.lebihHapus }) : o.kali + '× belanja'}</span></div>`)}
+          <span>${o.tampil || o.nama}${o.terdaftar ? ' ✓' : ''}${o.tingkat ? h` <span class="pil tingkat-pil">${o.tingkat}</span>` : ''}</span><span class="ket">${o.sisaBon > 0 ? 'bon ' + RP(o.sisaBon) + (o.umurHari ? ' · ' + o.umurHari + ' hari' : '') : o.lebih > 0 ? ringkasLebih({ uang: o.lebihUang, hapus: o.lebihHapus }) : o.kali + '× belanja'}</span></div>`)}
         ${daftar.length ? '' : h`<div class="ket">Belum ada nama itu — tekan Enter untuk memakai nama baru.</div>`}
       </div>`;
     }
@@ -1274,10 +1317,10 @@ export function pasangLayarJual(akar, opsi) {
           : h`<div class="kaca-btn putus" data-aksi="kcNominalBuka" data-k="kc-nominal-buka" style="min-height: 34px; font-size: 12px;">ubah nominal karcis (uang yang masuk beda dari ketikan)</div>`}
         <div class="total"><span class="label">Barang di keranjang</span><span class="n" style="font-size: 20px;" data-gulir="${KH.total}">${RP(KH.total)}</span></div>
         <div class="pita-info ${KH.lebih ? 'awas' : KH.pas || KH.bon ? 'emas' : ''}" data-k="kc-pita">${KH.teks}${KH.bisaBon && !KH.bon && bolehBon ? h` <span class="pil" data-aksi="kcSisaBon" data-v="1" data-k="kc-sisa-bon">sisa ${RP(-KH.sisa)} jadi bon</span>` : ''}${KH.bon ? h` <span class="pil" data-aksi="kcSisaBon" data-v="0" data-k="kc-sisa-bon-lepas">bukan bon</span>` : ''}${KH.lebih && k.jenisAsal === 'karcis' ? h` <span class="pil" data-aksi="kcNominalBuka" data-n="${KH.total}" data-k="kc-nominal-pas">ubah nominal jadi ${RP(KH.total)}</span>` : ''}</div>
-        ${KH.bon ? h`<div class="ket" data-k="kc-bon-arti">Laci${s.cara === 'QRIS' ? ' / QRIS' : ''} hari itu tetap ${RP(KH.nominal)} · omzet jadi ${RP(KH.total)} · bon ${s.pelanggan || 'pembeli'} bertambah ${RP(KH.bon)}. Struknya menyebut "BON — sebagian dibayar".</div>` : ''}
+        ${KH.bon ? h`<div class="ket" data-k="kc-bon-arti">Laci${s.cara === 'QRIS' ? ' / QRIS' : ''} hari itu tetap ${RP(KH.nominal)} · omzet jadi ${RP(KH.total)} · bon ${s.pelanggan ? ntTampil(s.pelanggan) : 'pembeli'} bertambah ${RP(KH.bon)}. Struknya menyebut "BON — sebagian dibayar".</div>` : ''}
         <div class="label">Cara bayar waktu itu</div>
         <div class="tombol-baris">${[['Tunai', 'Tunai'], ['QRIS', 'QRIS'], ['Transfer', 'Transfer'], ['Kredit', 'Bon']].map(([c, nm]) => h`<div class="kaca-btn ${s.cara === c ? 'aktif' : ''} ${c === 'Kredit' && !tombolAkun(opsi.akun ? opsi.akun() : null, 'jualBon').boleh ? 'mati' : ''}" data-aksi="cara" data-cara="${c}">${nm}</div>`)}</div>
-        <div class="kaca-btn" data-aksi="bukaPelanggan">${s.pelanggan ? s.pelanggan : 'Nama pembeli' + (s.cara === 'Kredit' || KH.bon ? ' (wajib untuk bon)' : ' (boleh kosong)')}</div>
+        <div class="kaca-btn" data-aksi="bukaPelanggan">${s.pelanggan ? ntTampil(s.pelanggan) : 'Nama pembeli' + (s.cara === 'Kredit' || KH.bon ? ' (wajib untuk bon)' : ' (boleh kosong)')}</div>
         ${pitaTolak(s, 'bayar-karcis')}
         <div class="utama ${KH.lebih || !s.keranjang.length || (KH.bon && !s.pelanggan) ? 'redup' : ''}" data-aksi="simpanRinci">${!s.keranjang.length ? 'Tambahkan barangnya dulu' : KH.lebih ? 'Kelebihan — betulkan dulu' : KH.bon && !s.pelanggan ? 'Isi nama pembeli untuk bonnya' : 'SIMPAN RINCIAN · ' + s.keranjang.length + ' barang' + (KH.bon ? ' · sisa ' + RP(KH.bon) + ' bon' : '')}</div>
         ${k.jenisAsal === 'karcis' ? h`<div class="kaca-btn putus" data-aksi="karcisPerbaiki" style="min-height: 36px; font-size: 12px;">hanya perbaiki cara bayar / nama${N.diubah ? ' / nominal' : ''} (barangnya belum diingat)</div>` : ''}
@@ -1316,22 +1359,22 @@ export function pasangLayarJual(akar, opsi) {
         ${t.ongkir ? h`<div class="ket" data-k="ongkir-tagih">termasuk ongkir antar ${RP(t.ongkir)}</div>` : ''}
         ${gambarHetBayar(s)}
         ${t.bulat ? h`<div class="ket">termasuk pembulatan ke Rp500 ${RP(t.bulat)} (${s.cara === 'Kredit' ? 'bon ikut dibulatkan' : 'tunai'})</div>` : ''}
-        ${t.muka > 0 ? h`<div class="pita-info emas" data-k="uang-muka-tagih">uang muka pesanan ${RP(t.muka)} sudah masuk — yang dibayar sekarang <b>${RP(t.perlu)}</b>${t.dpSisa > 0 ? ' · sisa uang muka ' + RP(t.dpSisa) + ' tetap jadi saldo ' + s.pelanggan : ''}${s.cara === 'Kredit' ? ' (bon ' + RP(t.perlu) + ')' : ''}</div>` : ''}
+        ${t.muka > 0 ? h`<div class="pita-info emas" data-k="uang-muka-tagih">uang muka pesanan ${RP(t.muka)} sudah masuk — yang dibayar sekarang <b>${RP(t.perlu)}</b>${t.dpSisa > 0 ? ' · sisa uang muka ' + RP(t.dpSisa) + ' tetap jadi saldo ' + ntTampil(s.pelanggan) : ''}${s.cara === 'Kredit' ? ' (bon ' + RP(t.perlu) + ')' : ''}</div>` : ''}
         <div class="tombol-baris">${[['Tunai', 'Tunai'], ['QRIS', 'QRIS'], ['Transfer', 'Transfer'], ['Kredit', 'Bon']].map(([c, nm]) => h`<div class="kaca-btn ${s.cara === c ? 'aktif' : ''} ${c === 'Kredit' && !tombolAkun(opsi.akun ? opsi.akun() : null, 'jualBon').boleh ? 'mati' : ''}" data-aksi="cara" data-cara="${c}">${nm}</div>`)}</div>
         ${s.cara === 'Tunai' ? h`
           <div class="label">Uang yang diterima — ketuk lembarannya</div>
           <div class="pecahan">${L.PECAHAN.map((p) => h`<div class="kaca-btn" data-aksi="pecahan" data-n="${p}">${p >= 1000 ? p / 1000 + ' rb' : p}</div>`)}<div class="kaca-btn aktif" data-aksi="uangPas">PAS</div></div>
           <div class="total"><span class="label">diterima ${t.uang ? h`<span class="ket" style="text-decoration: underline; cursor: pointer;" data-aksi="hapusUang">hapus</span>` : ''}</span><span class="n" style="font-size: 20px;" data-gulir="${t.uang}">${RP(t.uang)}</span></div>
           ${t.kembalian ? h`<div class="total" data-k="kembalian"><span class="label">Kembalian</span><span class="n" style="font-size: 20px;" data-gulir="${t.kembalian}">${RP(t.kembalian)}</span></div>` : ''}
-          ${t.sisaJadiBon ? h`<div class="pita-info awas">kurang ${RP(t.kurang)} — sisanya jadi bon atas nama ${s.pelanggan || '… (pilih nama pembelinya)'}. Yang kurang dicatat di buku bon, bukan ditolak, bukan dianggap lunas.</div>` : ''}
+          ${t.sisaJadiBon ? h`<div class="pita-info awas">kurang ${RP(t.kurang)} — sisanya jadi bon atas nama ${s.pelanggan ? ntTampil(s.pelanggan) : '… (pilih nama pembelinya)'}. Yang kurang dicatat di buku bon, bukan ditolak, bukan dianggap lunas.</div>` : ''}
 ` : ''}
         ${s.cara === 'Transfer' ? h`<div class="pita-info" data-k="pita-transfer">Transfer = angka persis, masuk rekening usaha tanpa potongan — dicocokkan dengan mutasi rekening saat tutup hari.</div>` : ''}
         ${s.cara === 'QRIS' ? h`<div class="pita-info">QRIS = angka persis, tidak dibulatkan. Yang masuk rekening sudah dipotong MDR — catatan toko, tidak dicetak di struk.</div>` : ''}
-        ${s.cara === 'Kredit' ? h`<div class="pita-info ${s.pelanggan ? '' : 'awas'}">Bon ${s.pelanggan ? 'atas nama ' + s.pelanggan + (info && info.sisa > 0 ? ' — bon lama ' + RP(info.sisa) : info && info.lebih > 0 ? ' — ' + (info.lebihHapus > 0.5 ? 'sisa bon di bawah nol ' : 'kelebihan bayar ') + RP(info.lebih) + ' terpakai lebih dulu' : '') : 'harus ada nama pembelinya'}${info && info.batas ? ' · batas ' + RP(info.batas) + ' (' + FK.fkSumberBatas(info) + ')' : ''}</div>` : ''}
+        ${s.cara === 'Kredit' ? h`<div class="pita-info ${s.pelanggan ? '' : 'awas'}">Bon ${s.pelanggan ? 'atas nama ' + ntTampil(s.pelanggan) + (info && info.sisa > 0 ? ' — bon lama ' + RP(info.sisa) : info && info.lebih > 0 ? ' — ' + (info.lebihHapus > 0.5 ? 'sisa bon di bawah nol ' : 'kelebihan bayar ') + RP(info.lebih) + ' terpakai lebih dulu' : '') : 'harus ada nama pembelinya'}${info && info.batas ? ' · batas ' + RP(info.batas) + ' (' + FK.fkSumberBatas(info) + ')' : ''}</div>` : ''}
         ${kunciKredit && s.pelanggan ? h`<div class="pita-info awas">${kunciKredit}</div>${tombolLuarKisi(opsi.akun ? opsi.akun() : null).boleh ? h`<div class="kaca-btn putus" data-aksi="bukaKredit">Buka kredit SEKALI untuk nota ini (keputusan owner, tercatat)</div>` : pitaMintaKredit(s, bonN)}` : ''}
         ${!kunciKredit && bonN > 0 && s.pelanggan && FK.fkUsaha(s.pelanggan) ? h`<div class="ket" data-k="faktur-akan">jadi FAKTUR · jatuh tempo ${tanggalPendek(FK.fkTambahHari(hariIniIso(s.sekarang || new Date()), FK.fkTempo(s.pelanggan).hari))} · tempo ${FK.fkTempoTeks(FK.fkTempo(s.pelanggan))}</div>` : ''}
         ${s.kreditDibuka && s.cara === 'Kredit' ? h`<div class="ket">kredit dibuka sekali oleh owner — nota membawa tanda kreditDibukaOwner</div>` : ''}
-        <div class="kaca-btn" data-aksi="bukaPelanggan">${s.pelanggan ? s.pelanggan : 'Nama pembeli'}</div>
+        <div class="kaca-btn" data-aksi="bukaPelanggan">${s.pelanggan ? ntTampil(s.pelanggan) : 'Nama pembeli'}</div>
         ${(() => { const C = s.pelanggan ? CP.capHitung(s.pelanggan) : null; if (!C) return '';   // owner 26 Nov 2026: cap langganan (cap-logika.js) — hadiahnya diberikan lewat jalan biasa, nota ini ditandai
           return h`<div class="ket" data-k="cap-bayar">${CP.capTeksBayar(C, Math.max(0, t.total))}</div>${C.tersedia > 0 || s.capTukar ? h`<div class="kaca-btn ${s.capTukar ? 'aktif' : ''}" data-aksi="capTandai" data-k="cap-tandai">${s.capTukar ? 'Hadiah cap DIBERIKAN di nota ini — ketuk untuk batal' : 'Tandai: hadiah cap diberikan di nota ini'}${C.hadiah ? ' · ' + C.hadiah : ''}</div>` : ''}`; })()}
         ${(() => { const ada = s.keranjang.some((b) => b.trx && (b.trx.jenis === 'karung' || b.trx.jenis === 'kemasan') && !b.trx.penggantiRetur); if (!ada || s.antar || s.tukar) return '';   // owner 26 Nov 2026: karcis ambil nanti
@@ -1362,12 +1405,53 @@ export function pasangLayarJual(akar, opsi) {
     return v.status === 'dalam' ? h`<div class="ket" data-k="het-nego">${RP(Math.round(v.perKg))}/kg · ${v.teks}</div>` : '';
   }
 
+  // ---------- paket 8 Des (owner 5 Des 2026): lembar BONUS — banyak bebas, satuan per jenis (karung: karung atau liter, kasir pilih) ----------
+  function gambarLembarBonus(s, L1, muncul, kepala, tuts) {
+    const b = s.keranjang.find((x) => x.id === s.bonusId); const boleh = b ? L.satuanBonusBaris(b.trx) : null; if (!boleh) return '';
+    const sat = boleh.indexOf(s.bnSatuan) >= 0 ? s.bnSatuan : boleh[0]; const satTeks = sat === 'unit' ? b.trx.satuan : sat; const B = NG.ngBonusBentuk(b.trx);
+    const m = s.bonusMinta && s.bonusMinta.id === b.id ? s.bonusMinta : null; const mb = bolehMintaOwner(opsi.akun ? opsi.akun() : null) || {};
+    return h`${L1}<div class="lembar ${muncul}" data-k="lembar-bonus">
+      ${kepala('Bonus ' + b.trx.label, DESIMAL(b.trx.jumlah) + ' ' + b.trx.satuan + ' dibayar' + (B ? ' · sekarang bonus ' + NG.ngBonusTeks(b.trx) + (B.satuan === 'unit' ? ' ' + b.trx.satuan : '') : ' · belum ada bonus'))}
+      <div class="ket">Gratis untuk pembeli: stoknya keluar dan modalnya ikut dihitung, uang pembeli tidak bertambah.</div>
+      ${boleh.length > 1 ? h`<div class="tombol-baris" data-k="bn-satuan">${boleh.map((x) => h`<div class="kaca-btn ${x === sat ? 'aktif' : ''}" data-aksi="bnSatuan" data-v="${x}">${x === 'karung' ? 'Bonus karung' : 'Bonus liter'}</div>`)}</div>` : ''}
+      <div class="tombol-baris" data-k="bn-cepat">${(sat === 'karung' ? [0.5, 1, 2, 3] : [1, 2, 3, 5]).map((n) => h`<div class="kaca-btn" data-aksi="bnPreset" data-n="${n}">+${DESIMAL(n)} ${satTeks}</div>`)}</div>
+      ${m ? h`<div class="kartu" data-k="bn-minta" style="gap: 6px;"><div class="ket">${m.teks}. Bonusnya belum dipasang. Pembeli menunggu? Parkir struk ini, atau owner yang mencatat nota ini.</div>
+        <div class="tombol-baris rapat"><div class="kaca-btn" data-aksi="parkir">PARKIR STRUK</div>${mb.boleh ? h`<div class="kaca-btn aktif emas" data-aksi="mintaOwnerBonus">MINTA OWNER</div>` : h`<div class="kaca-btn mati" data-aksi="tombolMati" data-kal="${mb.kalimat || ''}">MINTA OWNER</div>`}</div></div>` : pitaTolak(s, 'bonus')}
+      <div class="label">Bonus</div><div class="angka">+${s.ketik || '0'} <span class="ket">${satTeks}</span></div>
+      ${tuts('bnPasang', 'PASANG BONUS')}
+      ${B ? h`<div class="kaca-btn putus" data-aksi="bnLepas" data-k="bn-lepas">lepas bonus ${NG.ngBonusTeks(b.trx)}</div>` : ''}
+      ${b.trx.jenis === 'karung' && sat === 'L' ? h`<div class="ket" data-k="bn-kantong" style="font-size: 11px;">${L.teksKantongLembarBonus(b.trx)}</div>` : ''}
+      <div class="ket" style="font-size: 11px;">Bonus dari staf masuk jatah nego yang sama dengan potongan harga; lewat jatah = minta owner dulu.</div>
+    </div>`;
+  }
+  // ---------- paket 8 Des (owner 5 Des 2026): lembar KANTONG baris literan — pilih kantongnya, berapa lembar, gratis atau dijual ----------
+  // paket 9 Des (owner 9 Des 2026): lembar yang SAMA untuk liter BONUS baris karung — bawaannya tanpa kantong toko (dituang ke wadah / karung pembeli)
+  function gambarLembarKantong(s, L1, muncul, kepala) {
+    const b = s.keranjang.find((x) => x.id === s.kantongId); if (!b || !L.teksKantongBaris(b.trx)) return '';
+    const kr = b.trx.jenis === 'karung';
+    const P = L.pilihanKantongBaris(SB(), b.id); const pilih = P.find((x) => x.jenis === s.ktJenis) || null; const n = Math.max(1, Math.round(Number(s.ktLembar) || 1));
+    const K = L.teksKantongBaris(b.trx);
+    const ketPilih = !pilih ? 'Ketuk salah satu kantong di atas.' : s.ktDijual
+      ? (pilih.harga ? 'Dijual: masuk nota sebagai baris sendiri, ' + RP(pilih.harga) + ' × ' + n + ' lembar = ' + RP(pilih.harga * n) + ' (menambah omzet).' : pilih.label + ' belum punya harga jual — setel di jalur Wadah (Atur harga), atau berikan gratis.')
+      : 'Gratis untuk pembeli: ' + (pilih.adaModal ? 'nilainya ' + RP(pilih.modal) + ' × ' + n + ' = ' + RP(pilih.modal * n) + ' jadi biaya toko (masuk modal baris ini).' : 'kantong ini belum pernah tercatat dibeli, jadi biayanya belum bisa dihitung.');
+    return h`${L1}<div class="lembar ${muncul}" data-k="lembar-kantong">
+      ${kepala((kr ? 'Kantong bonus ' : 'Kantong ') + b.trx.label, (kr ? '+' + DESIMAL(b.trx.bonusLiter) + ' L bonus' : DESIMAL(b.trx.jumlahLiter) + ' L') + ' · sekarang: ' + K.pil.replace(/^✓ /, ''))}
+      <div class="rak-wadah-kecil" data-k="kt-pilihan">${P.map((d) => h`<div class="kaca-btn ${s.ktJenis === d.jenis ? 'aktif' : ''}" data-aksi="ktPilih" data-jenis="${d.jenis}" data-k="kt-${d.jenis}"><span>${d.label}</span><span class="ket">${WJ.teksSisaKantong(d, s.ktDijual)}${d.harga ? ' · jual ' + RP(d.harga) : ''}</span></div>`)}</div>
+      ${pilih ? h`<div class="baris-wadah-repack" data-k="kt-lembar"><span>Lembar</span><span class="step"><span data-aksi="ktLembar" data-d="-1">−</span><span class="n">${n}</span><span data-aksi="ktLembar" data-d="1">+</span></span></div>
+        <div class="tombol-baris" data-k="kt-cara"><div class="kaca-btn ${!s.ktDijual ? 'aktif' : ''}" data-aksi="ktDijual" data-v="0">Gratis</div><div class="kaca-btn ${s.ktDijual ? 'aktif' : ''}" data-aksi="ktDijual" data-v="1">Dijual ke pembeli</div></div>` : ''}
+      <div class="ket ${pilih && s.ktDijual && !pilih.harga ? 'awas-teks' : ''}" data-k="kt-ket">${ketPilih}</div>
+      ${pitaTolak(s, 'kantong')}
+      <div class="kaca-btn aktif emas ${pilih ? '' : 'mati'}" data-aksi="ktPakai" data-k="kt-pakai">PAKAI KANTONG INI</div>
+      <div class="tombol-baris rapat"><div class="kaca-btn" data-aksi="ktOtomatis" data-k="kt-otomatis">Otomatis (aturan biasa)</div><div class="kaca-btn" data-aksi="ktTanpa" data-k="kt-tanpa">${kr ? 'Tanpa kantong toko' : 'Tanpa kantong'}</div></div>
+      <div class="ket" style="font-size: 11px;">${kr ? 'Bawaannya TANPA kantong toko: liter bonusnya dituang ke wadah / karung pembeli, buku kantong tidak berkurang. Otomatis = aturan biasa atas liter bonusnya: 5 L paper bag 5 L, sampai 12 L paper bag 10 L, 13 L ke atas karung bekas, gratis.' : 'Otomatis = seperti biasa: 5 L paper bag 5 L, sampai 12 L paper bag 10 L, 13 L ke atas karung bekas, gratis.'} Kantong yang dipilih memotong buku kantongnya.</div>
+    </div>`;
+  }
   // ---------- owner 7 Okt (JS2-C): BUKU NEGO — tiap nego hari ini (siapa · barang · katalog → nego · selisih) + permintaan yang menunggu owner ----------
   function gambarBukuNego(s, L1, muncul, kepala) {
     const B = NG.ngBuku(hariIniIso(s.sekarang)); const owner = !bukanOwner(opsi.akun ? opsi.akun() : null);
     const tanda = (st) => (st === 'menunggu' || st === 'bawahModal' || st === 'ditolak' ? 'pil status-diantar ng-awas' : st === 'disetujui' || st === 'dipakai' ? 'pil status-diantar' : 'pil');
     // owner 23 Nov 2026: baris bonus +1 (nota) & permintaan bonus — nilainya = harga katalog unit gratis
-    const selisih = (x) => (x.jenis === 'bonus' ? '+' + DESIMAL(x.jumlah) + ' gratis · nilai ' + RP(x.nilai) : x.bonus ? 'bonus +1 · diberikan ' + RP(Math.abs(x.totalSelisih))
+    const selisih = (x) => (x.jenis === 'bonus' ? '+' + DESIMAL(x.jumlah) + (x.satuanBonus ? ' ' + x.satuanBonus : '') + ' gratis · nilai ' + RP(x.nilai) : x.bonus ? 'bonus +' + DESIMAL(x.nBonus || 1) + (x.satuanBonus ? ' ' + x.satuanBonus : '') + ' · diberikan ' + RP(Math.abs(x.totalSelisih))
       : (x.selisih < 0 ? '−' : '+') + RP(Math.abs(x.selisih)) + ' × ' + DESIMAL(x.jumlah) + ' = ' + (x.totalSelisih < 0 ? '−' : '+') + RP(Math.abs(x.totalSelisih)));
     return h`${L1}<div class="lembar ${muncul}" data-k="lembar-bukuNego">
       ${kepala('Buku nego', B.judul)}
@@ -1379,7 +1463,7 @@ export function pasangLayarJual(akar, opsi) {
           ${owner && x.jenis === 'minta' && x.status === 'menunggu' ? h`<span class="kaca-btn kecil aktif emas" data-aksi="ngSetujui" data-id="${x.id}">setujui</span><span class="kaca-btn kecil awas" data-aksi="ngTolak" data-id="${x.id}">tolak</span>` : ''}</div>
       </div>`)}${B.baris.length ? '' : h`<div class="ket" style="padding: 10px 4px;">Belum ada nego atau bonus hari ini.</div>`}</div>
       ${owner && B.menunggu ? h`<input class="ketik-nama" id="ngAlasanTolak" type="text" value="${s.ngAlasanTolak}" data-ketik="ngAlasanTolak" placeholder="Alasan kalau menolak (wajib) — yang meminta melihatnya">` : ''}
-      <div class="ket" style="font-size: 11px;">Tiap nego tercatat: siapa, barang apa, dari harga katalog jadi berapa, dan selisihnya. Jatah = bagian dari MARGIN barang (setelan di Menu › Toko ini › Peran & persetujuan › Atur), jadi ikut berubah waktu modal naik. Yang "menunggu owner" belum mengubah harga notanya sampai disetujui. Bonus +1 dari staf masuk jatah yang sama (nilai unit gratis dihitung sebagai potongan dari margin); lewat jatah = minta owner.</div>
+      <div class="ket" style="font-size: 11px;">Tiap nego tercatat: siapa, barang apa, dari harga katalog jadi berapa, dan selisihnya. Jatah = bagian dari MARGIN barang (setelan di Menu › Toko ini › Peran & persetujuan › Atur), jadi ikut berubah waktu modal naik. Yang "menunggu owner" belum mengubah harga notanya sampai disetujui. Bonus dari staf (kemasan, literan, karung — berapa pun banyaknya) masuk jatah yang sama (nilai barang gratis dihitung sebagai potongan dari margin); lewat jatah = minta owner.</div>
     </div>`;
   }
 
@@ -1434,10 +1518,10 @@ export function pasangLayarJual(akar, opsi) {
     return h`${L1}<div class="lembar ${muncul}" data-k="lembar-ambil">${kepala('Serahkan barang titipan', (K.nama || 'tanpa nama') + ' · nota ' + tanggalPendek(K.tanggal) + ' ' + K.jam)}
       ${s.kabar ? h`<div class="pita-info ${s.kabarAwas ? 'awas' : ''}" data-k="kabar-ambil" data-aksi="tutupKabar">${s.kabar}</div>` : ''}
       <div class="ket">Isi jumlah yang dibawa pulang sekarang (boleh sebagian). Stok & uang tidak berubah — barangnya sudah dibayar di nota.</div>
-      <div class="daftar-nama">${K.isi.map((x) => h`<div class="baris-nama" data-k="ab-${x.idBaris}" style="cursor: default; align-items: center;"><span><b>${x.nama}</b><div class="ket">titip ${AB.abJumlahTeks(x.jumlah, x.satuan)}${x.diambil > 0 ? ' · sudah diambil ' + AB.abJumlahTeks(x.diambil, x.satuan) : ''} · sisa ${AB.abJumlahTeks(x.sisa, x.satuan)}</div></span>${x.sisa > 0 ? h`<input class="ketik-nama sempit" style="max-width: 96px;" type="text" inputmode="decimal" value="${abNilaiKetik(s, x)}" data-ketik="ambilKetik" data-id="${x.idBaris}" data-k="abi-${x.idBaris}">` : h`<span class="ket">habis</span>`}</div>`)}</div>
+      <div class="daftar-nama">${K.isi.map((x) => h`<div class="baris-nama" data-k="ab-${x.idBaris}" style="cursor: default; align-items: center;"><span><b>${x.nama}</b><div class="ket">titip ${AB.abJumlahTeks(x.jumlah, x.satuan)}${x.diambil > 0 ? ' · sudah diambil ' + AB.abJumlahTeks(x.diambil, x.satuan) : ''}${x.diretur > 0 ? ' · diretur ' + AB.abJumlahTeks(x.diretur, x.satuan) + ' (bukan titipan lagi)' : ''} · sisa ${AB.abJumlahTeks(x.sisa, x.satuan)}</div></span>${x.sisa > 0 ? h`<input class="ketik-nama sempit" style="max-width: 96px;" type="text" inputmode="decimal" value="${abNilaiKetik(s, x)}" data-ketik="ambilKetik" data-id="${x.idBaris}" data-k="abi-${x.idBaris}">` : h`<span class="ket">habis</span>`}</div>`)}</div>
       <input class="ketik-nama sempit" type="text" value="${s.abCatatan || ''}" data-ketik="ambilCatatan" placeholder="Catatan (boleh kosong), mis. diambil anaknya" data-k="ab-catatan">
       ${K.riwayat.length ? h`<div class="ket" data-k="ab-riwayat">Sudah diambil: ${K.riwayat.map((r) => tanggalPendek(r.tanggal) + ' ' + r.jam + ' · ' + r.teks).join(' · ')}</div>` : ''}
-      ${K.habis ? h`<div class="pita-info">Semua barang titipan nota ini sudah diambil.</div>` : h`<div class="utama" data-aksi="ambilSimpan" data-k="ab-simpan">SERAHKAN BARANG</div>`}
+      ${K.habis ? h`<div class="pita-info">Barang titipan nota ini ${AB.abKataHabis(K)}.</div>` : h`<div class="utama" data-aksi="ambilSimpan" data-k="ab-simpan">SERAHKAN BARANG</div>`}
       <div class="kaca-btn" data-aksi="bukaTitipan">daftar titipan</div>
     </div>`;
   }
@@ -1455,7 +1539,7 @@ export function pasangLayarJual(akar, opsi) {
     if (!n) return h`${L1}<div class="lembar ${muncul}" data-k="lembar-struk">${kepala('Struk', 'nota tidak ditemukan')}<div class="pita-info awas">Nota ini tidak ada di data yang dimuat perangkat ini.</div></div>`;
     const st = ST.susunStruk(n.nota, n.atur, n.pilih); const o = ST.putusOto(n.atur, n.nota); const riw = ST.riwayatStruk(hariIniIso(s.sekarang));
     return h`${L1}<div class="lembar ${muncul}" data-k="lembar-struk">
-      ${kepala('Struk · ' + (n.nota.nama || 'tanpa nama'), tanggalPendek(n.nota.tanggal) + (n.nota.jam ? ' ' + n.nota.jam : '') + ' · ' + RP(n.nota.total) + ' · ' + (n.nota.cara === 'Kredit' ? 'Bon' : n.nota.cara) + (n.nota.berlaku ? '' : ' · SUDAH ' + (n.nota.dibatalkan ? 'DIBATALKAN' : 'DIKOREKSI')))}
+      ${kepala('Struk · ' + (n.nota.nama || 'tanpa nama'), tanggalPendek(n.nota.tanggal) + (n.nota.jam ? ' ' + n.nota.jam : '') + ' · ' + RP(n.nota.total) + ' · ' + (n.nota.cara === 'Kredit' ? 'Bon' : n.nota.cara) + (n.nota.berlaku ? '' : (n.nota.sebagian ? ' · SEBAGIAN ' : ' · SUDAH ') + (n.nota.dibatalkan ? 'DIBATALKAN' : 'DIKOREKSI')))}
       ${s.strukScan ? pitaScan(n.nota, s) : ''}
       ${n.nota.berlaku ? h`<div class="kaca-btn" data-aksi="ulangiStruk" data-k="ulangi-struk">Ulangi belanja ini · harga hari ini</div>` : ''}
       <div class="bendera"><span class="ket" style="align-self: center;">kertas</span>${[58, 80].map((k) => h`<span class="pil ${n.pilih.kertas === k ? 'nyala' : ''}" data-aksi="strukKertas" data-mm="${k}">${k} mm</span>`)}<span class="ket tautan" style="margin-left: auto; align-self: center;" data-aksi="bukaAturStruk">atur kop & aturan ›</span></div>
@@ -1533,7 +1617,7 @@ export function pasangLayarJual(akar, opsi) {
       if (t.jalur === 'kemasan') { const P = LB.lbPilihanKemas(String(t.kunci), s.sekarang || undefined); const A = LB.lbAtur(); const I = LB.lbIsiKemasan({ kunci: String(t.kunci), nama: '' }, '', { tanggal: pil || (P[0] ? P[0].tanggal : '') }, A, LB.lbKop(), '');
         return h`<div class="bendera" data-k="tk-pilih"><span class="ket" style="align-self: center;">tanggal kemas</span>${P.length ? P.slice(0, 5).map((x, i) => h`<span class="pil ${(pil ? pil === x.tanggal : i === 0) ? 'nyala' : ''}" data-aksi="tkPilih" data-v="${x.tanggal}">${tanggalPendek(x.tanggal)}${x.status === 'lewat' ? ' · lewat' : x.status === 'dekat' ? ' · dekat' : ''}</span>`) : h`<span class="ket">belum ada adukan bertanggal — label tanpa tanggal</span>`}</div>
           <div class="ket" data-k="tk-isi">${I.baris.join(' · ')}${I.kurang.length ? ' · belum ada: ' + I.kurang.join(', ') : ''}</div>`; }
-      if (t.jalur === 'karung') { const D = LB.lbKedatanganMerek(String(t.kunci), 4);
+      if (t.jalur === 'karung') { const D = LB.lbKedatanganMerek(String(t.kunci), 4, Number(t.berat) || 0);   // JLC-5: baris kedatangan seberat karung chip ini
         return h`<div class="bendera" data-k="tk-pilih"><span class="pil ${pil ? '' : 'nyala'}" data-aksi="tkPilih" data-v="">QR kasir</span>${D.map((x) => h`<span class="pil ${pil === x.id ? 'nyala' : ''}" data-aksi="tkPilih" data-v="${x.id}">masuk ${tanggalPendek(x.tanggal)}</span>`)}</div>
           ${pil ? h`<div class="ket" data-k="tk-isi">label tanggal masuk tumpukan (tanpa QR): ${(() => { const KD = D.find((x) => x.id === pil); return KD ? LB.lbIsiTumpukan(String(t.kunci), KD.tanggal, KD.baris).baris.join(' · ') : ''; })()}</div>` : ''}`; }
       return ''; };
@@ -1628,9 +1712,10 @@ export function pasangLayarJual(akar, opsi) {
     const sj = AJ.ajCari(id); if (!sj) { lampu('lampuAsing'); return set({ kabar: 'Surat jalan dari kertas ini tidak ada di data perangkat ini', kabarAwas: true }); }
     lampu('lampuKenal');
     if (sj.status === 'berangkat') return aksi.ajTerimaBuka({ id: sj.id });
-    const K = AJ.ajKeadaan(sj, hariIniIso(s.sekarang || new Date()));
-    set({ lembar: 'antar', ajSaring: String(sj.noSJ || ''), ajAlasan: null, ajSetor: null, kabar: 'Surat jalan ' + sj.noSJ + ' sudah ' + K.statusTeks + (K.sisaTagih > 0 ? ' — uang bayar di tempat ' + RP(K.sisaTagih) + ' belum disetor' : ''), kabarAwas: K.sisaTagih > 0 });
-    if (K.sisaTagih > 0 && sj.status === 'diterima') aksi.ajSetorBuka({ id: sj.id });
+    // PRM-3: gagal antar = barangnya kembali, tidak ada uang di pengantar — tidak pernah "belum disetor"; merah = gagal yang belum dibereskan owner
+    const K = AJ.ajKeadaan(sj, hariIniIso(s.sekarang || new Date())); const U = AJ.ajUangSJ(K);
+    set({ lembar: 'antar', ajSaring: String(sj.noSJ || ''), ajAlasan: null, ajSetor: null, kabar: 'Surat jalan ' + sj.noSJ + ' sudah ' + K.statusTeks + (U.uang > 0 ? ' — uang bayar di tempat ' + RP(U.uang) + ' belum disetor' : U.gagal ? ' — ' + U.gagal : ''), kabarAwas: U.awas });
+    if (U.uang > 0 && sj.status === 'diterima') aksi.ajSetorBuka({ id: sj.id });
   }
   // paket S2b: barcode barang. Dikenal → lembar jumlah barang itu terbuka (jalur yang sama dengan mengetuk chipnya: tidak ada logika harga baru);
   // belum dikenal → mode daftar: kasir mengetuk barangnya di rak, sekali, lalu barcode itu dikenal seterusnya.

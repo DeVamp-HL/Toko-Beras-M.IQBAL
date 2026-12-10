@@ -21,7 +21,7 @@ import * as TP from './stok-tempat-logika.js';
 import * as HP from './stok-hpp-logika.js';
 import { gambarWadah, gambarKarungStok } from './gambar.js';
 import { tombolAkun, tombolLuarKisi, bukanOwner, batasHasilAdukan, batasDokumenKirim, hakTabletAkun } from './akses-layar.js';
-import { panelIsiUlang, aksiPanelWadah } from './wadah-panel.js';
+import { panelIsiUlang, aksiPanelWadah, blokSisaSlot, pitaKabarSisa } from './wadah-panel.js';   // blokSisaSlot: owner 8 Des 2026 (3c), sisa buku karung ditaruh di slot kosong deretan
 import { kartuTerima, lembarTerima, aksiPanelTerima } from './terima-barang-panel.js';   // owner 21 Nov 2026: tanda terima barang masuk untuk supir pemasok
 import { kartuFotoNota, aksiPanelFotoNota } from './foto-nota-panel.js';   // paket P8 (owner 27 Nov 2026, A94 · rules v26): foto nota kedatangan tunai & bon — owner + tablet Penjaga laci
 import { adeganIsiUlang, adeganBukaKarung, adeganAdukan } from './adegan.js';
@@ -45,7 +45,7 @@ import * as SG from './stok-pantau-logika.js';   // paket P5 (owner 27 Nov 2026)
 import { kartuLabelAdukan, kartuLabelMasuk, aksiPanelLabel } from './label-panel.js';
 // owner 26 Nov 2026 (Dasbor sensus B127, "Hari + kg per barang"): lembar stok minimum per barang (Stok › Gudang; Dasbor & Belanja membaca angka yang sama)
 import { kartuStokMinimum, aksiPanelStokMinimum } from './stok-minimum-panel.js';
-import { saldoKantong } from './uang-logika.js';   // pengaman isi laci/brankas/rekening untuk "Sebagian dibayar" (owner 4 Des)
+import { ugIsiSekarang } from './uang-logika.js';   // pengaman isi laci/brankas/rekening untuk "Sebagian dibayar" (owner 4 Des)
 
 const IKON = {
   gelap: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>',
@@ -292,7 +292,7 @@ export function pasangLayarStok(akar, opsi) {
     mBaru: () => { simpanLokal(KUNCI_DRAF_MASUK, null); set({ masuk: drafKosongMasuk(), yakinM: false, yakinHapus: false, kabar: '', tbm: null }); },
     mSimpan: async () => { const d = st().masuk; if (!d) return; const akM = opsi.akun ? opsi.akun() : null;
       // owner 22 Nov 2026 (paket ③): akun tablet = Penjaga laci → kedatangan bon + titipan bongkar & bayar supir + kabar owner (masuk-tablet-logika, rules v15)
-      const r = bukanOwner(akM) ? MT.mtSusunSimpan(d, akM, waktu(), st().yakinM) : C.susunSimpanMasuk(d, waktu(), st().yakinM, saldoKantong());
+      const r = bukanOwner(akM) ? MT.mtSusunSimpan(d, akM, waktu(), st().yakinM) : C.susunSimpanMasuk(d, waktu(), st().yakinM, ugIsiSekarang());
       // tinjauan E1: tolakan koreksi membawa jalan lainnya (r.pembalik: 'cocok' → Cocokkan hari ini · 'pindahNama' → pindah buku sisa nama lama ke nama baru)
       if (r.tolak) { set({ kabar: r.tolak, kabarAwas: true, yakinM: !!r.perluYakin, kpPembalik: r.pembalik || null, kpTeks: r.pindahTeks || '', kpYakin: false }); return; }
       // owner 21 Nov 2026: kedatangan yang baru tersimpan langsung menawarkan tanda terimanya (untuk supir pemasok)
@@ -653,7 +653,7 @@ export function pasangLayarStok(akar, opsi) {
       <div class="label">Cara hitung modal</div>
       <div style="font-weight: 700;">${SF.keadaan === 'mati' ? 'RATA-RATA semua kedatangan' : SF.keadaan === 'rencana' ? 'FIFO mulai ' + tanggalPendek(SF.mulai) : 'FIFO sejak ' + tanggalPendek(SF.mulai)}</div>
       <div class="ket">${SF.teks}</div>
-      <div class="ket">FIFO: karung yang paling lama keluar duluan — modal tiap nota = harga kedatangan TERLAMA yang masih ada; nilai rak = kedatangan terbaru. Wadah literan campuran tetap rata-rata. Nota yang sudah tercatat tidak berubah; pajak omzet tidak berubah.</div>
+      <div class="ket">FIFO: karung yang paling lama keluar duluan — modal tiap nota = harga kedatangan TERLAMA yang masih ada; nilai rak = kedatangan terbaru. Isi wadah literan juga: isi ulang yang paling lama masuk keluar duluan. Nota yang sudah tercatat tidak berubah; pajak omzet tidak berubah.</div>
       ${SF.keadaan !== 'nyala' ? h`<div class="jalur rapat" data-k="hp-fifo-pilih">${SF.pilihan.map((p) => h`<div class="seg ${f.pilih === p.tanggal ? 'aktif' : ''}" data-aksi="fifoPilih" data-tanggal="${p.tanggal}">${p.label}</div>`)}</div>` : ''}
       <div class="tombol-baris">${SF.keadaan !== 'nyala' ? h`<div class="utama ${f.pilih ? '' : 'redup'}" data-aksi="fifoSimpan" data-mode="nyala">${f.yakin === 'nyala' ? 'YAKIN, PAKAI FIFO MULAI ' + tanggalPendek(f.pilih) : SF.keadaan === 'rencana' ? 'GANTI HARI MULAI' : 'PAKAI FIFO'}</div>` : ''}${SF.keadaan !== 'mati' ? h`<div class="kaca-btn" data-aksi="fifoSimpan" data-mode="mati">${f.yakin === 'mati' ? 'YAKIN, KEMBALI KE RATA-RATA' : SF.keadaan === 'rencana' ? 'batalkan rencana FIFO' : 'kembali ke rata-rata'}</div>` : ''}</div>
       ${riw ? h`<div class="ket" style="font-size: 11px;">riwayat saklar: ${riw}</div>` : ''}</div>`;
@@ -690,7 +690,7 @@ export function pasangLayarStok(akar, opsi) {
         <div><div class="ket">Lantai HPP per kg (Rp)</div><input class="ketik-nama" id="ahLantai" type="text" inputmode="numeric" value="${s.aturHp.lantaiHpp}" data-ketik="hpKetikAtur" data-kolom="lantaiHpp"></div></div>
         <div class="tombol-baris"><div class="kaca-btn" data-aksi="bukaAturHp">batal</div><div class="kaca-btn aktif emas" data-aksi="simpanAturHp">SIMPAN ATURAN</div></div></div>`
       : h`<div class="kaca-btn kecil" data-aksi="bukaAturHp" style="align-self: flex-start;">Atur batas lonjakan & lantai HPP ${K.atur.dariOwner ? '· diatur owner' : '· bawaan'} ›</div>`}
-      <div class="ket" style="font-size: 11px;">${HP.saklarFifo(kini()).keadaan === 'nyala' ? 'Buku menilai modal FIFO (karung terlama keluar duluan; wadah campuran rata-rata); harga beli terbaru dipajang sebagai pembanding.' : 'Buku menilai modal RATA-RATA tertimbang semua kedatangan sampai saklar FIFO berlaku; harga beli terbaru dipajang sebagai pembanding.'} Angka aneh ditolak dengan kalimat, bukan dipotong diam-diam; margin Rp0 boleh (disengaja?).</div>
+      <div class="ket" style="font-size: 11px;">${HP.saklarFifo(kini()).keadaan === 'nyala' ? 'Buku menilai modal FIFO (karung terlama keluar duluan; isi wadah literan: isi ulang terlama keluar duluan); harga beli terbaru dipajang sebagai pembanding.' : 'Buku menilai modal RATA-RATA tertimbang semua kedatangan sampai saklar FIFO berlaku; harga beli terbaru dipajang sebagai pembanding.'} Angka aneh ditolak dengan kalimat, bukan dipotong diam-diam; margin Rp0 boleh (disengaja?).</div>
     </section>`;
   }
 
@@ -745,9 +745,13 @@ export function pasangLayarStok(akar, opsi) {
           ? h`<div class="kartu petak slot kosong ${dp && !dp.merk && dp.lokasi === x.W ? 'dipilih' : ''}" data-k="slot-${x.W}" data-aksi="drKosong" data-wadah="${x.W}" title="belum ada karung di belakang wadah ${x.W}" style="--urut: ${i};"><div class="no">${x.no}</div><div class="gambar-chip">${mentah(gambarKarungStok(x.karung))}</div><div class="nm">belum ada karung</div><div class="ket">${x.alasan}${x.terakhirMerk ? ' · terakhir ' + x.terakhirMerk : ''}</div></div>`
           : h`<div class="kartu petak slot ${x.habis ? 'habis' : ''} ${kPilih && kPilih.W === x.W ? 'dipilih' : ''}" data-k="slot-${x.W}" data-aksi="drPilih" data-merk="${x.merk}" data-lokasi="${x.W}" title="di belakang wadah ${x.W}" style="--urut: ${i};"><div class="no">${x.no}</div><div class="gambar-chip">${mentah(gambarKarungStok(x.karung))}</div><div class="nm">${x.merkAsal}</div><div class="ket">${x.karung.diketahui ? '±' + KG(x.karung.sisaKg) : 'belum ditandai'}${x.habis ? ' · HABIS' : ''}${x.bukuSendiri ? ' · buku sendiri' : ''}</div></div>`)}</div>
         ${LP.length ? h`<div class="label" style="font-size: 9px;">Karung lepas · yatim · sisihan wadah (masih berisi)</div><div class="deretan-isi">${LP.map((y) => h`<div class="karung-deret ${dp && dp.merk === y.merk && dp.lokasi === y.lokasi ? 'dipakai' : ''}" data-k="dr-${y.merk}|${y.lokasi}" data-aksi="drPilih" data-merk="${y.merk}" data-lokasi="${y.lokasi}" title="${y.letak}"><div class="gambar-chip">${mentah(gambarKarungStok(y))}</div><div class="nm">${y.merkAsal || y.merk}</div><div class="ket">±${KG(y.sisaKg)}</div></div>`)}</div>` : ''}
-        ${(() => { if (dp && !dp.merk && dp.lokasi) { const x = SL.find((z) => z.W === dp.lokasi); return h`<div class="dr-aksi" data-k="dr-aksi"><div><b>${x ? x.no + ' · ' + x.W : dp.lokasi}</b> · belum ada karung di belakangnya${x && x.alasan ? ' (' + x.alasan + ')' : ''}${x && x.terakhirMerk ? ' · terakhir ' + x.terakhirMerk : ''}</div>
+        ${pitaKabarSisa(s, 'kabar-sisa-deretan', true)}
+        ${(() => { if (dp && !dp.merk && dp.lokasi) { const x = SL.find((z) => z.W === dp.lokasi);
+            // owner 8 Des 2026 (3c): slot kosong → selain karung baru lewat isi ulang, SISA BUKU merek yang tinggal < 1 karung bisa ditaruh di sini (wadah-panel.js blokSisaSlot)
+            return h`<div class="dr-aksi" data-k="dr-aksi"><div><b>${x ? x.no + ' · ' + x.W : dp.lokasi}</b> · belum ada karung di belakangnya${x && x.alasan ? ' (' + x.alasan + ')' : ''}${x && x.terakhirMerk ? ' · terakhir ' + x.terakhirMerk : ''}</div>
             <div class="ket">Karung berikutnya diambil dari tumpukan gudang lewat isi ulang wadah ini (tiga ketukan: pilih mereknya dari tumpukan) — merek apa pun yang datang dari pemasok.</div>
-            <div class="tombol-baris rapat"><div class="kaca-btn" data-aksi="pilihWadah" data-merk="${dp.lokasi}">buka wadah ${x ? x.no : dp.lokasi} ›</div></div></div>`; }
+            <div class="tombol-baris rapat"><div class="kaca-btn" data-aksi="pilihWadah" data-merk="${dp.lokasi}">buka wadah ${x ? x.no : dp.lokasi} ›</div></div>
+            ${x && !x.kosong ? '' : blokSisaSlot(dp.lokasi, s, { keranjang: keranjangJual(), akun: opsi.akun ? opsi.akun() : null })}</div>`; }
           if (!k) return h`<div class="ket">Ketuk satu karung untuk menyamakan sisanya, mengembalikannya ke tumpukan, atau menghapusnya kalau sudah habis. Slot "?" = belum ada karung di belakang wadah itu.</div>`;
           const habis = k.diketahui && k.sisaMentahKg <= 0.5; const lokasi = kPilih ? kPilih.W : lPilih.lokasi; const nama = kPilih ? kPilih.merkAsal : (lPilih.merkAsal || lPilih.merk); const letak = kPilih ? 'di belakang wadah ' + kPilih.W : lPilih.letak;
           return h`<div class="dr-aksi" data-k="dr-aksi"><div><b>${nama}</b>${kPilih && kPilih.bukuSendiri ? ' (buku sendiri ' + kPilih.merk + ')' : ''} · ${letak} · ${k.diketahui ? 'sisa ±' + KG(k.sisaKg) : 'belum ditandai'}${habis ? ' — HABIS' : ''}${lPilih && lPilih.yatim ? ' · yatim (wadahnya kini memegang karung lain)' : ''}</div>
@@ -906,7 +910,8 @@ export function pasangLayarStok(akar, opsi) {
       <div class="tombol-baris"><div class="kaca-btn" data-aksi="bukaAturC">batal</div><div class="kaca-btn aktif emas" data-aksi="simpanAturC">SIMPAN ATURAN</div></div></div>`;
   }
   // ---------- TIMBANG & MUTU SAAT TERIMA (paket brief 9 Okt, butir 6 & 7): per baris, OPSIONAL (keputusan owner) — dilipat sampai dibuka / terisi ----------
-  // catatan pemeriksaan saja: kg buku, stok, modal, HPP, dan bon tetap menurut nota; kosong = belum ditimbang / tidak dicek (bukan selisih 0)
+  // baris yang ikut timbang (berat terima dicatat, b.ikutTimbang): stok & modal dibukukan dari hasil timbang, uang ke pemasok tetap menurut nota; baris lain = catatan
+  // pemeriksaan saja (kg buku, stok, modal, HPP, bon tetap menurut nota). Kosong = belum ditimbang / tidak dicek (bukan selisih 0). SL-6: rekap per pemasok menyebut keduanya
   const tmD = (n) => DESIMAL(Math.round(n * 10) / 10);
   const tmBawaanTeks = (a) => { const x = [a.mutuBawaan.kadarAirMaks ? 'kadar air ' + tmD(a.kadarAirMaks) + ' %' : '', a.mutuBawaan.patahMaks ? 'butir patah ' + tmD(a.patahMaks) + ' %' : ''].filter(Boolean);
     return x.length ? ' Ambang ' + x.join(' & ') + ' = angka bawaan (perkiraan) — bisa diubah di Atur di bawah.' : ' Ambang = setelan owner (Atur di bawah).'; };
@@ -957,7 +962,7 @@ export function pasangLayarStok(akar, opsi) {
         ${p.awas.slice(0, 5).map((x) => h`<div class="ket awas-teks" data-k="tma-${x.batchId}-${x.merk}">AWAS ${tanggalPendek(x.tanggal)} · ${x.merk}: ${x.alasan.join(', ')}</div>`)}${p.awas.length > 5 ? h`<div class="ket">+${p.awas.length - 5} baris AWAS lain dari ${p.pemasok}</div>` : ''}`) : h`<div class="ket">Belum ada kedatangan dari pemasok di buku.</div>`}
       ${R.pemasok.length > 1 ? h`<div class="ket" data-k="tmp-total">Semua pemasok: ditimbang ${T.ditimbang} dari ${T.kedatangan} kedatangan${T.sebagian ? ' (' + T.sebagian + ' sebagian)' : ''} · ${T.barisTimbang ? 'selisih ' + sel(T.selisihKg, T.persenRata) + (T.nilaiKurang ? ' · kurang ≈ ' + RP(T.nilaiKurang) : '') : 'belum ada yang ditimbang'} · mutu AWAS ${T.kedatanganAwas} kedatangan</div>` : ''}
       ${R.lewatBal ? h`<div class="ket">${R.lewatBal} kedatangan isinya baris bal (beli jadi) saja — tidak ditimbang dari sini, tidak ikut hitungan.</div>` : ''}
-      <div class="ket" style="font-size: 10.5px;">Kosong = belum ditimbang / tidak dicek (bukan selisih 0). Selisih = berat timbang − kg nota, rata-rata % ditimbang menurut kg. Nilai kg kurang = kg kurang × harga beli per kg barisnya — perkiraan nilai, tidak dibukukan: stok, modal, HPP, dan bon tetap menurut nota. AWAS = kadar air di atas ${tmD(R.atur.kadarAirMaks)} %, butir patah di atas ${tmD(R.atur.patahMaks)} %, ada kutu, atau bau tidak normal.${tmBawaanTeks(R.atur)}</div></div>`;
+      <div class="ket" style="font-size: 10.5px;">Kosong = belum ditimbang / tidak dicek (bukan selisih 0). Selisih = berat timbang − kg nota, rata-rata % ditimbang menurut kg. Nilai kg kurang = kg kurang × harga beli per kg barisnya. Baris yang ikut timbang (berat terima dicatat): stok &amp; modal dibukukan dari hasil timbang, uang ke pemasok tetap menurut nota — nilai itu dibayar tanpa barangnya (modal per kg naik). Baris lain: perkiraan nilai, tidak dibukukan (stok, modal, HPP, bon tetap menurut nota). AWAS = kadar air di atas ${tmD(R.atur.kadarAirMaks)} %, butir patah di atas ${tmD(R.atur.patahMaks)} %, ada kutu, atau bau tidak normal.${tmBawaanTeks(R.atur)}</div></div>`;
   }
   function gambarMasuk(s) {
     if (bukanOwner(opsi.akun ? opsi.akun() : null)) return gambarMasukTablet(s);
@@ -1004,7 +1009,7 @@ export function pasangLayarStok(akar, opsi) {
         ${koreksi || b.kemasan || d.baris[i].ditolak ? '' : pilPotong(b, d.baris[i], i)}
         ${koreksi || b.kemasan ? '' : pilTolak(d.baris[i], i)}
         ${b.kemasan ? '' : gambarCekMasuk(b, d.baris[i], i, a)}
-        ${b.sah && (b.vr.perlu || b.vr.arsip || b.varian) ? h`<div class="pita-info ${b.varian ? '' : 'emas'}" data-k="mv-${i}">${b.vr.arsip ? b.merk + ' sudah DIARSIPKAN (habis, tidak tampil di Jual & katalog). Barang ini sama dengan ' + b.merk + ' yang dulu?' + (b.vr.perlu ? ' Harga belinya beda ' + DESIMAL(b.vr.beda) + ' % dari modal lama.' : '') : b.vr.perlu ? 'Harga beli ' + RP(b.hargaPerKg) + '/kg beda ' + DESIMAL(b.vr.beda) + ' % dari modal ' + b.merk + ' ' + RP(Math.round(b.vr.modal)) + '/kg (batas ' + DESIMAL(b.vr.batas) + ' %) — barangnya sama?' : 'Baris ini ditandai beda mutu.'}
+        ${b.sah && (b.vr.perlu || b.vr.arsip || b.varian) ? h`<div class="pita-info ${b.varian ? '' : 'emas'}" data-k="mv-${i}">${b.vr.arsip ? b.merk + (b.vr.dihapus ? ' sudah DIHAPUS PERMANEN dari daftar Arsip (tidak tampil di daftar mana pun)' : ' sudah DIARSIPKAN (habis, tidak tampil di Jual & katalog)') + '. Barang ini sama dengan ' + b.merk + ' yang dulu?' + (b.vr.perlu ? ' Harga belinya beda ' + DESIMAL(b.vr.beda) + ' % dari modal lama.' : '') : b.vr.perlu ? 'Harga beli ' + RP(b.hargaPerKg) + '/kg beda ' + DESIMAL(b.vr.beda) + ' % dari modal ' + b.merk + ' ' + RP(Math.round(b.vr.modal)) + '/kg (batas ' + DESIMAL(b.vr.batas) + ' %) — barangnya sama?' : 'Baris ini ditandai beda mutu.'}
           <div class="tombol-baris rapat"><div class="kaca-btn ${b.varian === 'sama' ? 'aktif' : ''}" data-aksi="mVarian" data-i="${i}" data-v="sama">${b.vr.arsip ? 'Pulihkan ' + b.merk + ' — sama barangnya' : 'Sama barangnya — gabung'}</div><div class="kaca-btn ${b.varian === 'beda' ? 'aktif' : ''}" data-aksi="mVarian" data-i="${i}" data-v="beda">Beda mutu — jadi varian</div></div>
           ${b.varian === 'beda' ? h`<input class="ketik-nama" id="mMutu${i}" type="text" placeholder="nama mutu, mis. Premium (kosong = tanggal datang)" value="${d.baris[i].namaMutu || ''}" data-ketik="mKetik" data-kolom="namaMutu" data-i="${i}">
             <div class="ket">dicatat sebagai <b>${b.merkSimpan}</b> — kolam ${b.merk} yang lama tidak disentuh (dijual sampai habis); jenis beras ikut ${b.merk}; harga jualnya ditawarkan sesudah disimpan</div>` : b.varian === 'sama' ? h`<div class="ket">digabung ke ${b.merk}: modal per kg dirata-rata dengan stok lama, seperti biasa</div>` : ''}</div>` : ''}

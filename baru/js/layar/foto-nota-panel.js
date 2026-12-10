@@ -5,6 +5,10 @@
 // paket C (SL-9, 2 Des 2026): rules v27 membuka BACA foto untuk Penjaga laci bertanda hak 'Lihat foto nota' (aksesAkun.hakFotoNota) — tablet itu kini juga melihat &
 // memperbesar foto (sumber yang SAMA dengan rules & firebase.js bacaFotoBon: owner, atau akun.hakFotoNota === true). Hapus tetap owner. Tablet tidak membaca
 // fotoTanda (rules), jadi tombolnya tidak bergantung jumlah tanda & tanpa angka sebelum dimuat.
+// SL-5 (8 Des 2026): batas FBN_PALING_BANYAK foto per kedatangan dihitung dari GABUNGAN id foto yang diketahui perangkat ini — tanda foto (fotoTanda, owner), daftar di
+// layar, foto yang sudah tersimpan di putaran galeri yang sama — bukan daftar layar saja (dulu kosong sampai "lihat foto" diketuk, jadi foto ke-7 dst. lolos). Tablet
+// berhak 'Lihat foto nota' yang daftarnya belum dimuat membaca foto kedatangan itu SEKALI per kartu (bukan tiap ketukan — id-nya diingat di keadaan kartu, idServer). Tablet TANPA hak itu tidak bisa menghitung foto yang sudah
+// ada (rules tidak membuka fotoTanda / fotoBon untuknya) — di sana batasnya tetap batas sesi (foto yang ia kirim sendiri).
 // Mode cadangan (pratinjau) = SIMULASI di memori layar ini, tidak tertulis ke mana pun. Panel ini hanya menggambar & meneruskan ketukan.
 import { h } from '../inti/dom.js';
 import { tanggalPendek } from '../inti/format.js';
@@ -57,14 +61,27 @@ export function aksiPanelFotoNota(o) {
   async function dipilih(el) {
     const berkas = Array.from((el && el.files) || []); if (el) el.value = ''; const F = st().fn; if (!berkas.length || !F || F.proses) return;
     const K = AF.afKedatangan(F.id); if (!K) return set({ kabar: 'Kedatangan itu sudah tidak ada', kabarAwas: true });
-    ubah(F.id, { proses: true }); set({ kabar: 'Mengecilkan foto…', kabarAwas: false });
+    // SL-5: tablet berhak 'Lihat foto nota' yang daftarnya belum dimuat membaca id foto kedatangan ini SEKALI per kartu — disimpan di keadaan kartu (idServer), dipakai
+    // lagi di ketukan berikutnya (foto yang tersimpan sesudahnya ada di daftar layar). Pindah kedatangan = kartu baru = baca lagi; "lihat foto" menggantinya dengan daftar.
+    // Gagal / lewat 15 detik juga diingat (idServer kosong = batas sesi) supaya tiap foto tidak menunggu server lagi.
+    const perluBaca = fotoServer() && bukanOwner(ak()) && fnBolehLihat(ak()) && (st().fn || {}).muat !== 'ada' && !Array.isArray((st().fn || {}).idServer);
+    ubah(F.id, { proses: true }); set({ kabar: perluBaca ? 'Memeriksa foto yang sudah tersimpan untuk kedatangan ini…' : 'Mengecilkan foto…', kabarAwas: false });
+    if (perluBaca) {
+      let ids = []; try { ids = ((await o.foto.baca(String(K.id))) || []).map((z) => String(z && z.id)); } catch (e) { ids = []; }
+      ubah(F.id, { idServer: ids }); set({ kabar: 'Mengecilkan foto…', kabarAwas: false });
+    }
+    // SL-5: foto yang sudah ada = gabungan id unik (tanda foto · id dari server · daftar layar · yang tersimpan di putaran ini), dihitung ulang tiap foto
+    const tersimpan = new Set();
+    const sudahAda = () => { const F1 = st().fn || {}; const u = new Set(AF.afIdFoto(K.id).concat(F1.idServer || [])); (F1.daftar || []).forEach((z) => { if (z && z.id !== undefined && z.id !== null) u.add(String(z.id)); }); tersimpan.forEach((x) => u.add(x)); return Array.from(u); };
     for (const f of berkas) {
       const hasil = await FB.fbnKecilkan(f, alat()); const bon = { id: K.id, pemasok: K.pemasok, tanggal: K.tanggal, noBon: K.noBon };
-      const r = FB.fbnSusunSimpan(bon, hasil, waktu(), (st().fn || {}).daftar || [], antre); if (r.tolak) { ubah(F.id, { proses: false }); return set({ kabar: r.tolak, kabarAwas: true }); }
+      const r = FB.fbnSusunSimpan(bon, hasil, waktu(), sudahAda(), antre);
+      if (r.tolak) { ubah(F.id, { proses: false }); return set({ kabar: (tersimpan.size ? tersimpan.size + ' foto tersimpan; sisanya tidak: ' : '') + r.tolak.replace('Bon ini sudah punya', 'Kedatangan ini sudah punya'), kabarAwas: true }); }
       const tanda = AF.afTandaDari(r.data);
       const x = fotoServer() ? await o.foto.simpan(r.data, tanda) : { ok: true, simulasi: true, data: r.data };
       if (x && x.gagal) { ubah(F.id, { proses: false }); return set({ kabar: 'Foto TIDAK tersimpan: ' + (/permission/i.test(x.pesan || '') ? FN_KABAR_PERMISI : x.pesan), kabarAwas: true }); }
       if (x && x.simulasi) sim[K.id] = (sim[K.id] || []).concat([r.data]);
+      tersimpan.add(String((x && x.data ? x.data : r.data).id));
       if (x && x.antre) { antre += 1; ikuti(x.selesai, String(r.data.id), K.id); }
       ubah(F.id, { daftar: ((st().fn || {}).daftar || []).concat([Object.assign({}, x.data || r.data, x && x.antre ? { antre: true } : {})]), muat: !fnBolehLihat(ak()) ? 'kirim' : ((st().fn || {}).muat === 'ada' ? 'ada' : 'kirim') });
       set({ kabar: x && x.antre ? FB.fbnKabarAntre(r.data) : (x && x.simulasi ? 'SIMULASI (cadangan) — ' : '') + r.patch.kabar.replace('Foto bon', 'Foto nota'), kabarAwas: !!(x && x.antre) });
@@ -84,7 +101,7 @@ export function aksiPanelFotoNota(o) {
     fnLihat: async ({ id }) => {
       if (!fnBolehLihat(ak())) return; ubah(id, { muat: 'muat', daftar: [], pesan: '', besar: null, yakinHapus: null });
       if (!fotoServer()) return ubah(id, { muat: 'ada', daftar: (sim[String(id)] || []).slice(), pesan: 'SIMULASI (cadangan): foto hanya disimpan di memori layar ini' });
-      try { const d = await o.foto.baca(String(id)); ubah(id, { muat: 'ada', daftar: d || [], pesan: d && d.dariCache ? 'dibaca dari cache perangkat (server belum terjangkau)' : '' }); }
+      try { const d = await o.foto.baca(String(id)); ubah(id, { muat: 'ada', daftar: d || [], idServer: null, pesan: d && d.dariCache ? 'dibaca dari cache perangkat (server belum terjangkau)' : '' }); }
       catch (e) { ubah(id, { muat: 'galat', pesan: 'Foto belum bisa dibaca: ' + String((e && (e.code || e.message)) || e) }); }
     },
     fnBesar: ({ id }) => { const F = st().fn; if (!F) return; ubah(F.id, { besar: F.besar && String(F.besar) === String(id) ? null : String(id) }); },

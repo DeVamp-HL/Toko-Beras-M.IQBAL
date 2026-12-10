@@ -12,13 +12,15 @@
 //                   buku minus, kemasan yang lewat / dekat "baik dipakai sebelum". Pindah stok antar lokasi: toko satu lokasi → tidak berlaku (disebut, bukan 0).
 import { hitungStokBahanKemasan, hitungStokBahanLiteran } from '../mesin/beku.js';
 import { labelBahan, jenisUntukMerk, hppTaksiranRetur } from '../mesin/pembantu.js';
-import { ingatStokKarung, ingatStokKemasan, ambilRetur, ambilKarantina, cacheMentah, petaBukuWadah, ambilPenyesuaianStok, ambilPenyesuaianKemasan, ambilBahanKemasan, ambilBahanLiteran } from '../data/toko.js';
+import { ingatStokKarung, ingatStokKemasan, ambilRetur, ambilKarantina, cacheMentah, petaBukuWadah, ambilPenyesuaianStok, ambilPenyesuaianKemasan, ambilBahanKemasan, ambilBahanLiteran, bukuMinusStok } from '../data/toko.js';
 import { RP, ANGKA, KG, hariIniIso, tanggalPendek } from '../inti/format.js';
 import { merekBulan } from './laporan-logika.js';
 import { JB_BELUM } from './jenis-beras-logika.js';
 import { pesananSemua } from './belanja-logika.js';
 import { ajDaftar } from './antar-logika.js';
 import { poDaftarAktif, poHariKe } from './pesanan-logika.js';
+// B2 (owner 8 Des 2026): pemesan yang namanya diganti owner disebut atas nama baru
+import { ntTampil } from './nama-tampil-logika.js';
 // paket tanggal janji (owner 27 Nov 2026, sensus B55): kedatangan & antaran yang LEWAT JANJI — satu sumber dengan Laporan › Pondasi › Tepat janji
 import { jnLewat, jnKataJanji } from './janji-logika.js';
 import { daftarKarantina } from './stok-karantina-logika.js';
@@ -37,7 +39,9 @@ const gdJenis = (nama) => String(jenisUntukMerk(nama) || '').trim() || JB_BELUM;
 // yang bundel & impornya tidak memuat sistem-logika (sistem-logika memakai modul ini lewat lokal.gudang). uji_gudang_label_patuh membandingkan keduanya.
 export const GD_PENGINGAT_BAWAAN = { opnameTiap: 14, gudangTiap: 7 };   // = SS_ATUR_BAWAAN.pengingat sistem-logika
 const gdDokAtur = (id) => cacheMentah('aturan').find((x) => String(x.id) === id) || null;
-function gdAturPengingat() { const d = gdDokAtur('pengingat') || {}; const o = {}; Object.keys(GD_PENGINGAT_BAWAAN).forEach((k) => { o[k] = d[k] !== undefined && d[k] !== null ? Number(d[k]) || GD_PENGINGAT_BAWAAN[k] : GD_PENGINGAT_BAWAAN[k]; }); return o; }
+// sistem-lonceng-T1 (4 Des 2026): tablet tidak membaca aturanToko/pengingat — selangnya dari salinan kecil aturanToko/peran.pengingatTablet (sama dengan ssAtur)
+const gdSalinanTablet = () => { const p = gdDokAtur('peran'); return p && p.pengingatTablet && typeof p.pengingatTablet === 'object' ? p.pengingatTablet : null; };
+function gdAturPengingat() { const d = gdDokAtur('pengingat') || gdSalinanTablet() || {}; const o = {}; Object.keys(GD_PENGINGAT_BAWAAN).forEach((k) => { o[k] = d[k] !== undefined && d[k] !== null ? Number(d[k]) || GD_PENGINGAT_BAWAAN[k] : GD_PENGINGAT_BAWAAN[k]; }); return o; }
 const gdHariKe = (iso) => Math.round(new Date(String(iso) + 'T00:00:00Z').getTime() / 86400000);
 /** Cek mingguan timbangan & gudang: sama dengan ssCekGudang (terakhir = dokumen cekGudang terbaru; jatuh = terakhir + tiap; belum pernah = hari ini). */
 export function gdCekGudang(kini) {
@@ -55,10 +59,12 @@ export function gdCekGudang(kini) {
 const gdRp = (n, o) => (o && o.lihatModal === false ? '··' : RP(n));
 export function gdMinus(kini, o) {
   const iso = hariIniIso(kini); const W = petaBukuWadah(); const d = [];
-  const K = ingatStokKarung(iso); Object.keys(K).forEach((m) => { const s = K[m].sisaKg; if (!(s <= -0.01)) return; const v = Number(K[m].hppTerakhirPerKg) || 0;
+  // SBW-8: beras & kemasan minus = bukuMinusStok — daftar yang SAMA dengan Neraca & gerbang tutup buku (ambang ada di toko.js); kantong dihitung di bawah
+  const MS = bukuMinusStok(iso);
+  const K = ingatStokKarung(iso); MS.beras.forEach((m) => { const s = K[m].sisaKg; const v = Number(K[m].hppTerakhirPerKg) || 0;
     d.push({ jenis: 'beras', kunci: m, nama: m, wadah: !!W[m], jumlah: s, satuan: 'kg', teksJumlah: KG(s), nilai: v, rp: v > 0 ? Math.round(s * v) : 0, dinilai: v > 0,
       jalan: 'hitung isinya di Stok › Cocokkan, atau catat kedatangan / pindah buku yang terlupa', tujuan: { ke: 'stok', lembar: 'cocok' } }); });
-  const KM = ingatStokKemasan(iso); Object.keys(KM).forEach((k) => { const s = KM[k]; if (!(s.sisaUnit < -0.001)) return; const v = Number(s.hppRataRataPerUnit) || 0;
+  const KM = ingatStokKemasan(iso); MS.kemasan.forEach((k) => { const s = KM[k]; const v = Number(s.hppRataRataPerUnit) || 0;
     d.push({ jenis: 'kemasan', kunci: k, nama: s.namaProduk + ' ' + String(s.ukuranKemasan).replace('.', ',') + ' kg', wadah: false, jumlah: s.sisaUnit, satuan: 'kantong', teksJumlah: ANGKA(s.sisaUnit) + ' kantong', nilai: v,
       rp: v > 0 ? Math.round(s.sisaUnit * v) : 0, dinilai: v > 0, jalan: 'hitung kemasannya di Stok › Cocokkan › kemasan, atau catat adukan yang terlupa', tujuan: { ke: 'stok', lembar: 'cocok' } }); });
   [[hitungStokBahanKemasan(iso), 'hppPerPcs', 'kantong kemasan'], [hitungStokBahanLiteran(iso), 'hargaPerPcs', 'kantong literan']].forEach(([P, kol, jenis]) => Object.keys(P).forEach((j) => {
@@ -132,7 +138,7 @@ export function gdTugas(kini, w, o) {
     return { n: T.n, ket: T.n ? T.nama.slice(0, 3).map((x) => x.nama + ' ' + KG(x.kg) + ' (' + x.n + ' nota)').join(' · ') + (T.nama.length > 3 ? ' · +' + (T.nama.length - 3) + ' nama' : '') + ' — cocokkan nama itu' : 'tidak ada', awas: T.n > 0, tujuan: { ke: 'stok', lembar: 'cocok' }, nama: T.nama }; });
   baris('pesanan', 'Pesanan pelanggan belum dikirim', () => { const hP = poHariKe(iso); const d = poDaftarAktif('').filter((o) => o.status === 'dipesan'); const segera = d.filter((o) => o.tanggalKirim && poHariKe(o.tanggalKirim) - hP <= 1);
     const P = sgPesananRp(kini);   // B51: modal stok yang sudah dipesan (semua pesanan yang belum jadi nota)
-    return { n: d.length, ket: d.length ? (segera.length ? segera.length + ' dikirim hari ini / besok · ' : '') + d.slice(0, 3).map((o) => o.nama + (o.tanggalKirim ? ' ' + tanggalPendek(o.tanggalKirim) : '')).join(' · ') + (P.rp ? ' · modal dipesan ' + gdRp(P.rp, o) : '') + (P.kurang.length ? ' · ' + P.kurang.length + ' barang kurang' : '') : 'tidak ada', awas: segera.length > 0 || P.kurang.length > 0, tujuan: { ke: 'jual', lembar: 'pesanan' }, rp: P.rp }; });
+    return { n: d.length, ket: d.length ? (segera.length ? segera.length + ' dikirim hari ini / besok · ' : '') + d.slice(0, 3).map((o) => ntTampil(o.nama) + (o.tanggalKirim ? ' ' + tanggalPendek(o.tanggalKirim) : '')).join(' · ') + (P.rp ? ' · modal dipesan ' + gdRp(P.rp, o) : '') + (P.kurang.length ? ' · ' + P.kurang.length + ' barang kurang' : '') : 'tidak ada', awas: segera.length > 0 || P.kurang.length > 0, tujuan: { ke: 'jual', lembar: 'pesanan' }, rp: P.rp }; });
   baris('janji', 'Lewat janji datang / antar', () => { const L = jnLewat(kini); const P = L.filter((x) => x.jenis === 'pemasok'); const A = L.filter((x) => x.jenis !== 'pemasok');
     return { n: L.length, ket: L.length ? [P.length ? P.length + ' pesanan pemasok' : '', A.length ? A.length + ' kiriman pelanggan' : ''].filter(Boolean).join(' · ') + ' · ' + L.slice(0, 3).map((x) => x.nama + ' ' + jnKataJanji(x.janji) + ' (telat ' + x.telat + ' hr)').join(' · ') : 'tidak ada yang lewat janji',
       awas: L.length > 0, tujuan: L.length ? L[0].tujuan : { ke: 'laporan', keluarga: 'pondasi' }, daftar: L }; });

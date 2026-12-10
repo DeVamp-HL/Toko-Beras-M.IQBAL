@@ -138,6 +138,20 @@ ok('5: hitungan bersampel menyimpan bagian alami (−1 kg) tanpa dijepit', !R2.t
 var P = shSusutPemasok('2026-09-01', '2026-11-18'); var pm = function (n) { return P.pemasok.find(function (x) { return x.pemasok === n; }); };
 ok('6: Okt −3 kg dari buku 600 → kedatangan TERBARU dulu: B 2,5 kg (−31.250), A 0,5 kg; A total 8 + 0,5 + 0,6 = 9,1 kg', dekat(pm('Pemasok Contoh B').susutKg, 2.5) && dekat(pm('Pemasok Contoh B').susutRp, -31250) && dekat(pm('Pemasok Contoh A').susutKg, 9.1) && dekat(pm('Pemasok Contoh A').susutRp, -109450), J(P.pemasok));
 ok('6: buku tanpa kedatangan = kelompoknya sendiri; Σ pemasok = Σ baris susut beras (−141.700) persis', P.menutup && P.total === -141700 && dekat(pm(SH_TANPA_KEDATANGAN).susutRp, -1000), J([P.kalimat, P.total]));
+// HG-7: penjaga dibanding sumber LAIN — baris susut mesin (barisSusutStok, Laporan). Rentang Sep–Okt: beras −133.500 (Nov tidak ikut); per penjaga semua
+// jenis Sep–18 Nov −146.700 (beras −141.700 + kantong −5.000). Kontrol: saringan tanggal / jenis yang dirusak wajib berkalimat TIDAK MENUTUP.
+var P2 = shSusutPemasok('2026-09-01', '2026-10-31'), PJ = shSusutPenjaga('2026-09-01', '2026-11-18'), PJ2 = shSusutPenjaga('2026-09-01', '2026-10-31');
+ok('HG-7: per pemasok & per penjaga MENUTUP ke baris susut Laporan (mesin): pemasok Sep–18 Nov −141.700, Sep–Okt −133.500; penjaga Sep–18 Nov −146.700 (kantong ikut), Sep–Okt −133.500; kalimat menyebut "di Laporan"',
+  P.menutup && P.mesin === -141700 && /di Laporan .*menutup persis/.test(P.kalimat) && P2.menutup && P2.mesin === -133500 && P2.total === -133500
+  && PJ.menutup && PJ.mesin === -146700 && PJ.total === -146700 && /di Laporan .*menutup persis/.test(PJ.kalimat) && PJ2.menutup && PJ2.mesin === -133500,
+  J([P.kalimat, P2.kalimat, PJ.kalimat, PJ2.kalimat]));
+// HG-7: penjaga SUNGGUHAN — di kotak pasir mesin (barisSusutStok) diberi satu baris beras yang tidak ikut dibagi (saringan kartu dan mesin berbeda): kedua
+// kartu wajib berkalimat TIDAK MENUTUP. Penjaga lama (dibanding totalnya sendiri) tetap berkata menutup. Mesin dipulihkan langsung sesudahnya.
+var bssAsli = barisSusutStok; barisSusutStok = function (c) { return bssAsli(c).concat([{ tanggal: '2026-11-15', jam: '', nama: 'Angsa', satuan: 'kg', jumlah: -1, nilaiRp: -12000, alasan: 'uji' }]); };
+var PX = shSusutPemasok('2026-09-01', '2026-11-17'), PJX = shSusutPenjaga('2026-09-01', '2026-11-17'); barisSusutStok = bssAsli;
+ok('HG-7: saringan kartu ≠ mesin (mesin memuat baris −12.000 yang tidak dibagi) → per pemasok & per penjaga berkalimat "TIDAK MENUTUP … di Laporan", menutup false',
+  !PX.menutup && /^TIDAK MENUTUP: Σ pemasok .* ≠ susut & selisih stok beras di Laporan/.test(PX.kalimat) && !PJX.menutup && /^TIDAK MENUTUP: Σ per penjaga .* ≠ susut & selisih stok di Laporan/.test(PJX.kalimat)
+  && shSusutPemasok('2026-09-01', '2026-11-16').menutup, J([PX.kalimat, PJX.kalimat]));
 ok('6: pembanding kg datang di rentang & persen = hilang ÷ datang', pm('Pemasok Contoh A').kgMasuk === 1400 && dekat(pm('Pemasok Contoh A').pct, 9.1 / 1400 * 100, 1e-9) && pm('Pemasok Contoh B').kgMasuk === 500, J(P.pemasok));
 
 // ---- 7 · biaya toko per kg & harga minimum (A97)
@@ -227,6 +241,12 @@ RUSAK = [
     ('target = rata-rata persen (bukan digabung)', SH, "const terukur = dipakai.length && jual + kg > 0 ? kg / (jual + kg) * 100 : null;", "const terukur = dipakai.length ? dipakai.reduce((a, x) => a + x.pct, 0) / dipakai.length : null;"),
     ('target mengabaikan angka owner', SH, "const pct = A.targetSusutPersen !== null ? A.targetSusutPersen : terukur;", "const pct = terukur;"),
     ('target ikut bulan berjalan', SH, "if (dipakai.length >= SH_BULAN || b.key >= kunci || akhirBulanIso(b.key) < MULAI_SUSUT_LABA", "if (dipakai.length >= SH_BULAN || b.key > kunci || akhirBulanIso(b.key) < MULAI_SUSUT_LABA"),
+    ('HG-7: per pemasok — baris sesudah akhir rentang ikut terhitung (kalimat tetap menutup?)', SH, "x.tanggal < awal || x.tanggal > akhir) return;\n    total += rp; n += 1; const sk", "x.tanggal < awal) return;\n    total += rp; n += 1; const sk"),
+    ('HG-7: per penjaga — baris sesudah akhir rentang ikut terhitung', SH, "h.tanggal < MULAI_SUSUT_LABA || h.tanggal < awal || h.tanggal > akhir) return;", "h.tanggal < MULAI_SUSUT_LABA || h.tanggal < awal) return;"),
+    ('HG-7: per penjaga — opname kantong & bahan tidak dibagi', SH, "  ambilBahanKemasan().forEach((x) => { if (x && x.tipe === 'opname') tambah('bahanKemasan', x, 0, 'kantong & bahan'); });\n", ""),
+    ('HG-7: penjaga per pemasok kembali membandingkan totalnya sendiri', SH, "const menutup = Math.abs(jumlah - mesin) < 0.5 && Math.abs(total - mesin) < 0.5;\n  return { awal, akhir, pemasok:", "const menutup = Math.abs(jumlah - total) < 0.5;\n  return { awal, akhir, pemasok:"),
+    ('HG-7: penjaga per penjaga kembali membandingkan totalnya sendiri', SH, "const menutup = Math.abs(jumlah - mesin) < 0.5 && Math.abs(total - mesin) < 0.5;\n  return { awal, akhir, orang:", "const menutup = Math.abs(jumlah - total) < 0.5;\n  return { awal, akhir, orang:"),
+    ('HG-7: per pemasok membandingkan semua jenis (kantong ikut, bukan beras saja)', SH, ".filter((x) => x.satuan === 'kg').reduce(", ".reduce("),
     ('per pemasok: kedatangan TERLAMA dulu', SH, "for (let j = L.length - 1; j >= 0 && sisa > 0.004; j--)", "for (let j = 0; j < L.length && sisa > 0.004; j++)"),
     ('per pemasok: buku tanpa kedatangan hilang dari jumlah', SH, "const bagi = tot > 0 ? ambil : [{ pemasok: SH_TANPA_KEDATANGAN, kg: 1 }];", "const bagi = tot > 0 ? ambil : [];"),
     ('biaya per kg ikut bulan berjalan', SH, "if (bulan.length >= SH_BULAN || b.key >= kunci) return; const X = kbBiayaKgBulan", "if (bulan.length >= SH_BULAN || b.key > kunci) return; const X = kbBiayaKgBulan"),

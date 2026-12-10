@@ -9,7 +9,8 @@ yang ikut dihapus, dan HP kasir tidak tertahan di versi lama:
   · pengalih ADA (bukan dihapus): perangkat tanpa service worker yang membuka alamat lama tidak kena 404
   · sw-kasir.js: tiap berkas di FILES ADA di repo (satu saja hilang → cache.addAll ditolak, SW baru tidak pernah terpasang, HP penjaga terjebak di
     versi lama tanpa tanda); kasir.html TIDAK di FILES maupun HTML_SWR (pengalih selalu dari jaringan, tidak dari cache); HTML_SWR ⊆ FILES;
-    fetch berhenti untuk berkas di luar FILES; activate menghapus cache yang namanya ≠ VERSI (cache lama berisi kasir.html lama ikut hilang)
+    fetch berhenti untuk berkas di luar FILES; activate menghapus cache kasir (awalan kasir-) yang namanya ≠ VERSI (cache lama berisi kasir.html lama ikut
+    hilang) — sejak KD-6 (8 Des 2026) simpanan salinan /baru/ di asal yang sama tidak disentuh
   · langkah CI (pages.yml, uji-beban-peramban.yml, hawkscan.yml, gladi-tutup-buku.yml — baris perintah & paths, bukan komentar) hanya menunjuk alat-uji/ yang ADA,
     dan berkas yang di-shasum uji beban ADA (langkah yang menunjuk berkas hilang = main tidak terbit)
   · seed HawkScan (.github/stackhawk.yml) dan manifest-sistem.json (ikon, start_url) menunjuk berkas yang ADA
@@ -76,7 +77,8 @@ def periksa(t):
     ok('sw-kasir.js: HTML_SWR bagian dari FILES', all(h in F for h in H), H)
     i_luar = sw.find('  if (!FILES.includes(nama)) return;\n'); i_jawab = sw.find('e.respondWith(')
     ok('sw-kasir.js: fetch berhenti untuk berkas di luar FILES SEBELUM menjawab dari cache', 0 <= i_luar < i_jawab, [i_luar, i_jawab])
-    ok('sw-kasir.js: activate menghapus cache yang namanya ≠ VERSI (cache lama berisi kasir.html lama ikut hilang)', 'ks.filter((k) => k !== VERSI).map((k) => caches.delete(k))' in sw)
+    ok('sw-kasir.js: activate menghapus cache kasir (awalan kasir-, semua VERSI sejak kasir-v2) yang namanya ≠ VERSI (cache lama berisi kasir.html lama ikut hilang; KD-6: salinan /baru/ tidak disentuh)',
+       "ks.filter((k) => k.indexOf('kasir-') === 0 && k !== VERSI).map((k) => caches.delete(k))" in sw)
     # ---- langkah CI: perintah & paths, bukan komentar / nama langkah
     salah = []
     for w in WORKFLOW:
@@ -112,7 +114,7 @@ KONTROL = [
     ('kasir.html kembali ke FILES service worker', {'sw-kasir.js': [("const FILES = ['kasir-darurat-nominal.html',", "const FILES = ['kasir.html', 'kasir-darurat-nominal.html',")]}),
     ('FILES menyebut berkas yang sudah dihapus (install gagal diam-diam)', {'sw-kasir.js': [("'icon-kasir-32.png'];", "'icon-kasir-32.png', 'manifest-kasir.json'];")]}),
     ('kasir.html disajikan dari cache lagi (HTML_SWR)', {'sw-kasir.js': [("const HTML_SWR = ['kasir-darurat-nominal.html'];", "const HTML_SWR = ['kasir-darurat-nominal.html', 'kasir.html'];")]}),
-    ('cache versi lama tidak dihapus saat aktif', {'sw-kasir.js': [('ks.filter((k) => k !== VERSI).map((k) => caches.delete(k))', '[].map((k) => caches.delete(k))')]}),
+    ('cache versi lama tidak dihapus saat aktif', {'sw-kasir.js': [("ks.filter((k) => k.indexOf('kasir-') === 0 && k !== VERSI).map((k) => caches.delete(k))", '[].map((k) => caches.delete(k))')]}),
     ('fetch melayani berkas di luar FILES', {'sw-kasir.js': [('  if (!FILES.includes(nama)) return;\n', '')]}),
     ('pengalih kasir.html dihapus (perangkat tanpa SW kena 404)', {'kasir.html': None}),
     ('langkah CI menunjuk alat yang sudah dihapus', {'.github/workflows/pages.yml': [('run: python3 alat-uji/lingkup.py kasir-darurat-nominal.html', 'run: alat-uji/harness/jalankan.sh index.html')]}),

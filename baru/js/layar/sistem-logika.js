@@ -110,9 +110,10 @@ export function ssBersihkanOrangTablet(peta) {
   }
   return { peta: out };
 }
-/** Setelan layar `id` (perangkat | peran | cadangan | lokasi | pengingat): dokumen owner ditimpakan ke bawaan, kolom demi kolom (bawaan mengisi yang belum diatur). */
+/** Setelan layar `id` (perangkat | peran | cadangan | lokasi | pengingat): dokumen owner ditimpakan ke bawaan, kolom demi kolom (bawaan mengisi yang belum diatur).
+ *  pengingat tanpa dokumennya (tablet: rules tidak memberi aturanToko/pengingat) = salinan kecil aturanToko/peran.pengingatTablet (sistem-lonceng-T1). */
 export function ssAtur(id) {
-  const B = ssSalin(SS_ATUR_BAWAAN[id]); const d = cacheMentah('aturan').find((x) => String(x.id) === id) || null; if (!d) return B;
+  const B = ssSalin(SS_ATUR_BAWAAN[id]); const d = cacheMentah('aturan').find((x) => String(x.id) === id) || (id === 'pengingat' ? ssSalinanPengingatTerbaca() : null) || null; if (!d) return B;
   Object.keys(B).forEach((k) => {
     if (d[k] === undefined || d[k] === null) return;
     if (k === 'hak' || k === 'nyala' || k === 'ke') { Object.keys(d[k] || {}).forEach((sub) => { B[k][sub] = (k === 'hak' ? Object.assign({}, B[k][sub] || {}, d[k][sub] || {}) : d[k][sub]); }); }
@@ -186,6 +187,9 @@ export function susunAturSistem(id, isi, w) {
     o.hakTablet = ssBersihHakTablet(isi.hakTablet !== undefined ? isi.hakTablet : A.hakTablet);   // owner 28 Nov 2026: dibawa utuh
     o.serahLaci = (isi.serahLaci !== undefined ? isi.serahLaci : A.serahLaci) === true;   // owner 3 Des 2026: serah terima laci saat ganti jaga — bawaan MATI, dibawa utuh
     const kt = isi.kabarTablet !== undefined ? isi.kabarTablet : A.kabarTablet; o.kabarTablet = {}; ['habis', 'menipis', 'bawahModal'].forEach((k) => { o.kabarTablet[k] = !kt || kt[k] !== false; });   // owner 28 Nov 2026: dibawa utuh
+    // sistem-lonceng-T1 (owner 4 Des 2026, "salinan kecil tanpa rules"): dokumen ini DITIMPA utuh, jadi salinan aturan pengingat untuk tablet selalu ikut —
+    // dari kiriman Aturan pengingat (isi.pengingatTablet), selain itu disusun ulang dari aturan pengingat yang terbaca di perangkat owner ini
+    o.pengingatTablet = ssSalinanPengingatTablet(isi.pengingatTablet !== undefined && isi.pengingatTablet !== null ? isi.pengingatTablet : ssAtur('pengingat'));
     const ro = String(isi.ringkasOrang !== undefined ? isi.ringkasOrang : (A.ringkasOrang || '')).trim(); if (ro && !(o.operator || {})[ro]) tolak = tolak || 'Orang pembuka Ringkas hari ini tidak ada di daftar tablet'; else o.ringkasOrang = ro;
     const h = isi.hak || {}; Object.keys(h).forEach((p) => { if (p === 'owner' || !SS_HAK_BAWAAN[p]) { tolak = tolak || 'Hak owner tidak diubah — owner selalu boleh semuanya'; return; } Object.keys(h[p]).forEach((t) => { if (SS_NILAI_HAK.indexOf(h[p][t]) < 0 || !SS_TINDAKAN.some((x) => x.id === t)) { tolak = tolak || 'Nilai hak tidak dikenal'; return; } o.hak[p][t] = h[p][t]; }); }); }
   else if (id === 'kabarToko') {   // owner 28 Nov 2026 (rules v27): jam toko & kabar server — jam HH:MM, jam tutup sesudah jam buka
@@ -206,7 +210,17 @@ export function susunAturSistem(id, isi, w) {
     o.nyala = Object.assign({}, A.nyala, isi.nyala || {}); o.ke = Object.assign({}, A.ke); Object.keys(isi.ke || {}).forEach((j) => { o.ke[j] = nama(isi.ke[j], 4); }); SS_JENIS_PENGINGAT.forEach((j) => { if (!tolak && o.nyala[j.id] && !(o.ke[j.id] || []).length) tolak = 'Minimal satu orang yang diingatkan untuk ' + j.nama.toLowerCase(); }); }
   else return { tolak: 'Setelan tidak dikenal' };
   if (tolak) return { tolak };
-  return { dokumen: [{ koleksi: 'aturanToko', data: Object.assign({ id, tanggal: w.tanggal, jam: w.jam }, o) }], patch: { kabar: 'Setelan tersimpan — langsung berlaku', kabarAwas: false } };
+  const dokumen = [{ koleksi: 'aturanToko', data: Object.assign({ id, tanggal: w.tanggal, jam: w.jam }, o) }];
+  // sistem-lonceng-T1 (owner 4 Des 2026): tablet tidak boleh membaca aturanToko/pengingat (rules) — salinan kecilnya (jenis tablet saja: nyala, siapa, hari)
+  // ditulis ke aturanToko/peran yang dibaca tablet, dalam kiriman yang SAMA (satu writeBatch: dua-duanya tersimpan atau tidak sama sekali). Sumbernya = setelan
+  // SESUDAH simpan (bawaan + dokumen baru; dokumen pengingat ditimpa utuh), sama dengan yang terbaca ssAtur di perangkat owner
+  // sistem-lonceng-T1 · betulkan (tinjauan 9 Des 2026): dokumen Peran ditulis HANYA bila salinannya berubah (atau belum ada). Dulu tiap simpan Aturan pengingat —
+  // juga saklar jenis khusus owner seperti pajak — menimpa aturanToko/peran utuh dan menambah baris "Peran & persetujuan" yang tidak pernah owner buat
+  if (id === 'pengingat') { const S = ssSalinanPengingatTablet(Object.assign(ssSalin(SS_ATUR_BAWAAN.pengingat), o));
+    if (!ssSalinanPengingatSama(S)) { const P = susunAturSistem('peran', { pengingatTablet: S }, w);
+      if (P.tolak) return { tolak: 'Aturan pengingat belum tersimpan: salinannya untuk tablet ikut setelan Peran, dan setelan Peran sekarang ditolak (' + P.tolak + '). Betulkan dulu di Menu › Toko ini › Peran & persetujuan.' };
+      dokumen.push(P.dokumen[0]); } }
+  return { dokumen, patch: { kabar: 'Setelan tersimpan — langsung berlaku', kabarAwas: false } };
 }
 
 // ---------- SS1 · Perangkat & antrean kirim ----------
@@ -549,6 +563,14 @@ export function ssLaporLokasi(kini) {
       perangkat: perangkat.filter((p) => (p.lokasi || (l.utama ? '' : null)) === l.id || (l.utama && !p.lokasi)).map((p) => p.nama || p.id), kosong: !merek.length && !nota.length }; });
   return { lapor, utama, ket: daftar.length > 1 ? 'Nota & catatan membawa lokasi perangkat yang mencatatnya; catatan lama tanpa lokasi dihitung di lokasi utama (' + utama.nama + ').' : 'Baru satu lokasi — pindah stok & saringan lokasi hidup begitu ada lokasi kedua (tambahkan di Atur).' };
 }
+/** PRM-11: asal & tujuan pindah stok yang MENYALA di layar = yang DIKIRIM PINDAHKAN. Asal = pilihan owner bila lokasinya ada, selain itu lokasi utama;
+ * tujuan = pilihan owner bila ada dan bukan asal, selain itu lokasi pertama yang bukan asal ('' bila cuma satu lokasi). Dulu bawaan ini hanya untuk
+ * menggambar tombol — PINDAHKAN mengirim pilihan mentah ('') dan ditolak "Lokasi asal / tujuan tidak dikenal". */
+export function ssPindahBawaan(p) {
+  const { daftar, utama } = ssLokasi(); const q = p || {}; const ada = (id) => !!id && daftar.some((l) => l.id === id);
+  const dari = ada(q.dari) ? q.dari : (utama ? utama.id : ''); const ke = ada(q.ke) && q.ke !== dari ? q.ke : ((daftar.find((l) => l.id !== dari) || {}).id || '');
+  return { dari, ke };
+}
 export function susunPindahStok(merk, dari, ke, kg, pengantar, w) {
   const { daftar, pengantar: P } = ssLokasi(); const D = daftar.find((l) => l.id === dari), K = daftar.find((l) => l.id === ke);
   if (daftar.length < 2) return { tolak: 'Belum ada lokasi lain — tambahkan di Atur dulu' }; if (!merk) return { tolak: 'Pilih mereknya' }; if (!D || !K) return { tolak: 'Lokasi asal / tujuan tidak dikenal' }; if (dari === ke) return { tolak: 'Asal dan tujuan sama' };
@@ -613,6 +635,9 @@ export function ssSumberPengingat(kini, lokal) {
   (lokal && Array.isArray(lokal.peringatan) ? lokal.peringatan : []).forEach((p) => { if (p && SS_JENIS_PERINGATAN.indexOf(p.jenis) >= 0 && /^\d{4}-\d{2}-\d{2}$/.test(String(p.jatuh || ''))) out.push(p); });
   // paket P6 (owner 27 Nov 2026, A119 + A82): selisih laci berulang & belum dijelaskan — laci-logika lewat lokal.peringatan (owner saja)
   (lokal && Array.isArray(lokal.peringatan) ? lokal.peringatan : []).forEach((p) => { if (p && SS_JENIS_LACI.indexOf(p.jenis) >= 0 && /^\d{4}-\d{2}-\d{2}$/.test(String(p.jatuh || ''))) out.push(p); });
+  // SL-5 (sisa bug 4 Des 2026): id = nama dokumen keadaan pengingat — garis miring (nama pelanggan "Pak/Bu …", jenis kantong) memecah alamat Firestore, jadi
+  // diganti '∕' seperti pwId peringatan-logika. Objek dari lokal.* milik modul lain: disalin, tidak diubah di tempat. Id tanpa '/' tetap.
+  for (let i = 0; i < out.length; i++) { const id = String(out[i].id); if (id.indexOf('/') >= 0) out[i] = Object.assign({}, out[i], { id: id.replace(/\//g, '∕') }); }
   out.bonTanpaTanggal = bonTanpaTanggal; return out;
 }
 /** Jenis pengingat yang sumbernya peringatan-logika (paket P3) — sama dengan PW_JENIS. */
@@ -704,6 +729,34 @@ export function ssPengingatKakiLihat(akun) {
 export const SS_PENGINGAT_TABLET = ['bon', 'janji', 'kantong', 'opname', 'cadangan', 'faktur', 'gudang', 'kuartal', 'tinjauan', 'tagih', 'patuh', 'kemasan', 'minus', 'banding', 'bandingBulan'];
 export const SS_PENGINGAT_KHUSUS_OWNER = ['pajak', 'setor', 'rekening', 'kejutan'].concat(SS_JENIS_PERINGATAN, SS_JENIS_LACI);
 export const ssPengingatTablet = (jenis) => SS_PENGINGAT_TABLET.indexOf(jenis) >= 0;
+// sistem-lonceng-T1 (sisa bug 4 Des 2026; owner 4 Des: "salinan kecil tanpa rules"): setelan Pengingat owner (saklar, siapa yang diingatkan, hari sebelum) dulu
+// tidak sampai ke tablet — aturanToko/pengingat tidak boleh dibaca staf, ssAtur jatuh ke bawaan, lonceng tablet tetap berbunyi untuk jenis yang owner matikan
+// dan untuk Penjaga laci yang owner cabut dari penerima. Salinan KECIL — jenis SS_PENGINGAT_TABLET saja: nyala, siapa (nama, tanpa rupiah), hari sebelum, selang opname & cek gudang —
+// ditulis owner bersama Aturan pengingat ke aturanToko/peran.pengingatTablet (dokumen yang SUDAH dibaca tablet: tanpa rules baru). Jenis khusus owner tidak ikut.
+export const SS_PENGINGAT_SALINAN_SELANG = ['opnameTiap', 'gudangTiap'];
+/** Aturan pengingat (bentuk ssAtur('pengingat'), atau salinan yang tersimpan) → salinan bersih untuk tablet. Kolom yang tidak sah dibuang (bawaan mengisinya). */
+export function ssSalinanPengingatTablet(A) {
+  const S = { nyala: {}, ke: {} }; const a = A && typeof A === 'object' ? A : {}; const nyala = a.nyala && typeof a.nyala === 'object' ? a.nyala : {}; const ke = a.ke && typeof a.ke === 'object' ? a.ke : {};
+  const hari = (v) => ((typeof v === 'number' || (typeof v === 'string' && v.trim() !== '')) && isFinite(Number(v)) && Number(v) >= 0 && Number(v) <= 365 ? Math.round(Number(v)) : null);
+  SS_JENIS_PENGINGAT.forEach((j) => { if (!ssPengingatTablet(j.id)) return;
+    if (nyala[j.id] !== undefined && nyala[j.id] !== null) S.nyala[j.id] = nyala[j.id] !== false;
+    if (Array.isArray(ke[j.id])) S.ke[j.id] = ke[j.id].map((n) => String(n == null ? '' : n).trim()).filter(Boolean).slice(0, 4);
+    const h = hari(a[j.kunci]); if (h !== null) S[j.kunci] = h; });
+  SS_PENGINGAT_SALINAN_SELANG.forEach((k) => { const h = hari(a[k]); if (h !== null && h >= 1) S[k] = h; });
+  return S;
+}
+/** Salinan yang terbaca di aturanToko/peran → bentuk dokumen pengingat untuk ssAtur, atau null bila owner belum pernah menulisnya (tablet memakai bawaan). */
+function ssSalinanPengingatTerbaca() {
+  const p = cacheMentah('aturan').find((x) => x && String(x.id) === 'peran');
+  return p && p.pengingatTablet && typeof p.pengingatTablet === 'object' ? ssSalinanPengingatTablet(p.pengingatTablet) : null;
+}
+// sistem-lonceng-T1 · betulkan (tinjauan 9 Des 2026): salinan yang TERSIMPAN di aturanToko/peran (apa adanya, belum disaring) sama dengan salinan baru S?
+// Dibandingkan dengan JSON berkunci diurutkan — Firestore mengembalikan peta dengan urutan kuncinya sendiri. Belum ada / kotor / beda = Peran perlu ditulis.
+const ssUrutKunci = (x) => (Array.isArray(x) ? x.map(ssUrutKunci) : x && typeof x === 'object' ? Object.keys(x).sort().reduce((o, k) => { o[k] = ssUrutKunci(x[k]); return o; }, {}) : x);
+function ssSalinanPengingatSama(S) {
+  const p = cacheMentah('aturan').find((x) => x && String(x.id) === 'peran');
+  return !!p && !!p.pengingatTablet && typeof p.pengingatTablet === 'object' && JSON.stringify(ssUrutKunci(p.pengingatTablet)) === JSON.stringify(ssUrutKunci(S));
+}
 const ssDokPengingat =(p, w, tambahan) => ({ koleksi: 'pengingat', data: Object.assign({ id: p.id, jenis: p.jenis, kunci: p.kunci, jatuh: p.jatuh, teks: p.teks, tanggal: w.tanggal, jam: w.jam, status: 'tunda', catatan: p.catatan || '', tundaHari: p.tunda || 0, tundaKali: p.tundaKali || 0 }, tambahan, { tablet: ssPengingatTablet(p.jenis) }) });
 export function susunSelesaiPengingat(p, catatan, w) {
   if (!p) return { tolak: 'Pilih pengingatnya' }; if (p.jenis === 'gudang') return { tolak: 'Cek gudang diselesaikan dengan mengisi kelima halnya — tombol SIMPAN CEK di bawah' }; if (p.selesai) return { tolak: 'Sudah ditandai selesai' }; if (p.sisa < 0 && ssKosong(catatan)) return { tolak: 'Pengingat yang sudah lewat butuh catatan: apa yang terjadi?' };

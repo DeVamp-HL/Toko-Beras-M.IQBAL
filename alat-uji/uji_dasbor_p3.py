@@ -234,6 +234,9 @@ STATIS = [
     ('Stok › Umur & putaran › Atur: batas stok lama', 'stok', ["isian('umTua', 'umurTuaHari'", 'umurTuaHari: String(a.umurTuaHari)']),
     ('pages.yml menjalankan uji ini + kontrol', 'pages', ['python3 alat-uji/uji_dasbor_p3.py && python3 alat-uji/uji_dasbor_p3.py --kontrol']),
     ('BACA-DULU bagian Paket P3', 'baca', ['Paket P3', 'uji_dasbor_p3']),
+    # lintas-beda-hitung-T2 (sisa bug 4 Des 2026): rincian baris Rapor — label "(sampai hari ini)" TIDAK dipasang ke baris yang punya sampaiTeks (laba bersih bulan berjalan)
+    ('lintas-beda-hitung-T2 rincian Rapor: laba bersih bulan berjalan = "(gaji & tagihan sebulan penuh)" + baris "Sampai hari ini"', 'dasbor',
+     ["baris: (b.sampaiTeks ? [[R.nama + ' (gaji & tagihan sebulan penuh)', b.iniTeks], ['Sampai hari ini', b.sampaiTeks]] : [[R.nama + (b.perkiraan ? ' (sampai hari ini)' : ''), b.iniTeks]]).concat(b.perkiraan ? [['Perkiraan sebulan', b.perkiraanTeks]] : [])"]),
 ]
 RUSAK_STATIS = [
     ('lonceng tanpa peringatan uang', 'app', "LC_JENIS.push('anggaran', 'susut', 'hpp', 'harga', 'untungKg', 'kas');", ''),
@@ -247,6 +250,7 @@ RUSAK_STATIS = [
     ('komentar // menelan kode', 'pw', "export const PW_HPP_HARI = 30;", "// batas\nexport const PW_HPP_HARI = 30; // hari; const x = 1;"),
     ('modul P3 menulis dokumen', 'pw', "export function pwRingkas(kini) {", "export function pwRingkas(kini) { const z = { koleksi: 'aturanToko' };"),
     ('pages.yml tanpa uji ini', 'pages', 'python3 alat-uji/uji_dasbor_p3.py && python3 alat-uji/uji_dasbor_p3.py --kontrol', 'true'),
+    ('lintas-beda-hitung-T2: rincian Rapor kembali menulis laba sebulan penuh "(sampai hari ini)"', 'dasbor', "baris: (b.sampaiTeks ? [[R.nama + ' (gaji & tagihan sebulan penuh)', b.iniTeks], ['Sampai hari ini', b.sampaiTeks]] : [[R.nama + (b.perkiraan ? ' (sampai hari ini)' : ''), b.iniTeks]])", "baris: [[R.nama + (b.perkiraan ? ' (sampai hari ini)' : ''), b.iniTeks]]"),
 ]
 
 ASAP = r"""

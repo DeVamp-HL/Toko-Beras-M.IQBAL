@@ -71,7 +71,36 @@ ok('A: Deka tanpa kartu → rumus, belum terdaftar', ID.sumber === 'rumus' && ID
 pasok('pelangganCatatan', [{ id: 'bu suti', nama: 'Bu Suti', catatan: 'warung depan pasar', tempoHari: 7, alamat: 'Jl. Contoh 1' }, { id: 'deka', nama: 'Deka', batasKredit: 2000000 }]);
 var ID2 = fkInfoKredit('Deka');
 ok('A: angka owner di kartu Deka (Rp2 jt) menggantikan rumus & menganggapnya terdaftar', ID2.sumber === 'owner' && ID2.batas === 2000000 && ID2.terdaftar === true && /angka owner/.test(fkSumberBatas(ID2)), J(ID2));
+// PBP-8 (sisa bug 4 Des): kartu berbatas owner TANPA ciri — gerbang kasir meloloskannya (terdaftar), jadi kartu, lembar bon & kabar simpan kartu tidak bilang
+// "kasir menolak"; fkTerdaftar = terdaftar gerbang kasir (fkInfoKredit) untuk tiap orang. Nama REKAAN (repo publik): orang berbatas owner tanpa ciri dengan satu
+// bon contoh + warung bercatatan — kotak pasirnya sendiri, dipulihkan sesudah bagian ini.
+var NB8 = 'Pelanggan Berbatas Contoh', KB8 = 'pelanggan berbatas contoh', NC8 = 'Warung Bercatatan Contoh';
+pasok('penjualan', JSON.parse(J(KOTAK.penjualan)).concat([{ id: 'pb8', tanggal: '2026-09-19', jam: '09:00', jenis: 'kemasan', namaProduk: 'Kembang', ukuranKemasan: 5, jumlahUnit: 1, totalKg: 5,
+  hargaTotal: 72000, hppTotalSaatJual: 1, caraBayar: 'Kredit', namaPelanggan: NB8, grupNota: 8001 }]));
+pasok('pelangganCatatan', [{ id: KB8, nama: NB8, batasKredit: 2000000 }, { id: 'warung bercatatan contoh', nama: NC8, catatan: 'warung contoh' }]);
+var KD = kartuOrang(KINI, KB8); var BD = semuaBon(KINI).find(function (b) { return b.kunci === KB8; }); var SKD = susunSimpanKartu(KINI, KB8, { nama: NB8, cip: [], catatan: '', arah: '', batasKredit: '2.000.000' }, W);
+var SKD0 = susunSimpanKartu(KINI, KB8, { nama: NB8, cip: [], catatan: '', arah: '', batasKredit: '' }, W);
+ok('PBP-8: orang berbatas owner Rp2 jt tanpa ciri: kartu "Batas bon diisi owner → kasir BOLEH", lembar bon terdaftar, kabar simpan kartu "kasir BOLEH" tanpa "menolak"; batas dikosongkan → kabar tetap "menolak bon baru"; fkTerdaftar = terdaftar gerbang kasir',
+  KD && KD.terdaftar === true && KD.dikenali === false && /^Batas bon diisi owner → kasir BOLEH mencatat bon \(isi ciri supaya dikenali di tebakan\)\.$/.test(KD.bonTeks) && BD && BD.terdaftar === true && BD.dikenali === false
+  && !SKD.tolak && SKD.terdaftar === true && SKD.dikenali === false && !/menolak/.test(SKD.patch.kabar) && /kasir BOLEH mencatat bon/.test(SKD.patch.kabar) && !SKD.patch.kabarAwas && !SKD0.terdaftar && /menolak bon baru/.test(SKD0.patch.kabar) && SKD0.patch.kabarAwas
+  && [NB8, NC8, 'Orang Contoh'].every(function (n) { return fkTerdaftar(n) === !!(fkInfoKredit(n) || {}).terdaftar; }) && fkTerdaftar(NB8) && fkTerdaftar(NC8) && !fkTerdaftar('Orang Contoh')
+  && plBatasDraf('2.000.000') === 2000000 && plBatasDraf(2000000) === 2000000 && plBatasDraf('') === null && plBatasDraf('abc') === null, J([KD && KD.bonTeks, BD && BD.terdaftar, SKD.patch && SKD.patch.kabar]));
 pasok('pelangganCatatan', [{ id: 'bu suti', nama: 'Bu Suti', catatan: 'warung depan pasar', tempoHari: 7, alamat: 'Jl. Contoh 1' }]);
+ok('PBP-8: tanpa batas owner & tanpa ciri → kartu tetap "Belum dikenali → kasir MENOLAK" dan gerbang kasir sama-sama menolak', /^Belum dikenali → kasir MENOLAK/.test(kartuOrang(KINI, KB8).bonTeks) && !fkTerdaftar(NB8) && fkInfoKredit(NB8).terdaftar === false);
+pasok('penjualan', JSON.parse(J(KOTAK.penjualan)));
+// PBP-8 (tinjauan 9 Des): fkPetaTerdaftar = fkTerdaftar untuk banyak orang sekaligus (satu kali baca kartu, dipakai kaki Kenali, pratinjau Bersihkan & buku bon) —
+// aturannya sama persis, termasuk kartu kembar satu kunci: batas owner dibaca dari kartu PERTAMA (fkBatasOwner; cache diurut id menurun → k2 sebelum k1), ciri /
+// catatan / arah dari kartu mana pun.
+var PT8 = (function () { var simpanK = cacheMentah('pelangganCat').slice(); var out = [];
+  var cek = function (kartu, lain) { pasok('pelangganCatatan', kartu); var T = fkPetaTerdaftar(); var nm = kartu.map(function (c) { return c.nama || c.id; }).concat(lain || []);
+    out.push(nm.map(function (n) { return n + ':' + (fkTerdaftar(n) ? 1 : 0) + (T[kunciPelanggan(n)] ? 1 : 0); }).join(' ')); return nm.every(function (n) { return !!T[kunciPelanggan(n)] === fkTerdaftar(n); }); };
+  var hasil = [cek([{ id: KB8, nama: NB8, batasKredit: 2000000 }, { id: 'warung bercatatan contoh', nama: NC8, catatan: 'warung' }], ['Orang Contoh', '']),
+    cek([{ id: 'k2', nama: 'Pak Kembar', catatan: '' }, { id: 'k1', nama: 'pak  kembar ', batasKredit: 500000 }]),
+    cek([{ id: 'k2', nama: 'Pak Kembar', batasKredit: 'abc' }, { id: 'k1', nama: 'Pak Kembar', ciri: 'peci' }]),
+    cek([{ id: 'k2', nama: 'Pak Kembar', batasKredit: 0 }, { id: 'k1', nama: 'Pak Kembar', rute: 'gang masjid' }, { id: 'tanpa nama' }])];
+  pasok('pelangganCatatan', simpanK); return { hasil: hasil, out: out, petaKosong: Object.keys(fkPetaTerdaftar([])).length }; })();
+ok('PBP-8 (tinjauan): fkPetaTerdaftar (satu kali baca kartu) = fkTerdaftar tiap orang — orang berbatas, warung bercatatan, kartu kembar satu kunci (batas di kartu KEDUA tidak dihitung, ciri / arah di kartu kedua dihitung); daftar kosong = tak seorang pun',
+  PT8.hasil.every(Boolean) && PT8.out[0] === NB8 + ':11 ' + NC8 + ':11 Orang Contoh:00 :00' && PT8.out[1] === 'Pak Kembar:00 pak  kembar :00' && PT8.out[2] === 'Pak Kembar:11 Pak Kembar:11' && PT8.petaKosong === 0, J(PT8));
 ok('A: kode perangkat 3 tanda tetap untuk id yang sama, tanpa 0/O/1/I/L; tanpa id = XXX', /^[A-HJKMNP-Z2-9]{3}$/.test(fkKodePerangkat('p-abc-12345')) && ['p-1', 'p-2', 'p-xyz', 'p-mk3x9-ab12c'].every(function (x) { return /^[A-HJKMNP-Z2-9]{3}$/.test(fkKodePerangkat(x)); }) && fkKodePerangkat('p-abc-12345') === fkKodePerangkat('p-abc-12345') && fkKodePerangkat('') === 'XXX');
 ok('A: nomor pertama perangkat di tahun itu = F26-TES-0001', fkNomorBaru('2026-11-17', 'TES') === 'F26-TES-0001', fkNomorBaru('2026-11-17', 'TES'));
 ok('A: usaha = punya tingkat harga (Bu Suti ya, Deka tidak)', fkUsaha('Bu Suti') && !fkUsaha('Deka'));
@@ -248,6 +277,24 @@ ok('E2: Atur menyimpan stop bon 45; 400 & "abc" ditolak; kosong mempertahankan; 
   && !!susunAturPelanggan({ stopBonHari: 'abc' }, W).tolak && susunAturPelanggan({}, W).dokumen[0].data.stopBonHari === 30 && susunAturPelanggan({ stopBonHari: '0' }, W).dokumen[0].data.stopBonHari === 0, J(ATs.tolak || ATs.dokumen[0].data.stopBonHari));
 pasok('penjualan', JSON.parse(J(KOTAK.penjualan))); pasok('pelangganCatatan', JSON.parse(J(KOTAK.pelangganCatatan || [])));
 
+// ---- PBP-1 (sisa bug 4 Des): pelanggan usaha bayar SEBAGIAN di meja untuk faktur notanya (notaTrxId) — stop bon memakai pembagian yang SAMA dengan lembar
+// bon (B2: uang beralamat menutup faktur itu dulu). Angka contoh: bon 6 Nov 100.000 + bon 22 Nov 200.000 + faktur 29 Nov 300.000 dibayar 250.000 di meja; jam
+// 8 Des. Lembar: terbuka 6 Nov 100.000, 22 Nov 200.000, 29 Nov 50.000 → bon tertua 32 hari > 30 (stop bon bawaan). FIFO murni mesin: 22 Nov (16 hari).
+// (Buku bon bagian yang sama dijaga uji_pelanggan_baru.py — di bundel ini susunBon milik bon pemasok.)
+var __KINI_PBP1 = __KINI; __KINI = new Date('2026-12-08T10:00:00+07:00').getTime(); var K8 = new Date(__KINI);
+var RU = function (id, tgl, no, total) { return Object.assign(R0(id, tgl, no, total), { namaPelanggan: 'Pak Usaha' }); };
+pasok('penjualan', KOTAK.penjualan.concat([RU('pu1', '2026-11-06', '', 100000), RU('pu2', '2026-11-22', '', 200000), RU('pu3', '2026-11-29', 'F26-AAA-0009', 300000)]));
+pasok('piutangMutasi', JSON.parse(J(KOTAK.piutangMutasi)).concat([{ id: 'pub1', tipe: 'bayar', namaPelanggan: 'Pak Usaha', nominal: 250000, tanggal: '2026-11-29', jam: '09:00', caraBayar: 'Tunai', notaTrxId: 'tpu3', catatan: 'Dibayar langsung saat beli' }]));
+pasok('pelangganCatatan', [{ id: 'pak usaha', nama: 'Pak Usaha', catatan: 'x', batasKredit: 5000000 }]); pasok('aturanToko', [JSON.parse(J(SET))]);
+var dPU = hitungPiutang().find(function (x) { return x.kunci === 'pak usaha'; }); var bPU = semuaBon(K8).find(function (b) { return b.kunci === 'pak usaha'; }); var SPU = fkStopBon('Pak Usaha');
+ok('PBP-1: lembar bon = 6 Nov 100.000 · 22 Nov 200.000 · 29 Nov 50.000 (umur 32 hari); mesin FIFO murni bilang bon tertua 22 Nov — kasusnya memang beda', bPU && bPU.umur === 32 && J(bPU.buka.map(function (r) { return [r.tanggal, r.sisa]; })) === J([['2026-11-06', 100000], ['2026-11-22', 200000], ['2026-11-29', 50000]]) && dPU.tanggalTertua === '2026-11-22' && fkAdaAlamat(dPU), J([bPU && bPU.buka, dPU && dPU.tanggalTertua]));
+ok('PBP-1: stop bon membaca bon terbuka tertua yang SAMA dengan lembar bon (6 Nov, 32 hari > 30) → menyala', SPU && SPU.tanggal === bPU.buka[0].tanggal && SPU.tanggal === '2026-11-06' && SPU.umur === 32 && SPU.hari === 30 && SPU.sisa === 350000, J(SPU));
+mulai(); isi('kemasan', 'Kembang|5', 1); terap(pilihCara(s, 'Kredit')); terap({ pelanggan: 'Pak Usaha' });
+ok('PBP-1: kasir (KR1) menahan bon baru Pak Usaha dengan kalimat stop bon sejak 6 Nov', /^Stop bon: bon tertua Pak Usaha belum lunas sejak /.test(alasanTolak(s)) && /32 hari, batas 30 hari/.test(alasanTolak(s)), alasanTolak(s));
+pasok('aturanToko', [JSON.parse(J(SET)), { id: 'pelanggan', stopBonHari: 32 }]);
+ok('PBP-1: tepat 32 hari dengan stop bon 32 belum kena (aturan "lewat N hari" tetap)', fkStopBon('Pak Usaha') === null);
+__KINI = __KINI_PBP1; pasok('penjualan', JSON.parse(J(KOTAK.penjualan))); pasok('piutangMutasi', JSON.parse(J(KOTAK.piutangMutasi))); pasok('pelangganCatatan', JSON.parse(J(KOTAK.pelangganCatatan || []))); pasok('aturanToko', [JSON.parse(J(SET))]);
+
 // ---- H · TRANSFER di Jual & bayar bon (owner 24 Nov 2026)
 mulai(); isi('kemasan', 'Kembang|5', 1); terap(pilihCara(s, 'Transfer'));
 var tT = hitungTagihan(s); var NT = susunNotaDokumen(s, W); var pT = pj(NT);
@@ -281,6 +328,8 @@ STATIS = [
     ('Sertifikat bertajuk FAKTUR untuk nota faktur', 'kanvas', ["tulis('FAKTUR'", "isian('Jatuh tempo', M.jatuhTempo"]),
     ('modul faktur dipramuat', 'index', ['<link rel="modulepreload" href="js/layar/faktur-logika.js">']),
     ('CI menjalankan uji ini (+ kontrol)', 'pages', ['python3 alat-uji/uji_faktur.py && python3 alat-uji/uji_faktur.py --kontrol']),
+    ('PBP-8: pratinjau kartu & lembar bon memakai gerbang kasir (batas owner = kasir BOLEH)', 'pelanggan',
+     ["const terdaftar = dikenali || P.plBatasDraf(d.batasKredit) !== null;", "<div class=\"pita-info ${terdaftar ? '' : 'awas'}\" data-k=\"kartu-gerbang-bon\">${P.plBonTeks(dikenali, terdaftar)}</div>", "${O.terdaftar ? '' : ' · belum dikenali (kasir menolak bon baru)'}"]),
     ('rules v9: permintaan bon lewat stafMintaKredit (ben)', 'rules', ["|| stafMintaKredit(['ben'])", "d.get('tindakan', '') == 'kredit'", "d.get('mintaUid', '') == request.auth.uid"]),
 ]
 
@@ -317,12 +366,27 @@ RUSAK = [
     ('papan owner tidak menyebut stop bon', FK, "    + ((S) => (S ? ' · ' + fkStopBonTeks(nama, S) : ''))(fkStopBon(nama));", ";"),
     ('Atur tidak menyimpan stop bon', PL, "tempoBawaan: tb.nilai, stopBonHari: sb.nilai, ", "tempoBawaan: tb.nilai, "),
     ('Atur stop bon tidak divalidasi', PL, "fkHariSah(isi.stopBonHari) === null ? { tolak:", "false ? { tolak:"),
+    # PBP-1 (sisa bug 4 Des): stop bon & Buku bon memakai pembagian beralamat yang sama dengan lembar bon
+    ('PBP-1: stop bon membaca tanggal tertua FIFO mesin walau ada pembayaran beralamat', FK, "  const tgl = fkAdaAlamat(r) ? String((fkRincian(r)[0] || {}).tanggal || '') : String(r.tanggalTertua || '');", "  const tgl = String(r.tanggalTertua || '');"),
+    # PBP-8 (sisa bug 4 Des): kalimat gerbang bon = gerbang kasir (batas owner meloloskan walau tanpa ciri)
+    ('PBP-8: fkTerdaftar mengabaikan batas owner', FK, " && catatanPelangganBerisi(c)) || fkBatasOwner(nama) !== null;", " && catatanPelangganBerisi(c));"),
+    ('PBP-8: kalimat kartu kembali membaca ciri saja', PL, "terdaftar, bonTeks: plBonTeks(b.dikenali, terdaftar), ciriDaftar:", "terdaftar, bonTeks: plBonTeks(b.dikenali, b.dikenali), ciriDaftar:"),
+    ('PBP-8: kabar simpan kartu mengabaikan batas owner', PL, "const terdaftar = dikenali || fkRupiahSah(data.batasKredit) !== null;", "const terdaftar = dikenali;"),
+    ('PBP-8: lembar bon membaca ciri saja', BN, "terdaftar: !!terdaftar[d.kunci], tanggalJanggal", "terdaftar: !!(kartu && kartu.dikenali), tanggalJanggal"),   # jangkar disesuaikan PBP-8 tinjauan (gerbang kasir sekali baca)
+    # PBP-8 (tinjauan 9 Des): peta terdaftar banyak orang = fkTerdaftar per orang
+    ('PBP-8 (tinjauan): peta terdaftar membaca batas owner dari kartu mana pun (bukan kartu pertama)', FK, "if (!dilihat[k]) { dilihat[k] = true; if (fkRupiahSah(c.batasKredit) !== null) T[k] = true; }", "if (fkRupiahSah(c.batasKredit) !== null) T[k] = true;"),
+    ('PBP-8 (tinjauan): peta terdaftar mengabaikan ciri / catatan / arah', FK, "    if (!T[k] && catatanPelangganBerisi(c)) T[k] = true; });", "    });"),
+    ('PBP-8 (tinjauan): peta terdaftar mengabaikan batas owner', FK, "dilihat[k] = true; if (fkRupiahSah(c.batasKredit) !== null) T[k] = true; }", "dilihat[k] = true; }"),
+    ('PBP-8 (tinjauan): peta terdaftar dengan daftar kosong membaca semua kartu', FK, "(daftar || ambilPelangganCatatan() || []).forEach((c) => { const k", "(daftar && daftar.length ? daftar : ambilPelangganCatatan() || []).forEach((c) => { const k"),
+    ('PBP-8: draf batas dibaca tanpa pengurai simpan ("2.000.000" tidak terbaca)', PL, "export const plBatasDraf = (teks) => fkRupiahSah(plAngka(teks));", "export const plBatasDraf = (teks) => fkRupiahSah(teks);"),
     ('pengingat faktur hilang', SL, "  fkSemua(kini).forEach((f) => { if (!(f.sisa > 0.5)", "  [].forEach((f) => { if (!(f.sisa > 0.5)"),
 ]
 RUSAK_STATIS = [
     ('ganti pembeli tanpa ketukan kedua', 'jual', "if (!b.yakin) return set({ gpBuka: Object.assign({}, b, { yakin: true }) });", ""),
     ('lembar bayar bon tanpa pilihan faktur', 'pelanggan', 'data-aksi="bayarFaktur"', 'data-aksi="x"'),
     ('id perangkat tidak dipasang', 'app', 'fkPasangPerangkat(fb.idPerangkat());', ''),
+    ('PBP-8: pratinjau kartu kembali "kasir MENOLAK" walau batas owner diisi', 'pelanggan', "const terdaftar = dikenali || P.plBatasDraf(d.batasKredit) !== null;", "const terdaftar = dikenali;"),
+    ('PBP-8: lembar bon kembali membaca ciri saja', 'pelanggan', "${O.terdaftar ? '' :", "${O.dikenali ? '' :"),
 ]
 
 

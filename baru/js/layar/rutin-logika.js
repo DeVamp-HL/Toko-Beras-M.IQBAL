@@ -11,7 +11,7 @@
 //     bulanan pada tanggal `hari` (0 = akhir bulan). Sebelum jatuh = "nanti" (boleh dicentang lebih awal); sesudah jatuh belum = "lewat". Putaran sebelum RN_MULAI
 //     tidak ditagih.
 import { cacheMentah, ambilTutupHari } from '../data/toko.js';
-import { hariIniIso, tanggalPendek } from '../inti/format.js';
+import { hariIniIso, tanggalPendek, tanggalTutupAktif } from '../inti/format.js';
 import { gdCekGudang, gdOpname } from './gudang-logika.js';
 import { wbCekHari } from './wadah-bernama-logika.js';
 import { ptKalender } from './patuh-logika.js';
@@ -109,12 +109,15 @@ export const rnTerlihat = (b, peran) => peran === 'owner' || b.untuk === 'semua'
 /** Keadaan butir OTOMATIS untuk hari `iso` & putaran `periode`: { sudah, tidakTerbaca, teks, oleh, jam } — dari layar sumbernya, tidak ditebak. */
 export function rnOtomatis(kunci, b, iso, periode, kini, peran) {
   const P = (x) => Object.assign({ sudah: false, tidakTerbaca: false, teks: '', oleh: '', jam: '' }, x);
-  if (kunci === 'hitungLaci') { const d = cacheMentah('persetujuan').filter((m) => m && m.tindakan === RN_HL && String(m.tanggal || '') === iso && (m.status || 'menunggu') !== 'ditolak').sort((a, c) => String(a.jam || '').localeCompare(String(c.jam || '')));
-    const T = ambilTutupHari().find((t) => t && t.tanggal === iso && t.dariTablet);
-    return d.length ? P({ sudah: true, oleh: String(d[0].dari || ''), jam: String(d[0].jam || ''), teks: 'dikirim ' + (d[0].dari || 'tablet') + ' ' + (d[0].jam || '') }) : T ? P({ sudah: true, oleh: String(T.dariTablet.oleh || ''), jam: String(T.dariTablet.jam || ''), teks: 'dihitung ' + (T.dariTablet.oleh || 'tablet') + ' ' + (T.dariTablet.jam || '') }) : P({ teks: 'belum ada hitungan laci hari ini' }); }
+  // RN-1: hitung laci, tutup hari & cek wadah dibaca pada HARI DAGANG yang sama dengan layar tutup (tanggalTutupAktif: sebelum jam 12 siang = malam kemarin) —
+  // hitungan / tutup lewat tengah malam tetap terbaca "sudah". Putaran, jatuh & keadaan butir tidak berubah (tetap kalender: sudah / belum, tidak pernah "lewat" karena ini).
+  const isoT = tanggalTutupAktif(kini); const malam = isoT !== iso ? 'malam ' + tanggalPendek(isoT) : '';
+  if (kunci === 'hitungLaci') { const d = cacheMentah('persetujuan').filter((m) => m && m.tindakan === RN_HL && String(m.tanggal || '') === isoT && (m.status || 'menunggu') !== 'ditolak').sort((a, c) => String(a.jam || '').localeCompare(String(c.jam || '')));
+    const T = ambilTutupHari().find((t) => t && t.tanggal === isoT && t.dariTablet); const ekor = malam ? ' (' + malam + ')' : '';
+    return d.length ? P({ sudah: true, oleh: String(d[0].dari || ''), jam: String(d[0].jam || ''), teks: 'dikirim ' + (d[0].dari || 'tablet') + ' ' + (d[0].jam || '') + ekor }) : T ? P({ sudah: true, oleh: String(T.dariTablet.oleh || ''), jam: String(T.dariTablet.jam || ''), teks: 'dihitung ' + (T.dariTablet.oleh || 'tablet') + ' ' + (T.dariTablet.jam || '') + ekor }) : P({ teks: malam ? 'belum ada hitungan laci ' + malam : 'belum ada hitungan laci hari ini' }); }
   if (kunci === 'tutup') { if (peran !== 'owner' && !cacheMentah('tutup').length) return P({ tidakTerbaca: true, teks: 'ditutup owner di Uang › Tutup hari' });
-    const T = ambilTutupHari().find((t) => t && t.tanggal === iso); return T ? P({ sudah: true, oleh: String(T.oleh || ''), jam: String(T.jam || ''), teks: 'ditutup ' + (T.jam || '') }) : P({ teks: 'hari ini belum ditutup' }); }
-  if (kunci === 'cekWadah') { const C = wbCekHari(iso); return !C.nAktif ? P({ sudah: true, teks: 'belum ada wadah yang punya buku sendiri' }) : !C.belum.length ? P({ sudah: true, teks: 'semua ' + C.nAktif + ' wadah dicek' }) : P({ teks: 'belum dicek: ' + C.belum.join(', ') }); }
+    const T = ambilTutupHari().find((t) => t && t.tanggal === isoT); return T ? P({ sudah: true, oleh: String(T.oleh || ''), jam: String(T.jam || ''), teks: (malam ? malam + ' ' : '') + 'ditutup ' + (T.jam || '') }) : P({ teks: malam ? malam + ' belum ditutup' : 'hari ini belum ditutup' }); }
+  if (kunci === 'cekWadah') { const C = wbCekHari(isoT); const ekor = malam ? ' (' + malam + ')' : ''; return !C.nAktif ? P({ sudah: true, teks: 'belum ada wadah yang punya buku sendiri' }) : !C.belum.length ? P({ sudah: true, teks: 'semua ' + C.nAktif + ' wadah dicek' + ekor }) : P({ teks: 'belum dicek' + ekor + ': ' + C.belum.join(', ') }); }
   if (kunci === 'karcis') { const K = daftarKarcis(kini); const n = K.daftar.filter((x) => x.jenisAsal === 'karcis' && x.hariIni).length; return n ? P({ teks: n + ' karcis hari ini belum dirinci' }) : P({ sudah: true, teks: K.nKarcis ? 'hari ini beres · ' + K.nKarcis + ' karcis lama masih menunggu' : 'tidak ada karcis yang menunggu' }); }
   if (kunci === 'cekGudang') { const G = gdCekGudang(kini); const sudah = !!G.terakhir && G.terakhir >= periode; return sudah ? P({ sudah: true, teks: 'dicek ' + tanggalPendek(G.terakhir) }) : P({ teks: G.teks }); }
   if (kunci === 'cadangan') { if (peran !== 'owner') return P({ tidakTerbaca: true, teks: 'diunduh owner' }); let akhir = ''; cacheMentah('cadangan').forEach((c) => { if (c && c.ok !== false && String(c.tanggal || '') > akhir) akhir = String(c.tanggal); });

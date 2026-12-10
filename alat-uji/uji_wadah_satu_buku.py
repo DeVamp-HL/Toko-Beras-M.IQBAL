@@ -654,9 +654,19 @@ var kb16 = wbKarungBelakang('Kosong Satu', 'NG').bukuKg; var U16 = U('Kosong Sat
 ok('39c tiga ketukan: karung belakang NG 50 kg di W4 (baru aktif, kosong), minta 55 kg → hitung.seadanya, kg = 50 (sisa buku), dibuka 0, takar bertanda seadanya + kgMinta 55, kabar SEADANYA; sesudahnya permintaan yang sama → karung baru dibuka (dibuka 1, tanpa seadanya)',
   !AK16.tolak && !BK16.tolak && kb16 === 50 && !U16.tolak && U16.hitung.seadanya === true && U16.hitung.kg === 50 && U16.hitung.kgMinta === 55 && U16.hitung.dibuka === 0 && dok(U16, 'wadahLiteran')[0].seadanya === true && dok(U16, 'wadahLiteran')[0].kgMinta === 55 && /SEADANYA 50 kg NG \(minta 55 kg; karung di belakang bersih 0/.test(U16.patch.kabar)
   && denganCacheSementara(U16.dokumen, function () { var r2 = U('Kosong Satu', 'NG', { jenis: 'kg', kg: '5' }); return !r2.tolak && r2.hitung.dibuka === 1 && !r2.hitung.seadanya && r2.hitung.kg === 5 && wbKarungBelakang('Kosong Satu', 'NG').bukuKg === 0; }), J([AK16.tolak, BK16.tolak, kb16, U16.tolak, U16.hitung, U16.patch && U16.patch.kabar]));
-// tinjauan P42-a (docs/peta-wadah-satu-buku.md §8.5 butir Laba): pindah buku ke buku yang pernah menerima retur karung UTUH menggeser laba bulan retur — mesin beku
-// menilai HPP retur utuh = kg × modal per kg SEKARANG. ANGKA CONTOH = contoh peta: buku P42A menerima 100 kg @12.000, terjual 80 (September), retur utuh 10 kg
-// (September), isi ulang 25 kg dari P42B @11.000 bertanggal 1 Okt → laba September −2.000 (HPP retur 120.000 → 118.000); tanpa retur utuh laba September tetap.
+// SBW-5: wadah BERISI + karung di belakangnya tinggal < 1 karung → '1 karung' dituang SEADANYA; batas menggunung diperiksa dengan kg yang benar-benar dituang
+// (wadah 20 kg + sisa karung 30 kg = 50 ≤ 60), bukan 1 karung penuh (20 + 50 = 70 → dulu DITOLAK "melebihi")
+var U20 = U('Kosong Satu', 'NG', { jenis: 'kg', kg: '20' }); var S5 = U20.tolak ? null : denganCacheSementara(U20.dokumen, function () {
+  return { kb: wbKarungBelakang('Kosong Satu', 'NG').bukuKg, isi: tinggiWadah('Kosong Satu', null).sisaNyataKg, r: U('Kosong Satu', 'NG', { jenis: 'karung' }), lewat: U('Kosong Satu', 'NG', { jenis: 'kg', kg: '45' }) }; });
+ok('SBW-5 tiga ketukan: wadah berisi 20 kg + karung belakang NG tinggal 30 kg, takaran 1 karung → TIDAK ditolak; dituang SEADANYA 30 kg (dibuka 0), isi jadi 50 kg ≤ puncak 60; takar bertanda seadanya + kgMinta 50',
+  !!S5 && S5.kb === 30 && S5.isi === 20 && !S5.r.tolak && S5.r.hitung.seadanya === true && S5.r.hitung.kg === 30 && S5.r.hitung.kgMinta === 50 && S5.r.hitung.isiBaru === 50 && S5.r.hitung.dibuka === 0 && dok(S5.r, 'wadahLiteran')[0].seadanya === true && dok(S5.r, 'wadahLiteran')[0].kgMinta === 50 && /SEADANYA 30 kg NG/.test(S5.r.patch.kabar),
+  J([U20.tolak, S5 && [S5.kb, S5.isi, S5.r.tolak, S5.r.hitung]]));
+ok('SBW-5 tiga ketukan: takaran kg 45 (20 + 45 = 65 > 60, dulu DITOLAK) dengan karung belakang tinggal 30 kg → dituang seadanya 30 kg, isi 50 kg, tidak ditolak',
+  !!S5 && !S5.lewat.tolak && S5.lewat.hitung.seadanya === true && S5.lewat.hitung.kg === 30, J(S5 && [S5.lewat.tolak, S5.lewat.hitung]));
+// tinjauan P42-a → SBW-7 (owner 8 Des 2026; docs/peta-wadah-satu-buku.md §8.5 butir Laba): dulu pindah buku ke buku yang pernah menerima retur karung UTUH
+// menggeser laba bulan retur (mesin beku menilai HPP retur utuh = kg × modal per kg SEKARANG); kini HPP retur dinilai buku SAMPAI hari retur. ANGKA CONTOH =
+// contoh peta: buku P42A menerima 100 kg @12.000, terjual 80 (September), retur utuh 10 kg (September), isi ulang 25 kg dari P42B @11.000 bertanggal 1 Okt →
+// HPP retur September tetap 120.000 dan laba September tetap (dulu −2.000); tanpa retur utuh laba September juga tetap.
 var P42 = [{ koleksi: 'batchMasuk', data: { id: 94201, tanggal: '2026-09-01', jam: '08:00', pemasok: 'P CONTOH', caraBayar: 'tunai', biayaBongkar: 0, merkList: [{ id: '1', merk: 'P42A', satuan: 'kg', totalKg: 100, hargaPerKg: 12000, subtotalHarga: 1200000 }] } },
   { koleksi: 'batchMasuk', data: { id: 94202, tanggal: '2026-09-01', jam: '08:00', pemasok: 'P CONTOH', caraBayar: 'tunai', biayaBongkar: 0, merkList: [{ id: '1', merk: 'P42B', satuan: 'kg', totalKg: 100, hargaPerKg: 11000, subtotalHarga: 1100000 }] } },
   { koleksi: 'penjualan', data: { id: 94203, tanggal: '2026-09-05', jam: '09:00', jenis: 'karung', merkSumber: 'P42A', namaProduk: 'P42A', totalKg: 80, jumlahKarung: 1, hargaTotal: 1040000, hppTotalSaatJual: 960000, caraBayar: 'Tunai' } },
@@ -664,8 +674,39 @@ var P42 = [{ koleksi: 'batchMasuk', data: { id: 94201, tanggal: '2026-09-01', ja
 var geser42 = function (dasar) { return denganCacheSementara(dasar, function () { var L0 = hitungLabaBersihRentang('2026-09-01', '2026-09-30'); var P = wbDokPindah([{ merk: 'P42B', kg: 25 }], 'P42A', { idUnik: function () { return 94205; }, tanggal: '2026-10-01', jam: '08:00' });
   return denganCacheSementara([P], function () { var L1 = hitungLabaBersihRentang('2026-09-01', '2026-09-30'); return { laba: L1.labaBersih - L0.labaBersih, returHpp: [L0.returHpp, L1.returHpp] }; }); }); };
 var g42a = geser42(P42), g42b = geser42(P42.slice(0, 3));
-ok('tinjauan P42-a (peta §8.5 Laba): isi ulang 25 kg @11.000 bertanggal 1 Okt ke buku yang pernah menerima retur karung utuh 10 kg (September) → laba September −2.000 (HPP retur dinilai modal per kg SEKARANG); buku tanpa retur utuh → laba September tetap',
-  g42a.laba === -2000 && g42b.laba === 0, J([g42a, g42b]));
+ok('SBW-7 (dulu tinjauan P42-a, peta §8.5 Laba): isi ulang 25 kg @11.000 bertanggal 1 Okt ke buku yang pernah menerima retur karung utuh 10 kg (September) → HPP retur September tetap 120.000, laba September tetap (dulu −2.000: dinilai modal per kg SEKARANG); buku tanpa retur utuh → laba September tetap',
+  g42a.laba === 0 && g42a.returHpp[0] === 120000 && g42a.returHpp[1] === 120000 && g42b.laba === 0, J([g42a, g42b]));
+// SBW-3 (owner 8 Des 2026; docs/peta-wadah-satu-buku.md §8.5 butir Nilai stok) — tinjauan: peta dulu menyatakan isi ulang ke wadah yang sudah terjual SELALU
+// menggeser Σ nilai stok (rata-rata seumur buku). Sejak SBW-3 buku wadah ikut saklar FIFO: pindah masuk = lapisan baru, tidak menggeser. ANGKA CONTOH = contoh
+// peta: buku 'Wadah P85' menerima 100 kg @12.000 (2 Sep), terjual 80 (5 Sep), isi ulang 25 kg dari merek lain @11.000 (10 Sep).
+var S85 = (function () {
+  var lahir = function (id, m, tanda) { return { koleksi: 'batchMasuk', data: { id: id, tanggal: '2026-09-01', jam: '07:00', pemasok: 'LAHIR BUKU', caraBayar: 'tunai', biayaBongkar: 0, stokAwal: true, lahirBuku: true,
+    merkList: [Object.assign({ id: '1', merk: m, satuan: 'lahir', beratKarung: 0, jumlahKarung: 0, totalKg: 0, hargaPerKg: 0, subtotalHarga: 0 }, tanda)] } }; };
+  var datang = function (id, m, kg, h) { return { koleksi: 'batchMasuk', data: { id: id, tanggal: '2026-09-01', jam: '08:00', pemasok: 'P CONTOH', caraBayar: 'tunai', biayaBongkar: 0, merkList: [{ id: '1', merk: m, satuan: 'kg', totalKg: kg, hargaPerKg: h, subtotalHarga: kg * h }] } }; };
+  var jual = function (id, tgl, kg) { return { koleksi: 'penjualan', data: { id: id, tanggal: tgl, jam: '09:00', jenis: 'literan', merkSumber: 'Wadah P85', dariWadah: 'P85', namaProduk: 'P85', totalKg: kg, jumlahLiter: kg, hargaTotal: kg * 13000, hppTotalSaatJual: kg * 12000, caraBayar: 'Tunai' } }; };
+  var w = function (id, tgl) { return { idUnik: function () { return id; }, tanggal: tgl, jam: '08:00' }; };
+  var coba = function (mulai, kgJual, tglIsi) {
+    var dasar = [{ koleksi: 'aturanToko', data: { id: 'catatStok', tanggal: '2026-08-31', jam: '20:00', modalFifoMulai: mulai } }, lahir(94301, 'Wadah P85', { stokWadah: 'P85' }), lahir(94302, 'Karung wadah P85', { karungWadah: 'P85' }),
+      datang(94303, 'P85A', 100, 12000), datang(94304, 'P85B', 100, 11000)];
+    return denganCacheSementara(dasar, function () {
+      var P1 = wbDokPindah([{ merk: 'P85A', kg: 100 }], 'Wadah P85', w(94305, '2026-09-02'));
+      return denganCacheSementara([P1, jual(94306, '2026-09-05', kgJual)], function () {
+        var v0 = nilai(); var P2 = wbDokPindah([{ merk: 'P85B', kg: 25 }], 'Wadah P85', w(94307, tglIsi || '2026-09-10'));
+        return denganCacheSementara([P2], function () {
+          var st = hitungStokKarungPerMerk()['Wadah P85']; var r = { geser: nilai() - v0, sisa: st.sisaKg, nilaiW: Math.round(st.sisaKg * st.hppTerakhirPerKg), fifo: st.metode === 'fifo' };
+          var v1 = nilai(); var modal25 = Math.round(hppKeluar(st, 25));
+          r.nota = denganCacheSementara([jual(94308, '2026-09-11', 25)], function () { return { modal: modal25, turun: v1 - nilai() }; });
+          var S1 = wbDokPindah([{ merk: 'Wadah P85', kg: 10 }], 'Karung wadah P85', w(94309, '2026-09-11'));
+          r.sisih = denganCacheSementara([S1], function () { var S2 = wbDokPindah([{ merk: 'Karung wadah P85', kg: 10 }], 'Wadah P85', w(94310, '2026-09-12')); return denganCacheSementara([S2], function () { return nilai() - v1; }); });
+          return r; }); }); }); };
+  return { mati: coba('', 80), fifo: coba('2026-09-01', 80), fifoMinus: coba('2026-09-01', 110), matiMinus: coba('', 110), fifoMundur: coba('2026-09-01', 80, '2026-09-01') };
+})();
+ok('SBW-3 peta §8.5 Nilai stok, saklar mati (rata-rata seumur buku): isi ulang 25 kg @11.000 ke buku wadah yang sudah terjual 80 dari 100 kg @12.000 → sisa 45 kg dinilai 531.000, Σ nilai stok naik 16.000',
+  !S85.mati.fifo && S85.mati.geser === 16000 && S85.mati.sisa === 45 && S85.mati.nilaiW === 531000, J(S85.mati));
+ok('SBW-3 peta §8.5 Nilai stok, saklar FIFO nyala: isi ulang yang sama tidak menggeser Σ nilai stok (sisa 45 kg = 20 × 12.000 + 25 × 11.000 = 515.000); modal 25 kg berikutnya di nota 295.000 = turunnya nilai buku; sisih 10 kg ke karung wadah lalu tuang balik tetap',
+  S85.fifo.fifo && S85.fifo.geser === 0 && S85.fifo.nilaiW === 515000 && S85.fifo.nota.modal === 295000 && S85.fifo.nota.turun === 295000 && S85.fifo.sisih === 0, J(S85.fifo));
+ok('SBW-3 peta §8.5 Nilai stok, pengecualian FIFO: buku minus 10 kg (terjual 110) → isi ulang bergeser 10 × (12.000 − 11.000) = 10.000 (saklar mati 22.000); isi ulang bertanggal mundur ke depan antrean yang sudah keluar ikut bergeser',
+  S85.fifoMinus.geser === 10000 && S85.matiMinus.geser === 22000 && S85.fifoMundur.geser !== 0, J([S85.fifoMinus, S85.matiMinus, S85.fifoMundur]));
 print(J({ lulus: lulus, gagal: gagal }));
 """
 
@@ -765,14 +806,44 @@ def cetak_asap(nama, asap):
 
 
 def peta_p42(t):
-    """tinjauan P42-a — docs/peta-wadah-satu-buku.md: §8.5 butir Laba & §8.4 no. 2 menyebut pengecualian retur karung utuh (HPP retur dinilai modal per kg
-    SEKARANG; contohnya = uji jsc di SKENARIO). Kembalikan daftar masalah."""
+    """tinjauan P42-a → SBW-7 (owner 8 Des 2026) — docs/peta-wadah-satu-buku.md: §8.5 butir Laba & §8.4 no. 2 menyebut retur karung utuh TIDAK lagi
+    dikecualikan (HPP retur dinilai modal tersimpan / buku SAMPAI hari retur; contohnya = uji jsc di SKENARIO) dan tidak lagi menyebut pengecualian lama.
+    Kembalikan daftar masalah."""
     out = []
-    if '**Laba**: pindah buku bukan penjualan (HPP tiap penjualan dicatat saat jual), jadi laba tidak bergeser — **kecuali HPP retur karung utuh**' not in t or '`hppTaksiranRetur`' not in t or 'laba September −Rp2.000' not in t:
-        out.append('peta §8.5 butir Laba tidak menyebut pengecualian retur karung utuh (HPP retur dinilai modal per kg sekarang) atau contohnya')
-    if 'laba wajib\n   sama — **kecuali buku tujuan pernah menerima retur karung utuh**' not in t: out.append('peta §8.4 no. 2 masih mewajibkan laba sama tanpa pengecualian retur karung utuh')
+    if '**Laba**: pindah buku bukan penjualan (HPP tiap penjualan dicatat saat jual), jadi laba tidak bergeser — **termasuk HPP retur karung utuh**' not in t or '`hppTaksiranRetur`' not in t or 'HPP retur September tetap 120.000' not in t or 'laba September tetap (dulu −Rp2.000)' not in t:
+        out.append('peta §8.5 butir Laba tidak menyebut bahwa retur karung utuh ikut tidak bergeser (SBW-7: buku sampai hari retur) atau contohnya')
+    if 'laba wajib\n   sama — termasuk buku tujuan yang pernah menerima retur karung utuh' not in t: out.append('peta §8.4 no. 2 tidak menyebut buku yang pernah menerima retur karung utuh (SBW-7)')
+    if '**kecuali HPP retur karung utuh**' in t or '**kecuali buku tujuan pernah menerima retur karung utuh**' in t: out.append('peta masih menyebut pengecualian lama retur karung utuh (laba bergeser) — sudah dicabut SBW-7')
     return out
 
+
+def peta_sbw3(t, catat):
+    """SBW-3 (owner 8 Des 2026) — tinjauan: docs/peta-wadah-satu-buku.md §8.5 butir Nilai stok (& §8.4 no. 2) dulu menyatakan pindah buku ke buku yang sudah
+    terjual SELALU menggeser Σ nilai stok (rata-rata seumur buku); sejak buku wadah ikut saklar FIFO itu hanya berlaku saat saklar MATI. Komentar nilaiAlokasi
+    (stok-catat-logika.js ccSusunWadah) dulu menulis "wadah = rata-rata". Contoh peta = blok SBW-3 di SKENARIO. Kembalikan daftar masalah."""
+    out = []
+    i = t.find('- **Nilai stok (neraca)**'); j = t.find('\n- ', i + 1) if i >= 0 else -1
+    butir = t[i:j] if i >= 0 and j > i else ''; rata = ' '.join(butir.split())
+    if ('**Saklar FIFO nyala**' not in butir or 'Σ nilai stok **tidak bergeser** saat pindah buku masuk' not in rata or '**|S| × (h − s)**' not in rata
+            or 'pindahan yang tanggalnya **mundur**' not in rata):
+        out.append('peta §8.5 butir Nilai stok tidak menyebut bahwa saklar FIFO nyala tidak menggeser Σ nilai stok (SBW-3) beserta pengecualian buku minus / tanggal mundur')
+    f, m, r = butir.find('**Saklar FIFO nyala**'), butir.find('**Saklar mati**'), butir.find('−k × t × (s − a) ÷ (T + k)')
+    if r < 0 or not (0 <= f < m < r): out.append('peta §8.5 butir Nilai stok menyatakan rumus geser rata-rata tanpa syarat "saklar mati" (SBW-3)')
+    if ('Saklar FIFO nyala → sisa 45 kg dinilai Rp515.000, Σ nilai stok tetap' not in rata or '5 × 11.000 = Rp295.000 = turunnya nilai buku' not in rata
+            or 'FIFO bergeser 10 × (12.000 − 11.000) = Rp10.000 (saklar mati Rp22.000)' not in rata):
+        out.append('peta §8.5 butir Nilai stok tanpa contoh saklar FIFO (tetap 515.000, nota 295.000, minus 10.000) — contohnya = blok SBW-3 di SKENARIO')
+    if 'saklar FIFO nyala: tidak bergeser, kecuali buku minus / pindahan bertanggal mundur' not in ' '.join(t.split()):
+        out.append('peta §8.4 no. 2 masih menyatakan pindah ke buku yang sudah terjual selalu menggeser Σ nilai (SBW-3: hanya saklar mati)')
+    if 'wadah & saklar mati = kg × modal rata-rata' in catat or "buku 'Wadah …' sejak SBW-3" not in catat:
+        out.append('komentar nilaiAlokasi (stok-catat-logika.js ccSusunWadah) masih menyatakan selisih wadah dinilai rata-rata (SBW-3: buku wadah ikut FIFO)')
+    return out
+
+
+# SBW-5: urutan di panel tiga ketukan — kgTuang (seadanya) lahir SEBELUM isiBaru / lewat, dan isiBaru memakai kgTuang
+PANEL_SBW5 = ("const seadanya = !!(kg > 0 && KBk && KBk.bukuKg + 0.004 < kg); const kgTuang = seadanya ? Math.round(KBk.bukuKg * 100) / 100 : kg;\n"
+              "  // SBW-5: batas menggunung diperiksa dengan kg yang BENAR-BENAR dituang (seadanya = sisa karung di belakang), sama dengan wbSusunIsiUlangTiga\n"
+              "  const isiBaru = kgTuang > 0 ? Math.round((nyata.sisaNyataKg + kgTuang) * 100) / 100 : 0; const lewat = isiBaru > atur.puncakKg + 0.0001;")
+PANEL_SBW5_RUSAK = [("const isiBaru = kgTuang > 0 ? Math.round((nyata.sisaNyataKg + kgTuang) * 100) / 100 : 0;", "const isiBaru = kg > 0 ? Math.round((nyata.sisaNyataKg + kg) * 100) / 100 : 0;")]
 
 RUSAK = {
     '39b-15: cocokkan wadah pas (dariCocok) tidak menyegarkan umur buku khusus': ("  ambilWadahLiteran().forEach((x) => { if (!x || !x.dariCocok) return;", "  [].forEach((x) => { if (!x || !x.dariCocok) return;"),
@@ -788,6 +859,8 @@ RUSAK = {
     '39b-5: umur adukan di wadah belum aktif tidak menunggu wadahnya dihitung': ("if (!isiW[W]) delete terakhir['karung|' + k]; else if (isiW[W] < terakhir['karung|' + k]) terakhir['karung|' + k] = isiW[W];", "return;"),
     '39b-5 H2: selisih buku−catatan dipotong di tiap tempat': ("krH - (keduaE ? b.karungCatatan : b.karungSistem)", "krH - b.karungSistem"),
     '39b-5 H3: kolam yang ditutup tetap dapat baris': (".filter((lok) => !kolamDitutup(kunci, lok))", ".filter(Boolean)"),
+    'SBW-7: HPP retur utuh dinilai buku SEKARANG lagi (isi ulang sesudahnya menggeser laba bulan retur)': ("    if (r.tanggal) { stokKrg = ingatStokKarung(r.tanggal); stokKem = ingatStokKemasan(r.tanggal); }\n", ""),
+    'SBW-3 (peta §8.5 Nilai stok): buku wadah dilewati FIFO lagi — isi ulang ke wadah yang sudah terjual menggeser Σ nilai stok walau saklar nyala': ("  Object.keys(hasil).forEach((merk) => {\n    const h = hasil[merk];", "  Object.keys(hasil).forEach((merk) => {\n    if (/^Wadah /.test(String(merk))) return;\n    const h = hasil[merk];"),
     '39b-5 H5: karung kedua memakai jatah susut wajar wadah': ("b.jenis === 'karung' ? ckB2(Math.abs(b.karungSistem || 0) * atur.batasSelisih / 100) : ", ""),
     '39b-5 H6: kalimat kembalikan menyebut catatan, bukan buku': ("berbuku ? 'buku karung belakang ' + wdKG(bukuKB) + ' dipindah balik ke buku ' + nama + (bedaKB ? ' (catatan karungnya ±' + wdKG(k.sisaKg) + ' — selisihnya ketahuan saat tumpukan ' + nama + ' dicocokkan)' : '') : 'sisanya '", "'sisanya '"),
     '39b-5 S5: samakan adukan kedua memindah karung terdepan': ("bwS && bwS.jenis !== 'wadah' && karungUntukWadah(di).merk !== merk ? { diamSlot: true }", "bwS && bwS.jenis === 'belakang' && karungUntukWadah(di).merk !== merk ? { diamSlot: true }"),
@@ -865,7 +938,8 @@ RUSAK = {
     'hapus tidak mencatat susut buku karung belakang (buku 50 kg hilang diam-diam)': ("  if (Math.abs(buku) > 0.004) {\n    if (Math.abs(buku) > 0.5 && !yakin) return", "  if (false) {\n    if (Math.abs(buku) > 0.5 && !yakin) return"),
     'kembalikan karung berbuku tidak memindah bukunya balik ke merek asal': ("if (berbuku && bukuKB > 0.004) dokumen.push(wbDokPindah(", "if (false) dokumen.push(wbDokPindah("),
     'sisa karung yang kurang satu takar ditambal dari karung baru (tidak dihabiskan dulu) — panel − / +': ("const seadanya = k.diketahui && k.sisaKg > 0.004 && k.sisaKg + 0.004 < kgMinta; const kg = seadanya ? wdB2(k.sisaKg) : kgMinta;", "const seadanya = false; const kg = kgMinta;"),
-    'sisa karung belakang yang kurang dari yang diminta ditambal dari karung baru — tiga ketukan': ("const seadanya = KB.bukuKg > 0.004 && KB.bukuKg + 0.004 < kg; const kgMinta = kg; if (seadanya) { kg = wbB2(KB.bukuKg); isiBaru = wbB2(tw.sisaNyataKg + kg); }", "const seadanya = false; const kgMinta = kg;"),
+    'sisa karung belakang yang kurang dari yang diminta ditambal dari karung baru — tiga ketukan': ("const kgMinta = kg; const seadanya = KB.bukuKg > 0.004 && KB.bukuKg + 0.004 < kg; if (seadanya) kg = wbB2(KB.bukuKg);", "const kgMinta = kg; const seadanya = false;"),
+    'SBW-5: batas menggunung diperiksa dengan 1 karung penuh sebelum seadanya (tiga ketukan)': ("const isiBaru = wbB2(tw.sisaNyataKg + kg);\n  if (isiBaru > A.puncakKg + 0.0001) return { tolak: 'Kalau dituang '", "const isiBaru = wbB2(tw.sisaNyataKg + kg);\n  if (wbB2(tw.sisaNyataKg + kgMinta) > A.puncakKg + 0.0001) return { tolak: 'Kalau dituang '"),
     # audit 39b no. 1: cek tutup toko = hari dagang (sebelum jam 12 = kemarin)
     'cek wadah sebelum jam 12 dihitung hari kalender (cek tutup lewat tengah malam jatuh ke hari baru)': ("if (String(d.jam || '') >= '12:00' || !d.jam) return String(d.tanggal || '');", "if (true) return String(d.tanggal || '');"),
     # akses.js (rules v5 di perangkat)
@@ -882,21 +956,40 @@ if __name__ == '__main__':
     if '--kontrol' in sys.argv:
         kode = 0
         peta = open(os.path.join(AKAR, 'docs', 'peta-wadah-satu-buku.md'), encoding='utf-8').read()
-        for nama, isi in [('P42-a peta: butir Laba kembali "laba tidak bergeser" tanpa pengecualian', peta.replace(' — **kecuali HPP retur karung utuh**', '; ', 1)),
-                          ('P42-a peta: §8.4 no. 2 kembali "laba wajib sama"', peta.replace(' — **kecuali buku tujuan pernah menerima retur karung utuh**', '', 1))]:
+        for nama, isi in [('SBW-7 peta: butir Laba kembali ke pengecualian lama (HPP retur karung utuh bergeser)', peta.replace(' — **termasuk HPP retur karung utuh**', ' — **kecuali HPP retur karung utuh**', 1)),
+                          ('SBW-7 peta: §8.4 no. 2 kembali ke pengecualian lama', peta.replace(' — termasuk buku tujuan yang pernah menerima retur karung utuh', ' — **kecuali buku tujuan pernah menerima retur karung utuh**', 1)),
+                          ('SBW-7 peta: contoh butir Laba kembali "laba September −Rp2.000"', peta.replace('laba September tetap (dulu −Rp2.000)', 'laba September −Rp2.000', 1))]:
             g = peta_p42(isi) if isi != peta else []
             print(('BERBUNYI ' if g else 'DIAM!!   ') + nama + ' → ' + (g[0][:140] if g else '-'))
             if not g: kode = 3
+        catat = open(os.path.join(AKAR, 'baru', 'js', 'layar', 'stok-catat-logika.js'), encoding='utf-8').read()
+        for nama, (tp, tc) in [('SBW-3 peta: saklar FIFO nyala kembali "menggeser" Σ nilai stok', (peta.replace('Σ nilai stok **tidak bergeser** saat pindah buku masuk', 'Σ nilai stok bergeser saat pindah buku masuk', 1), catat)),
+                               ('SBW-3 peta: rumus geser rata-rata kehilangan syarat "saklar mati"', (peta.replace('  - **Saklar mati** (juga buku', '  - (juga buku', 1), catat)),
+                               ('SBW-3 peta: contoh saklar FIFO hilang (tinggal contoh rata-rata)', (peta.replace('Saklar FIFO nyala → sisa\n    45 kg dinilai Rp515.000', 'Sisa\n    45 kg', 1), catat)),
+                               ('SBW-3 peta: §8.4 no. 2 kembali "pindah ke buku yang sudah terjual menggeser Σ nilai" tanpa syarat', (peta.replace('saklar FIFO nyala: tidak bergeser, kecuali buku minus / pindahan bertanggal mundur', 'selalu', 1), catat)),
+                               ('SBW-3 komentar: nilaiAlokasi kembali menulis "wadah & saklar mati = kg × modal rata-rata"', (peta, catat.replace("selisih tiap buku berlapis — merek karung, dan buku 'Wadah …' sejak SBW-3 (owner 8 Des 2026) — = irisan isi terlama", 'selisih merek karung = irisan karung terlama; wadah & saklar mati = kg × modal rata-rata', 1)))]:
+            g = peta_sbw3(tp, tc) if (tp, tc) != (peta, catat) else ['(kontrol basi)']
+            basi = (tp, tc) == (peta, catat)
+            print(('KONTROL BASI  ' if basi else 'BERBUNYI ' if g else 'DIAM!!   ') + nama + ' → ' + (g[0][:140] if g else '-'))
+            if basi or not g: kode = 3
         for nama, (a, b) in RUSAK.items():
             if js.count(a) != 1: print('KONTROL BASI  ' + nama + ' (jangkar ' + str(js.count(a)) + '×)'); kode = 3; continue
             l, g, _ = utama(js.replace(a, b), False)
             print(('BERBUNYI ' if g else 'DIAM!!   ') + nama + ' → ' + (g[0][:140] if g else '-'))
             if not g: kode = 3
+        # SBW-5 (statis panel): batas menggunung di pratinjau dihitung dari kg penuh lagi → pemeriksaan statis berbunyi
+        panel = open(os.path.join(AKAR, 'baru/js/layar/wadah-panel.js'), encoding='utf-8').read()
+        for a, b in PANEL_SBW5_RUSAK:
+            if panel.count(a) != 1: print('KONTROL BASI  SBW-5 panel (jangkar ' + str(panel.count(a)) + '×)'); kode = 3; continue
+            rusak = panel.replace(a, b); bunyi = PANEL_SBW5 not in rusak
+            print(('BERBUNYI ' if bunyi else 'DIAM!!   ') + 'SBW-5 panel: lewat dihitung dari 1 karung penuh (bukan kg seadanya)')
+            if not bunyi: kode = 3
         sys.exit(kode)
     l, g, asap = utama(js, True)
     # putaran 39c — statis layar: deretan 8 slot & hapus di stok.js, peringatan dua ketukan di wadah-panel.js, 4 kolom di Mac (stok.css)
     for nama, berkas, wajib in [('stok.js: deretan satu slot per wadah + slot kosong + hapus karung habis', 'baru/js/layar/stok.js', ['L.slotKarungWadah()', 'data-aksi="drKosong"', 'data-aksi="drHapus"', 'petak-wadah deretan-slot', 'L.karungLepasDeretan()']),
                                 ('wadah-panel.js: karung baru dari tumpukan minta ketukan kedua (tiga ketukan & catat); sisa karung dituang seadanya dulu', 'baru/js/layar/wadah-panel.js', ['yakinBuka', "karung dari tumpukan?'", 'r.hitung.dibuka > 0 && !d.yakinBuka', 'x.bukaKarung || 0), 0) : 0;', "'ISI ULANG · seadanya '", 'dituang SEADANYA']),
+                                ('SBW-5 wadah-panel.js blokTiga: seadanya dihitung DULU, batas menggunung (lewat) dari kg yang benar-benar dituang', 'baru/js/layar/wadah-panel.js', [PANEL_SBW5]),
                                 ('audit 39b no. 1: K5 (uang.js) & lembar Cek wadah (jual.js) memakai tanggal tutup (lewat tengah malam = hari kemarin)', 'baru/js/layar/uang.js', ['const isoTutup = () => tanggalTutupAktif(kini());', 'WB.wbCekHari(isoTutup())', 'LEMBAR TUTUP HARI<br>${tanggalPendek(isoTutup())}', 'data-k="k5-lewat-malam"']),
                                 ('audit 39b no. 5: Cocokkan › Wadah literan — baris karung berbuku sendiri (satu isian kg), tercatat = buku, catatan disebut; hitungan karung wadah ikut dibersihkan sesudah simpan', 'baru/js/layar/stok.js', ["kunci.indexOf('karungKhusus|') === 0 ? 'wadah'", 'const panelKarung = (b) =>', "(b.jenis === 'karung' ? panelKarung(b) : panelWadah(b))", 'if (b.kunciKarung) delete sisa[b.kunciKarung];', ' · tercatat = bukunya']),
                                 ('audit 39b no. 7: panel − / + menyebut karung sisihan / kemasan adukan yang KOSONG (tidak ada karung baru untuknya)', 'baru/js/layar/wadah-panel.js', ["k && (k.bukaKarung || k.habisKhusus) ? 'awas-teks'", "(k && k.habisKhusus ? ' — KOSONG: '"]),
@@ -909,6 +1002,9 @@ if __name__ == '__main__':
         else: l += 1
     m42 = peta_p42(open(os.path.join(AKAR, 'docs', 'peta-wadah-satu-buku.md'), encoding='utf-8').read())
     if m42: g.extend('statis P42-a · ' + x for x in m42)
+    else: l += 1
+    ms3 = peta_sbw3(open(os.path.join(AKAR, 'docs', 'peta-wadah-satu-buku.md'), encoding='utf-8').read(), open(os.path.join(AKAR, 'baru', 'js', 'layar', 'stok-catat-logika.js'), encoding='utf-8').read())
+    if ms3: g.extend('statis SBW-3 · ' + x for x in ms3)
     else: l += 1
     print('WADAH SATU BUKU PER KOTAK (kotak pasir): %d lulus · %d gagal' % (l, len(g)))
     for x in g: print('   ✗ ' + x)

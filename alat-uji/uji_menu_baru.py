@@ -15,7 +15,8 @@ SINI = os.path.dirname(os.path.abspath(__file__)); AKAR = os.path.abspath(os.pat
 sys.path.insert(0, SINI)
 import bundel_baru  # noqa: E402
 JSC = '/System/Library/Frameworks/JavaScriptCore.framework/Versions/Current/Helpers/jsc'
-MODUL = bundel_baru.MODUL_DATA + ['baru/js/inti/format.js', 'baru/js/layar/pelanggan-logika.js', 'baru/js/layar/bon-logika.js', 'baru/js/layar/bon-pemasok-logika.js', 'baru/js/layar/uang-logika.js', 'baru/js/data/akses.js', 'baru/js/layar/nego-logika.js', 'baru/js/layar/wadah-jual-logika.js', 'baru/js/layar/sistem-logika.js', 'baru/js/layar/menu-logika.js']
+MODUL = bundel_baru.MODUL_DATA + ['baru/js/inti/format.js', 'baru/js/layar/pelanggan-logika.js', 'baru/js/layar/bon-logika.js', 'baru/js/layar/bon-pemasok-logika.js', 'baru/js/layar/uang-logika.js', 'baru/js/data/akses.js', 'baru/js/layar/nego-logika.js', 'baru/js/layar/wadah-jual-logika.js', 'baru/js/layar/sistem-logika.js', 'baru/js/layar/menu-logika.js',
+         'baru/js/data/riwayat-setelan.js']   # sistem-lonceng-T1 · betulkan: pencatat riwayat setelan (firebase.js) untuk dokumen Peran yang ikut ditulis Aturan pengingat
 def kunci_jam(iso):
     return ("var __RealDate = Date; var __KINI = new __RealDate('%s').getTime();\n"
             "Date = function (a, b, c, d, e, f, g) { if (!(this instanceof Date)) return new __RealDate(__KINI).toString(); if (arguments.length === 0) return new __RealDate(__KINI); if (arguments.length === 1) return new __RealDate(a); return new __RealDate(a, b, c === undefined ? 1 : c, d || 0, e || 0, f || 0, g || 0); };\n"
@@ -126,6 +127,20 @@ ok('39b-38 tanya laba & laci Laporan dengan LEBIH 40.000 (15 Sep): angka = laba 
     return t.angka === RP(LB.labaBersih + 40000) && /± lebih\/kurang kas Rp40\.000/.test(t.sub) && b.sub.indexOf('laba bersih bulan ini sampai hari ini ' + RP(LB.labaBersih + 40000)) >= 0; }),
   J(denganCacheSementara(TH38, function () { return susunTanya(KINI).find(function (x) { return x.id === 'laba'; }); })));
 ok('tanya piutang: angka = mesin; menyebut jumlah nama & macet; tanya lantai: merek paling tipis IR42 Select −Rp200/kg, 1 merek di bawah modal, AWAS', tq('piutang').angka === RP(totalPI) && /nama\./.test(tq('piutang').sub) && /macet/.test(tq('piutang').sub) && tq('lantai').angka === '−Rp200/kg' && /IR42 Select/.test(tq('lantai').sub) && /1 merek sudah berdiri di bawah modalnya/.test(tq('lantai').sub) && tq('lantai').awas, J([tq('piutang'), tq('lantai')]));
+// PRM-12 (sisa bug 4 Des 2026): kalimat Menu › Tanya menyebut SUMBER angka yang dipakai — tempo dari tempoPemasok (kartu > tempo umum), tanggal DASAR bon yang
+// bergulir (kedatangan terakhir), dan modal FIFO (karung berikutnya) vs rata-rata menurut saklar. Angkanya tidak berubah, hanya kalimatnya.
+var KARTU_P12 = { koleksi: 'pemasokCatatan', data: { id: 'cv padi jaya', nama: 'CV Padi Jaya', kontak: '', catatan: '', orang: '', tempo: 14, bonLamaBergulir: false } };
+var P12A = denganCacheSementara([KARTU_P12], function () { return susunTanya(KINI).find(function (t) { return t.id === 'jatuh'; }); });
+ok('PRM-12 jatuh: kartu CV Padi Jaya tempo 14 → bon 20 Agu jatuh 3 Sep DAN kalimatnya "tempo 14 hari (kartu pemasok) → sudah lewat 16 hari" (bukan tempo Atur pencatatan stok); tanpa kartu: "tempo umum 21 hari"',
+  P12A.angka === '3 Sep 2026' && /dari 20 Agu 2026 — tempo 14 hari \(kartu pemasok\) → sudah lewat 16 hari/.test(P12A.sub) && !/Atur pencatatan stok/.test(P12A.sub) && /dari 20 Agu 2026 — tempo umum 21 hari/.test(tq('jatuh').sub) && !/Atur pencatatan stok/.test(tq('jatuh').sub), J([P12A, tq('jatuh')]));
+var KARTU_P12B = { koleksi: 'pemasokCatatan', data: { id: 'ud beras makmur', nama: 'UD Beras Makmur', kontak: '', catatan: '', orang: '', tempo: 3, bonLamaBergulir: true } };
+var P12B = denganCacheSementara([LAMA_F1, KARTU_P12B], function () { return susunTanya(KINI).find(function (t) { return t.id === 'jatuh'; }); });
+ok('PRM-12 jatuh bon lama BERGULIR (kartu tempo 3, kedatangan terakhir 1 Sep): jatuh 4 Sep dan kalimatnya menyebut dasar 1 Sep + "bon 1 Jul 2026 bergulir ikut kedatangan terakhir" + tempo kartu',
+  P12B.angka === '4 Sep 2026' && /Bon UD Beras Makmur Rp5\.000\.000 dari 1 Sep 2026 \(bon 1 Jul 2026 bergulir ikut kedatangan terakhir\) — tempo 3 hari \(kartu pemasok\) → sudah lewat 15 hari/.test(P12B.sub), J(P12B));
+var FIFO_P12 = { koleksi: 'aturanToko', data: { id: 'catatStok', tempoHari: 21, minKarung: 60, batasSelisih: 3, ambangSusutPositif: 250000, modalFifoMulai: '2026-08-01' } };
+var P12C = denganCacheSementara([FIFO_P12], function () { return susunTanya(KINI).find(function (t) { return t.id === 'lantai'; }); });
+ok('PRM-12 lantai: saklar FIFO nyala (catatStok.modalFifoMulai) → "di atas modal karung berikutnya (FIFO)", angka tetap −Rp200/kg; saklar mati → "di atas modal rata-rata" tanpa kata FIFO',
+  P12C.angka === '−Rp200/kg' && /IR42 Select \(untung −Rp200\/kg di atas modal karung berikutnya \(FIFO\)\)/.test(P12C.sub) && !/rata-rata/.test(P12C.sub) && /di atas modal rata-rata\)/.test(tq('lantai').sub) && !/FIFO/.test(tq('lantai').sub), J([P12C, tq('lantai')]));
 ok('tanya jam: margin 30 hari terbesar jam 16 (160.000 + 90.000 + 80.000 + 130.000 = 460.000 dari 4 baris), kedua jam 09 (90.000)', tq('jam').angka === '16:00' && /Rp460.000 dari 4 baris/.test(tq('jam').sub) && /Kedua: 09:00 \(Rp90.000\)/.test(tq('jam').sub), J(tq('jam')));
 var tJ = denganCacheSementara([{ koleksi: 'penjualan', data: { id: 399, tanggal: '2026-09-18', jam: '10:05', jenis: 'kasir_darurat_nominal', hargaTotal: 900000, caraBayar: 'Tunai', namaPelanggan: '' } }], function () { return susunTanya(KINI).find(function (x) { return x.id === 'jam'; }); });
 ok('LBH-5 / PRM-6 tanya jam: karcis kasir darurat belum dirinci (tanpa modal) TIDAK dihitung untung penuh — jam 16 tetap teratas, disebut "1 baris tanpa modal (Rp900.000 …) tidak ikut"', tJ.angka === '16:00' && /Rp460\.000 dari 4 baris/.test(tJ.sub) && /1 baris tanpa modal \(Rp900\.000, mis\. karcis darurat belum dirinci\) tidak ikut\./.test(tJ.sub), J(tJ));
@@ -216,6 +231,13 @@ ok('39b-19 tinjauan v2: retur hari ini di toko senilai penjualannya → omzet ha
   J(denganCacheSementara([{ koleksi: 'retur', data: { id: 'rtLk3', tanggal: '2026-09-19', jam: '09:30', nominalRefund: LP.lapor[0].omzetHari, kondisi: 'utuh' } }], function () { var L3 = ssLaporLokasi(KINI).lapor[0]; return [L3.omzetHari, L3.notaHari, L3.notaBulan]; })));
 ok('pindah stok: tanpa merek / kg / pengantar / melebihi stok DITOLAK menyebut sebabnya; sah → DUA dokumen (keluar di asal, masuk di tujuan) satu pasangan, buku tidak disentuh', /Pilih mereknya/.test(susunPindahStok('', 'toko', 'gudang', 10, 'Ben', W).tolak) && /Ketik berapa kg/.test(susunPindahStok('Angsa', 'toko', 'gudang', '', 'Ben', W).tolak) && /Siapa yang mengantar/.test(susunPindahStok('Angsa', 'toko', 'gudang', 10, 'Udin', W).tolak) && /Cuma ada/.test(susunPindahStok('Angsa', 'toko', 'gudang', 999999, 'Ben', W).tolak)
   && (function () { var r = susunPindahStok('Angsa', 'toko', 'gudang', 50, 'Ben', W); return r.dokumen && r.dokumen.length === 2 && r.dokumen[0].data.tipe === 'keluar' && r.dokumen[0].data.lokasi === 'toko' && r.dokumen[1].data.tipe === 'masuk' && r.dokumen[1].data.lokasi === 'gudang' && r.dokumen[1].data.pasangan === r.dokumen[0].data.id && r.dokumen.every(function (d) { return d.koleksi === 'pindahStok'; }); })(), J(susunPindahStok('Angsa', 'toko', 'gudang', 50, 'Ben', W)));
+// PRM-11 (sisa bug 4 Des 2026): asal & tujuan yang MENYALA sebagai bawaan di Menu › Lokasi › Pindah stok = yang DIKIRIM PINDAHKAN (dulu pilihan mentah ''
+// terkirim → "Lokasi asal / tujuan tidak dikenal" walau dua tombol sudah tampak terpilih)
+var PB0 = ssPindahBawaan({ merk: 'Angsa', dari: '', ke: '', kg: '10', pengantar: 'Ben' }), PB1 = ssPindahBawaan({ dari: 'gudang', ke: '' }), PB2 = ssPindahBawaan({ dari: 'gudang', ke: 'gudang' }), PB3 = ssPindahBawaan({ dari: 'entah', ke: 'hilang' });
+var PB4 = denganCacheSementara([{ koleksi: 'aturanToko', data: { id: 'lokasi', daftar: [{ id: 'toko', nama: 'Toko Contoh', alamat: '', utama: true }], pengantar: ['Ben'] } }], function () { return ssPindahBawaan({ dari: '', ke: '' }); });
+ok('PRM-11 pindah stok: bawaan kosong = toko → gudang dan PINDAHKAN dengan bawaan itu DITERIMA (pilihan mentah \'\' tetap ditolak); asal gudang → tujuan toko; tujuan gudang lalu asal gudang → tujuan toko; lokasi tak dikenal → bawaan; satu lokasi → tujuan kosong',
+  PB0.dari === 'toko' && PB0.ke === 'gudang' && !!susunPindahStok('Angsa', PB0.dari, PB0.ke, 10, 'Ben', W).dokumen && /tidak dikenal/.test(susunPindahStok('Angsa', '', '', 10, 'Ben', W).tolak)
+  && PB1.dari === 'gudang' && PB1.ke === 'toko' && PB2.dari === 'gudang' && PB2.ke === 'toko' && PB3.dari === 'toko' && PB3.ke === 'gudang' && PB4.dari === 'toko' && PB4.ke === '', J([PB0, PB1, PB2, PB3, PB4]));
 ok('jadikan utama: gudang → dokumen lokasi dengan tepat satu utama; utama sekarang ditolak', susunJadikanUtama('gudang', W).dokumen[0].data.daftar.filter(function (l) { return l.utama; }).length === 1 && susunJadikanUtama('gudang', W).dokumen[0].data.daftar[1].utama && !!susunJadikanUtama('toko', W).tolak);
 ok('atur lokasi: dua utama DITOLAK; tanpa utama DITOLAK; menghapus gudang yang masih berisi 200 kg DITOLAK; nama kosong DITOLAK', /tepat satu/.test(susunAturSistem('lokasi', { daftar: [{ id: 'toko', nama: 'A', utama: true }, { id: 'gudang', nama: 'B', utama: true }] }, W).tolak) && /tepat satu/.test(susunAturSistem('lokasi', { daftar: [{ id: 'toko', nama: 'A', utama: false }] }, W).tolak) && /Masih ada 200 kg/.test(susunAturSistem('lokasi', { daftar: [{ id: 'toko', nama: 'Toko', utama: true }] }, W).tolak) && /belum bernama/.test(susunAturSistem('lokasi', { daftar: [{ id: 'toko', nama: '', utama: true }] }, W).tolak));
 ok('atur perangkat: Owner tidak bisa dihapus dari pencatat; batas antrean 0 ditolak; sah → dokumen aturanToko/perangkat', /Owner tidak bisa dihapus/.test(susunAturSistem('perangkat', { pemegang: ['Ben'] }, W).tolak) && /batasAntre harus/.test(susunAturSistem('perangkat', { batasAntre: 0 }, W).tolak) && susunAturSistem('perangkat', { batasAntre: 45, pemegang: ['Owner', 'Ben', 'Hana'] }, W).dokumen[0].data.pemegang.length === 3);
@@ -239,6 +261,80 @@ ok('pengingat pajak: jenis baru "Setoran PPh final bulan lalu" (H-3, penerima Ow
   SS_JENIS_PENGINGAT.some(function (j) { return j.id === 'pajak' && j.kunci === 'hariPajak'; }) && ssAtur('pengingat').hariPajak === 3 && J(ssAtur('pengingat').ke.pajak) === '["Owner"]' && pp && pp.sisa === 2 && PGP.aktif.some(function (p) { return p.id === 'pajak|2026-08'; })
   && !ssPengingat(KINI, LOKAL).sumber.some(function (p) { return p.jenis === 'pajak'; }) && !ssPengingat(KINI, Object.assign({}, LOKAL, { pajak: [Object.assign({}, LP_PJ.pajak[0], { jatuh: '2026-09-25' })] })).aktif.some(function (p) { return p.jenis === 'pajak'; })
   && /hariPajak/.test(susunAturSistem('pengingat', { hariPajak: 30 }, W).tolak || ''), J(pp));
+// ---- SL-5 (sisa bug 4 Des 2026): nama pelanggan bergaris miring ("Pak/Bu …") → id pengingat = nama dokumen keadaan TANPA '/' (Firestore menolak alamat bersegmen ganjil)
+var SL5_JUAL = { koleksi: 'penjualan', data: { id: 9811, tanggal: '2026-09-15', jam: '09:00', namaPelanggan: 'Pak/Bu Contoh', caraBayar: 'Kredit', jenis: 'karung', merkSumber: 'Angsa', namaProduk: 'Angsa (karung utuh)', jumlahKarung: 1, beratKarungAcuan: 50, totalKg: 50, hargaTotal: 250000, hppTotalSaatJual: 200000, oleh: 'Owner' } };
+var SL5_TAGIH = { koleksi: 'tagihPelanggan', data: { id: 'tg-sl5', kunci: 'pak/bu contoh', nama: 'Pak/Bu Contoh', tanggal: '2026-09-16', jam: '10:00', janji: '2026-09-18', sisa: 250000 } };
+var SL5_GD = { id: 'kemasan|5kg/contoh|2026-09-19', jenis: 'kemasan', kunci: '5kg/contoh', teks: 'Kemasan contoh', siapa: 'gudang', jatuh: '2026-09-19', n: 0, ket: 'contoh' };
+var SL5 = denganCacheSementara([SL5_JUAL, SL5_TAGIH], function () {
+  var L5 = Object.assign({}, LOKAL, { gudang: [SL5_GD] }); var S = ssSumberPengingat(KINI, L5);
+  var j = S.find(function (p) { return p.jenis === 'janji' && p.kunci === 'pak/bu contoh'; }); var g = S.find(function (p) { return p.jenis === 'kemasan'; });
+  var P = ssPengingat(KINI, L5).sumber.find(function (p) { return p.jenis === 'janji' && p.kunci === 'pak/bu contoh'; });
+  var R = P ? susunSelesaiPengingat(P, 'sudah bayar', W) : null; var d = R && R.dokumen ? R.dokumen[0].data : null;
+  var sesudah = d ? denganCacheSementara([{ koleksi: 'pengingat', data: d }], function () { var Q = ssPengingat(KINI, L5).sumber.find(function (p) { return p.id === d.id; }); return Q ? Q.selesai : 'hilang'; }) : 'tanpa dokumen';
+  return { id: j ? j.id : null, gid: g ? g.id : null, gAsli: SL5_GD.id, dokId: d ? d.id : null, kunci: d ? d.kunci : null, sesudah: sesudah, darto: S.some(function (p) { return p.id === 'janji|pak darto|2026-09-17'; }) };
+});
+ok('SL-5 "Pak/Bu Contoh" berjanji bayar: id pengingat & id dokumen SELESAI tanpa garis miring (janji|pak∕bu contoh|…), dokumen keadaannya terbaca lagi = selesai; kunci pelanggan di dokumen tetap asli; '
+  + 'pengingat lokal.gudang bergaris miring ikut diganti TANPA mengubah objek asalnya; id tanpa garis miring (Pak Darto) tetap',
+  SL5.id === 'janji|pak∕bu contoh|2026-09-18' && SL5.dokId === SL5.id && SL5.dokId.indexOf('/') < 0 && SL5.kunci === 'pak/bu contoh' && SL5.sesudah === true
+  && SL5.gid === 'kemasan|5kg∕contoh|2026-09-19' && SL5.gAsli === 'kemasan|5kg/contoh|2026-09-19' && SL5.darto === true, J(SL5));
+// ---- sistem-lonceng-T1 (sisa bug 4 Des 2026; owner 4 Des: "salinan kecil tanpa rules"): tablet tidak boleh membaca aturanToko/pengingat → Aturan pengingat owner
+// ikut menulis SALINAN kecilnya (jenis tablet saja) ke aturanToko/peran.pengingatTablet, dokumen yang dibaca tablet. Lonceng tablet = ssPengingat + saringan
+// app.js pengingatLonceng (akun 'aktif': jenis lonceng, sudah jatuh, nama depan akun ada di p.ke) — ditiru di t1Lonceng.
+var T1_PATUH = { id: 'patuh|contoh|2026-09-19', jenis: 'patuh', kunci: 'contoh', teks: 'Lapor contoh', siapa: 'patuh', jatuh: '2026-09-19', n: 0, ket: 'contoh' };
+var T1_KEMAS = { id: 'kemasan|contoh|2026-09-19', jenis: 'kemasan', kunci: 'contoh', teks: 'Kemasan contoh dekat baik dipakai sebelum', siapa: 'gudang', jatuh: '2026-09-19', n: 0, ket: 'contoh' };
+var T1_LOKAL = Object.assign({}, LOKAL, { patuh: [T1_PATUH], gudang: [T1_KEMAS] });
+var t1Lonceng = function (nama) { return ssPengingat(KINI, T1_LOKAL).aktif.filter(function (p) { return ['patuh', 'kemasan', 'minus'].indexOf(p.jenis) >= 0 && p.sisa <= 0
+  && (p.ke || []).some(function (n) { return String(n || '').trim().split(/\s+/)[0].toLowerCase() === nama; }); }).map(function (p) { return p.jenis; }).sort(); };
+var T1bawaan = t1Lonceng('ben');
+var T1 = susunAturSistem('pengingat', { nyala: { kemasan: false }, ke: { patuh: ['Owner'] }, hariKemasan: '5' }, W); var T1D = T1.dokumen || []; var T1P = (T1D[1] || {}).data || {}; var T1S = T1P.pengingatTablet || { nyala: {}, ke: {} };
+var T1tab = denganCacheSementara([{ koleksi: 'aturanToko', data: T1P }], function () { var A = ssAtur('pengingat'); return { kemasan: A.nyala.kemasan, patuh: A.ke.patuh, hari: A.hariKemasan, ben: t1Lonceng('ben'), owner: t1Lonceng('owner') }; });
+ok('sistem-lonceng-T1 bug: tanpa salinan, tablet Penjaga laci memakai BAWAAN (kemasan & kalender kepatuhan berbunyi untuknya)', J(T1bawaan) === J(['kemasan', 'patuh']), J(T1bawaan));
+ok('sistem-lonceng-T1 simpan: Aturan pengingat (kemasan MATI, Penjaga laci dicabut dari kalender kepatuhan) = SATU kiriman dua dokumen — aturanToko/pengingat & aturanToko/peran bersalinan',
+  !T1.tolak && T1D.length === 2 && T1D[0].data.id === 'pengingat' && T1D[1].koleksi === 'aturanToko' && T1P.id === 'peran' && T1S.nyala && T1S.nyala.kemasan === false && J(T1S.ke.patuh) === J(['Owner']) && T1S.hariKemasan === 5,
+  J([T1.tolak, T1D.map(function (d) { return d.koleksi + ':' + d.data.id; }), T1S]));
+ok('sistem-lonceng-T1 salinan KECIL: hanya jenis tablet (nyala & siapa ' + SS_PENGINGAT_TABLET.length + ' jenis, hari sebelum, selang opname & cek gudang); jenis khusus owner (pajak, setor, kas, laci, kejutan…) & tunda tidak ikut',
+  Object.keys(T1S.nyala).length === SS_PENGINGAT_TABLET.length && Object.keys(T1S.nyala).concat(Object.keys(T1S.ke)).every(ssPengingatTablet) && T1S.opnameTiap === 14 && T1S.gudangTiap === 7
+  && ['hariPajak', 'hariSetor', 'hariKas', 'hariLaci', 'hariKejutan', 'tundaHari', 'maksTunda'].every(function (k) { return !(k in T1S); })
+  && Object.keys(T1S).every(function (k) { return k === 'nyala' || k === 'ke' || SS_PENGINGAT_SALINAN_SELANG.indexOf(k) >= 0 || SS_JENIS_PENGINGAT.some(function (j) { return j.kunci === k && ssPengingatTablet(j.id); }); }), J(Object.keys(T1S)));
+ok('sistem-lonceng-T1 tablet: cache TANPA dokumen pengingat + dokumen Peran bersalinan → setelan owner berlaku (kemasan mati, kalender kepatuhan ke Owner saja, hari 5); lonceng Penjaga laci DIAM, Owner tetap menerima kalender kepatuhan',
+  T1tab.kemasan === false && J(T1tab.patuh) === J(['Owner']) && T1tab.hari === 5 && J(T1tab.ben) === '[]' && J(T1tab.owner) === J(['patuh']), J(T1tab));
+// simpan Peran (dokumen DITIMPA utuh) di perangkat owner: salinan ikut — dari aturan pengingat yang terbaca, juga kalau dokumen Peran lama belum bersalinan
+var T1peran = denganCacheSementara([T1D[0], { koleksi: 'aturanToko', data: { id: 'peran', jatahBen: 10 } }], function () { var r = susunAturSistem('peran', { jatahBen: 12 }, W); return r.dokumen ? r.dokumen[0].data : r; });
+ok('sistem-lonceng-T1 simpan Peran (mis. jatah nego) di perangkat owner: salinan pengingat untuk tablet tetap ikut, disusun dari aturan pengingat yang tersimpan (dokumen Peran lama tanpa salinan ikut terisi)',
+  T1peran.jatahBen === 12 && J(T1peran.pengingatTablet) === J(T1S), J(T1peran.pengingatTablet));
+var T1tolak = denganCacheSementara([{ koleksi: 'aturanToko', data: { id: 'peran', ringkasOrang: 'oxxx9' } }], function () { return susunAturSistem('pengingat', { nyala: { kemasan: false } }, W); });
+ok('sistem-lonceng-T1: setelan Peran yang ditolak = Aturan pengingat TIDAK disimpan setengah (tanpa salinan tablet) dan sebabnya disebut',
+  !T1tolak.dokumen && /^Aturan pengingat belum tersimpan: salinannya untuk tablet ikut setelan Peran/.test(T1tolak.tolak || '') && /Ringkas hari ini/.test(T1tolak.tolak || ''), J(T1tolak));
+var T1kotor = denganCacheSementara([{ koleksi: 'aturanToko', data: { id: 'peran', pengingatTablet: { nyala: { kemasan: false, pajak: false, kas: false }, ke: { patuh: ['Owner'], laci: ['Ben'] }, hariKemasan: 'x', hariPajak: 9, opnameTiap: 0 } } }],
+  function () { var A = ssAtur('pengingat'); return { kemasan: A.nyala.kemasan, pajak: A.nyala.pajak, kas: A.nyala.kas, patuh: A.ke.patuh, laci: A.ke.laci, hariKemasan: A.hariKemasan, hariPajak: A.hariPajak, opnameTiap: A.opnameTiap }; });
+ok('sistem-lonceng-T1 baca salinan: disaring lagi di tablet — jenis khusus owner & angka tidak sah dibuang, bawaannya tetap',
+  T1kotor.kemasan === false && J(T1kotor.patuh) === J(['Owner']) && T1kotor.pajak === true && T1kotor.kas === true && J(T1kotor.laci) === J(['Owner']) && T1kotor.hariKemasan === 0 && T1kotor.hariPajak === 3 && T1kotor.opnameTiap === 14, J(T1kotor));
+// ---- sistem-lonceng-T1 · betulkan (tinjauan 9 Des 2026): tiap simpan Aturan pengingat dulu menimpa aturanToko/peran utuh, lalu pencatat riwayat (firebase.js →
+// rsdSertakan) membandingkan Peran dari cache (urutan kunci peta milik Firestore) dengan Peran yang disusun ulang (urutan bawaan) → hak.*, hakTablet.*, operator.*
+// selalu "berubah" walau isinya sama; ±11 simpan pengingat menggeser riwayat Peran yang asli keluar dari 30 entri. Sekarang: Peran ditulis HANYA bila salinannya
+// berubah, dan pencatat membandingkan peta dengan kunci diurutkan. Dokumen "dari server" ditiru dengan membalik urutan kunci tiap peta (isi sama).
+var T1B_balik = function (x) { return Array.isArray(x) ? x.map(T1B_balik) : x && typeof x === 'object' ? Object.keys(x).reverse().reduce(function (o, k) { o[k] = T1B_balik(x[k]); return o; }, {}) : x; };
+var T1B_OP = { ocontoh1: { nama: 'Contoh Satu', peran: 'ben', aktif: true, garam: 'g0123456789abcdef0123456789abcdef', acak: '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef', iterasi: 100000, dibuat: '2026-11-01', diubah: '2026-11-02' } };
+var T1B_AKUN = { jenis: 'owner', nama: 'Owner', uid: 'u-owner' };
+var T1B_tulis = function (d, lama) { return rsdSertakan('aturanToko', beriAtribusiAkun(d, T1B_AKUN, { perangkat: 'HP owner', lokasi: 'toko', kini: W.kini }, !!lama), lama, true, W.kini); };
+var T1B_P0 = susunAturSistem('peran', { operator: T1B_OP, hakTablet: { ben: { harga: true, notaPemasok: true, fotoNota: true } } }, W).dokumen[0].data;
+var T1B_SRV = T1B_balik(Object.assign(beriAtribusiAkun(T1B_P0, T1B_AKUN, { perangkat: 'HP owner', lokasi: 'toko', kini: W.kini }, false),
+  { riwayatUbah: [{ pada: '2026-11-26T02:00:00.000Z', tanggal: '2026-11-26', jam: '09:00', oleh: 'Owner', perangkat: 'HP owner', ubah: [{ k: 'hakTablet.ben', dari: '{}', ke: '{"fotoNota":true}' }] }] }));
+var T1B = denganCacheSementara([{ koleksi: 'aturanToko', data: T1B_SRV }], function () {
+  var ids = function (r) { return r.tolak ? 'DITOLAK: ' + r.tolak : r.dokumen.map(function (d) { return d.data.id; }).join('+'); };
+  var kemas = susunSaklarPengingat('kemasan', W); var pk = (kemas.dokumen || []).filter(function (d) { return d.data.id === 'peran'; })[0];
+  var rw = pk ? T1B_tulis(pk.data, T1B_SRV) : null;
+  return { pajak: ids(susunSaklarPengingat('pajak', W)), hariPajak: ids(susunAturSistem('pengingat', { hariPajak: '5' }, W)), ulang: ids(susunAturSistem('pengingat', {}, W)), kemasan: ids(kemas),
+    salinanKemasan: pk ? pk.data.pengingatTablet.nyala.kemasan : null, riwayat: rw ? rw.riwayatUbah.length : -1, ubahBaru: rw && rw.riwayatUbah.length > 1 ? rw.riwayatUbah[rw.riwayatUbah.length - 1].ubah.map(function (u) { return u.k; }) : [] };
+});
+ok('sistem-lonceng-T1 betulkan: salinan tablet yang TERSIMPAN sama (urutan kunci server beda) → saklar pajak (jenis khusus owner), ganti hari pajak & simpan ulang tanpa perubahan menulis aturanToko/pengingat SAJA — dokumen Peran tidak ditimpa',
+  T1B.pajak === 'pengingat' && T1B.hariPajak === 'pengingat' && T1B.ulang === 'pengingat', J(T1B));
+ok('sistem-lonceng-T1 betulkan: jenis tablet berubah (kemasan dimatikan) → Peran tetap ikut dengan salinan baru, dan riwayat Peran TIDAK bertambah (hak, hak tablet & orang di tablet isinya sama; salinan tercatat di Pengingat)',
+  T1B.kemasan === 'pengingat+peran' && T1B.salinanKemasan === false && T1B.riwayat === 1 && !T1B.ubahBaru.length, J(T1B));
+var T1B_rp = T1B_tulis(Object.assign({}, T1B_P0, { hak: Object.assign({}, T1B_P0.hak, { ben: Object.assign({}, T1B_P0.hak.ben, { nego: T1B_P0.hak.ben.nego === 'tidak' ? 'owner' : 'tidak' }) }) }), T1B_SRV);
+ok('sistem-lonceng-T1 betulkan: perubahan Peran yang SUNGGUH dibuat owner (satu hak Penjaga laci) tetap tercatat — hanya kolom itu', (T1B_rp.riwayatUbah || []).length === 2 && J(T1B_rp.riwayatUbah[1].ubah.map(function (u) { return u.k; })) === J(['hak.ben']), J(T1B_rp.riwayatUbah));
+var T1B_tolak = denganCacheSementara([{ koleksi: 'aturanToko', data: Object.assign({}, T1B_SRV, { ringkasOrang: 'oxxx9' }) }], function () { var r = susunSaklarPengingat('pajak', W); return r.tolak ? 'DITOLAK' : r.dokumen.map(function (d) { return d.data.id; }).join('+'); });
+ok('sistem-lonceng-T1 betulkan: salinan sama → saklar jenis khusus owner tersimpan walau setelan Peran sekarang ditolak (Peran tidak disentuh)', T1B_tolak === 'pengingat', T1B_tolak);
 // ---- bentuk dokumen: semua yang ditulis punya id & koleksi yang dikenal koleksi.js
 var semuaDok = [].concat(PH.dokumen, CC.dokumen, susunPindahStok('Angsa', 'toko', 'gudang', 50, 'Ben', W).dokumen, susunSelesaiPengingat(pg('bon|402'), '', W).dokumen, susunPutusPersetujuan('m2', true, '', W).dokumen, susunAturSistem('cadangan', { simpanHari: 60 }, W).dokumen);
 ok('dokumen: semua punya id & koleksi yang ada di koleksi.js', semuaDok.every(function (d) { return d.data && d.data.id !== undefined && KOLEKSI.some(function (k) { return k.nama === d.koleksi; }); }), J(semuaDok.map(function (d) { return d.koleksi + ':' + d.data.id; })));
@@ -290,9 +386,28 @@ Object.keys(CAD).forEach(function (n) { if (Array.isArray(CAD[n])) pasok(n, CAD[
 var KINI = new Date(Date.now()); var LC = susunLaci(KINI, {}); var br = function (id) { var r = null; LC.forEach(function (g) { g.isi.forEach(function (b) { if (b.id === id) r = b; }); }); return r; };
 var up = hitungUtangPemasok().reduce(function (a, x) { return a + x.totalUtang; }, 0); var pi = hitungPiutang().filter(function (x) { return x.sisa > 0; }).reduce(function (a, x) { return a + x.sisa; }, 0);
 var PT = susunPita(KINI); var SL = mnSilangJam(); var jumlahPita = PT.isi.reduce(function (a, b) { return a + b.n; }, 0); var jumlahSilang = SL.reduce(function (a, k) { return a + k.sel[PT.terbuka]; }, 0);
-var BK = ssBerkasCadangan(KINI); var hilang = Object.keys(CAD).filter(function (k) { return Array.isArray(CAD[k]) && !Array.isArray(BK.isi[k]); }); var beda = Object.keys(CAD).filter(function (k) { return Array.isArray(CAD[k]) && Array.isArray(BK.isi[k]) && BK.isi[k].length !== CAD[k].length; });
+// sistem-lonceng-T1: Aturan pengingat disimpan ulang apa adanya di atas dokumen Peran toko yang asli → tidak ditolak, salinan tablet = setelan owner sesudah simpan
+// betulkan (tinjauan 9 Des 2026): Peran ikut ditulis HANYA bila salinannya berubah (di cadangan sebelum salinan pertama tertulis: ikut). Pencatat riwayat
+// (firebase.js → rsdSertakan) di atas Peran asli: yang boleh tercatat cuma kolom yang BELUM ADA di dokumen asli (bawaan dimunculkan sekali, mis. naik cepat) —
+// kolom yang sudah ada (hak, hak tablet, orang di tablet) isinya sama, jadi tidak tercatat. Lalu dokumen itu kembali dari server (urutan kunci lain): saklar pajak
+// (jenis khusus owner) = pengingat saja, dan simpan ulang Peran tanpa perubahan = riwayat tidak bertambah.
+var WT1 = { tanggal: hariIniIso(KINI), jam: '20:00', kini: KINI.toISOString(), idUnik: function () { return 1; } }; var ST1 = susunAturSistem('pengingat', {}, WT1);
+var urutT1 = function (x) { return Array.isArray(x) ? x.map(urutT1) : x && typeof x === 'object' ? Object.keys(x).sort().reduce(function (o, k) { o[k] = urutT1(x[k]); return o; }, {}) : x; };
+var balikT1 = function (x) { return Array.isArray(x) ? x.map(balikT1) : x && typeof x === 'object' ? Object.keys(x).reverse().reduce(function (o, k) { o[k] = balikT1(x[k]); return o; }, {}) : x; };
+var PRT1 = cacheMentah('aturan').find(function (x) { return String(x.id) === 'peran'; }) || null; var dPT1 = (ST1.dokumen || []).filter(function (d) { return d.data.id === 'peran'; })[0] || null;
+var salinanT1 = ST1.tolak ? 'DITOLAK: ' + ST1.tolak : (ST1.dokumen[0].data.id === 'pengingat' && (dPT1 || (PRT1 && PRT1.pengingatTablet)) && JSON.stringify(urutT1((dPT1 ? dPT1.data : PRT1).pengingatTablet)) === JSON.stringify(urutT1(denganCacheSementara(ST1.dokumen, function () { return ssSalinanPengingatTablet(ssAtur('pengingat')); }))) ? 'sama' : 'BEDA');
+var AKUN_T1 = { jenis: 'owner', nama: 'Owner', uid: 'u-uji' };
+var tulisT1 = function (d, lama) { return rsdSertakan('aturanToko', beriAtribusiAkun(d, AKUN_T1, { perangkat: 'HP uji', lokasi: lama && lama.lokasi, kini: WT1.kini }, !!lama), lama, true, WT1.kini); };
+var nR = function (d) { return ((d && d.riwayatUbah) || []).length; };
+var R1T1 = dPT1 ? tulisT1(dPT1.data, PRT1) : PRT1; var e1T1 = dPT1 && PRT1 && nR(R1T1) > nR(PRT1) ? R1T1.riwayatUbah[nR(R1T1) - 1].ubah : [];
+var SRVT1 = R1T1 ? balikT1(R1T1) : null;
+var L2T1 = SRVT1 ? denganCacheSementara([ST1.dokumen[0], { koleksi: 'aturanToko', data: SRVT1 }], function () { var s = susunSaklarPengingat('pajak', WT1); var p = susunAturSistem('peran', {}, WT1);
+  return { pajak: s.tolak ? 'DITOLAK: ' + s.tolak : s.dokumen.map(function (d) { return d.data.id; }).join('+'), ulang: p.tolak ? -1 : nR(tulisT1(p.dokumen[0].data, SRVT1)) - nR(SRVT1) }; }) : { pajak: 'tanpa Peran', ulang: 0 };
+var peranT1 = { palsu: e1T1.filter(function (u) { return u.dari !== null; }).map(function (u) { return u.k; }), muncul: e1T1.filter(function (u) { return u.dari === null; }).map(function (u) { return u.k; }), pajak: L2T1.pajak, ulang: L2T1.ulang };
+// jejak pencatat & denyut SENGAJA tidak dicadangkan (SS_TAK_DICADANGKAN sejak putaran 14; kontrol kotak pasir "jejak & denyut ikut ke berkas cadangan") — bukan hilang
+var BK = ssBerkasCadangan(KINI); var TAK_CAD = { logAktivitas: 1, perangkatStatus: 1 }; var hilang = Object.keys(CAD).filter(function (k) { return Array.isArray(CAD[k]) && !Array.isArray(BK.isi[k]) && !TAK_CAD[k]; }); var beda = Object.keys(CAD).filter(function (k) { return Array.isArray(CAD[k]) && Array.isArray(BK.isi[k]) && BK.isi[k].length !== CAD[k].length; });
 print(JSON.stringify({ laci: LC.map(function (g) { return g.isi.length; }), pemasokCocok: br('pemasok').angka === (up ? RP(up) : 'nihil'), pelangganCocok: br('pelanggan').angka === (pi ? RP(pi) : 'nihil'), tanya: susunTanya(KINI).length, tertutup: susunTertutup(KINI)[0].ket, pitaCocok: jumlahPita === jumlahSilang, pitaBagian: PT.bagian.nama,
-  cariAngsa: susunCari(KINI, 'angsa').hasil.length, orang: susunMenurutOrang(KINI).length, hilang: hilang, beda: beda, koleksiBerkas: BK.koleksi, dokumenBerkas: BK.dokumen, pengingat: ssPengingat(KINI, {}).ringkas.replace(/Rp[\d.]+/g, 'Rp…') }));
+  cariAngsa: susunCari(KINI, 'angsa').hasil.length, orang: susunMenurutOrang(KINI).length, hilang: hilang, beda: beda, koleksiBerkas: BK.koleksi, dokumenBerkas: BK.dokumen, pengingat: ssPengingat(KINI, {}).ringkas.replace(/Rp[\d.]+/g, 'Rp…'), salinanTablet: salinanT1, peranT1: peranT1 }));
 """
 
 
@@ -463,7 +578,7 @@ blok('L9', function () {
   var X = pasangMenu(OWNER); X.setel({ tabS: { pengingat: 'aturan' } }); var h = X.html();
   ok('L9a owner di tab Aturan: saklar, penerima & pintu Atur bisa diketuk; tanpa kalimat tablet & tanpa tanda terkunci', ada(h, ATUR).length === 3 && h.indexOf('data-k="atur-owner"') < 0 && h.indexOf(' lihat"') < 0, ada(h, ATUR));
   var st = selesaikan(aksi(X, 'saklarG', { jenis: 'bon' })); var tulisSaklar = J(TULIS); aksi(X, 'bukaAtur');
-  ok('L9b owner saklar bon pemasok: penyusun dipanggil, aturanToko/pengingat ditulis; Atur pengingat terbuka', st === 'ok' && SUSUN.susunSaklarPengingat === 1 && tulisSaklar === J([['aturanToko:pengingat']]) && X.s().atur && X.s().atur.id === 'pengingat', [SUSUN, tulisSaklar, X.s().atur]);
+  ok('L9b owner saklar bon pemasok: penyusun dipanggil, aturanToko/pengingat ditulis bersama salinannya untuk tablet (aturanToko/peran, sistem-lonceng-T1) dalam SATU kiriman; Atur pengingat terbuka', st === 'ok' && SUSUN.susunSaklarPengingat === 1 && tulisSaklar === J([['aturanToko:pengingat', 'aturanToko:peran']]) && X.s().atur && X.s().atur.id === 'pengingat', [SUSUN, tulisSaklar, X.s().atur]);
 });
 // ==================== L10 · sanggahan K34: Penjaga laci MENYELESAIKAN cek gudang yang lewat di lembar yang sama (kakinya tidak boleh bilang "hanya melihat") ====================
 blok('L10', function () {
@@ -528,6 +643,15 @@ def lokasi_belum_ada(teks=None):
     return g
 
 
+
+def pindah_bawaan(teks=None):
+    """PRM-11: Menu › Lokasi › Pindah stok — tombol yang menyala (gambar) dan yang dikirim (pindahSimpan) memakai SATU bawaan: ssPindahBawaan."""
+    t = teks if teks is not None else open(os.path.join(AKAR, 'baru/js/layar/menu.js'), encoding='utf-8').read(); g = []
+    if "pindahSimpan: async () => { const p = st().pindah; const B = S.ssPindahBawaan(p); if (await tulis(S.susunPindahStok(p.merk, B.dari, B.ke, p.kg, p.pengantar, waktu())))" not in t:
+        g.append('Pindah stok: PINDAHKAN tidak mengirim asal/tujuan bawaan yang menyala (ssPindahBawaan)')
+    if "const { dari, ke } = S.ssPindahBawaan(p);" not in t: g.append('Pindah stok: tombol asal/tujuan yang menyala tidak dari ssPindahBawaan')
+    return g
+
 if __name__ == '__main__':
     js = bundel_baru.bundel(MODUL)
     if '--kontrol' in sys.argv:
@@ -543,22 +667,39 @@ if __name__ == '__main__':
             'no.4 B3: kelompok Pembeli diam soal sisa di bawah nol': js.replace("isi: LBo.orang.map((x) => baris('pl-' + x.kunci,", "isi: [].map((x) => baris('pl-' + x.kunci,"),
             'no.4 B3: cari nama tanpa kelebihan bayar': js.replace(": o.lebih > 0 ? ringkasLebih({ uang: o.lebihUang, hapus: o.lebihHapus }) + ' · ' : '') + o.kunjungan", ": '') + o.kunjungan"),
             'no.4 B4: kaya diam soal kelebihan bayar saat kas belum terhitung': js.replace("jadi kekayaannya pun belum.' + (LB.uang.n ?", "jadi kekayaannya pun belum.' + (false ?"),
+            'SL-5: garis miring tetap di id pengingat (nama "Pak/Bu …" = alamat dokumen rusak)': js.replace("  for (let i = 0; i < out.length; i++) { const id = String(out[i].id); if (id.indexOf('/') >= 0) out[i] = Object.assign({}, out[i], { id: id.replace(/\\//g, '∕') }); }\n", ""),
+            'SL-5: id diganti DI TEMPAT (objek lokal.* milik modul lain ikut berubah)': js.replace("if (id.indexOf('/') >= 0) out[i] = Object.assign({}, out[i], { id: id.replace(/\\//g, '∕') }); }", "if (id.indexOf('/') >= 0) out[i].id = id.replace(/\\//g, '∕'); }"),
+            'sistem-lonceng-T1: Aturan pengingat tanpa salinan untuk tablet (dokumen Peran tidak ikut dikirim)': js.replace("    dokumen.push(P.dokumen[0]); }", "    }"),
+            'sistem-lonceng-T1: tablet mengabaikan salinan (ssAtur pengingat jatuh ke bawaan)': js.replace("|| (id === 'pengingat' ? ssSalinanPengingatTerbaca() : null) || null;", "|| null;"),
+            'sistem-lonceng-T1: simpan Peran mengosongkan salinan (dokumen Peran ditimpa utuh)': js.replace("? isi.pengingatTablet : ssAtur('pengingat'));", "? isi.pengingatTablet : {});"),
+            'sistem-lonceng-T1: salinan memuat jenis khusus owner (pajak, kas, laci terbaca tablet)': js.replace("SS_JENIS_PENGINGAT.forEach((j) => { if (!ssPengingatTablet(j.id)) return;\n", "SS_JENIS_PENGINGAT.forEach((j) => {\n"),
+            'sistem-lonceng-T1: salinan dari isian saja (hari yang tidak diisi hilang, beda dengan setelan sesudah simpan)': js.replace("const S = ssSalinanPengingatTablet(Object.assign(ssSalin(SS_ATUR_BAWAAN.pengingat), o));", "const S = ssSalinanPengingatTablet(o);"),
+            'sistem-lonceng-T1: Peran ditolak tetapi Aturan pengingat tetap tersimpan tanpa salinan': js.replace("    if (P.tolak) return { tolak: 'Aturan pengingat belum tersimpan:", "    if (P.tolak) return { dokumen, patch: {}, tolakDiam: 'Aturan pengingat belum tersimpan:"),
+            'sistem-lonceng-T1: salinan tersimpan dipakai mentah di tablet (tidak disaring)': js.replace("? ssSalinanPengingatTablet(p.pengingatTablet) : null;", "? p.pengingatTablet : null;"),
+            'sistem-lonceng-T1 betulkan: Peran selalu ditimpa tiap simpan Aturan pengingat (salinan tidak dibandingkan)': js.replace("    if (!ssSalinanPengingatSama(S)) {", "    if (true) {"),
+            'sistem-lonceng-T1 betulkan: salinan dibandingkan dengan JSON apa adanya (urutan kunci server = beda)': js.replace("JSON.stringify(ssUrutKunci(p.pengingatTablet)) === JSON.stringify(ssUrutKunci(S))", "JSON.stringify(p.pengingatTablet) === JSON.stringify(S)"),
+            'sistem-lonceng-T1 betulkan: salinan dianggap sama walau isinya beda (Peran tidak pernah ditulis lagi)': js.replace("typeof p.pengingatTablet === 'object' && JSON.stringify(ssUrutKunci(p.pengingatTablet)) === JSON.stringify(ssUrutKunci(S));", "typeof p.pengingatTablet === 'object';"),
+            'sistem-lonceng-T1 betulkan: pencatat riwayat membandingkan peta dengan JSON apa adanya': js.replace("kunci.filter((k) => rsdJ(a[k]) !== rsdJ(b[k]))", "kunci.filter((k) => JSON.stringify(a[k]) !== JSON.stringify(b[k]))"),
             'pengingat pajak dari modul pajak diabaikan': js.replace("(lokal && Array.isArray(lokal.pajak) ? lokal.pajak : []).forEach(", "([]).forEach("),
             'pengingat pajak tanpa tenggang H-3 (bawaan 0)': js.replace("hariCadangan: 0, hariPajak: 3,", "hariCadangan: 0, hariPajak: 0,"),
             'F1 Menu: bon lama bergulir diramal dari tanggal bon asli': js.replace("const d = gulirBon(G, px.pemasok, b) || b.tanggal; bon.push(", "const d = b.tanggal; bon.push("),
             'F1 Pengingat: bon lama bergulir diramal dari tanggal bon asli': js.replace("const g = gulirBon(G, px.pemasok, b); const d = g || b.tanggal; if (!d", "const g = ''; const d = g || b.tanggal; if (!d"),
+            'PRM-12: kalimat jatuh kembali menyebut tempo Atur pencatatan stok': js.replace("' — ' + bk.tempoTeks + ' → '", "' — tempo 21 hari (Atur pencatatan stok) → '"),
+            'PRM-12: kalimat jatuh menyebut tanggal bon asli, bukan dasar gulirnya': js.replace("' dari ' + tanggalPendek(bk.dasar) + (bk.dasar !== bk.tanggal ?", "' dari ' + tanggalPendek(bk.tanggal) + (false ?"),
+            'PRM-12: kalimat lantai selalu "modal rata-rata"': js.replace("(t0.fifo ? 'modal karung berikutnya (FIFO)' : 'modal rata-rata')", "'modal rata-rata'"),
+            'PRM-12: kalimat lantai selalu "FIFO" walau saklar mati': js.replace("fifo: !!(stokK[h.merk] && stokK[h.merk].metode === 'fifo')", "fifo: true"),
             'tempo bon pemasok tidak dipakai (jatuh = tanggal bon)': js.replace("jatuh: d && T.hari > 0 ? ssTambahHari(d, T.hari) : ''", "jatuh: d ? d : ''"),
             'baris pita berpindah tempat (diurut menurut jumlah)': js.replace("awas: false, tujuan: k.tujuan, n: k.sel[b] }));", "awas: false, tujuan: k.tujuan, n: k.sel[b] })).sort((p, q) => q.n - p.n);"),
             'nota karcis dihitung sebagai nota meja': js.replace("jual: (d) => (d.dirinciPada ? null : mnJam(d.jam))", "jual: (d) => mnJam(d.jam)"),
             'laci pemasok tidak menyala saat bon lewat tempo': js.replace("U.lewat.length > 0 || U.tekor > 0, { ke: 'harga', keluarga: 'bon'", "false, { ke: 'harga', keluarga: 'bon'"),
             'laci opname tidak menyala walau 14 hari tidak dicocokkan': js.replace("opUmur === null || opUmur >= 14, { ke: 'stok', lembar: 'cocok'", "false, { ke: 'stok', lembar: 'cocok'"),
-            'kas ditebak walau titik kas belum disetel': js.replace("kas === null ? 'belum bisa dihitung' : RP(kas)", "RP(kas || 0)"),
+            'kas ditebak walau titik kas belum disetel': js.replace("kas === null ? 'belum bisa dihitung' : RP(SK.ada ? SK.total : kas)", "RP(kas || 0)"),
             'kekayaan ditebak walau kas belum bisa dihitung': js.replace("N.total === null ? 'belum bisa dihitung' : RP(N.total)", "RP(N.total || 0)"),
             'merek di bawah modal tidak dihitung rugi': js.replace("rugi: tipis.filter((x) => x.untung < 0).length };", "rugi: 0 };"),
             'saksi menghitung semua cara bayar sebagai QRIS': js.replace("if (/qris/i.test(String(p.caraBayar || ''))) qris += p.hargaTotal || 0;", "qris += p.hargaTotal || 0;"),
             'pintu hapus buku dinyatakan tertutup': js.replace("pintu('hapusBuku', 'hapus', 'Hapus buku piutang mati', false,", "pintu('hapusBuku', 'hapus', 'Hapus buku piutang mati', true,"),
             'bulan penuh dihitung walau catatan mulai di tengah bulan': js.replace("if (awal >= pertama) bulanPenuh += 1;", "bulanPenuh += 1;"),
-            'cari mengabaikan nama orang': js.replace("(orang ? orang() : semuaOrang(kini)).forEach((o) => { if (cocok(o.nama) || cocok(o.asli))", "[].forEach((o) => { if (cocok(o.nama) || cocok(o.asli))"),
+            'cari mengabaikan nama orang': js.replace("(orang ? orang() : semuaOrang(kini)).forEach((o) => { if (cocok(o.nama) || cocok(o.namaSimpan) || cocok(o.asli))", "[].forEach((o) => { if (cocok(o.nama) || cocok(o.namaSimpan) || cocok(o.asli))"),   # B2 (8 Des): nama tercatat ikut dicari
             'perangkat dianggap hidup tanpa batas denyut': js.replace("hidup: menit !== null && menit <= A.batasDenyut,", "hidup: menit !== null,"),
             'antrean lama tidak ditandai': js.replace("terlalu: lama !== null && lama > A.batasAntre,", "terlalu: false,"),
             'jejak "sampai" walau masih di antrean': js.replace("sampai: !tunda.has((l.koleksi || '') + '|' + String(l.idDok || ''))", "sampai: true"),
@@ -571,6 +712,8 @@ if __name__ == '__main__':
             'kuota tidak memperingatkan di atas ambang': js.replace("awas: pct !== null && pct >= A.ambangKuota, sisaHari", "awas: false, sisaHari"),
             '39b-19: nota hari ini dihitung dari omzet (retur penuh → nota 0)': js.replace("notaHari: new Set(hariIni.map((p) => p.grupNota || p.trxId || p.id)).size,", "notaHari: hariIni.reduce((a, p) => a + (p.hargaTotal || 0), 0) - uangR((t) => t === iso) > 0 ? 1 : 0,"),
             '39b-19: notaBulan hilang': js.replace(" notaBulan: new Set(bulanIni.map((p) => p.grupNota || p.trxId || p.id)).size,", ""),
+            'PRM-11: bawaan asal kosong (yang menyala ≠ yang dikirim)': js.replace("const dari = ada(q.dari) ? q.dari : (utama ? utama.id : '');", "const dari = ada(q.dari) ? q.dari : '';"),
+            'PRM-11: tujuan boleh sama dengan asal (tujuan yang tersembunyi tetap terkirim)': js.replace("const ke = ada(q.ke) && q.ke !== dari ? q.ke :", "const ke = ada(q.ke) ? q.ke :"),
             'pindah stok melebihi stok asal diterima': js.replace("if (n > ada + 0.005) return { tolak: 'Cuma ada '", "if (false) return { tolak: 'Cuma ada '"),
             'pindah stok cuma satu catatan (sisi masuk hilang)': js.replace(", { koleksi: 'pindahStok', data: Object.assign({ id: id + 1, tipe: 'masuk', lokasi: ke }, dasar) }", ""),
             'lokasi yang masih berisi stok bisa dihapus': js.replace("if (kg > 0.05) tolak = 'Masih ada '", "if (false) tolak = 'Masih ada '"),
@@ -599,6 +742,11 @@ if __name__ == '__main__':
             if basi or not gJ: kode = 3
         T = open(os.path.join(AKAR, 'baru/js/layar/menu.js'), encoding='utf-8').read(); Tr = T.replace("${l.notaHari || l.omzetHari ? RP(l.omzetHari) : 'belum ada'}", "${l.omzetHari ? RP(l.omzetHari) : 'belum ada'}", 1)
         gL = lokasi_belum_ada(Tr) if Tr != T else ['BASI']
+        for nmP, aP, bP in [('PINDAHKAN kembali mengirim pilihan mentah p.dari/p.ke', "S.susunPindahStok(p.merk, B.dari, B.ke, p.kg,", "S.susunPindahStok(p.merk, p.dari, p.ke, p.kg,"),
+                            ('tombol menyala kembali dihitung sendiri di layar', "const { dari, ke } = S.ssPindahBawaan(p);", "const dari = p.dari || 'toko'; const ke = p.ke || 'gudang';")]:
+            TrP = T.replace(aP, bP, 1); gP = pindah_bawaan(TrP) if TrP != T else ['BASI']
+            print(('KONTROL BASI  ' if gP == ['BASI'] else 'BERBUNYI ' if gP else 'DIAM!!   ') + 'PRM-11: ' + nmP + ' → ' + (gP[0] if gP else '-'))
+            if not gP or gP == ['BASI']: kode = 3
         print(('BERBUNYI ' if gL and gL != ['BASI'] else 'DIAM!!   ') + '39b-19: Lokasi menulis "belum ada" untuk omzet Rp0 bernota → ' + (gL[0] if gL else '-'))
         if not gL or gL == ['BASI']: kode = 3
         # K34 (owner 2 Des 2026): pengingat owner saja — layar asli (modul_es, jangkar wajib tepat 1×), statis penangan, logika & pendengar
@@ -662,6 +810,7 @@ if __name__ == '__main__':
     l, g = utama(js)
     tL = lokasi_belum_ada(); g = g + ['39b-19: ' + x for x in tL]; l = l + (0 if tL else 1)
     tJ = jalur_menu(); g = g + ['audit P2 jalur Menu: ' + x for x in tJ]; l = l + (0 if tJ else 1)
+    tP = pindah_bawaan(); g = g + ['PRM-11: ' + x for x in tP]; l = l + (0 if tP else 1)
     # K34 (owner 2 Des 2026): layar Pengingat ASLI (tablet / karyawan / owner) + penolak sebagai langkah pertama penangan
     cL, eL = layar_pengingat(); g = g + ['K34 layar: ' + n + ' → ' + k for n, okL, k in cL if not okL] + ([eL] if eL else []); l = l + sum(1 for c in cL if c[1])
     tS = statis_k34(); g = g + ['K34 statis: ' + x for x in tS]; l = l + (0 if tS else 1)
@@ -673,8 +822,13 @@ if __name__ == '__main__':
         h, e = jalan(kunci_jam(tgl + 'T20:00:00+07:00') + js + '\nvar CAD = ' + json.dumps(c) + ';\n' + ASAP)
         if h is None: print('ASAP DATA TOKO: JSC JATUH ' + e); g.append('asap')
         else:
-            print('ASAP DATA TOKO (%s): laci %s · pemasok = mesin: %s · piutang = mesin: %s · tanya %d · %s · pita (%s) = silang: %s · cari "angsa" %d · orang %d kelompok · pengingat: %s'
-                  % (os.path.basename(cad[-1]), h['laci'], h['pemasokCocok'], h['pelangganCocok'], h['tanya'], h['tertutup'], h['pitaBagian'], h['pitaCocok'], h['cariAngsa'], h['orang'], h['pengingat']))
+            print('ASAP DATA TOKO (%s): laci %s · pemasok = mesin: %s · piutang = mesin: %s · tanya %d · %s · pita (%s) = silang: %s · cari "angsa" %d · orang %d kelompok · pengingat: %s · salinan pengingat tablet (sistem-lonceng-T1): %s'
+                  % (os.path.basename(cad[-1]), h['laci'], h['pemasokCocok'], h['pelangganCocok'], h['tanya'], h['tertutup'], h['pitaBagian'], h['pitaCocok'], h['cariAngsa'], h['orang'], h['pengingat'], h['salinanTablet']))
             print('ASAP DATA TOKO: berkas cadangan sistem baru memuat %d koleksi · %d catatan · koleksi cadangan lama yang HILANG: %s · yang jumlahnya beda: %s' % (h['koleksiBerkas'], h['dokumenBerkas'], h['hilang'] or 'tidak ada', h['beda'] or 'tidak ada'))
-            if not (h['pemasokCocok'] and h['pelangganCocok'] and h['pitaCocok'] and h['tanya'] == 10 and h['laci'] == [3, 4, 8]) or h['hilang'] or h['beda']: g.append('asap: angka layar tidak cocok dengan mesin / berkas cadangan tidak utuh')
+            if not (h['pemasokCocok'] and h['pelangganCocok'] and h['pitaCocok'] and h['tanya'] == 10 and h['laci'] == [3, 4, 9]) or h['hilang'] or h['beda']: g.append('asap: angka layar tidak cocok dengan mesin / berkas cadangan tidak utuh')
+            if h['salinanTablet'] != 'sama': g.append('asap sistem-lonceng-T1: Aturan pengingat di atas data toko → salinan tablet ' + h['salinanTablet'])
+            pT = h['peranT1']
+            print('ASAP DATA TOKO (sistem-lonceng-T1 betulkan): simpan Aturan pengingat di atas Peran asli → riwayat Peran mencatat kolom lama yang isinya sama: %s · kolom bawaan yang baru dimunculkan: %s · sesudah kembali dari server: saklar pajak menulis %s · simpan ulang Peran menambah %d entri riwayat'
+                  % (pT['palsu'] or 'tidak ada', pT['muncul'] or 'tidak ada', pT['pajak'], pT['ulang']))
+            if pT['palsu'] or pT['pajak'] != 'pengingat' or pT['ulang'] != 0: g.append('asap sistem-lonceng-T1 betulkan: riwayat Peran palsu / Peran ikut ditimpa ' + json.dumps(pT, ensure_ascii=False))
     sys.exit(2 if g else 0)

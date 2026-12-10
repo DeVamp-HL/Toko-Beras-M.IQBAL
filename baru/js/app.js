@@ -55,10 +55,11 @@ import { asliAda, padaPindai, padaTempel, ketikTambah, ketikMesin, KETIK_TUNGGU 
 import * as SL from './inti/salinan.js';
 // owner 21 Nov 2026: notifikasi dalam aplikasi (titipan & pesan dari tablet → owner; putusan owner → tablet)
 import { kbSidik, kbBanding, kbRingkas, kbKabarToko } from './layar/kabar-baru-logika.js';
+import { jbDitolakLain, jbGalatLain } from './layar/jenis-beras-logika.js';   // B1 (owner 8 Des 2026): penolakan jenis beras punya pita sendiri di rak Jual
 import { hitungBelanja } from './layar/belanja-logika.js';
 import * as SLG from './layar/serah-laci-logika.js';   // owner 28 Nov 2026: serah terima laci saat ganti jaga   // owner 28 Nov 2026: kabar toko — merek yang perlu dipesan menurut Belanja
 import { lampuKejadian } from './inti/perangkat.js';
-import { nhPasang } from './data/notif-hp.js';
+import { nhPasang, nhSegarkan } from './data/notif-hp.js';
 nhPasang({ app: () => fb.appFirebase(), simpan: (t) => fb.simpanTokenNotif(t), hapus: () => fb.hapusTokenNotif() });   // notifikasi HP owner: alat Firebase untuk Menu › Perangkat
 // owner 23 Nov 2026: push aplikasi TABLET (FCM Android lewat plugin resmi) — token atas nama akun yang masuk; notifikasi diketuk = buka layarnya
 import { ntPasang, ntSegarkan, ntPadaKetuk } from './data/notif-tablet.js';
@@ -66,6 +67,7 @@ import { infoPerangkat } from './inti/perangkat.js';
 ntPasang({ simpan: (t) => fb.simpanTokenTablet(t), hapus: () => fb.hapusTokenTablet(), info: () => infoPerangkat(), uid: () => fb.uidMasuk() });
 ntPadaKetuk((t) => { if (['uang', 'menu', 'jual'].indexOf(t) >= 0) pindah(t); });
 let _ntSegar = '';
+let _nhSegar = '';   // ARS-4: token push HP / Mac owner disegarkan sekali per sesi
 // owner 23 Nov 2026: LONCENG kabar & pesan di kepala tiap layar (Mac, HP, tablet) — owner membalas pesan langsung dari lonceng
 import { pasangLonceng, loncengSegarkan, pintuLonceng, loncengPengingat } from './layar/lonceng.js';   // layar menerima ikonnya lewat opsi.lonceng (tanpa impor sendiri)
 pasangLonceng({ pindah: (t) => pindah(t), sekarang: () => sekarangCadangan });
@@ -137,8 +139,9 @@ function statusTeks() {
   const s = sumberData();
   if (s.jenis === 'cadangan') return 'membaca cadangan (bukan data hidup)';
   if (!statusFb.masuk) return 'belum masuk';
-  if (statusFb.ditolak && statusFb.ditolak.length) return 'koleksi ditolak server: ' + statusFb.ditolak.join(', ');
-  if (statusFb.galat) return 'ada yang ditolak: ' + statusFb.galat;
+  const tolakLain = jbDitolakLain(statusFb.ditolak); const galatLain = jbGalatLain(statusFb.galat);
+  if (tolakLain.length) return 'koleksi ditolak server: ' + tolakLain.join(', ');
+  if (galatLain) return 'ada yang ditolak: ' + galatLain;
   if (statusFb.koleksiSiap < statusFb.koleksiTotal) return 'memuat ' + statusFb.koleksiSiap + '/' + statusFb.koleksiTotal + ' koleksi';
   if (statusFb.menunggu > 0) return 'menunggu server mengaku ' + statusFb.menunggu + ' catatan';
   return statusFb.offline ? 'TANPA INTERNET — angka dari simpanan perangkat, catatan mengantre' : 'tersambung · ' + statusFb.koleksiTotal + ' koleksi';
@@ -148,7 +151,7 @@ function statusTeks() {
 // Normal, memuat, dan menunggu server mengaku (sekejap tiap mencatat) cukup di teks kepala: pita yang muncul-hilang menggeser seluruh layar.
 function statusAwas() {
   if (sumberData().jenis !== 'firestore' || !statusFb.masuk) return '';
-  if ((statusFb.ditolak && statusFb.ditolak.length) || statusFb.galat) return statusTeks();
+  if (jbDitolakLain(statusFb.ditolak).length || jbGalatLain(statusFb.galat)) return statusTeks();
   return statusFb.offline ? 'TANPA INTERNET — angka dari simpanan perangkat, catatan mengantre' : '';
 }
 // Pil di kepala tiap layar (owner 24 Sep: bilah "Masuk sebagai … · Keluar" di atas layar dicabut, pindah ke pil ini; "DATA TOKO" → nama akun).
@@ -169,6 +172,9 @@ terapkanMode();
 try { const r = q.get('ringan'); document.documentElement.classList.toggle('ringan', r === '1' || (r !== '0' && /Android/i.test(String(navigator.userAgent || '')))); } catch (e) { /* tanpa navigator */ }
 const akar = document.getElementById('layar');
 const layar = pasangLayarJual(akar, { lonceng: pintuLonceng, akun: () => akunKini(), gantiMode, mode: () => mode, statusTeks, statusAwas, statusRingkas, versiData: () => versi, pemegang: () => fb.pemegangPerangkat(),
+  ditolak: () => (sumberData().jenis === 'firestore' && statusFb.ditolak) || [],   // B1 (owner 8 Des 2026): pendengar yang ditolak server (rak jenis beras tablet menyebut sebabnya)
+  // tinjauan B16: pendengar koleksi yang DITOLAK server (mis. penawaran sebelum rules v29 terbit) — layar menyebutnya, bukan menggambar daftar kosong
+  koleksiDitolak: (nama) => (statusFb.ditolak || []).indexOf(String(nama)) >= 0,
   bukaStok: (lembar, tab, isi) => { pindah('stok'); stok.buka(lembar, tab, isi); },   // putaran 25: pembalik karcis bulan terkunci → Stok › Cocokkan · 27: Isi barang habis
   // B3 (owner 18 Nov 2026): bukti terima antar (tanda tangan & foto) — koleksi buktiTerima dibaca sekali saat dibuka (tidak didengar); mode cadangan = simulasi di panel
   bukti: { ada: () => sumberData().jenis === 'firestore', baca: (idSJ) => fb.bacaBuktiTerima(idSJ), simpan: (d) => fb.simpanBuktiTerima(d) },
@@ -218,12 +224,16 @@ function tampilKabarBaru(r) {
   try { if (navigator.vibrate) navigator.vibrate([120, 80, 120]); } catch (e) { /* tanpa getar */ }
   bunyiKabar(); if (asliAda()) lampuKejadian('owner');
 }
+const vapidNotif = () => { const d = cacheMentah('aturan').find((x) => String(x.id) === 'notif'); return d && d.vapid ? String(d.vapid) : ''; };   // kunci web push proyek (sama dengan Menu › Perangkat)
 function periksaKabarBaru() {
   try { const al = akunKini(); loncengSegarkan(al && al.uid !== undefined && bisaBekerja(al) && (sumberData().jenis === 'cadangan' || dataLengkap()) ? al : null); } catch (e) { console.error('lonceng', e); }
   if (q.get('cadangan') || sumberData().jenis !== 'firestore') { _kb = null; return; }
   const a = akunKini(); if (!a || !a.uid || !dataLengkap()) { _kb = null; return; }
   if (_layarTuju) { const t = _layarTuju; _layarTuju = ''; try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* alamat tetap */ } pindah(t); }
   if (asliAda() && fb.uidMasuk() && _ntSegar !== fb.uidMasuk()) { _ntSegar = fb.uidMasuk(); ntSegarkan().catch(() => {}); }   // token push tablet yang diganti Google
+  // ARS-4: HP / Mac owner (bukan aplikasi tablet) — token push peramban disegarkan diam-diam tanpa minta izin; dokumen notifOwner yang dibuang server pulih
+  const ao = akunAsli(); const uidO = ao && ao.jenis === 'owner' ? String(ao.uid || '') : '';
+  if (!asliAda() && uidO && _nhSegar !== uidO) { _nhSegar = uidO; nhSegarkan(vapidNotif()).catch(() => {}); }
   const baru = kbSidik(a); const ev = kbBanding(_kb, baru); _kb = baru;
   if (baru.owner) lencanaIkon(baru.n);
   const r = kbRingkas(ev); if (r) tampilKabarBaru(r);
@@ -861,8 +871,9 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && _in
 // layar tertutup gerbang (belum masuk / "Siapa yang jaga?" / belum disetujui), tanpa isian belum disimpan, tanpa orang yang sedang mengetik.
 // mengetik = ada ketikan di gerbang (PIN, sandi, email selain yang diingat, nama permintaan) — kolom email yang sekadar difokus gerbang bukan ketikan
 const sedangMengetik = () => !!_pilihOrang || !!_pinKetik || !!_tanyaGanti || !!isianSandi.value || isianEmail.value.trim() !== bacaEmail() || !!document.getElementById('isianNamaAkun').value.trim();
+// KD-6 (8 Des 2026): "sudah memakai salinan" = pengendalinya sw-baru.js. Pengendali kasir darurat (sw-kasir.js, lingkup akar situs) bukan salinan.
 const salinan = SL.pasangSalinan({
-  perlu: SL.slPerluPasang({ asli: asliAda(), dikendalikan: !!(navigator.serviceWorker && navigator.serviceWorker.controller), minta: q.get('salinan') }),
+  perlu: SL.slPerluPasang({ asli: asliAda(), dikendalikan: SL.slPengendaliSalinan(navigator.serviceWorker && navigator.serviceWorker.controller), minta: q.get('salinan') }),
   lepas: q.get('salinan') === 'lepas',
   aman: () => SL.slAman({ gerbang: !bisaBekerja(akunKini()), isian: isianBelum().length, mengetik: sedangMengetik() }),
   sebelumMuatUlang: () => kabarSebentar('Memasang versi baru aplikasi…'),

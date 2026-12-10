@@ -11,6 +11,7 @@ import { ssPersetujuan, susunPutusPersetujuan, SS_HITUNG_LACI } from './sistem-l
 import { TP_TINDAKAN, TP_PESAN, TP_KABAR } from './titipan-logika.js';
 import { FK_TINDAKAN } from './faktur-logika.js';
 import { HT_TINDAKAN } from './harga-tingkat-logika.js';
+import { waktuSetempat } from '../inti/format.js';
 
 export const OW_KUNCI = 'miqbal_owner_tablet_v1';   // localStorage PERANGKAT: { data, iv, uid, dipasang } — data/iv = sandi terkunci penanda (tidak terbaca tanpa jari)
 export const OW_DI = 'tablet · sidik jari owner';
@@ -57,7 +58,7 @@ export const owNamaAksi = (aksi) => (aksi === 'setuju' ? 'Setujui' : aksi === 't
 /** Keadaan kartu: 'tidak' (APK lama) · 'mati' · 'nyala'. */
 export function owKeadaan(lokal, akun, ada) {
   if (!ada) return { st: 'tidak', teks: 'Aplikasi di tablet ini belum bisa menyimpan sandi terkunci jari — pasang APK terbaru' };
-  if (owNyala(lokal, akun)) return { st: 'nyala', teks: 'Menyala sejak ' + String(lokal.dipasang || '').slice(0, 10) + ' — tiap putusan = tempel jari owner; mati sendiri bila ada jari baru di tablet' };
+  if (owNyala(lokal, akun)) return { st: 'nyala', teks: 'Menyala sejak ' + (waktuSetempat(lokal.dipasang) || 'waktu tidak tercatat') + ' — tiap putusan = tempel jari owner; mati sendiri bila ada jari baru di tablet' };
   return { st: 'mati', teks: 'Mati — owner menyalakan dengan sandi akun owner (diketik sekali, lalu terkunci sidik jari)' };
 }
 /** Tolakan plugin / penulis saat memutus → { kalimat, matikan } — matikan = simpanan tidak bisa dipakai lagi (hangus, kunci berganti, sandi diganti). */

@@ -20,10 +20,13 @@
 // mesin beku apa adanya. Yang memisahkannya dari jualan beras = lapisan TAK beku: Laporan per merek (baris luar 'ongkir'), nilai retur (ajDasarRetur),
 // struk & riwayat. Baris pembawa = baris bermodal tercatat yang nilainya terbesar (laba ongkir ikut terhitung), selain itu baris terakhir yang bernilai.
 // MESIN UANG TIDAK DISENTUH.
-import { cacheMentah, ambilPenjualan, ambilPenjualanSemua, ambilPiutangMutasi, ambilSuratJalan } from '../data/toko.js';
+import { cacheMentah, ambilPenjualan, ambilPenjualanSemua, ambilPiutangMutasi, ambilSuratJalan, ambilRetur, ingatPerVersi } from '../data/toko.js';
+import { hitungPiutang } from '../mesin/beku.js';
 import { kunciPelanggan, hppTercatat, twSatuanDibayar, rtKunciNota } from '../mesin/pembantu.js';
-import { RP, tanggalPendek } from '../inti/format.js';
-import { fkKodePerangkat, fkKartu } from './faktur-logika.js';
+import { RP, tanggalPendek, hariIniIso } from '../inti/format.js';
+import { fkKodePerangkat, fkKartu, fkPeta, fkAlokasi } from './faktur-logika.js';
+// B2 (owner 8 Des 2026): surat jalan menyebut nama TAMPIL pelanggan (ganti nama)
+import { ntTampil } from './nama-tampil-logika.js';
 
 export const AJ_KOLEKSI = 'suratJalan';
 export const AJ_TARIF_MAKS = 5000000;          // Rp5 juta — penjaga salah ketik ongkir, bukan kebijakan
@@ -182,16 +185,90 @@ function ajNotaBerlaku(trxId) {
   const b = (ambilPenjualanSemua() || []).filter((p) => String(p.trxId || '') === String(trxId || '')); if (!b.length) return null;
   return !b.some((p) => p.dibatalkan || p.dikoreksiOleh);
 }
+/**
+ * PRM-3 (perburuan bug 4 Des 2026): tagihan bayar di tempat dibatasi SISA BON NOTA ITU — bagian bon pembeli yang masih jatuh ke baris-baris nota surat jalan
+ * menurut pembagian layar Bon (fkAlokasi). Retur nota itu (mesin bon memotong nota asalnya sendiri, kolom diretur) dan pembayaran bon di Pelanggan › Bon
+ * (tanpa untukSJ) ikut menurunkannya. Dua beda dengan layar Bon supaya merah pengantar tidak pindah ke surat jalan lain:
+ *  · uang bayar di tempat (untukSJ) menutup notanya SENDIRI dulu — tanpa itu uang surat jalan yang satu ikut tertua-dulu menutup nota bayar di tempat yang
+ *    lain, dan merahnya hilang padahal uang nota itu belum pulang;
+ *  · tertua-dulu berurutan tanggal, jam, lalu nomor baris (urutan cache menaruh nota TERBARU dulu untuk tanggal yang sama — pembayaran lama lalu
+ *    berpindah ke nota yang baru lahir sesudahnya).
+ * Mesin bon tidak berubah (hanya dibaca). Diingat per versi data: { trxId nota: sisa bon nota itu } — tidak ada / null = baris nota tidak ada di buku bon
+ * (mis. sudah diarsip tutup buku) → tanpa batas.
+ */
+function ajBonNota() { return ingatPerVersi('ajBonNota', ajBonNotaHitung); }
+function ajBonNotaHitung() {
+  const cod = (ambilSuratJalan() || []).filter((x) => x && x.bayarDiTempat && x.status !== 'batal' && !ajKosong(x.trxIdJual));
+  const hasil = {}; if (!cod.length) return hasil;
+  const trxSJ = {}; cod.forEach((x) => { hasil[String(x.trxIdJual)] = null; if (!ajKosong(x.noSJ)) trxSJ[String(x.noSJ)] = String(x.trxIdJual); });
+  const barisKe = {}; (ambilPenjualanSemua() || []).forEach((p) => { const t = String(p.trxId || ''); if (t in hasil) barisKe[String(p.id)] = t; });
+  // peta faktur bersama TIDAK diubah: salinan daftar pembayaran, uang bayar di tempat tanpa alamat faktur diberi alamat nota surat jalannya ('trx:<trxId>')
+  const P0 = fkPeta(); const bayar = Object.assign({}, P0.bayar);
+  Object.keys(bayar).forEach((id) => { const m = bayar[id]; const t = m && !ajKosong(m.untukSJ) ? trxSJ[String(m.untukSJ)] : null;
+    if (t && !(Array.isArray(m.untukFaktur) && m.untukFaktur.length)) bayar[id] = Object.assign({}, m, { untukFaktur: ['trx:' + t] }); });
+  const P = Object.assign({}, P0, { bayar });
+  const idUrut = (u) => (u.idTrx !== undefined && u.idTrx !== null ? u.idTrx : u.idMutasi);
+  const banding = (a, b) => { const x = idUrut(a), y = idUrut(b); return isFinite(Number(x)) && isFinite(Number(y)) && String(x) !== '' && String(y) !== '' ? Number(x) - Number(y) : String(x).localeCompare(String(y)); };
+  const urut = (a, b) => String(a.tanggal || '').localeCompare(String(b.tanggal || '')) || String(a.jam || '').localeCompare(String(b.jam || '')) || banding(a, b);
+  hitungPiutang().forEach((d) => { if (!d.mutasi.some((u) => u.jenis === 'jual' && barisKe[String(u.idTrx)])) return;
+    fkAlokasi(Object.assign({}, d, { mutasi: d.mutasi.slice().sort(urut) }), P).forEach((x) => { const t = x.u.jenis === 'jual' ? barisKe[String(x.u.idTrx)] : null; if (t) hasil[t] = (hasil[t] || 0) + x.sisa; }); });
+  return hasil;
+}
+/**
+ * PRM-3: barang nota surat jalan SUDAH KEMBALI SEMUA lewat retur (gagal antar yang beres tanpa membatalkan nota). Tiap baris barang wajib kembali penuh:
+ * karung Σ kg retur ≥ kg baris, kemasan Σ unit retur ≥ unit baris. Baris lain (literan / repack / wadah) tidak punya jalur retur → nota yang memuatnya
+ * tidak pernah beres lewat sini (owner membatalkan nota / surat jalannya). Ongkir tidak ikut diretur: sisanya tetap di bon pembeli sebagai bon biasa.
+ */
+function ajSudahKembali(trxId) {
+  const b = (ambilPenjualanSemua() || []).filter((p) => String(p.trxId || '') === String(trxId || '') && !p.dibatalkan && !p.dikoreksiOleh && p.jenis !== 'potongan');
+  if (!b.length) return false;
+  const kembali = {}; b.forEach((p) => { kembali[String(p.id)] = { kg: 0, unit: 0 }; });
+  (ambilRetur() || []).forEach((r) => { const x = r && r.notaAsalId != null ? kembali[String(r.notaAsalId)] : null; if (x) { x.kg += Number(r.totalKg) || 0; x.unit += Number(r.jumlahUnit) || 0; } });
+  return b.every((p) => { const x = kembali[String(p.id)];
+    if (p.jenis === 'karung') return x.kg > 0 && x.kg >= (Number(p.totalKg) || 0) - 0.005;
+    if (p.jenis === 'kemasan') return x.unit > 0 && x.unit >= (Number(p.jumlahUnit) || 0) - 0.0005;
+    return false; });
+}
 /** Satu surat jalan + keadaan turunannya. hariIni = 'YYYY-MM-DD'. */
 export function ajKeadaan(sj, hariIni) {
   const dibayar = ajPelunasan(sj.noSJ).reduce((a, m) => a + ajBulat(m.nominal), 0);
-  const sisa = sj.bayarDiTempat && sj.status !== 'batal' ? Math.max(0, ajBulat(sj.tagihRp) - dibayar) : 0;
+  let sisa = 0;
+  if (sj.bayarDiTempat && sj.status !== 'batal') {
+    // PRM-3: tagihan − uang yang dibawa pulang, dibatasi sisa bon nota itu (barang yang diretur & bon yang sudah dibayar di layar Bon tidak ditagih lagi)
+    const B = ajBonNota()[String(sj.trxIdJual || '')];
+    sisa = Math.max(0, Math.min(ajBulat(sj.tagihRp) - dibayar, B === undefined || B === null ? Infinity : ajBulat(B)));
+  }
   const nota = ajNotaBerlaku(sj.trxIdJual);
   const lewat = sisa > 0 && String(sj.tanggal || '') < String(hariIni || '');
   return Object.assign({}, sj, { dibayar, sisaTagih: sisa, lewatHari: lewat, notaBerlaku: nota, statusTeks: AJ_STATUS[sj.status] || sj.status,
-    notaBatalSuratJalan: nota === false && sj.status !== 'batal', gagalBelumBeres: sj.status === 'gagal' && nota !== false });
+    notaBatalSuratJalan: nota === false && sj.status !== 'batal', gagalBelumBeres: sj.status === 'gagal' && nota !== false && !ajSudahKembali(sj.trxIdJual) });
+}
+/**
+ * PRM-3 (susulan peninjau): uang bayar di tempat yang memang DIBAWA PENGANTAR — satu sumber untuk scan struk, scan surat jalan, kartu Antar & Pesanan.
+ * Gagal antar = barangnya kembali ke toko, pengantar TIDAK membawa uang: sisa tagihnya (bon nota yang belum dibatalkan / diretur, atau ongkir yang tinggal
+ * sebagai bon biasa sesudah semua barangnya diretur) bukan "belum setor / belum pulang". K = hasil ajKeadaan. Hasil:
+ *  { uang: sisa tagih surat jalan yang di jalan / diterima (gagal & batal = 0), bon: sisa tagih surat jalan gagal antar (tinggal di bon pembeli),
+ *    gagal: kalimat gagal antar yang belum beres ('' = beres / bukan gagal), awas: uang sudah diterima tapi belum disetor, atau gagal antar belum beres }.
+ */
+export function ajUangSJ(K) {
+  if (!K) return { uang: 0, bon: 0, gagal: '', awas: false };
+  const sisa = Math.max(0, ajBulat(K.sisaTagih)); const jalan = K.status === 'berangkat' || K.status === 'diterima';
+  const gagal = K.status === 'gagal' && K.gagalBelumBeres ? 'barangnya kembali, notanya belum dibatalkan / diretur' : '';
+  return { uang: jalan ? sisa : 0, bon: K.status === 'gagal' ? sisa : 0, gagal, awas: (K.status === 'diterima' && sisa > 0) || !!gagal };
 }
 const ajUrut = (a, b) => String(b.tanggal + ' ' + (b.jam || '')).localeCompare(String(a.tanggal + ' ' + (a.jam || ''))) || (Number(b.id) || 0) - (Number(a.id) || 0);
+/**
+ * PRM-10: tanggal (setempat) surat jalan SELESAI — diterima = diterimaTanggal; gagal / batal = entri riwayat terakhir berstatus itu (pada disimpan UTC,
+ * digambar setempat) atau batalPada; cadangan = tanggal surat jalan dibuat. '' = masih di jalan.
+ */
+export function ajTanggalSelesai(x) {
+  if (!x || x.status === 'berangkat') return '';
+  if (x.status === 'diterima' && ajTanggalSah(x.diterimaTanggal)) return String(x.diterimaTanggal);
+  const r = (Array.isArray(x.riwayatStatus) ? x.riwayatStatus : []).filter((y) => y && y.status === x.status).pop();
+  const pada = (r && r.pada) || (x.status === 'batal' ? x.batalPada : x.status === 'diterima' ? x.diterimaPada : '') || '';
+  const t = pada ? new Date(pada) : null;
+  return t && isFinite(t.getTime()) ? hariIniIso(t) : String(x.tanggal || '');
+}
 /**
  * Daftar Antar (Jual › Antar): { jalan (masih di jalan), selesaiHariIni (diterima / gagal / batal hari ini), codBelum (bayar di tempat yang uangnya belum
  * pulang, semua hari), gagal (gagal antar yang notanya belum dibatalkan / diretur) }. saring = nama pembeli / no. surat jalan / pengantar.
@@ -200,8 +277,10 @@ export function ajDaftar(hariIni, saring) {
   const k = String(saring || '').trim().toLowerCase();
   const cocok = (x) => !k || [x.namaPelanggan, x.noSJ, x.pengantar, x.alamat].some((v) => String(v || '').toLowerCase().indexOf(k) >= 0);
   const semua = (ambilSuratJalan() || []).map((x) => ajKeadaan(x, hariIni)).filter(cocok).sort(ajUrut);
-  return { jalan: semua.filter((x) => x.status === 'berangkat'), selesaiHariIni: semua.filter((x) => x.status !== 'berangkat' && String(x.tanggal) === String(hariIni)),
-    codBelum: semua.filter((x) => x.sisaTagih > 0 && x.status !== 'berangkat'), gagal: semua.filter((x) => x.gagalBelumBeres), semua };
+  // PRM-10: "selesai hari ini" = diterima / gagal / batal HARI INI (tanggal kejadiannya), bukan tanggal surat jalan dibuat — yang berangkat kemarin & diterima
+  // hari ini dulu hilang dari semua bagian daftar (tombol "lihat bukti" tidak tercapai)
+  return { jalan: semua.filter((x) => x.status === 'berangkat'), selesaiHariIni: semua.filter((x) => x.status !== 'berangkat' && (String(x.tanggal) === String(hariIni) || ajTanggalSelesai(x) === String(hariIni))),
+    codBelum: semua.filter((x) => x.sisaTagih > 0 && x.status !== 'berangkat' && x.status !== 'gagal'), gagal: semua.filter((x) => x.gagalBelumBeres), semua };
 }
 /** Satu surat jalan menurut id. */
 export function ajCari(id) { return (ambilSuratJalan() || []).find((x) => String(x.id) === String(id)) || null; }
@@ -209,10 +288,11 @@ export function ajCari(id) { return (ambilSuratJalan() || []).find((x) => String
 export function ajUntukNota(trxId) { return (ambilSuratJalan() || []).filter((x) => String(x.trxIdJual || '') === String(trxId || '')); }
 /**
  * Bayar di tempat yang uangnya BELUM pulang untuk tanggal itu (tutup hari) / sampai tanggal itu (Dasbor): [{ noSJ, nama, pengantar, sisa, tanggal, lewat }].
- * sampai = true → semua tanggal ≤ tanggal itu.
+ * sampai = true → semua tanggal ≤ tanggal itu. Gagal antar TIDAK ikut (PRM-3): barangnya kembali, pengantar tidak membawa uang — gagal punya bagiannya
+ * sendiri (ajDaftar.gagal) sampai notanya dibatalkan / diretur.
  */
 export function ajCodBelumSetor(tanggal, sampai) {
-  return (ambilSuratJalan() || []).filter((x) => x.bayarDiTempat && x.status !== 'batal' && (sampai ? String(x.tanggal) <= String(tanggal) : String(x.tanggal) === String(tanggal)))
+  return (ambilSuratJalan() || []).filter((x) => x.bayarDiTempat && x.status !== 'batal' && x.status !== 'gagal' && (sampai ? String(x.tanggal) <= String(tanggal) : String(x.tanggal) === String(tanggal)))
     .map((x) => ajKeadaan(x, tanggal)).filter((x) => x.sisaTagih > 0 && x.notaBerlaku !== false)
     .map((x) => ({ id: x.id, noSJ: x.noSJ, nama: x.namaPelanggan, pengantar: x.pengantar, sisa: x.sisaTagih, tanggal: x.tanggal, lewat: String(x.tanggal) < String(tanggal), status: x.status }))
     .sort((a, b) => String(a.tanggal).localeCompare(String(b.tanggal)));
@@ -284,7 +364,10 @@ export function ajSusunSetor(sj, isi, w) {
   if (sj.noFaktur) m.untukFaktur = [String(sj.noFaktur)];
   return { dokumen: [{ koleksi: 'piutangMutasi', data: m }], patch: { kabar: 'Uang ' + RP(n) + ' dari ' + sj.namaPelanggan + ' (surat jalan ' + sj.noSJ + ') dicatat' + (K.sisaTagih - n > 0 ? ' · masih kurang ' + RP(K.sisaTagih - n) : ' · LUNAS'), kabarAwas: false } };
 }
-/** Tandai GAGAL ANTAR (barang kembali ke toko). Notanya TIDAK diubah di sini — owner membatalkan nota (hari itu) atau mencatat retur. */
+/**
+ * Tandai GAGAL ANTAR (barang kembali ke toko). Notanya TIDAK diubah di sini — owner membatalkan nota (hari itu) atau mencatat retur. Sesudah semua barangnya
+ * diretur, surat jalan ini beres (ajKeadaan.gagalBelumBeres); ongkir yang menempel di nota tidak ikut diretur dan tinggal sebagai bon biasa.
+ */
 export function ajSusunGagal(sj, alasan, w, oleh) {
   if (!sj) return { tolak: 'Surat jalan tidak ditemukan' };
   if (sj.status !== 'berangkat') return { tolak: 'Surat jalan ini sudah ' + (AJ_STATUS[sj.status] || sj.status) };
@@ -360,7 +443,7 @@ export function ajGarisCetak(sj, kop, lembar) {
   if (lembar === 'pembeli') b('LEMBAR PEMBELI', '', { tebal: true, tengah: true }); else if (lembar === 'toko') b('LEMBAR TOKO', '', { tebal: true, tengah: true });
   g.push({ garis: true });
   b('Tanggal: ' + tanggalPendek(sj.tanggal) + ' ' + (sj.jam || ''));
-  b('Kepada : ' + (sj.namaPelanggan || '-'), '', { tebal: true });
+  b('Kepada : ' + (sj.namaPelanggan ? ntTampil(sj.namaPelanggan) : '-'), '', { tebal: true });
   if (sj.alamat) b('Alamat : ' + sj.alamat);
   if (sj.pengantar) b('Antar  : ' + sj.pengantar + (sj.kendaraan ? ' · ' + sj.kendaraan : ''));
   if (sj.noFaktur) b('Faktur : ' + sj.noFaktur);

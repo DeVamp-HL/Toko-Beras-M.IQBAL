@@ -251,6 +251,44 @@ sN = keadaanAwal(); sN.sekarang = new Date('2026-10-07T10:00:00+07:00'); sN.nego
 var rN2 = pakaiTebakan(sN, TN);
 ok('N: bukan-owner → harga pas TIDAK dipasang tapi DISEBUT ("harga pas BELUM terpasang"), kabar awas', rN2.keranjang && rN2.keranjang[0].trx.hargaTotal !== pasN && /harga pas BELUM terpasang/.test(rN2.kabar) && rN2.kabarAwas, J(rN2.kabar));
 pasok('aturanToko', []); sN = null;
+
+// ---- JI-3 · MODAL FIFO baris kedua merek yang sama (angka CONTOH): baris kedua mulai SESUDAH karung yang dipegang baris pertama (urutan nota), dan nota
+// memutus ULANG nego 'jatah' dengan modal pasti — dulu baris kedua bermodal karung terlama (terlalu murah), batas jatah Ben tembus sampai di bawah modal
+var jl0 = cacheMentah('penjualan');
+pasok('aturanToko', [{ id: 'catatStok', tanggal: '2026-09-30', jam: '21:00', modalFifoMulai: '2026-10-01' }]);
+pasok('batchMasuk', JSON.parse(J(KOTAK.batchMasuk)).concat([
+  { id: 9101, tanggal: '2026-10-02', caraBayar: 'tunai', biayaBongkar: 0, merkList: [{ merk: 'Merek Fifo', satuan: 'karung', beratKarung: 50, jumlahKarung: 2, totalKg: 100, subtotalHarga: 900000, hargaPerKg: 9000 }] },
+  { id: 9102, tanggal: '2026-10-03', caraBayar: 'tunai', biayaBongkar: 0, merkList: [{ merk: 'Merek Fifo', satuan: 'karung', beratKarung: 50, jumlahKarung: 2, totalKg: 100, subtotalHarga: 950000, hargaPerKg: 9500 }] }]));
+pasok('katalogHargaKarung', JSON.parse(J(KOTAK.katalogHargaKarung)).concat([{ id: 'hkf', merk: 'Merek Fifo', hargaPerKg: 9800 }]));
+var sF = keadaanAwal(); sF.sekarang = new Date('2026-10-07T10:00:00+07:00'); sF.negoAkun = BEN; sF.negoHak = 'owner'; sinkronKeranjang(sF);
+var terapF = function (p) { sF = Object.assign({}, sF, p || {}); sinkronKeranjang(sF); return p; };
+var cF = function () { return susunRak(sF).karung.filter(function (c) { return c.kunci === 'Merek Fifo' && c.berat === 50; })[0]; };
+terapF(masukkan(Object.assign({}, sF, { pilih: cF() }), 2)); terapF(masukkan(Object.assign({}, sF, { pilih: cF() }), 1));
+var fA = sF.keranjang[0].trx, fB = sF.keranjang[1] && sF.keranjang[1].trx, idFB = sF.keranjang[1] && sF.keranjang[1].id;
+ok('JI-3: FIFO — baris 1 (2 karung) = 100 kg @9.000 = 900.000; baris 2 merek sama (1 karung) mulai SESUDAH baris 1 = 50 kg @9.500 = 475.000 (bukan 450.000 dari karung yang sudah dipegang baris 1)',
+  !!fB && fA.hppTotalSaatJual === 900000 && fB.hppTotalSaatJual === 475000, J([fA.hppTotalSaatJual, fB && fB.hppTotalSaatJual]));
+var pFB = putusNego(sF, idFB, 470000), pFB2 = putusNego(sF, idFB, 480000);
+ok('JI-3: Ben menawar baris 2 — Rp470.000 di bawah modal → DITOLAK; Rp480.000 → MINTA OWNER (batas jatah dari modal yang benar: 490.000 − 50 % × 15.000 = 482.500); dulu keduanya "dalam jatah"',
+  !!pFB && pFB.status === 'tolak' && pFB.dibawahModal && !!pFB2 && pFB2.status === 'minta' && pFB2.batas === 482500, J([pFB, pFB2]));
+var uFB = ubahJumlahBaris(sF, idFB, 1), gFB = gantiPelanggan(sF, 'Pembeli Contoh');
+ok('JI-3: baris 2 dibangun ulang (+1 karung → 2 × 50 kg @9.500 = 950.000; ganti pembeli → tetap 475.000) — tetap mulai sesudah baris 1',
+  !!uFB.keranjang && uFB.keranjang[1].trx.hppTotalSaatJual === 950000 && !!gFB.keranjang && gFB.keranjang[0].trx.hppTotalSaatJual === 900000 && gFB.keranjang[1].trx.hppTotalSaatJual === 475000,
+  J([uFB.kabar, uFB.keranjang && uFB.keranjang[1].trx.hppTotalSaatJual, gFB.keranjang && gFB.keranjang.map(function (b) { return b.trx.hppTotalSaatJual; })]));
+// jaring pengaman nota: Ben menawar saat karung lama masih ada (modal 450.000 → batas 470.000), lalu nota lain mengambil karung lama itu (perangkat lain) — modal PASTI
+// saat nota dicatat 475.000
+terapF({ keranjang: [] }); terapF(masukkan(Object.assign({}, sF, { pilih: cF() }), 1)); var idFC = sF.keranjang[0].id;
+terapF(terapkanNego(sF, idFC, 470000)); var fC = sF.keranjang[0].trx;
+pasok('penjualan', cacheMentah('penjualan').concat([{ id: 'jf1', tanggal: '2026-10-07', jam: '09:30', caraBayar: 'Tunai', jenis: 'karung', merkSumber: 'Merek Fifo', totalKg: 100, jumlahKarung: 2, beratKarungAcuan: 50, hargaTotal: 980000, hppTotalSaatJual: 900000 }]));
+var nFC = simpanNota(Object.assign({}, sF, { uang: 1e9 }), W);
+ok('JI-3: nota — nego "jatah" 470.000 dari modal keranjang 450.000, modal pasti 475.000 → nota DITOLAK (nego ulang), modal tidak disebut ke Ben',
+  fC.negoStatus === 'jatah' && fC.hppTotalSaatJual === 450000 && !nFC.dokumen && /tidak berlaku lagi saat dicatat/.test(nFC.tolak || '') && /nego ulang/.test(nFC.tolak || '') && !/475\.000/.test(nFC.tolak || ''), J([fC.negoStatus, fC.hppTotalSaatJual, nFC.tolak, nFC.dokumen && nFC.dokumen.length]));
+var dFC = susunNotaDokumen(Object.assign({}, sF, { uang: 1e9, batasDok: 99 }), W);
+ok('JI-3: nota yang ditolak tetap menyusun dokumennya (alasanBatasDokumen menghitung jumlahnya)', !!dFC.tolak && dFC.dokumen.length >= 1, J([dFC.tolak, dFC.dokumen.length]));
+terapF(terapkanNego(sF, idFC, 485000)); var nFD = simpanNota(Object.assign({}, sF, { uang: 1e9 }), W);
+var dFD = ((nFD.dokumen || []).filter(function (x) { return x.koleksi === 'penjualan'; })[0] || { data: {} }).data;
+ok('JI-3: nego 485.000 (keranjang: batas 470.000) masih dalam jatah dengan modal pasti → nota tercatat, negoBatas ditulis dari modal pasti (482.500), penjaga kiriman Ben lolos',
+  !nFD.tolak && dFD.hppTotalSaatJual === 475000 && dFD.negoStatus === 'jatah' && dFD.negoBatas === 482500 && !kirim(BEN, nFD.dokumen || []).tolak, J([nFD.tolak, dFD]));
+pasok('aturanToko', []); pasok('batchMasuk', JSON.parse(J(KOTAK.batchMasuk))); pasok('katalogHargaKarung', JSON.parse(J(KOTAK.katalogHargaKarung))); pasok('penjualan', jl0); sF = null;
 print(J({ lulus: lulus, gagal: gagal }));
 """
 
@@ -370,6 +408,9 @@ RUSAK = [
     ('tinjauan 7 Okt: permintaan nego atas nama akun lain lolos penjaga', AK, " || String(d.negoUid || '') !== String(akun.uid || ''))) return { tolak: tolakTindakan('nego') };", ")) return { tolak: tolakTindakan('nego') };"),
     ('tinjauan 7 Okt: harga pas karcis tunduk pada daftar di bawah modal (owner dicabut → tidak dipasang)', KC, "negoAlasan: 'harga pas karcis kasir darurat', negoAtur: aturPas }", "negoAlasan: 'harga pas karcis kasir darurat' }"),
     ('tinjauan 7 Okt: harga pas karcis yang gagal dipasang diam', KC, "(gagalPas.length ? ' — harga pas BELUM terpasang (' + gagalPas.join('; ') + ')' : '')", "''"),
+    ('JI-3: modal FIFO baris keranjang selalu dari karung terlama (sudahKg dibuang)', JL, "Math.round(hppKeluar(st, kg, Number(sudahKg) || 0))", "Math.round(hppKeluar(st, kg))"),
+    ('JI-3: baris yang dibangun ulang tidak tahu kg yang dipegang baris di depannya', JL, "Object.assign(benderaBaris(b.trx), { sudahKg: kgFifoSebelum(s && s.keranjang, b.id, chip.kunci), sudahPer: (m) => kgFifoSebelum(s && s.keranjang, b.id, m) }, ubah || {})", "Object.assign(benderaBaris(b.trx), ubah || {})"),
+    ('JI-3: nota tidak memutus ulang nego "jatah" dengan modal pasti (jaring pengaman dibuang)', JL, "    if (!t.nego || t.negoStatus !== 'jatah' || t.penggantiRetur || t.dariWadah) continue;\n", "    continue;\n"),   # JI-3 susulan: loop for-of (continue), bukan forEach (return)
 ]
 RUSAK_LAYAR = [
     ('tinjauan 7 Okt: tombol nego berkata MINTA OWNER walau server belum membuka', "(mb.boleh ? 'MINTA OWNER ›' : 'PERLU OWNER — LIHAT PILIHANNYA ›')", "'MINTA OWNER ›'"),

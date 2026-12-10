@@ -10,16 +10,20 @@
 // ditawarkan (memori nama-pelanggan-teks-bebas); SATUKAN = owner memutuskan, semua dokumen bernama itu ditulis ulang atas satu nama (rupiah tidak berubah).
 // Benang (yang datang bukan orangnya) = koleksi baru `pelangganTitip`; angka & daftar kebijakan owner = `aturanToko/pelanggan`.
 import { hitungPiutang } from '../mesin/beku.js';
-import { kunciPelanggan, catatanPelangganBerisi } from '../mesin/pembantu.js';
-import { ambilPenjualanSemua, ambilPenjualan, ambilPiutangMutasi, ambilPelangganCatatan, ambilThrPelanggan, ambilPesanan, cacheMentah, tolakKunci, butuhGet, ringkasArsip } from '../data/toko.js';
+import { kunciPelanggan, catatanPelangganBerisi, pesananBelumTuntas } from '../mesin/pembantu.js';
+import { ambilPenjualanSemua, ambilPenjualan, ambilPiutangMutasi, ambilPelangganCatatan, ambilThrPelanggan, ambilPesanan, ambilOrderRutin, cacheMentah, tolakKunci, butuhGet, ringkasArsip, ambilTandaKenal, ambilPenawaran } from '../data/toko.js';
 import { KP_BATAS_GET } from '../data/kunci-periode.js';
 import { RP, hariIniIso, LEBIH_AMBANG, pecahLebih, ringkasLebih } from '../inti/format.js';
 // B2 (owner 17 Nov 2026): tempo faktur bawaan (Atur) & tempo / batas kredit per pelanggan (kartu) — penentu & penjaganya di faktur-logika
-import { fkHariSah, fkRupiahSah, fkTempoBawaan, fkStopBonHari, fkSyaratAtur, FK_SYARAT_BATAS } from './faktur-logika.js';
+import { fkHariSah, fkRupiahSah, fkTempoBawaan, fkStopBonHari, fkSyaratAtur, FK_SYARAT_BATAS, fkTerdaftar, fkPetaTerdaftar } from './faktur-logika.js';
 // B3 (owner 18 Nov 2026): tarif ongkir bawaan, yang bisa mengantar, kendaraan — diatur owner di Pelanggan › Atur (dokumen yang juga dibaca tablet Ben)
 import { ajAtur, ajBacaAtur } from './antar-logika.js';
 // B4 (owner 18 Nov 2026): berapa hari sebelum tanggal kirim pengingat order rutin muncul — diatur owner di Pelanggan › Atur (dokumen yang dibaca tablet)
-import { poHariIngat, poBacaAtur } from './pesanan-logika.js';
+import { poHariIngat, poBacaAtur, poJadwalSemua, poBerlakuPenawaran } from './pesanan-logika.js';
+// PBP-2 (sisa bug 4 Des): SATUKAN memeriksa tingkat harga & harga khusus nama lama (B1) sebelum menulis
+import { htAtur } from './harga-tingkat-logika.js';
+// B2 (owner 8 Des 2026): ganti nama pelanggan = nama TAMPIL saja (kartu.namaTampil); catatan lama tidak ditulis ulang
+import { ntTampil, ntBersih, NT_BATAS } from './nama-tampil-logika.js';
 
 export const TANYA_CIRI = [['siapa', 'Siapa dia'], ['umur', 'Kira-kira umur'], ['badan', 'Perawakan'], ['wajah', 'Wajah & rambut'], ['tampak', 'Yang dipakai'], ['naik', 'Datang naik apa'], ['beli', 'Belinya apa']];   // owner 23 Sep malam: warna kulit & suku/logat DICABUT (putaran 23b)
 // ---- PUTARAN 23b (keputusan owner 23 Sep 2026 malam, menggantikan "serinci mungkin" putaran 21): toko TIDAK mencatat suku, ras, atau warna kulit pelanggan.
@@ -60,6 +64,12 @@ export const ATUR_PELANGGAN_BAWAAN = {
 const plAngka = (v) => { const t = String(v === undefined || v === null ? '' : v).trim(); if (!t) return 0;
   const n = Number(t.indexOf(',') >= 0 ? t.replace(/\./g, '').replace(',', '.') : /^-?\d{1,3}(\.\d{3})+$/.test(t) ? t.replace(/\./g, '') : t); return isFinite(n) ? n : 0; };
 const plKosong = (v) => v === undefined || v === null || String(v).trim() === '';
+/** PBP-8 (sisa bug 4 Des): batas bon yang DIKETIK di kartu (draf layar) dibaca dengan pengurai yang SAMA dengan simpan kartu — "2.000.000" = 2 jt; null = kosong / tidak sah. */
+export const plBatasDraf = (teks) => fkRupiahSah(plAngka(teks));
+/** PBP-8: kalimat gerbang bon di kartu — sama dengan gerbang kasir (fkTerdaftar): dikenali = kartu berisi ciri / catatan / arah; terdaftar = dikenali ATAU batas bon
+ *  diisi owner (kasir tetap boleh mencatat bon). Pratinjau kartu (pelanggan.js) & kartuOrang memakai kalimat yang sama. */
+export const plBonTeks = (dikenali, terdaftar) => (dikenali ? 'Dikenali → kasir BOLEH mencatat bon baru atas namanya.'
+  : terdaftar ? 'Batas bon diisi owner → kasir BOLEH mencatat bon (isi ciri supaya dikenali di tebakan).' : 'Belum dikenali → kasir MENOLAK bon baru (aturan KR1). Isi salah satu: ciri, catatan, atau arah datangnya.');
 /** Batas kelompok umur bon yang sah: tiga bilangan bulat 1–3650 hari yang NAIK (batas 1 < batas 2 < batas 3). */
 export const umurBatasSah = (x) => Array.isArray(x) && x.length === 3 && x.every((n) => Number.isInteger(n) && n >= 1 && n <= 3650) && x[0] < x[1] && x[1] < x[2];
 /** Tinjauan no. 12 (9 Okt): baca tiga batas umur dari ketikan — SATU pengurai untuk pratinjau Atur (pelanggan.js) dan SIMPAN (susunAturPelanggan): titik ribuan,
@@ -82,7 +92,7 @@ export function aturPelanggan() {
   const angka = (k, syarat) => (a && isFinite(Number(a[k])) && syarat(Number(a[k])) ? Number(a[k]) : B[k]);
   const daftar = (k, bersih) => (a && Array.isArray(a[k]) ? a[k].map(bersih).filter(Boolean) : B[k].slice());
   const AJ = ajAtur(); const SY = fkSyaratAtur();
-  return { hariIngatRutin: poHariIngat(), tarifOngkir: AJ.tarif, pengantarAntar: AJ.pengantar, kendaraanAntar: AJ.kendaraan, tempoBawaan: fkTempoBawaan(), stopBonHari: fkStopBonHari(), hariTagih: angka('hariTagih', (n) => Number.isInteger(n) && n >= -1 && n <= 6), syaratBulan: SY.syaratBulan, syaratNota: SY.syaratNota, syaratHari: SY.syaratHari, kosongKali: angka('kosongKali', (n) => n >= 10 && n <= 100), notaBesar: angka('notaBesar', (n) => n >= 0), tagihHari: angka('tagihHari', (n) => n >= 0 && n <= 365), macetHari: angka('macetHari', (n) => n >= 0 && n <= 3650), anggaranThr: angka('anggaranThr', (n) => n >= 0),
+  return { hariIngatRutin: poHariIngat(), berlakuPenawaranHari: poBerlakuPenawaran(), tarifOngkir: AJ.tarif, pengantarAntar: AJ.pengantar, kendaraanAntar: AJ.kendaraan, tempoBawaan: fkTempoBawaan(), stopBonHari: fkStopBonHari(), hariTagih: angka('hariTagih', (n) => Number.isInteger(n) && n >= -1 && n <= 6), syaratBulan: SY.syaratBulan, syaratNota: SY.syaratNota, syaratHari: SY.syaratHari, kosongKali: angka('kosongKali', (n) => n >= 10 && n <= 100), notaBesar: angka('notaBesar', (n) => n >= 0), tagihHari: angka('tagihHari', (n) => n >= 0 && n <= 365), macetHari: angka('macetHari', (n) => n >= 0 && n <= 3650), anggaranThr: angka('anggaranThr', (n) => n >= 0),
     umurBatas: a && umurBatasSah(Array.isArray(a.umurBatas) ? a.umurBatas.map(Number) : null) ? a.umurBatas.map(Number) : B.umurBatas.slice(), tertagihHari: angka('tertagihHari', (n) => Number.isInteger(n) && n >= 1 && n <= 3650),
     ciriDaftar: daftar('ciriDaftar', (x) => (x && x.nama && !ciriDicabut(x.nama, x.grup) ? { nama: String(x.nama).trim(), grup: String(x.grup || 'lain') } : null)), arahDaftar: daftar('arahDaftar', (x) => (plKosong(x) ? null : String(x).trim())), titipDaftar: daftar('titipDaftar', (x) => (plKosong(x) ? null : String(x).trim())),
     alasanHapus: daftar('alasanHapus', (x) => (plKosong(x) ? null : String(x).trim())), salamTagih: a && !plKosong(a.salamTagih) ? String(a.salamTagih) : B.salamTagih, bentukThr: daftar('bentukThr', (x) => (x && x.nama ? { nama: String(x.nama).trim(), n: Math.max(0, Number(x.n) || 0) } : null)), dariOwner: !!a };
@@ -107,8 +117,8 @@ export function susunAturPelanggan(isi, w) {
     const [lo, hi] = FK_SYARAT_BATAS[k]; const r = baca(k, (n) => Number.isInteger(n) && n >= lo && n <= hi, nama + ': ' + lo + '–' + hi + ' ' + satuan + ' (bilangan bulat' + (lo === 0 ? '; 0 = tidak dipakai' : '') + ')'); if (r.tolak) return { tolak: r.tolak }; sy[k] = r.nilai; }
   // B3: antar — tarif ongkir bawaan, yang bisa mengantar (minimal satu), kendaraan
   const ab = ajBacaAtur({ tarifOngkir: isi.tarifOngkir, pengantarAntar: isi.pengantarAntar, kendaraanAntar: isi.kendaraanAntar }); if (ab.tolak) return { tolak: ab.tolak };
-  // B4: pengingat order rutin (hari sebelum tanggal kirim)
-  const pi = poBacaAtur(isi.hariIngatRutin); if (pi.tolak) return { tolak: pi.tolak };
+  // B4: pengingat order rutin (hari sebelum tanggal kirim) · B16 (owner 4 Des 2026): masa berlaku penawaran harga (hari)
+  const pi = poBacaAtur(isi.hariIngatRutin, isi.berlakuPenawaranHari); if (pi.tolak) return { tolak: pi.tolak };
   let umur = kini.umurBatas;
   if (Array.isArray(isi.umurBatas)) { if (isi.umurBatas.length !== 3 || isi.umurBatas.some(plKosong)) return { tolak: 'Kelompok umur bon butuh tiga batas hari, mis. 7 · 30 · 90' };
     umur = bacaUmurBatas(isi.umurBatas); if (!umurBatasSah(umur)) return { tolak: 'Batas kelompok umur bon harus bilangan bulat 1–3650 hari yang naik (batas 1 < batas 2 < batas 3), mis. 7 · 30 · 90' }; }
@@ -128,10 +138,10 @@ export function susunAturPelanggan(isi, w) {
   const hilangTitip = kini.titipDaftar.filter((a) => titip.indexOf(a) < 0).filter((a) => cacheMentah('titip').some((t) => t.apa === a)); if (hilangTitip.length) return { tolak: 'Urusan "' + hilangTitip[0] + '" masih dipakai benang — buang dulu benangnya' };
   const salam = plKosong(isi.salamTagih) ? kini.salamTagih : String(isi.salamTagih).trim().slice(0, 200);
   return { dokumen: [{ koleksi: 'aturanToko', data: Object.assign({ id: 'pelanggan', tanggal: w.tanggal, jam: w.jam, tempoBawaan: tb.nilai, stopBonHari: sb.nilai, hariTagih: ht.nilai, syaratBulan: sy.syaratBulan, syaratNota: sy.syaratNota, syaratHari: sy.syaratHari, kosongKali: kk.nilai, notaBesar: nb.nilai, tagihHari: th.nilai, macetHari: mh.nilai, anggaranThr: ag.nilai, umurBatas: umur, tertagihHari: tg.nilai, ciriDaftar: ciri.concat(bawa), arahDaftar: arah, titipDaftar: titip, alasanHapus: alasan, salamTagih: salam, bentukThr: bentuk,
-      tarifOngkir: ab.tarifOngkir, pengantarAntar: ab.pengantarAntar, kendaraanAntar: ab.kendaraanAntar, hariIngatRutin: pi.hariIngatRutin },
+      tarifOngkir: ab.tarifOngkir, pengantarAntar: ab.pengantarAntar, kendaraanAntar: ab.kendaraanAntar, berlakuPenawaranHari: pi.berlakuPenawaranHari, hariIngatRutin: pi.hariIngatRutin },
       // owner 26 Nov 2026 (cap langganan): setelan cap ditulis lewat susunAturCap — simpan Atur yang lain tidak boleh menghapusnya
       am && am.cap && typeof am.cap === 'object' ? { cap: am.cap } : {}) }],
-    patch: { kabar: 'Aturan pelanggan disimpan — tempo faktur ' + tb.nilai + ' hari · stop bon ' + (sb.nilai > 0 ? sb.nilai + ' hari' : 'mati') + ' · hari tagih ' + (ht.nilai >= 0 ? HARI_PANJANG[ht.nilai] : 'mati') + ' · syarat bon ' + (sy.syaratBulan || sy.syaratNota ? (sy.syaratBulan ? '≥ ' + sy.syaratBulan + ' bulan langganan' : '') + (sy.syaratBulan && sy.syaratNota ? ' & ' : '') + (sy.syaratNota ? '≥ ' + sy.syaratNota + ' nota/' + sy.syaratHari + ' hari' : '') : 'mati') + ' · ongkir bawaan ' + RP(ab.tarifOngkir) + ' · pengantar ' + ab.pengantarAntar.join(', ') + ' · pengingat order rutin ' + pi.hariIngatRutin + ' hari' + ' · ' + ciri.length + ' cip ciri · bangku kosong ' + (kk.nilai / 10).toFixed(1).replace('.', ',') + '× selang · nota ≥ ' + RP(nb.nilai) + ' perlu nama · tagih sesudah ' + th.nilai + ' hari · macet sesudah ' + mh.nilai + ' hari · anggaran THR ' + RP(ag.nilai) + ' · umur bon dibagi di ' + umur.join(' / ') + ' hari · tertagih dihitung dari ' + tg.nilai + ' hari terakhir', kabarAwas: false } };
+    patch: { kabar: 'Aturan pelanggan disimpan — tempo faktur ' + tb.nilai + ' hari · stop bon ' + (sb.nilai > 0 ? sb.nilai + ' hari' : 'mati') + ' · hari tagih ' + (ht.nilai >= 0 ? HARI_PANJANG[ht.nilai] : 'mati') + ' · syarat bon ' + (sy.syaratBulan || sy.syaratNota ? (sy.syaratBulan ? '≥ ' + sy.syaratBulan + ' bulan langganan' : '') + (sy.syaratBulan && sy.syaratNota ? ' & ' : '') + (sy.syaratNota ? '≥ ' + sy.syaratNota + ' nota/' + sy.syaratHari + ' hari' : '') : 'mati') + ' · ongkir bawaan ' + RP(ab.tarifOngkir) + ' · pengantar ' + ab.pengantarAntar.join(', ') + ' · pengingat order rutin ' + pi.hariIngatRutin + ' hari' + ' · penawaran berlaku ' + pi.berlakuPenawaranHari + ' hari' + ' · ' + ciri.length + ' cip ciri · bangku kosong ' + (kk.nilai / 10).toFixed(1).replace('.', ',') + '× selang · nota ≥ ' + RP(nb.nilai) + ' perlu nama · tagih sesudah ' + th.nilai + ' hari · macet sesudah ' + mh.nilai + ' hari · anggaran THR ' + RP(ag.nilai) + ' · umur bon dibagi di ' + umur.join(' / ') + ' hari · tertagih dihitung dari ' + tg.nilai + ' hari terakhir', kabarAwas: false } };
 }
 const plBukanKembar = () => { const d = cacheMentah('aturan').find((x) => String(x.id) === 'pelangganKembar'); return d && Array.isArray(d.bukan) ? d.bukan.map(String) : []; };
 
@@ -145,7 +155,7 @@ export function kartuTersimpan(kunci) {
   const c = ambilPelangganCatatan().find((x) => kunciPelanggan(x.nama || x.id) === kunci) || null; if (!c) return null;
   const cip = Array.isArray(c.cip) ? c.cip.map(String) : String(c.ciri || '').split(/\s*[·,;]\s*/).map((x) => x.trim()).filter(Boolean);
   return { dok: c, nama: String(c.nama || c.id), cip: cip.filter((x) => !cipTerlarang(x)), catatan: String(c.catatan || ''), arah: String(c.arah || c.rute || ''), asli: String(c.asli || ''), kontak: String(c.kontak || ''), biasa: String(c.biasa || ''),
-    alamat: String(c.alamat || ''), npwp: String(c.npwp || ''), dikenali: catatanPelangganBerisi(c),
+    alamat: String(c.alamat || ''), npwp: String(c.npwp || ''), dikenali: catatanPelangganBerisi(c), namaTampil: ntBersih(c.namaTampil),
     // B2 (owner 17 Nov 2026): tempo faktur & batas kredit orang ini — kosong = tempo bawaan toko / rumus 2× belanja bulanan
     tempoHari: c.tempoHari === undefined || c.tempoHari === null ? '' : String(c.tempoHari), batasKredit: c.batasKredit === undefined || c.batasKredit === null ? '' : String(c.batasKredit) };   // B1 (owner 16 Nov 2026): alamat antar & NPWP pelanggan usaha
 }
@@ -180,7 +190,7 @@ export function semuaOrang(kini) {
     const sejak = terakhir ? hariKe(iso) - hariKe(terakhir) : null; const adaSelang = selang !== null && selang > 0; const hariIni = sejak === 0; const jatuh = adaSelang ? Math.round((selang - sejak) * 10) / 10 : null;
     const kosong = adaSelang && sejak * 10 >= selang * atur.kosongKali; const belumJadi = plPolos(o.nama).length < 2 && o.nama.trim().length < 3;
     const pola = Object.keys(o.barang).sort((a, b) => o.barang[b] - o.barang[a]).slice(0, 4);
-    return { kunci: k, nama: o.nama, kunjungan, pertama: tgl.length ? tgl[0] : '', terakhir, selang, jam, hari, total: o.total, tahun: o.tahun, nota: o.nota, pola, utang, lebih, lebihUang: PL.uang, lebihHapus: PL.hapus, umurBon: r ? r.umurHari : null, kartu, cip: kartu ? kartu.cip : [], catatan: kartu ? kartu.catatan : '', arah: kartu ? kartu.arah : '', asli: kartu ? kartu.asli : '', kontak: kartu ? kartu.kontak : '', biasa: kartu ? kartu.biasa : '', alamat: kartu ? kartu.alamat : '', npwp: kartu ? kartu.npwp : '', tempoHari: kartu ? kartu.tempoHari : '', batasKredit: kartu ? kartu.batasKredit : '',
+    return { kunci: k, nama: ntTampil(o.nama), namaSimpan: o.nama, kunjungan, pertama: tgl.length ? tgl[0] : '', terakhir, selang, jam, hari, total: o.total, tahun: o.tahun, nota: o.nota, pola, utang, lebih, lebihUang: PL.uang, lebihHapus: PL.hapus, umurBon: r ? r.umurHari : null, kartu, cip: kartu ? kartu.cip : [], catatan: kartu ? kartu.catatan : '', arah: kartu ? kartu.arah : '', asli: kartu ? kartu.asli : '', kontak: kartu ? kartu.kontak : '', biasa: kartu ? kartu.biasa : '', alamat: kartu ? kartu.alamat : '', npwp: kartu ? kartu.npwp : '', tempoHari: kartu ? kartu.tempoHari : '', batasKredit: kartu ? kartu.batasKredit : '',
       dikenali: !!(kartu && kartu.dikenali), sejak, adaSelang, hariIni, jatuh, kosong, belumJadi, waktu: jam === null ? '' : waktuKata(jam), diharap: adaSelang && !kosong && jatuh !== null && jatuh <= 0 && !hariIni, sekarang: jam !== null && waktuKata(jam) === waktuKata(jamKini) }; });
   daftar.sort((a, b) => b.kunjungan - a.kunjungan || a.nama.localeCompare(b.nama)); daftar.forEach((o, i) => { o.no = i; o.warna = i % 6; });
   daftar.__bukan = bukan; return daftar;
@@ -217,7 +227,7 @@ export function sketsa(b) {
     botak: punya(b, 'botak'), panjang: punya(b, 'rambut panjang'), keriting: punya(b, 'rambut keriting'), rambut: !tutupKepala && !punya(b, 'botak'), kumis: punya(b, 'kumis') || punya(b, 'brewok'), janggut: punya(b, 'janggut') || punya(b, 'brewok'), tahiLalat: punya(b, 'tahi lalat'),
     gemuk: punya(b, 'gemuk'), kurus: punya(b, 'kurus'), tinggi: punya(b, 'tinggi'), pendek: punya(b, 'pendek'), naik: naik ? naik[1] : '', beli: beli ? beli[1] : '', warna: b.warna || 0 };
 }
-const cari = (semua, teks) => { const c = plPolos(teks) || String(teks || '').trim().toLowerCase(); return !c ? semua : semua.filter((b) => plPolos(b.nama).indexOf(c) >= 0 || b.nama.toLowerCase().indexOf(c) >= 0 || plPolos(b.asli).indexOf(c) >= 0); };
+const cari = (semua, teks) => { const c = plPolos(teks) || String(teks || '').trim().toLowerCase(); return !c ? semua : semua.filter((b) => plPolos(b.nama).indexOf(c) >= 0 || b.nama.toLowerCase().indexOf(c) >= 0 || plPolos(b.namaSimpan).indexOf(c) >= 0 || plPolos(b.asli).indexOf(c) >= 0); };
 /** Nama kembar (sesudah sapaan dibuang, satu memuat yang lain) yang belum dinyatakan "bukan" — ditawarkan, tidak digabung sendiri. */
 export function pasanganKembar(semua) {
   const out = []; const bukan = semua.__bukan || plBukanKembar();
@@ -225,11 +235,17 @@ export function pasanganKembar(semua) {
     if (pa === pb || (' ' + pa + ' ').indexOf(' ' + pb + ' ') >= 0 || (' ' + pb + ' ').indexOf(' ' + pa + ' ') >= 0) { const k = [a.kunci, b.kunci].sort().join('+'); if (bukan.indexOf(k) < 0) out.push({ k, a, b }); } }));
   return out;
 }
+/** PBP-8 (tinjauan 9 Des): kalimat kaki tab Kenali — "belum punya ciri" (tebakan) dipisah dari "kasir menolak bon baru" (gerbang kasir: ciri / catatan / arah ATAU
+ *  batas bon owner, fkPetaTerdaftar). `ditolak` = yang tanpa ciri DAN tidak terdaftar; semua ditolak = kalimat lama apa adanya. */
+const plKakiKenali = (tanpaCiri, semua, ditolak) => tanpaCiri + ' dari ' + semua + ' orang belum punya ciri — di tebakan mereka cuma bisa cocok lewat jam datangnya'
+  + (ditolak >= tanpaCiri ? ', dan kasir menolak bon barunya.' : ditolak === 0 ? '; batas bon mereka diisi owner, jadi kasir tetap boleh mencatat bon.'
+    : '. Kasir menolak bon baru ' + ditolak + ' orang di antaranya; ' + (tanpaCiri - ditolak) + ' lainnya tetap boleh berbon karena batas bonnya diisi owner.');
 /** Tab WAJAH (Sketsa dari Ciri): yang paling mungkin berdiri di depan meja sekarang di atas. */
 export function susunWajah(kini, teksCari) {
-  const semua = semuaOrang(kini); const jam = kini.getHours();
+  const semua = semuaOrang(kini); const jam = kini.getHours(); const tanpaCiri = semua.filter((b) => !b.dikenali); const terdaftar = fkPetaTerdaftar();
   const daftar = cari(semua, teksCari).slice().sort((a, b) => nilaiKini(b) - nilaiKini(a) || b.kunjungan - a.kunjungan).map((b) => Object.assign({}, b, { sk: sketsa(b), sub: julukan(b), datang: datangTeks(b), titik: b.utang > 0 ? 'bon' : b.kosong ? 'lama tak datang' : b.hariIni ? 'tadi' : '' }));
-  return { daftar, kiniTeks: 'Jam ' + String(jam).padStart(2, '0') + '.' + String(kini.getMinutes()).padStart(2, '0') + ' — yang biasa datang ' + waktuKata(jam) + ' dan sudah waktunya ada di atas', tanpaCiri: semua.filter((b) => !b.dikenali).length, semua: semua.length,
+  return { daftar, kiniTeks: 'Jam ' + String(jam).padStart(2, '0') + '.' + String(kini.getMinutes()).padStart(2, '0') + ' — yang biasa datang ' + waktuKata(jam) + ' dan sudah waktunya ada di atas', tanpaCiri: tanpaCiri.length, semua: semua.length,
+    kakiTeks: plKakiKenali(tanpaCiri.length, semua.length, tanpaCiri.filter((b) => !terdaftar[b.kunci]).length),
     kembar: pasanganKembar(semua).map((p) => ({ k: p.k, teks: p.a.nama + ' ↔ ' + p.b.nama, a: p.a.kunci, b: p.b.kunci })), belumJadi: semua.filter((b) => b.belumJadi).map((b) => ({ kunci: b.kunci, nama: b.nama })) };
 }
 /** Tab TAMPAH: layar bertanya satu per satu (ciri yang membelah sisa paling rata); jawaban = [{c, j: ya|bukan|entah}]. */
@@ -261,7 +277,7 @@ export function susunIniDia(kini, notaKunci, kunciOrang) {
   const iso = hariIniIso(kini); const baris = ambilPenjualan().filter((p) => p.tanggal === iso && plKunciNota(p) === String(notaKunci)); if (!baris.length) return { tolak: 'Nota itu sudah tidak ada' };
   if (baris.some((p) => String(p.namaPelanggan || '').trim())) return { tolak: 'Nota itu sudah bernama' };
   const o = semuaOrang(kini).find((b) => b.kunci === kunciOrang); if (!o) return { tolak: 'Orangnya tidak ditemukan' };
-  return { dokumen: baris.map((p) => ({ koleksi: 'penjualan', data: Object.assign({}, p, { namaPelanggan: o.nama }) })), patch: { kabar: 'Nota ' + (baris[0].jam || '') + ' ' + RP(baris.reduce((a, p) => a + (p.hargaTotal || 0), 0)) + ' ditempelkan ke ' + o.nama + ' — kedatangannya ikut tercatat, uangnya tidak berubah.', kabarAwas: false } };
+  return { dokumen: baris.map((p) => ({ koleksi: 'penjualan', data: Object.assign({}, p, { namaPelanggan: o.namaSimpan }) })), patch: { kabar: 'Nota ' + (baris[0].jam || '') + ' ' + RP(baris.reduce((a, p) => a + (p.hargaTotal || 0), 0)) + ' ditempelkan ke ' + o.nama + ' — kedatangannya ikut tercatat, uangnya tidak berubah.', kabarAwas: false } };
 }
 /** Tab JAM DINDING: tiap orang duduk di jam biasanya ia datang (06–17). */
 export function susunJam(kini) {
@@ -323,15 +339,18 @@ export function susunHafalan(kini, kuis) {
 }
 // ====================== KARTU, ORANG BARU, GABUNG ======================
 export function kartuOrang(kini, kunci) {
-  const semua = semuaOrang(kini); const b = semua.find((x) => x.kunci === kunci); if (!b) return null;
+  const semua = semuaOrang(kini); const b = semua.find((x) => x.kunci === kunci); if (!b) return null; const terdaftar = fkTerdaftar(b.nama);
   return Object.assign({}, b, { sk: sketsa(b), ringkas: b.kunjungan + ' kali datang · belanja ' + RP(b.total) + (b.utang > 0 ? ' · bon ' + RP(b.utang) : b.lebih > 0 ? ' · ' + ringkasLebih({ uang: b.lebihUang, hapus: b.lebihHapus }) : ''), datang: datangTeks(b) + (b.jam !== null ? ' · ' + b.waktu : ''), polaTeks: b.pola.slice(0, 3).map(plBarangNama).join(', '),
-    bonTeks: b.dikenali ? 'Dikenali → kasir BOLEH mencatat bon baru atas namanya.' : 'Belum dikenali → kasir MENOLAK bon baru (aturan KR1). Isi salah satu: ciri, catatan, atau arah datangnya.', ciriDaftar: aturPelanggan().ciriDaftar, arahDaftar: aturPelanggan().arahDaftar, benang: benangOrang(kini, kunci) });
+    terdaftar, bonTeks: plBonTeks(b.dikenali, terdaftar), ciriDaftar: aturPelanggan().ciriDaftar, arahDaftar: aturPelanggan().arahDaftar, benang: benangOrang(kini, kunci) });
 }
 /** Simpan kartu: isi = {nama, cip[], catatan, arah, asli, kontak, biasa, alamat, npwp}. Dokumen persis simpanCatatanPelanggan (+ kolom baru); ejaan nama boleh dirapikan selama kuncinya sama. */
 export function susunSimpanKartu(kini, kunci, isi, w) {
   const nama = String(isi.nama || '').trim(); if (nama.length < 2) return { tolak: 'Namanya terlalu pendek — minimal dua huruf' };
-  if (kunciPelanggan(nama) !== kunci) return { tolak: 'Mengganti nama = memindahkan semua nota & bon ke nama lain — pakai SATUKAN dari daftar nama kembar, atau tambah sebagai orang baru' };
-  const cip = (Array.isArray(isi.cip) ? isi.cip : []).map((x) => String(x).trim()).filter((x, i, a) => x && a.indexOf(x) === i).filter((x) => !cipTerlarang(x)); const lama = kartuTersimpan(kunci); const kontak = String(isi.kontak || '').trim();
+  const lama = kartuTersimpan(kunci);
+  // B2 (owner 8 Des 2026): nama yang sudah diganti → isian nama = nama TAMPIL (ejaannya boleh dirapikan); nama tercatat & kunci tetap
+  const tampilLama = lama ? lama.namaTampil : ''; const ejaanTampil = !!tampilLama && kunciPelanggan(nama) === kunciPelanggan(tampilLama);
+  if (kunciPelanggan(nama) !== kunci && !ejaanTampil) return { tolak: 'Nama di kartu tidak bisa diubah ke nama lain dari sini — pakai "Ganti nama" (nota & bon lama tetap, dibaca atas nama baru), atau SATUKAN kalau orangnya sama dengan nama lain' };
+  const cip = (Array.isArray(isi.cip) ? isi.cip : []).map((x) => String(x).trim()).filter((x, i, a) => x && a.indexOf(x) === i).filter((x) => !cipTerlarang(x)); const kontak = String(isi.kontak || '').trim();
   if (kontak && kontak.replace(/\D/g, '').length < 9) return { tolak: 'Nomor WhatsApp-nya kurang panjang' };
   // B1 (owner 16 Nov 2026): alamat antar & NPWP (opsional) — NPWP 15 atau 16 angka (NIK berlaku sebagai NPWP); titik & strip boleh diketik
   const npwp = String(isi.npwp || '').trim(); const npwpAngka = npwp.replace(/\D/g, ''); if (npwp && [15, 16].indexOf(npwpAngka.length) < 0) return { tolak: 'NPWP harus 15 atau 16 angka' };
@@ -341,44 +360,138 @@ export function susunSimpanKartu(kini, kunci, isi, w) {
   if (tempoTeks && tempo === null) return { tolak: 'Tempo faktur harus 0–365 hari (kosongkan = tempo bawaan toko)' };
   const batasTeks = adaBatas ? String(isi.batasKredit === null || isi.batasKredit === undefined ? '' : isi.batasKredit).trim() : ''; const batas = batasTeks ? fkRupiahSah(plAngka(batasTeks)) : null;
   if (batasTeks && batas === null) return { tolak: 'Batas kredit harus rupiah lebih dari nol (kosongkan = 2× rata belanja bulanan)' };
-  const data = Object.assign({}, lama ? lama.dok : {}, { id: kunci, nama, catatan: String(isi.catatan || '').trim(), ciri: cip.join(' · '), rute: String(isi.arah || '').trim(), cip, arah: String(isi.arah || '').trim(), asli: String(isi.asli || '').trim(), kontak, biasa: String(isi.biasa || '').trim(),
+  const data = Object.assign({}, lama ? lama.dok : {}, { id: kunci, nama: ejaanTampil ? lama.dok.nama || nama : nama, catatan: String(isi.catatan || '').trim(), ciri: cip.join(' · '), rute: String(isi.arah || '').trim(), cip, arah: String(isi.arah || '').trim(), asli: String(isi.asli || '').trim(), kontak, biasa: String(isi.biasa || '').trim(),
     alamat: String(isi.alamat || '').trim().slice(0, 160), npwp, diubahPada: w.kini });
   if (adaTempo) { if (tempo === null) delete data.tempoHari; else data.tempoHari = tempo; }
   if (adaBatas) { if (batas === null) delete data.batasKredit; else data.batasKredit = batas; }
-  return { dokumen: [{ koleksi: 'pelangganCatatan', data }], dikenali: catatanPelangganBerisi(data), patch: { kabar: 'Kartu ' + nama + ' tersimpan' + (catatanPelangganBerisi(data) ? ' — dikenali, kasir boleh mencatat bon atas namanya.' : ' TANPA ciri, catatan, maupun arah — selama kosong, kasir menolak bon baru untuk ' + nama + '.'), kabarAwas: !catatanPelangganBerisi(data) } };
+  if (ejaanTampil && kunciPelanggan(nama) !== kunci) data.namaTampil = nama;
+  // PBP-8 (sisa bug 4 Des): batas bon owner di kartu meloloskan gerbang kasir walau tanpa ciri (fkInfoKredit) — kabarnya tidak lagi bilang "kasir menolak"
+  const dikenali = catatanPelangganBerisi(data); const terdaftar = dikenali || fkRupiahSah(data.batasKredit) !== null;
+  return { dokumen: [{ koleksi: 'pelangganCatatan', data }], dikenali, terdaftar, patch: { kabar: 'Kartu ' + nama + ' tersimpan' + (dikenali ? ' — dikenali, kasir boleh mencatat bon atas namanya.'
+    : terdaftar ? ' — belum ada ciri, catatan, maupun arah, tapi batas bon diisi owner: kasir BOLEH mencatat bon atas namanya (isi ciri supaya dikenali di tebakan).' : ' TANPA ciri, catatan, maupun arah — selama kosong, kasir menolak bon baru untuk ' + nama + '.'), kabarAwas: !terdaftar } };
+}
+/**
+ * B2 (owner 8 Des 2026): GANTI NAMA = nama TAMPIL saja. Kartu orang itu (id = kunci lama) menyimpan namaTampil; nota, bon, pesanan, dan catatan lama TIDAK
+ * ditulis ulang — semua layar, struk baru, buku bon, halaman cek bon, dan laporan membacanya atas nama baru. Nama baru tidak boleh sama dengan pelanggan lain
+ * (nama tercatat maupun nama tampilnya) — kalau orangnya memang sama, SATUKAN. Nama baru = nama tercatat lagi (ejaan boleh beda) → nama tampil dilepas.
+ * Nama yang baru ada di PESANAN yang belum selesai / ORDER RUTIN (pemesan tanpa nota, jadi belum jadi orang di semuaOrang) juga dijaga: pesanan itu kelak
+ * dicatat atas nama orang yang diganti namanya (ntSimpan) — owner wajib menyatakan orangnya SAMA (yakin = ketukan kedua), kalau beda orang pakai nama lain.
+ */
+export function susunGantiNama(kini, kunci, namaBaru, w, yakin) {
+  const semua = semuaOrang(kini); const O = semua.find((b) => b.kunci === kunci); if (!O) return { tolak: 'Orangnya sudah tidak ada' };
+  const nb = ntBersih(namaBaru); if (nb.length < 2) return { tolak: 'Ketik nama barunya (minimal dua huruf)' };
+  if (nb.length > NT_BATAS) return { tolak: 'Nama barunya terlalu panjang — paling banyak ' + NT_BATAS + ' huruf' };
+  const kb = kunciPelanggan(nb); const kembali = kb === kunci;
+  const lain = semua.find((b) => b.kunci !== kunci && (b.kunci === kb || kunciPelanggan(b.nama) === kb));
+  if (lain) return { tolak: '"' + nb + '" sudah dipakai pelanggan lain (' + lain.nama + ') — kalau orangnya sama, SATUKAN lewat daftar nama kembar; kalau beda orang, pakai nama lain', bentrok: lain.kunci };
+  const pemesan = kembali ? null : plPemesanBernama(kb);
+  if (pemesan && !yakin) return { tolak: '"' + nb + '" sudah dipakai sebagai nama pemesan di ' + pemesan + ' — sesudah diganti, pesanan itu ikut dicatat atas nama ' + O.nama + '. Kalau orangnya SAMA, ketuk SIMPAN sekali lagi; kalau beda orang, pakai nama lain.', perluYakin: true };
+  if (nb === O.nama && (kembali ? !O.kartu || !O.kartu.namaTampil : true)) return { tolak: 'Itu sudah namanya sekarang' };
+  const lama = kartuTersimpan(kunci);
+  const data = Object.assign({}, lama ? lama.dok : { id: kunci, nama: O.namaSimpan, catatan: '', ciri: '', rute: '', cip: [], arah: '', asli: '', kontak: '', biasa: '' }, { id: kunci, diubahPada: w.kini });
+  if (kembali) { data.nama = nb; delete data.namaTampil; delete data.namaTampilSejak; } else { data.namaTampil = nb; data.namaTampilSejak = w.tanggal; }
+  const tercatat = kembali ? nb : data.nama;
+  return { dokumen: [{ koleksi: 'pelangganCatatan', data }], patch: { kabar: kembali ? '"' + O.nama + '" kembali bernama "' + nb + '" (nama yang tercatat di nota & bon).'
+    : '"' + O.nama + '" sekarang tampil sebagai "' + nb + '" di semua layar, struk baru, buku bon, halaman cek bon, dan laporan. Nota & bon lama TIDAK ditulis ulang — tetap tercatat atas nama "' + tercatat + '", dibaca atas nama baru.', kabarAwas: false } };
+}
+/** Pesanan belum selesai / order rutin yang pemesannya berkunci `k` → teks penyebut ('2 pesanan yang belum selesai', 'order rutin'), '' kalau tidak ada. */
+function plPemesanBernama(k) {
+  const nP = (ambilPesanan() || []).filter((p) => p && pesananBelumTuntas(p) && kunciPelanggan(p.namaPelanggan || p.nama) === k).length;
+  const nJ = (ambilOrderRutin() || []).filter((j) => j && kunciPelanggan(j.namaPelanggan) === k).length;
+  return [nP ? (nP > 1 ? nP + ' pesanan' : 'pesanan') + ' yang belum selesai' : '', nJ ? 'order rutin' : ''].filter(Boolean).join(' dan ');
 }
 export function orangMirip(kini, nama) { const nb = String(nama || '').trim(); if (nb.length < 3) return []; const c = plPolos(nb); return semuaOrang(kini).filter((b) => { const a = plPolos(b.nama); return a && c && (a === c || (' ' + a + ' ').indexOf(' ' + c + ' ') >= 0 || (' ' + c + ' ').indexOf(' ' + a + ' ') >= 0); }).map((b) => ({ kunci: b.kunci, nama: b.nama, sub: julukan(b) })); }
 export function susunOrangBaru(kini, nama, w) {
   const nb = String(nama || '').trim(); if (nb.length < 2) return { tolak: 'Ketik namanya (minimal dua huruf)' }; const k = kunciPelanggan(nb);
-  if (semuaOrang(kini).some((b) => b.kunci === k)) return { tolak: 'Nama itu sudah ada — buka kartunya' };
+  if (semuaOrang(kini).some((b) => b.kunci === k || kunciPelanggan(b.nama) === k)) return { tolak: 'Nama itu sudah ada — buka kartunya' };
   return { dokumen: [{ koleksi: 'pelangganCatatan', data: { id: k, nama: nb, catatan: '', ciri: '', rute: '', cip: [], arah: '', asli: '', kontak: '', biasa: '', diubahPada: w.kini } }], kunci: k, patch: { kabar: 'Ditambahkan: ' + nb + '. Isi cirinya supaya bisa dikenali lagi.', kabarAwas: false } };
 }
 export const BATAS_DOKUMEN_GABUNG = 180;   // satu writeBatch Firestore = 500 tulisan, tiap dokumen + baris log = 2 → aman di bawah 200
+/**
+ * PBP-2 (sisa bug 4 Des): kartu hasil SATUKAN. Semua kolom kartu nama lama IKUT bila kartu yang dipakai tidak punya — dulu kartu lama dihapus beserta bon yang
+ * dihentikan owner, batas bon, tempo faktur, alamat & NPWP-nya (bon yang dihentikan terbuka lagi diam-diam). Bila keduanya punya, yang lebih KETAT menang: bon
+ * dihentikan dari kartu mana pun, batas bon & tempo faktur yang lebih kecil; alamat & NPWP kartu yang dipakai dulu. → { kartu (tanpa diubahPada), ikut [kata] }
+ */
+function plKartuGabung(P, L, kP, kL) {
+  const dP = kP ? kP.dok : {}, dL = Object.assign({}, kL ? kL.dok : {}); const gab = (a, b) => (a || b || ''); const ikut = [];
+  // B2 (owner 8 Des 2026): kartu ditulis atas nama TERCATAT (namaSimpan); nama tampil hanya milik kartu yang dipakai — nama tampil nama lama tidak ikut
+  delete dL.namaTampil; delete dL.namaTampilSejak;
+  const kartu = Object.assign({}, dL, dP, { id: P.kunci, nama: P.namaSimpan || P.nama, cip: (kP ? kP.cip : []).concat((kL ? kL.cip : []).filter((c) => !(kP && kP.cip.indexOf(c) >= 0))), catatan: [kP ? kP.catatan : '', kL ? kL.catatan : '', 'dulu juga tercatat sebagai "' + L.nama + '"'].filter(Boolean).join(' · '), arah: gab(kP && kP.arah, kL && kL.arah), asli: gab(kP && kP.asli, kL && kL.asli), kontak: gab(kP && kP.kontak, kL && kL.kontak), biasa: gab(kP && kP.biasa, kL && kL.biasa) });
+  kartu.ciri = kartu.cip.join(' · '); kartu.rute = kartu.arah;
+  const henti = (d) => !!(d.bonDihentikan && typeof d.bonDihentikan === 'object' && d.bonDihentikan.tanggal);
+  if (henti(dL) && !henti(dP)) { kartu.bonDihentikan = dL.bonDihentikan; ikut.push('bon dihentikan'); }
+  [['batasKredit', fkRupiahSah, (n) => 'batas bon ' + RP(n)], ['tempoHari', fkHariSah, (n) => 'tempo faktur ' + n + ' hari']].forEach(([k, sah, kata]) => {
+    const a = sah(dP[k]), b = sah(dL[k]); if (b === null) return; if (a === null || b < a) { kartu[k] = b; ikut.push(kata(b)); } else kartu[k] = a; });
+  [['alamat', 'alamat'], ['npwp', 'NPWP']].forEach(([k, kata]) => { const a = String((kP && kP[k]) || '').trim(), b = String((kL && kL[k]) || '').trim(); if (a) kartu[k] = a; else if (b) { kartu[k] = b; ikut.push(kata); } });
+  return { kartu, ikut };
+}
+/**
+ * PBP-2: yang masih atas nama L DI LUAR dokumen yang ditulis SATUKAN — tingkat harga / harga khusus yang tidak sama dengan P, kartu NFC yang pasangan terbarunya
+ * menunjuk L, jadwal order rutin atas nama L. Dokumen-dokumen itu (aturanToko/hargaTingkat dipakai bersama; tandaKenal tambah-saja) tidak ditulis dari sini:
+ * SATUKAN ditolak dengan kalimatnya supaya owner memindahkannya dulu dari layarnya. → [kalimat]
+ */
+function plHalanganGabung(P, L, iso) {
+  const out = []; const A = htAtur(); const nmT = (id) => (id ? (A.tingkat.find((t) => t.id === id) || { nama: id }).nama : 'eceran');
+  const tL = A.orang[L.kunci] || '', tP = A.orang[P.kunci] || '';
+  if (tL && tL !== tP) out.push('tingkat harga ' + nmT(tL) + ' (di kartu "' + P.nama + '": ' + nmT(tP) + ') — samakan di bagian Harga pelanggan kartu "' + P.nama + '"');
+  const samaK = (x, y) => x.barang === y.barang && x.harga === y.harga && x.mulai === y.mulai && x.sampai === y.sampai;
+  const kh = A.khusus.filter((x) => x.orang === L.kunci && (!x.sampai || x.sampai >= iso) && !A.khusus.some((y) => y.orang === P.kunci && samaK(x, y)));
+  if (kh.length) out.push(kh.length + ' harga khusus yang masih berlaku — buat lagi untuk "' + P.nama + '" di kartunya');
+  // kartu NFC: pasangan TERBARU tiap nomor seri yang berlaku (id terbesar menang, sama dengan tkCari tanda-kenal-logika)
+  const nfc = {}; (ambilTandaKenal() || []).forEach((x) => { if (x && x.jenis === 'nfc' && (!nfc[x.kode] || Number(x.id) > Number(nfc[x.kode].id))) nfc[x.kode] = x; });
+  const n = Object.keys(nfc).filter((k) => { const s = nfc[k].sasaran; return !!s && typeof s === 'object' && kunciPelanggan(s.nama) === L.kunci; }).length;
+  if (n) out.push(n + ' kartu NFC — tempel kartunya lagi dan pasangkan ke "' + P.nama + '"');
+  const rutin = poJadwalSemua().filter((j) => j.aktif && kunciPelanggan(j.nama) === L.kunci).length;
+  if (rutin) out.push(rutin + ' jadwal order rutin — ganti namanya di Pesanan');
+  return out;
+}
 /** Rincian sebelum SATUKAN: berapa dokumen yang akan ditulis ulang atas nama yang dipakai. */
 export function rincianGabung(kini, kunciPakai, kunciLain) {
   const semua = semuaOrang(kini); const P = semua.find((b) => b.kunci === kunciPakai), L = semua.find((b) => b.kunci === kunciLain); if (!P || !L) return { tolak: 'Salah satu nama sudah tidak ada' }; if (P.kunci === L.kunci) return { tolak: 'Itu nama yang sama' };
   const milikL = (nm) => kunciPelanggan(nm) === L.kunci; const semuaJual = ambilPenjualanSemua().filter((p) => milikL(p.namaPelanggan)); const piutang = ambilPiutangMutasi().filter((m) => milikL(m.namaPelanggan));
   // putaran 25 (K3): nota bulan terkunci TIDAK ditulis ulang (tetap bernama lama). Bon yang lahir di bulan terkunci tidak bisa pindah nama → SATUKAN ditolak.
   const bonKunci = semuaJual.filter((p) => p.caraBayar === 'Kredit').map((p) => tolakKunci('penjualan', p, '')).concat(piutang.map((m) => tolakKunci('piutangMutasi', m, ''))).find(Boolean);
-  if (bonKunci) return { tolak: bonKunci.split(' — ')[0] + ' — "' + L.nama + '" punya bon yang lahir di bulan itu; bon tidak bisa pindah nama lagi, jadi kedua nama dibiarkan terpisah (ide berikutnya: alias nama di lapisan data)' };
+  // PBP-2 (tinjauan 9 Des): penolakan yang dua namanya masih ada MEMBAWA kedua nama (pakai, lain) — panel "Orang yang sama?" tetap menggambar pilihan nama yang
+  // dipakai & tombol "Bukan — dua orang berbeda"; hanya SATUKAN yang diganti alasannya (dulu seluruh panel jadi satu pita tanpa jalan keluar)
+  if (bonKunci) return { tolak: bonKunci.split(' — ')[0] + ' — "' + L.nama + '" punya bon yang lahir di bulan itu; bon tidak bisa pindah nama lagi, jadi kedua nama dibiarkan terpisah (ide berikutnya: alias nama di lapisan data)', pakai: P, lain: L };
+  const halangan = plHalanganGabung(P, L, hariIniIso(kini));
+  if (halangan.length) return { tolak: 'Belum bisa disatukan — masih atas nama "' + L.nama + '": ' + halangan.join(' · ') + '. Sesudah itu SATUKAN lagi.', pakai: P, lain: L };
   const penjualan = semuaJual.filter((p) => !tolakKunci('penjualan', p, '')); const tetap = semuaJual.length - penjualan.length; const pesanan = ambilPesanan().filter((p) => milikL(p.namaPelanggan || p.nama));
   const thr = ambilThrPelanggan().filter((t) => t.kunci === L.kunci || milikL(t.nama)); const titip = cacheMentah('titip').filter((t) => t.dari === L.kunci || t.untuk === L.kunci); const tagih = cacheMentah('tagih').filter((t) => t.kunci === L.kunci); const kartuL = kartuTersimpan(L.kunci);
-  const n = penjualan.length + piutang.length + pesanan.length + thr.length + titip.length + tagih.length + (kartuL ? 1 : 0) + 1;
-  return { pakai: P, lain: L, penjualan, piutang, pesanan, thr, titip, tagih, kartuL, n, bisa: n <= BATAS_DOKUMEN_GABUNG, arti: 'Semua nota, bon, dan catatan "' + L.nama + '" pindah ke "' + P.nama + '": jadi ' + (P.kunjungan + L.kunjungan) + ' kali datang, belanja ' + RP(P.total + L.total) + (P.utang - P.lebih + L.utang - L.lebih > 0 ? ', bon ' + RP(P.utang - P.lebih + L.utang - L.lebih) : P.utang - P.lebih + L.utang - L.lebih < LEBIH_AMBANG ? ', sisa bon di bawah nol ' + RP(-(P.utang - P.lebih + L.utang - L.lebih)) : '') + '. ' + n + ' dokumen ditulis ulang namanya; tidak ada rupiah yang berubah.' + (tetap ? ' ' + tetap + ' nota di bulan terkunci TETAP bernama "' + L.nama + '".' : '') + (n > BATAS_DOKUMEN_GABUNG ? ' TERLALU BANYAK untuk satu kali tulis (batas ' + BATAS_DOKUMEN_GABUNG + ') — biarkan terpisah.' : '') };
+  // B16 × PBP-2 (tinjauan gabungan 8 Des): penawaran harga atas nama lama ikut pindah (semua status, seperti pesanan) — dulu tertinggal, dan penawaran yang
+  // dijadikan pesanan menghidupkan lagi nama yang sudah disatukan. Penawaran = owner saja (rules v29); SATUKAN memang aksi owner.
+  const penawaran = (ambilPenawaran() || []).filter((p) => p && milikL(p.namaPelanggan));
+  // PBP-2: tautan cek bon yang dulu dikirim ke nama lama ikut menunjuk nama yang dipakai (dulu ditulis ulang "sisa Rp0" karena namanya hilang dari buku bon)
+  const bonPublik = (cacheMentah('bonPublik') || []).filter((d) => d && d.id && d.kunci === L.kunci);
+  // PBP-10 (sisa bug 4 Des): sesudah tutup buku, catatan tahun lalu nama lama sudah DIARSIP — ringkasannya (ringkasArsip: pelanggan & kredit.hari) tetap bernama
+  // lama dan TIDAK ditulis ulang SATUKAN (angka tahun lalu tidak berubah): nama lama muncul lagi di daftar (semuaOrang) dan belanja Desember-nya tidak ikut batas
+  // bon nama yang dipakai (kreditLintas). Nama yang hanya hidup di ringkasan (tanpa catatan hidup selain kartu) ditolak; selain itu kalimatnya jujur. Alias nama
+  // (kunci lama → baru yang dibaca daftar & batas bon) menunggu keputusan owner.
+  const RA = ringkasArsip(); const arsip = RA && ((RA.pelanggan && RA.pelanggan[L.kunci]) || (RA.kredit && RA.kredit.hari && RA.kredit.hari[L.kunci])) ? String(RA.tahun || String(RA.cutoff || '').slice(0, 4)) : '';
+  const kataArsip = arsip ? 'Catatan "' + L.nama + '" tahun ' + arsip + ' sudah diarsip tutup buku — ringkasannya tetap bernama lama: "' + L.nama + '" masih muncul di daftar pelanggan dan belanja Desember-nya tidak ikut batas bon "' + P.nama + '".' : '';
+  if (arsip && !semuaJual.length && !piutang.length && !pesanan.length && !penawaran.length && !thr.length && !titip.length && !tagih.length)
+    return { tolak: '"' + L.nama + '" hanya tercatat di ringkasan tutup buku ' + arsip + ' — menyatukannya tidak memindahkan apa pun. ' + kataArsip + ' Biarkan terpisah.', pakai: P, lain: L };
+  const ikut = plKartuGabung(P, L, kartuTersimpan(P.kunci), kartuL).ikut;
+  const n = penjualan.length + piutang.length + pesanan.length + penawaran.length + thr.length + titip.length + tagih.length + bonPublik.length + (kartuL ? 1 : 0) + 1;
+  return { pakai: P, lain: L, penjualan, piutang, pesanan, penawaran, thr, titip, tagih, bonPublik, kartuL, ikut, n, arsip, bisa: n <= BATAS_DOKUMEN_GABUNG, arti: (arsip ? 'Nota, bon, dan catatan "' + L.nama + '" yang belum diarsip' : 'Semua nota, bon, dan catatan "' + L.nama + '"') + ' pindah ke "' + P.nama + '": jadi ' + (P.kunjungan + L.kunjungan) + ' kali datang, belanja ' + RP(P.total + L.total) + (P.utang - P.lebih + L.utang - L.lebih > 0 ? ', bon ' + RP(P.utang - P.lebih + L.utang - L.lebih) : P.utang - P.lebih + L.utang - L.lebih < LEBIH_AMBANG ? ', sisa bon di bawah nol ' + RP(-(P.utang - P.lebih + L.utang - L.lebih)) : '') + '. ' + n + ' dokumen ditulis ulang namanya; tidak ada rupiah yang berubah.' + (tetap ? ' ' + tetap + ' nota di bulan terkunci TETAP bernama "' + L.nama + '".' : '')
+    + (ikut.length ? ' Dari kartu "' + L.nama + '" ikut: ' + ikut.join(', ') + ' (bila keduanya punya, yang lebih ketat dipakai).' : '') + (bonPublik.length ? ' Tautan cek bon "' + L.nama + '" ikut menunjuk "' + P.nama + '".' : '') + (penawaran.length ? ' ' + penawaran.length + ' penawaran harga ikut atas nama "' + P.nama + '".' : '') + (kataArsip ? ' ' + kataArsip : '') + (n > BATAS_DOKUMEN_GABUNG ? ' TERLALU BANYAK untuk satu kali tulis (batas ' + BATAS_DOKUMEN_GABUNG + ') — biarkan terpisah.' : '') };
 }
 export function susunGabung(kini, kunciPakai, kunciLain, w) {
-  const r = rincianGabung(kini, kunciPakai, kunciLain); if (r.tolak) return r; if (!r.bisa) return { tolak: r.n + ' dokumen atas nama "' + r.lain.nama + '" — terlalu banyak untuk disatukan sekali tulis (batas ' + BATAS_DOKUMEN_GABUNG + '). Biarkan terpisah.' };
+  const r = rincianGabung(kini, kunciPakai, kunciLain); if (r.tolak) return { tolak: r.tolak }; if (!r.bisa) return { tolak: r.n + ' dokumen atas nama "' + r.lain.nama + '" — terlalu banyak untuk disatukan sekali tulis (batas ' + BATAS_DOKUMEN_GABUNG + '). Biarkan terpisah.' };
   const P = r.pakai, L = r.lain; const dokumen = []; const hapus = [];
-  r.penjualan.forEach((p) => dokumen.push({ koleksi: 'penjualan', data: Object.assign({}, p, { namaPelanggan: P.nama }) })); r.piutang.forEach((m) => dokumen.push({ koleksi: 'piutangMutasi', data: Object.assign({}, m, { namaPelanggan: P.nama }, m.tutupBuku ? { namaAsli: m.namaAsli || m.namaPelanggan } : {}) }));   // paket E (TB-3): saldo pembuka bon membawa nama saat tutup buku
-  r.pesanan.forEach((p) => dokumen.push({ koleksi: 'pesanan', data: Object.assign({}, p, { namaPelanggan: P.nama }) })); r.thr.forEach((t) => dokumen.push({ koleksi: 'thrPelanggan', data: Object.assign({}, t, { kunci: P.kunci, nama: P.nama }) }));
-  r.tagih.forEach((t) => dokumen.push({ koleksi: 'tagihPelanggan', data: Object.assign({}, t, { kunci: P.kunci, nama: P.nama }) }));
+  r.penjualan.forEach((p) => dokumen.push({ koleksi: 'penjualan', data: Object.assign({}, p, { namaPelanggan: P.namaSimpan }) })); r.piutang.forEach((m) => dokumen.push({ koleksi: 'piutangMutasi', data: Object.assign({}, m, { namaPelanggan: P.namaSimpan }, m.tutupBuku ? { namaAsli: m.namaAsli || m.namaPelanggan } : {}) }));   // paket E (TB-3): saldo pembuka bon membawa nama saat tutup buku
+  r.pesanan.forEach((p) => dokumen.push({ koleksi: 'pesanan', data: Object.assign({}, p, { namaPelanggan: P.namaSimpan }) }));
+  r.penawaran.forEach((p) => dokumen.push({ koleksi: 'penawaran', data: Object.assign({}, p, { namaPelanggan: P.namaSimpan }) }));   // B16: harga beku & status tidak berubah
+  r.thr.forEach((t) => dokumen.push({ koleksi: 'thrPelanggan', data: Object.assign({}, t, { kunci: P.kunci, nama: P.namaSimpan }) }));
+  r.tagih.forEach((t) => dokumen.push({ koleksi: 'tagihPelanggan', data: Object.assign({}, t, { kunci: P.kunci, nama: P.namaSimpan }) }));
   r.titip.forEach((t) => { const d = t.dari === L.kunci ? P.kunci : t.dari, u = t.untuk === L.kunci ? P.kunci : t.untuk; if (d === u) hapus.push({ koleksi: 'pelangganTitip', id: t.id }); else dokumen.push({ koleksi: 'pelangganTitip', data: Object.assign({}, t, { dari: d, untuk: u }) }); });
-  const kP = kartuTersimpan(P.kunci), kL = r.kartuL; const gab = (a, b) => (a || b || '');
-  const kartu = Object.assign({}, kP ? kP.dok : {}, { id: P.kunci, nama: P.nama, cip: (kP ? kP.cip : []).concat((kL ? kL.cip : []).filter((c) => !(kP && kP.cip.indexOf(c) >= 0))), catatan: [kP ? kP.catatan : '', kL ? kL.catatan : '', 'dulu juga tercatat sebagai "' + L.nama + '"'].filter(Boolean).join(' · '), arah: gab(kP && kP.arah, kL && kL.arah), asli: gab(kP && kP.asli, kL && kL.asli), kontak: gab(kP && kP.kontak, kL && kL.kontak), biasa: gab(kP && kP.biasa, kL && kL.biasa), diubahPada: w.kini });
-  kartu.ciri = kartu.cip.join(' · '); kartu.rute = kartu.arah; dokumen.push({ koleksi: 'pelangganCatatan', data: kartu }); if (kL) hapus.push({ koleksi: 'pelangganCatatan', id: kL.dok.id });
+  r.bonPublik.forEach((d) => dokumen.push({ koleksi: 'bonPublik', data: Object.assign({}, d, { kunci: P.kunci, nama: P.nama }) }));   // PBP-2: isinya disegarkan bpPerluTulis (nama = nama TAMPIL, seperti bpRingkas)
+  const kL = r.kartuL; const kartu = Object.assign(plKartuGabung(P, L, kartuTersimpan(P.kunci), kL).kartu, { diubahPada: w.kini });
+  dokumen.push({ koleksi: 'pelangganCatatan', data: kartu }); if (kL) hapus.push({ koleksi: 'pelangganCatatan', id: kL.dok.id });
   // putaran 25: nama yang catatannya menyebar ke bulan-bulan lalu → dikirim BERTAHAP (tiap catatan kelompoknya sendiri; ≤ 18 pemeriksaan kunci per kiriman)
   const kelompok = butuhGet(dokumen, hapus) > KP_BATAS_GET ? dokumen.map((d) => ({ dokumen: [d], hapus: [] })).concat(hapus.map((x) => ({ dokumen: [], hapus: [x] }))) : null;
-  return { dokumen, hapus, kelompok, patch: { kabar: '"' + L.nama + '" disatukan ke "' + P.nama + '" — ' + dokumen.length + ' dokumen ditulis ulang namanya, rupiah tidak berubah.' + (r.penjualan.length < ambilPenjualanSemua().filter((p) => kunciPelanggan(p.namaPelanggan) === L.kunci).length ? ' Nota di bulan terkunci tetap bernama lama.' : ''), kabarAwas: false } };
+  return { dokumen, hapus, kelompok, patch: { kabar: '"' + L.nama + '" disatukan ke "' + P.nama + '" — ' + dokumen.length + ' dokumen ditulis ulang namanya, rupiah tidak berubah.' + (r.penjualan.length < ambilPenjualanSemua().filter((p) => kunciPelanggan(p.namaPelanggan) === L.kunci).length ? ' Nota di bulan terkunci tetap bernama lama.' : '')
+    + (r.arsip ? ' Ringkasan tutup buku ' + r.arsip + ' tetap bernama "' + L.nama + '" — nama itu masih muncul di daftar.' : ''), kabarAwas: false } };
 }
 /** Rincian sebelum HAPUS NAMA (owner 23 Sep: nama salah ketik seperti "b" / angka): nota-notanya jadi TANPA NAMA (rupiah tidak berubah), kartu & benangnya dibuang. Nama yang punya buku bon / pesanan / THR / tagihan TIDAK dihapus — satukan ke nama yang benar. */
 export function rincianHapusNama(kini, kunci) {
@@ -387,16 +500,20 @@ export function rincianHapusNama(kini, kunci) {
   const penjualan = semuaJual.filter((p) => !tolakKunci('penjualan', p, '')); const tetap = semuaJual.length - penjualan.length;   // putaran 25 (K3): nota bulan terkunci tetap bernama lama
   const piutang = ambilPiutangMutasi().filter((m) => milik(m.namaPelanggan)); const pesanan = ambilPesanan().filter((p) => milik(p.namaPelanggan || p.nama));
   const thr = ambilThrPelanggan().filter((t) => t.kunci === kunci || milik(t.nama)); const tagih = cacheMentah('tagih').filter((t) => t.kunci === kunci); const titip = cacheMentah('titip').filter((t) => t.dari === kunci || t.untuk === kunci); const kartu = kartuTersimpan(kunci);
+  // B16 × HAPUS NAMA (tinjauan gabungan 8 Des): penawaran yang masih berjalan (dibuat / terkirim / diterima = penawaran-logika PW_AKTIF) bisa dijadikan pesanan
+  // dan menghidupkan lagi nama yang dihapus → ditolak sampai ditandai ditolak / batal. Penawaran yang sudah selesai tetap menyebut nama itu sebagai jejak.
+  const pwSemua = (ambilPenawaran() || []).filter((p) => p && milik(p.namaPelanggan)); const pwJalan = pwSemua.filter((p) => ['dibuat', 'terkirim', 'diterima'].indexOf(p.status || 'dibuat') >= 0);
   const n = penjualan.length + titip.length + (kartu ? 1 : 0);
   const tolak = piutang.length || O.utang > 0 ? '"' + O.nama + '" punya buku bon (' + piutang.length + ' catatan' + (O.utang > 0 ? ', sisa ' + RP(O.utang) : '') + ') — nama berbon tidak dihapus; SATUKAN ke nama yang benar lewat daftar nama kembar'
-    : pesanan.length ? '"' + O.nama + '" punya ' + pesanan.length + ' pesanan — selesaikan / batalkan pesanannya dulu' : thr.length || tagih.length ? '"' + O.nama + '" punya catatan THR / tagihan — satukan ke nama yang benar, jangan dihapus' : n > BATAS_DOKUMEN_GABUNG ? n + ' dokumen — terlalu banyak untuk sekali tulis (batas ' + BATAS_DOKUMEN_GABUNG + ')' : '';
+    : pesanan.length ? '"' + O.nama + '" punya ' + pesanan.length + ' pesanan — selesaikan / batalkan pesanannya dulu'
+    : pwJalan.length ? '"' + O.nama + '" punya ' + pwJalan.length + ' penawaran harga yang masih berjalan — tandai ditolak / batal dulu di Jual › Pesanan › Penawaran' : thr.length || tagih.length ? '"' + O.nama + '" punya catatan THR / tagihan — satukan ke nama yang benar, jangan dihapus' : n > BATAS_DOKUMEN_GABUNG ? n + ' dokumen — terlalu banyak untuk sekali tulis (batas ' + BATAS_DOKUMEN_GABUNG + ')' : '';
   const tolak2 = tolak || (tetap && !penjualan.length && !titip.length && !kartu ? 'Semua ' + tetap + ' nota "' + O.nama + '" ada di bulan terkunci — namanya tidak bisa dihapus lagi' : '');
-  return { orang: O, penjualan, titip, kartu, n, tetap, tolak: tolak2, arti: penjualan.length + ' nota jadi TANPA NAMA (rupiahnya tetap, jejak nama lamanya disimpan di nota)' + (titip.length ? ', ' + titip.length + ' benang dibuang' : '') + (kartu ? ', kartunya dibuang' : '') + (tetap ? '. ' + tetap + ' nota di bulan terkunci TETAP bernama "' + O.nama + '" — namanya masih muncul dari nota-nota itu.' : '. Nama "' + O.nama + '" hilang dari daftar pelanggan.') };
+  return { orang: O, penjualan, titip, kartu, n, tetap, tolak: tolak2, arti: penjualan.length + ' nota jadi TANPA NAMA (rupiahnya tetap, jejak nama lamanya disimpan di nota)' + (titip.length ? ', ' + titip.length + ' benang dibuang' : '') + (kartu ? ', kartunya dibuang' : '') + (pwSemua.length ? ', ' + pwSemua.length + ' penawaran lalu tetap menyebut nama ini (jejak)' : '') + (tetap ? '. ' + tetap + ' nota di bulan terkunci TETAP bernama "' + O.nama + '" — namanya masih muncul dari nota-nota itu.' : '. Nama "' + O.nama + '" hilang dari daftar pelanggan.') };
 }
 export function susunHapusNama(kini, kunci, w, yakin) {
   const r = rincianHapusNama(kini, kunci); if (r.tolak) return { tolak: r.tolak };
   if (!yakin) return { tolak: 'Ketuk sekali lagi untuk menghapus nama "' + r.orang.nama + '": ' + r.arti, perluYakin: true };
-  const dokumen = r.penjualan.map((p) => ({ koleksi: 'penjualan', data: Object.assign({}, p, { namaPelanggan: '', namaDihapus: r.orang.nama, namaDihapusPada: w.kini }) }));
+  const dokumen = r.penjualan.map((p) => ({ koleksi: 'penjualan', data: Object.assign({}, p, { namaPelanggan: '', namaDihapus: r.orang.namaSimpan, namaDihapusPada: w.kini }) }));
   const hapus = r.titip.map((t) => ({ koleksi: 'pelangganTitip', id: t.id })).concat(r.kartu ? [{ koleksi: 'pelangganCatatan', id: r.kartu.dok.id }] : []);
   const kelompok = butuhGet(dokumen, hapus) > KP_BATAS_GET ? dokumen.map((d) => ({ dokumen: [d], hapus: [] })).concat(hapus.map((x) => ({ dokumen: [], hapus: [x] }))) : null;   // putaran 25: bertahap
   return { dokumen, hapus, kelompok, patch: { kartu: null, yakinHapusNama: false, kabar: 'Nama "' + r.orang.nama + '" dihapus — ' + r.penjualan.length + ' nota jadi tanpa nama' + (hapus.length ? ', ' + hapus.length + ' catatan dibuang' : '') + (r.tetap ? '; ' + r.tetap + ' nota di bulan terkunci tetap bernama lama' : '') + '. Rupiah tidak berubah.', kabarAwas: false } };
@@ -412,24 +529,31 @@ const plCipMentah = (c) => (Array.isArray(c.cip) ? c.cip.map(String) : []).conca
 /** Cadangan berkas sudah diunduh HARI INI (cadanganCatatan yang berhasil)? Syarat tombol Bersihkan. */
 export function cadanganHariIni(kini) { const iso = hariIniIso(kini); return cacheMentah('cadangan').some((c) => c && c.tanggal === iso && c.ok !== false); }
 /** Pratinjau — TIDAK menulis apa pun. kartu[] = yang memuat cip dicabut (di `cip` maupun `ciri`) + kolom barunya; tanpaCip = sesudahnya tidak punya cip sama sekali;
- *  belumDikenal = di antaranya yang juga tanpa catatan & arah → gerbang KR1 sistem lama menolak bon barunya; atur = setelan cip owner ikut berubah? */
+ *  belumDikenal = di antaranya yang juga tanpa catatan & arah (di Jual jadi "belum dikenali"); ditolakBon = di antaranya yang SESUDAH dibersihkan juga ditolak
+ *  gerbang kasir (tanpa batas bon owner — fkPetaTerdaftar atas kartu sesudahnya); belumTeks = kalimat pratinjaunya; atur = setelan cip owner ikut berubah? */
 export function rincianBersihkanCiri(kini) {
-  const kartu = []; let cip = 0;
-  ambilPelangganCatatan().forEach((c) => {
+  const kartu = []; let cip = 0; const semuaKartu = ambilPelangganCatatan(); const sesudah = semuaKartu.slice();
+  semuaKartu.forEach((c, i) => {
     const punyaCip = Array.isArray(c.cip); const dariCip = punyaCip ? c.cip.map(String) : []; const dariCiri = plPecahCiri(c.ciri);
     const buang = dariCip.concat(dariCiri).filter(cipTerlarang).map((x) => x.trim().toLowerCase()).filter((x, i, a) => a.indexOf(x) === i); if (!buang.length) return;
     const sisa = (punyaCip ? dariCip : dariCiri).filter((x) => !cipTerlarang(x));
     const kolom = punyaCip ? { cip: sisa, ciri: sisa.join(' · ') } : { ciri: sisa.join(' · ') };   // kartu gaya lama (tanpa larik cip): cuma `ciri`
-    const nama = String(c.nama || c.id); cip += buang.length;
+    const nama = String(c.nama || c.id); cip += buang.length; sesudah[i] = Object.assign({}, c, kolom);
     kartu.push({ id: String(c.id), kunci: kunciPelanggan(nama), nama, buang: buang.length, kolom, tanpaCip: sisa.length === 0, belumDikenal: !catatanPelangganBerisi(Object.assign({}, c, kolom)) });
   });
+  // PBP-8 (tinjauan 9 Des): "bon barunya ditolak" hanya bila gerbang kasir menolak SESUDAH dibersihkan — batas bon owner tetap meloloskan walau tanpa ciri
+  const T = fkPetaTerdaftar(sesudah); kartu.forEach((k) => { k.ditolakBon = k.belumDikenal && !T[k.kunci]; });
+  const nmB = (xs) => xs.map((k) => k.nama).join(', '); const belum = kartu.filter((k) => k.belumDikenal), tolakB = belum.filter((k) => k.ditolakBon), bolehB = belum.filter((k) => !k.ditolakBon);
+  const belumTeks = !belum.length ? ' Semuanya masih punya catatan atau arah, jadi tetap dikenali di Jual.'
+    : ' Yang juga tanpa catatan & arah — di Jual jadi "belum dikenali"' + (bolehB.length ? '' : ' (bon barunya ditolak)') + ' sampai kartunya diisi lagi: ' + nmB(belum) + '.'
+      + (!bolehB.length ? '' : (tolakB.length ? ' Bon baru ' + nmB(tolakB) + ' ditolak kasir; ' : ' ') + nmB(bolehB) + ' tetap boleh berbon karena batas bonnya diisi owner.');
   const a = plAturMentah(); const daftarA = a && Array.isArray(a.ciriDaftar) ? a.ciriDaftar : [];
   const aturBaru = daftarA.filter((x) => !(x && ciriDicabut(x.nama, x.grup))); const aturBuang = daftarA.length - aturBaru.length;
   const bebas = []; ambilPelangganCatatan().forEach((c) => { const kolom = ['catatan', 'biasa', 'arah'].concat(c.rute && c.rute !== c.arah ? ['rute'] : []).filter((k) => KATA_BEBAS_DICABUT.test(String(c[k] || '')));
     if (kolom.length) bebas.push({ kunci: kunciPelanggan(c.nama || c.id), nama: String(c.nama || c.id), kolom }); });
   const log = cacheMentah('log'); const logKena = log.filter((l) => l && (KATA_BEBAS_DICABUT.test(String(l.ringkas || '')) || plPecahCiri(l.ringkas).some(cipTerlarang))).length;
   const dokumen = kartu.length + (aturBuang ? 1 : 0);
-  return { kartu, cip, tanpaCip: kartu.filter((k) => k.tanpaCip), belumDikenal: kartu.filter((k) => k.belumDikenal), atur: aturBuang > 0, aturBuang, aturBaru, ada: dokumen > 0,
+  return { kartu, cip, tanpaCip: kartu.filter((k) => k.tanpaCip), belumDikenal: belum, ditolakBon: tolakB, belumTeks, atur: aturBuang > 0, aturBuang, aturBaru, ada: dokumen > 0,
     dokumen, batch: Math.ceil(dokumen / BATAS_BERSIHKAN), bebas, logKena, logDimuat: log.length, cadangan: cadanganHariIni(kini) };
 }
 /** Bersihkan = dua ketukan & cadangan hari ini. Hasil: ubahKolom = potongan [[{ koleksi, id, kolom }]] (setelan owner di potongan TERAKHIR: kalau terputus, sisanya
@@ -456,7 +580,7 @@ export function susunThr(kini, tahun) {
 }
 export function usulThr(kini, tahun, bentukNama) { const t = susunThr(kini, tahun); const B = t.bentuk.find((x) => x.nama === bentukNama) || t.bentuk[0] || null; const muat = B && B.n > 0 ? Math.max(0, Math.floor(t.sisa / B.n)) : 0; const calon = t.belumDapat.filter((b) => b.belanja > 0).slice(0, muat);
   return { bentuk: B, muat, calon, teks: !B ? 'Belum ada bentuk THR — tambah di Atur.' : t.sisa <= 0 ? 'Amplopnya sudah habis.' : !calon.length ? 'Tidak ada lagi yang bisa diusulkan — sisanya tidak cukup untuk satu ' + B.nama + ', atau semua sudah kebagian.' : 'Sisa ' + RP(t.sisa) + ' cukup untuk ' + muat + ' ' + B.nama + ' → ' + calon.length + ' orang teratas yang belum kebagian: ' + calon.map((b) => b.nama).join(', ') + '.' }; }
-const thDok = (o, Th, bentuk, nilai, w) => ({ id: w.idUnik(), tahun: Th, kunci: o.kunci, nama: o.nama, bentuk, nilai, tanggal: w.tanggal, jam: w.jam, serah: false });
+const thDok = (o, Th, bentuk, nilai, w) => ({ id: w.idUnik(), tahun: Th, kunci: o.kunci, nama: o.namaSimpan || o.nama, bentuk, nilai, tanggal: w.tanggal, jam: w.jam, serah: false });
 export function susunBeriThr(kini, kunci, tahun, bentuk, nilai, w) {
   const Th = Number(tahun); if (!(Th >= 2020 && Th <= 2100)) return { tolak: 'Tahunnya tidak wajar' }; const o = semuaOrang(kini).find((b) => b.kunci === kunci); if (!o) return { tolak: 'Orangnya tidak ditemukan' };
   if (ambilThrPelanggan().some((t) => t.kunci === kunci && Number(t.tahun) === Th)) return { tolak: 'THR ' + Th + ' untuk ' + o.nama + ' sudah tercatat — hapus dulu kalau salah' }; const bt = String(bentuk || '').trim(); if (!bt) return { tolak: 'Bentuknya wajib — supaya tahun depan terbaca siapa dapat apa' };

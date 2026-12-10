@@ -11,11 +11,14 @@
 //    bertanda "sidik jari" di jejak pencatat. Penanda HANGUS = sidik jari mati di tablet ini + kabar ke owner (pesan otomatis).
 //  · Tahap B (owner menyetujui di tablet) TIDAK di sini.
 import { ssAtur } from './sistem-logika.js';
+import { waktuSetempat } from '../inti/format.js';
 
 export const SJ_KUNCI = 'miqbal_sidik_owner_v1';   // localStorage PERANGKAT: { orang, uid, dipasang, hangus, hangusPada, dikabarkan }
 export const SJ_INTIP_BAWAAN = 60;                 // detik — owner 22 Nov 2026 "±1 menit tidak disentuh"; diatur owner (aturanToko/peran.intipDetik)
 export const SJ_INTIP_MIN = 15, SJ_INTIP_MAKS = 600;
 export const SJ_LEWAT = 'sidik jari';
+/** SJ-1: kapan sidik jari dinyalakan, jam SETEMPAT (dipasang disimpan ISO UTC — memotongnya memundurkan tanggal sehari untuk 00.00–06.59 WIB). */
+export const sjSejak = (lokal) => waktuSetempat(lokal && lokal.dipasang) || 'waktu tidak tercatat';
 
 /** Orang yang dibuka sidik jari = orang pembuka Ringkas hari ini ('' = mati). */
 export const sjOrang = () => String((ssAtur('peran') || {}).ringkasOrang || '');
@@ -54,7 +57,7 @@ export const sjTandaiHangus = (lokal, w) => Object.assign({}, lokal || {}, { han
 export const sjPerluKabar = (lokal) => !!lokal && lokal.hangus === true && lokal.dikabarkan !== true;
 /** Pesan otomatis ke owner (rules v13 stafKirimPesan: atas nama akun tablet yang sedang dijaga). */
 export function sjDokKabarHangus(lokal, efektif, w) {
-  const teks = 'OTOMATIS dari tablet: ada jari baru didaftarkan di Setelan tablet sejak sidik jari owner dinyalakan (' + String((lokal && lokal.dipasang) || '').slice(0, 10)
+  const teks = 'OTOMATIS dari tablet: ada jari baru didaftarkan di Setelan tablet sejak sidik jari owner dinyalakan (' + sjSejak(lokal)
     + ') — sidik jari owner DIMATIKAN di tablet ini. Kalau itu bukan jari lu, ada orang yang tahu PIN layar kunci tablet. Hapus jari asing itu di Setelan, lalu nyalakan lagi dari Menu tablet sesudah masuk dengan PIN.';
   return { koleksi: 'persetujuan', data: { id: w.idUnik(), tindakan: 'pesan', status: 'menunggu', teks, mintaUid: String(efektif.uid), dari: 'Tablet · otomatis', peran: String(efektif.peran || ''),
     tanggal: w.tanggal, jam: w.jam, pada: w.kini } };
@@ -64,6 +67,6 @@ export function sjKeadaan(lokal, akunAsli, orang, ada) {
   if (!ada) return { st: 'tidak', teks: 'Aplikasi di tablet ini belum punya penanda jari baru — pasang APK terbaru (1.31 ke atas)' };
   if (!(orang === undefined ? sjOrang() : orang)) return { st: 'tidak', teks: 'Owner belum memilih orang pembuka Ringkas hari ini' };
   if (lokal && lokal.hangus && String(lokal.uid) === String((akunAsli || {}).uid || '')) return { st: 'hangus', teks: 'MATI — ada jari baru didaftarkan di tablet sejak dinyalakan. Hapus jari asing di Setelan tablet, lalu nyalakan lagi.' };
-  if (sjNyala(lokal, akunAsli, orang)) return { st: 'nyala', teks: 'Menyala sejak ' + String(lokal.dipasang || '').slice(0, 10) + ' — masuk & intip uang dengan jari owner; mati sendiri bila ada jari baru didaftarkan' };
+  if (sjNyala(lokal, akunAsli, orang)) return { st: 'nyala', teks: 'Menyala sejak ' + sjSejak(lokal) + ' — masuk & intip uang dengan jari owner; mati sendiri bila ada jari baru didaftarkan' };
   return { st: 'mati', teks: 'Mati — nyalakan sesudah memastikan di Setelan tablet HANYA jari owner yang terdaftar' };
 }

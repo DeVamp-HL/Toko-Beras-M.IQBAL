@@ -16,7 +16,7 @@ export function kartuTugasStaf(s, opsi) {
   let urut = 0;
   return h`<div class="kartu emas ts-kartu" data-k="ts-kartu" style="gap: 8px;"><div class="label">Tugas hari ini · ${tanggalPendek(T.iso)}</div>
     <div class="pita-info ${T.awas ? 'awas' : 'emas'}" data-k="ts-ringkas">${T.kalimat}</div>
-    ${T.daftar.map((x) => h`<div class="ts-baris ${x.n > 0 ? (x.awas ? 'awas' : 'buka') : 'beres'}" data-k="ts-${x.id}" data-aksi="tsKe" data-id="${x.id}" style="--urut: ${Math.min(urut++, 10)};"><div style="min-width: 0;"><div style="font-weight: 600;">${x.nama}</div><div class="k2">${x.ket}</div></div><div class="ts-n">${x.galat ? '!' : x.n > 0 ? x.n : '✓'}</div></div>`)}
+    ${T.daftar.map((x) => h`<div class="ts-baris ${x.galat ? 'awas' : x.n > 0 ? (x.awas ? 'awas' : 'buka') : 'beres'}" data-k="ts-${x.id}" data-aksi="tsKe" data-id="${x.id}" style="--urut: ${Math.min(urut++, 10)};"><div style="min-width: 0;"><div style="font-weight: 600;">${x.nama}</div><div class="k2">${x.ket}</div></div><div class="ts-n">${x.galat ? '!' : x.n > 0 ? x.n : '✓'}</div></div>`)}
     <div class="kaca-btn aktif emas" data-aksi="stafKe" data-t="jual" data-k="ts-jual">MULAI JUALAN ›</div></div>`;
 }
 

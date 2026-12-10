@@ -104,6 +104,17 @@ var PP = pjPerkiraanBulan('2026-11', KINI);
 ok('3: PPh perkiraan dari modul pajak; uang keluar bertulis PPh (5rb) sudah di biaya → dipotong SISANYA saja', PP.pph > 5000 && M.pph === PP.pph && M.pajakDiBiaya.rp === 5000 && M.potongPph === PP.pph - 5000 && M.sesudahPph === M.labaBersih - (PP.pph - 5000), J([PP, M.pajakDiBiaya, M.potongPph]));
 ok('3: baris "sesudah perkiraan PPh final" ada & berlabel perkiraan', !!t('pph') && /perkiraan/.test(t('pph').ket), J(t('pph')));
 ok('3: kata pajak hanya utuh (bukan "pajangan")', klPajakDiBiaya('2026-11').n === 1);
+// T3 (perburuan bug 2 Des): pajak yang jelas BUKAN PPh (pajak rumah, pajak motor) tidak mengurangi PPh final tetapi DISEBUT; "setor pajak …" & "PPh rumah toko" tetap PPh
+var PH0 = JSON.parse(J(K0.pengeluaranHarian)); var phT = function (id, tgl, ket, n) { return { id: id, tanggal: tgl, jam: '10:00', kategori: 'toko', untuk: 'toko', keterangan: ket, nominal: n }; };
+pasok('pengeluaranHarian', PH0.concat([phT('t3a', '2026-11-10', 'Bayar pajak rumah', 1000000), phT('t3b', '2026-11-11', 'Pajak motor antar', 250000)]));
+var DT = klPajakDiBiaya('2026-11'); var MT = klMarginBulan('2026-11', KINI); var tT = function (id) { return MT.tangga.find(function (x) { return x.id === id; }); }; var PT = klPph(kendaliBulan('2026-11', KINI), KINI);
+ok('T3: pajak rumah & pajak motor TIDAK dianggap PPh yang sudah dibayar — tetap 1 catatan 5rb, potongan PPh tidak berubah', DT.n === 1 && DT.rp === 5000 && MT.potongPph === M.potongPph && MT.potongPph > 0 && (DT.bukan || []).length === 2, J([DT, MT.potongPph, M.potongPph]));
+ok('T3: yang dianggap PPh & pajak lain yang tidak dihitung DISEBUT (baris PPh & kartu PPh)', !!tT('pph') && /dianggap PPh: bayar PPh final Oktober/.test(tT('pph').ket) && /pajak lain\): .*Bayar pajak rumah/.test(tT('pph').ket)
+  && /Pajak motor antar/.test(PT.bukanPph || '') && /bayar PPh final Oktober/.test(PT.diBiayaSebut || ''), J([tT('pph') && tT('pph').ket, PT.bukanPph, PT.diBiayaSebut]));
+pasok('pengeluaranHarian', PH0.concat([phT('t3c', '2026-11-12', 'setor pajak Oktober', 3000), phT('t3d', '2026-11-13', 'PPh rumah toko', 2000)]));
+var DT2 = klPajakDiBiaya('2026-11');
+ok('T3: "setor pajak Oktober" & "PPh rumah toko" tetap PPh (tidak terpotong dua kali)', DT2.n === 3 && DT2.rp === 10000 && !(DT2.bukan || []).length, J(DT2));
+pasok('pengeluaranHarian', PH0);
 ok('5: pembanding BPS 9,84 % / 11,35 % dengan sumber; grosir toko = karung, ecer = kemasan+literan+repack', M.bps.grosir === 9.84 && M.bps.eceran === 11.35 && /BPS/.test(M.bps.sumber) && /2016/.test(M.bps.sumber)
   && Math.abs(M.bps.tokoGrosir - 115000 / 2090000 * 100) < 1e-9 && Math.abs(M.bps.tokoEcer - (-54000 + 7000 + 15000) / (144000 + 27000 + 145000) * 100) < 1e-9, J(M.bps));
 ok('2·5: mark-up = margin ÷ (1 − margin) di tiap tangga', M.tangga.every(function (r) { return r.pct === null ? r.markup === null : Math.abs(r.markup - r.pct / (100 - r.pct) * 100) < 1e-9; }), J(M.tangga));
@@ -255,6 +266,8 @@ STATIS = [
     ('Stok › Barang masuk: tanda HPP lewat + atur batas (owner)', 'stok', ['b.sah && b.lewatHppMaks', 'function gambarAturHpp(s)', 'C.susunAturHppMaks(isi, waktu())']),
     ('Pelanggan › Bon: bon dalam kg (owner saja)', 'pelanggan', ['klBonKg(Bn.total, klModalPerKg())', 'data-k="bon-kg"', 'if (bukanOwner(akunKini())) return']),
     ('app.js membuka nota di Riwayat', 'app', ["t.ke === 'jual' && t.jalur === 'riwayat'", 'rwBuka: t.rwBuka || null']),
+    ('T3: Dasbor kartu PPh menyebut yang dianggap PPh & pajak lain', 'dasbor', ["' · dianggap PPh: ' + X.diBiayaSebut", "['Pajak lain (bukan PPh)', X.bukanPph + ' — tidak dihitung sebagai PPh']"]),
+    ('T3: Laporan › Biaya kartu PPh menyebut yang dianggap PPh & pajak lain', 'laporan', ["' (dianggap PPh: ' + PP.diBiayaSebut + ')'", "' · tidak dihitung sebagai PPh (pajak lain): ' + PP.bukanPph"]),
     ('modul dipramuat', 'index', ['<link rel="modulepreload" href="js/layar/kpi-laba-logika.js">']),
     ('pages.yml menjalankan uji ini', 'pages', ['python3 alat-uji/uji_kpi_laba.py']),
     ('bundel uji melengkapi modul untuk Dasbor', 'bundel', ["KL_MODUL = 'baru/js/layar/kpi-laba-logika.js'", "KL_PEMAKAI = ('dasbor-logika.js',)"]),
@@ -273,6 +286,10 @@ RUSAK = [
     ('per jenis: kelompok "lain" hilang dari penjaga (penjaga wajib berbunyi)', LG, "const lain = lpJadiJenis(per.lain); const semua = jenis.concat([lain]);", "const lain = lpJadiJenis(per.lain); const semua = jenis;"),
     ('laba usaha tanpa susut', KL, "const labaUsaha = K.labaKotor - K.biayaToko - K.biayaKaryawan + K.susut - asetPen + asetDari;", "const labaUsaha = K.labaKotor - K.biayaToko - K.biayaKaryawan - asetPen + asetDari;"),
     ('PPh terpotong dua kali', KL, "const potong = pph === null ? null : Math.max(0, pph - D.rp);", "const potong = pph === null ? null : pph;"),
+    ('T3: pajak lain (rumah, motor) dianggap PPh lagi', KL, "    if (!KL_KATA_PPH.test(ket) && KL_BUKAN_PPH.test(ket)) { bukan.push(c); return; }\n", ""),
+    ('T3: bertulis "PPh" ikut dikecualikan bila ada kata rumah', KL, "if (!KL_KATA_PPH.test(ket) && KL_BUKAN_PPH.test(ket))", "if (KL_BUKAN_PPH.test(ket))"),
+    ('T3: pajak lain tidak disebut di baris PPh', KL, "(D.bukan.length ? ' · tidak dihitung sebagai PPh (pajak lain): ' + D.sebutBukan : '')", "''"),
+    ('T3: kartu PPh tanpa daftar yang dianggap PPh', KL, "diBiayaSebut: D.sebutDaftar, ", ""),
     ('margin bersih dibagi omzet penuh (penyebut beda)', KL, "{ id: 'bersih', nama: 'Margin laba bersih', rp: labaBersih, pct: klPct(labaBersih, omzet)", "{ id: 'bersih', nama: 'Margin laba bersih', rp: labaBersih, pct: klPct(labaBersih, omzet + (Number(L.omzetTanpaHpp) || 0) + 1)"),
     ('mark-up = margin (rumus salah)', KL, "export const klMarkup = (m) => (m === null || m === undefined || !isFinite(m) || m >= 100 ? null : m / (100 - m) * 100);", "export const klMarkup = (m) => (m === null || m === undefined || !isFinite(m) || m >= 100 ? null : m);"),
     ('harga saran = modal × (1 + target)', KL, "const x = modal / (1 - targetPct / 100);", "const x = modal * (1 + targetPct / 100);"),
@@ -307,6 +324,8 @@ RUSAK_STATIS = [
     ('tablet Ben tanpa kartu cek gudang', 'menu', "${akunM.peran === 'ben' ? kartuCekGudang(s, d) : ''}", ''),
     ('Pelanggan menampilkan modal ke staf', 'pelanggan', 'if (bukanOwner(akunKini())) return', 'if (false) return'),
     ('pages.yml tanpa uji ini', 'pages', 'python3 alat-uji/uji_kpi_laba.py', 'true'),
+    ('T3: Dasbor tidak menyebut pajak lain', 'dasbor', "['Pajak lain (bukan PPh)', X.bukanPph + ' — tidak dihitung sebagai PPh']", "['', '']"),
+    ('T3: Laporan tidak menyebut pajak lain', 'laporan', "' · tidak dihitung sebagai PPh (pajak lain): ' + PP.bukanPph", "''"),
 ]
 BON_PEMASOK_LAMA = uji_ringkasan_baru.BON_PEMASOK_LAMA
 

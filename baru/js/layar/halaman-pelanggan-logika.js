@@ -11,7 +11,7 @@
 // (buku bon mesin), batas = fkInfoKredit, pesanan = pesananBelumTuntas (mesin) + poUangMuka. Tahun yang sudah tutup buku: belanja tahunannya dari ringkasan tutup
 // buku (ringkasArsip pelanggan.tahun — Σ nota, tanpa potongan retur; disebut).
 import { kunciPelanggan, pesananBelumTuntas, namaSingkatTrx } from '../mesin/pembantu.js';
-import { ambilPenjualan, ambilPesanan, kunciNota, ringkasArsip } from '../data/toko.js';
+import { ambilPenjualan, ambilPesanan, kunciNota, ringkasArsip, ingatPerVersi } from '../data/toko.js';
 import { RP, hariIniIso, tanggalPendek } from '../inti/format.js';
 import { pgOrangBulan } from './laba-pelanggan-logika.js';
 import { fkInfoKredit, fkSumberBatas, fkStopBon, fkHentiBon, fkTerbukaOrang } from './faktur-logika.js';
@@ -38,7 +38,11 @@ export function hnNota(kunci, n) {
  *     bon { sisa, status, ket, nNota, lewat, jatuhTerdekat, kebiasaan, batas, sumberBatas, henti, stop, faktur }, laba (owner saja) { bulan1, bulan3, bulan12 } }.
  */
 export function hnHalaman(kini, kunci, nama, opsi) {
-  const o = opsi || {}; const iso = hariIniIso(kini); const k = String(kunci || ''); const nm = String(nama || k);
+  const o = opsi || {}; return ingatPerVersi('hnHalaman|' + hariIniIso(kini) + '|' + String(kunci || '') + '|' + String(nama || '') + '|' + (o.laba ? 1 : 0), () => hnHalamanHitung(kini, kunci, nama, o));
+}
+// PBP-13 (sisa bug 4 Des): diingat per versi data, hari, orang & laba — kartu pelanggan menggambar ulang di tiap ketukan huruf. Hasilnya DIPAKAI BERSAMA.
+function hnHalamanHitung(kini, kunci, nama, o) {
+  const iso = hariIniIso(kini); const k = String(kunci || ''); const nm = String(nama || k);
   const N = hnNota(k, HN_NOTA);
   // 12 bulan untuk grafik + bulan tahun lalu untuk "per tahun" (paling banyak 24 bulan, satu hitungan)
   const bulanIni = Number(iso.slice(5, 7)); const nBulan = Math.max(HN_BULAN, Math.min(24, 12 + bulanIni));

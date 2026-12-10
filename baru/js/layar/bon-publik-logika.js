@@ -8,6 +8,8 @@
 import { cacheMentah } from '../data/toko.js';
 import { semuaBon, pnNota } from './bon-logika.js';
 import { kunciPelanggan } from '../mesin/pembantu.js';
+// B2 (owner 8 Des 2026): halaman cek bon menyebut nama TAMPIL pelanggan (ganti nama di kartu); kodenya tetap per kunci nama tercatat
+import { ntTampil } from './nama-tampil-logika.js';
 
 export const BP_KOLEKSI = 'bonPublik';
 export const BP_PANJANG = 22;
@@ -32,25 +34,28 @@ export function bpRingkas(nama, kini) {
   const P = pnNota(kini, B);
   const nota = P.nota.filter((x) => x.orang === k).sort((a, c) => String(a.tanggal).localeCompare(String(c.tanggal)))
     .map((x) => ({ tanggal: String(x.tanggal || ''), sisa: Math.round(x.sisa), jatuhTempo: String(x.jatuhTempo || ''), faktur: String(x.faktur || '') })).slice(0, BP_NOTA_MAKS);
-  return { kunci: k, nama: String(b.nama || nama).trim().slice(0, 60), sisa: Math.max(0, Math.round(b.sisa)), nota, toko: 'Toko Beras M.IQBAL' };
+  return { kunci: k, nama: String(ntTampil(b.nama || nama)).trim().slice(0, 60), sisa: Math.max(0, Math.round(b.sisa)), nota, toko: 'Toko Beras M.IQBAL' };
 }
-const bpSama = (d, R) => !!d && !!R && d.nama === R.nama && d.sisa === R.sisa && d.toko === R.toko && JSON.stringify(d.nota || []) === JSON.stringify(R.nota);
+// lintas-kode-dobel-mati-T1 (sisa bug 4 Des 2026): Firestore mengembalikan peta dengan urutan kuncinya sendiri — nota dibandingkan dengan kunci DIURUTKAN (pola
+// kkUrut katalog-kasir.js). Dulu JSON apa adanya: isi sama tapi urutan beda = "beda" → ringkasan ditulis ulang tiap ±8 detik bolak-balik antara HP & Mac owner.
+const bpUrut = (x) => (Array.isArray(x) ? x.map(bpUrut) : x && typeof x === 'object' ? Object.keys(x).sort().reduce((o, k) => { o[k] = bpUrut(x[k]); return o; }, {}) : x);
+const bpSama = (d, R) => !!d && !!R && d.nama === R.nama && d.sisa === R.sisa && d.toko === R.toko && JSON.stringify(bpUrut(d.nota || [])) === JSON.stringify(bpUrut(R.nota));
 /** Buat tautan cek bon untuk satu pelanggan (owner). acak = pembangkit untuk uji. */
 export function bpSusunBuat(nama, kini, w, acak) {
-  if (bpUntuk(nama)) return { tolak: 'Tautan cek bon ' + nama + ' sudah ada — cabut dulu kalau mau diganti' };
-  const R = bpRingkas(nama, kini); if (!R) return { tolak: nama + ' tidak punya catatan bon' };
+  if (bpUntuk(nama)) return { tolak: 'Tautan cek bon ' + ntTampil(nama) + ' sudah ada — cabut dulu kalau mau diganti' };
+  const R = bpRingkas(nama, kini); if (!R) return { tolak: ntTampil(nama) + ' tidak punya catatan bon' };
   const kode = bpKodeBaru(acak);
   return { dokumen: [{ koleksi: BP_KOLEKSI, data: Object.assign({ id: kode }, R, { diperbarui: w.kini }) }], kode,
     patch: { kabar: 'Tautan cek bon ' + R.nama + ' dibuat — kirim lewat WhatsApp; siapa pun yang memegang tautan itu bisa melihat sisa bonnya', kabarAwas: false } };
 }
 /** Cabut tautan cek bon (owner): dokumennya dihapus — tautan lama mati. */
 export function bpSusunCabut(nama) {
-  const k = kunciPelanggan(nama); const ds = bpSemua().filter((d) => d.kunci === k); if (!ds.length) return { tolak: 'Belum ada tautan cek bon untuk ' + nama };
-  return { dokumen: [], hapus: ds.map((d) => ({ koleksi: BP_KOLEKSI, id: String(d.id) })), patch: { kabar: 'Tautan cek bon ' + nama + ' DICABUT — tautan lama tidak bisa dibuka lagi', kabarAwas: false } };
+  const k = kunciPelanggan(nama); const ds = bpSemua().filter((d) => d.kunci === k); if (!ds.length) return { tolak: 'Belum ada tautan cek bon untuk ' + ntTampil(nama) };
+  return { dokumen: [], hapus: ds.map((d) => ({ koleksi: BP_KOLEKSI, id: String(d.id) })), patch: { kabar: 'Tautan cek bon ' + ntTampil(nama) + ' DICABUT — tautan lama tidak bisa dibuka lagi', kabarAwas: false } };
 }
 /** Ringkasan yang perlu ditulis ulang (owner, sesudah data berubah): dokumen yang isinya beda dari bon sekarang. Orang yang bonnya sudah tidak ada di buku → sisa 0. */
 export function bpPerluTulis(kini, w) {
-  return bpSemua().map((d) => { const R = bpRingkas(d.nama || d.kunci, kini) || { kunci: d.kunci, nama: d.nama, sisa: 0, nota: [], toko: 'Toko Beras M.IQBAL' };
+  return bpSemua().map((d) => { const R = bpRingkas(d.kunci || d.nama, kini) || { kunci: d.kunci, nama: d.nama, sisa: 0, nota: [], toko: 'Toko Beras M.IQBAL' };
     return bpSama(d, R) ? null : { koleksi: BP_KOLEKSI, data: Object.assign({ id: String(d.id) }, R, { diperbarui: w.kini }) }; }).filter(Boolean);
 }
 /** Tautan halaman cek bon. dasar = alamat folder /baru/ (mis. new URL('.', location.href).href); proyek lain dari toko ikut disebut (p=). */

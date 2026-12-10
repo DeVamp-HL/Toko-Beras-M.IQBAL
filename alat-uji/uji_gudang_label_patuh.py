@@ -22,7 +22,8 @@ JSC = uji_antar.JSC
 GD = 'baru/js/layar/gudang-logika.js'; LB = 'baru/js/layar/label-logika.js'; PT = 'baru/js/layar/patuh-logika.js'; EP = 'baru/js/inti/escpos.js'; SL = 'baru/js/layar/sistem-logika.js'
 KB = 'baru/js/layar/kabar-baru-logika.js'; AK = 'baru/js/data/akses.js'; FP = 'functions/patuh.js'
 MODUL = bundel_baru.lengkapi(list(dict.fromkeys(uji_ringkasan_baru.modul_dasbor() + [AK, 'baru/js/data/hemat-baca.js', 'baru/js/layar/riwayat-logika.js', 'baru/js/layar/kpi-laba-logika.js', SL,
-                                                                                    'baru/js/layar/tutup-buku-logika.js', 'baru/js/layar/potret-logika.js', 'baru/js/layar/upah-logika.js', KB, EP, GD, LB, PT])))
+                                                                                    'baru/js/layar/tutup-buku-logika.js', 'baru/js/layar/potret-logika.js', 'baru/js/layar/upah-logika.js', KB, EP, GD, LB, PT,
+                                                                                    'baru/js/layar/menu-logika.js'])))   # SBW-8: jawaban Menu "kaya" ikut daftar minus yang sama
 SUMBER = {'stok': 'baru/js/layar/stok.js', 'jual': 'baru/js/layar/jual.js', 'laporan': 'baru/js/layar/laporan.js', 'menu': 'baru/js/layar/menu.js', 'dasbor': 'baru/js/layar/dasbor.js',
           'app': 'baru/js/app.js', 'index': 'baru/index.html', 'pages': '.github/workflows/pages.yml', 'baca': 'baru/BACA-DULU.md', 'fi': 'functions/index.js', 'bundel': 'alat-uji/bundel_baru.py',
           'cssS': 'baru/css/stok.css', 'cssL': 'baru/css/laporan.css', 'cssM': 'baru/css/menu.css', 'cssJ': 'baru/css/jual.css', 'lonceng': 'baru/js/layar/lonceng.js', 'lp': 'baru/js/layar/label-panel.js',
@@ -96,6 +97,11 @@ ok('3: cek gudang = ssCekGudang (jatuh, sisa, teks)', CG.jatuh === SC.jatuh && C
 pasok('cekGudang', [{ id: 'cg-1', tanggal: '2026-11-17', jam: '08:00', cek: {}, catatan: '' }]); aturDengan([{ id: 'pengingat', gudangTiap: 3, opnameTiap: 2 }]);
 var CG2 = gdCekGudang(KINI); var SC2 = ssCekGudang(KINI); var O2 = gdOpname(KINI); var op2 = ssSumberPengingat(KINI, {}).find(function (p) { return p.jenis === 'opname'; });
 ok('3: setelan owner (tiap 3 / 2 hari) dibaca sama oleh gudang-logika & sistem-logika', CG2.jatuh === SC2.jatuh && CG2.jatuh === '2026-11-20' && O2.jatuh === op2.jatuh && O2.tiap === 2, J([CG2, SC2.jatuh, O2, op2.jatuh]));
+// sistem-lonceng-T1 (4 Des 2026): tablet TANPA dokumen pengingat (rules) — selang dari salinan kecil aturanToko/peran.pengingatTablet, tetap satu sumber
+aturDengan([{ id: 'peran', pengingatTablet: { gudangTiap: 3, opnameTiap: 2 } }]);
+var CG3 = gdCekGudang(KINI); var SC3 = ssCekGudang(KINI); var O3 = gdOpname(KINI); var op3 = ssSumberPengingat(KINI, {}).find(function (p) { return p.jenis === 'opname'; });
+ok('3 (sistem-lonceng-T1): tablet tanpa dokumen pengingat — selang cek gudang 3 & opname 2 hari dari salinan di dokumen Peran, dibaca sama oleh gudang-logika & sistem-logika',
+  CG3.jatuh === SC3.jatuh && CG3.jatuh === '2026-11-20' && O3.jatuh === op3.jatuh && O3.tiap === 2 && ssAtur('pengingat').opnameTiap === 2, J([CG3, SC3.jatuh, O3, op3 && op3.jatuh]));
 pasok('cekGudang', []); aturDengan([]);
 ok('3: pindah stok antar lokasi: satu lokasi → disebut tidak berlaku (bukan 0)', /tidak berlaku/.test(T.pindahLokasi), T.pindahLokasi);
 ok('3: kemasan lewat ikut tugas (awas)', t('kemasan').n >= 1 && t('kemasan').awas === true, J(t('kemasan')));
@@ -124,6 +130,9 @@ var s1 = susunAturLabel({ umurBulan: '9', ambangHari: '', kelas: { 'Kemas Contoh
 var d1 = s1.dokumen ? s1.dokumen[0].data : {};
 ok('5: simpan label = SATU dokumen aturanToko/catatStok; kolom lain (tempo, modal FIFO) disalin utuh', !s1.tolak && s1.dokumen.length === 1 && d1.id === 'catatStok' && d1.tempoHari === 21 && d1.modalFifoMulai === '' && d1.label.umurBulan === 9 && d1.label.ambangHari === 30 && d1.label.kelas['Kemas Contoh|5'] === 'Medium', J(d1));
 ok('5: mengubah umur simpan menyebut tanggal kemasan yang belum laku ikut bergeser', /bergeser/.test(s1.patch.kabar), s1.patch.kabar);
+ok('5 JLC-8: sesudah simpan lembar Atur label TERTUTUP (draf Jual = lbAtur); kabar: server mengaku → "Tersimpan — setelan label: …", tanpa sinyal → "' + KABAR_ANTRE + ' — setelan label: …" (bukan "disimpan")',
+  s1.patch.lbAtur === null && !('aturLb' in s1.patch) && kabarKiriman({ ok: true }, s1.patch.kabar).indexOf('Tersimpan — setelan label: umur simpan 9 bulan · tanda dekat 30 hari') === 0
+  && kabarKiriman({ antre: true }, s1.patch.kabar).indexOf(KABAR_ANTRE + ' — setelan label: umur simpan 9 bulan') === 0, J([s1.patch, kabarKiriman({ antre: true }, s1.patch.kabar)]));
 ok('5: umur pecahan / di luar 1–24 / kelas asing DITOLAK', !!susunAturLabel({ umurBulan: '6,5' }, W).tolak && !!susunAturLabel({ umurBulan: '25' }, W).tolak && !!susunAturLabel({ kelas: { x: 'Super' } }, W).tolak);
 aturDengan([{ id: 'catatStok', tempoHari: 21, label: { umurBulan: 6, ambangHari: 30, kedaluwarsa: true, kelas: { 'Kemas Contoh|5': 'Medium' } } }]);
 var s2 = susunAturLabel({ kelas: { 'Kemas Contoh|5': '' } }, W);
@@ -144,8 +153,35 @@ var IT = lbIsiTumpukan('Angsa', '2026-09-02', BK[0], lbKop());
 ok('6: label tanggal masuk: merek, masuk, berat asli, jumlah karung, FIFO — tanpa QR', J(IT.baris) === J(['Masuk: 2 Sep 2026', 'Berat asli ±49,5 kg/karung', '20 karung datang', 'Keluarkan yang lebih lama dulu']) && IT.kode === '' && IT.judul === 'Angsa', J(IT));
 var KM = lbKedatanganMerek('Angsa', 4);
 ok('6: cetak ulang dari Jual: kedatangan Angsa terbaru dulu (2 Okt, 2 Sep)', KM.length === 2 && KM[0].tanggal === '2026-10-02' && KM[1].tanggal === '2026-09-02', J(KM.map(function (x) { return x.tanggal; })));
+// JLC-5: satu kedatangan membawa nama yang SAMA dua kali (merek sama 25 kg + 50 kg di kedatangan lama; kelas tanpa wadah dari dua merek pemasok)
+var BKK = { id: 'kb5', tanggal: '2026-09-14', jam: '08:00', pemasok: 'Pemasok Contoh B', caraBayar: 'Tunai', biayaBongkar: 0, merkList: [
+  { merk: 'Merek Kembar', satuan: 'karung', beratKarung: 25, jumlahKarung: 6, totalKg: 150, hargaPerKg: 12000, subtotalHarga: 1800000 },
+  { merk: 'Merek Kembar', satuan: 'karung', beratKarung: 50, jumlahKarung: 8, totalKg: 400, hargaPerKg: 12000, subtotalHarga: 4800000 },
+  { merk: 'Kelas Contoh', merkPemasok: 'Pemasok Merek A', satuan: 'karung', beratKarung: 50, jumlahKarung: 2, totalKg: 100, hargaPerKg: 12000, subtotalHarga: 1200000 },
+  { merk: 'Kelas Contoh', merkPemasok: 'Pemasok Merek B', satuan: 'karung', beratKarung: 50, jumlahKarung: 3, totalKg: 150, hargaPerKg: 12000, subtotalHarga: 1800000 }] };
+var BKR = lbBarisKedatangan(BKK); var kunciBK = BKR.map(function (x) { return x.kunci; });
+ok('6 JLC-5: baris kedatangan bernama sama mendapat kunci SENDIRI-SENDIRI (kotak jumlah & tombol cetak tidak berbagi), ditandai kembar; berat & merek pemasok terbawa',
+  BKR.length === 4 && kunciBK.filter(function (k, i) { return kunciBK.indexOf(k) === i; }).length === 4 && BKR.every(function (x) { return x.kembar; })
+  && BKR[0].beratNota === 25 && BKR[1].beratNota === 50 && BKR[2].merkPemasok === 'Pemasok Merek A' && BKR[3].merkPemasok === 'Pemasok Merek B' && !BK[0].kembar, J(BKR));
+ok('6 JLC-5: label baris 50 kg mencetak "Berat nota 50 kg/karung · 8 karung" (bukan isi baris 25 kg)', J(lbIsiTumpukan('Merek Kembar', BKK.tanggal, BKR[1], lbKop()).baris.slice(1, 3)) === J(['Berat nota 50 kg/karung', '8 karung datang']), J(lbIsiTumpukan('Merek Kembar', BKK.tanggal, BKR[1], lbKop()).baris));
+pasok('batchMasuk', JSON.parse(J(GK.batchMasuk)).concat([BKK]));
+var KK50 = lbKedatanganMerek('Merek Kembar', 4, 50), KK25 = lbKedatanganMerek('Merek Kembar', 4, 25), KK0 = lbKedatanganMerek('Merek Kembar', 4), KK40 = lbKedatanganMerek('Merek Kembar', 4, 40);
+ok('6 JLC-5: cetak ulang dari Jual memakai baris seberat karung chip (50 → 8 karung 50 kg, 25 → 6 karung 25 kg); tanpa berat / berat tak ada yang sama = baris pertama seperti dulu',
+  KK50.length === 1 && KK50[0].baris.beratNota === 50 && KK50[0].baris.karung === 8 && KK25[0].baris.beratNota === 25 && KK25[0].baris.karung === 6 && KK0[0].baris.beratNota === 25 && KK40[0].baris.beratNota === 25,
+  J([KK50, KK25, KK0]));
+pasok('batchMasuk', JSON.parse(J(GK.batchMasuk)));
 var PK = lbPilihanKemas('Kemas Contoh|5', KINI);
 ok('6: pilihan tanggal kemas = adukan yang masih tersisa, terbaru dulu (bawaan label = adukan terbaru)', PK.length === 3 && PK[0].tanggal === '2026-11-17' && PK[2].tanggal === '2026-05-10' && PK[2].status === 'lewat', J(PK));
+// JLC-7: kartu "Label kemasan" di bawah adukan = hasil yang BERLAKU. Koreksi biaya adukan (susunKoreksiAdukan) menulis pengganti dengan batch yang SAMA dan
+// menandai yang lama dikoreksiOleh — yang lama tidak boleh ikut (dulu tiap hasil tampil dua kali → stiker dua kali lipat).
+var AK7 = function (id, uk, unit, x) { return Object.assign({ id: id, tanggal: '2026-11-18', jam: '09:00', namaProduk: 'Kemas Koreksi', ukuranKemasan: uk, jumlahUnit: unit, hppPerUnit: 60000, merkSumber: 'Angsa', batchProduksi: 'bk7', jumlahBaris: 2 }, x || {}); };
+pasok('produksiKemasan', JSON.parse(J(GK.produksiKemasan)).concat([AK7('k7a', 20, 4, { barisKe: 1, dikoreksiOleh: 'k7c' }), AK7('k7b', 5, 3, { barisKe: 2, dikoreksiOleh: 'k7d' }),
+  AK7('k7c', 20, 4, { barisKe: 1, koreksiDari: 'k7a', hppPerUnit: 61000 }), AK7('k7d', 5, 3, { barisKe: 2, koreksiDari: 'k7b', hppPerUnit: 61000 }),
+  AK7('k7e', 20, 1, { batchProduksi: 'bk8', jadiKarungUtuh: true })]));
+var HA = lbHasilAdukan('bk7');
+ok('6 JLC-7: adukan yang biayanya dikoreksi → kartu label tetap 2 baris (20 kg × 4, 5 kg × 3), bukan 4; baris lama yang dikoreksiOleh tidak ikut; pindahan ke karung utuh tidak berlabel kemasan',
+  HA.length === 2 && J(HA.map(function (x) { return [x.kunci, x.unit]; }).sort()) === J([['Kemas Koreksi|20', 4], ['Kemas Koreksi|5', 3]]) && lbHasilAdukan('bk8').length === 0, J(HA));
+pasok('produksiKemasan', JSON.parse(J(GK.produksiKemasan)));
 
 // ==================== 7 · ESC/POS & TSPL ====================
 var isiLama = { judul: 'Kemas Contoh 5 kg', ket: 'TOKO CONTOH', kode: 'MIQ:B:ABCDEFGH', teksKode: 'ABCDEFGH' };
@@ -253,6 +289,30 @@ var Q6 = FPX.pesanPatuh({ butir: [{ id: 'spt', nama: 'Lapor SPT', ulang: 'tahuna
 ok('12: push: butir yang dimatikan owner tidak dikirim', !Q6.kirim && Q6.n === 0);
 var HW = FPX.hariWib(new Date('2026-11-30T23:30:00Z')); ok('12: hari WIB: 30 Nov 23.30 UTC = 1 Des (Selasa) 06.30 WIB', HW.iso === '2026-12-01' && HW.hari === 2, J(HW));
 
+// ==================== 13 · SBW-8: SATU DAFTAR BUKU MINUS — Neraca = Tugas gudang = gerbang tutup buku = HPP periode = Menu ====================
+// Buku −0,03 kg (sisa pembulatan nota literan): dulu Tugas gudang & gerbang tutup buku menyebutnya minus (≤ −0,01) tetapi Neraca diam (mesin: < −0,05 kg).
+var simpan13 = { b: cacheMentah('batch').slice(), p: cacheMentah('penjualan').slice() };
+var jual13 = function (id, merk, kg) { return { id: id, tanggal: '2026-11-16', jam: '09:00', caraBayar: 'Tunai', namaPelanggan: '', jenis: 'karung', merkSumber: merk, beratKarungAcuan: 50, jumlahKarung: kg / 50, totalKg: kg, hargaTotal: Math.round(kg * 13000), hppTotalSaatJual: Math.round(kg * 12000), grupNota: 'g' + id }; };
+pasok('penjualan', []);
+var bukuMinus13 = function () { return minusBuku(iso).daftar.filter(function (x) { return x.jenis === 'beras' || x.jenis === 'kemasan'; }); };
+var NPk = neracaPada(null, KINI); var MBk = minusBuku(iso).daftar;
+ok('13 SBW-8: hanya KANTONG yang minus → Neraca TIDAK menolak (kantong bukan alasan baru; nilai neraca menjepitnya ke 0) walau gerbang tutup buku menyebut kantongnya',
+  bukuMinus13().length === 0 && MBk.some(function (x) { return x.jenis === 'kantong'; }) && !/MINUS/.test(NPk.tolak || '') && !minusNeraca(NPk).ada && !bukuMinusStok(iso).ada, J([NPk.tolak, MBk.map(function (x) { return x.jenis; }), bukuMinusStok(iso)]));
+pasok('batchMasuk', simpan13.b.concat([{ id: 'b13', tanggal: '2026-11-15', jam: '08:00', pemasok: 'Pemasok Contoh A', caraBayar: 'Tunai', biayaBongkar: 0, merkList: [{ merk: 'Nyaris Contoh', satuan: 'karung', beratKarung: 50, jumlahKarung: 1, totalKg: 1, subtotalHarga: 12000, hargaPerKg: 12000 }] }]));
+pasok('penjualan', [jual13('j13', 'Nyaris Contoh', 1.03)]);
+var NP13 = neracaPada(null, KINI); var M13 = gdMinus(KINI); var MB13 = bukuMinus13(); var SH13 = shHppPeriode('2026-11', KINI); var BM13 = bukuMinusStok(iso);
+ok('13 SBW-8: buku −0,03 kg ada di Tugas gudang (gdMinus) & gerbang tutup buku (minusBuku) — satu-satunya buku beras/kemasan yang minus',
+  Math.abs(ingatStokKarung(iso)['Nyaris Contoh'].sisaKg + 0.03) < 1e-9 && M13.daftar.filter(function (x) { return x.jenis !== 'kantong'; }).map(function (x) { return x.nama; }).join() === 'Nyaris Contoh' && MB13.length === 1 && /Nyaris Contoh minus 0,03 kg/.test(MB13[0].teks) && J(BM13.beras) === '["Nyaris Contoh"]',
+  J([M13.daftar.map(function (x) { return x.nama; }), MB13, BM13]));
+ok('13 SBW-8: Neraca MENOLAK cetak & menyebut merek itu; tombol "cocokkan stok" menyala (minusNeraca) — sama dengan Tugas gudang',
+  /Buku menyebut stok MINUS \(Nyaris Contoh\)/.test(NP13.tolak || '') && minusNeraca(NP13).ada && minusNeraca(NP13).nama.indexOf('Nyaris Contoh') >= 0 && !NP13.N.adaStokMinus, J([NP13.tolak, minusNeraca(NP13), NP13.N.sackMinus]));
+ok('13 SBW-8: HPP periode November menandai buku minus & menyebut merek yang sama', SH13.minus === true && SH13.minusNama.indexOf('Nyaris Contoh') >= 0 && /MINUS \(Nyaris Contoh\)/.test(SH13.kalimat), J([SH13.minus, SH13.minusNama]));
+var TK13 = susunTanya(KINI).find(function (x) { return x.id === 'kaya'; });
+ok('13 SBW-8: Menu "kaya atau tidak" menyebut ada stok yang catatannya minus', !!TK13 && /Ada stok yang catatannya minus/.test(TK13.sub), J(TK13 && TK13.sub));
+ok('13 SBW-8: nilai rupiah neraca tetap dari mesin (stok = nilai karung + kemasan + bahan)', NP13.N.stok === Math.round(NP13.N.nilaiSack + NP13.N.nilaiBags + NP13.N.nilaiBahan), J(NP13.N));
+pasok('batchMasuk', simpan13.b); pasok('penjualan', simpan13.p);
+ok('13 SBW-8: data contoh dikembalikan', gdMinus(KINI).n === M.n);
+
 print(JSON.stringify({ lulus: lulus, gagal: gagal, ep: OUT_EP }));
 """
 
@@ -264,6 +324,9 @@ print(JSON.stringify({ s: Array.prototype.slice.call(epSusunLabel(isiLama, { ker
 
 STATIS = [
     ('Stok: tab Tugas gudang terdaftar & tergambar', 'stok', ["import * as GD from './gudang-logika.js';", "s.tab === 'tugas' ? gambarTugas(s)", 'function gambarTugas(s)', 'GD.gdTugas(kini(), waktu())', 'GD.gdMinus(kini())', 'LB.lbRingkasKemasan(kini())', 'data-aksi="gdKe"']),
+    ('JLC-7: panel label adukan memakai hasil adukan yang BERLAKU (label-logika lbHasilAdukan), bukan ambilProduksi mentah', 'lp', ["import { lbAtur, lbBarisKedatangan, lbHasilAdukan, lbIsiKemasan, lbIsiTumpukan, lbKop } from './label-logika.js';", 'const H = lbHasilAdukan(batch);', 'const x = lbHasilAdukan(batch).find((y) => y.kunci === kunci);']),
+    ('JLC-5: kartu label tanggal masuk memakai kunci BARIS kedatangan (kotak jumlah, tombol, pencarian saat cetak) — bukan nama merek', 'lp', ["const kj = 'm|' + x.kunci;", 'data-kunci="${kj}"', 'data-baris="${x.kunci}"', 'lbpCetakMasuk: async ({ id, baris, merk }) => {', "const x = (baris ? R.find((y) => y.kunci === baris) : null) || (baris ? null : R.find((y) => y.merk === merk)) || null;", "lbpJumlah((st().lbN || {})['m|' + x.kunci], 1)"]),
+    ('JLC-5: Jual › Label & kartu mengirim berat karung chip ke lbKedatanganMerek (pilihan & cetak)', 'jual', ['LB.lbKedatanganMerek(String(t.kunci), 8, Number(t.berat) || 0)', 'LB.lbKedatanganMerek(String(t.kunci), 4, Number(t.berat) || 0)']),
     ('Stok: label sesudah Barang masuk & adukan', 'stok', ["${s.tbm ? kartuLabelMasuk(s.tbm.id, s) : ''}", "${buka ? kartuLabelAdukan(buka.batch, s) : ''}", 'aksiPanelLabel({ set, st, waktu, tulisDokumen })']),
     ('Jual › Label: label lengkap, tanggal masuk, Atur label', 'jual', ["import * as LB from './label-logika.js';", 'LB.lbIsiKemasan(sasaran, kode, { tanggal: tg }', 'LB.lbIsiTumpukan(String(t.kunci), KD.tanggal, KD.baris)', 'function gambarAturLabel(s)', 'LB.susunAturLabel(a, tkWaktu())', '${gambarAturLabel(s)}']),
     ('Laporan › Pajak: kalender kepatuhan', 'laporan', ["import { kartuKalender, aksiPanelPatuh } from './patuh-panel.js';", 'const kalender = kartuKalender(s, kini(), P.jenisWp, P.statusPkp);', 'aksiPanelPatuh({ set, st, tulis, waktu, kini })']),
@@ -283,11 +346,18 @@ STATIS = [
     ('gerak Menu', 'cssM', ['ptCentangPegas', '.pt-centang { animation: none; }']),
     ('gerak Jual', 'cssJ', ['lbAturPegas', '.lb-atur { animation: none; }']),
     ('BACA-DULU menyebut paket ini', 'baca', ['## Paket Stok minus, label & kepatuhan', 'uji_gudang_label_patuh.py', 'rules v22']),
+    ('SBW-8 Laporan › Neraca: tombol "cocokkan stok" dari daftar minus bersama (minusNeraca), bukan daftar mesin', 'laporan', ['${LP.minusNeraca(NP).ada ? h`<div class="kaca-btn kecil" data-aksi="tujuan" data-ke="stok" data-lembar="cocok"']),
     ('modul logika tanpa DOM', 'gd', []),
 ]
 
 RUSAK = [
-    ('minus: ambang beras beda dari minusBuku', GD, "const s = K[m].sisaKg; if (!(s <= -0.01)) return;", "const s = K[m].sisaKg; if (!(s <= -1)) return;"),
+    ('minus: ambang beras beda dari minusBuku', GD, "MS.beras.forEach((m) => { const s = K[m].sisaKg; const v", "Object.keys(K).filter((m) => K[m].sisaKg <= -1).forEach((m) => { const s = K[m].sisaKg; const v"),
+    ('SBW-8: Neraca kembali ke daftar minus mesin (< −0,05 kg)', 'baru/js/layar/laporan-logika.js', ": MS.ada ? 'Buku menyebut stok MINUS (' + MS.nama.slice(0, 3).join(', ') + ')", ": N.adaStokMinus ? 'Buku menyebut stok MINUS (' + N.sackMinus.concat(N.bagsMinus).slice(0, 3).join(', ') + ')"),
+    ('SBW-8: Neraca ikut menolak karena KANTONG minus', 'baru/js/data/toko.js', "ada: beras.length + kemasan.length > 0 }; }); }", "ada: beras.length + kemasan.length > 0 || Object.keys(hitungStokBahanKemasan(sampai)).some((j) => hitungStokBahanKemasan(sampai)[j].sisaPcs < -0.001) }; }); }"),
+    ('SBW-8: ambang beras di sumber bersama melonggar ke −0,05', 'baru/js/data/toko.js', "export const MINUS_BERAS_KG = -0.01;", "export const MINUS_BERAS_KG = -0.05;"),
+    ('SBW-8: gerbang tutup buku tidak memakai sumber bersama (ambang sendiri −0,05)', 'baru/js/layar/tutup-buku-logika.js', "MS.beras.forEach((m) => { const s = K[m].sisaKg; tambah('beras',", "Object.keys(K).sort().filter((m) => K[m].sisaKg < -0.05).forEach((m) => { const s = K[m].sisaKg; tambah('beras',"),
+    ('SBW-8: HPP periode kembali ke daftar mesin', 'baru/js/layar/susut-harga-logika.js', "const M0 = N0 ? bukuMinusStok(d) : null; const M1 = bukuMinusStok(sampai);", "const M0 = N0 ? { ada: !!N0.adaStokMinus, nama: N0.sackMinus } : null; const M1 = { ada: !!N1.adaStokMinus, nama: N1.sackMinus };"),
+    ('SBW-8: Menu kembali ke daftar mesin', 'baru/js/layar/menu-logika.js', "(bukuMinusStok(iso).ada ? ' Ada stok yang catatannya minus.' : '')", "(N.adaStokMinus ? ' Ada stok yang catatannya minus.' : '')"),
     ('minus: kantong tidak ikut', GD, "    d.push({ jenis: 'kantong', kunci: j,", "    if (false) d.push({ jenis: 'kantong', kunci: j,"),
     ('minus: rupiah dari harga beli terbaru (bukan nilai neraca)', GD, "const v = Number(K[m].hppTerakhirPerKg) || 0;", "const v = Number(K[m].hargaTerakhirPerKg || K[m].hppTerakhirPerKg) * 2 || 0;"),
     ('minus: urut terbalik (yang paling dalam di belakang)', GD, "(a.dinilai ? a.rp - b.rp : a.jumlah - b.jumlah)", "(a.dinilai ? b.rp - a.rp : b.jumlah - a.jumlah)"),
@@ -295,6 +365,7 @@ RUSAK = [
     ('buang: rusak tanpa jenis (semua ke satu kelompok)', GD, "const G = g(gdJenis(nama)); let rp = 0;", "const G = g('Lain'); let rp = 0;"),
     ('tugas: opname tiap angka tetap 30', GD, "const jatuh = akhir ? gdTambahHari(akhir, Number(A.opnameTiap) || 14) : iso;", "const jatuh = akhir ? gdTambahHari(akhir, 30) : iso;"),
     ('tugas: cek gudang tidak membaca setelan owner', GD, "const tiap = gdAturPengingat().gudangTiap;", "const tiap = 7;"),
+    ('sistem-lonceng-T1: gudang-logika mengabaikan salinan pengingat tablet (Rutin tablet beda dengan lonceng)', GD, "const d = gdDokAtur('pengingat') || gdSalinanTablet() || {};", "const d = gdDokAtur('pengingat') || {};"),
     ('kemasan: yang terjual = adukan TERBARU (bukan terlama)', LB, "for (let i = lapisan.length - 1; i >= 0 && s > 0; i--) { const L = lapisan[i];", "for (let i = 0; i < lapisan.length && s > 0; i++) { const L = lapisan[i];"),
     ('kemasan: stok awal diberi umur (tanggal entri dianggap tanggal kemas)', LB, "tanpaTanggal: !p.tanggal || !!p.stokAwal || !!p.beliJadi }))", "tanpaTanggal: !p.tanggal }))"),
     ('kemasan: tambah bulan meluber ke bulan berikut (31 Agu + 6 = 3 Mar)', LB, "return Y + '-' + String(M + 1).padStart(2, '0') + '-' + String(Math.min(d, akhir)).padStart(2, '0');", "return new Date(Date.UTC(Y, M, d)).toISOString().slice(0, 10);"),
@@ -302,6 +373,11 @@ RUSAK = [
     ('label: setelan menimpa catatStok (tempo & modal FIFO hilang)', LB, "data: Object.assign({}, lama, { id: 'catatStok', tanggal: w.tanggal, jam: w.jam, label })", "data: { id: 'catatStok', tanggal: w.tanggal, jam: w.jam, label }"),
     ('label: kelas tidak dicetak', LB, "  if (kelas) baris.push('Kelas mutu: ' + kelas); else kurang.push('kelas mutu (Atur label)');", "  kurang.push('kelas mutu (Atur label)');"),
     ('label: alamat kosong tidak disebut', LB, "if (K.alamat) baris.push(K.alamat); else kurang.push('alamat toko (Laporan › Identitas usaha)');", "if (K.alamat) baris.push(K.alamat);"),
+    ('JLC-7: hasil adukan dari produksi mentah (baris yang sudah dikoreksi ikut → tiap hasil dua kali)', LB, "  return ambilProduksiBerlaku().filter((p) => p && String(p.batchProduksi || p.id) === String(batch)", "  return ambilProduksi().filter((p) => p && String(p.batchProduksi || p.id) === String(batch)"),
+    ('JLC-8: patch setelan label kembali menutup kunci yang salah (aturLb)', LB, "    patch: { lbAtur: null, kabarAwas: false, kabar:", "    patch: { aturLb: null, kabarAwas: false, kabar:"),
+    ('JLC-8: kabar setelan label kembali "Setelan label disimpan" (antre: "menunggu server — Setelan label disimpan")', LB, "kabar: 'Tersimpan — setelan label: umur simpan ' + label.umurBulan", "kabar: 'Setelan label disimpan — umur simpan ' + label.umurBulan"),
+    ('JLC-5: kunci baris kedatangan = nama merek saja (25 kg & 50 kg berbagi kunci)', LB, "kunci: String(m.merk) + '|' + beratNota + '|' + merkPemasok + '|' + i,", "kunci: String(m.merk),"),
+    ('JLC-5: cetak ulang dari Jual mengabaikan berat chip (selalu baris pertama merek itu)', LB, "return (B ? R.filter((x) => x.beratNota === B)[0] : null) || R[0] || null;", "return R[0] || null;"),
     ('label: berat asli dari nota (timbang diabaikan)', LB, "const kg = m.kgTerima !== undefined && m.kgTerima !== null && Number(m.kgTerima) > 0 ? Number(m.kgTerima) : Number(m.totalKg) || n * (Number(m.beratKarung) || 50);", "const kg = n * (Number(m.beratKarung) || 50);"),
     ('ESC/POS: baris tambahan tidak dicetak', EP, "    tambah.forEach((s) => { w.baris(s); if (!i) teks.push(s); });", ""),
     ('ESC/POS: label lama berubah (baris kosong selalu dicetak)', EP, "  const tambah = epBarisLabel(x.baris, lebar, EP_LABEL_BARIS);", "  const tambah = epBarisLabel(x.baris, lebar, EP_LABEL_BARIS).concat(['']);"),
@@ -323,7 +399,11 @@ RUSAK = [
     ('akses: pendengar ben tanpa kalender', AK, "const out = BACA_STAF.concat(akun.peran === 'ben' ? BACA_BEN : []).concat(akun.peran === 'ben' ? BACA_BEN_JANJI : []).map((n) => ({ nama: n }));", "const out = BACA_STAF.concat(akun.peran === 'ben' ? BACA_BEN_JANJI : []).map((n) => ({ nama: n }));"),
 ]
 RUSAK_STATIS = [
+    ('SBW-8: tombol cocokkan stok di Neraca kembali ke daftar mesin', 'laporan', "${LP.minusNeraca(NP).ada ? h`<div class=\"kaca-btn kecil\" data-aksi=\"tujuan\" data-ke=\"stok\" data-lembar=\"cocok\"", "${NP.N.adaStokMinus ? h`<div class=\"kaca-btn kecil\" data-aksi=\"tujuan\" data-ke=\"stok\" data-lembar=\"cocok\""),
     ('Stok tanpa tab Tugas gudang', 'stok', "s.tab === 'tugas' ? gambarTugas(s)", "s.tab === 'tugasX' ? gambarTugas(s)"),
+    ('JLC-7: panel label adukan kembali menyusun hasil sendiri dari ambilProduksi', 'lp', 'const H = lbHasilAdukan(batch);', 'const H = lbpHasilAdukan(batch);'),
+    ('JLC-5: tombol cetak tanggal masuk kembali mencari baris dengan nama merek', 'lp', "const x = (baris ? R.find((y) => y.kunci === baris) : null) || (baris ? null : R.find((y) => y.merk === merk)) || null;", "const x = R.find((y) => y.merk === merk) || null;"),
+    ('JLC-5: kotak jumlah tanggal masuk kembali berkunci nama merek', 'lp', "const kj = 'm|' + x.kunci;", "const kj = 'm|' + x.merk;"),
     ('Barang masuk tanpa label tumpukan', 'stok', "${s.tbm ? kartuLabelMasuk(s.tbm.id, s) : ''}", ''),
     ('Jual tanpa label lengkap', 'jual', 'LB.lbIsiKemasan(sasaran, kode, { tanggal: tg }', 'TK.tkIsiLabel(sasaran, kode, { tanggal: tg }'),
     ('Pajak tanpa kalender', 'laporan', 'const kalender = kartuKalender(s, kini(), P.jenisWp, P.statusPkp);', "const kalender = '';"),
