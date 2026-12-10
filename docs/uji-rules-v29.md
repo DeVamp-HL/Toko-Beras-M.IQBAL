@@ -137,5 +137,17 @@ dan `python3 alat-uji/uji_rules_kasir_karcis.py` (penafsir mini atas semua bentu
 
 ## Hasil Playground & terbit
 
-Belum terbit (DRAF). Diisi sesudah owner menjalankan Playground dan Publish: sidik isi editor sebelum ditempel (= `firestore.rules.v28`), sidik isi yang ditempel
-(= `firestore.rules` cabang ini), hasil ★PW1, ★PW2, ★KD1 & ★KD9, dan jam Publish.
+**TERBIT 10 Des 2026 ± 08.24 WIB** (riwayat versi Console), atas perintah owner, sebelum PR #253 digabung.
+
+- Isi yang diterbitkan: sidik SHA-256 `bb95e490…`, 109.897 byte = `firestore.rules` di main sesudah #253 (dibandingkan langsung dari isi editor Console
+  sebelum dan sesudah Publish). Versi sebelumnya di Console = v28 (`firestore.rules.v28`: `07ac71ab…`, 102.639 byte — sidik berkas repo, isi editor
+  sebelum ditempel tidak tercatat karena v29 sudah tertempel sebagai draf saat Publish diketuk).
+- Bukti emulator: cek CI `rules` PR #253 (uji_rules_emulator.py --emulator) LULUS di ujung `2dec7475`.
+- Playground **Wajib owner** — dijalankan SESUDAH Publish (urutan di atas meminta sebelumnya; hasilnya menilai rules yang sudah berlaku):
+
+| # | Kasus | Wajib | Hasil Playground |
+|---|---|---|---|
+| 1 | ★PW1 owner create `penawaran/pw-uji-1` (dokumen kosong) | LOLOS | Simulated write allowed |
+| 2 | ★PW2 owner get `penawaran/pw-uji-1` | LOLOS | Simulated read allowed |
+| 3 | ★KD1 kasir@ (password) create `penjualan/uji-v29-karcis`, isi persis seperti tabel Wajib owner (hargaTotal int64, grupNota double) | LOLOS | Simulated write allowed |
+| 4 | ★KD9 isi ★KD1 dengan `jenis: "potongan"`, `hargaTotal: -500000` | DITOLAK | DITOLAK — kasirBuatJual salah, lalu cabang staf berhenti dengan galat `get` aksesAkun path kosong (uid Playground kosong); galat = tolak, sama dengan server |
