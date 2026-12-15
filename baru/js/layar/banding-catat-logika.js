@@ -212,21 +212,38 @@ export function bcUsulSaya(akun) {
   return { menunggu: semua.filter((m) => (m.status || 'menunggu') === 'menunggu').map(baris), riwayat: semua.filter((m) => m.status && m.status !== 'menunggu').slice(0, 10).map(baris) };
 }
 
-// ==================== TARIK OTOMATIS (fungsi server → aturanToko/acuanTarik) ====================
+// ==================== TARIK OTOMATIS (fungsi server / perangkat owner → aturanToko/acuanTarik) ====================
+// owner 16 Des 2026 ("Kemarin + tombol tarik"): fungsi server Jumat 06.00 tidak pernah tersambung ke Bapanas (waktu habis dari server Google) → tombol
+// "Tarik sekarang" menarik dari perangkat owner (acuan-bapanas-logika.js) dan menulis dokumen yang sama, bertanda dari: 'perangkat'.
+export const BC_TARIK_DARI = { perangkat: 'lewat perangkat owner', server: 'lewat server (Jumat 06.00)' };
 /**
- * Hasil tarik otomatis terakhir: { ada, pada, status 'ok' | 'gagal', pesan, sumber, harga: [{ nama, mutu, tingkat, hargaPerKg, tanggal, wilayah, dipakai }] }.
- * dipakai = sudah ada entri acuan yang sama (tanggal, sumber, tingkat, mutu, harga). Fungsi belum pernah jalan → ada false.
+ * Hasil tarik otomatis terakhir: { ada, pada, status 'ok' | 'gagal', pesan, sumber, dari, harga: [{ nama, mutu, tingkat, hargaPerKg, tanggal, wilayah, dipakai }] }.
+ * dipakai = sudah ada entri acuan yang sama (tanggal, sumber, tingkat, mutu, harga). Belum pernah ditarik → ada false.
  */
 export function bcTarik() {
-  const d = bcDok(BC_TARIK_ID); if (!d) return { ada: false, harga: [], kalimat: 'Tarik otomatis belum pernah jalan — fungsi server tarikAcuan belum dipasang (functions/pasang.sh) atau belum tiba jadwalnya.' };
+  const d = bcDok(BC_TARIK_ID); if (!d) return { ada: false, harga: [], kalimat: 'Belum pernah ditarik — ketuk "Tarik sekarang" (ditarik lewat perangkat ini). Tarik terjadwal server Jumat 06.00 belum pernah tersambung ke Bapanas.' };
+  const dari = d.dari === 'perangkat' ? 'perangkat' : 'server';
   const sumber = bcBersih(d.sumber) || 'Panel Harga Bapanas'; const semua = bcEntri('', '');
   const harga = (Array.isArray(d.harga) ? d.harga : []).filter((x) => x && Number.isInteger(Number(x.hargaPerKg)) && Number(x.hargaPerKg) > 0 && BC_MUTU.some((m) => m[0] === x.mutu) && BC_TINGKAT.some((t) => t[0] === x.tingkat) && bcIsoSah(x.tanggal))
     .map((x) => { const h = { nama: bcBersih(x.nama).slice(0, 60), mutu: x.mutu, tingkat: x.tingkat, hargaPerKg: Number(x.hargaPerKg), tanggal: x.tanggal, wilayah: bcBersih(x.wilayah).slice(0, BC_BATAS.wilayah), sumber };
       return Object.assign(h, { dipakai: semua.some((e) => bcSama(e, Object.assign({ jenis: 'acuan' }, h))), tebakTingkat: x.tebakTingkat !== false }); });
   const status = d.status === 'ok' ? 'ok' : 'gagal';
-  return { ada: true, pada: String(d.pada || ''), tanggal: String(d.tanggal || ''), status, pesan: bcBersih(d.pesan).slice(0, 300), sumber, harga,
-    kalimat: status === 'ok' ? (harga.length ? harga.length + ' harga ditarik dari ' + sumber + ' (' + tanggalPendek(String(d.tanggal || '')) + ') — periksa, lalu Pakai yang benar.' : 'Tarik otomatis jalan tapi tidak menemukan harga beras medium / premium — ketik manual.')
-      : 'Tarik otomatis GAGAL ' + tanggalPendek(String(d.tanggal || '')) + ': ' + (bcBersih(d.pesan) || 'tanpa keterangan') + ' — ketik manual.' };
+  return { ada: true, pada: String(d.pada || ''), tanggal: String(d.tanggal || ''), status, pesan: bcBersih(d.pesan).slice(0, 300), sumber, dari, harga,
+    kalimat: status === 'ok' ? (harga.length ? harga.length + ' harga ditarik dari ' + sumber + ' ' + BC_TARIK_DARI[dari] + ' (ditarik ' + tanggalPendek(String(d.tanggal || '')) + '; tanggal tiap harga di bawah) — periksa, lalu Pakai yang benar.' : 'Tarik jalan tapi tidak menemukan harga beras medium / premium — ketik manual.')
+      : 'Tarik ' + BC_TARIK_DARI[dari] + ' GAGAL ' + tanggalPendek(String(d.tanggal || '')) + ': ' + (bcBersih(d.pesan) || 'tanpa keterangan') + ' — coba "Tarik sekarang" atau ketik manual.' };
+}
+/**
+ * Simpan hasil tombol "Tarik sekarang" (dokumen dari acuan-bapanas-logika tarikDariPerangkat) → {dokumen, patch} | {patch} | {tolak}.
+ * Tarik yang GAGAL tidak menimpa hasil ok sebelumnya (harga yang sudah ada tetap bisa di-Pakai) — cukup kabar.
+ */
+export function bcSusunTarikPerangkat(d) {
+  if (!d || typeof d !== 'object' || !Array.isArray(d.harga)) return { tolak: 'Tarik tidak menghasilkan apa-apa — coba lagi' };
+  const lama = bcDok(BC_TARIK_ID); const pesan = bcBersih(d.pesan) || 'tanpa keterangan';
+  if (d.status !== 'ok' && lama && lama.status === 'ok' && Array.isArray(lama.harga) && lama.harga.length)
+    return { patch: { kabar: 'Tarik GAGAL: ' + pesan + ' — hasil tarik ' + tanggalPendek(String(lama.tanggal || '')) + ' tetap dipakai', kabarAwas: true } };
+  return { dokumen: [{ koleksi: 'aturanToko', data: Object.assign({}, d, { id: BC_TARIK_ID, dari: 'perangkat' }) }],
+    patch: d.status === 'ok' ? { kabar: d.harga.length + ' harga ditarik dari ' + (bcBersih(d.sumber) || 'Panel Harga Bapanas') + ' lewat perangkat ini — periksa, lalu Pakai yang benar', kabarAwas: false }
+      : { kabar: 'Tarik GAGAL: ' + pesan + ' — ketik manual', kabarAwas: true } };
 }
 
 // ==================== PENGINGAT (dibaca sistem-logika ssSumberPengingat) ====================

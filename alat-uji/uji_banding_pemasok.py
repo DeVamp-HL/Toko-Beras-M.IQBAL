@@ -22,12 +22,13 @@ import bundel_baru, uji_antar, uji_ringkasan_baru, uji_kunci_periode, uji_faktur
 JSC = uji_antar.JSC
 BD = 'baru/js/layar/banding-pemasok-logika.js'; BC = 'baru/js/layar/banding-catat-logika.js'; SH = 'baru/js/layar/susut-harga-logika.js'; SL = 'baru/js/layar/sistem-logika.js'
 CK = 'baru/js/layar/stok-catat-logika.js'; AK = 'baru/js/data/akses.js'; FA = 'functions/acuan.js'
+AB = 'baru/js/layar/acuan-bapanas-logika.js'   # owner 16 Des 2026: salinan pembaca di perangkat owner (tombol Tarik sekarang)
 MODUL_A = bundel_baru.lengkapi(list(dict.fromkeys(uji_ringkasan_baru.modul_dasbor() + [SH, BD])))
 MODUL_B = bundel_baru.lengkapi(list(uji_faktur.MODUL))
 SUMBER = {'harga': 'baru/js/layar/harga.js', 'menu': 'baru/js/layar/menu.js', 'menuL': 'baru/js/layar/menu-logika.js', 'panel': 'baru/js/layar/banding-panel.js', 'bd': BD, 'bc': BC,
           'sl': SL, 'ak': AK, 'css': 'baru/css/harga.css', 'pages': '.github/workflows/pages.yml', 'baca': 'baru/BACA-DULU.md', 'rsd': 'baru/js/data/riwayat-setelan.js',
           'rsl': 'baru/js/layar/riwayat-setelan-logika.js', 'fi': 'functions/index.js', 'fp': 'functions/pesan.js', 'fa': FA, 'rules': 'firestore.rules', 'bundel': 'alat-uji/bundel_baru.py',
-          'peta': 'alat-uji/peta_akses.py', 'ck': CK}
+          'peta': 'alat-uji/peta_akses.py', 'ck': CK, 'ab': AB}
 
 ATUR = [
     {'id': 'catatStok', 'tempoHari': 21, 'kadarAirMaks': 14, 'patahMaks': 25},
@@ -231,7 +232,41 @@ var x0 = TR.harga[0]; var PK = susunCatatBanding('acuan', { tanggal: x0.tanggal,
 aturDengan([D1, dokAt(PK)], ['banding-2026-11']);
 ok('Pakai satu harga tarik → tercatat sebagai acuan bertanda otomatis, lalu ditandai "sudah dicatat"', bcTarik().harga[0].dipakai === true && bcTarik().harga[1].dipakai === false && dokAt(PK).entri.slice(-1)[0].otomatis === true);
 aturDengan([]);
-ok('belum pernah tarik = kalimat jujur (fungsi belum dipasang), bukan daftar kosong diam', !bcTarik().ada && /belum pernah jalan/.test(bcTarik().kalimat));
+ok('belum pernah tarik = kalimat jujur (ketuk Tarik sekarang; server belum pernah tersambung), bukan daftar kosong diam', !bcTarik().ada && /Belum pernah ditarik/.test(bcTarik().kalimat) && /Tarik sekarang/.test(bcTarik().kalimat));
+// ---- owner 16 Des 2026: harga hari ini 0 sampai pagi → harga kemarin bertanggal kemarin; tombol Tarik sekarang dari perangkat owner ----
+var H6 = FA.sisirHarga(BAP([{ id: 27, name: 'Beras Premium', today: 0, yesterday: 16269, yesterday_date: '15-12-2026' }, { id: 28, name: 'Beras Medium', today: 0, yesterday: 13726, yesterday_date: '15-12-2026' },
+  { id: 109, name: 'Beras SPHP', today: 0, yesterday: 12451, yesterday_date: '15-12-2026' }]), 'eceran', '2026-12-16', false);
+ok('hari ini 0 → harga KEMARIN dengan tanggal kemarin (yesterday_date), bukan tanggal tarik; SPHP tetap dilewati', H6.length === 2 && H6[0].hargaPerKg === 16269 && H6[0].tanggal === '2026-12-15' && H6[1].hargaPerKg === 13726 && H6[1].tanggal === '2026-12-15', J(H6));
+var H7 = FA.sisirHarga(BAP([{ id: 27, name: 'Beras Premium', today: 0, yesterday: 16269 }, { id: 28, name: 'Beras Medium', today: 0, yesterday: 0, yesterday_date: '15-12-2026' }]), 'eceran', '2026-12-16', false);
+ok('kemarin tanpa tanggal terbaca / kemarin 0 → dilewati (tanggal tidak ditebak, bukan Rp0)', H7.length === 0, J(H7));
+var H8 = FA.sisirHarga(BAP([{ id: 27, name: 'Beras Premium', today: 16400, yesterday: 16269, yesterday_date: '15-12-2026' }]), 'eceran', '2026-12-16', false);
+ok('hari ini ada → tetap harga HARI INI bertanggal tarik', H8.length === 1 && H8[0].hargaPerKg === 16400 && H8[0].tanggal === '2026-12-16', J(H8));
+var AB = MODUL_AB();
+var CONTOH = [[S1, 'eceran', '2026-11-27', true], [{ status: 'ok', data: { items: [{ commodity: 'Beras Medium', geomean_today: 13250.6, province_name: 'Wilayah Contoh' }] } }, 'produsen', '2026-11-27', true],
+  [BAP([bar(27, 'Beras Premium', 15800, 15900), bar(28, 'Beras Medium', 13400, 13500), bar(109, 'Beras SPHP', 12400, 12450)]), 'eceran', '2026-11-26', false],
+  [BAP([{ id: 27, name: 'Beras Premium', today: 0, yesterday: 16269, yesterday_date: '15-12-2026' }, { id: 5, name: 'Beras Medium Penggilingan', today: 0, yesterday: 13619, yesterday_date: '15-12-2026' }]), 'produsen', '2026-12-16', false],
+  [BAP([{ id: 28, name: 'Beras Medium', today: 800, yesterday: 0, yesterday_date: '15-12-2026' }, { id: 27, name: 'Beras Premium', today: '16.400', yesterday: 0 }]), 'eceran', '2026-12-16', false]];   // batas harga (800 ditolak) & teks bertitik
+ok('salinan pembaca di perangkat (acuan-bapanas-logika) = pembaca server PERSIS atas contoh yang sama (sisir & dokumen tarik)', CONTOH.every(function (c) { return J(AB.sisirHarga(c[0], c[1], c[2], c[3])) === J(FA.sisirHarga(c[0], c[1], c[2], c[3])); })
+   && J(AB.dokTarik([{ tingkat: 'eceran', json: CONTOH[3][0] }, { tingkat: 'grosir', galat: 'x' }], new Date('2026-12-15T23:00:00Z'))) === J(FA.dokTarik([{ tingkat: 'eceran', json: CONTOH[3][0] }, { tingkat: 'grosir', galat: 'x' }], new Date('2026-12-15T23:00:00Z')))
+   && J(AB.ACUAN_LEVEL) === J(FA.ACUAN_LEVEL));
+var AMBIL = []; var JAWAB = { 3: { ok: true, status: 200, json: function () { return CONTOH[3][0]; } }, 1: { ok: false, status: 503 } };
+var DT = null; AB.tarikDariPerangkat(function (u, o) { AMBIL.push([u, o && o.credentials, o && o.cache]); var id = Number(/level_harga_id=(\d)/.exec(u)[1]); if (id === 2) return Promise.reject(new Error('The operation was aborted due to timeout')); return Promise.resolve(JAWAB[id]); },
+  new Date('2026-12-15T23:30:00Z')).then(function (d) { DT = d; }); drainMicrotasks();
+ok('Tarik sekarang: tiga tingkat ditanya berurutan dari perangkat (tanpa cookie, tanpa cache); satu gagal tidak menggagalkan yang lain; bertanda dari perangkat',
+   DT && DT.status === 'ok' && DT.dari === 'perangkat' && DT.harga.length === 2 && DT.harga[0].tanggal === '2026-12-15' && /503/.test(DT.pesan) && /timeout/.test(DT.pesan) && AMBIL.length === 3
+   && AMBIL.every(function (a) { return a[0].indexOf(AB.ACUAN_ALAMAT || 'https://api-panelhargav2.badanpangan.go.id/') === 0 && a[1] === 'omit' && a[2] === 'no-store'; }), J([DT, AMBIL]));
+var ST1 = bcSusunTarikPerangkat(DT);
+ok('simpan hasil Tarik sekarang → SATU dokumen aturanToko/acuanTarik bertanda perangkat + kabar jumlah harga', ST1.dokumen.length === 1 && ST1.dokumen[0].koleksi === 'aturanToko' && ST1.dokumen[0].data.id === 'acuanTarik' && ST1.dokumen[0].data.dari === 'perangkat' && /^2 harga ditarik/.test(ST1.patch.kabar), J(ST1));
+aturDengan([ST1.dokumen[0].data]);
+ok('layar: hasil tarik perangkat dibaca sebagai usulan bertanggal kemarin + kalimat menyebut lewat perangkat owner', bcTarik().status === 'ok' && bcTarik().dari === 'perangkat' && bcTarik().harga[0].tanggal === '2026-12-15' && /lewat perangkat owner/.test(bcTarik().kalimat), J(bcTarik()));
+var GG = FA.dokTarik([{ tingkat: 'eceran', galat: 'The operation was aborted due to timeout' }], new Date('2026-12-16T00:00:00Z')); GG.dari = 'perangkat';
+var ST2 = bcSusunTarikPerangkat(GG);
+ok('tarik GAGAL tidak menimpa hasil ok yang ada (harga lama tetap bisa di-Pakai) — cukup kabar awas', !ST2.dokumen && ST2.patch.kabarAwas === true && /tetap dipakai/.test(ST2.patch.kabar), J(ST2));
+aturDengan([]); var ST3 = bcSusunTarikPerangkat(GG);
+ok('tarik GAGAL tanpa hasil lama → dokumen gagal ditulis (kalimat jujur di layar) + kabar awas', ST3.dokumen.length === 1 && ST3.dokumen[0].data.status === 'gagal' && ST3.patch.kabarAwas === true && !bcSusunTarikPerangkat(null).dokumen && !!bcSusunTarikPerangkat(null).tolak, J(ST3));
+aturDengan([Object.assign({}, GG, { dari: undefined })]);
+ok('hasil server (tanpa tanda dari) disebut lewat server Jumat 06.00 + saran Tarik sekarang', bcTarik().dari === 'server' && /lewat server/.test(bcTarik().kalimat) && /Tarik sekarang/.test(bcTarik().kalimat), J(bcTarik()));
+aturDengan([]);
 print(JSON.stringify({ lulus: lulus, gagal: gagal }));
 """
 
@@ -295,6 +330,8 @@ STATIS = [
      "setuju && m.tindakan === BC_TINDAKAN ? bcPasangUsul(m, w)", "if (m.tindakan === BC_TINDAKAN) Object.assign(b, { n: 0, sekaligus: false"]),
     ('akses.js: usul banding Penjaga laci saja (cermin rules v21)', 'ak', ["if (P !== 'ben' || !usulBandingSah(d, akun.uid))"]),
     ('rules v21: fungsi usul di create persetujuan', 'rules', ["|| stafUsulBanding(['ben'])", 'function stafUsulBanding(peranBoleh)', 'ATURAN FIRESTORE v21 FINAL']),
+    ('Harga acuan: tombol Tarik sekarang dari perangkat owner (server Google tidak tersambung ke Bapanas, owner 16 Des 2026)', 'harga', ['data-aksi="bdTarikSekarang"', 'AB.tarikDariPerangkat(', 'await tulis(BC.bcSusunTarikPerangkat(d));',
+     "import * as AB from './acuan-bapanas-logika.js';"]),
     ('riwayat setelan: catatan banding & hasil tarik bukan setelan', 'rsd', ["'aturanToko/banding-', 'aturanToko/acuanTarik'"]),
     ('riwayat setelan: judul Banding pemasok & acuanTarik dokumen sistem', 'rsl', ["bandingPemasok: 'Banding pemasok'", 'acuanTarik: true']),
     ('fungsi server: tarik acuan terjadwal Jumat 06.00 WIB menulis aturanToko/acuanTarik saja', 'fi', ["exports.tarikAcuan = onSchedule({ schedule: 'every friday 06:00', timeZone: 'Asia/Jakarta'", "collection('aturanToko').doc('acuanTarik').set(d)"]),
@@ -339,6 +376,16 @@ RUSAK = [
     ('tarik memakai tanggal kemarin (yesterday_date) untuk harga hari ini', 'A', FA, "if (!tanggal && KUNCI_TANGGAL.test(k) && !KUNCI_KEMARIN.test(k) && (typeof v === 'string')) tanggal = isoDari(v);", "if (!tanggal && KUNCI_TANGGAL.test(k) && (typeof v === 'string')) tanggal = isoDari(v);"),
     ('tarik memakai harga kemarin', 'A', FA, "if ('today' in o) harga = angkaHarga(o.today);", "if ('yesterday' in o) harga = angkaHarga(o.yesterday);"),
     ('tingkat terbukti tetap ditandai tebakan', 'A', FA, "tebakTingkat: tebak !== false,", "tebakTingkat: true,"),
+    # owner 16 Des 2026: harga kemarin saat hari ini 0 + tombol Tarik sekarang dari perangkat owner
+    ('hari ini 0 → tidak memakai harga kemarin (hasil kosong lagi)', 'A', FA, "      if (harga === null && 'today' in o && isoDari(o.yesterday_date)) { harga = angkaHarga(o.yesterday); if (harga !== null) tanggal = isoDari(o.yesterday_date); }   // 16 Des: hari ini belum ada → kemarin\n", ""),
+    ('harga kemarin bertanggal hari tarik', 'A', FA, "if (harga !== null) tanggal = isoDari(o.yesterday_date); }", "}"),
+    ('harga kemarin tanpa tanggal terbaca tetap dipakai (tanggal ditebak)', 'A', FA, "if (harga === null && 'today' in o && isoDari(o.yesterday_date)) {", "if (harga === null && 'today' in o) {"),
+    ('salinan perangkat beda dari server (batas harga)', 'A', AB, "const HARGA_MIN = 1000, HARGA_MAKS = 100000;", "const HARGA_MIN = 500, HARGA_MAKS = 100000;"),
+    ('Tarik sekarang berhenti di tingkat pertama yang gagal', 'A', AB, "galat: 'server menjawab ' + (r ? r.status : 'kosong') }); continue; }", "galat: 'server menjawab ' + (r ? r.status : 'kosong') }); break; }"),
+    ('Tarik sekarang mengirim cookie', 'A', AB, "credentials: 'omit'", "credentials: 'include'"),
+    ('Tarik sekarang tanpa tanda perangkat', 'A', AB, "return Object.assign(dokTarik(hasil, kini || new Date()), { dari: 'perangkat' });", "return dokTarik(hasil, kini || new Date());"),
+    ('tarik GAGAL menimpa hasil ok', 'A', BC, "  if (d.status !== 'ok' && lama && lama.status === 'ok' && Array.isArray(lama.harga) && lama.harga.length)\n    return { patch: { kabar: 'Tarik GAGAL: ' + pesan + ' — hasil tarik ' + tanggalPendek(String(lama.tanggal || '')) + ' tetap dipakai', kabarAwas: true } };\n", ""),
+    ('kalimat tarik tidak menyebut dari mana', 'A', BC, "' harga ditarik dari ' + sumber + ' ' + BC_TARIK_DARI[dari] + ' (ditarik '", "' harga ditarik dari ' + sumber + ' (ditarik '"),
     ('papan Persetujuan memasang usul banding sekaligus', 'B', SL, "if (m.tindakan === BC_TINDAKAN) Object.assign(b, { n: 0, sekaligus: false,", "if (m.tindakan === BC_TINDAKAN) Object.assign(b, { n: 0, sekaligus: true,"),
     ('setujui usul banding tidak menulis catatan', 'B', SL, " : setuju && m.tindakan === BC_TINDAKAN ? bcPasangUsul(m, w) : null;", " : null;"),
     ('pengingat banding tidak masuk sumber Pengingat', 'B', SL, "  bcSumberPengingat(iso).forEach((p) => out.push(p));\n", ""),
@@ -349,7 +396,23 @@ RUSAK_STATIS = [
     ('keluarga Banding hilang dari Harga & Pemasok', 'harga', "['banding', 'Banding pemasok']", "['bandingX', 'Banding pemasok']"),
     ('langkah CI dicabut', 'pages', 'python3 alat-uji/uji_banding_pemasok.py && python3 alat-uji/uji_banding_pemasok.py --kontrol', 'python3 alat-uji/uji_banding_pemasok.py'),
     ('hasil tarik ikut riwayat setelan', 'rsd', "'aturanToko/banding-', 'aturanToko/acuanTarik'", "'aturanToko/banding-'"),
+    ('tombol Tarik sekarang hilang dari Harga acuan', 'harga', 'data-aksi="bdTarikSekarang"', 'data-aksi="bdTarikX"'),
+    ('salinan pembaca perangkat beda satu huruf dari functions/acuan.js', 'ab', "const ACUAN_MAKS = 12;", "const ACUAN_MAKS = 13;"),
 ]
+
+
+def modul_ab(teks_ab):
+    """baru/js/layar/acuan-bapanas-logika.js dibungkus satu fungsi (nama dalamnya kembar dengan pembaca lain): MODUL_AB() → isinya."""
+    return ('function MODUL_AB() {\n' + bundel_baru.polos(teks_ab) + '\nreturn { ACUAN_ALAMAT: ACUAN_ALAMAT, ACUAN_LEVEL: ACUAN_LEVEL, sisirHarga: sisirHarga, dokTarik: dokTarik, '
+            'tarikDariPerangkat: tarikDariPerangkat }; }\n')
+
+
+def salinan_ab(fa, ab):
+    """Bagian pembaca functions/acuan.js (dari const ACUAN_SUMBER sampai sebelum module.exports) wajib PERSIS ada di antara penanda salinan."""
+    i, j = fa.find('const ACUAN_SUMBER'), fa.find('module.exports')
+    a, b = ab.find('// ===== SALINAN functions/acuan.js — MULAI =====\n'), ab.find('// ===== SALINAN functions/acuan.js — SELESAI =====')
+    if min(i, j, a, b) < 0: return False
+    return ab[a + len('// ===== SALINAN functions/acuan.js — MULAI =====\n'):b] == fa[i:j]
 
 
 def fungsi_acuan(teks_fa):
@@ -369,7 +432,7 @@ def jalan_satu(teks, modul, skenario):
     js = bundel_js(teks, modul)
     jam = "var __KINI = new Date('2026-11-26T15:00:00+07:00').getTime(); Date.now = function () { return __KINI; };\n"
     with tempfile.NamedTemporaryFile('w', suffix='.js', delete=False, encoding='utf-8') as f:
-        f.write(jam + js + '\n' + fungsi_acuan(teks[FA]) + 'var KOTAK = ' + json.dumps(uji_jual_baru.KOTAK) + ';\nvar BDK = ' + json.dumps(KOTAK_BD) + ';\nvar ATUR = ' + json.dumps(ATUR) + ';\n' + skenario); p = f.name
+        f.write(jam + js + '\n' + fungsi_acuan(teks[FA]) + modul_ab(teks[AB]) + 'var KOTAK = ' + json.dumps(uji_jual_baru.KOTAK) + ';\nvar BDK = ' + json.dumps(KOTAK_BD) + ';\nvar ATUR = ' + json.dumps(ATUR) + ';\n' + skenario); p = f.name
     r = subprocess.run([JSC, p], capture_output=True, text=True, env=dict(os.environ, TZ='Asia/Jakarta')); os.unlink(p)
     out = r.stdout.strip().split('\n')[-1] if r.stdout.strip() else ''
     if r.returncode != 0 or not out.startswith('{'): return 0, ['JSC JATUH: ' + (r.stderr or r.stdout)[-900:]]
@@ -393,11 +456,12 @@ def statis(src):
     if 'koleksi:' in bd: g.append('banding-pemasok-logika menulis dokumen — modul hitungan wajib baca saja')
     if sorted(set(__import__('re').findall(r"koleksi: '(\w+)'", bc))) != ['aturanToko', 'persetujuan']: g.append('banding-catat-logika menulis koleksi selain aturanToko & persetujuan')
     if __import__('re').search(r"^import .* from '\./(?!banding-catat-logika)", bc, __import__('re').M): g.append('banding-catat-logika bukan modul DAUN (mengimpor layar lain) — sistem-logika tidak boleh menarik mesin laporan')
-    return len(STATIS) + 4 - len(g), g
+    if not salinan_ab(src['fa'], src['ab']): g.append('acuan-bapanas-logika.js: bagian salinan BEDA dari functions/acuan.js — salin ulang persis (pembaca perangkat & server wajib sama)')
+    return len(STATIS) + 5 - len(g), g
 
 
 def muat():
-    semua = list(dict.fromkeys(MODUL_A + MODUL_B + [FA]))
+    semua = list(dict.fromkeys(MODUL_A + MODUL_B + [FA, AB]))
     return dict((p, open(os.path.join(AKAR, p), encoding='utf-8').read()) for p in semua), dict((k, open(os.path.join(AKAR, v), encoding='utf-8').read()) for k, v in SUMBER.items())
 
 
