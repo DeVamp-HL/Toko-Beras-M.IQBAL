@@ -121,7 +121,11 @@ ok('39b-37: kiriman retur nota BON (retur + mutasi piutang retur, satu kiriman) 
 var p4 = periksaKiriman(BEN, [{ koleksi: 'piutangMutasi', data: { id: 6, tanggal: W.tanggal, tipe: 'hapusBuku' }, ada: false }], [], HAK_BEN), p5 = periksaKiriman(BEN, [{ koleksi: 'stokBahanKemasan', data: { id: 7, tanggal: W.tanggal, tipe: 'beli', hargaTotal: 100000 }, ada: false }], [], HAK_BEN),
   p6 = periksaKiriman(BEN, [{ koleksi: 'batchMasuk', data: { id: 8, tanggal: W.tanggal }, ada: false }], [], HAK_BEN), p7 = periksaKiriman(KRY, [{ koleksi: 'batchMasuk', data: { id: 8, tanggal: W.tanggal }, ada: false }], [], HAK_KRY),
   p8 = periksaKiriman(BEN, [{ koleksi: 'pengeluaranHarian', data: { id: 9, tanggal: W.tanggal }, ada: false }], [], HAK_BEN), p9 = periksaKiriman(KRY, [], [{ koleksi: 'penjualan', id: 1 }], HAK_KRY),
-  p10 = periksaKiriman(BEN, [{ koleksi: 'penjualan', data: { id: 10, tanggal: W.tanggal, dibatalkan: true }, ada: false }], [], HAK_BEN);
+  p10 = periksaKiriman(BEN, [{ koleksi: 'penjualan', data: { id: 10, tanggal: W.tanggal, jenis: 'literan', hargaTotal: 13500, dibatalkan: true }, ada: false }], [], HAK_BEN),
+  p10k = periksaKiriman(KRY, [{ koleksi: 'penjualan', data: { id: 11, tanggal: W.tanggal, jenis: 'literan', hargaTotal: 13500, dibatalkan: true }, ada: false }], [], HAK_KRY),
+  p10d = periksaKiriman(KRY, [{ koleksi: 'penjualan', data: { id: 12, tanggal: W.tanggal, jenis: 'literan', hargaTotal: 13500, dikoreksiOleh: 'Owner' }, ada: false }], [], HAK_KRY);
+// tinjauan 10 Des 2026: nota contoh di atas BER-UANG (Rp13.500) — baris Rp0 tanpa tanda karung bekas gratis = nego, jadi tanpa hargaTotal penolakannya datang dari
+// aturan nego dan penjaga "dibatalkan / dikoreksiOleh" tidak teruji. Karyawan (koreksi & nego sama-sama "tidak boleh") memisahkan kalimatnya.
 // rules v15 (owner 22 Nov 2026): kedatangan dari tablet — Penjaga laci, bentuk stafCatatMasuk (bon, bongkar 0, dariTablet, tanpa kolom koreksi owner)
 var BMT = { id: 'bm1', tanggal: W.tanggal, pemasok: 'Pemasok Contoh', caraBayar: 'utang', biayaBongkar: 0, dariTablet: true, merkList: [{ id: '1', merk: 'Angsa', jumlahKarung: 2, beratKarung: 50, totalKg: 100, hargaPerKg: 12000, subtotalHarga: 1200000 }] };
 var bmKirim = function (akun, ubahan, hak) { return periksaKiriman(akun, [{ koleksi: 'batchMasuk', data: Object.assign({}, BMT, ubahan || {}), ada: false }], [], hak || HAK_BEN); };
@@ -138,7 +142,8 @@ ok('kiriman v15: titipan upah bongkar (wajib batchId) & bayar bon pemasok (wajib
   && !!periksaKiriman(KRY, [{ koleksi: 'persetujuan', data: { id: 'kb1', tindakan: 'barangMasuk', status: 'menunggu', batchId: 'bm1', mintaUid: KRY.uid }, ada: false }], [], HAK_KRY).tolak,
   JSON.stringify([ttKirim({ jenis: 'bongkar', batchId: 'bm1' }), ttKirim({ jenis: 'bayarBon', pemasok: 'Pemasok Contoh' })]));
 ok('kiriman: hapus buku bon, beli kantong (bukan "pakai"), kedatangan (Ben kisi "sendiri" → minta owner, peta §6; karyawan juga), uang keluar, HAPUS apa pun, penjualan bertanda dibatalkan — semua DITOLAK di perangkat',
-  !!p4.tolak && !!p5.tolak && p6.tolak === KALIMAT_MINTA_OWNER && p7.tolak === KALIMAT_MINTA_OWNER && p8.tolak === KALIMAT_MINTA_OWNER && p9.tolak === 'Peran Karyawan tidak boleh hapus catatan' && !!p10.tolak, JSON.stringify([p4, p5, p6, p8, p9, p10]));
+  !!p4.tolak && !!p5.tolak && p6.tolak === KALIMAT_MINTA_OWNER && p7.tolak === KALIMAT_MINTA_OWNER && p8.tolak === KALIMAT_MINTA_OWNER && p9.tolak === 'Peran Karyawan tidak boleh hapus catatan' && p10.tolak === KALIMAT_MINTA_OWNER
+  && p10k.tolak === 'Peran Karyawan tidak boleh koreksi nota yang sudah tersimpan' && p10d.tolak === 'Peran Karyawan tidak boleh koreksi nota yang sudah tersimpan', JSON.stringify([p4, p5, p6, p8, p9, p10, p10k, p10d]));
 var PS = { id: 'ps1', status: 'dipesan', namaPelanggan: 'Pelanggan Contoh', nilai: 90000, riwayatStatus: [], oleh: 'Owner' };
 var ubahPs = function (tambah, lama) { var d = Object.assign({}, lama || PS, { status: 'dibayar', riwayatStatus: [{ status: 'dibayar', pada: W.kini }], trxIdJual: 5 }, tambah || {}); return [{ koleksi: 'pesanan', data: beriAtribusiAkun(d, KRY, K, true), ada: true, lama: lama || PS }]; };
 var q1 = periksaKiriman(KRY, ubahPs(), [], HAK_KRY), q2 = periksaKiriman(KRY, ubahPs({ nilai: 1 }), [], HAK_KRY), q3 = periksaKiriman(KRY, ubahPs(null, Object.assign({}, PS, { status: 'dibayar' })), [], HAK_KRY),
@@ -638,6 +643,9 @@ if __name__ == '__main__':
             'update bukan-owner menambah kolom pencipta': (js.replace("const isiPencipta = akun.jenis === 'owner' || !ada;", "const isiPencipta = true;"), S),
             'tombol ikut kisi saja, server diabaikan': (js.replace("const buka = SERVER_BUKA[tindakan] || []; if (buka.indexOf(akun.peran) < 0) return { boleh: false, kalimat: KALIMAT_MINTA_OWNER };", ""), S),
             'karyawan boleh jual bon': (js.replace("const KREDIT_STAF = ['ben'];", "const KREDIT_STAF = ['ben', 'karyawan'];").replace("jualBon: ['ben'], terimaBon:", "jualBon: ['ben', 'karyawan'], terimaBon:"), S),
+            'staf boleh menulis nota bertanda dibatalkan / dikoreksiOleh (tinjauan 10 Des 2026)': (js.replace("        if (d.dibatalkan || d.dikoreksiOleh) return { tolak: tolakTindakan('koreksi') };\n", ""), S),
+            'staf boleh menulis nota bertanda dibatalkan': (js.replace("        if (d.dibatalkan || d.dikoreksiOleh) return { tolak: tolakTindakan('koreksi') };\n", "        if (d.dikoreksiOleh) return { tolak: tolakTindakan('koreksi') };\n"), S),
+            'staf boleh menulis nota bertanda dikoreksiOleh': (js.replace("        if (d.dibatalkan || d.dikoreksiOleh) return { tolak: tolakTindakan('koreksi') };\n", "        if (d.dibatalkan) return { tolak: tolakTindakan('koreksi') };\n"), S),
             'tinjauan no. 22: staf boleh menulis nota pengganti retur': (js.replace("        if (d.penggantiRetur) return { tolak: KALIMAT_MINTA_OWNER };\n", ""), S),
             'tinjauan no. 22: tombol pengganti retur tanpa memeriksa akun': (js, ganti('layar_jual', "penggantiRetur: ({ id }) => { const tb = tombolLuarKisi(opsi.akun ? opsi.akun() : null); if (!tb.boleh) return set({ kabar: tb.kalimat, kabarAwas: true }); set(L.togglePenggantiRetur(SBN(), id)); },", "penggantiRetur: ({ id }) => { set(L.togglePenggantiRetur(SBN(), id)); },")),
             '39b-9: Ben boleh menulis tanda kreditDibukaOwner': (js.replace("        if (d.kreditDibukaOwner) return { tolak: KALIMAT_MINTA_OWNER };\n", ""), S),

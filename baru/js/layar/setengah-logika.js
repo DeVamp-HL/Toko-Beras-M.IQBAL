@@ -2,7 +2,9 @@
 // Cara buku = JALUR PEMECAHAN YANG SUDAH ADA (docs/peta-stok-merek.md §4): satu kemasan <nama> 50 kg dibongkar jadi 2 × <nama> 25 kg lewat penyusun Adukan
 // (susunSimpanAdukan: bahan = kemasan jadi, hasil = 2 unit 25 kg, tanpa upah & tanpa kantong → modal dibagi dua oleh mesin beku bagiBiayaAdukan, Σ persis),
 // lalu SATU kemasan 25 kg terjual di nota yang sama. Sisa 25 kg tampil sebagai kemasan 25 kg biasa. Semuanya satu kiriman (writeBatch) dan ikut kunci bulan
-// (produksi & nota bertanggal hari ini). Tidak ada jenis dokumen baru; penanda `dariSetengah` di baris nota (= id produksi pemecah) & di produksinya.
+// (produksi & nota bertanggal hari ini). Karung 50 kg-nya TIDAK dikosongkan (separuhnya tetap di karung / dituang ke karung bekas), jadi kantong lamanya TIDAK
+// kembali ke buku kantong (draf.kantongTidakKembali; belah kemasan 10 Des 2026 hanya untuk adukan yang sungguh membongkar kemasannya). Tidak ada jenis
+// dokumen baru; penanda `dariSetengah` di baris nota (= id produksi pemecah) & di produksinya.
 // Harga 25 kg = katalog <nama> 25 kg; belum ada → usul = ½ harga 50 kg dibulatkan KE ATAS ke Rp100 (owner boleh mengubah) dan harga itu ikut disimpan ke
 // katalog di kiriman yang sama supaya sisa 25 kg-nya tampil di rak dengan harga yang sama.
 // Tanpa DOM; nama berawalan sk (bundel uji satu lingkup). Dijaga alat-uji/uji_setengah_karung.py.
@@ -36,7 +38,8 @@ export function skTrxPegang(t) { return t && t.setengahDari ? { jenis: 'kemasan'
  * → { dokumen, idProduksi, hppPerUnit } | { tolak }.
  */
 export function skPecah(t, w) {
-  const draf = { tanggal: w.tanggal, bahan: [], bahanKemasan: [{ kunci: t.setengahDari, unit: 1 }], hasil: [{ nama: t.namaProduk, ukuran: String(SK_KECIL), unit: '2', kantongJenis: '', kantongJumlah: '' }], upah: '' };
+  const draf = { tanggal: w.tanggal, bahan: [], bahanKemasan: [{ kunci: t.setengahDari, unit: 1 }], hasil: [{ nama: t.namaProduk, ukuran: String(SK_KECIL), unit: '2', kantongJenis: '', kantongJumlah: '' }], upah: '',
+    kantongTidakKembali: true };
   const r = susunSimpanAdukan(draf, w, {}); if (r.tolak) return { tolak: t.namaProduk + ' ½: ' + r.tolak };
   const dokumen = r.dokumen.map((d) => (d.koleksi === 'produksiKemasan' ? { koleksi: d.koleksi, data: Object.assign({}, d.data, { dariSetengah: true, keterangan: '½ karung: 1 × ' + t.namaProduk + ' 50 kg dipecah jadi 2 × 25 kg, satu terjual di nota yang sama' }) } : d));
   const idProduksi = r.batchId; const hppPerUnit = r.hitung.sahH[0].hppPerUnit;

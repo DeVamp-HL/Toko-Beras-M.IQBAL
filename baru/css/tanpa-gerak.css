@@ -40,6 +40,7 @@ html.tanpa-gerak .omzet-naik.tampil, html.tanpa-gerak .omzet-toast.tampil { anim
 html.tanpa-gerak .isi-tiga, html.tanpa-gerak .pita-tandai, html.tanpa-gerak .baris-cek, html.tanpa-gerak .baris-cek-wadah { animation: none; }
 html.tanpa-gerak .pita-info.tingkat-pita { animation: none; }
 html.tanpa-gerak .kartu-kemasan, html.tanpa-gerak .km-uk { animation: none; transition: none; }
+html.tanpa-gerak .km-belah .kaca-btn { animation: none; }
 html.tanpa-gerak .lb-atur { animation: none; }
 /* kerangka.css */
 html.tanpa-gerak .nav > div > svg { transition: none; }

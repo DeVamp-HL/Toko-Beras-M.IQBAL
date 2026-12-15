@@ -145,7 +145,8 @@ const serok = () => `<g class="serok-adegan"><path class="gagang" d="M10 -34 L0 
 /** Literan / repack masuk keranjang: serok → kantong → ikat. n = banyak serokan (1–3) menurut banyaknya beras. */
 export function adeganSerok({ nama, jumlahTeks, dariKarung, kemasanLiteran, serokan }) {
   const n = Math.max(1, Math.min(3, Number(serokan) || 1)); const satu = 820; const lama = n * satu + 900;
-  const wadahKantong = kemasanLiteran === 'karungbekas' ? '<g class="kantong-isi karung-kecil">' + karung('').replace('class="paket karung"', 'class="paket karung terbuka"') + RAFIA + '</g>'
+  const kbKantong = /^karungbekas(_|$)/.test(String(kemasanLiteran || ''));   // owner 15 Des 2026: karung bekas per merek & ukuran juga
+  const wadahKantong = kbKantong ? '<g class="kantong-isi karung-kecil">' + karung('').replace('class="paket karung"', 'class="paket karung terbuka"') + RAFIA + '</g>'
     : `<g class="kantong-isi"><path class="badan" d="M-24 -30 L24 -30 L28 36 L-28 36 Z"/><rect class="isi-kantong" x="-26" y="-26" width="52" height="60"/><path class="lipat" d="M-12 -30 L-15 36 M12 -30 L15 36"/><g class="ikatan"><path class="leher" d="M-24 -30 L-7 -46 L7 -46 L24 -30 Z"/><path class="tali" d="M-10 -34 h20 M-10 -34 q-9 -6 -3 -12 M10 -34 q9 -6 3 -12"/></g></g>`;
   const svg = `<svg class="adegan serok" viewBox="0 0 320 170" style="--n: ${n}; --satu: ${satu}ms; --total: ${n * satu}ms;">
     <g transform="translate(86 112)">${dariKarung ? karungBuka() : wadahKotak()}</g>
@@ -154,7 +155,7 @@ export function adeganSerok({ nama, jumlahTeks, dariKarung, kemasanLiteran, sero
     <g class="jalur-serok">${serok()}</g>
   </svg>`;
   // karung bekas literan DIIKAT RAFIA (owner 3 Okt) — ikatannya muncul SESUDAH serokan terakhir (kelas .ikatan, waktu yang sama dengan kantong)
-  return mainkan(svg, '<b>' + esc(nama) + '</b> · ' + esc(jumlahTeks) + (kemasanLiteran === 'karungbekas' ? ' · dikemas &amp; diikat rafia' : kemasanLiteran ? ' · dikemas &amp; diikat' : ' · diserok'), lama);
+  return mainkan(svg, '<b>' + esc(nama) + '</b> · ' + esc(jumlahTeks) + (kbKantong ? ' · dikemas &amp; diikat rafia' : kemasanLiteran ? ' · dikemas &amp; diikat' : ' · diserok'), lama);
 }
 /** Isi ulang wadah: serok dari KARUNG TERBUKA di belakang → dituang ke KOTAK WADAH, permukaannya naik (menggunung bila lewat rata). */
 export function adeganIsiUlang({ nama, keterangan, serokan, dari, ke }) {

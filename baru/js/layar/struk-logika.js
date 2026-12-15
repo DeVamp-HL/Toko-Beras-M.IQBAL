@@ -8,6 +8,7 @@ import { ambilPenjualanSemua, ambilRetur, ambilStrukKeluar, ambilPiutangMutasi, 
 import { hitungPiutang } from '../mesin/beku.js';
 // paket 8 Des (owner 5 Des 2026): + label buku kantong & bonusBaris — bonus bebas & kantong literan pilihan kasir di struk & Riwayat
 import { kunciPelanggan, bakuCaraBayar, formatTanggal, isoKeTanggal, penjualanMasihBerlaku, LABEL_BAHAN_KEMASAN, LABEL_BAHAN_LITERAN } from '../mesin/pembantu.js';
+import { kbLabel } from './karung-bekas-logika.js';
 import { RP, hariIniIso, LEBIH_AMBANG, pecahLebih, bonusBaris } from '../inti/format.js';
 // B2 (owner 17 Nov 2026): alamat pembeli di faktur dibaca dari kartu pelanggan
 import { fkKartu } from './faktur-logika.js';
@@ -68,7 +69,8 @@ export function susunAturStruk(isi, w) {
  *  JLC-3: kemasan = yang DIBAYAR. jumlahUnit sudah termasuk unit bonus (stok & modal ikut bonus, uang tidak), jadi bonus dikurangkan di sini —
  *  kalau tidak, struk tercetak "4 kemasan × 54.000" untuk 3 dibayar @72.000 + 1 bonus (angka contoh), padahal bonusnya sudah punya baris sendiri. */
 export function jumlahBaris(p) {
-  if (p.jenis === 'kemasan') return { nilai: Math.max(0, (p.jumlahUnit || 0) - (p.bonusUnit || 0)), satuan: 'kemasan' };
+  // owner 15 Des 2026 (Catatan sistem): kata "kemasan" dihapus dari struk — beras berkemasan dihitung per KARUNG di semua ukuran
+  if (p.jenis === 'kemasan') return { nilai: Math.max(0, (p.jumlahUnit || 0) - (p.bonusUnit || 0)), satuan: 'karung' };
   if (p.jenis === 'karung') return { nilai: p.jumlahKarung || 0, satuan: 'karung' };
   if (p.jenis === 'literan') return { nilai: p.jumlahLiter || 0, satuan: 'L' };
   if (p.jenis === 'repacking') return { nilai: p.totalKg || 0, satuan: 'kg' };
@@ -86,18 +88,19 @@ export function gabungTakaran(baris) {
     if (p.perluCocokkan) { g.perluCocokkan = true; g.selisihKg = Math.round(((Number(g.selisihKg) || 0) + (Number(p.selisihKg) || 0)) * 100) / 100; } });
   return out;
 }
-// B4 (owner 8 Des 2026): kemasan hasil adukan berukuran karung (50 & 25 kg) ditulis "karung" di struk — "Kembang karung 25 kg", bukan "Kembang 25 kg"
-// (pembeli membawa pulang karung, sama dengan baris karung utuh). Ukuran kemasan lain tetap "Kembang 5 kg".
-export const ST_UKURAN_KARUNG = [50, 25];
-/** B4 betulkan: teks CARI satu baris = nama struk + bentuk lama kemasan 50/25 kg ("Kembang 25 kg") — ketikan cara lama ("kembang 25") tetap menemukan notanya. */
+// B4 (owner 8 Des 2026): kemasan hasil adukan 50 & 25 kg ditulis "karung" di struk — "Kembang karung 25 kg". Owner 15 Des 2026 (Catatan sistem: "Setiap ukuran
+// di kertas struk hapus catatan kemasan … sesuaikan bahasanya karena ini jualan beras"): SEMUA ukuran — "Lele Special karung 10 kg · 2 karung × 72.000"
+// (karung beras memang dibuat 5 / 10 / 20 / 25 / 50 kg; "bal" bukan satuan beras yang baku). Jumlahnya "karung" juga (jumlahBaris), bonusnya "+1 karung bonus".
+/** B4 betulkan: teks CARI satu baris = nama struk + bentuk lama kemasan ("Kembang 25 kg") — ketikan cara lama ("kembang 25") tetap menemukan notanya. */
 export function namaBarisCari(p) {
   const n = namaBaris(p);
-  return p.jenis === 'kemasan' && ST_UKURAN_KARUNG.indexOf(Number(p.ukuranKemasan)) >= 0 ? n + ' ' + (p.namaProduk || p.merkSumber || 'Penjualan') + ' ' + Number(p.ukuranKemasan) + ' kg' : n;
+  return p.jenis === 'kemasan' && Number(p.ukuranKemasan) > 0 ? n + ' ' + (p.namaProduk || p.merkSumber || 'Penjualan') + ' ' + String(p.ukuranKemasan).replace('.', ',') + ' kg' : n;
 }
 /** paket 8 Des: nama kantong dari label buku mesin beku — bentuk SAMA dengan layar Jual (wadah-jual-logika daftarJenisWadah, dijaga uji_kantong_bonus_bebas.py)
  *  tanpa mengimpor modul wadah: "Kantong Kembang 10 kg", "Paper bag 5 liter", "Karung bekas". */
 export function stNamaKantong(jenis) {
-  const j = String(jenis || ''); if (LABEL_BAHAN_LITERAN[j]) return LABEL_BAHAN_LITERAN[j];
+  // owner 15 Des 2026: karung bekas campur & per merek & ukuran — nama yang sama dengan rak Jual (karung-bekas-logika kbLabel)
+  const j = String(jenis || ''); if (/^karungbekas(_|$)/.test(j)) return kbLabel(j); if (LABEL_BAHAN_LITERAN[j]) return LABEL_BAHAN_LITERAN[j];
   const m = /^(\d+)kg_/.exec(j); const lb = LABEL_BAHAN_KEMASAN[j]; if (!m || !lb) return j || 'kantong';
   const merk = String(lb).replace(/^\d+\s*kg\s*—\s*/, '').replace(/\s*\(gabungan lama\)$/, '');
   return 'Kantong ' + merk + ' ' + Number(m[1]) + ' kg' + (/\(gabungan lama\)$/.test(String(lb)) ? ' (gabungan lama)' : '');
@@ -106,7 +109,7 @@ export function stNamaKantong(jenis) {
 export function stBonus(p) {
   if (!p || ['kemasan', 'literan', 'karung'].indexOf(p.jenis) < 0) return null; const B = bonusBaris(p); if (!(B.bonus > 0)) return null;
   const n = p.jenis === 'kemasan' ? Number(p.bonusUnit) : p.jenis === 'literan' ? Number(p.bonusLiter) : Number(p.bonusKarung) > 0 ? Number(p.bonusKarung) : Number(p.bonusLiter);
-  const sat = p.jenis === 'kemasan' ? '' : p.jenis === 'karung' && Number(p.bonusKarung) > 0 ? ' karung' : ' L';
+  const sat = p.jenis === 'kemasan' || (p.jenis === 'karung' && Number(p.bonusKarung) > 0) ? ' karung' : ' L';   // owner 15 Des: kemasan juga "+1 karung bonus"
   return { bayar: B.bayar, teks: '+' + String(Math.round(n * 1000) / 1000).replace('.', ',') + sat + ' bonus (gratis)' };
 }
 /** paket 8 Des: kantong literan GRATIS yang DIPILIH kasir → "Kantong Kembang 10 kg (gratis)" / "… × 2 (gratis)"; '' bila kantong otomatis (aturan lama, struk tidak berubah).
@@ -115,11 +118,12 @@ export function stKantongTeks(p) {
   if (!p || (p.jenis !== 'literan' && p.jenis !== 'karung') || !p.kantongDipilih || !p.kemasanLiteran) return '';
   const n = Number(p.jumlahKemasanLiteranDipakai) || 1; return stNamaKantong(p.kemasanLiteran) + (n > 1 ? ' × ' + n : '') + ' (gratis)';
 }
+/** Owner 10 Des 2026: karung bekas GRATIS (baris Rp0 bertanda wadahGratis) → "Karung bekas × 3 (gratis)" — satu kalimat untuk struk & Riwayat; '' = bukan. */
+export function stTeksGratis(p) { return p && p.wadahGratis ? namaBaris(p) + ' × ' + (Number(p.jumlahUnit) || 0) + ' (gratis)' : ''; }
 /** Nama baris untuk struk (namaSingkatTrx sistem lama, dengan jenis baru). */
 export function namaBaris(p) {
   const nama = p.namaProduk || p.merkSumber || 'Penjualan';
-  if (p.jenis === 'kemasan' && ST_UKURAN_KARUNG.indexOf(Number(p.ukuranKemasan)) >= 0) return nama + ' karung ' + Number(p.ukuranKemasan) + ' kg';
-  if (p.jenis === 'kemasan') return nama + (p.ukuranKemasan ? ' ' + String(p.ukuranKemasan).replace('.', ',') + ' kg' : '');
+  if (p.jenis === 'kemasan') return nama + (Number(p.ukuranKemasan) > 0 ? ' karung ' + String(p.ukuranKemasan).replace('.', ',') + ' kg' : '');   // owner 15 Des: semua ukuran
   if (p.jenis === 'karung') return nama.replace(/ \(karung utuh\)$/, '') + ' karung ' + (p.beratKarungAcuan || 50) + ' kg';
   if (p.jenis === 'literan') return nama + ' literan';
   if (p.jenis === 'repacking') return 'Repack ' + nama;
@@ -263,6 +267,8 @@ export function susunStruk(nota, atur, pilih) {
       // Kemasan: jumlahBaris sudah menulis yang dibayar (JLC-3) — satu sumber per jenis, literan & karung lewat stBonus.
       const jF = jumlahBaris(p); const bonus = stBonus(p); const j = jF && bonus && p.jenis !== 'kemasan' ? { nilai: bonus.bayar, satuan: jF.satuan } : jF; const kotor = kotorBaris(p);
       if (p.penggantiRetur) { baris(namaBaris(p), '', { jenis: 'barang' }); baris('  ' + (j ? String(j.nilai).replace('.', ',') + ' ' + j.satuan + ' · ' : '') + 'pengganti retur', RP(0), { jenis: 'rinci' }); return; }
+      // owner 10 Des 2026: karung bekas GRATIS — satu baris Rp0, harga katalognya tidak dicetak (pembeli tidak membayarnya)
+      if (stTeksGratis(p)) { baris(stTeksGratis(p), RP(0), { jenis: 'barang' }); return; }
       const satuan = j && j.nilai > 0 ? kotor / j.nilai : null; const bulatSatuan = satuan !== null && Math.abs(satuan - Math.round(satuan)) < 0.001;
       baris(namaBaris(p), j && bulatSatuan ? '' : RP(kotor), { jenis: 'barang' });
       if (j && bulatSatuan) baris('  ' + String(j.nilai).replace('.', ',') + ' ' + j.satuan + ' × ' + RP(Math.round(satuan)).replace(/^Rp/, ''), RP(kotor), { jenis: 'rinci', jumlah: true });

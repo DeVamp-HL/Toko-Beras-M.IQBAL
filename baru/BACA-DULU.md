@@ -5350,3 +5350,116 @@ Penawaran (quotation) per pelanggan — terutama pelanggan usaha — dari KATALO
   dijual) diberi atribusi `beriAtribusiAkun`, lalu tiap dokumennya (penjualan, pakai di `stokBahanKemasan` & `stokBahanLiteran`) dinilai TEKS `firestore.rules`
   lewat `alat-uji/rules_mini.py` (bukan pencocok teks — isi stafBuatTipe / aktifDengan / tglStaf yang berubah ikut ketahuan); penjaga perangkat akses.js
   dinilai di jsc yang sama (periksaKiriman), kontrolnya lewat RUSAK.
+
+## Karung bekas gratis dari tablet (keputusan owner 10 Des 2026; cabang `fitur/karung-bekas-gratis`; mesin beku, rules & kasir*.html tidak berubah)
+Pembeli minta karung bekas gratis: nego tidak bisa sampai Rp0 (lantai nego mesin beku) dan Potongan nota = nego (staf ditolak). Sekarang:
+- **Tombol "berikan gratis" / "jual biasa"** di baris keranjang KARUNG BEKAS dari tab Wadah (`bisaKarungGratis`: jenis `wadah`, `karungbekas`, bukan kantong yang
+  terikat ke literan / liter bonus karung — gratisnya lewat lembar Kantong — bukan pengganti retur). Owner & semua staf. `toggleWadahGratis` membangun ulang baris
+  dengan tanda `wadahGratis` (`benderaBaris` membawanya: ganti pembeli, ubah lembar, keranjang pulih, struk parkir): `hargaSatuan` 0 → `hargaTotal` 0, harga katalog
+  tetap di `hargaAsli` (nota: `hargaAsliSatuan`), tanpa nego / harga pas; nego baris gratis ditolak (`tolakNegoBaris`, `terapkanNego`).
+- **Nota:** baris `wadah` Rp0 bertanda + dokumen `pakai` id+1 yang SAMA dengan dijual (buku karung bekas terpotong; catatan "Karung bekas gratis untuk pembeli …");
+  `hppTotalSaatJual` tetap = modal × lembar → laba turun sebesar modalnya (biaya toko). Potongan nota & pembulatan tidak jatuh ke baris Rp0. Kabar nota: "N lembar
+  karung bekas gratis". Struk & Riwayat: "Karung bekas × N (gratis)" Rp0 (`stTeksGratis`). Batal nota (90 detik & Riwayat) mencabut pakai-nya seperti wadah dijual.
+  Ulangi nota: TIDAK diulang, disebut ("… — tidak diulang, ketuk "berikan gratis" lagi bila pembeli minta"); literan tanpa kantong yang diikuti karung bekas gratis
+  bukan pasangan "kantong dijual" (`kantongDijualNota`).
+- **Batas harian = setelan owner** `aturanToko/peran.karungGratisHarian` (Menu › Toko ini › Peran & persetujuan › Atur, "Karung bekas gratis per hari"; bawaan 5 =
+  `KARUNG_GRATIS_BAWAAN` format.js = `NG_BAWAAN.karungGratis`; 0 = staf tidak boleh; dibaca `ngAtur().karungGratis`). SATU jatah seluruh toko per hari:
+  `jatahKarungGratis` = lembar gratis di nota hari ini yang sudah tercatat (`lembarGratisTercatat`, semua tablet, staf & owner, nota berlaku) + keranjang ini +
+  struk parkir perangkat ini. Owner tidak dibatasi. Lewat batas → tombol menolak dengan sisa jatah & jalan keluarnya (kurangi / jual biasa / minta owner menambah
+  jatah / owner yang mencatat); dicek lagi saat + lembar dan saat mencatat (`tolakGratisNota`, simpanNota).
+- **Penjaga kiriman** (akses.js `karungGratisDalamBatas` lewat `tindakanKiriman(D, jatahNego, karungGratis)`; app.js `setelSumberHak` memberi
+  `karungGratis: { batas, sudah: lembarGratisTercatat }`): karung bekas gratis staf dalam batas hari itu (per tanggal nota) BUKAN nego. Lewat batas, tanda
+  gratis di barang lain / tanpa bentuknya (`gratisTakSah`), baris Rp0 tanpa tanda, atau setelan tidak diketahui = nego → ditolak seperti nego lain.
+  Rumus satu: `lembarKarungGratis` (inti/format.js) dipakai layar & penjaga.
+- **Batasan jujur: jatah dijaga di TIAP PERANGKAT, bukan di server.** Hitungan "sudah tercatat" dibaca dari simpanan perangkat itu (`lembarGratisTercatat`
+  atas `ambilPenjualan()` lokal), dan penjaga kiriman (`periksaKiriman` di `firebase.js tulisBerkas`) dinilai SEKALI sebelum dikirim. Rules v29 sengaja
+  tidak diubah dan tidak membatasi baris Rp0 bertanda. Akibatnya jatah "seluruh toko" bisa SEDIKIT terlewati bila (1) dua tablet mencatat gratis bersamaan,
+  (2) tablet offline yang notanya tertahan di antrean baru terkirim kemudian, atau (3) tablet yang baru menyala belum memuat nota hari itu (tercatat = 0).
+  Owner tetap melihat tiap lembar gratis di Riwayat ("Karung bekas × N (gratis)") dan di nota. Menutup celah ini butuh rules (hitungan per hari di server).
+- **Pil di baris karung bekas** (`pilGratis`, tinjauan 10 Des 2026): staf melihat sisa jatahnya; jatah yang sudah lewat disebut kelebihannya
+  ("✓ gratis · lewat jatah N lembar — ketuk = jual biasa, atau kurangi", awas), jatah habis "berikan gratis · jatah hari ini habis (N lembar)" (awas),
+  setelan owner 0 "gratis ditutup owner" (awas; ketuk = kalimat jalan keluar). "Jual biasa" selalu boleh, juga saat jatah lewat.
+- Rules v29 menerima nota staf berisi baris Rp0 bertanda (stafBuatJual tidak membatasi hargaTotal / kolom) — dinilai TEKS `firestore.rules` lewat
+  `rules_mini.py`. Dijaga `alat-uji/uji_karung_bekas_gratis.py` (+ `--kontrol`: logika, layar Jual asli di jsc, hak tablet Penjaga laci & karyawan, teks Menu & app.js;
+  tinjauan 10 Des 2026: `setelSumberHak` app.js dijalankan di jsc + nama yang dipakainya wajib diimpor, layar Menu asli › Peran & persetujuan › Atur dijalankan).
+- **Menunggu keputusan owner** (tinjauan 10 Des 2026 — kode TIDAK diubah; yang tertulis di sini perilaku sekarang apa adanya):
+  1. Karung bekas sebagai KANTONG literan / liter bonus yang dipilih GRATIS di lembar Kantong (jalur 5 & 9 Des) tidak masuk jatah harian ini dan tidak
+     diperiksa penjaga kiriman; setelan "0" pun tidak menutupnya, lembarnya berapa pun (biayanya masuk HPP baris literan; kabar "Terjual DI BAWAH MODAL"
+     tetap ke owner bila harga di bawah modal). Pilihan: ikut jatah yang sama, lembar kantong gratis pilihan staf dibatasi, atau tetap di luar jatah
+     (kalimat setelan di Menu lalu perlu menyebutnya).
+  2. Karung bekas gratis yang dicatat OWNER ikut menghabiskan jatah staf hari itu (`lembarGratisTercatat` menjumlah semua nota hari itu, siapa pun
+     pencatatnya); kalimat tolak staf belum menyebut "termasuk catatan owner". Pilihan: hanya nota staf yang dihitung, atau tetap dihitung + disebut.
+  3. Nota yang isinya HANYA karung bekas gratis (Rp0) boleh dicatat dari tablet dan terhitung satu nota / pembeli (jumlah nota, KPI). Pilihan: boleh
+     seperti sekarang, atau ditolak untuk staf (karung bekas gratis menempel di nota belanja).
+  4. Laporan per merek: biaya karung bekas gratis masuk kelompok "Wadah dijual (karung bekas, kantong)" dengan omzet 0, jadi kelompok itu tampak rugi, dan
+     belum ada tempat melihat berapa lembar gratis, oleh siapa, berapa biayanya. Angka labanya sudah benar. Pilihan: kelompok sendiri "Karung bekas gratis
+     (biaya toko)" atau ringkasan lembar & biaya per hari per orang.
+
+## Belah kemasan hasil adukan (keputusan owner 10 Des 2026; cabang `fitur/belah-kemasan`; RULES v30, mesin beku tidak diubah)
+Contoh owner: kemasan nama X 5 kg habis, X 10 kg masih ada → 1 × 10 kg dibelah jadi 2 × 5 kg lewat ADUKAN (stok 10 kg turun, 5 kg naik).
+- **Ukuran apa pun boleh dibongkar.** `stok-adukan-logika.js`: `UKURAN_BAHAN_KEMASAN` (50 / 25) dibuang — calon bongkar = semua kemasan jadi yang bersisa
+  (`calonKemasanBahan`), unit dibongkar bilangan bulat. Penjaga lama tetap: nama sama ukuran SAMA = lingkaran (ditolak); ukuran beda boleh. Layar Adukan biasa
+  (Stok › Adukan) dan tablet (hak adukan staf seperti dulu). Ukuran hasil tak lazim (mis. 2,5 kg dari tombol belah) ikut tampil di pilihan ukuran.
+- **Tombol cepat "Belah dari L kg"** (kemasan HABIS, sisa ≤ 0): (a) Jual — kartu kemasan per nama (`km-belah`, di bawah tombol ukuran) & lembar "habis — mau
+  diapakan?" (di samping "Isi — adukan"); (b) Stok › Gudang — kartu "Kemasan habis · bisa dibelah". Syarat: kemasan BERNAMA SAMA ukuran L > S yang masih bersisa
+  (Jual: sisa chip = sesudah keranjang & struk parkir; Stok: buku − yang dipegang keranjang Jual) dan L habis dibagi S — dipilih L TERKECIL; sisa unitnya
+  disebut. Satu rumus: `belahPilih` (Jual memakai chip raknya; Stok `belahUntuk` atas buku, tanpa yang diarsipkan). Ketukan → Stok › Adukan dengan draf
+  TERISI (`drafBelah`): bahan 1 × L, hasil nama sama ukuran S × L/S, kantong = kantong yang terakhir DIPAKAI produk itu ukuran S (`kantongHasilTerakhir`:
+  catatan produksi berkantong — beli jadi & ½ karung dilewati; belum pernah → "pilih sendiri"), lembarnya L/S, tanggal hari ini. TIDAK ADA tulisan sebelum
+  SIMPAN (draf cuma di localStorage perangkat). Draf adukan lain yang belum disimpan TIDAK ditimpa (tinjauan 10 Des): isinya dibanding (`drafSama`), yang
+  berbeda → draf lama tetap tampil, draf belah menunggu (`belahTunda`) sampai "Pakai draf belah" (draf lama dibuang) / "Tetap draf ini". Simpan = alur adukan
+  yang sudah ada, semua penjaganya berlaku.
+- **Kantong lama KEMBALI ke buku kantong (berlaku untuk SEMUA bongkar kemasan lewat ADUKAN, termasuk 50 / 25 kg yang sudah ada).** Per baris kemasan
+  dibongkar: satu dokumen `{ tipe: 'kembali', jenis, jumlah = unit, hargaTotal = jumlah × modal per lembar jenis itu SEKARANG, tanggal, jam, batchProduksi,
+  catatan }` di buku kantong KEMASAN (`stokBahanKemasan` saja). Jenis = kantong di catatan produksi TERAKHIR kemasan itu (nama + ukuran; yang dikoreksi, gabung
+  karung, pindah buku & rework tidak dihitung); beli jadi / ½ karung / tanpa kantong / belum pernah dibuat / bungkus yang bukan kantong kemasan yang dikenal
+  (paper bag, karung bekas) → tidak ada yang kembali, layar menyebut sebabnya. Kantong gabungan lama (pensiun 11 Okt) dipetakan ke kantong per merek bila
+  namanya cocok TEPAT SATU dengan nama produk (selain itu gabungan apa adanya). Mesin beku membaca 'kembali' di cabang "selain pakai / opname / saldoAwal":
+  sisa naik, harga rata-rata tetap (rata-rata baru jatuh di antara rata-rata lama & nilai bulatnya → dibulatkan sama). TIDAK ditulis (tinjauan 10 Des, tanda
+  awas di layar) bila modal per lembar kantongnya Rp0 (belum pernah dibeli — Rp0 akan menurunkan rata-rata selamanya) atau modal kemasan yang dibongkar lebih
+  kecil dari harga kantongnya (data janggal).
+- **Bukan bongkar sungguhan → tidak ada kantong kembali** (tinjauan 10 Des): Jual ½ karung (`setengah-logika skPecah` → `draf.kantongTidakKembali`): karung
+  50 kg-nya tidak dikosongkan, jadi modal 25 kg = ½ modal utuh, batal nota / urungkan karcis tidak meninggalkan catatan kantong, nota ½ dari tablet tidak
+  menunggu rules v30. "Buka kemasan" ke wadah / karung belakang (`jual-logika susunBukaKemasan`) juga belum mengembalikan kantong — MENUNGGU keputusan owner.
+- **Modal hasil** = nilai kemasan dibongkar − nilai kantong kembali + kantong baru + upah, dibagi menurut kg (`bagiBiayaAdukan`, Σ persis);
+  `hppSumberPerKgDipakai` = bahan BERSIH per kg. Rincian adukan menyebut kantong yang kembali ("bahan RpA (RpX dikurangi kantong lama kembali RpY)" — X =
+  seluruh bahan, juga karung pada adukan campuran); hapus adukan mencabut dokumen 'kembali'-nya (kelompok bertahap memuatnya) dan DITOLAK bila lembar yang
+  kembali sudah terpakai lagi sehingga buku kantongnya jadi minus (bersih per jenis: − kembali + pemakaian kantong adukan itu sendiri; pola hapus beli kantong);
+  koreksi biaya tidak menyentuhnya (adukannya tetap ada).
+- **Bukan uang.** Pembaca buku kantong di `baru/js` (daftar di `uji_belah_kemasan.py PEMBACA`): uang keluar / arus kas / jurnal / kendali biaya / belanja /
+  riwayat harga & buku beli kantong hanya membaca tipe 'beli'; laju = 'pakai'; susut = 'opname'; riwayat & batal barang: 'kembali' milik Adukan (seperti 'pakai').
+  Neraca: nilai kantong naik sebesar kantong yang ada lagi; kemasan yang dibongkar turun — jumlahnya tetap.
+- **Tablet & rules v30** (satu-satunya ubahan rules): `stafKembali` di create `stokBahanKemasan` SAJA (buku literan paper bag / karung bekas tidak dibuka —
+  keputusan owner 7 Okt tetap) — Penjaga laci & karyawan boleh MEMBUAT tipe 'kembali' atas namanya, `tglStaf`, jenis berbentuk kantong kemasan
+  `<ukuran>kg_<merek>` (`akses.js KEMBALI_JENIS_RX` = pola rules), jumlah bulat 1..100, hargaTotal ≥ 0 (cermin `akses.js kembaliSah`; tipe lain selain 'pakai'
+  tetap owner). hargaTotal tanpa batas atas & tanpa kaitan ke adukan = risiko diterima, MENUNGGU owner (`docs/uji-rules-v30.md`). Satu baris bongkar dari
+  tablet paling banyak 100 unit; batas dokumen sekali kirim (`batasDokumenKirim` → `draf.batasDok`) ikut menghitung dokumen kembali (`peta_akses.py
+  --kiriman`: 8 hasil berkantong + 1 kembali = 18 / 20). Sebelum v30 terbit adukan tablet yang membongkar kemasan ditolak server seluruhnya → kabar
+  "… biasanya karena rules v30 belum terbit" (`KABAR_PERMISI_V30`, hanya akun bukan-owner — `r.kabarIzin`), draf tetap; server lambat → draf sudah kosong,
+  penolakan hanya di Antrean kirim. Uji server: `docs/uji-rules-v30.md` (★BK; Wajib owner memuat ★BK3 Penjaga laci dengan UID tablet asli = pembeda v30).
+- Dijaga `alat-uji/uji_belah_kemasan.py` (logika, tablet + penafsir mini atas teks rules v30 & v29, layar Jual & Stok asli di jsc, pembaca terdaftar,
+  `--kontrol`, asap cadangan toko lokal: laba · arus kas · neraca bulan lampau byte-sama sebelum / sesudah), `periksa_rules.py` (v30), `uji_rules_emulator.py` (V30).
+
+## Catatan sistem 15 Des 2026 (Apple Notes owner; cabang `fitur/belah-kemasan-karung-gratis-gabung2`; RULES v30-2, mesin beku tidak disentuh)
+
+Lima butir, satu paket dengan karung bekas gratis & belah kemasan (keputusan owner lewat tanya-jawab 15 Des):
+- **Struk: "kemasan" → "karung" di SEMUA ukuran** (`struk-logika` namaBaris / jumlahBaris / stBonus): "Lele Special karung 10 kg · 2 karung × 72.000",
+  "+1 karung bonus (gratis)". Teks cari tetap menemukan bentuk lama. "Bal" tidak dipakai (bukan satuan beras baku).
+- **Sisa susut di bawah ½ karung dijual ½ karung** (`jual-logika` sisaSetengahInfo / maksUntuk / bangunBaris / pecahItemsWadah): sisa buku sesudah karung
+  bebas biasa ≥ setelan owner `aturanToko/peran.sisaSetengahKg` (bawaan 20, 1–25; Menu › Peran & persetujuan › Atur) dan < ½ karung → ½ karung lagi =
+  SELURUH sisa (tanda `sisaSetengahKg` di baris nota), buku jadi 0, uang ½ karung. Buku bertimbang (berat asli) ikut. Uji: `uji_sisa_setengah.py`.
+- **Kg bebas di belakang wadah** (`wbDokBukaKB` / `susunBukaKarung` opsi.kg, layar Stok "Karung di belakang"): 5/10/15/20/25 kg atau ketik, bawaan 1 karung
+  penuh; catatan karung `{kg, penuhKg, sebagian}`; karung SEBAGIAN tidak jadi karung bekas saat habis (karung asalnya masih di gudang — bawaan, belum ditanya
+  owner). Uji: `uji_taruh_sebagian.py`.
+- **Karung bekas per merek & ukuran** (`karung-bekas-logika.js` baru): buku `karungbekas_<uk>kg_<merek>` di stokBahanLiteran; buku lama `karungbekas` =
+  "Karung bekas campur". Kelahiran dari karung yang dituang habis → buku merek asal & ukurannya (buku baru diberi harga setelan dulu: saldoAwal +1 / opname −1
+  bertanda `nilaiKarungBekas`, `dariId` kirimannya); ADUKAN melahirkan karung bekas dari karung pemasok yang dituang (`karungBekasDariBahan`: floor(kg ÷
+  berat), dokumen `'kembali'` di buku literan, nilainya dikurangkan dari bahan, hapus adukan mencabutnya); kantong hasil 25/50 kg boleh karung bekas
+  seukuran (+ campur) — `pakai` di stokBahanLiteran; kantong karung bekas kembali saat kemasannya dibongkar. Jual: tiap buku per merek yang bersisa = tombol
+  sendiri (dibatasi bukunya; harga ikut campur bila belum disetel), boleh gratis, pilihan kantong literan. Nilai per ukuran: `nilaiLembar` (50 kg & campur) +
+  `nilaiLembar25` (Stok › Wadah literan). Uji: `uji_karung_bekas_merek.py`.
+- **Karung adukan yang habis di belakang wadah balik ke buku kantongnya** (`susunBukaKemasan` mencatat `kantongKembali` dari `kantongTerakhir`; `wbKbTujuan`):
+  kantong kemasan → opname +1 di stokBahanKemasan bertanda `bukuKantong` (nilaiRp = modal kantong); karung bekas → buku karung bekasnya; tanpa catatan →
+  campur. Akun bukan-owner menitip (tanda membawa `jenisKb` / `koleksiKb`), owner mencatat. Riwayat & batal ikut mencabutnya.
+- **Rules v30-2**: fungsi `stafKembaliKB` + sambungan create di blok stokBahanLiteran (tipe `'kembali'`, jenis karung bekas, 1..100, ≥ 0, tglStaf) — cermin
+  `akses.js kembaliSahKB`. Kasus Playground ★BK24–★BK35 (Wajib + ★BK24). Kelahiran opname tetap dititip.

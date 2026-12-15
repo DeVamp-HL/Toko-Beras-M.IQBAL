@@ -42,6 +42,7 @@ import { baSisaPada } from './berat-asli-logika.js';
 import { ulAsalPada } from './umur-lapisan-logika.js';
 // paket A (UK-11): patokan 31 Des dari salinan tutup hari — jam pasang sebenarnya + jejak koreksi patokan (modul daun waktu-tutup-logika)
 import { wtPatokanDariTutup } from './waktu-tutup-logika.js';
+import { kbMerek } from './karung-bekas-logika.js';
 
 export const LANGKAH_BUKU = [['periksa', 'Periksa dulu'], ['cadangan1', 'Cadangan sebelum mulai'], ['arsip', 'Simpan arsip'], ['saldo', 'Susun saldo pembuka'], ['paraf', 'Paraf dua orang'], ['kunci', 'Kunci tahun'], ['cadangan2', 'Cadangan sesudahnya & selesai']];
 const bkTutupBuku = (x) => !!(x && x.tutupBuku);
@@ -365,7 +366,8 @@ export function pembukaBuku(tahun, w) {
   const stokM0 = hitungStokKemasan(c); Object.keys(stokM0).sort().forEach((k) => { const s = stokM0[k]; if (Math.abs(s.sisaUnit) > 1e-9) return;
     d.push({ koleksi: 'produksiKemasan', data: Object.assign({ id: w.idUnik(), tanggal: tglBuka, namaProduk: s.namaProduk, ukuranKemasan: s.ukuranKemasan, jumlahUnit: 0, hppPerUnit: 0, merkSumber: 'BELI JADI', kgDipakai: 0, beliJadi: true, stokAwal: true }, tb) }); });
   saldo.bahanK.forEach((x) => d.push({ koleksi: 'stokBahanKemasan', data: Object.assign({ id: w.idUnik(), tipe: 'saldoAwal', jenis: x.jenis, jumlah: x.sisaPcs, hargaTotal: Math.round(x.sisaPcs * x.hargaRata), tanggal: tglBuka, catatan: 'Saldo pembuka tutup buku ' + tahun }, tb) }));
-  saldo.bahanL.forEach((x) => d.push({ koleksi: 'stokBahanLiteran', data: Object.assign({ id: w.idUnik(), tipe: 'saldoAwal', jenis: x.jenis, jumlah: x.sisaPcs, hargaTotal: Math.round(x.sisaPcs * x.hargaRata), tanggal: tglBuka, catatan: 'Saldo pembuka tutup buku ' + tahun }, tb) }));
+  // owner 15 Des 2026: buku karung bekas per merek & ukuran membawa nama mereknya (merkKb) ke tahun baru — label tidak jatuh ke kunci huruf kecil
+  saldo.bahanL.forEach((x) => d.push({ koleksi: 'stokBahanLiteran', data: Object.assign({ id: w.idUnik(), tipe: 'saldoAwal', jenis: x.jenis, jumlah: x.sisaPcs, hargaTotal: Math.round(x.sisaPcs * x.hargaRata), tanggal: tglBuka, catatan: 'Saldo pembuka tutup buku ' + tahun }, /^karungbekas_/.test(String(x.jenis)) && kbMerek(x.jenis) ? { merkKb: kbMerek(x.jenis) } : {}, tb) }));
   // Paket B (sanggahan): saldo awal piutang MEMBAWA bon-bon yang masih terbuka (sisa, nilai & margin asli, nota — lpBonTerbuka, urutan potong buku bon), supaya
   // margin bon tahun ini yang dibayar sesudah ritual kembali ke "diterima tunai" bulan bayarnya persis seperti sebelum ritual. Σ sisa ≠ saldo → tidak dibawa.
   const bonBuka = lpBonTerbuka(c);

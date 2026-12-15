@@ -99,6 +99,13 @@ def periksa(t):
     tirai = [isi for n in CSS for m, s, isi in A[n] if s.strip() == '.lembar.tirai']
     c.append(('tirai: .lembar.tirai menutup seluruh layar (inset 0)', any(re.search(r'inset\s*:\s*0\s*;', x) for x in tirai), tirai))
 
+    # 15 Des 2026: keranjang = kolom flex bergulir (identitas.css + kerangka.css overflow-y auto); baris tanpa flex-shrink 0 menyusut sampai min-height 46px
+    # dan rincian panjang (karung bekas gratis, kantong & bonus) menimpa baris berikutnya di tablet
+    susut = [isi for m, s, isi in A['jual'] if not m and s.strip() == '.keranjang .b' and re.search(r'flex-shrink\s*:\s*0\s*;', isi)]
+    c.append(('keranjang: baris tidak menyusut di bawah isinya (flex-shrink 0) — rincian panjang tidak menimpa baris berikutnya', bool(susut), susut))
+    turun = [isi for m, s, isi in A['jual'] if not m and s.strip() == '.keranjang .b .bendera .pil' and re.search(r'white-space\s*:\s*normal', isi)]
+    c.append(('keranjang: pil di baris boleh turun baris (tidak terpotong di kolom tablet yang sempit)', bool(turun), turun))
+
     K = A['kerangka']
     dasar = [isi for m, s, isi in K if not m and s.strip() == 'main.layar-jual']
     c.append(('kabar: dasar main.layar-jual row-gap 0 (baris pita/kabar kosong tanpa celah ganda)', any(re.search(r'row-gap\s*:\s*0\s*;', x) and not re.search(r'(^|[;\s])gap\s*:', x) for x in dasar), dasar))
@@ -191,6 +198,8 @@ def periksa(t):
 
 
 KONTROL = [
+    ('pil keranjang terpotong lagi', {'baru/css/jual.css': [('.keranjang .b .bendera .pil { white-space: normal;', '.keranjang .b .bendera .pil { white-space: nowrap;')]}),
+    ('baris keranjang boleh menyusut lagi', {'baru/css/jual.css': [('.keranjang .b { flex-shrink: 0; }', '.keranjang .b { }')]}),
     ('KDM-1: tombol nilainya memang berubah dicabut lagi', {'baru/js/layar/jual.js': [('data-aksi="tkYakinLebih"', 'data-aksi="tkX"')]}),
     ('tirai mewarisi lebar lagi', {'baru/css/kerangka.css': [('  .lembar:not(.tirai) { position: fixed; right: 28px;', '  .lembar { position: fixed; right: 28px;')]}),
     ('tirai tidak lagi selayar', {'baru/css/kerangka.css': [('.lembar.tirai { position: fixed; inset: 0;', '.lembar.tirai { position: fixed;')]}),

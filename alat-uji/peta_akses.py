@@ -192,6 +192,7 @@ MODUL_KIRIM = ['baru/js/data/koleksi.js', 'baru/js/data/kunci-periode.js', 'baru
                'baru/js/layar/banding-catat-logika.js',   # paket Banding pemasok (owner 26 Nov 2026, rules v21): usul harga tawaran / acuan dari tablet
                'baru/js/layar/patuh-logika.js',   # paket Stok minus, label & kepatuhan (owner 26 Nov 2026, rules v22): tanda kalender kepatuhan dari tablet
                'baru/js/layar/bon-pemasok-logika.js', 'baru/js/layar/janji-logika.js',   # paket tanggal janji (owner 27 Nov 2026, rules v24): janji datang pesanan pemasok dari tablet
+               'baru/js/layar/karung-bekas-logika.js',   # owner 15 Des 2026: karung bekas per merek & ukuran (adukan, wadah, rak, struk)
                'baru/js/layar/berat-asli-logika.js',   # Tahap 6 (owner 25 Nov 2026): berat asli karung per kedatangan (Jual, retur, Barang masuk)
                'baru/js/layar/rutin-logika.js',   # paket P6 (owner 27 Nov 2026, rules v25): centang daftar rutin dari tablet / HP staf (butir manual — sumber otomatisnya tidak dibundel)
                'baru/js/layar/arsip-foto-logika.js']   # paket P8 (owner 27 Nov 2026, rules v26): tanda foto nota kedatangan dari tablet Penjaga laci
@@ -275,6 +276,21 @@ var a1 = susunSimpanAdukan(drafAduk(1, NH), W, YAKIN); hasil.perHasil = a1.dokum
 var aL = susunSimpanAdukan(drafAduk(NH + 1, NH), W, YAKIN);
 if (!/paling banyak \d+ baris hasil/.test(aL.tolak || '')) salah('adukan ' + (NH + 1) + ' hasil TIDAK ditolak penjaga hasil');
 if (!susunSimpanAdukan(drafAduk(NH + 1, 0), W, YAKIN).dokumen) salah('owner (batas 0) ikut dibatasi di adukan');
+// belah kemasan (owner 10 Des 2026): kemasan jadi yang DIBONGKAR berkantong → + 1 dokumen kantong lama 'kembali' per baris kemasan. Terburuk = hasil berkantong di batas
+// hasil + kantong kembali sampai batas dokumen sekali kirim (batasDok = batasDokumenKirim akun); lebih dari itu DITOLAK logika sebelum dikirim.
+pasok('produksiKemasan', [{ id: 'pk1', tanggal: '2026-09-20', namaProduk: 'Kemasan Contoh', ukuranKemasan: 10, jumlahUnit: 20, hppPerUnit: 130000, kantongJenis: '10kg_kembang', kantongJumlah: 20, batchProduksi: 'pk1', barisKe: 1, jumlahBaris: 1 }]);
+pasok('stokBahanKemasan', [{ id: 'kk1', tanggal: '2026-09-01', jenis: '10kg_kembang', tipe: 'beli', jumlah: 100, hargaTotal: 180000 }]);
+function drafBelahAduk(nHasil, nBongkar, akun) { var d = drafAduk(nHasil, batasHasilAdukan(akun)); d.bahan = []; d.bahanKemasan = []; for (var q = 0; q < nBongkar; q++) d.bahanKemasan.push({ kunci: 'Kemasan Contoh|10', unit: '1' });
+  return Object.assign(d, { batasDok: batasDokumenKirim(akun) }); }
+['ben', 'karyawan'].forEach(function (p) {
+  var nb = Math.max(1, batasDokumenKirim(AKUN[p]) - NH * 2); var a = susunSimpanAdukan(drafBelahAduk(NH, nb, AKUN[p]), W, YAKIN);
+  if (!a.dokumen) { salah('adukan bongkar kemasan ' + NH + ' hasil + ' + nb + ' kantong kembali ditolak: ' + a.tolak); return; }
+  if (!a.dokumen.some(function (x) { return x.koleksi === 'stokBahanKemasan' && x.data.tipe === 'kembali'; })) salah('adukan bongkar kemasan tanpa dokumen kantong kembali — skenario tidak mengukur belah kemasan');
+  catat('adukan', p, NH + ' hasil berkantong + ' + nb + ' kemasan dibongkar (kantong lama kembali)', kirim(p, a.dokumen));
+  var lewat = susunSimpanAdukan(drafBelahAduk(NH, nb + 1, AKUN[p]), W, YAKIN);
+  if (!/batas sekali kirim/.test(lewat.tolak || '')) salah('adukan ' + (NH * 2 + nb + 1) + ' dokumen (kantong kembali) TIDAK ditolak penjaga batas dokumen adukan: ' + (lewat.tolak || 'tersusun'));
+});
+pasok('produksiKemasan', []); pasok('stokBahanKemasan', []);
 
 // ---- 3 · kiriman satu dokumen
 ['ben', 'karyawan'].forEach(function (p) {
@@ -508,7 +524,7 @@ def periksa_kiriman(src):
     for pang in ['L.simpanNota(Object.assign(SBN(), { tembusYakin: tembusYakin === true, dilayani: dilayaniSah() }))', 'L.masukkan(SB(), Number(n))', 'L.masukkan(SB())', 'L.ulangiPembelian(SB(), rakKini(), g)', 'L.ulangiBarisNota(SB(), rakKini(), ']:
         if pang not in J: cacat.append('jual.js: ' + pang + ' tidak ada — jalur itu melewati batas baris')
     if 'L.simpanNota(S())' in J or re.search(r'L\.masukkan\(S\(\)', J): cacat.append('jual.js masih memanggil logika nota tanpa batas baris (S() bukan SB())')
-    if "A.susunSimpanAdukan(Object.assign({}, d, { batasHasil: batasHasilAdukan(opsi.akun ? opsi.akun() : null) })" not in S: cacat.append('stok.js tidak menyerahkan batas hasil adukan ke logika')
+    if "A.susunSimpanAdukan(Object.assign({}, d, { batasHasil: batasHasilAdukan(opsi.akun ? opsi.akun() : null), batasDok: batasDokumenKirim(opsi.akun ? opsi.akun() : null) })" not in S: cacat.append('stok.js tidak menyerahkan batas hasil & batas dokumen sekali kirim adukan ke logika')   # belah kemasan (owner 10 Des 2026): + batasDok — kantong lama kembali ikut dihitung
     if 'const masuk = [], lewat = [];' not in jl or 'const r = masukkan(Object.assign(sn, ' not in jl: cacat.append('ulangiPembelian tidak lagi lewat masukkan() — batas baris bisa terlewati')
     # (c) jsc: fungsi asli, masukan terburuk
     with tempfile.NamedTemporaryFile('w', suffix='.js', delete=False, encoding='utf-8') as f:
@@ -852,7 +868,11 @@ if __name__ == '__main__':
                 'karyawan boleh menulis kedatangan sungguhan sebagai batch lahir': rusak(AK, "if (x.koleksi === 'batchMasuk' && !batchLahir(d) && !(P === 'ben' && batchTablet(d) && (hak.kedatangan || 'tidak') === 'sendiri')) return { tolak: tolakTindakan('kedatangan') };", ""),   # v15: + kedatangan tablet
                 'jual.js mencatat nota tanpa batas baris': rusak('baru/js/layar/jual.js', 'L.simpanNota(Object.assign(SBN(), { tembusYakin: tembusYakin === true, dilayani: dilayaniSah() }))', 'L.simpanNota(Object.assign(S(), { tembusYakin: tembusYakin === true, dilayani: dilayaniSah() }))'),
                 'jual.js: SBN tanpa batas baris (tinjauan 7 Okt)': rusak('baru/js/layar/jual.js', "return Object.assign(SB(), { negoAkun: a, negoHak: hakAkun(a, 'nego'),", "return Object.assign({}, S(), { negoAkun: a, negoHak: hakAkun(a, 'nego'),"),
-                'stok.js menyimpan adukan tanpa batas hasil': rusak('baru/js/layar/stok.js', "Object.assign({}, d, { batasHasil: batasHasilAdukan(opsi.akun ? opsi.akun() : null) })", 'd'),
+                'stok.js menyimpan adukan tanpa batas hasil': rusak('baru/js/layar/stok.js', "Object.assign({}, d, { batasHasil: batasHasilAdukan(opsi.akun ? opsi.akun() : null), batasDok: batasDokumenKirim(opsi.akun ? opsi.akun() : null) })", 'd'),
+                # belah kemasan (owner 10 Des 2026): kantong lama 'kembali' ikut batas dokumen sekali kirim adukan
+                'stok.js menyimpan adukan tanpa batas dokumen (kantong kembali tak terhitung)': rusak('baru/js/layar/stok.js', ", batasDok: batasDokumenKirim(opsi.akun ? opsi.akun() : null) }), waktu(), st().yakinA);", " }), waktu(), st().yakinA);"),
+                'adukan tanpa penjaga dokumen sekali kirim': rusak(SA, "if (Number(draf.batasDok) > 0 && dokumen.length > Number(draf.batasDok)) return", "if (false) return"),
+                'kantong kembali tidak ditulis (skenario belah tidak mengukur apa pun)': rusak(SA, "  h.kembali.forEach((K) => { let id = w.idUnik();", "  [].forEach((K) => { let id = w.idUnik();"),
                 # 39b no. 21 — penjaga sekali kirim per DOKUMEN
                 'penjaga dokumen nota selalu kosong': rusak(JL, "const b = Number(s.batasDok) || 0; if (!(b > 0)) return '';", "return '';"),
                 'tambah baris tanpa penjaga dokumen': rusak(JL, "alasanBatasBaris(s, keranjang.length) || alasanBatasDokumen(s, keranjang)", "alasanBatasBaris(s, keranjang.length)"),

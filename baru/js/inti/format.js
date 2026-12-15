@@ -64,6 +64,29 @@ export function bonusBaris(d) {
   }
   return { bayar: 0, bonus: 0 };
 }
+/**
+ * Owner 10 Des 2026: KARUNG BEKAS GRATIS dari tablet. Pembeli minta karung bekas gratis → baris nota Rp0 bertanda wadahGratis (jenis wadah, karung bekas saja):
+ * uang tidak bertambah, buku karung bekas tetap terpotong, modalnya tetap tercatat (biaya toko). Staf dibatasi sekian LEMBAR per hari untuk SELURUH toko
+ * (setelan owner aturanToko/peran.karungGratisHarian, bawaan di bawah; 0 = staf tidak boleh memberi gratis); owner tidak dibatasi. Satu rumus untuk layar
+ * Jual (tombol "berikan gratis", periksa saat mencatat) dan penjaga kiriman (akses.js) — tinggal di sini (modul daun) supaya ikut di tiap bundel.
+ */
+export const KARUNG_GRATIS_JENIS = 'karungbekas';
+// owner 15 Des 2026: karung bekas dipecah per merek & ukuran ('karungbekas_<uk>kg_<merek>', karung-bekas-logika) — semua buku karung bekas boleh digratiskan
+export const jenisKarungBekas = (j) => /^karungbekas(_\d{1,3}kg_[a-z0-9_]{1,40})?$/.test(String(j || ''));
+export const KARUNG_GRATIS_BAWAAN = 5;
+/** Lembar karung bekas gratis yang SAH di satu baris keranjang / nota: jenis wadah karung bekas, bertanda wadahGratis, uangnya Rp0, lembar bulat > 0. 0 = bukan. */
+export function lembarKarungGratis(d) {
+  if (!d || d.wadahGratis !== true || d.jenis !== 'wadah' || !jenisKarungBekas(d.jenisWadah) || d.penggantiRetur) return 0;
+  const n = Number(d.jumlahUnit); if (!(n > 0) || n % 1 !== 0 || Math.round(Number(d.hargaTotal) || 0) !== 0) return 0;
+  return n;
+}
+/** Baris yang MENGAKU gratis (tanda wadahGratis) tapi bukan karung bekas gratis yang sah — barang lain, uangnya tidak Rp0, lembar pecahan. */
+export function gratisTakSah(d) { return !!d && d.wadahGratis !== undefined && d.wadahGratis !== false && !lembarKarungGratis(d); }
+/** Batas karung bekas gratis per hari dari dokumen aturanToko/peran (kosong / rusak = bawaan). Bulat ≥ 0. */
+export function batasKarungGratis(dokPeran) {
+  const v = dokPeran ? dokPeran.karungGratisHarian : undefined; const n = Number(v);
+  return v === undefined || v === null || v === '' || !isFinite(n) || n < 0 ? KARUNG_GRATIS_BAWAAN : Math.round(n);
+}
 
 export function hariIniIso(d) {
   d = d || new Date();

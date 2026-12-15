@@ -8,6 +8,7 @@ uji_setengah_karung.py — putaran 27 Bagian 4: JUAL ½ (25 kg) DARI KEMASAN 50 
   · Keranjang: ½ memegang 1 unit 50 kg; satu-satu, tanpa bonus; akun bukan-owner tidak bisa menulis katalog.
   · Merinci karcis kasir (putaran 28b, owner 28 Sep): ½ boleh — pemecah ditulis di kiriman yang sama, bertanggal & berjam KARCIS; tarik balik mencabutnya.
   · Batalkan nota barusan mencabut pemecahnya (bila sisa 25 kg belum terpakai).
+  · Karung 50 kg yang dulu berkantong: ½ karung TIDAK mengembalikan kantong lama ke buku kantong (karungnya tidak dikosongkan — tinjauan belah kemasan 10 Des).
 KOTAK PASIR (ANGKA CONTOH), jam dikunci 19 Sep 2026 10:00 WIB. Cadangan toko di _privat/: tiap kemasan 50 kg yang bersisa dijual ½ → Σ modal tetap,
 stok 50 −1, stok 25 +1, laba bulan-bulan sebelumnya byte-sama.
 
@@ -91,6 +92,24 @@ var sB2 = masukSetengah(s0(), 'Kembang|50'); var NB2 = simpanNota(Object.assign(
 var r25 = masukkan(Object.assign({}, s0(), { pilih: chip('Kembang|25') }), 1); terapkanKeCache(simpanNota(Object.assign({}, s0(), { keranjang: r25.keranjang || [], cara: 'QRIS' }), W).dokumen || []);
 var batal2 = susunPembatalan(NB2.patch.notaTerakhir, 'salah', W);
 ok('batal ½ SESUDAH sisa 25 kg-nya terjual → pemecah TIDAK dicabut (stok 25 tidak boleh minus); cuma barisnya yang batal', batal2 && !batal2.hapus.some(function (x) { return x.koleksi === 'produksiKemasan'; }), J(batal2 && batal2.hapus));
+// ---- 5b · karung 50 kg yang dulu dibuat BERKANTONG (tinjauan belah kemasan 10 Des 2026): ½ karung TIDAK mengosongkan karungnya (separuhnya tetap di karung /
+// dituang ke karung bekas) → kantong lama TIDAK kembali ke buku kantong; modal 25 kg = ½ modal 50 kg utuh; batal nota tidak meninggalkan catatan kantong yatim.
+pasok('produksiKemasan', JSON.parse(J(KOTAK.produksiKemasan)).concat([{ id: 'r50', tanggal: '2026-09-12', namaProduk: 'Rantang', ukuranKemasan: 50, jumlahUnit: 2, hppPerUnit: 702500, merkSumber: 'Angsa', kgDipakai: 100,
+  sumberList: [{ merk: 'Angsa', kg: 100 }], kantongJenis: '25kg_kembang', kantongJumlah: 2, batchProduksi: 'r50' }]));
+pasok('stokBahanKemasan', [{ id: 'kb1', tanggal: '2026-09-01', jenis: '25kg_kembang', tipe: 'beli', jumlah: 40, hargaTotal: 100000 }, { id: 'kb2', tanggal: '2026-09-12', jenis: '25kg_kembang', tipe: 'pakai', jumlah: 2, hargaTotal: 0 }]);
+pasok('penjualan', []); pasok('katalogHargaKemasan', JSON.parse(J(KOTAK.katalogHargaKemasan)).concat([{ id: 'rantang_50kg', merk: 'Rantang', ukuran: 50, hargaPerUnit: 760000 }, { id: 'rantang_25kg', merk: 'Rantang', ukuran: 25, hargaPerUnit: 385000 }]));
+var kbSisa = function () { return (hitungStokBahanKemasan()['25kg_kembang'] || {}).sisaPcs; }; var kb0 = kbSisa(), r50a = stokK('Rantang|50');
+var sR = masukSetengah(s0(), 'Rantang|50'); var NR = simpanNota(Object.assign({}, sR, { cara: 'Tunai', uang: 400000 }), W); var DR = NR.dokumen || [];
+var prR = DR.filter(function (d) { return d.koleksi === 'produksiKemasan'; }); var jlR = DR.filter(function (d) { return d.koleksi === 'penjualan'; });
+ok('½ dari karung 50 kg yang dulu BERKANTONG: kiriman TANPA catatan buku kantong (tidak ada kantong lama kembali — karungnya tidak dikosongkan); modal 25 kg = ½ × 702.500 = 351.250 utuh',
+  !NR.tolak && prR.length === 1 && !DR.some(function (d) { return /^stokBahan/.test(d.koleksi); }) && prR[0].data.hppPerUnit === 351250 && jlR.length === 1 && jlR[0].data.hppTotalSaatJual === 351250, J(DR));
+terapkanKeCache(DR); var kb1 = kbSisa();
+var batalR = susunPembatalan(NR.patch.notaTerakhir, 'salah', W);
+ok('batal nota ½ itu: yang dicabut hanya pemecahnya — tidak ada catatan kantong yang tertinggal; buku kantong 25kg_kembang sama sepanjang jalan, Rantang 50 kg kembali utuh',
+  !!batalR && batalR.hapus.some(function (x) { return x.koleksi === 'produksiKemasan'; }) && !batalR.hapus.some(function (x) { return /^stokBahan/.test(x.koleksi); })
+  && (function () { terapkanKeCache(batalR.dokumen); terapkanKeCache(batalR.hapus.map(function (x) { return { koleksi: x.koleksi, hapus: x.id }; })); return kbSisa() === kb0 && kb1 === kb0 && stokK('Rantang|50') === r50a
+    && !ambilBahanKemasan().some(function (d) { return d.tipe === 'kembali'; }); })(), J([kb0, kb1, kbSisa(), batalR && batalR.hapus]));
+pasok('produksiKemasan', JSON.parse(J(KOTAK.produksiKemasan))); pasok('stokBahanKemasan', []); pasok('penjualan', []); pasok('katalogHargaKemasan', JSON.parse(J(KOTAK.katalogHargaKemasan)));
 
 // ---- ASAP DATA TOKO
 // ---- ½ saat MERINCI KARCIS kasir (putaran 28b, owner 28 Sep)
@@ -167,7 +186,10 @@ RUSAK = {
     'rinci karcis ½ tanpa pemecah': ("if (t.setengahDari) { const pc = skPecah(t, wKarcis);", "if (false) { const pc = skPecah(t, wKarcis);"),
     'pemecah rincian bertanggal hari ini, bukan tanggal karcis': ("const wKarcis = Object.assign({}, w, { tanggal: p.tanggal, jam: p.jam || w.jam });", "const wKarcis = w;"),
     'tarik balik rincian tidak mencabut pemecah ½': ("const hapusPecah = skHapusPemecah(grup);", "const hapusPecah = [];"),
-    'pemecah memakai kantong/upah (modal total berubah)': ("upah: '' };\n  const r = susunSimpanAdukan(draf, w, {});", "upah: '1000' };\n  const r = susunSimpanAdukan(draf, w, {});"),
+    'pemecah memakai kantong/upah (modal total berubah)': ("upah: '',\n    kantongTidakKembali: true };\n  const r = susunSimpanAdukan(draf, w, {});", "upah: '1000',\n    kantongTidakKembali: true };\n  const r = susunSimpanAdukan(draf, w, {});"),
+    # tinjauan belah kemasan 10 Des 2026: ½ karung tidak mengosongkan karungnya — kantong lama tidak boleh kembali (dokumen 'kembali' yatim saat nota dibatalkan)
+    '½ karung mengembalikan kantong lama (penanda kantongTidakKembali hilang)': ("upah: '',\n    kantongTidakKembali: true };", "upah: '' };"),
+    'penyusun adukan mengabaikan kantongTidakKembali': ("const kt = st && !masalah && !draf.kantongTidakKembali ? kantongTerakhir(", "const kt = st && !masalah ? kantongTerakhir("),
 }
 
 if __name__ == '__main__':

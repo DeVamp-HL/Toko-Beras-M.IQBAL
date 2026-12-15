@@ -131,9 +131,9 @@ sS = Object.assign(sS, masukkan(Object.assign({}, sS, { pilih: susunRak(sS).kema
 sS = Object.assign(sS, toggleBonus(sS, sS.keranjang[0].id)); sinkronKeranjang(sS);
 var nS = simpanNota(Object.assign({}, sS, { uang: 1e9 }), W); var bS = (nS.dokumen || []).filter(function (x) { return x.koleksi === 'penjualan'; }).map(function (x) { return x.data; });
 var stS = bS.length ? susunStruk(notaDariBaris(bS), stAtur(), {}) : null;
-ok('S: nota 3 dibayar + 1 bonus (jumlahUnit 4, uang 216.000) → struk "3 kemasan × 72.000 Rp216.000" lalu "+1 bonus (gratis)", tidak ada "4 kemasan"',
-  bS.length === 1 && bS[0].jumlahUnit === 4 && bS[0].bonusUnit === 1 && stS && stS.kertas.some(function (t) { return /^  3 kemasan × 72\.000\s+Rp216\.000$/.test(t); })
-  && stS.kertas.some(function (t) { return /^  \+1 bonus \(gratis\)$/.test(t); }) && !stS.kertas.some(function (t) { return /4 kemasan/.test(t); }) && /TOTAL\s+Rp216\.000/.test(stS.teks), stS ? stS.teks : J(nS));
+ok('S: nota 3 dibayar + 1 bonus (jumlahUnit 4, uang 216.000) → struk "3 karung × 72.000 Rp216.000" lalu "+1 karung bonus (gratis)", tidak ada "4 karung" (owner 15 Des: kata kemasan diganti karung)',
+  bS.length === 1 && bS[0].jumlahUnit === 4 && bS[0].bonusUnit === 1 && stS && stS.kertas.some(function (t) { return /^  3 karung × 72\.000\s+Rp216\.000$/.test(t); })
+  && stS.kertas.some(function (t) { return /^  \+1 karung bonus \(gratis\)$/.test(t); }) && !stS.kertas.some(function (t) { return /4 karung|kemasan/.test(t); }) && /TOTAL\s+Rp216\.000/.test(stS.teks), stS ? stS.teks : J(nS));
 print(J({ lulus: lulus, gagal: gagal }));
 """
 
@@ -169,7 +169,7 @@ def muat():
 
 NG = 'baru/js/layar/nego-logika.js'; JL = 'baru/js/layar/jual-logika.js'; AK = 'baru/js/data/akses.js'; STL = 'baru/js/layar/struk-logika.js'
 RUSAK = [
-    ('JLC-3: struk menghitung unit bonus sebagai unit dibayar ("4 kemasan × 54.000")', STL, "return { nilai: Math.max(0, (p.jumlahUnit || 0) - (p.bonusUnit || 0)), satuan: 'kemasan' };", "return { nilai: p.jumlahUnit || 0, satuan: 'kemasan' };"),
+    ('JLC-3: struk menghitung unit bonus sebagai unit dibayar ("4 kemasan × 54.000")', STL, "return { nilai: Math.max(0, (p.jumlahUnit || 0) - (p.bonusUnit || 0)), satuan: 'karung' };", "return { nilai: p.jumlahUnit || 0, satuan: 'karung' };"),
     ('rumus: margin × jatah diabaikan (bonus selalu boleh)', AK, "return margin > 0 && diberi <= margin * Math.min(J, 100) / 100 + 0.5;", "return margin > 0;"),
     ('rumus: nego tidak ikut dihitung (diberikan = katalog × bonus saja)', AK, "const margin = A * (n + b) - M; const diberi = A * (n + b) - H * n;", "const margin = A * (n + b) - M; const diberi = A * b;"),
     ('penjaga kiriman tidak memeriksa bonus', AK, "if (!bonusDalamJatah(d, jatahNego)) t.nego = 1; });", "});"),   # paket 8 Des: bonus diputus per takaran (gabungTakaranKirim)

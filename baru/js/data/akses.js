@@ -8,6 +8,8 @@ import { KOLEKSI } from './koleksi.js';
 import { kpNilaiKiriman, kpNamaBulan } from './kunci-periode.js';
 // paket 8 Des: bonus bebas — satu rumus dengan layar Jual (nego-logika)
 import { bonusBaris, kantongLewatOtomatis } from '../inti/format.js';
+// owner 10 Des 2026: karung bekas gratis dari tablet — satu rumus dengan layar Jual (jual-logika)
+import { lembarKarungGratis, gratisTakSah } from '../inti/format.js';
 
 export const EMAIL_OWNER = 'owner@tokoberasmiqbal.web.app';
 export const EMAIL_KASIR = 'kasir@tokoberasmiqbal.web.app';
@@ -287,13 +289,33 @@ export function gabungTakaranKirim(daftar) {
   return out;
 }
 /**
+ * Owner 10 Des 2026 (karung bekas gratis dari tablet): baris Rp0 di kiriman bukan-owner BUKAN nego hanya bila semuanya karung bekas gratis yang sah
+ * (lembarKarungGratis) dan lembarnya, ditambah yang sudah tercatat di nota hari itu (seluruh toko), masih dalam batas owner. kg = { batas, sudah(tanggal) }
+ * (app.js setelSumberHak: batas = aturanToko/peran.karungGratisHarian, sudah = lembar gratis nota tanggal itu di cache). Tanpa kg = batasnya tidak diketahui
+ * → tidak lolos. Tanda gratis di barang lain / bentuknya salah, atau baris Rp0 tanpa tanda (bukan pengganti retur — itu ditolak tersendiri) = nego.
+ * Pengganti retur dilewati di sini (periksaKiriman menolaknya lebih dulu). → true = bukan nego.
+ */
+export function karungGratisDalamBatas(daftar, kg) {
+  const per = {};
+  for (const d of daftar || []) {
+    if (!d || d.penggantiRetur) continue;
+    const n = lembarKarungGratis(d);
+    if (n > 0) { const tg = String(d.tanggal || ''); per[tg] = (per[tg] || 0) + n; continue; }
+    if (gratisTakSah(d)) return false;
+    if (!(Math.round(Number(d.hargaTotal) || 0) > 0)) return false;   // Rp0 tanpa tanda gratis
+  }
+  const hari = Object.keys(per); if (!hari.length) return true;
+  const K = kg || {}; const batas = Number(K.batas); if (!(isFinite(batas) && batas >= 0)) return false;
+  return hari.every((tg) => { const sudah = typeof K.sudah === 'function' ? Number(K.sudah(tg)) || 0 : Number(K.sudah) || 0; return sudah + per[tg] <= batas; });
+}
+/**
  * audit 39b no. 22: tindakan kisi SS2 yang dijalankan SATU kiriman bukan-owner (dokumen baru saja; update pesanan menumpang notanya).
  * Ada penjualan = nota: jual bon (Kredit, termasuk bayar sebagian) atau jual tunai, + nego bila ada harga ditawar (negoSelisih) atau potongan nota.
  * owner 7 Okt: harga ditawar DALAM jatah orangnya / disetujui owner bukan tindakan nego (negoDalamJatah; jatahNego = jatah akun yang mengirim).
  * Tanpa nota: pelunasan = terima bon · kartu baru = pelanggan baru · wadah literan / buku lahir = isi ulang · produksi & kantong pakai = adukan.
  * Struk & jejak tidak menjalankan tindakan apa pun. Bentuk dokumennya tetap dijaga BUAT_STAF / UBAH_STAF di periksaKiriman.
  */
-export function tindakanKiriman(D, jatahNego) {
+export function tindakanKiriman(D, jatahNego, karungGratis) {
   const baru = (D || []).filter((x) => !x.ada); const t = {}; const ada = (k) => baru.some((x) => x.koleksi === k);
   const jual = baru.filter((x) => x.koleksi === 'penjualan');
   jual.forEach((x) => { const d = x.data || {}; t[String(d.caraBayar || '').toLowerCase() === 'kredit' ? 'jualBon' : 'jualTunai'] = 1;
@@ -301,6 +323,8 @@ export function tindakanKiriman(D, jatahNego) {
   // owner 23 Nov: bonus ikut jatah nego. Paket 8 Des: literan wadah campuran ditulis satu baris per merek asal (takaranId sama) — bonusnya diputus atas SATU takaran
   // (liter, bonus & modal dijumlah), sama dengan putusan di keranjang; tiap pecahan sendiri-sendiri bisa jatuh di luar jatah karena modal merek asalnya beda.
   gabungTakaranKirim(jual.map((x) => x.data || {})).forEach((d) => { if (!bonusDalamJatah(d, jatahNego)) t.nego = 1; });
+  // owner 10 Des 2026: karung bekas gratis dalam batas harian seluruh toko bukan nego; lewat batas / tanda di barang lain / Rp0 tanpa tanda = nego
+  if (jual.length && !karungGratisDalamBatas(jual.map((x) => x.data || {}), karungGratis)) t.nego = 1;
   if (!jual.length && baru.some((x) => x.koleksi === 'piutangMutasi')) t.terimaBon = 1;
   // B3 (rules v10): surat jalan baru = antar (ikut notanya) · surat jalan yang ditandai (update) = terima antar
   if (ada('suratJalan')) t.antar = 1;
@@ -328,6 +352,22 @@ export function tindakanKiriman(D, jatahNego) {
  * Putaran 25: bukan-owner hanya boleh menulis catatan bertanggal bulan berjalan atau bulan lalu SELAMA masa tenggang minimal — di rules tanpa get()
  * (kunciPeriode tidak pernah dibaca untuk bukan-owner), jadi access call tetap 1 per dokumen. Di luar itu: owner yang menulis (ditolak server → daftar ditolak).
  */
+// rules v30 (belah kemasan, owner 10 Des 2026): kantong lama kembali ke bukunya dari adukan bongkar kemasan — bentuk yang boleh ditulis bukan-owner (= stafKembali):
+// tipe 'kembali', jenis berbentuk kantong kemasan <ukuran>kg_<merek> (= d.jenis.matches rules; paper bag, karung bekas, teks bebas ditolak — tinjauan 10 Des),
+// jumlah bilangan bulat 1..100, hargaTotal angka ≥ 0. Atas nama penulisnya (olehUid) dijaga penulis pusat & rules (jujur).
+export const KEMBALI_TIPE_STAF = 'kembali';
+export const KEMBALI_MAKS_JUMLAH = 100;
+export const KEMBALI_JENIS_RX = /^[0-9]{1,3}kg_[a-z0-9_]{1,30}$/;
+// rules v30-2 (karung bekas per merek & ukuran, owner 15 Des 2026): karung bekas yang lahir dari adukan / kembali dari kemasan yang dibongkar — bentuk yang boleh
+// ditulis bukan-owner di stokBahanLiteran (= stafKembaliKB): tipe 'kembali', jenis karungbekas (campur) atau karungbekas_<ukuran>kg_<merek>, jumlah 1..100, hargaTotal ≥ 0.
+export const KEMBALI_KB_RX = /^karungbekas(_[0-9]{1,3}kg_[a-z0-9_]{1,40})?$/;
+export function kembaliSahKB(d) { return !!d && typeof d.jenis === 'string' && KEMBALI_KB_RX.test(d.jenis) && kembaliSah(Object.assign({}, d, { jenis: '1kg_x' })); }
+export function kembaliSah(d) {
+  if (!d || typeof d !== 'object' || d.tipe !== KEMBALI_TIPE_STAF) return false;
+  if (typeof d.jenis !== 'string' || !KEMBALI_JENIS_RX.test(d.jenis)) return false;
+  if (!(typeof d.jumlah === 'number' && Number.isInteger(d.jumlah) && d.jumlah >= 1 && d.jumlah <= KEMBALI_MAKS_JUMLAH)) return false;
+  return typeof d.hargaTotal === 'number' && isFinite(d.hargaTotal) && d.hargaTotal >= 0;
+}
 // rules v19: bentuk dokumen cekGudang yang boleh ditulis bukan-owner (= stafCekGudang). Kolom atribusi penulis pusat ikut boleh.
 export const CEK_GUDANG_KOLOM = ['id', 'tanggal', 'jam', 'minggu', 'cek', 'catatan', 'oleh', 'olehUid', 'operatorId', 'perangkat', 'lokasi'].concat(KOLOM_ATRIBUSI_UBAH);
 export const CEK_GUDANG_HAL = ['timbangan', 'palet', 'bocor', 'lembap', 'kutu'];
@@ -433,7 +473,13 @@ export function periksaKiriman(akun, dokumen, hapus, hakPeran, kini) {
       // rules v27: absen jaga & foto bukti dari tablet — bentuk dicek di sini supaya kiriman yang pasti ditolak server tidak dikirim
       if (x.koleksi === 'jagaLog' && !jagaSah(d)) return { tolak: 'Bentuk absen jaga tidak sah' };
       if (x.koleksi === 'fotoBukti' && !buktiSah(d)) return { tolak: 'Bentuk foto bukti tidak sah — foto ulang' };
-      if ((x.koleksi === 'stokBahanLiteran' || x.koleksi === 'stokBahanKemasan') && d.tipe !== 'pakai') return { tolak: tolakTindakan('hargaBeli') };
+      // rules v30 (belah kemasan, owner 10 Des 2026): kantong lama yang KEMBALI dari adukan bongkar kemasan — tipe 'kembali', jumlah bulat 1..100, hargaTotal ≥ 0
+      // (stafKembali); tipe lain selain pemakaian tetap owner (beli = uang keluar)
+      // (hanya buku kantong KEMASAN — tinjauan 10 Des: buku literan paper bag / karung bekas tidak dibuka untuk staf; 'kembali' di sana = tipe lain → owner)
+      if (x.koleksi === 'stokBahanKemasan' && d.tipe === KEMBALI_TIPE_STAF) { if (!kembaliSah(d)) return { tolak: 'Bentuk catatan kantong kembali tidak sah — susun ulang adukannya' }; }
+      // rules v30-2 (owner 15 Des 2026): karung bekas yang lahir dari adukan / kembali dari kemasan yang dibongkar — buku karung bekas saja (stafKembaliKB)
+      else if (x.koleksi === 'stokBahanLiteran' && d.tipe === KEMBALI_TIPE_STAF) { if (!kembaliSahKB(d)) return { tolak: 'Bentuk catatan karung bekas kembali tidak sah — susun ulang adukannya' }; }
+      else if ((x.koleksi === 'stokBahanLiteran' || x.koleksi === 'stokBahanKemasan') && d.tipe !== 'pakai') return { tolak: tolakTindakan('hargaBeli') };
       // rules v5 (putaran 39): karyawan menulis wadahLiteran hanya takar / karung / karungIsi / cek (aturan wadah & titik samakan isi = owner), batchMasuk hanya batch LAHIR BUKU 0 kg
       if (x.koleksi === 'wadahLiteran' && TIPE_WADAH_STAF.indexOf(String(d.tipe || '')) < 0) return { tolak: tolakTindakan('atur') };
       if (x.koleksi === 'batchMasuk' && !batchLahir(d) && !(P === 'ben' && batchTablet(d) && (hak.kedatangan || 'tidak') === 'sendiri')) return { tolak: tolakTindakan('kedatangan') };
@@ -488,7 +534,7 @@ export function periksaKiriman(akun, dokumen, hapus, hakPeran, kini) {
   }
   // audit 39b no. 22: kisi SS2 DITEGAKKAN di sini (dulu hak hanya memilih kalimat; yang menahan cuma 4 tombol). Tiap tindakan kiriman ini wajib "boleh sendiri"
   // di kisi peran DAN dibuka server (SERVER_BUKA); nego tidak pernah dibuka untuk bukan-owner. Kisi yang diputar owner belum ditegakkan rules (tanpa get()).
-  for (const t of tindakanKiriman(D, hak.jatahNego)) { if (hak[t] !== 'sendiri' || (SERVER_BUKA[t] || []).indexOf(P) < 0) return { tolak: tolakTindakan(t) }; }
+  for (const t of tindakanKiriman(D, hak.jatahNego, hak.karungGratis)) { if (hak[t] !== 'sendiri' || (SERVER_BUKA[t] || []).indexOf(P) < 0) return { tolak: tolakTindakan(t) }; }
   // putaran 25: hanya bulan berjalan / bulan lalu dalam masa tenggang minimal (rules tglStaf(), tanpa get()); dinilai SESUDAH hak, supaya kalimat hak tetap yang tampil
   const lewat = kpNilaiKiriman(D.map((x) => ({ koleksi: x.koleksi, data: x.data, lama: x.lama })), null, kini || new Date(Date.now())).lewatTenggang;
   if (lewat.length) return { tolak: 'Catatan bertanggal ' + kpNamaBulan(lewat[0].bulan) + ' sudah lewat masa tenggang — hanya owner yang bisa mencatatnya sekarang' };

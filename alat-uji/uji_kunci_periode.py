@@ -25,7 +25,8 @@ _M = uji_laporan_baru.MODUL + ['baru/js/layar/stok-logika.js', 'baru/js/layar/va
                                 'baru/js/layar/grosir-ecer-logika.js',   # owner 24 Nov 2026: rekap Harian & tutup hari memakai grosir-ecer-logika
                                 'baru/js/layar/berat-asli-logika.js',   # Tahap 6 (owner 25 Nov 2026): berat asli karung per kedatangan (Barang masuk, Jual, Cocokkan)
                                 'baru/js/layar/kelas-het-logika.js',   # paket P5 (owner 27 Nov 2026): pemeriksa oplos Adukan (modul daun)
-                                'baru/js/layar/umur-lapisan-logika.js']   # paket E (SBW-2, 3 Des 2026): lapisan umur stok & tanggal masuk asal saldo pembuka (modul daun)
+                                'baru/js/layar/umur-lapisan-logika.js',   # paket E (SBW-2, 3 Des 2026): lapisan umur stok & tanggal masuk asal saldo pembuka (modul daun)
+                                'baru/js/layar/karung-bekas-logika.js']   # owner 15 Des 2026: karung bekas per merek & ukuran (rak Wadah, adukan, kelahiran)
 MODUL = [m for i, m in enumerate(_M) if m not in _M[:i]]
 JAM_TETAP = "var __KINI = new Date('2026-09-24T10:00:00+07:00').getTime(); Date.now = function () { return __KINI; };\n"
 
@@ -236,7 +237,7 @@ tulisBertahap('uji bertahap', besar.concat(besar.map(function (d) { return { kol
 drainMicrotasks(); var tertunda = bertahapTertunda(); lanjutkanBertahap().then(function (r) { hasilLanjut = r; }); drainMicrotasks(); pada('2026-09-24T10:00:00+07:00'); setelPenulis(null);
 ok('kirim bertahap: kemajuan tersimpan SEBELUM potongan berikutnya dikirim (tab ditutup di tengah = bisa dilanjutkan); terputus di potongan 2 → berhenti (1 dari 3); dilanjutkan → potongan 2 & 3 terkirim, TIDAK ada yang dikirim dua kali; rencana dihapus sesudah selesai',
   !!hasilBT && hasilBT.gagal && diTengah && diTengah.sudah === 1 && tertunda && tertunda.sudah === 1 && tertunda.total === 3 && !!hasilLanjut && hasilLanjut.ok && terkirim.length === 3 && new Set(terkirim).size === 3 && bertahapTertunda() === null, J([hasilBT, tertunda, hasilLanjut, terkirim.length]));
-var nStaf = [{ koleksi: 'penjualan', data: { id: 'sb1', tanggal: '2026-08-31', caraBayar: 'Tunai' }, ada: false, lama: null }];
+var nStaf = [{ koleksi: 'penjualan', data: { id: 'sb1', tanggal: '2026-08-31', caraBayar: 'Tunai', hargaTotal: 72000 }, ada: false, lama: null }];   // owner 10 Des 2026: nota staf ber-uang (baris Rp0 tanpa tanda = nego, akses.js)
 var hakBen = { jualTunai: 'sendiri' };   // audit 39b no. 22: penjaga menegakkan kisi — {} = tidak boleh apa pun
 pada('2026-09-03T21:00:00+07:00'); var st1 = periksaKiriman(BEN, nStaf, [], hakBen, kini()); pada('2026-09-04T09:00:00+07:00'); var st2 = periksaKiriman(BEN, nStaf, [], hakBen, kini()); pada('2026-09-24T10:00:00+07:00');
 ok('bukan-owner: nota bertanggal 31 Agu yang tiba 3 Sep malam (masa tenggang) → boleh, 1 access call per dokumen; tiba 4 Sep → ditolak di perangkat ("lewat masa tenggang — owner yang mencatat"), rules tanpa get() kunci',

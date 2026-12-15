@@ -281,8 +281,8 @@ var bT5 = masuk('literan', 'Angsa', 7);
 var nT = susunNotaDokumen(Object.assign({}, s, { uang: 3e6 }), W); terapkanKeCache(nT.dokumen);
 var stT = susunStruk(notaDari({ trxId: nT.trxId }), stAtur(), { kertas: 80 }).teks;
 ok('T1: struk literan berbonus: "10 L × 13.500" (yang DIBAYAR) + "+2 L bonus (gratis)" + "Kantong Kembang 10 kg (gratis)"', /10 L × 13\.500/.test(stT) && /\+2 L bonus \(gratis\)/.test(stT) && /Kantong Kembang 10 kg \(gratis\)/.test(stT), stT);
-ok('T2: struk karung "2 karung × 690.000" + "+1 karung bonus (gratis)"; kemasan "3 kemasan × 72.000" + "+2 bonus (gratis)" (dulu jumlah fisik tanpa harga satuan)',
-  /2 karung × 690\.000/.test(stT) && /\+1 karung bonus \(gratis\)/.test(stT) && /3 kemasan × 72\.000/.test(stT) && /\+2 bonus \(gratis\)/.test(stT), stT);
+ok('T2: struk karung "2 karung × 690.000" + "+1 karung bonus (gratis)"; kemasan "3 karung × 72.000" + "+2 karung bonus (gratis)" (owner 15 Des: kata kemasan diganti karung; dulu jumlah fisik tanpa harga satuan)',
+  /2 karung × 690\.000/.test(stT) && /\+1 karung bonus \(gratis\)/.test(stT) && /3 karung × 72\.000/.test(stT) && /\+2 karung bonus \(gratis\)/.test(stT) && !/kemasan/.test(stT), stT);
 ok('T3: kantong DIJUAL = baris struk sendiri berharga ("Kantong Kembang 5 kg", 2 lembar × 2.000); kantong OTOMATIS (paper bag) tidak ditulis — struk bawaan tidak berubah; tepat 4 baris "(gratis)"',
   /Kantong Kembang 5 kg/.test(stT) && /2 lembar × 2\.000/.test(stT) && !/Paper bag/.test(stT) && (stT.match(/\(gratis\)/g) || []).length === 4, stT);
 var gT = gabungTakaran(dokP(nT));
@@ -950,8 +950,8 @@ RUSAK = [
     ('kantong gratis tidak masuk HPP (literan langsung)', JL, "hppTotalSaatJual: modalBarisKarung(chip, totalKg, sudahKg) + biayaK, kemasanLiteran: jenisK,", "hppTotalSaatJual: modalBarisKarung(chip, totalKg, sudahKg), kemasanLiteran: jenisK,"),
     ('kantong gratis tidak masuk HPP (literan wadah)', JL, "a + hppKeluar(stok[x.merk], x.kg, sudahPer(x.merk)), 0)) + biayaK; }", "a + hppKeluar(stok[x.merk], x.kg, sudahPer(x.merk)), 0)); }"),   # SBW-3: modal literan wadah FIFO per isi ulang
     ('kantong kemasan dipotong dari buku literan', JL, "dokumen.push({ koleksi: koleksiKantongLiteran(d.kemasanLiteran), data:", "dokumen.push({ koleksi: 'stokBahanLiteran', data:"),
-    ('pilihan kantong cuma paper bag & karung bekas', WJ, "filter((d) => d.koleksi === 'stokBahanLiteran' || stokWadah(d.jenis).sisaBuku > 0)", "filter((d) => d.koleksi === 'stokBahanLiteran')"),
-    ('pilihan kantong ikut menampilkan buku kosong', WJ, "filter((d) => d.koleksi === 'stokBahanLiteran' || stokWadah(d.jenis).sisaBuku > 0)", "filter((d) => true)"),
+    ('pilihan kantong cuma paper bag & karung bekas', WJ, "filter((d) => (d.koleksi === 'stokBahanLiteran' && !(kbAdalah(d.jenis) && d.jenis !== KB_CAMPUR)) || stokWadah(d.jenis).sisaBuku > 0)", "filter((d) => d.koleksi === 'stokBahanLiteran')"),   # owner 15 Des: + karung bekas per merek bersisa
+    ('pilihan kantong ikut menampilkan buku kosong', WJ, "filter((d) => (d.koleksi === 'stokBahanLiteran' && !(kbAdalah(d.jenis) && d.jenis !== KB_CAMPUR)) || stokWadah(d.jenis).sisaBuku > 0)", "filter((d) => true)"),
     ('lembar Kantong: sisa buku paper bag DIJUAL tidak dihitung', WJ, "sisaDijual: bebasWadah(d.jenis, dp),", "sisaDijual: null,"),
     ('lembar Kantong: keterangan sisa buku mengabaikan cara Dijual', WJ, "const n = d ? (dijual ? d.sisaDijual : d.sisa) : null;", "const n = d ? d.sisa : null;"),
     ('kantong kemasan gratis tidak dibatasi buku', JL, "if (kantongDibatasi(jenis) || pilih.dijual) {", "if (pilih.dijual) {"),
@@ -965,7 +965,7 @@ RUSAK = [
     ('kolom layar kantong bocor ke nota', JL, "'hargaPas', 'kantongPilih', 'kantongUntuk'];", "'hargaPas'];"),   # JI-6: hargaPas di depan kolom kantong
     ('kantong pilihan tidak dicek ulang saat mencatat', JL, "if (b.trx.kantongDipilih && kantongDibatasi(b.trx.kemasanLiteran)) {", "if (false) {"),
     ('kantong pilihan hilang saat baris dibangun ulang', JL, "bonusLiter: t.bonusLiter || 0, bonusKarung: t.bonusKarung || 0, kantong: t.kantongPilih, kantongUntuk", "bonusLiter: t.bonusLiter || 0, bonusKarung: t.bonusKarung || 0, kantongUntuk"),
-    ('ikatan kantong dijual hilang saat baris dibangun ulang (benderaBaris)', JL, "kantong: t.kantongPilih, kantongUntuk: t.kantongUntuk }", "kantong: t.kantongPilih }"),
+    ('ikatan kantong dijual hilang saat baris dibangun ulang (benderaBaris)', JL, "kantong: t.kantongPilih, kantongUntuk: t.kantongUntuk, sisaSetengahKg:", "kantong: t.kantongPilih, sisaSetengahKg:"),   # owner 15 Des: + sisaSetengahKg
     ('ikatan kantong dijual hilang saat baris dibangun ulang (bangunBaris)', JL, "    if (e.kantongUntuk) t.kantongUntuk = e.kantongUntuk;\n", ""),
     ('lembar kantong dijual diubah di baris wadahnya, pilihan literannya basi', JL, "induk && x.id === induk ? kantongDijualLembar(x, baru.jumlahUnit) : x)), kabar: '' };", "x)), kabar: '' };"),
     ('kantong di semua pecahan wadah (dipotong dua kali)', JL, "delete r.jumlahKemasanLiteranDipakai; delete r.kantongDipilih; delete r.biayaKantongOtomatis; }", "}"),
@@ -1006,7 +1006,8 @@ RUSAK = [
     ('struk tanpa kantong pilihan', SL, "const kt = stKantongTeks(p); if (kt)", "const kt = ''; if (kt)"),
     ('struk ikut menulis kantong otomatis (struk bawaan berubah)', SL, "if (!p || (p.jenis !== 'literan' && p.jenis !== 'karung') || !p.kantongDipilih || !p.kemasanLiteran) return '';", "if (!p || (p.jenis !== 'literan' && p.jenis !== 'karung') || !p.kemasanLiteran) return '';"),
     ('nama kantong struk beda dari layar (gabungan lama)', SL, " + (/\\(gabungan lama\\)$/.test(String(lb)) ? ' (gabungan lama)' : '');", ";"),
-    ('bonus karung disebut liter', SL, "p.jenis === 'karung' && Number(p.bonusKarung) > 0 ? ' karung' : ' L';", "' L';"),
+    ('bonus karung disebut liter', SL, "(p.jenis === 'karung' && Number(p.bonusKarung) > 0) ? ' karung' : ' L';", "false ? ' karung' : ' L';"),
+    ('15 Des: bonus kemasan tanpa kata karung lagi', SL, "const sat = p.jenis === 'kemasan' || (p.jenis", "const sat = p.jenis === 'kemasan' ? '' : (p.jenis"),
     ('Riwayat tanpa bonus & kantong', 'baru/js/layar/riwayat-logika.js', "const ekor = (bn ? ' · ' + bn.teks : '') + (stKantongTeks(p) ? ' · ' + stKantongTeks(p) : '');", "const ekor = '';"),
     # ---- batal, karcis, retur (A4)
     ('batal nota mencabut kantong pilihan dari buku literan', JL, "const hapus = baris.filter(barisBerkantong).map((p) => ({ koleksi: koleksiKantongLiteran(p.kemasanLiteran), id: p.id + 1 }));", "const hapus = baris.filter(barisBerkantong).map((p) => ({ koleksi: 'stokBahanLiteran', id: p.id + 1 }));"),

@@ -1041,7 +1041,7 @@ if __name__ == '__main__':
             'no.7: susut tanpa beras keluar sama sekali digambar 100% (bukan tanpaJual)': js.replace("const susutPct = ukur && alir > 0 ?", "const susutPct = ukur && alir + g.susutKg > 0 ?"),
             'no.7: se-toko ikut menjumlah beras yang diaduk/ditakar (dihitung dua kali)': js.replace("const kgJual = merek.reduce((a, g) => a + g.kgDicocok, 0);", "const kgJual = merek.reduce((a, g) => a + g.kgDicocok + g.kgKeluarDicocok, 0);"),
             'B4 betulkan: pencarian Laporan › Nota memakai nama struk saja (ketikan "kembang 25" tidak menemukan kemasan 25 kg)': js.replace("+ N.baris.map(namaBarisCari).join(', ')).toLowerCase()", "+ N.baris.map(namaBaris).join(', ')).toLowerCase()"),
-            'B4 betulkan: teks cari tanpa bentuk lama kemasan 50/25 kg': js.replace("ST_UKURAN_KARUNG.indexOf(Number(p.ukuranKemasan)) >= 0 ? n + ' ' + (p.namaProduk", "false ? n + ' ' + (p.namaProduk"),
+            'B4 betulkan: teks cari tanpa bentuk lama kemasan (owner 15 Des: semua ukuran)': js.replace("return p.jenis === 'kemasan' && Number(p.ukuranKemasan) > 0 ? n + ' ' + (p.namaProduk", "return false ? n + ' ' + (p.namaProduk"),
             'no.8: kg bersih negatif (kg kembali > kg di nota) dipakai apa adanya': js.replace("const returLebih = !g.gabungan && g.kgKembali > 0 && kg <= 0;", "const returLebih = false;"),
         }
         for nama, isi in rusak.items():

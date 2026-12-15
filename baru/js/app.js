@@ -14,7 +14,8 @@ import { dengarkan, sumberData, tulisDokumen, dokDiCache, ingatPerVersi, cacheMe
 import { bolehLayar, bisaBekerja, teksMasukSebagai } from './data/akses.js';
 import { ssAtur, ssHakTablet, ssSerahLaci } from './layar/sistem-logika.js';
 // owner 7 Okt (JS2-C): jatah nego akun yang masuk ikut ke penjaga kiriman
-import { ngJatah } from './layar/nego-logika.js';
+import { ngJatah, ngAtur } from './layar/nego-logika.js';
+import { lembarGratisTercatat } from './layar/wadah-jual-logika.js';   // owner 10 Des 2026: karung bekas gratis — batas harian seluruh toko untuk penjaga kiriman
 import { terkunci, setelKunci } from './inti/kunci.js';
 import { kalimatKeranjangKeluar } from './layar/jual-logika.js';
 // owner 26 Nov 2026 (rules v23): ringkasan cek bon dari HP ditulis ulang dari perangkat owner
@@ -123,7 +124,7 @@ function segarkanUang() { try { fb.setelDataUang(rtBukaUang(akunKini()) || intip
 // owner 22 Nov 2026: intip uang = jari owner membuka Ringkas sementara saat orang lain jaga (syaratnya dinilai ulang tiap kali: orang berganti / sidik jari mati = tertutup)
 function intipAktif() { return _intip && SJ.sjBolehIntip(akunKini(), sjLokal(), akunAsli()); }
 fb.setelAkunEfektif((a) => { const e = akunKini(); return e && e.uid === a.uid && e.operatorId ? e : null; });
-fb.setelSumberHak(() => { const a = akunKini(); if (!a || !a.peran || a.peran === 'owner') return {}; try { return Object.assign({}, (ssAtur('peran').hak || {})[a.peran] || {}, { jatahNego: ngJatah(a) }); } catch (e) { return {}; } });
+fb.setelSumberHak(() => { const a = akunKini(); if (!a || !a.peran || a.peran === 'owner') return {}; try { return Object.assign({}, (ssAtur('peran').hak || {})[a.peran] || {}, { jatahNego: ngJatah(a) }, { karungGratis: { batas: ngAtur().karungGratis, sudah: lembarGratisTercatat } }); } catch (e) { return {}; } });
 
 // Kelas gelap juga di <html>: Safari iOS 26/27 mewarnai daerah poni/jam dari warna dasar & color-scheme elemen akar,
 // bukan dari theme-color — tanpa ini poninya putih di mode gelap. theme-color ikut diganti untuk peramban lain.

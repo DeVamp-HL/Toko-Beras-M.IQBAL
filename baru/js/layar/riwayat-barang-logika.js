@@ -23,6 +23,8 @@ import { tanggalPendek, RP } from '../inti/format.js';
 import { hitunganFisik } from './jual-logika.js';
 import { petaTempat } from './stok-tempat-logika.js';
 import { ssStokLokasi } from './sistem-logika.js';
+// owner 15 Des 2026: karung bekas per merek & ukuran
+import { kbAdalah, kbLabel } from './karung-bekas-logika.js';
 
 const rbJam = (j) => String(j || '').slice(0, 5);
 const rbB2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
@@ -55,11 +57,11 @@ export function rbPengaruh(koleksi, d) {
     if (d.merkTujuan) t('K|' + d.merkTujuan, (Number(d.ukuranKemasan) || 0) * (Number(d.jumlahUnit) || 0));
   } else if (koleksi === 'penyesuaianStok' && d.merk) t('K|' + d.merk, Number(d.selisihKg) || 0);
   else if (koleksi === 'penyesuaianKemasan') t(rbBukuKemasan(d.namaProduk, d.ukuranKemasan), Number(d.selisihUnit) || 0);
-  else if ((koleksi === 'stokBahanLiteran' || koleksi === 'stokBahanKemasan') && d.tipe === 'opname') t(rbBukuBahan(koleksi, d.jenis), Number(d.jumlah) || 0);
+  else if ((koleksi === 'stokBahanLiteran' || koleksi === 'stokBahanKemasan') && (d.tipe === 'opname' || (d.tipe === 'saldoAwal' && d.nilaiKarungBekas))) t(rbBukuBahan(koleksi, d.jenis), Number(d.jumlah) || 0);   // owner 15 Des: penyetel harga buku baru (+1 −1)
   return e;
 }
 const rbJumlahPengaruh = (A) => { const e = {}; A.forEach((x) => { const p = rbPengaruh(x.koleksi, x.data); Object.keys(p).forEach((k) => { e[k] = rbB2((e[k] || 0) + p[k]); }); }); Object.keys(e).forEach((k) => { if (Math.abs(e[k]) < 0.005) delete e[k]; }); return e; };
-const rbNamaBuku = (bk) => { const i = bk.indexOf('|'); const j = bk.slice(0, i), n = bk.slice(i + 1); return j === 'BL' && n === 'karungbekas' ? 'karung bekas' : n; };
+const rbNamaBuku = (bk) => { const i = bk.indexOf('|'); const j = bk.slice(0, i), n = bk.slice(i + 1); return j === 'BL' && n === 'karungbekas' ? 'karung bekas' : j === 'BL' && /^karungbekas_/.test(n) ? kbLabel(n).replace(/^Karung/, 'karung') : n; };   // owner 15 Des: per merek & ukuran
 const rbSatuan = (bk) => (/^K\|/.test(bk) ? 'kg' : /^P\|/.test(bk) ? 'unit' : 'lembar');
 const rbTeksJumlah = (bk, n) => (n > 0 ? '+' : '−') + rbAngka(n) + ' ' + rbSatuan(bk);
 export const rbTeksPengaruh = (e) => Object.keys(e).sort().map((k) => rbNamaBuku(k) + ' ' + rbTeksJumlah(k, e[k])).join(' · ');
@@ -131,8 +133,12 @@ function rbSusunHari(iso) {
   const ambil = (k, d) => { diambil[kk(k, d)] = true; return { koleksi: k, data: d }; };
   const out = []; const tambah = (jenis, A, sebab) => out.push({ jenis, anggota: A, sebab: sebab || '' });
   const wl = H.wadahLiteran, pr = H.produksiKemasan, py = H.penyesuaianStok, bl = H.stokBahanLiteran;
-  const kbDari = (ids) => bl.filter((b) => bebas('stokBahanLiteran', b) && b.jenis === 'karungbekas' && b.dariId !== undefined && ids.indexOf(String(b.dariId)) >= 0);
-  const kbKolam = (merk, acuan) => bl.filter((b) => bebas('stokBahanLiteran', b) && b.jenis === 'karungbekas' && b.lahirKarungBekas && String(b.kolam || '') === String(merk) && rbSeKiriman(b, acuan));
+  // owner 15 Des 2026: karung adukan yang habis kembali ke buku KANTONG KEMASAN (stokBahanKemasan bertanda bukuKantong) — ikut dicabut bersama kirimannya
+  const bkK = (H.stokBahanKemasan || []).filter((b) => b.bukuKantong && b.lahirKarungBekas); const kolB = (b) => (b.bukuKantong ? 'stokBahanKemasan' : 'stokBahanLiteran');
+  const kbDari = (ids) => bl.filter((b) => bebas('stokBahanLiteran', b) && kbAdalah(b.jenis) && b.dariId !== undefined && ids.indexOf(String(b.dariId)) >= 0)
+    .concat(bkK.filter((b) => bebas('stokBahanKemasan', b) && b.dariId !== undefined && ids.indexOf(String(b.dariId)) >= 0));
+  const kbKolam = (merk, acuan) => bl.filter((b) => bebas('stokBahanLiteran', b) && kbAdalah(b.jenis) && b.lahirKarungBekas && String(b.kolam || '') === String(merk) && rbSeKiriman(b, acuan))
+    .concat(bkK.filter((b) => bebas('stokBahanKemasan', b) && String(b.kolam || '') === String(merk) && rbSeKiriman(b, acuan)));
   const pindah = (acuan, syarat) => pr.filter((p) => bebas('produksiKemasan', p) && p.jadiKarungUtuh && p.dariTakar && rbSeKiriman(p, acuan) && syarat(p));
   const karung = (acuan, syarat) => wl.filter((k) => bebas('wadahLiteran', k) && k.tipe === 'karung' && rbSeKiriman(k, acuan) && syarat(k));
 
@@ -147,7 +153,7 @@ function rbSusunHari(iso) {
     pindah(T, (p) => String(p.takarId || '') === String(T.id) || String(T.produksiId || '') === String(p.id) || (!!p.bukaKarung && String(p.bukaKarung) === W && asal.indexOf(String(p.merkAsal || '')) >= 0))
       .forEach((p) => { A.push(ambil('produksiKemasan', p)); ids.push(String(p.id)); });
     karung(T, (k) => (k.produksiId !== undefined && ids.indexOf(String(k.produksiId)) >= 0) || (!!k.otomatis && (String(k.wadah || '') === W || asal.indexOf(String(k.merk || '')) >= 0))).forEach((k) => A.push(ambil('wadahLiteran', k)));
-    kbDari([String(T.id)].concat(A.filter((x) => x.koleksi === 'wadahLiteran').map((x) => String(x.data.id)))).forEach((b) => A.push(ambil('stokBahanLiteran', b)));
+    kbDari([String(T.id)].concat(A.filter((x) => x.koleksi === 'wadahLiteran').map((x) => String(x.data.id)))).forEach((b) => A.push(ambil(kolB(b), b)));
     tambah(T.tuangBalik ? 'tuangBalik' : 'takar', A);
   });
   // bongkar wadah: titik isi 0 + penyesuaian susut/lebih + pindah ke karung wadah + catatan karungnya
@@ -167,20 +173,20 @@ function rbSusunHari(iso) {
   // buka karung dari tumpukan (tanpa isi ulang): pindah buku + catatan karungnya + karung bekas
   pr.filter((p) => p.bukaKarung && bebas('produksiKemasan', p)).forEach((B) => { const A = [ambil('produksiKemasan', B)];
     karung(B, (k) => String(k.produksiId || '') === String(B.id)).forEach((k) => A.push(ambil('wadahLiteran', k)));
-    kbDari(A.filter((x) => x.koleksi === 'wadahLiteran').map((x) => String(x.data.id))).forEach((b) => A.push(ambil('stokBahanLiteran', b))); tambah('buka', A); });
+    kbDari(A.filter((x) => x.koleksi === 'wadahLiteran').map((x) => String(x.data.id))).forEach((b) => A.push(ambil(kolB(b), b))); tambah('buka', A); });
   // cocokkan: karung terbuka dulu (penyesuaian bermerek karung itu), lalu wadah (penyesuaian bagian wadah sisanya)
   wl.filter((d) => d.tipe === 'karungIsi' && d.dariCocok && bebas('wadahLiteran', d)).forEach((KI) => { const A = [ambil('wadahLiteran', KI)];
     py.forEach((p) => { if (bebas('penyesuaianStok', p) && p.bagian === 'wadah' && String(p.merk || '') === String(KI.merk || '') && rbSeKiriman(p, KI)) A.push(ambil('penyesuaianStok', p)); });
-    kbKolam(KI.merk, KI).forEach((b) => A.push(ambil('stokBahanLiteran', b))); tambah('cocokKarung', A); });
+    kbKolam(KI.merk, KI).forEach((b) => A.push(ambil(kolB(b), b))); tambah('cocokKarung', A); });
   wl.filter((d) => d.tipe === 'isi' && d.dariCocok && bebas('wadahLiteran', d)).forEach((I) => { const W = String(I.wadah || ''); const A = [ambil('wadahLiteran', I)];
     py.forEach((p) => { if (bebas('penyesuaianStok', p) && p.bagian === 'wadah' && String(p.wadah || '') === W && rbSeKiriman(p, I)) A.push(ambil('penyesuaianStok', p)); });
     tambah('cocokWadah', A); });
   // karung terbuka: habis / dikembalikan / catat isinya (Jual & Stok) + karung bekas
   wl.filter((d) => d.tipe === 'karungIsi' && bebas('wadahLiteran', d)).forEach((KI) => { const A = [ambil('wadahLiteran', KI)];
     py.forEach((p) => { if (bebas('penyesuaianStok', p) && String(p.merk || '') === String(KI.merk || '') && Number(p.kgFisik) === 0 && rbSeKiriman(p, KI)) A.push(ambil('penyesuaianStok', p)); });
-    kbDari([String(KI.id)]).concat(kbKolam(KI.merk, KI)).forEach((b) => { if (bebas('stokBahanLiteran', b)) A.push(ambil('stokBahanLiteran', b)); }); tambah('karungIsi', A); });
+    kbDari([String(KI.id)]).concat(kbKolam(KI.merk, KI)).forEach((b) => { if (bebas(kolB(b), b)) A.push(ambil(kolB(b), b)); }); tambah('karungIsi', A); });
   wl.filter((d) => d.tipe === 'karung' && bebas('wadahLiteran', d)).forEach((K) => { const A = [ambil('wadahLiteran', K)];
-    kbDari([String(K.id)]).forEach((b) => A.push(ambil('stokBahanLiteran', b))); tambah('karung', A); });
+    kbDari([String(K.id)]).forEach((b) => A.push(ambil(kolB(b), b))); tambah('karung', A); });
   wl.filter((d) => d.tipe === 'isi' && bebas('wadahLiteran', d)).forEach((I) => tambah('isi', [ambil('wadahLiteran', I)]));
   wl.filter((d) => bebas('wadahLiteran', d)).forEach((d) => tambah('setelan', [ambil('wadahLiteran', d)], RB_SEBAB.setelan));
   // penyesuaian stok sisanya

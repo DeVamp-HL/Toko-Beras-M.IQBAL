@@ -17,11 +17,15 @@ import { RP } from '../inti/format.js';
 import { bonusDalamBatas } from '../data/akses.js';
 // paket 8 Des: bonus bebas — rumus satu dengan penjaga kiriman
 import { bonusBaris } from '../inti/format.js';
+// owner 10 Des 2026: batas karung bekas gratis per hari (setelan owner di dokumen yang sama dengan jatah nego)
+import { batasKarungGratis } from '../inti/format.js';
 // B1: nego di atas harga pelanggan bertingkat
 import { htHarga, htKgBarang } from './harga-tingkat-logika.js';
 
 // owner 7 Okt: bawaan = angka rancangan JS2 (owner 100 tetap, Ben 50, karyawan giliran 0, owner boleh di bawah modal dengan alasan, langkah Rp500)
-export const NG_BAWAAN = { ben: 50, karyawan: 0, langkah: 500, bawahModal: ['owner'], naikCepat: [5000, 10000] };   // naikCepat: owner 5 Des 2026, Rp per karung 50 kg
+export const NG_BAWAAN = { ben: 50, karyawan: 0, langkah: 500, bawahModal: ['owner'], naikCepat: [5000, 10000], karungGratis: 5, sisaSetengah: 20 };   // sisaSetengah: owner 15 Des 2026, kg   // naikCepat: owner 5 Des 2026, Rp per karung 50 kg
+// karungGratis (owner 10 Des 2026): lembar karung bekas gratis per hari, seluruh toko — angka SAMA dengan KARUNG_GRATIS_BAWAAN (inti/format.js, dijaga
+// uji_karung_bekas_gratis.py); ditulis angka di sini karena konstanta modul lain belum tentu terbaca saat bundel uji memuat baris ini
 export const NG_JATAH_OWNER = 100;
 // kolom nego yang dibawa baris keranjang & ditulis ke dokumen penjualan (selain nego + negoSelisih yang sudah ada sejak putaran 2)
 export const NG_KOLOM = ['negoStatus', 'negoBatas', 'negoJatah', 'negoAlasan', 'negoSetujuId'];
@@ -42,6 +46,9 @@ export function ngAtur() {
   return { jatah: { owner: NG_JATAH_OWNER, ben: ngPersen(d.jatahBen, NG_BAWAAN.ben), karyawan: ngPersen(d.jatahKaryawan, NG_BAWAAN.karyawan) }, jatahAkun,
     bawahModal: Array.isArray(d.bawahModal) ? d.bawahModal.map(String) : NG_BAWAAN.bawahModal.slice(),
     langkah: Number(d.langkahNego) > 0 ? Math.round(Number(d.langkahNego)) : NG_BAWAAN.langkah,
+    karungGratis: batasKarungGratis(d),   // owner 10 Des 2026: karung bekas gratis per hari, seluruh toko (0 = staf tidak boleh)
+    // owner 15 Des 2026 (Catatan sistem): sisa buku karung di bawah ½ karung (susut pemasok, mis. 24 kg) boleh dijual ½ karung bila ≥ angka ini (kg, 1–25)
+    sisaSetengahKg: Number(d.sisaSetengahKg) >= 1 && Number(d.sisaSetengahKg) <= 25 ? Number(d.sisaSetengahKg) : NG_BAWAAN.sisaSetengah,
     naikCepat: [1, 2].map((i, k) => { const v = d['naikCepat' + i]; return v === undefined || v === null || v === '' || !(Number(v) >= 0) ? NG_BAWAAN.naikCepat[k] : Math.round(Number(v)); }) };
 }
 /**

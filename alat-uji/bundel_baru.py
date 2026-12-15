@@ -240,8 +240,16 @@ NT_PEMAKAI = ('struk-logika.js', 'bon-logika.js', 'bon-publik-logika.js', 'pelan
               'pesanan-logika.js', 'pesanan-panel.js', 'gudang-logika.js', 'dasbor-logika.js', 'tugas-staf-logika.js', 'arsip-logika.js')   # B2 betulkan: pesanan, jadwal & uang muka baru ditulis atas nama tercatat (ntSimpan); panel Pesanan menggambar nama tampil
 
 
+# owner 15 Des 2026: karung bekas per merek & ukuran — karung-bekas-logika.js (membaca mesin beku & data/toko.js saja) dipakai wadah-bernama (kelahiran),
+# stok-adukan (kantong hasil & karung bekas dari bahan), wadah-jual (rak per merek), struk & riwayat barang. Ikut OTOMATIS (sekali, di belakang) bila pemakainya ada.
+KB_MODUL = 'baru/js/layar/karung-bekas-logika.js'
+KB_PEMAKAI = ('wadah-bernama-logika.js', 'stok-adukan-logika.js', 'wadah-jual-logika.js', 'struk-logika.js', 'riwayat-barang-logika.js', 'jual-logika.js', 'stok-catat-logika.js', 'gudang-logika.js', 'tutup-buku-logika.js')
+
+
 def lengkapi(daftar):
     d = list(daftar)
+    if any(os.path.basename(x) in KB_PEMAKAI for x in d) and not any(x.endswith('karung-bekas-logika.js') for x in d):
+        d.append(KB_MODUL)
     if any(os.path.basename(x) in UG_PEMAKAI for x in d) and not any(x.endswith('uang-logika.js') for x in d):
         for m in UG_MODUL:
             if not any(x.endswith(os.path.basename(m)) for x in d): d.append(m)

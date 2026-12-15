@@ -30,6 +30,8 @@ import { sgPesananRp } from './stok-pantau-logika.js';
 import { lbRingkasKemasan } from './label-logika.js';
 // paket P3 (owner 27 Nov 2026, sensus B129): nota "jual dulu, tandai untuk dicocokkan" yang belum tuntas — satu sumber dengan pita Jual & kartu Gudang (jual-logika)
 import { notaTembusBelumCocok } from './jual-logika.js';
+// owner 15 Des 2026: karung bekas per merek & ukuran (nama buku di Tugas gudang)
+import { kbLabel } from './karung-bekas-logika.js';
 
 export const GD_TOP = 10;
 export const GD_JENIS_STOK = { beras: 'Beras (karung & wadah)', kemasan: 'Kemasan jadi', kantong: 'Kantong & paper bag' };
@@ -69,7 +71,7 @@ export function gdMinus(kini, o) {
       rp: v > 0 ? Math.round(s.sisaUnit * v) : 0, dinilai: v > 0, jalan: 'hitung kemasannya di Stok › Cocokkan › kemasan, atau catat adukan yang terlupa', tujuan: { ke: 'stok', lembar: 'cocok' } }); });
   [[hitungStokBahanKemasan(iso), 'hppPerPcs', 'kantong kemasan'], [hitungStokBahanLiteran(iso), 'hargaPerPcs', 'kantong literan']].forEach(([P, kol, jenis]) => Object.keys(P).forEach((j) => {
     const s = P[j].sisaPcs; if (!(s < -0.001)) return; const v = Number(P[j][kol]) || 0;
-    d.push({ jenis: 'kantong', kunci: j, nama: labelBahan(j), wadah: false, jumlah: s, satuan: 'lembar', teksJumlah: ANGKA(s) + ' lembar', nilai: v, rp: v > 0 ? Math.round(s * v) : 0, dinilai: v > 0,
+    d.push({ jenis: 'kantong', kunci: j, nama: /^karungbekas_/.test(j) ? kbLabel(j) : labelBahan(j), wadah: false, jumlah: s, satuan: 'lembar', teksJumlah: ANGKA(s) + ' lembar', nilai: v, rp: v > 0 ? Math.round(s * v) : 0, dinilai: v > 0,
       jalan: 'hitung ' + jenis + ' di Stok › Kantong, atau catat pembelian kantong yang terlupa', tujuan: { ke: 'stok', lembar: 'kantong' } }); }));
   // terdalam dulu: rupiah paling minus; yang belum bisa dinilai di belakang (urut jumlahnya) — supaya "10 terbesar" tidak dikuasai buku tanpa harga beli
   d.sort((a, b) => (a.dinilai === b.dinilai ? (a.dinilai ? a.rp - b.rp : a.jumlah - b.jumlah) : a.dinilai ? -1 : 1) || a.nama.localeCompare(b.nama));
