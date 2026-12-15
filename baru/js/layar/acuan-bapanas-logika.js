@@ -47,9 +47,9 @@ function sisirHarga(json, tingkat, tanggalCadangan, tebak) {
       if (!tanggal && KUNCI_TANGGAL.test(k) && !KUNCI_KEMARIN.test(k) && (typeof v === 'string')) tanggal = isoDari(v);
       if (KUNCI_WILAYAH.test(k) && typeof v === 'string' && bersih(v)) wilayah = bersih(v).slice(0, 60); });
     const m = /beras\s+(premium|medium)/i.exec(nama);
-    if (m && !/sphp|bulog/i.test(nama)) { if ('today' in o) harga = angkaHarga(o.today);   // bentuk Panel Harga (terbukti 26 Nov 2026)
-      if (harga === null && 'today' in o && isoDari(o.yesterday_date)) { harga = angkaHarga(o.yesterday); if (harga !== null) tanggal = isoDari(o.yesterday_date); }   // 16 Des: hari ini belum ada → kemarin
-      kunci.forEach((k) => { if (harga === null && !('today' in o) && KUNCI_HARGA.test(k) && !KUNCI_TANGGAL.test(k) && !KUNCI_KEMARIN.test(k)) harga = angkaHarga(o[k]); });
+    const panel = 'today' in o || 'yesterday' in o;   // bentuk Panel Harga (terbukti 26 Nov 2026)
+    if (m && !/sphp|bulog/i.test(nama)) { if (panel && isoDari(o.yesterday_date)) { harga = angkaHarga(o.yesterday); if (harga !== null) tanggal = isoDari(o.yesterday_date); }   // owner 16 Des: selalu kemarin
+      kunci.forEach((k) => { if (harga === null && !panel && KUNCI_HARGA.test(k) && !KUNCI_TANGGAL.test(k) && !KUNCI_KEMARIN.test(k)) harga = angkaHarga(o[k]); });
       const mutu = m[1].toLowerCase(); const w = wilayah || 'nasional'; const id = mutu + '|' + w.toLowerCase();
       if (harga !== null && !ada[id]) { ada[id] = true; out.push({ nama: nama.slice(0, 60), mutu, tingkat, tebakTingkat: tebak !== false, hargaPerKg: harga, tanggal: tanggal || tanggalCadangan, wilayah: w }); } }
     kunci.forEach((k) => { const v = o[k]; if (v && typeof v === 'object') jalan(v, wilayah); });

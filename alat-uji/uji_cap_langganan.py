@@ -116,7 +116,7 @@ RUSAK = [
     ('hitung: belanja minimal diabaikan', CG, "x.total > 0 && x.total >= S.minRp", "x.total > 0"),
     ('hitung: hadiah yang diberikan tidak mengurangi', CG, "tersedia: Math.max(0, dapat - ditukar)", "tersedia: dapat"),
     ('setelan: simpan cap menghapus kolom setelan lain', CG, "const data = Object.assign({}, d || { id: 'pelanggan' }, {", "const data = Object.assign({}, { id: 'pelanggan' }, {"),
-    ('setelan: simpan Atur menghapus cap', PL, "am && am.cap && typeof am.cap === 'object' ? { cap: am.cap } : {})", "{})"),
+    ('setelan: simpan Atur menghapus cap', PL, "am && am.cap && typeof am.cap === 'object' ? { cap: am.cap } : {},", "{},"),   # owner 16 Des 2026: alias nama ikut dipertahankan sesudahnya
     ('nota: tanda hadiah tidak ditulis', JL, "    if (s.capTukar && nama) d.capDitukar = 1;", "    if (false) d.capDitukar = 1;"),
     ('nota: tanda hadiah ditulis di nota tanpa nama', JL, "    if (s.capTukar && nama) d.capDitukar = 1;", "    if (s.capTukar) d.capDitukar = 1;"),
     ('nota: ganti pembeli tidak melepas tanda', JL, "const patch = { pelanggan: nm, capTukar: false };", "const patch = { pelanggan: nm };"),

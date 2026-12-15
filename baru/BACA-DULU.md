@@ -5479,3 +5479,19 @@ Lima butir, satu paket dengan karung bekas gratis & belah kemasan (keputusan own
   "lewat server (Jumat 06.00)". CSP /baru/ connect-src + `https://api-panelhargav2.badanpangan.go.id` (API ber-`Access-Control-Allow-Origin: *`;
   `alat-uji/uji_csp.py` membukanya hanya bila modul ini memakainya).
 - Dibuktikan 16 Des dari peramban sungguhan (pane pratinjau): 4 harga (eceran & penggilingan, premium & medium) bertanggal 15 Des dalam 1,1 detik; grosir kosong.
+
+## Keputusan tertunda diputus (owner 16 Des 2026; cabang `paket/keputusan-16-des`)
+
+- **Alias nama lintas tutup buku (PBP-10, "Bikin alias").** SATUKAN sesudah tutup buku menulis `aturanToko/pelanggan.aliasArsip`
+  `{ kunciLama: { ke, nama, dari, pada } }` (dokumen yang memang dibaca tablet — rules tidak berubah). Ringkasan tahun yang diarsip TIDAK ditulis ulang;
+  `toko.js ringkasArsip()` membacanya lewat `terapkanAliasArsip` (pelanggan & kredit.hari nama lama digabung ke nama baru, alias berantai diikuti, salinan —
+  ringkasan asli utuh). Nama yang hanya hidup di ringkasan sekarang BOLEH disatukan (alias saja). Simpan Atur pelanggan mempertahankan `aliasArsip` (seperti `cap`).
+- **Rutin manual = hari dagang.** `rutin-logika.js rnHariDagang`: sebelum JAM_BATAS_TUTUP selama Tutup hari kemarin belum ada = masih kemarin; sesudah Tutup hari
+  kemarin tercatat, pagi itu sudah hari baru. Dokumen centang tetap bertanggal kalender; putarannya (periode) mengikuti hari dagang. Judul: "Hari dagang 2 Des (belum Tutup hari)".
+- **Rencana beli: tanda "Bulan ini lebih cepat"** bila laju bulan berjalan ≥ `SG_CEPAT_KALI` (1,5×, angka owner) laju rencana, dihitung sesudah
+  `SG_CEPAT_MIN_HARI` (7) hari berjalan; dibandingkan angka mentah (tampil dibulatkan); kelas/nama BARU tidak diberi tanda. Tanda saja — jumlah karung tidak diubah.
+- **Harga acuan Bapanas: SELALU harga KEMARIN** ("selalu kemarin", owner 16 Des): jam 05.06 WIB angka `today` baru sebagian pasar (semua jenis eceran ±8 % di
+  bawah kemarin). `functions/acuan.js` (dan salinannya `acuan-bapanas-logika.js`) memakai `yesterday` bertanggal `yesterday_date` untuk bentuk Panel Harga;
+  `today` diabaikan; tanpa tanggal kemarin / kemarin 0 = dilewati. Menimpa aturan #256 "kemarin bila hari ini 0".
+- **Tidak diubah (keputusan owner):** nota dari penawaran tetap harga hari itu; jatah karung bekas gratis tetap termasuk nota owner; laci uang ditunda (belum punya
+  laci); APK SUNMI batal (cetak per potong sudah gagal 20 Nov; struk bergambar lewat jaringan).

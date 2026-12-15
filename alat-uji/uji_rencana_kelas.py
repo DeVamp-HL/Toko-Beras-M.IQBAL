@@ -191,6 +191,10 @@ ok('1: Kelas A = SATU baris dari 6 nama (A1 Agu, A2 Sep, A3 Okt–Nov, A4 & A0 N
   ada(A) && J(A.perBulan) === '[600,600,600]' && A.ini === 300 && A.sisa === 700 && A.nAnggota === 6 && J(A.anggotaNama) === J(['Kelas A', 'Merek A0', 'Merek A1', 'Merek A2', 'Merek A3', 'Merek A4']) && A.jenis === 'kelas' && A.merk === 'Kelas A', J(A));
 var lA = 1800 / 92; var kurA = lA * 31 + lA * 7 - Math.max(0, 700 - lA * 10);
 ok('1: laju kelas = 1.800 ÷ 92 hari (rata-rata, bukan "naik"); beli = butuh 31 hari + cadangan 7 hari − perkiraan sisa 1 Des → 5 karung 250 kg', dekat(A.laju, lA, 1e-9) && A.arah === '' && dekat(A.kurang, kurA, 0.01) && A.karung === Math.ceil(kurA / 50 - 1e-9) && A.karung === 5 && A.kg === 250 && !A.berhenti, J([A.laju, A.kurang, A.karung]));
+var KB_ = k('kelas|Kelas B');
+ok('1: TANDA CEPAT (owner 16 Des 2026) — Kelas A bulan ini 0,8× laju rencana → tidak menyala; Kelas B 400 kg / 20 hari = 1,53× (1.200 kg / 92 hari) → menyala, tampil 1,5×; baru dihitung sesudah 7 hari',
+  A.kaliCepat === 0.8 && A.cepat === false && KB_.cepat === true && KB_.kaliCepat === 1.5 && dekat(KB_.lajuIni / KB_.laju, 20 / (1200 / 92), 1e-9) && SG_CEPAT_KALI === 1.5 && SG_CEPAT_MIN_HARI === 7,
+  J([KB_.lajuIni, KB_.laju, KB_.ini, KB_.perBulan, A.kaliCepat]));
 ok('1: nama anggota kelas tidak jadi baris sendiri — tidak di daftar, tidak di bagian nama, tidak di "berhenti"', !R.daftar.some(function (x) { return /^Merek A/.test(x.merk); }) && !R.nama.some(function (x) { return /^Merek /.test(x.merk) && x.merk !== 'Merek Tanpa'; }) && !R.berhenti.some(function (x) { return /^Merek A/.test(x.merk); }), J(R.berhenti));
 
 // ==================== 2 · nama yang habis tetap dihitung ====================
@@ -263,6 +267,16 @@ ok('10: 10 Mar 2027 sesudah 2026 diarsip tutup buku: Desember 2026 dilewati & di
   && /^Desember 2026 sudah diarsip tutup buku — tidak ikut dihitung · dihitung per KELAS/.test(RA.rumus) && !!AA && J(AA.perBulan) === '[200,150]', J([RA.bulan, RA.diarsip, RA.rumus.slice(0, 120), AA && AA.perBulan]));
 __KINI = new Date(__KINI_TEKS).getTime(); pulih();
 ok('10: data contoh dikembalikan (rencana kembali seperti semula)', J(sgRencanaBeli(KINI).total) === J(R.total));
+// ==================== owner 16 Des 2026 · TANDA "bulan ini lebih cepat" (≥ 1,5× laju rencana, sesudah 7 hari berjalan) ====================
+pasok('penjualan', JSON.parse(J(GK.penjualan)).concat([JUAL0('c1', '2026-11-12', 'Merek A4', 400)])); var RC = sgRencanaBeli(KINI); var AC = RC.kelas.find(function (x) { return x.kunci === 'kelas|Kelas A'; }) || KOSONG_BARIS();
+ok('11c: tanda MENYALA — Kelas A bulan ini 700 kg / 20 hari = 35 kg/hari = 1,8× laju rencana; laju rencana (dan jumlah karung) tetap dari rata-rata 3 bulan', AC.cepat === true && AC.kaliCepat === 1.8 && dekat(AC.laju, 1800 / 92, 1e-9) && AC.arah === '', J([AC.kaliCepat, AC.cepat, AC.laju, AC.arah]));
+pasok('penjualan', JSON.parse(J(GK.penjualan)).concat([JUAL0('c2', '2026-11-03', 'Merek A4', 400)])); var RD = sgRencanaBeli(new Date('2026-11-05T10:00:00+07:00')); var AD = RD.kelas.find(function (x) { return x.kunci === 'kelas|Kelas A'; }) || KOSONG_BARIS();
+ok('11c: baru 5 hari berjalan (< 7) → tanda tidak dihitung walau ada penjualan besar di awal bulan', ada(AD) && AD.kaliCepat === 0 && AD.cepat === false, J([AD.kaliCepat, AD.cepat]));
+var DC = RC.kelas.find(function (x) { return x.arah === 'baru'; }) || KOSONG_BARIS();
+ok('11c: kelas BARU (arah baru) tidak diberi tanda — lajunya memang laju bulan ini', ada(DC) && DC.cepat === false && DC.kaliCepat === 0, J([DC.kunci, DC.kaliCepat]));
+pasok('penjualan', JSON.parse(J(GK.penjualan)).concat([JUAL0('c3', '2026-11-12', 'Merek A4', 270)])); var RE = sgRencanaBeli(KINI); var AE = RE.kelas.find(function (x) { return x.kunci === 'kelas|Kelas A'; }) || KOSONG_BARIS();
+ok('11c: 570 kg / 20 hari = 1,46× → TIDAK menyala walau tampilan dibulatkan 1,5× (dibandingkan angka mentah)', AE.kaliCepat === 1.5 && AE.cepat === false, J([AE.kaliCepat, AE.cepat, AE.ini]));
+pulih();
 
 // ==================== 11 · KOTAK2: satu kedatangan membawa beberapa nama sekelas berharga beda (temuan peninjau 9 Des) ====================
 muatKotak(GK2); var R11 = sgRencanaBeli(KINI); var k11 = function (kunci) { return R11.kelas.find(function (x) { return x.kunci === kunci; }) || KOSONG_BARIS(); };
@@ -389,6 +403,9 @@ ok('layar: bagian "Belum punya kelas · dihitung per nama (3)" + baris nama (pil
   ada(K1, 'Belum punya kelas · dihitung per nama (3)') && ada(K1, 'data-aksi="rbPetakan" data-merk="Lepas Baru">pilih kelas ›') && ada(K1, 'data-merk="Merek Tanpa">tanpa kelas (pilihan owner) — ubah ›')
   && ada(K1, 'Rp9.800/kg — harga beli terakhir 3 Nov · Pemasok Contoh B') && ada(K1, 'data-aksi="rbKeKelas"') && ada(K1, 'Petakan kelasnya di Katalog › Kelas mutu ›') && ada(K1, 'tak ada yang keluar 14 hari terakhir') && ada(K1, 'Lepas Lama'), K1.slice(-2500));
 ok('layar: rincian satu kelas belum terbuka', !ada(K1, 'data-k="rbr-'));
+D.pasok('penjualan', KOTAK.penjualan.concat([{ id: 'c1', tanggal: '2026-11-12', jam: '09:00', caraBayar: 'Tunai', namaPelanggan: '', jenis: 'karung', merkSumber: 'Merek A4', beratKarungAcuan: 50, jumlahKarung: 8, totalKg: 400, hargaTotal: 5600000, hppTotalSaatJual: 4800000, grupNota: 'gc1' }])); __tuntas(); __sisa(); var KC = kartu();
+ok('layar: tanda "Bulan ini lebih cepat" di baris Kelas A (owner 16 Des 2026) — angka bulan ini, hari berjalan, kali laju, jumlah karung belum ikut naik', ada(KC, 'data-k="rbc-kelas|Kelas A"') && ada(KC, '▲ Bulan ini lebih cepat: pakai 700 kg dalam 20 hari = 1,8× laju rencana — jumlah karung di atas belum ikut naik') && !ada(K1, 'data-k="rbc-kelas|Kelas A"') && ada(K1, 'data-k="rbc-kelas|Kelas B"'), J(K1.match(/data-k="rbc-[^"]*"/g)));
+D.pasok('penjualan', KOTAK.penjualan); __tuntas(); __sisa();
 klik('rbKelas', { kunci: 'kelas|Kelas A' }); var K2 = kartu();
 ok('layar: ketuk baris Kelas A → rincian: anggota yang dipakai (kg acuan & bulan ini), buku ada / habis, TEBAKAN ditandai, terakhir datang (merek & pemasok), pemasok lain',
   s().rbKelas === 'kelas|Kelas A' && ada(K2, 'data-k="rbr-kelas|Kelas A"') && ada(K2, 'class="rb-kelas buka"') && ada(K2, '▾ 6 nama') && ada(K2, 'Dipakai Agustus, September, Oktober & bulan ini · 6 nama di kelas ini')
@@ -557,6 +574,12 @@ def asap(teks):
 
 SG_ = SG
 KONTROL = [
+    # ---- owner 16 Des 2026: tanda bulan ini lebih cepat
+    ('tanda cepat tidak pernah menyala', {SG_: [("cepat: rasioCepat >= SG_CEPAT_KALI - 1e-9,", "cepat: false,")]}, ('logika', 'layar')),
+    ('tanda cepat membandingkan angka yang sudah dibulatkan', {SG_: [("cepat: rasioCepat >= SG_CEPAT_KALI - 1e-9,", "cepat: kaliCepat >= SG_CEPAT_KALI,")]}, ('logika',)),
+    ('tanda cepat dihitung sejak hari pertama bulan', {SG_: [("const lajuIni = hariIni >= SG_CEPAT_MIN_HARI ?", "const lajuIni = hariIni >= 1 ?")]}, ('logika',)),
+    ('kelas baru ikut diberi tanda cepat', {SG_: [("const rasioCepat = !berhenti && !baru && laju > 0", "const rasioCepat = !berhenti && laju > 0")]}, ('logika',)),
+    ('layar: tanda cepat tidak digambar', {HG: [("<span class=\"ket\" style=\"display: block; font-size: 10.5px;\" data-k=\"rbh-${x.kunci}\">${x.patokan.teks}</span>${cepatTeks(x)}</span>", "<span class=\"ket\" style=\"display: block; font-size: 10.5px;\" data-k=\"rbh-${x.kunci}\">${x.patokan.teks}</span></span>")]}, ('layar',)),
     # ---- logika (stok-pantau-logika)
     ('kelas tidak dipakai (semua dihitung per nama)', {SG_: [("const K = kmKelasMerk(gab || (U ? U.induk : m));", "const K = { kelas: '', asal: '' };")]}, ('logika', 'layar')),
     ('anggota yang bukunya habis tidak ikut pemakaian kelas', {SG_: [("perBulan: bulan.map((b, i) => sgB2(ang.reduce((a, y) => a + y.perBulan[i], 0))),", "perBulan: bulan.map((b, i) => sgB2(ang.filter((y) => y.sisa > 0.004).reduce((a, y) => a + y.perBulan[i], 0))),")]}, ('logika',)),

@@ -101,6 +101,15 @@ export function rnCek() {
     .forEach((d) => { const p = (out[d.butir] = out[d.butir] || {}); if (!p[d.periode]) p[d.periode] = { id: String(d.id), tanggal: String(d.tanggal || ''), jam: String(d.jam || ''), oleh: String(d.oleh || ''), catatan: String(d.catatan || '') }; });
   return out;
 }
+/**
+ * Owner 16 Des 2026: rutin dihitung per HARI DAGANG — lewat tengah malam (sebelum jam batas tutup, JAM_BATAS_TUTUP) selama Tutup hari kemarin BELUM ada =
+ * masih hari kemarin (centang jam 00.30 masuk hari yang sedang ditutup). Sesudah Tutup hari kemarin tercatat, pagi itu sudah hari baru (rutin pagi tidak
+ * jatuh ke kemarin). Dokumen centang tetap bertanggal kalender (tanggal & jam sungguhan); putarannya (periode) mengikuti hari dagang ini.
+ */
+export function rnHariDagang(kini) {
+  const k = kini || new Date(); const iso = hariIniIso(k); const isoT = tanggalTutupAktif(k);
+  return isoT === iso || ambilTutupHari().some((t) => t && t.tanggal === isoT) ? iso : isoT;
+}
 /** Siapa akun ini dalam daftar rutin: 'owner' · 'penjaga' (ben) · 'semua' (karyawan) · '' (tidak bekerja). */
 export const rnPeran = (akun) => (!akun ? '' : akun.jenis === 'owner' ? 'owner' : akun.jenis === 'aktif' ? (akun.peran === 'ben' ? 'penjaga' : 'semua') : '');
 /** Butir terlihat oleh peran itu (owner semua; Penjaga laci = semua + penjaga; karyawan = semua). */
@@ -133,7 +142,8 @@ export function rnOtomatis(kunci, b, iso, periode, kini, peran) {
  * baris = { id, nama, ulang, untuk, ket, otomatis, periode, jatuh, keadaan (sudah · belum · nanti · lewat · tidakTerbaca), sudah, oleh, jam, catatan, teks, jadwal, bisaCentang, sumber }.
  */
 export function rnHari(kini, akun) {
-  const iso = hariIniIso(kini); const peran = rnPeran(akun); const A = rnAtur(); const C = rnCek();
+  // owner 16 Des 2026: hari dagang (rnHariDagang), bukan tanggal kalender
+  const iso = rnHariDagang(kini); const peran = rnPeran(akun); const A = rnAtur(); const C = rnCek();
   const baris = A.butir.filter((b) => b.nyala && rnTerlihat(b, peran)).map((b) => {
     const periode = rnPeriode(b.ulang, iso); const jatuh = rnJatuh(b, iso); const c = (C[b.id] || {})[periode] || null;
     const O = b.otomatis ? rnOtomatis(b.otomatis, b, iso, periode, kini, peran) : null;
@@ -149,7 +159,7 @@ export function rnHari(kini, akun) {
   const harian = dihitung.filter((x) => x.ulang === 'harian');
   return { iso, senin: rnSenin(iso), bulan: iso.slice(0, 7), peran, dariOwner: A.dariOwner, kelompok, baris, n: dihitung.length, nSudah, nBelum: dihitung.length - nSudah, nLewat,
     nHarian: harian.length, nHarianSudah: harian.filter((x) => x.sudah).length,
-    kalimat: !dihitung.length ? 'Belum ada rutin untuk peran ini' : 'Hari ini ' + harian.filter((x) => x.sudah).length + ' dari ' + harian.length + ' rutin harian' + (nLewat ? ' · ' + nLewat + ' lewat' : ''),
+    kalimat: !dihitung.length ? 'Belum ada rutin untuk peran ini' : (iso !== hariIniIso(kini || new Date()) ? 'Hari dagang ' + tanggalPendek(iso) + ' (belum Tutup hari) ' : 'Hari ini ') + harian.filter((x) => x.sudah).length + ' dari ' + harian.length + ' rutin harian' + (nLewat ? ' · ' + nLewat + ' lewat' : ''),
     sumber: 'Menu › Toko ini › Rutin', tujuan: { ke: 'sistem', sistem: 'rutin' } };
 }
 
@@ -198,7 +208,7 @@ export function susunAturRutin(isi, w) {
  * (riwayat sumber lain tetap di layarnya). → { hari: [{ iso, nSudah, n, oleh: { nama: jumlah }, terlewat: [nama] }] }.
  */
 export function rnRiwayat(kini, hari) {
-  const iso = hariIniIso(kini); const A = rnAtur(); const C = rnCek(); const harian = A.butir.filter((b) => b.nyala && b.ulang === 'harian' && !b.otomatis); const out = [];
+  const iso = rnHariDagang(kini); const A = rnAtur(); const C = rnCek(); const harian = A.butir.filter((b) => b.nyala && b.ulang === 'harian' && !b.otomatis); const out = [];
   for (let k = 0; k < (hari || 7); k++) { const t = rnTambah(iso, -k); if (t < RN_MULAI) break; const oleh = {}; const terlewat = [];
     harian.forEach((b) => { const c = (C[b.id] || {})[t]; if (c) oleh[c.oleh || 'tanpa nama'] = (oleh[c.oleh || 'tanpa nama'] || 0) + 1; else terlewat.push(b.nama); });
     out.push({ iso: t, n: harian.length, nSudah: harian.length - terlewat.length, oleh, terlewat }); }

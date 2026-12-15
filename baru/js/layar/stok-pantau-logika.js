@@ -230,6 +230,10 @@ export function sgSumberPengingat(kini) {
 }
 
 // ==================== A20 · RENCANA BELI BULANAN (tanpa musim) — PER KELAS, patokan HARGA (keputusan owner 9 Des 2026) ====================
+// owner 16 Des 2026: tanda "bulan ini lebih cepat" bila laju bulan berjalan ≥ SG_CEPAT_KALI × laju rencana (angka owner). Dibaca sesudah SG_CEPAT_MIN_HARI hari
+// berjalan supaya satu penjualan besar di awal bulan tidak langsung menyalakannya. Tanda saja — jumlah karung rencana TIDAK diubah.
+export const SG_CEPAT_KALI = 1.5;
+export const SG_CEPAT_MIN_HARI = 7;
 export const SG_RENCANA_BULAN = 3;   // rata-rata pemakaian dari 3 bulan selesai terakhir (keputusan owner 27 Nov 2026: bangun sekarang, tanpa musim)
 // SBW-1: nama yang bukunya habis & tak ada beras KELUAR (terjual / diaduk / dipindah ke wadah) JENDELA_LAJU_HARI hari terakhir = berhenti dipakai. Angkanya SAMA dengan
 // tanda 'lama' di Barang masuk › varian (paket varian 3 Des: buku 0 & laju pakai 14 hari = 0) dan laju Stok › Gudang / Dasbor — bukan angka kebijakan baru. Dibaca di
@@ -288,9 +292,10 @@ function sgRencanaHitung(hari, N) {
     const bA = bulan[bulan.length - 1]; const lajuAkhir = bA && bA.hari > 0 ? Math.max(0, perBulan[perBulan.length - 1]) / bA.hari : 0;
     const arah = baru ? 'baru' : berhenti || bulan.length < 2 || !(lajuRata > 0) ? '' : lajuAkhir < lajuRata * 0.5 ? 'turun' : lajuAkhir > lajuRata * 2 ? 'naik' : '';
     const laju = baru ? ini / hariIni : arah ? lajuAkhir : lajuRata;
+    const lajuIni = hariIni >= SG_CEPAT_MIN_HARI ? Math.max(0, ini) / hariIni : 0; const rasioCepat = !berhenti && !baru && laju > 0 && lajuIni > 0 ? lajuIni / laju : 0; const kaliCepat = Math.round(rasioCepat * 10) / 10;
     const butuh = laju * hariDepan; const sisaAwal = Math.max(0, sisa - laju * sisaHari); const cadangan = laju * A.targetHariMin; const kurang = Math.max(0, butuh + cadangan - sisaAwal);
     const karung = kurang > 0.05 ? Math.ceil(kurang / berat - 1e-9) : 0;
-    return Object.assign(x, { berhenti, arah, lajuRata, pakai: sgB2(pakai), laju, butuh: sgB2(butuh), sisaAwal: sgB2(sisaAwal), cadangan: sgB2(cadangan), kurang: sgB2(kurang), berat, karung, kg: karung * berat, harga, rp: Math.round(karung * berat * harga) });
+    return Object.assign(x, { berhenti, arah, lajuRata, pakai: sgB2(pakai), laju, lajuIni, kaliCepat, cepat: rasioCepat >= SG_CEPAT_KALI - 1e-9, butuh: sgB2(butuh), sisaAwal: sgB2(sisaAwal), cadangan: sgB2(cadangan), kurang: sgB2(kurang), berat, karung, kg: karung * berat, harga, rp: Math.round(karung * berat * harga) });
   };
   const dipakaiX = (x) => x.pakai > 0.05 || x.karung > 0 || x.arah === 'baru';
   const urutX = (a, b) => b.kg - a.kg || b.butuh - a.butuh || a.merk.localeCompare(b.merk);
