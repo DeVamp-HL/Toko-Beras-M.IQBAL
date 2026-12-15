@@ -16,6 +16,11 @@ import { hitungStokBahanKemasan, hitungStokBahanLiteran } from '../mesin/beku.js
 import { LABEL_BAHAN_KEMASAN, LABEL_BAHAN_LITERAN, JENIS_BAHAN_KEMASAN, HARGA_AWAL_BAHAN_LITERAN, hargaBahanLiteranEfektif } from '../mesin/pembantu.js';
 import { ambilHargaWadah } from '../data/toko.js';
 import { RP } from '../inti/format.js';
+// owner 10 Des 2026: karung bekas GRATIS dari tablet — hitungan lembar yang sudah tercatat hari itu (satu rumus format.js lembarKarungGratis)
+import { ambilPenjualan, ingatPerVersi } from '../data/toko.js';
+import { lembarKarungGratis } from '../inti/format.js';
+// owner 15 Des 2026: karung bekas per merek & ukuran — tiap buku jadi tombol sendiri di rak (kasir pilih merek & ukuran)
+import { KB_CAMPUR, kbAdalah, kbDaftar, kbLabel, kbMerek, kbUkuran } from './karung-bekas-logika.js';
 
 export const WJ_LANTAI_LEMBAR = 100;                 // harga per LEMBAR di bawah ini hampir pasti salah satuan (kejadian Rp1/lembar)
 export const WJ_HASIL_SAMPING = ['karungbekas'];     // tidak pernah dibeli — tidak dibatasi buku
@@ -38,18 +43,24 @@ export function daftarJenisWadah() {
     out.push({ jenis: j, koleksi: 'stokBahanKemasan', ukuranKg: uk, nama: 'Kantong ' + merk, ukuran: uk + ' kg', label: 'Kantong ' + merk + ' ' + uk + ' kg' + (lama ? ' (gabungan lama)' : ''), hasilSamping: false, lama });
   });
   Object.keys(HARGA_AWAL_BAHAN_LITERAN).forEach((j) => {
-    const nama = LABEL_BAHAN_LITERAN[j] || j; const uk = MUAT_LITERAN[j] || 0;
-    out.push({ jenis: j, koleksi: 'stokBahanLiteran', ukuranKg: uk, nama, ukuran: j === 'karungbekas' ? '25–50 kg' : '±' + uk + ' kg', label: nama, hasilSamping: WJ_HASIL_SAMPING.indexOf(j) >= 0, lama: false });
+    // owner 15 Des 2026: buku lama 'karungbekas' = "Karung bekas campur" (tanpa catatan merek)
+    const nama = j === KB_CAMPUR ? kbLabel(j) : LABEL_BAHAN_LITERAN[j] || j; const uk = MUAT_LITERAN[j] || 0;
+    out.push({ jenis: j, koleksi: 'stokBahanLiteran', ukuranKg: uk, nama, ukuran: j === 'karungbekas' ? '25–50 kg' : '±' + uk + ' kg', label: nama, hasilSamping: WJ_HASIL_SAMPING.indexOf(j) >= 0, lama: false, karungBekas: j === KB_CAMPUR });
   });
+  // owner 15 Des 2026: buku karung bekas per merek & ukuran (lahir dari karung yang dituang habis / adukan) — dibatasi bukunya (bukan hasil samping tak terbatas)
+  kbDaftar().filter((x) => x.jenis !== KB_CAMPUR).forEach((x) => out.push({ jenis: x.jenis, koleksi: 'stokBahanLiteran', ukuranKg: MUAT_LITERAN.karungbekas, nama: 'Karung bekas ' + kbMerek(x.jenis),
+    ukuran: kbUkuran(x.jenis) + ' kg', label: kbLabel(x.jenis), hasilSamping: false, lama: false, karungBekas: true }));
   return out.sort((a, b) => a.ukuranKg - b.ukuranKg || a.nama.localeCompare(b.nama));
 }
 export function jenisWadah(jenis) { return daftarJenisWadah().find((d) => d.jenis === jenis) || null; }
 export function koleksiWadah(jenis) { const d = jenisWadah(jenis); return d ? d.koleksi : 'stokBahanKemasan'; }
 
-/** Harga jual per lembar dari katalog hargaWadah (id = jenis); harga 0 / tidak ada = tidak dijual. */
+/** Harga jual per lembar dari katalog hargaWadah (id = jenis); harga 0 / tidak ada = tidak dijual. Owner 15 Des 2026: buku karung bekas per merek & ukuran yang
+ *  belum punya harga sendiri ikut harga karung bekas campur (ikutCampur) — owner boleh menyetelnya sendiri per merek di Atur harga wadah. */
 export function hargaJualWadah() {
   const peta = {};
   ambilHargaWadah().forEach((d) => { const h = Math.round(Number(d.harga) || 0); if (d.jenis && h > 0) peta[d.jenis] = { harga: h, tanggal: d.tanggal || '', jam: d.jam || '' }; });
+  if (peta[KB_CAMPUR]) kbDaftar().forEach((x) => { if (x.jenis !== KB_CAMPUR && !peta[x.jenis]) peta[x.jenis] = Object.assign({}, peta[KB_CAMPUR], { ikutCampur: true }); });
   return peta;
 }
 
@@ -78,7 +89,7 @@ export function teksModalWadah(st, harga) {
 /** Rak jalur Wadah: hanya jenis yang punya harga jual. dipegang(jenis) = lembar di keranjang aktif + struk parkir (dari jual-logika). */
 export function susunRakWadah(dipegang, dipegangParkir) {
   const harga = hargaJualWadah();
-  return daftarJenisWadah().filter((d) => harga[d.jenis] && (!d.lama || stokWadah(d.jenis).sisaBuku > 0)).map((d) => {   // gabungan lama: selama sisanya belum dipecah
+  return daftarJenisWadah().filter((d) => harga[d.jenis] && (!d.lama || stokWadah(d.jenis).sisaBuku > 0) && (!(d.karungBekas && d.jenis !== KB_CAMPUR) || stokWadah(d.jenis).sisaBuku > 0)).map((d) => {   // gabungan lama: selama sisanya belum dipecah · owner 15 Des: karung bekas per merek hanya yang bersisa
     const st = stokWadah(d.jenis); const dp = dipegang ? dipegang(d.jenis) : 0; const parkir = dipegangParkir ? dipegangParkir(d.jenis) : 0;
     const sisa = Math.max(0, st.sisaBuku - dp);
     return { jalur: 'wadah', kunci: d.jenis, nama: d.nama, ukuran: d.ukuran, ukuranKg: d.ukuranKg, label: d.label, harga: harga[d.jenis].harga, satuan: 'lembar',
@@ -102,6 +113,14 @@ export function bangunBarisWadah(chip, j) {
   const t = { jenis: 'wadah', jenisWadah: chip.kunci, namaProduk: chip.label, jumlahUnit: j, totalKg: 0, label: chip.label, satuan: 'lembar' };
   if (chip.adaModal) t.hppTotalSaatJual = Math.round(chip.modal * j);
   return t;
+}
+/**
+ * Owner 10 Des 2026: lembar karung bekas GRATIS di nota yang SUDAH TERCATAT bertanggal `tanggal` — seluruh toko (semua tablet, staf & owner), nota yang masih
+ * berlaku (batal nota memulihkan jatahnya). Dibaca layar Jual (sisa jatah staf) dan penjaga kiriman (app.js setelSumberHak). Diingat per versi data.
+ */
+export function lembarGratisTercatat(tanggal) {
+  const tg = String(tanggal || '');
+  return ingatPerVersi('karungGratisTercatat|' + tg, () => ambilPenjualan().reduce((a, p) => a + (p.tanggal === tg ? lembarKarungGratis(p) : 0), 0));
 }
 /** Wadah yang DITANGGUNG toko pada repack: biayanya masuk HPP baris repack (seperti biayaKemasanLiteran), tidak ditagih. */
 export function biayaWadahRepack(jenis, lembar) {
@@ -128,7 +147,7 @@ export function koleksiKantongLiteran(jenis) { const d = jenisWadah(jenis); retu
  *  liter bonusnya diberi kantong toko. Batal nota, tarik balik rincian & batal karcis mencabut dokumen kantongnya lewat pemeriksa yang sama ini. */
 export const barisBerkantong = (p) => !!p && (p.jenis === 'literan' || p.jenis === 'karung') && !!p.kemasanLiteran;
 /** Kantong yang DIBATASI buku saat dipilih: kantong kemasan saja (paper bag tidak pernah dibatasi aturan lama; karung bekas hasil samping). */
-export const kantongDibatasi = (jenis) => koleksiKantongLiteran(jenis) === 'stokBahanKemasan' && !!jenisWadah(jenis);
+export const kantongDibatasi = (jenis) => (koleksiKantongLiteran(jenis) === 'stokBahanKemasan' || (kbAdalah(jenis) && jenis !== KB_CAMPUR)) && !!jenisWadah(jenis);   // owner 15 Des: karung bekas per merek dibatasi bukunya
 /**
  * Pilihan kantong untuk satu baris literan. dipegang(jenis) = lembar yang sudah dipegang keranjang & struk parkir (di luar baris ini).
  * Paper bag 5 / 10 L & karung bekas selalu ada; kantong kemasan hanya yang bukunya masih berisi (gabungan lama selama sisanya belum dipecah).
@@ -137,7 +156,7 @@ export const kantongDibatasi = (jenis) => koleksiKantongLiteran(jenis) === 'stok
  */
 export function pilihanKantongLiteran(dipegang) {
   const harga = hargaJualWadah();
-  return daftarJenisWadah().filter((d) => d.koleksi === 'stokBahanLiteran' || stokWadah(d.jenis).sisaBuku > 0).map((d) => {
+  return daftarJenisWadah().filter((d) => (d.koleksi === 'stokBahanLiteran' && !(kbAdalah(d.jenis) && d.jenis !== KB_CAMPUR)) || stokWadah(d.jenis).sisaBuku > 0).map((d) => {   // owner 15 Des: karung bekas per merek hanya yang bersisa
     const st = stokWadah(d.jenis); const dp = dipegang ? dipegang(d.jenis) || 0 : 0; const batas = kantongDibatasi(d.jenis);
     return { jenis: d.jenis, nama: d.nama, ukuran: d.ukuran, ukuranKg: d.ukuranKg, label: d.label, koleksi: d.koleksi, lama: d.lama, sisaBuku: st.sisaBuku,
       sisa: batas ? Math.max(0, st.sisaBuku - dp) : null, sisaDijual: bebasWadah(d.jenis, dp), modal: st.modal, adaModal: st.adaModal, harga: harga[d.jenis] ? harga[d.jenis].harga : 0 };

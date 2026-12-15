@@ -12,10 +12,12 @@
 @media (hover: hover) and (pointer: fine) { .tab-antre .buang:hover { opacity: 1; color: var(--awas); } }
 
 .keranjang .b { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: "t h x" "t step x" "bendera bendera bendera"; gap: 4px 8px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--garis); }
+.keranjang .b { flex-shrink: 0; }   /* keranjang = kolom flex bergulir: baris tidak boleh menyusut di bawah isinya (dulu rincian panjang — karung bekas gratis, kantong & bonus — menimpa baris berikutnya) */
 /* bendera baris (putaran 3): bonus +1 kemasan, pengganti retur — pil kecil yang bisa diketuk, nyala saat aktif */
 .keranjang .b .bendera { grid-area: bendera; display: flex; flex-wrap: wrap; gap: 6px; }
 .keranjang .b .bendera:empty { display: none; }
 .bendera .pil { cursor: pointer; opacity: 0.75; }
+.keranjang .b .bendera .pil { white-space: normal; max-width: 100%; text-align: left; }   /* kolom keranjang tablet sempit: pil panjang (sisa jatah gratis, kantong & bonus) turun baris, tidak terpotong */
 .bendera .pil.nyala { opacity: 1; background: var(--seg-aktif); border-color: var(--emas-garis); color: var(--emas1); }
 .bendera .pil.awas.nyala { border-color: var(--awas); color: var(--awas); }
 .keranjang .b.pengganti .h { text-decoration: line-through; color: var(--redup); }
@@ -290,6 +292,11 @@ main.layar-jual .kaca-btn.kecil { min-height: 30px; font-size: 11.5px; padding: 
 .km-uk.habis .stok, .km-uk.kurang .stok { color: var(--awas); font-weight: 600; }
 @keyframes kmUkMasuk { from { opacity: 0; transform: translateY(6px) scale(0.96); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .kartu-kemasan, .km-uk { animation: none; transition: none; } }
+/* belah kemasan (owner 10 Des 2026): ukuran yang HABIS tapi bisa dibelah dari ukuran lebih besar bernama sama — tombol cepat emas menyusul tombol ukuran */
+.km-belah { display: flex; flex-wrap: wrap; gap: 6px; }
+.km-belah .kaca-btn { text-align: left; animation: kmUkMasuk 360ms cubic-bezier(.2,.8,.2,1) backwards; animation-delay: calc(var(--urut, 0) * 40ms + var(--urut-uk, 0) * 45ms + 260ms); }
+.km-belah .kaca-btn .ket { font-size: 10.5px; }
+@media (prefers-reduced-motion: reduce) { .km-belah .kaca-btn { animation: none; } }
 /* owner 26 Nov 2026 (label & kedaluwarsa): Atur label (owner) memegas saat dibuka; hormat reduced motion */
 .lb-atur { animation: lbAturPegas 520ms cubic-bezier(.2,.8,.2,1) both; border-color: var(--emas-garis); }
 @keyframes lbAturPegas { 0% { opacity: 0; transform: translateY(6px) scale(0.98); } 100% { opacity: 1; transform: none; } }

@@ -46,6 +46,8 @@ import { kartuLabelAdukan, kartuLabelMasuk, aksiPanelLabel } from './label-panel
 // owner 26 Nov 2026 (Dasbor sensus B127, "Hari + kg per barang"): lembar stok minimum per barang (Stok › Gudang; Dasbor & Belanja membaca angka yang sama)
 import { kartuStokMinimum, aksiPanelStokMinimum } from './stok-minimum-panel.js';
 import { ugIsiSekarang } from './uang-logika.js';   // pengaman isi laci/brankas/rekening untuk "Sebagian dibayar" (owner 4 Des)
+import * as KBL from './karung-bekas-logika.js';   // owner 15 Des 2026: karung bekas per merek & ukuran (nilai 25 / 50 kg)
+const KR_KG_CEPAT = [5, 10, 15, 20, 25];   // owner 15 Des 2026 (Catatan sistem): kg cepat yang ditaruh di belakang wadah — "bisa 5/10/15/20/25 kg"
 
 const IKON = {
   gelap: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>',
@@ -55,6 +57,12 @@ const KUNCI_TAB = 'miqbal_baru_stok_tab';
 const KUNCI_DRAF_MASUK = 'miqbal_baru_draf_masuk';   // draf barang masuk per perangkat — pulih sesudah layar disegarkan (pola KUNCI_DRAF_MASUK index.html)
 const KUNCI_DRAF_COCOK = 'miqbal_baru_draf_cocok';   // hitungan keliling gudang yang belum disimpan
 const KUNCI_DRAF_ADUKAN = 'miqbal_baru_draf_adukan'; // adukan yang sedang diketik (bahan → hasil) — pulih sesudah layar disegarkan
+// belah kemasan (owner 10 Des 2026): adukan tablet yang membongkar kemasan menulis kantong lama 'kembali' — sebelum rules v30 terbit server menolak SELURUH
+// kirimannya (stokBahanKemasan staf hanya 'pakai'); kabarnya menyebut sebab itu (pola KABAR_PERMISI_PW penawaran v29). Tinjauan 10 Des: HANYA untuk akun
+// bukan-owner (owner boleh menulis 'kembali' sejak v29 — penolakan owner disebut apa adanya). aSimpan memasang r.kabarIzin; tulis() hanya memakainya
+// (alat-uji/uji_kabar_antre.py menjalankan tulis() layar ini sendirian — penolong tingkat modul tidak terlihat di sana).
+// Kalimatnya jujur soal sebab (tinjauan 10 Des): "biasanya" — sesudah v30 terbit penolakan staf karena sebab lain (akun dinonaktifkan, dsb.) jarang, tapi ada.
+const KABAR_PERMISI_V30 = 'Server menolak adukan yang membawa kantong lama kembali dari kemasan yang dibongkar — biasanya karena rules v30 belum terbit (diterbitkan owner di Firebase Console). Adukan ini belum tersimpan, drafnya masih ada: sesudah terbit, muat ulang lalu simpan lagi. Kalau v30 sudah terbit dan tetap ditolak, tunjukkan kabar ini ke owner.';
 const simpanLokal = (k, v) => { try { if (v) localStorage.setItem(k, JSON.stringify(v)); else localStorage.removeItem(k); } catch (e) { /* abaikan */ } };
 const bacaLokal = (k) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : null; } catch (e) { return null; } };
 
@@ -64,9 +72,9 @@ export function pasangLayarStok(akar, opsi) {
   // 30 Sep (owner: "terlalu banyak tampilan"): pengaturan karung & wadah di rincian wadah dilipat; terbuka/tertutupnya diingat per perangkat
   const KUNCI_RINCIAN_LAIN = 'miqbal_rincian_wadah_lain_v1';
   const rincianLainAwal = () => { try { return localStorage.getItem(KUNCI_RINCIAN_LAIN) === '1'; } catch (e) { return false; } };
-  const awal = () => ({ tab: S.TAB_STOK.some((t) => t[0] === tabAwal) ? tabAwal : 'gudang', tanya: 'beli', kabar: '', kabarAwas: false, janjiP: null, wadahAktif: null, isiW: null, rincianLain: rincianLainAwal(), krKetik: '', krNama: '', krAsal: null, krPilih: false, lainPilih: false, gnKetik: '', akYakin: '', tandai: null, shKetik: '', bgKetik: '', bgAlasan: '', bgYakin: false, atur: null, drPilih: null, drYakin: false, tpTab: 'tiga',
+  const awal = () => ({ tab: S.TAB_STOK.some((t) => t[0] === tabAwal) ? tabAwal : 'gudang', tanya: 'beli', kabar: '', kabarAwas: false, janjiP: null, wadahAktif: null, isiW: null, rincianLain: rincianLainAwal(), krKetik: '', krKg: '', kbNilai25: '', kbNilaiYakin25: false, krNama: '', krAsal: null, krPilih: false, lainPilih: false, gnKetik: '', akYakin: '', tandai: null, shKetik: '', bgKetik: '', bgAlasan: '', bgYakin: false, atur: null, drPilih: null, drYakin: false, tpTab: 'tiga',
     lembar: null, masuk: null, cocok: null, aturC: null, aturHpp: null, cpDraf: null, aturMutu: null, ptYakin: null, btYakin: null, rtDraf: null, yakinM: false, yakinHapus: false, yakinC: {}, puKetik: {}, puYakin: '', guYakin: '', ttgYakin: false, kbsYakin: false, kbNilai: '', kbNilaiYakin: false, kpTeks: '', kpYakin: false,
-    adukan: null, yakinA: {}, yakinHapusA: false, bukaA: null, koreksiA: { total: '', alasan: '' }, qBuka: null, qAlasan: '', qYakin: '',
+    adukan: null, yakinA: {}, yakinHapusA: false, bukaA: null, koreksiA: { total: '', alasan: '' }, qBuka: null, qAlasan: '', qYakin: '', belahTunda: null,
     // putaran 16: Kantong (ST4), Tempat simpan (ST5), HPP (ST6)
     kt: { jenis: '', jumlah: '', harga: '', toko: '' }, ktTab: 'rak', ktYakin: {}, ktHapus: null, ktAlasan: '', ktYakinHapus: false, aturKt: null,
     pkIsi: {}, pkYakin: null,   // owner 11 Okt: pecah kantong gabungan lama per merek — pkIsi[gabungan][merek] = teks lembar hasil hitung fisik; pkYakin = gabungan yang sudah diketuk sekali
@@ -77,7 +85,7 @@ export function pasangLayarStok(akar, opsi) {
     // owner 21 Nov 2026: tanda terima barang masuk — tbm = { id } kedatangan yang kartunya sedang dibuka (null = tidak ada)
     tbm: null });
   const K = buatKeadaan(awal());
-  const ISIAN = pasangIsian(K, awal, [['janjiP', (v) => !!(v && v.tanggal)], 'isiW', 'aturHpp', 'krKetik', 'kbNilai', 'krNama', 'gnKetik', 'shKetik', 'bgKetik', 'bgAlasan', ['puKetik', (v) => !!(v && Object.keys(v).length)], 'atur', 'koreksiA', 'qAlasan', 'kt', 'ktAlasan', 'aturKt', 'aturC', 'cpDraf', 'aturMutu', 'rtDraf', 'usDraf', 'ukKetik', ['tbKetik', (v) => !!(v && Object.keys(v).length)], 'tbMulai', ['tp', (v) => !!(v && v.pilih)], 'aturTp', ['hp', (v) => !!(v && (v.ketik || v.alasan || Object.keys(v.massal || {}).length))], 'aturHp', 'aturUm', 'aturKj', ['pkIsi', (v) => !!(v && Object.keys(v).length)], ['vrKetik', (v) => !!(v && Object.keys(v).some((k) => v[k]))]], [KUNCI_DRAF_MASUK, KUNCI_DRAF_COCOK, KUNCI_DRAF_ADUKAN]);
+  const ISIAN = pasangIsian(K, awal, [['janjiP', (v) => !!(v && v.tanggal)], 'isiW', 'aturHpp', 'krKetik', 'krKg', 'kbNilai', 'kbNilai25', 'krNama', 'gnKetik', 'shKetik', 'bgKetik', 'bgAlasan', ['puKetik', (v) => !!(v && Object.keys(v).length)], 'atur', 'koreksiA', 'qAlasan', 'kt', 'ktAlasan', 'aturKt', 'aturC', 'cpDraf', 'aturMutu', 'rtDraf', 'usDraf', 'ukKetik', ['tbKetik', (v) => !!(v && Object.keys(v).length)], 'tbMulai', ['tp', (v) => !!(v && v.pilih)], 'aturTp', ['hp', (v) => !!(v && (v.ketik || v.alasan || Object.keys(v.massal || {}).length))], 'aturHp', 'aturUm', 'aturKj', ['pkIsi', (v) => !!(v && Object.keys(v).length)], ['vrKetik', (v) => !!(v && Object.keys(v).some((k) => v[k]))]], [KUNCI_DRAF_MASUK, KUNCI_DRAF_COCOK, KUNCI_DRAF_ADUKAN]);
   const set = (p) => K.setel(p); const st = () => K.baca();
   let tampil = false; let _kotor = true;   /* owner 29 Sep (lag): permintaan gambar saat tersembunyi cukup MENANDAI; saat dibuka digambar hanya kalau kotor */ const kini = () => opsi.sekarang() || new Date();
   // sanggahan layar mulus 7 Okt: dibuka lagi tanpa data baru tetap digambar ulang bila hari, hari tutup aktif (jam 12 siang) atau titik kas perangkat
@@ -88,6 +96,8 @@ export function pasangLayarStok(akar, opsi) {
   // atribut data-… untuk tombol yang dibangun dari daftar (nilai di-escape; tidak ada id yang menjadi kode)
   const atr = (o) => mentah(Object.keys(o || {}).map((k) => ' data-' + k + '="' + esc(o[k]) + '"').join(''));
   // sesudah karung dibuka (langsung, atau lewat ketukan kedua "tandai"): draf pilihan karung dikosongkan, adegan karung turun dari tumpukan
+  // owner 15 Des 2026: kg pilihan untuk ditaruh di belakang wadah (st().krKg) — 0 = satu karung penuh (kosong, bukan angka, atau ≥ berat karungnya)
+  const kgTaruh = (berat) => { const v = Number(String(st().krKg || '').replace(',', '.')); return isFinite(v) && v > 0 && (!(berat > 0) || v < berat) ? Math.round(v * 100) / 100 : 0; };
   const sesudahBukaKarung = (merk, wadah, r) => { set({ krNama: '', krAsal: null, krPilih: false, lainPilih: false, isiW: null, tandai: null }); const g = r.gudang; if (!g) return;
     adeganBukaKarung({ nama: merk, wadah: wadah || '', berat: g.kgKarung, dariKarung: g.dariKarung, keKarung: g.keKarung, dariKg: DESIMAL(Math.round(g.dariKg * 10) / 10), keKg: DESIMAL(Math.round(g.keKg * 10) / 10) }); };
 
@@ -97,7 +107,7 @@ export function pasangLayarStok(akar, opsi) {
     if (r.tolak) { set({ kabar: r.tolak, kabarAwas: true, kpPembalik: r.pembalik || null }); return false; }
     if ((r.dokumen && r.dokumen.length) || (r.hapus && r.hapus.length) || r.kelompok) set({ kabar: KABAR_MENYIMPAN, kabarAwas: false, kpPembalik: null });   // paket B (2 Des 2026): kabar sejak ketukan pertama (tombol pembalik basi ikut hilang)
     try { const x = r.kelompok ? await tulisBertahap(r.judulBertahap || 'Koreksi stok bertahap', r.kelompok) : await tulisDokumen(r.dokumen || [], r.hapus, { jejakHapus: r.jejakHapus });
-      if (x && x.gagal) { set({ kabar: 'DITOLAK: ' + x.pesan, kabarAwas: true }); return false; }
+      if (x && x.gagal) { set({ kabar: 'DITOLAK: ' + (/permission/i.test(x.pesan || '') && r.kabarIzin ? r.kabarIzin : x.pesan), kabarAwas: true }); return false; }
       set(Object.assign({}, r.patch, { kpPembalik: null, kabar: kabarKiriman(x, r.patch.kabar) + (x && x.potongan > 1 ? ' (dikirim ' + x.potongan + ' tahap)' : '') })); return true; }
     catch (e) { set({ kabar: 'GAGAL menyimpan: ' + (e && e.message ? e.message : e), kabarAwas: true }); return false; }
   }
@@ -148,7 +158,7 @@ export function pasangLayarStok(akar, opsi) {
       set({ akYakin: '' }); await tulis(r); },
     // ketukan kedua pola "tandai": kiriman yang sama dengan opsi { tandai: true } — buku merek dibiarkan minus, bertanda perluCocokkan sampai merek itu dihitung
     tandaiTulis: async () => { const t = st().tandai; if (!t) return;
-      const r = t.jenis === 'aktifkan' ? WB.wbSusunAktifkan(t.W, waktu(), { tandai: true }) : L.susunBukaKarung(t.merk, waktu(), t.wadah, t.asal, Object.assign({ tandai: true }, stafKb()));
+      const r = t.jenis === 'aktifkan' ? WB.wbSusunAktifkan(t.W, waktu(), { tandai: true }) : L.susunBukaKarung(t.merk, waktu(), t.wadah, t.asal, Object.assign({ tandai: true }, stafKb(), t.kg ? { kg: t.kg } : {}));
       if (r.perluTandai) return set({ tandai: Object.assign({}, t, { kalimat: r.tolak, daftar: r.perluTandai }) });   // keadaan bergeser di antara dua ketukan — kalimatnya disegarkan, tidak menulis
       const jadi = await tulis(r); if (!jadi) return set({ tandai: null, akYakin: '' });
       if (t.jenis === 'aktifkan') set({ tandai: null, akYakin: '' }); else sesudahBukaKarung(t.merk, t.wadah, r); },
@@ -168,9 +178,13 @@ export function pasangLayarStok(akar, opsi) {
     krNama: ({ merk, asal, batch, uk }) => set({ krNama: merk, krAsal: asal === 'masuk' ? { jenis: 'masuk', batchId: batch } : asal === 'adukan' ? { jenis: 'adukan', namaProduk: merk, ukuran: Number(uk) || 0 } : null, krPilih: false }),
     lainPilihBuka: () => set({ lainPilih: !st().lainPilih }),
     // putaran 39: di belakang wadah AKTIF buka karung = pindah buku merek → karung belakang; buku merek kurang → r.perluTandai → pita dua tombol (ketukan kedua = tandaiTulis)
-    bukaKarung: async ({ merk, wadah }, el) => { if (el) sekali(el.closest('.kartu'), 'pegas', 520); const asal = st().krNama === merk ? st().krAsal : null; const r = L.susunBukaKarung(merk, waktu(), wadah || '', asal, stafKb());
-      if (r.perluTandai) return set({ tandai: { jenis: 'bukaKarung', merk, wadah: wadah || '', asal, kalimat: r.tolak, daftar: r.perluTandai }, kabar: '' });
-      if (await tulis(r)) sesudahBukaKarung(merk, wadah, r); },
+    // owner 15 Des 2026 (Catatan sistem): kg yang ditaruh di belakang wadah bebas (5/10/15/20/25 kg atau ketik) — kosong = 1 karung penuh; kemasan adukan tetap utuh
+    bukaKarung: async ({ merk, wadah }, el) => { if (el) sekali(el.closest('.kartu'), 'pegas', 520); const asal = st().krNama === merk ? st().krAsal : null;
+      const kg = wadah && !(asal && asal.jenis === 'adukan') ? kgTaruh() : 0; const r = L.susunBukaKarung(merk, waktu(), wadah || '', asal, Object.assign({}, stafKb(), kg ? { kg } : {}));
+      if (r.perluTandai) return set({ tandai: { jenis: 'bukaKarung', merk, wadah: wadah || '', asal, kg, kalimat: r.tolak, daftar: r.perluTandai }, kabar: '' });
+      if (await tulis(r)) { set({ krKg: '' }); sesudahBukaKarung(merk, wadah, r); } },
+    krKg: ({ kg }) => set({ krKg: st().krKg === String(kg || '') ? '' : String(kg || '') }),
+    krKgKetik: (v) => set({ krKg: String(v).replace(/[^\d,.]/g, '').slice(0, 5) }),
     krKetik: (v) => set({ krKetik: String(v).slice(0, 6) }),
     // ---- PUTARAN 22: deretan karung terbuka bisa dipilih, disamakan, dikembalikan ke tumpukan
     drPilih: ({ merk, lokasi }) => { const d = st().drPilih; const sama = d && d.merk === merk && d.lokasi === (lokasi || ''); set({ drPilih: sama ? null : { merk, lokasi: lokasi || '' }, drYakin: false, krKetik: '', kabar: '' }); },
@@ -202,7 +216,7 @@ export function pasangLayarStok(akar, opsi) {
     simpanAtur: async () => { const d = st().atur; if (!d) return; const r = L.susunAturWadah({ penuhKg: d.penuh, puncakKg: d.puncak, isiUlangKg: d.ulang, takarKg: d.takar, susutWajarKg: d.susut, sisihKg: d.sisih, kgPerLiter: d.kgl, merekKarung: d.merekKarung || L.aturWadah().merekKarung, daftar: d.daftar, resep: d.resep }, waktu()); if (await tulis(r)) set({ atur: null }); },
     // ---- BARANG MASUK (ST1): draf di keadaan layar + localStorage; ditulis saat SIMPAN
     bukaMasuk: () => set({ lembar: 'masuk', masuk: bacaLokal(KUNCI_DRAF_MASUK) || drafKosongMasuk(), yakinM: false, yakinHapus: false, kabar: '', aturC: null, tbm: null }),
-    tutupLembar: () => set({ lembar: null, kabar: '', aturC: null, yakinM: false, yakinHapus: false, yakinHapusA: false, bukaA: null, tbm: null }),
+    tutupLembar: () => set({ lembar: null, kabar: '', aturC: null, belahTunda: null, yakinM: false, yakinHapus: false, yakinHapusA: false, bukaA: null, tbm: null }),
     mKetik: (v, el) => ubahMasuk((d) => { const k = el.dataset.kolom; const i = el.dataset.i; if (i !== undefined) d.baris[Number(i)][k] = String(v).slice(0, k === 'merk' || k === 'namaMutu' ? 40 : k === 'alasanTolak' ? 160 : 12); else { d[k] = String(v).slice(0, k === 'alasan' || k === 'pemasok' ? 60 : k === 'alasanPotong' ? 160 : k === 'catatanBebas' ? C.CP_MAKS.bebas : 12); if (k === 'pemasok') d.pakaiPotong = ''; } }),
     mPilih: ({ kolom, i, nilai }) => ubahMasuk((d) => { if (i !== undefined) { const r = d.baris[Number(i)]; r[kolom] = kolom === 'beratKarung' ? Number(nilai) : nilai;
       // kemasan jadi (dijual per kemasan): tidak dipotong per kg & tidak ditolak dari baris ini — isian itu dikosongkan saat barisnya dijadikan kemasan
@@ -313,6 +327,11 @@ export function pasangLayarStok(akar, opsi) {
     // owner 7 Okt: NILAI KARUNG BEKAS per lembar = angka kebijakan owner (bawaan keputusan 15 Sep) — disimpan DAN diterapkan ke buku mesin (dua ketukan bila rupiah
     // bergerak; neraca naik = laba hari ini naik sebesar selisih nilai rak). Kelahiran karung bekas dinilai harga buku itu.
     kbNilaiKetik: (v) => set({ kbNilai: String(v).slice(0, 9), kbNilaiYakin: false }),
+    // owner 15 Des 2026: nilai karung bekas 25 kg sendiri (50 kg & campur = kartu lama)
+    kbNilai25Ketik: (v) => set({ kbNilai25: String(v).slice(0, 9), kbNilaiYakin25: false }),
+    kbNilai25Simpan: async () => { if (bukanOwner(opsi.akun ? opsi.akun() : null)) return set({ kabar: 'Nilai karung bekas diatur owner', kabarAwas: true });
+      const r = WB.wbSusunNilaiKarungBekas(st().kbNilai25, waktu(), st().kbNilaiYakin25, 25); if (r.perluYakin) return set({ kbNilaiYakin25: true, kabar: r.tolak, kabarAwas: true });
+      if (await tulis(r)) set({ kbNilaiYakin25: false }); },
     kbNilaiSimpan: async () => { if (bukanOwner(opsi.akun ? opsi.akun() : null)) return set({ kabar: 'Nilai karung bekas diatur owner', kabarAwas: true });
       const r = WB.wbSusunNilaiKarungBekas(st().kbNilai, waktu(), st().kbNilaiYakin); if (r.perluYakin) return set({ kbNilaiYakin: true, kabar: r.tolak, kabarAwas: true });
       if (await tulis(r)) set({ kbNilaiYakin: false }); },
@@ -332,7 +351,7 @@ export function pasangLayarStok(akar, opsi) {
     hppSimpan: async () => { const a = st().aturHpp; if (!a) return; const isi = {}; C.ckDaftarHppMaks().forEach((x) => { isi[x.merek] = a[x.merek] !== undefined ? a[x.merek] : x.batas ? String(x.batas) : ''; }); if (await tulis(C.susunAturHppMaks(isi, waktu()))) set({ aturHpp: null }); },
     simpanAturC: async () => { const a = st().aturC; if (!a) return; if (await tulis(C.susunAturCatat(a, waktu()))) set({ aturC: null }); },
     // ---- ADUKAN (ST2-C "Timbangan Adukan"): draf di keadaan layar + localStorage; ditulis saat SIMPAN; buku adukan → rincian, koreksi satu kesatuan, hapus
-    bukaAdukan: () => set({ lembar: 'adukan', adukan: bacaLokal(KUNCI_DRAF_ADUKAN) || A.drafAdukanKosong(waktu()), yakinA: {}, yakinHapusA: false, bukaA: null, koreksiA: { total: '', alasan: '' }, kabar: '', aturC: null }),
+    bukaAdukan: () => set({ lembar: 'adukan', adukan: bacaLokal(KUNCI_DRAF_ADUKAN) || A.drafAdukanKosong(waktu()), yakinA: {}, yakinHapusA: false, bukaA: null, koreksiA: { total: '', alasan: '' }, kabar: '', aturC: null, belahTunda: null }),
     aKetik: (v, el) => ubahAdukan((d) => { const kel = el.dataset.kel; const k = el.dataset.kolom; if (kel) d[kel][Number(el.dataset.i)][k] = String(v).slice(0, k === 'merk' || k === 'nama' ? 40 : 12); else d[k] = String(v).slice(0, k === 'alasanOplos' ? 160 : 12); }),
     aPilih: ({ kel, kolom, i, nilai }) => ubahAdukan((d) => { if (!kel) { d[kolom] = nilai; return; } const b = d[kel][Number(i)]; b[kolom] = nilai;
       if (kel === 'hasil' && kolom === 'ukuran') { b.kantongJenis = ''; b.kantongJumlah = ''; }
@@ -341,8 +360,18 @@ export function pasangLayarStok(akar, opsi) {
     aTambah: ({ kel }) => ubahAdukan((d) => { d[kel].push(kel === 'bahan' ? A.barisBahanKosong() : kel === 'bahanKemasan' ? A.barisBahanKemasanKosong() : A.barisHasilKosong()); }),
     aLepas: ({ kel, i }) => ubahAdukan((d) => { d[kel].splice(Number(i), 1); if (kel !== 'bahanKemasan' && !d[kel].length) d[kel].push(kel === 'bahan' ? A.barisBahanKosong() : A.barisHasilKosong()); }),
     aBaru: () => { simpanLokal(KUNCI_DRAF_ADUKAN, null); set({ adukan: A.drafAdukanKosong(waktu()), yakinA: {}, kabar: '' }); },
-    aSimpan: async () => { const d = st().adukan; if (!d) return; const r = A.susunSimpanAdukan(Object.assign({}, d, { batasHasil: batasHasilAdukan(opsi.akun ? opsi.akun() : null) }), waktu(), st().yakinA);
+    // belah kemasan (owner 10 Des 2026): tombol cepat "Belah dari L kg" (Jual / Stok) — draf adukan TERISI, belum menulis apa pun. Tinjauan 10 Des: draf yang
+    // belum disimpan dan ISINYA berbeda (A.drafSama) TIDAK ditimpa — draf belah menunggu (belahTunda) sampai diketuk "Pakai draf belah" (draf lama dibuang)
+    aBelah: ({ kecil, besar }) => { const r = A.drafBelah(kecil, besar || '', waktu()); if (r.tolak) return set({ kabar: r.tolak, kabarAwas: true });
+      const lama = bacaLokal(KUNCI_DRAF_ADUKAN); const dasar = { lembar: 'adukan', yakinA: {}, yakinHapusA: false, bukaA: null, koreksiA: { total: '', alasan: '' }, aturC: null };
+      if (lama && A.adukanBerisi(lama) && !A.drafSama(lama, r.draf)) return set(Object.assign(dasar, { adukan: lama, belahTunda: { draf: r.draf, kabar: r.kabar },
+        kabar: 'Draf adukan yang belum disimpan masih ada (' + A.teksDraf(lama) + ') — draf belah BELUM dipasang supaya draf itu tidak hilang. Simpan / kosongkan draf itu dulu, atau ketuk "Pakai draf belah".', kabarAwas: true }));
+      simpanLokal(KUNCI_DRAF_ADUKAN, r.draf); set(Object.assign(dasar, { adukan: r.draf, belahTunda: null, kabar: r.kabar, kabarAwas: false })); },
+    aBelahPakai: () => { const t = st().belahTunda; if (!t) return; simpanLokal(KUNCI_DRAF_ADUKAN, t.draf); set({ adukan: t.draf, belahTunda: null, yakinA: {}, kabar: t.kabar + ' Draf adukan sebelumnya dibuang.', kabarAwas: false }); },
+    aBelahBatal: () => set({ belahTunda: null, kabar: 'Draf belah tidak dipasang — draf adukan yang ada tetap.', kabarAwas: false }),
+    aSimpan: async () => { const d = st().adukan; if (!d) return; const r = A.susunSimpanAdukan(Object.assign({}, d, { batasHasil: batasHasilAdukan(opsi.akun ? opsi.akun() : null), batasDok: batasDokumenKirim(opsi.akun ? opsi.akun() : null) }), waktu(), st().yakinA);
       if (r.tolak) { const y = Object.assign({}, st().yakinA); if (r.perluYakin) y[r.perluYakin] = true; set({ kabar: r.tolak, kabarAwas: true, yakinA: y }); return; }
+      if (bukanOwner(opsi.akun ? opsi.akun() : null) && (r.dokumen || []).some((x) => /^stokBahan/.test(x.koleksi) && x.data && x.data.tipe === A.KEMBALI_TIPE)) r.kabarIzin = KABAR_PERMISI_V30;
       if (await tulis(r)) { simpanLokal(KUNCI_DRAF_ADUKAN, null); set({ adukan: A.drafAdukanKosong(waktu()), yakinA: {}, bukaA: String(r.batchId), koreksiA: { total: '', alasan: '' } }); sekali(akar.querySelector('.stok-adukan'), 'pegas', 520);
         const hs = r.hitung; adeganAdukan({ bahanTeks: hs.teksBahan, hasilTeks: hs.teksHasil, ukuran: hs.sahH[0].ukuran, banyak: hs.sahH.reduce((a, x) => a + x.unit, 0) }); } },
     aBuka: ({ batch }) => set({ bukaA: st().bukaA === batch ? null : batch, koreksiA: { total: '', alasan: '' }, yakinHapusA: false, kabar: '' }),
@@ -520,6 +549,12 @@ export function pasangLayarStok(akar, opsi) {
       <div class="tombol-baris" data-k="tombol-16">${t('bukaKantong', 'Kantong', tombolLuarKisi(ak))}${t('bukaTempat', 'Tempat simpan', tombolLuarKisi(ak))}${bukanOwner(ak) ? h`<div class="kaca-btn mati" data-aksi="tombolMati" data-kal="HPP / modal tidak termasuk hak ${ak.nama}">HPP / modal</div>` : h`<div class="kaca-btn" data-aksi="bukaHpp">HPP / modal</div>`}</div>
       ${bukanOwner(ak) ? '' : h`<div class="tombol-baris" data-k="tombol-kartu"><div class="kaca-btn" data-aksi="bukaKartu">Kartu stok</div></div>`}
       ${bukanOwner(ak) ? h`<div class="kaca-btn" data-k="tombol-terima" data-aksi="bukaTerima">Tanda terima barang masuk</div>` : ''}</div>`; })()}
+      ${(() => { const KH = A.kemasanHabisBelah(); if (!KH.length) return '';   // belah kemasan (owner 10 Des 2026): kemasan habis → tombol cepat ke Adukan terisi
+        const tb = tombolAkun(opsi.akun ? opsi.akun() : null, 'adukan');
+        return h`<div class="kartu" data-k="kemasan-habis" style="gap: 2px;"><div class="label">Kemasan habis · bisa dibelah dari ukuran lebih besar</div>
+          ${KH.map((x, i) => h`<div class="jawab" data-k="kh-${x.kunci}" style="--urut: ${Math.min(i, 16)};"><span class="kiri"><span class="nm">${x.nama} ${DESIMAL(x.ukuran)} kg</span><span class="w">habis · ${A.belahKet(x.belah)}</span></span>
+            <span class="kanan">${tb.boleh ? h`<div class="kaca-btn kecil aktif emas" data-k="kh-belah-${x.kunci}" data-aksi="aBelah" data-kecil="${x.kunci}" data-besar="${x.belah.kunci}">${A.belahJudul(x.belah)}</div>` : h`<div class="kaca-btn kecil mati" data-k="kh-belah-${x.kunci}" data-aksi="tombolMati" data-kal="${tb.kalimat}">${A.belahJudul(x.belah)}</div>`}</span></div>`)}
+          <div class="ket" style="font-size: 11px;">Ketuk = Adukan terbuka dengan draf terisi (1 kemasan besar → kemasan kecil nama sama, kantong yang terakhir dipakai). Belum tersimpan sampai SIMPAN ADUKAN; kantong kemasan besar kembali ke bukunya.</div></div>`; })()}
       ${(() => { const JB = jbKelompokStok(); return JB.length ? h`<div class="kartu" data-k="per-jenis" style="gap: 2px;"><div class="label">Beras di buku per jenis</div>
         ${JB.map((x) => h`<div class="jawab" data-k="jn-${x.jenis}"><span class="kiri"><span class="nm">${x.jenis}</span><span class="w">${x.merk.join(' · ')}</span></span><span class="kanan"><span class="n">${DESIMAL(Math.round(x.kg * 10) / 10)} kg</span><span class="w">${x.merk.length} nama</span></span></div>`)}
         <div class="ket" style="font-size: 11px;">Jenis diatur di Harga & Pemasok › Katalog harga › Jenis beras. Salah jenis hanya menggeser kelompok — stok & harga tidak berubah.</div></div>` : ''; })()}
@@ -733,11 +768,19 @@ export function pasangLayarStok(akar, opsi) {
         // owner 7 Okt: nilai karung bekas = setelan owner (bawaan keputusan 15 Sep); kelahiran dinilai harga BUKU mesin supaya neraca = laba — setelan berlaku sesudah diterapkan ke buku
         const sel = (n) => RP(n) + '/lembar'; const rak = Math.max(0, N.sisa); const d = rak * (N.setelan - N.buku);
         const tombol = s.kbNilaiYakin ? 'YAKIN — terapkan ' + (ketik ? 'nilai baru' : sel(N.setelan)) : ketik ? 'Simpan & terapkan ke buku' : N.selaras && N.diatur ? 'Ubah nilai (ketik dulu)' : 'Terapkan ' + sel(N.setelan) + ' ke buku';
-        return h`<div class="kartu" data-k="nilai-karung-bekas" style="gap: 6px;"><div class="label">Nilai karung bekas · ${sel(N.setelan)} · ${N.diatur ? 'setelan owner' : 'bawaan: keputusan owner 15 Sep'}</div>
+        return h`<div class="kartu" data-k="nilai-karung-bekas" style="gap: 6px;"><div class="label">Nilai karung bekas 50 kg & campur · ${sel(N.setelan)} · ${N.diatur ? 'setelan owner' : 'bawaan: keputusan owner 15 Sep'}</div>
           <div class="ket ${N.selaras ? '' : 'awas-teks'}">${N.selaras ? 'Buku karung bekas ' + rak + ' lembar dinilai ' + sel(N.buku) + ' — karung bekas yang lahir dinilai ' + RP(N.buku) + ', yang dipakai / dijual dibebankan ' + RP(N.buku) + '.'
             : 'Buku karung bekas ' + rak + ' lembar masih dinilai ' + sel(N.buku) + ' (rata-rata baris belanja lamanya — baris itu tidak diubah). Karung bekas yang lahir dinilai harga BUKU itu supaya neraca = laba, sampai setelan diterapkan: rak ' + (d >= 0 ? 'naik ' : 'turun ') + RP(Math.abs(d)) + ' = laba hari itu ' + (d >= 0 ? 'naik ' : 'turun ') + RP(Math.abs(d)) + ' (selisih nilai, bukan uang masuk; bulan lalu tidak berubah).'}</div>
           <div class="tombol-baris rapat"><input class="ketik-nama sempit" id="kbNilaiKetik" type="text" inputmode="numeric" placeholder="${RP(N.setelan)} per lembar" value="${s.kbNilai}" data-ketik="kbNilaiKetik">
-            <div class="kaca-btn ${s.kbNilaiYakin ? 'awas' : !ketik && N.selaras && N.diatur ? 'mati' : 'aktif emas'}" data-aksi="kbNilaiSimpan">${tombol}</div></div></div>`; })()}
+            <div class="kaca-btn ${s.kbNilaiYakin ? 'awas' : !ketik && N.selaras && N.diatur ? 'mati' : 'aktif emas'}" data-aksi="kbNilaiSimpan">${tombol}</div></div>
+          ${(() => { const S = KBL.kbSetelan(); const B25 = WB.wbKbBukuKelas(25); const k25 = String(s.kbNilai25 || '').trim(); const sel25 = B25.every((b) => b.harga === S[25]);   // owner 15 Des 2026: nilai 25 kg sendiri
+            const tb = s.kbNilaiYakin25 ? 'YAKIN — terapkan ' + (k25 ? 'nilai baru' : sel(S[25])) : k25 ? 'Simpan & terapkan ke buku 25 kg' : sel25 && S.diatur25 ? 'Ubah nilai 25 kg (ketik dulu)' : 'Terapkan ' + sel(S[25]) + ' ke buku 25 kg';
+            return h`<div class="label" data-k="nilai-kb-25">Karung bekas 25 kg · ${sel(S[25])} · ${S.diatur25 ? 'setelan owner' : 'ikut nilai 50 kg sampai diubah'}</div>
+            <div class="ket">${B25.length ? B25.map((b) => KBL.kbLabel(b.jenis) + ' ' + b.sisa + ' lembar · ' + sel(b.harga)).join(' · ') : 'Belum ada buku karung bekas 25 kg — lahir dari karung 25 kg yang dituang habis atau dipakai adukan.'}</div>
+            <div class="tombol-baris rapat"><input class="ketik-nama sempit" id="kbNilai25Ketik" type="text" inputmode="numeric" placeholder="${RP(S[25])} per lembar" value="${s.kbNilai25 || ''}" data-ketik="kbNilai25Ketik">
+              <div class="kaca-btn ${s.kbNilaiYakin25 ? 'awas' : !k25 && sel25 && S.diatur25 ? 'mati' : 'aktif emas'}" data-aksi="kbNilai25Simpan">${tb}</div></div>`; })()}
+          ${(() => { const D = KBL.kbDaftar().filter((x) => x.jenis !== 'karungbekas' && (x.sisa !== 0)); if (!D.length) return '';   // owner 15 Des 2026: buku per merek & ukuran
+            return h`<div class="ket" data-k="kb-per-merek">Per merek & ukuran: ${D.map((x) => x.label + ' ' + x.sisa + ' lembar').join(' · ')} · campur ${KBL.kbDaftar()[0].sisa} lembar.</div>`; })()}</div>`; })()}
       ${(() => { const SL = L.slotKarungWadah(); const LP = L.karungLepasDeretan(); const dp = s.drPilih; const kPilih = dp && dp.merk ? SL.find((x) => !x.kosong && x.merk === dp.merk && x.W === dp.lokasi) : null; const lPilih = dp && dp.merk && !kPilih ? LP.find((x) => x.merk === dp.merk && x.lokasi === dp.lokasi) : null; const k = kPilih ? kPilih.karung : lPilih;
         // putaran 39c (owner 30 Sep): deretan = SATU SLOT PER WADAH (W1..Wn) seperti tata letak HP; karung habis bisa dihapus; dikembalikan / dihapus → slot "?" garis putus; karung lepas di baris kecil sendiri
         return h`<div class="kartu" data-k="deretan" style="gap: 6px;"><div class="label">Deretan karung terbuka di belakang wadah · ${SL.length} slot, urut W1 → W${SL.length}${LP.length ? ' · lalu ' + LP.length + ' karung lepas' : ''}</div>
@@ -793,7 +836,10 @@ export function pasangLayarStok(akar, opsi) {
             <div class="ket">${draf ? 'BELUM dicatat: buka satu karung ' + nk + ' ' + asalTeks + ' atau ketik sisanya — baru karung ini jadi karung di belakang ' + aktif.nama + '.'
               : kr.diketahui ? 'dari ' + kr.penuhKg + ' kg · terakhir ' + tanggalPendek(kr.sejakTanggal) + ' ' + kr.sejakJam + (kr.lewat ? ' · takar yang tercatat ' + KG(kr.lewat) + ' LEBIH dari isi karungnya — samakan' : '') : 'Buka satu karung baru dari tumpukan gudang, atau ketik sisa karung yang sedang terbuka.'}</div>
             <div class="ket">${asal && asal.jenis === 'adukan' ? 'stok kemasan ' + nk + ' ' + asal.ukuran + ' kg turun 1 unit; berasnya masuk buku sendiri Adukan ' + nk + ' ' + asal.ukuran + ' kg (terpisah dari beli pemasok)' : tumpukanTeks(tg)}</div></div></div>
-        <div class="tombol-baris rapat"><div class="kaca-btn ${kr.diketahui && kr.sisaKg > a.takarKg * 3 ? '' : 'aktif'}" data-aksi="bukaKarung" data-merk="${bukaMerk}" data-wadah="${aktif.nama}">Buka 1 ${asal && asal.jenis === 'adukan' ? nk + ' ' + asal.ukuran + ' kg' : 'karung ' + nkAsal} ${asal && asal.jenis === 'adukan' ? 'hasil adukan' : asalTeks}</div>
+        ${asal && asal.jenis === 'adukan' ? '' : (() => { const berat = L.beratKarungBuka(bukaMerk); const kgP = kgTaruh(berat);   // owner 15 Des 2026: kg bebas, bawaan 1 karung penuh
+          return h`<div class="tombol-baris rapat" data-k="kr-kg"><span class="ket">ditaruh:</span><div class="kaca-btn ${kgP ? '' : 'aktif'}" data-aksi="krKg" data-kg="">1 karung penuh · ${berat} kg</div>${KR_KG_CEPAT.filter((n) => n < berat).map((n) => h`<div class="kaca-btn ${kgP === n ? 'aktif' : ''}" data-aksi="krKg" data-kg="${n}">${n} kg</div>`)}<input class="ketik-nama sempit" id="krKg" type="text" inputmode="decimal" placeholder="kg lain" value="${KR_KG_CEPAT.indexOf(kgP) >= 0 ? '' : s.krKg}" data-ketik="krKgKetik"></div>
+          ${kgP ? h`<div class="ket" data-k="kr-kg-ket">${DESIMAL(kgP)} kg ${bukaMerk} ditaruh (sebagian karung ${berat} kg) — buku gudang ${bukaMerk} turun ${DESIMAL(kgP)} kg; karung ini tidak dihitung karung bekas saat habis (karung asalnya masih di gudang).</div>` : ''}`; })()}
+        <div class="tombol-baris rapat"><div class="kaca-btn ${kr.diketahui && kr.sisaKg > a.takarKg * 3 ? '' : 'aktif'}" data-aksi="bukaKarung" data-merk="${bukaMerk}" data-wadah="${aktif.nama}">${asal && asal.jenis === 'adukan' ? 'Buka 1 ' + nk + ' ' + asal.ukuran + ' kg hasil adukan' : kgTaruh(L.beratKarungBuka(bukaMerk)) ? 'Taruh ' + DESIMAL(kgTaruh(L.beratKarungBuka(bukaMerk))) + ' kg ' + nkAsal + ' ' + asalTeks : 'Buka 1 karung ' + nkAsal + ' ' + asalTeks}</div>
           <div class="kaca-btn putus" data-aksi="krPilihBuka">${s.krPilih ? 'batal' : 'karung lain…'}</div></div>
         ${s.tandai && s.tandai.jenis === 'bukaKarung' && s.tandai.wadah === aktif.nama ? pitaTandai(s.tandai) : ''}
         ${C ? h`<div class="pintu-karung" data-k="calon-karung">
@@ -1547,12 +1593,15 @@ export function pasangLayarStok(akar, opsi) {
     const calonB = A.calonBahan(); const calonN = A.calonNamaHasil(); const calonK = A.calonKemasanBahan(); const buka = s.bukaA ? A.rincianAdukan(s.bukaA) : null; const buku = A.daftarAdukan(12);
     const susutTeks = (masuk, jadi, susut) => (!(masuk > 0) ? 'isi bahannya dulu, lalu hasilnya' : susut > 0.0001 ? 'susut ' + KG(susut) + ' (' + Math.round(susut / masuk * 1000) / 10 + ' %) — terserap ke modal hasil, bukan hilang dari buku' : susut < -0.0001 ? 'hasil LEBIH ' + KG(-susut) + ' dari bahannya — cek ketikan' : 'pas — kg masuk = kg jadi');
     const timbang = (masuk, rpMasuk, jadi, rpJadi, kunci) => h`<div class="ad-timbang" data-k="tb-${kunci}"><div class="sisi"><b>${KG(masuk)}</b>bahan · <span ${mentah('data-gulir="' + Math.round(rpMasuk) + '"')}>${RPb(rpMasuk)}</span></div><span class="panah">⇄</span><div class="sisi"><b>${KG(jadi)}</b>jadi · <span ${mentah('data-gulir="' + Math.round(rpJadi) + '"')}>${RPb(rpJadi)}</span></div></div>`;
-    const kosong = !(d.bahan.some((b) => b.merk || b.kg) || d.bahanKemasan.length || d.hasil.some((x) => x.nama || x.unit) || d.upah);
+    const kosong = !A.adukanBerisi(d);
     const pratinjau = buka && buka.bisaKoreksi ? A.pratinjauKoreksiAdukan(buka.batch, s.koreksiA.total) : [];
     return h`<section class="stok-adukan" data-k="adukan">
       <div class="kepala-lembar"><div><div class="serif" style="font-size: 20px;">Adukan</div><div class="ket">karung dibongkar jadi kemasan · satu adukan = satu kesatuan biaya, dibagi ke tiap hasil menurut kg</div></div>
         <div class="kaca-btn" data-aksi="tutupLembar">tutup</div></div>
-      <div class="kartu" data-k="timbang-draf" style="gap: 6px;"><div class="label">Bahan masuk ⇄ hasil jadi</div>${timbang(ha.kgMasuk, ha.nilaiBahan, ha.kgJadi, ha.total, 'draf')}
+      ${d.belah ? h`<div class="pita-info emas" data-k="ad-belah">Belah kemasan dari tombol cepat — draf sudah terisi: ${ha.teksBahan || '—'} → ${ha.teksHasil || '—'}. Belum tersimpan; periksa kantong & tanggalnya, lalu SIMPAN ADUKAN.</div>` : ''}
+      ${s.belahTunda ? h`<div class="pita-info awas" data-k="ad-belah-tunda">Draf belah menunggu: ${A.teksDraf(s.belahTunda.draf)}. Draf yang tampil di bawah belum disimpan — simpan atau kosongkan dulu, atau pakai draf belah (draf ini dibuang).
+        <div class="tombol-baris rapat"><div class="kaca-btn aktif emas" data-k="ad-belah-pakai" data-aksi="aBelahPakai">Pakai draf belah</div><div class="kaca-btn putus" data-k="ad-belah-batal" data-aksi="aBelahBatal">Tetap draf ini</div></div></div>` : ''}
+      <div class="kartu" data-k="timbang-draf" style="gap: 6px;"><div class="label">Bahan masuk ⇄ hasil jadi</div>${timbang(ha.kgMasuk, ha.nilaiBahan - ha.nilaiKembali, ha.kgJadi, ha.total, 'draf')}
         <div class="ket ${ha.kgMasuk > 0 && Math.abs(ha.susutPersen) > A.BATAS_SUSUT_ADUKAN * 100 ? 'awas-teks' : ''}">${susutTeks(ha.kgMasuk, ha.kgJadi, ha.susutKg)}</div></div>
       <div class="kartu" data-k="bahan" style="gap: 6px;"><div class="label">Bahan · karung dari tumpukan gudang</div>
         ${ha.bahan.map((b, i) => h`<div class="baris-adukan ${b.terisi && b.masalah ? 'awas' : ''}" data-k="ab-${i}">
@@ -1562,16 +1611,18 @@ export function pasangLayarStok(akar, opsi) {
             <div><div class="ket">tambah cepat · 1 karung = 50 kg</div><div class="jalur rapat bungkus"><div class="seg" data-aksi="aTambahKg" data-i="${i}" data-kg="50">+50 kg</div><div class="seg" data-aksi="aTambahKg" data-i="${i}" data-kg="25">+25 kg</div></div></div></div>
           <div class="ket ${b.terisi && b.masalah ? 'awas-teks' : ''}">${b.terisi && b.masalah ? b.masalah : b.sah ? 'modal ' + RPb(b.hpp) + '/kg → ' + RPb(b.nilai) : 'pilih namanya, lalu kg yang dipakai'}${ha.bahan.length > 1 || b.terisi ? h`<span class="tautan" style="float: right;" data-aksi="aLepas" data-kel="bahan" data-i="${i}">lepas</span>` : ''}</div></div>`)}
         ${ha.bahanKemasan.map((b, i) => h`<div class="baris-adukan ${b.terisi && b.masalah ? 'awas' : ''}" data-k="ak-${i}"><div class="ket">Kemasan jadi yang dibongkar</div>
-          <div class="tombol-baris rapat" data-k="calon-kemasan-${i}">${calonK.length ? calonK.map((c) => h`<div class="kaca-btn kecil ${d.bahanKemasan[i].kunci === c.kunci ? 'aktif' : ''}" data-aksi="aPilih" data-kel="bahanKemasan" data-kolom="kunci" data-i="${i}" data-nilai="${c.kunci}">${c.namaProduk} ${DESIMAL(c.ukuranKemasan)} kg · sisa ${c.sisaUnit}</div>`) : h`<div class="ket">Tidak ada kemasan 50 / 25 kg yang bersisa.</div>`}</div>
+          <div class="tombol-baris rapat" data-k="calon-kemasan-${i}">${(() => { const dipilih = d.bahanKemasan[i].kunci; const C2 = calonK.some((c) => c.kunci === dipilih) || !dipilih ? calonK : calonK.concat([{ kunci: dipilih, namaProduk: b.namaProduk || dipilih, ukuranKemasan: b.ukuranKemasan, sisaUnit: b.sisaUnit || 0 }]);
+            return C2.length ? C2.map((c) => h`<div class="kaca-btn kecil ${dipilih === c.kunci ? 'aktif' : ''}" data-aksi="aPilih" data-kel="bahanKemasan" data-kolom="kunci" data-i="${i}" data-nilai="${c.kunci}">${c.namaProduk} ${DESIMAL(c.ukuranKemasan)} kg · sisa ${c.sisaUnit}</div>`) : h`<div class="ket">Tidak ada kemasan jadi yang bersisa.</div>`; })()}</div>
           <div class="ps-form dua"><div><div class="ket">Unit dibongkar${b.sisaUnit !== null ? ' · sisa ' + b.sisaUnit : ''}</div><input class="ketik-nama" id="akUnit${i}" type="text" inputmode="numeric" placeholder="0" value="${d.bahanKemasan[i].unit}" data-ketik="aKetik" data-kel="bahanKemasan" data-kolom="unit" data-i="${i}"></div>
-            <div class="ket" style="align-self: end;">${b.sah ? KG(b.kg) + ' · modal ' + RPb(b.hpp) + '/unit → ' + RPb(b.nilai) : b.masalah || 'kantong lamanya hangus, nilainya masuk adukan ini'}</div></div>
+            <div class="ket" style="align-self: end;">${b.sah ? KG(b.kg) + ' · modal ' + RPb(b.hpp) + '/unit → ' + RPb(b.nilai) : b.masalah || 'pilih kemasannya, lalu berapa unit'}</div></div>
+          ${b.sah ? h`<div class="ket ${b.kembaliAwas ? 'awas-teks' : ''}" data-k="ak-kantong-${i}">${b.kembali ? 'Kantong lamanya kembali ke buku: ' + b.kembali.jumlah + ' × ' + b.kembali.label + ' · ' + RPb(b.kembali.nilai) + ' dikurangkan dari bahan' : 'Kantong lamanya tidak kembali: ' + (b.kembaliSebab || 'tidak diketahui')}</div>` : ''}
           <div class="ket"><span class="tautan" data-aksi="aLepas" data-kel="bahanKemasan" data-i="${i}">lepas</span></div></div>`)}
-        <div class="tombol-baris rapat"><div class="kaca-btn putus" data-aksi="aTambah" data-kel="bahan">+ karung lain</div><div class="kaca-btn putus" data-aksi="aTambah" data-kel="bahanKemasan">+ bongkar kemasan jadi 50 / 25 kg</div></div></div>
+        <div class="tombol-baris rapat"><div class="kaca-btn putus" data-aksi="aTambah" data-kel="bahan">+ karung lain</div><div class="kaca-btn putus" data-aksi="aTambah" data-kel="bahanKemasan">+ bongkar kemasan jadi (ukuran apa pun)</div></div></div>
       <div class="kartu" data-k="hasil" style="gap: 6px;"><div class="label">Hasil · kemasan yang jadi</div>
         ${ha.hasil.map((x, i) => h`<div class="baris-adukan ${x.terisi && x.masalah ? 'awas' : ''}" data-k="ah-${i}">
           <input class="ketik-nama" id="ahNama${i}" type="text" placeholder="nama di kemasan (Kembang, Putri Agri, Ascent…)" value="${d.hasil[i].nama}" data-ketik="aKetik" data-kel="hasil" data-kolom="nama" data-i="${i}">
           ${!x.nama ? h`<div class="tombol-baris rapat" data-k="calon-nama-${i}">${calonN.slice(0, 8).map((n) => h`<div class="kaca-btn kecil" data-aksi="aPilih" data-kel="hasil" data-kolom="nama" data-i="${i}" data-nilai="${n}">${n}</div>`)}</div>` : ''}
-          <div class="ps-form tiga"><div><div class="ket">Ukuran</div><div class="jalur rapat bungkus">${A.UKURAN_HASIL_PILIHAN.map((u) => h`<div class="seg ${Number(d.hasil[i].ukuran) === u ? 'aktif' : ''}" data-aksi="aPilih" data-kel="hasil" data-kolom="ukuran" data-i="${i}" data-nilai="${u}">${u} kg</div>`)}</div></div>
+          <div class="ps-form tiga"><div><div class="ket">Ukuran</div><div class="jalur rapat bungkus">${A.ukuranHasilPilihan(d.hasil[i].ukuran).map((u) => h`<div class="seg ${x.ukuran === u ? 'aktif' : ''}" data-aksi="aPilih" data-kel="hasil" data-kolom="ukuran" data-i="${i}" data-nilai="${u}">${DESIMAL(u)} kg</div>`)}</div></div>
             <div><div class="ket">Unit jadi</div><input class="ketik-nama" id="ahUnit${i}" type="text" inputmode="numeric" placeholder="0" value="${d.hasil[i].unit}" data-ketik="aKetik" data-kel="hasil" data-kolom="unit" data-i="${i}"></div>
             <div><div class="ket">Kantong${x.kantongSisa !== null ? ' · sisa ' + x.kantongSisa + ' lembar' : ''}</div><div class="jalur rapat bungkus"><div class="seg ${!d.hasil[i].kantongJenis ? 'aktif' : ''}" data-aksi="aPilih" data-kel="hasil" data-kolom="kantongJenis" data-i="${i}" data-nilai="">tanpa</div>
               ${A.kantongUntuk(x.ukuran).map((k) => h`<div class="seg ${d.hasil[i].kantongJenis === k.jenis ? 'aktif' : ''}" data-aksi="aPilih" data-kel="hasil" data-kolom="kantongJenis" data-i="${i}" data-nilai="${k.jenis}">${k.label.replace(/^\d+ kg — /, '')} · ${rpModal(k.hppPerPcs)}</div>`)}</div></div></div>
@@ -1584,7 +1635,11 @@ export function pasangLayarStok(akar, opsi) {
       <div class="kartu" data-k="biaya" style="gap: 6px;"><div class="label">Biaya adukan</div>
         <div class="ps-form dua"><div><div class="ket">Tanggal</div><input class="ketik-nama" id="aTanggal" type="date" value="${d.tanggal}" data-ketik="aKetik" data-kolom="tanggal"></div>
           <div><div class="ket">Upah kemas (Rp)</div><input class="ketik-nama" id="aUpah" type="text" inputmode="numeric" placeholder="0" value="${d.upah}" data-ketik="aKetik" data-kolom="upah"></div></div>
-        <div class="ket">bahan ${RPb(ha.nilaiBahan)} + kantong ${rpModal(ha.biayaKantong)} + upah ${rpModal(ha.upah)} = <b>${RPb(ha.total)}</b> → dibagi ke tiap hasil menurut kg; sisa pembulatan ke baris terakhir supaya jumlahnya persis. Kas tidak bergerak (upah masuk gaji).</div>
+        <div class="ket">bahan ${RPb(ha.nilaiBahan)}${ha.nilaiKembali ? h` − ${A.kataKembali(ha.kembali)} ${RPb(ha.nilaiKembali)}` : ''} + kantong ${rpModal(ha.biayaKantong)} + upah ${rpModal(ha.upah)} = <b>${RPb(ha.total)}</b> → dibagi ke tiap hasil menurut kg; sisa pembulatan ke baris terakhir supaya jumlahnya persis. Kas tidak bergerak (upah masuk gaji).</div>
+        ${ha.sahBK.length || ha.kembali.length ? h`<div class="kartu" data-k="ad-kembali" style="gap: 4px; padding: 8px 10px;"><div class="label">${!ha.sahBK.length ? 'Karung bekas lahir · karung pemasok yang dituang' : ha.kembali.some((K) => K.karungBekas) ? 'Kantong lama & karung bekas yang lahir' : 'Kantong lama · kemasan yang dibongkar'}</div>
+          ${ha.kembali.map((K) => h`<div class="jawab" data-k="adk-${K.karungBekas ? 'kb-' : ''}${K.ke}"><span class="kiri"><span class="nm">+${K.jumlah} × ${K.label}</span><span class="w">${K.karungBekas ? 'karung bekas lahir · dari ' + K.jumlah + ' karung ' + K.merkKb + ' ' + DESIMAL(K.ukuranKg) + ' kg yang dituang (owner 15 Des)' : 'kembali ke buku kantong · dari ' + K.jumlah + ' × ' + K.namaProduk + ' ' + DESIMAL(K.ukuranKemasan) + ' kg dibongkar'}</span></span><span class="kanan"><span class="n">${RPb(K.nilai)}</span><span class="w">${RPb(K.hppPerPcs) + '/lembar'}</span></span></div>`)}
+          ${ha.tanpaKembali.map((T) => h`<div class="ket ${T.awas ? 'awas-teks' : ''}" data-k="adt-${T.ke}">${T.namaProduk} ${DESIMAL(T.ukuranKemasan)} kg: ${T.sebab || 'kantongnya tidak diketahui'}</div>`)}
+          <div class="ket" style="font-size: 11px;">${ha.sahBK.length ? 'Kantong yang membungkus kemasan yang dibongkar dihitung masuk lagi ke bukunya (bukan beli, uang tidak bergerak; harga rata-rata kantong tetap). ' : ''}${ha.kembali.some((K) => K.karungBekas) ? 'Karung pemasok yang dituang habis lahir jadi karung bekas atas merek & ukurannya — satu lembar per karung utuh (owner 15 Des). ' : ''}Nilainya dikurangkan dari bahan supaya modal hasil tidak menghitung karung / kantong dua kali.</div></div>` : ''}
         ${ha.lebihBerat ? h`<div class="pita-info awas" data-k="ad-lebih-berat">Hasil ${KG(ha.kgJadi)} LEBIH BERAT ${KG(ha.kgJadi - ha.kgMasuk)} dari bahannya ${KG(ha.kgMasuk)} — beras tidak bertambah saat dikemas. Cek ketikan kg bahan / unit hasil. Kalau disimpan, adukan ini ditandai di Stok › Produksi.</div>` : ''}
         ${ha.kelas.status === 'oplos' ? h`<div class="pita-info awas" data-k="ad-oplos">${ha.kelas.teks}. Keputusan owner: bahan berkelas lebih rendah dari label hasilnya DITAHAN — akun staf tidak bisa menyimpan.${bukanOwner(opsi.akun ? opsi.akun() : null) ? ' Ganti bahannya atau nama / label hasilnya, atau minta owner.' : ' Owner tetap bisa menyimpan dengan alasan + ketuk dua kali; adukannya ditandai merah.'}</div>
           ${!bukanOwner(opsi.akun ? opsi.akun() : null) ? h`<div><div class="ket">Alasan menyimpan adukan oplos ini (wajib)</div><input class="ketik-nama" id="aAlasanOplos" type="text" placeholder="mis. label akan diganti medium besok" value="${d.alasanOplos || ''}" data-ketik="aKetik" data-kolom="alasanOplos"></div>` : ''}`
@@ -1596,7 +1651,8 @@ export function pasangLayarStok(akar, opsi) {
           <span class="kanan"><span class="n">${rpModal(a.total)}</span><span class="w">${KG(a.kgMasuk)} → ${KG(a.kgJadi)}</span></span></div>`) : h`<div class="ket">Belum ada adukan.</div>`}</div>
       ${buka ? h`<div class="kartu rincian-wadah" data-k="rincian-${buka.batch}" style="gap: 8px;"><div class="label">${tanggalPendek(buka.tanggal)}${buka.jam ? ' ' + buka.jam : ''} · ${buka.bahanTeks} → ${buka.hasilTeks}</div>
         ${timbang(buka.kgMasuk, buka.biaya.bahan, buka.kgJadi, buka.biaya.total, 'r' + buka.batch)}<div class="ket">${susutTeks(buka.kgMasuk, buka.kgJadi, buka.susutKg)}</div>
-        <div class="ket">bahan ${RPb(buka.biaya.bahan)} · kantong ${RPb(buka.biaya.kantong)} · upah ${RPb(buka.biaya.upah)} · total tercatat <b>${RPb(buka.biaya.total)}</b>${buka.dikoreksi ? ' (sudah dikoreksi)' : ''}</div>
+        <div class="ket">bahan ${RPb(buka.biaya.bahan)}${buka.biaya.kembali ? ' (' + RPb(buka.biaya.bahanKotor) + ' dikurangi ' + A.kataKembali(buka.kembali) + ' ' + RPb(buka.biaya.kembali) + ')' : ''} · kantong ${RPb(buka.biaya.kantong)} · upah ${RPb(buka.biaya.upah)} · total tercatat <b>${RPb(buka.biaya.total)}</b>${buka.dikoreksi ? ' (sudah dikoreksi)' : ''}</div>
+        ${buka.kembali.length ? h`<div class="ket" data-k="rk-kembali-${buka.batch}">Kantong lama yang kembali ke bukunya: ${buka.kembali.map((x) => x.jumlah + ' × ' + x.label + ' (' + RPb(x.nilai) + ')').join(' · ')}</div>` : ''}
         ${buka.hasil.map((x) => h`<div class="jawab" data-k="rh-${x.id}"><span class="kiri"><span class="nm">${x.unit} × ${x.nama} ${DESIMAL(x.ukuran)} kg</span><span class="w">${x.kantong} · sisa sekarang ${x.sisaKini} unit</span></span><span class="kanan"><span class="n">${RPb(x.hppPerUnit)}</span><span class="w">/unit · ${RPb(x.bagian)}</span></span></div>`)}
         ${buka.riwayat.length ? h`<div class="ket">Jejak koreksi: ${buka.riwayat.map((r) => r.pada + ' · ' + r.nama + ' → ' + RPb(r.hppPerUnit) + '/unit (' + r.alasan + ')').join(' · ')}</div>` : ''}
         ${buka.bisaKoreksi ? h`<div class="label">Koreksi satu kesatuan · total biaya adukan yang benar</div>
@@ -1605,7 +1661,7 @@ export function pasangLayarStok(akar, opsi) {
           ${pratinjau.length ? h`<div class="ket" data-k="pratinjau-koreksi">bagi ulang: ${pratinjau.map((p) => p.nama + ' ' + RPb(p.lama) + ' → ' + RPb(p.baru) + '/unit').join(' · ')}</div>` : ''}
           ${tolakKunciTanggal(buka.tanggal, '') ? h`<div class="kaca-btn putus" data-aksi="kpCocok" data-kunci="${buka.hasil[0] ? 'kemasan|' + kunciKemasan(buka.hasil[0].nama, buka.hasil[0].ukuran) : ''}">${tolakKunciTanggal(buka.tanggal, '').split(' — ')[0]} — cocokkan stok hari ini</div><div class="ket awas-teks">Biaya adukan bulan terkunci tidak bisa dikoreksi (K2); hasil yang tidak pernah jadi dibetulkan lewat Cocokkan HARI INI.</div>`
             : h`<div class="tombol-baris rapat"><div class="kaca-btn aktif" data-aksi="aKoreksi">KOREKSI TOTAL → bagi ulang</div><div class="kaca-btn ${!buka.bisaHapus ? 'mati' : s.yakinHapusA ? 'awas' : 'putus'}" data-aksi="aHapus">${s.yakinHapusA ? 'YAKIN HAPUS seluruh adukan' : 'hapus adukan'}</div></div>`}
-          <div class="ket ${buka.bisaHapus ? '' : 'awas-teks'}">${buka.bisaHapus ? 'Hapus = ' + buka.bahanTeks + ' kembali ke stok asal, ' + buka.hasilTeks + ' dicabut dari stok kemasan, kantongnya kembali; jejaknya ke buku hapus.' : buka.takBisaHapus}</div>`
+          <div class="ket ${buka.bisaHapus ? '' : 'awas-teks'}">${buka.bisaHapus ? 'Hapus = ' + buka.bahanTeks + ' kembali ke stok asal, ' + buka.hasilTeks + ' dicabut dari stok kemasan, kantongnya kembali' + (buka.kembali.length ? ', kantong lama yang kembali dicabut lagi' : '') + '; jejaknya ke buku hapus.' : buka.takBisaHapus}</div>`
           : h`<div class="ket awas-teks">${buka.takBisaKoreksi}</div>`}</div>` : ''}
       ${buka ? kartuLabelAdukan(buka.batch, s) : ''}
       ${C.bukuHapus(6).length ? h`<div class="kartu" data-k="buku-hapus-adukan" style="gap: 4px;"><div class="label">Buku hapus</div>${C.bukuHapus(6).map((x) => h`<div class="ket" data-k="bha-${x.id}">${tanggalPendek(x.tanggal)} ${x.jam} · ${x.koleksi === 'produksiKemasan' ? 'adukan' : /stokBahan/.test(x.koleksi) ? 'beli kantong ' + x.pemasok : 'kedatangan ' + x.pemasok} ${tanggalPendek(x.tanggalDok)} · ${x.ringkas} — ${x.alasan}</div>`)}</div>` : ''}
@@ -1634,6 +1690,6 @@ export function pasangLayarStok(akar, opsi) {
   K.dengar(gambar);
   dengarkan(() => nanti(gambar));
   // dipanggil layar Menu: buka lembar (masuk | cocok | adukan) atau tab (gudang | wadah | kapur | karantina) — lewat penangan yang sama dengan ketukan
-  const buka = (lembar, tab, isi) => { set({ lembar: null }); if (lembar === 'masuk') { AKSI.bukaMasuk({}); if (isi && isi.koreksi) AKSI.mKoreksi({ id: String(isi.koreksi) }); if (isi && isi.merk) { ubahMasuk((d) => { const i = d.baris.findIndex((b) => !String(b.merk || '').trim()); if (i >= 0) d.baris[i].merk = isi.merk; else d.baris.push(Object.assign(C.barisMasukKosong(), { merk: isi.merk })); }); set({ kabar: 'Barang masuk untuk ' + isi.merk + ' — isi jumlah karung & harga per kg', kabarAwas: false }); } } else if (lembar === 'cocok') AKSI.bukaCocok({}); else if (lembar === 'adukan') AKSI.bukaAdukan({}); else if (lembar === 'kantong') AKSI.bukaKantong({}); else if (lembar === 'tempat') AKSI.bukaTempat({}); else if (lembar === 'hpp') AKSI.bukaHpp({}); else if (lembar === 'stokMin') AKSI.smBuka({}); else if (tab) AKSI.tab({ t: tab }); };
+  const buka = (lembar, tab, isi) => { set({ lembar: null }); if (lembar === 'masuk') { AKSI.bukaMasuk({}); if (isi && isi.koreksi) AKSI.mKoreksi({ id: String(isi.koreksi) }); if (isi && isi.merk) { ubahMasuk((d) => { const i = d.baris.findIndex((b) => !String(b.merk || '').trim()); if (i >= 0) d.baris[i].merk = isi.merk; else d.baris.push(Object.assign(C.barisMasukKosong(), { merk: isi.merk })); }); set({ kabar: 'Barang masuk untuk ' + isi.merk + ' — isi jumlah karung & harga per kg', kabarAwas: false }); } } else if (lembar === 'cocok') AKSI.bukaCocok({}); else if (lembar === 'adukan') { AKSI.bukaAdukan({}); if (isi && isi.belah) AKSI.aBelah({ kecil: isi.belah.kecil, besar: isi.belah.besar }); } else if (lembar === 'kantong') AKSI.bukaKantong({}); else if (lembar === 'tempat') AKSI.bukaTempat({}); else if (lembar === 'hpp') AKSI.bukaHpp({}); else if (lembar === 'stokMin') AKSI.smBuka({}); else if (tab) AKSI.tab({ t: tab }); };
   return { keadaan: K, belumDisimpan: ISIAN.belum, lupakanOrang: ISIAN.lupakan, gambar, buka, tampilkan: (ya) => { const tadi = tampil; tampil = !!ya; if (tampil && !tadi) { akar.classList.remove('masuk'); void akar.offsetWidth; akar.classList.add('masuk'); setTimeout(() => akar.classList.remove('masuk'), 1200); } if (tampil && (_kotor || !akar.firstElementChild || _kunciLuar !== kunciLuar())) segera(gambar); } };
 }

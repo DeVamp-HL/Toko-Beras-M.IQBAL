@@ -1,4 +1,25 @@
 // ============================================================================
+// ATURAN FIRESTORE v30 FINAL — Toko Beras M.IQBAL (DRAF 10 + 15 Des 2026, BELAH KEMASAN & KARUNG BEKAS PER MEREK) = v29 FINAL + PERSIS dua fungsi baru
+// `stafKembali` & `stafKembaliKB` (tepat sesudah stafBuatTipe, berurutan) dan dua sambungan create (stafKembali di blok stokBahanKemasan, stafKembaliKB di blok
+// stokBahanLiteran) — tanpa baris lain yang berubah (alat-uji/periksa_rules.py membandingkannya dengan firestore.rules.v29; uji server: docs/uji-rules-v30.md). Owner menerbitkan v30 SEKALI lewat Console SEBELUM kode belah kemasan
+// tayang (tanpa v30: adukan dari tablet yang MEMBONGKAR kemasan jadi ditolak server seluruhnya — kabar di Stok › Adukan "rules v30 belum terbit" dan draf
+// tetap ada bila server menjawab cepat; server lambat → draf sudah kosong, penolakan hanya di Antrean kirim (docs/uji-rules-v30.md); adukan owner, adukan
+// tablet tanpa bongkar kemasan, ½ karung, dan layar lain tetap jalan seperti dulu):
+//   (v30-1) stokBahanKemasan create: + (stafKembali(['ben', 'karyawan']) && tglStaf('tanggal')) — keputusan owner 10 Des 2026 (belah
+//           kemasan: "kantong lama kembali ke buku kantong"). Kemasan jadi yang dibongkar adukan mengembalikan kantong pembungkusnya ke buku kantong: dokumen
+//           tipe 'kembali' atas nama penulisnya (stafBuat → jujur), jenis berbentuk kantong kemasan (<ukuran>kg_<merek>), jumlah bilangan bulat 1..100,
+//           hargaTotal angka ≥ 0 (tanpa batas atas & tanpa kaitan ke adukannya — risiko diterima, menunggu owner: docs/uji-rules-v30.md), bertanggal
+//           bulan berjalan / masa tenggang (tglStaf). Bukan beli: pembaca uang / belanja / biaya hanya membaca tipe 'beli' — tipe 'beli' (dan tipe lain
+//           selain 'pakai' / 'kembali') dari staf tetap ditolak. Ubah & hapus tetap owner (hapus adukan = owner). Ubahan pertama ini tidak menyentuh buku
+//           stokBahanLiteran (paper bag, karung bekas): belah kemasan hanya mengembalikan kantong KEMASAN.
+//   (v30-2) stokBahanLiteran create: + (stafKembaliKB(['ben', 'karyawan']) && tglStaf('tanggal')) — keputusan owner 15 Des 2026 (karung bekas dipecah per
+//           merek & ukuran; adukan melahirkan karung bekas atas merek asal karung pemasok yang dituang; kantong hasil 25 / 50 kg boleh karung bekas yang
+//           kembali saat kemasannya dibongkar). Dokumen tipe 'kembali' atas nama penulisnya, jenis 'karungbekas' (campur) atau karungbekas_<ukuran>kg_<merek>
+//           (paper bag & kantong kemasan di buku literan ditolak), jumlah bilangan bulat 1..100, hargaTotal angka ≥ 0, tglStaf. Kelahiran karung bekas dari
+//           karung yang dituang habis di belakang wadah (opname) tetap DITITIP akun bukan-owner — keputusan owner 7 Okt; tipe 'opname' / 'beli' dari staf
+//           tetap ditolak.
+// Kepala v29 di bawah ini apa adanya.
+// ----------------------------------------------------------------------------
 // ATURAN FIRESTORE v29 FINAL — Toko Beras M.IQBAL (DRAF 9 Des 2026, GABUNGAN PAKET 8 DES) = v28 FINAL + PERSIS tiga ubahan: satu blok baru `penawaran`
 // (owner saja), potongan kasir@ KD-2 (tiga fungsi baru + satu baris create penjualan) dan satu baris baca pengaturan yang diperluas (jenisBeras) — tanpa
 // baris lain yang berubah (alat-uji/periksa_rules.py membandingkannya dengan firestore.rules.v28; uji server: docs/uji-rules-v29.md). Ubahan KEEMPAT ARS-3
@@ -431,6 +452,22 @@ service cloud.firestore {
         && d.keys().hasOnly(['id', 'tugasId', 'tanggal', 'jam', 'jenis', 'base64', 'byte', 'lebar', 'tinggi', 'oleh', 'olehUid', 'operatorId', 'perangkat', 'lokasi', 'diubahOleh', 'diubahOlehUid', 'diubahPerangkat', 'diubahPada']);
     }
     function stafBuatTipe(peranBoleh, tipe) { return stafBuat(peranBoleh) && request.resource.data.tipe == tipe; }
+    // v30 (belah kemasan, owner 10 Des 2026): kantong lama kemasan jadi yang dibongkar adukan KEMBALI ke buku kantongnya — atas nama penulisnya (stafBuat →
+    // jujur), tipe 'kembali', jenis berbentuk kantong kemasan <ukuran>kg_<merek> (paper bag, karung bekas, teks bebas ditolak — tinjauan 10 Des), jumlah
+    // bilangan bulat 1..100, hargaTotal angka ≥ 0. Tipe lain dari staf tetap 'pakai' saja (beli = owner).
+    function stafKembali(peranBoleh) {
+      let d = request.resource.data;
+      return stafBuat(peranBoleh) && d.get('tipe', '') == 'kembali' && d.get('jenis', 0) is string && d.jenis.matches('[0-9]{1,3}kg_[a-z0-9_]{1,30}')
+        && d.get('jumlah', 0) is int && d.jumlah >= 1 && d.jumlah <= 100 && d.get('hargaTotal', -1) is number && d.hargaTotal >= 0;
+    }
+    // v30 (karung bekas per merek & ukuran, owner 15 Des 2026): karung bekas yang LAHIR dari adukan (karung pemasok dituang jadi bahan) & kantong karung bekas
+    // kemasan yang dibongkar KEMBALI ke buku karung bekasnya — tipe 'kembali' atas nama penulisnya, jenis karungbekas (campur) atau
+    // karungbekas_<ukuran>kg_<merek>, jumlah bilangan bulat 1..100, hargaTotal angka ≥ 0. Kelahiran dari karung yang dituang habis di belakang wadah tetap dititip.
+    function stafKembaliKB(peranBoleh) {
+      let d = request.resource.data;
+      return stafBuat(peranBoleh) && d.get('tipe', '') == 'kembali' && d.get('jenis', 0) is string && d.jenis.matches('karungbekas(_[0-9]{1,3}kg_[a-z0-9_]{1,40})?')
+        && d.get('jumlah', 0) is int && d.jumlah >= 1 && d.jumlah <= 100 && d.get('hargaTotal', -1) is number && d.hargaTotal >= 0;
+    }
     // v5 (putaran 39, owner 29 Sep 2026): karyawan menuang & mengecek wadah literan — hanya catatan takar / karung / karungIsi / cek (aturan wadah & titik samakan isi tetap owner)
     function stafBuatWadah(peranBoleh) { return stafBuat(peranBoleh) && request.resource.data.tipe in ['takar', 'karung', 'karungIsi', 'cek']; }
     // v5: buku baru (karung belakang / stok wadah) lahir lewat batch stokAwal 0 kg — bukan kedatangan: tanpa kg, tanpa rupiah, tanpa pemasok sungguhan
@@ -800,14 +837,14 @@ service cloud.firestore {
 
     match /stokBahanKemasan/{id} {
       allow read: if owner() || staf(['ben', 'karyawan']);
-      allow create: if (owner() && tglBaru('tanggal')) || (owner() && pintuTulis('stokBahanKemasan', id, bulanDok(request.resource.data, 'tanggal'))) || (stafBuatTipe(['ben', 'karyawan'], 'pakai') && tglStaf('tanggal'));   // bukan beli
+      allow create: if (owner() && tglBaru('tanggal')) || (owner() && pintuTulis('stokBahanKemasan', id, bulanDok(request.resource.data, 'tanggal'))) || (stafBuatTipe(['ben', 'karyawan'], 'pakai') && tglStaf('tanggal')) || (stafKembali(['ben', 'karyawan']) && tglStaf('tanggal'));   // bukan beli
       allow update: if owner() && tglUbah('tanggal');
       allow delete: if owner() && (tglLama('tanggal') || pintuHapus('stokBahanKemasan', id, bulanDok(resource.data, 'tanggal')));
     }
 
     match /stokBahanLiteran/{id} {
       allow read: if owner() || staf(['ben', 'karyawan']);
-      allow create: if (owner() && tglBaru('tanggal')) || (owner() && pintuTulis('stokBahanLiteran', id, bulanDok(request.resource.data, 'tanggal'))) || (stafBuatTipe(['ben', 'karyawan'], 'pakai') && tglStaf('tanggal'));   // bukan beli
+      allow create: if (owner() && tglBaru('tanggal')) || (owner() && pintuTulis('stokBahanLiteran', id, bulanDok(request.resource.data, 'tanggal'))) || (stafBuatTipe(['ben', 'karyawan'], 'pakai') && tglStaf('tanggal')) || (stafKembaliKB(['ben', 'karyawan']) && tglStaf('tanggal'));   // bukan beli
       allow update: if owner() && tglUbah('tanggal');
       allow delete: if owner() && (tglLama('tanggal') || pintuHapus('stokBahanLiteran', id, bulanDok(resource.data, 'tanggal')));
     }

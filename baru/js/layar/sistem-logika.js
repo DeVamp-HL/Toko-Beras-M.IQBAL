@@ -78,7 +78,7 @@ export const SS_PENERIMA = ['Owner', 'Ben'];
 export const SS_ATUR_BAWAAN = {
   perangkat: { batasAntre: 30, batasDenyut: 15, pemegang: ['Owner', 'Ben'], cuaca: null },   // cuaca: lokasi langit gerbang { nama, lat, lon } (owner 26 Nov 2026)
   // owner 7 Okt (JS2-C): jatah nego per peran (% margin) + per akun (uid → %, kosong = ikut peran), siapa boleh di bawah modal ('owner' | peran | 'uid:…'), langkah batas
-  peran: { serahLaci: false, hak: SS_HAK_BAWAAN, batasSekaligus: 300000, jatahBen: NG_BAWAAN.ben, jatahKaryawan: NG_BAWAAN.karyawan, jatahAkun: {}, bawahModal: NG_BAWAAN.bawahModal.slice(), langkahNego: NG_BAWAAN.langkah, naikCepat1: NG_BAWAAN.naikCepat[0], naikCepat2: NG_BAWAAN.naikCepat[1], jejak: [],
+  peran: { serahLaci: false, hak: SS_HAK_BAWAAN, batasSekaligus: 300000, jatahBen: NG_BAWAAN.ben, jatahKaryawan: NG_BAWAAN.karyawan, jatahAkun: {}, bawahModal: NG_BAWAAN.bawahModal.slice(), langkahNego: NG_BAWAAN.langkah, naikCepat1: NG_BAWAAN.naikCepat[0], naikCepat2: NG_BAWAAN.naikCepat[1], karungGratisHarian: NG_BAWAAN.karungGratis, sisaSetengahKg: NG_BAWAAN.sisaSetengah, jejak: [],
     operator: {}, ringkasOrang: '', intipDetik: 60, hakTablet: { ben: {}, karyawan: {} }, kabarTablet: { habis: true, menipis: true, bawahModal: true } },   // owner 28 Nov 2026: hak tablet per peran (SS_HAK_TABLET), bawaan semua mati   // owner 22 Nov 2026 (sidik jari Tahap A): intip uang tertutup sendiri sesudah intipDetik tidak disentuh · putaran T1 langkah 3 (owner 16 Nov): orang di tablet — tablet-logika.js · owner 21 Nov: orang yang membuka Ringkas hari ini (kode orang, '' = mati)
   cadangan: { simpanHari: 30, ambangKuota: 80, cadanganTiap: 7 },
   // owner 28 Nov 2026 (rules v27, tablet saat owner pergi): kabar ke HP owner dari fungsi server (functions/jaga.js ATUR_BAWAAN — bentuk & bawaan SAMA). Tiga kabar
@@ -177,6 +177,10 @@ export function susunAturSistem(id, isi, w) {
   if (id === 'perangkat') { tolak = angka('batasAntre', 1, 600, 'menit') || angka('batasDenyut', 1, 600, 'menit'); o.pemegang = nama(isi.pemegang !== undefined ? isi.pemegang : A.pemegang); if (!tolak && !o.pemegang.some((x) => x.toLowerCase() === 'owner')) tolak = 'Owner tidak bisa dihapus dari daftar pencatat';
     o.cuaca = lgLokasiSah(isi.cuaca !== undefined ? isi.cuaca : A.cuaca); }   // owner 26 Nov 2026: lokasi langit & cuaca gerbang (null = langit ikut jam saja)
   else if (id === 'peran') { tolak = angka('batasSekaligus', 0, 50000000, 'rupiah') || angka('jatahBen', 0, 100, '%') || angka('jatahKaryawan', 0, 100, '%') || angka('langkahNego', 1, 1000000, 'rupiah') || angka('naikCepat1', 0, 100000, 'rupiah') || angka('naikCepat2', 0, 100000, 'rupiah') || angka('intipDetik', 15, 600, 'detik'); o.hak = ssSalin(A.hak); o.jejak = (A.jejak || []).slice(0, 40);
+    // owner 10 Des 2026: karung bekas gratis per hari untuk SELURUH toko (staf; owner tidak dibatasi), 0 = staf tidak boleh memberi gratis
+    if (!tolak && angka('karungGratisHarian', 0, 100000, 'lembar')) tolak = 'Karung bekas gratis per hari harus 0–100.000 lembar (0 = staf tidak boleh memberi gratis)';
+    // owner 15 Des 2026: sisa buku karung (susut pemasok) paling sedikit sekian kg boleh dijual ½ karung — 1–25 kg (25 = cuma sisa ½ karung penuh)
+    if (!tolak) { const n = ssAngka(isi.sisaSetengahKg !== undefined ? isi.sisaSetengahKg : A.sisaSetengahKg, 1, 25); if (n === null) tolak = 'Sisa karung yang boleh dijual ½ karung harus 1–25 kg'; else o.sisaSetengahKg = Math.round(n * 10) / 10; }
     // owner 7 Okt (JS2-C): jatah per akun — kosong = ikut perannya; di bawah modal — kunci yang dikenal saja (owner, peran, uid akun terdaftar)
     const ja = isi.jatahAkun !== undefined ? isi.jatahAkun : A.jatahAkun; o.jatahAkun = {};
     Object.keys(ja || {}).forEach((u) => { if (ssKosong(ja[u])) return; const n = ssAngka(ja[u], 0, 100); if (n === null) tolak = tolak || 'jatah nego per akun harus 0–100 %'; else o.jatahAkun[u] = Math.round(n); });
@@ -305,7 +309,7 @@ export function ssHakServer(peran, tindakan, nilai) {
 export function ssPeran() {
   const A = ssAtur('peran'); const hak = (peran, t) => (peran === 'owner' ? 'sendiri' : (A.hak[peran] || {})[t] || 'tidak');
   const tampil = (peran, t) => ssHakServer(peran, t, hak(peran, t));
-  return { tindakan: SS_TINDAKAN, hak, tampil, batasSekaligus: A.batasSekaligus, jatahBen: A.jatahBen, jatahKaryawan: A.jatahKaryawan, jatahAkun: A.jatahAkun || {}, bawahModal: A.bawahModal || [], langkahNego: A.langkahNego, jejak: (A.jejak || []).slice(0, 12),
+  return { tindakan: SS_TINDAKAN, hak, tampil, batasSekaligus: A.batasSekaligus, jatahBen: A.jatahBen, jatahKaryawan: A.jatahKaryawan, jatahAkun: A.jatahAkun || {}, bawahModal: A.bawahModal || [], langkahNego: A.langkahNego, karungGratisHarian: A.karungGratisHarian, sisaSetengahKg: A.sisaSetengahKg, jejak: (A.jejak || []).slice(0, 12),
     peran: SS_PERAN.map((p) => ({ id: p.id, nama: p.nama, ket: p.id === 'owner' ? 'semua boleh · tidak diubah' : ['sendiri', 'server', 'owner', 'tidak'].map((v) => [SS_TINDAKAN.filter((t) => tampil(p.id, t.id).nilai === v).length, SS_LABEL_TAMPIL[v]]).filter((x) => x[0] > 0).map((x) => x[0] + ' ' + x[1]).join(' · ') })) };
 }
 /** Ketuk satu hak = memutar sendiri → minta owner → tidak boleh; hak owner tidak diubah. */

@@ -41,7 +41,8 @@ var WJ = function (jam) { nId += 100000; return { tanggal: '2026-09-21', jam: ja
 var terap = function (R) { if (R.hapus) terapkanKeCache(R.hapus.map(function (x) { return { koleksi: x.koleksi, hapus: x.id }; })); terapkanKeCache(R.dokumen || []); return R; };
 var semuaBuku = function () { var st = hitungStokKarungPerMerk(); var o = {}; Object.keys(st).sort().forEach(function (m) { if (Math.abs(st[m].sisaKg) > 0.004) o[m] = B2(st[m].sisaKg); }); return J(o); };
 var laba = function () { return hitungLabaBersihRentang('2026-09-01', '2026-09-30').labaBersih; };
-var kb = function () { var s = hitungStokBahanLiteran().karungbekas || {}; return s.sisaPcs || 0; };
+// owner 15 Des 2026: karung bekas per merek & ukuran — jumlah lembar SEMUA buku karung bekas (campur + per merek)
+var kb = function () { var L = hitungStokBahanLiteran(); return Object.keys(L).reduce(function (a, j) { return a + (j === 'karungbekas' || /^karungbekas_/.test(j) ? L[j].sisaPcs || 0 : 0); }, 0); };
 var kolam = function () { return B2(karungBelakang(KB('Angsa', 'Angsa'), 'Angsa').sisaMentahKg || 0); };
 var HARI = '2026-09-21';
 var baris = function (k) { return rbDaftar(HARI, '').find(function (b) { return b.kunci === k; }); };

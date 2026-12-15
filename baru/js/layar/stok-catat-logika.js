@@ -34,6 +34,8 @@ import { arBeras, arKunciBeras, arDokPulihBanyak, arPeta, arDihapusBeras, arSari
 // paket P5 (owner 27 Nov 2026, A43): daftar hama per tumpukan — satu sumber dengan Stok › Umur & putaran
 import { UM_HAMA, umLabelHama } from './stok-logika.js';
 import { kmKelasMerk, kmKelasSendiri, kmCalonKelas, kmHargaLaluKelas, kmHargaLaluMerk, kmArah, kmKalimatKelas, kmDokKelas, kmBandingVarian, kmRiwayatVarian } from './kelas-merek-logika.js';
+// owner 15 Des 2026: karung bekas per merek & ukuran (nama buku di Cocokkan)
+import { kbLabel } from './karung-bekas-logika.js';
 
 // paket brief 9 Okt (butir 7): ambang mutu saat terima — kadar air maks 14 % & butir patah maks 25 % = angka bawaan (perkiraan), owner mengubahnya di Atur Barang masuk
 export const ATUR_CATAT_BAWAAN = { minKarung: 60, tempoHari: 21, batasSelisih: 3, ambangSusutPositif: 250000, jendelaGandaMenit: 10, batasVarian: VR_BATAS_BAWAAN, kadarAirMaks: 14, patahMaks: 25 };
@@ -935,7 +937,7 @@ export function bukuHapus(n) { return cacheMentah('bukuHapus').slice().sort((a, 
 export const TAB_COCOK = [['tumpukan', 'Tumpukan gudang'], ['wadah', 'Wadah literan'], ['kemasan', 'Kemasan jadi'], ['kantong', 'Kantong']];
 /** Draf hitungan lama (tab 'beras', satu angka per nama untuk tumpukan + karung terbuka + wadah sekaligus) dibuka di tab tumpukan; angka lamanya tidak dipakai. */
 export const tabCocokSah = (tab) => (TAB_COCOK.some((x) => x[0] === tab) ? tab : 'tumpukan');
-const ccLabelBahan = (j) => LABEL_BAHAN_KEMASAN[j] || LABEL_BAHAN_LITERAN[j] || j;
+const ccLabelBahan = (j) => (/^karungbekas_/.test(String(j || '')) ? kbLabel(j) : LABEL_BAHAN_KEMASAN[j] || LABEL_BAHAN_LITERAN[j] || j);   // owner 15 Des: karung bekas per merek & ukuran
 /** Tanggal+jam hitungan fisik terakhir per kunci (rework karantina bukan hitungan). */
 function cocokAkhirPeta() {
   const peta = {}; const catat = (k, d) => { const cap = (d.tanggal || '') + ' ' + (d.jam || ''); if (!peta[k] || cap > peta[k].cap) peta[k] = { cap, tanggal: d.tanggal || '', jam: d.jam || '' }; };

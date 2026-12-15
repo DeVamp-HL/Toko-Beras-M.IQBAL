@@ -27,7 +27,7 @@ langsung berlaku di perangkat. Rules tidak membaca kisi (tanpa `get()` ke `atura
 | terimaBon | sendiri | sendiri | `susunBayarBon` (bon-logika) | `piutangMutasi` create `tipe:'bayar'` | BUKA |
 | hitungLaci | sendiri | tidak | `susunTutup` (tutup-hari-logika) | `pengaturan/titikKas` **timpa** (laci, rekening, amplop, brankas) · `amplopLaba`/`setoranKas`/`modalOwner`/`pindahUang`/`pengeluaranHarian` ber-id per tanggal (tutup ulang = **timpa**) · `penyesuaianStok`, `pengeluaranHarian` **hapus** | **TERTUTUP** — lihat §6 |
 | uangKeluar | owner | tidak | `susunKeluar` | `pengeluaranHarian`, `kasbonMutasi` | tertutup |
-| adukan | sendiri | sendiri | `susunSimpanAdukan` | `produksiKemasan` create (1 per hasil) · `stokBahanKemasan` create `tipe:'pakai'` (kantong per hasil, id+1) | BUKA |
+| adukan | sendiri | sendiri | `susunSimpanAdukan` | `produksiKemasan` create (1 per hasil) · `stokBahanKemasan` create `tipe:'pakai'` (kantong per hasil, id+1) · `stokBahanKemasan` create `tipe:'kembali'` (kantong lama kemasan yang dibongkar, 1 per baris bongkar, jumlah bulat 1..100 — rules v30, belah kemasan 10 Des 2026) | BUKA |
 | kedatangan | sendiri | sendiri | `susunSimpanMasuk` | `batchMasuk` create — **wajib `hargaPerKg`**; `caraBayar:'tunai'` = uang keluar di buku kas | **TERTUTUP** — lihat §6 |
 | hargaBeli | tidak | tidak | `susunKoreksiHpp`, katalog | `batchMasuk`, `koreksiHpp`, katalog | tertutup |
 | koreksi | owner | tidak | `susunPembatalan`, `susunKoreksiAdukan`, karcis | update/hapus | tertutup |
@@ -82,8 +82,8 @@ tidak menyaring, jadi pendengar koleksi akan ditolak utuh.
 |---|---|---|---|---|
 | penjualan | O · B W | O · K · B W (W: `caraBayar` ≠ Kredit; tanpa `dibatalkan`/`dikoreksiOleh`) | O · K (tulis-ulang-sama) | O |
 | piutangMutasi | O · B W | O · K · B W (`tipe:'bayar'` saja) | O · K (tulis-ulang-sama) | O |
-| stokBahanLiteran | O · B W | O · K · B W (`tipe:'pakai'` saja) | O · K (tulis-ulang-sama) | O |
-| stokBahanKemasan | O · B W | O · B W (`tipe:'pakai'` saja) | O | O |
+| stokBahanLiteran | O · B W | O · K · B W (`tipe:'pakai'` saja — v30 tidak membuka buku literan) | O · K (tulis-ulang-sama) | O |
+| stokBahanKemasan | O · B W | O · B W (`tipe:'pakai'`; v30: + `tipe:'kembali'` atas namanya, jenis kantong kemasan `<ukuran>kg_<merek>`, jumlah bulat 1..100, hargaTotal ≥ 0) | O | O |
 | produksiKemasan | O · B W | O · B W | O | O |
 | pelangganCatatan | O · B W | O · B W (dokumen belum ada) | O | O |
 | strukKeluar | O · B W | O · B W | O | O |

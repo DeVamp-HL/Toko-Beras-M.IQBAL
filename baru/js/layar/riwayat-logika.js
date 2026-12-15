@@ -13,6 +13,8 @@ import { rtDasarRetur } from './retur-logika.js';
 import { hariIniIso, RP } from '../inti/format.js';
 // paket 8 Des: bonus bebas & kantong pilihan disebut dengan kalimat struk yang sama
 import { gabungTakaran, stBonus, stKantongTeks } from './struk-logika.js';
+// owner 10 Des 2026: karung bekas gratis — kalimat yang sama dengan struk
+import { stTeksGratis } from './struk-logika.js';
 // B2 (owner 8 Des 2026): Riwayat dicari lewat nama tampil pelanggan juga (nama di baris tetap nama tercatat; digambar lewat ntTampil)
 import { ntTampil } from './nama-tampil-logika.js';
 
@@ -40,7 +42,8 @@ export function rwTeksBaris(p) {
   if (p.jenis === 'karung') return (p.merkSumber || '') + ' karung ' + (p.beratKarungAcuan || 50) + ' kg × ' + rwAngka(p.jumlahKarung) + ekor;
   if (p.jenis === 'literan') return (p.dariWadah || p.merkSumber || '') + ' ' + rwAngka(p.jumlahLiter) + ' L' + ekor;
   if (p.jenis === 'repacking') return 'Repack ' + (p.namaProduk || p.merkSumber || '') + ' ' + rwAngka(p.totalKg) + ' kg';
-  if (p.jenis === 'wadah') return (p.namaProduk || 'Wadah') + ' × ' + (p.jumlahUnit || 0) + ' lembar';
+  // owner 10 Des 2026: karung bekas gratis = "Karung bekas × 3 (gratis)" (kalimat struk)
+  if (p.jenis === 'wadah') return stTeksGratis(p) || (p.namaProduk || 'Wadah') + ' × ' + (p.jumlahUnit || 0) + ' lembar';
   return p.namaProduk || p.jenis || 'Penjualan';
 }
 const rwJenisBaris = (p) => (p.jenis === RW_KARCIS ? 'karcis' : String(p.jenis || ''));

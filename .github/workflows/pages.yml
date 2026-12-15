@@ -511,6 +511,21 @@ jobs:
       - name: "Kantong literan bebas & bonus bebas (owner 5 Des) + kantong untuk liter bonus baris karung (owner 9 Des: bawaan tanpa kantong toko; otomatis / pilih sendiri, gratis = biaya di HPP, dijual = baris wadah & omzet; batal nota, rinci & batal karcis, ulangi nota, keranjang pulih, struk parkir, jatah bonus staf, batas kiriman, hak tablet, struk & Riwayat) — logika + layar Jual asli di jsc (kotak pasir + kontrol)"
         if: matrix.bagian == 3
         run: python3 alat-uji/uji_kantong_bonus_bebas.py && python3 alat-uji/uji_kantong_bonus_bebas.py --kontrol
+      - name: "Karung bekas gratis dari tablet (owner 10 Des 2026): tombol berikan gratis / jual biasa hanya karung bekas tab Wadah, baris nota Rp0 bertanda (buku & modal tetap, laba turun sebesar modal), batas lembar per hari seluruh toko setelan owner (bawaan 5, 0 = staf tidak boleh, owner tidak dibatasi: tercatat + keranjang + struk parkir), penjaga kiriman (lewat batas / barang lain / Rp0 tanpa tanda = nego), struk & Riwayat, batal nota, ulangi nota, parkir & keranjang pulih, hak tablet atas teks rules v29 — logika + layar Jual asli di jsc (kotak pasir + kontrol)"
+        if: matrix.bagian == 1
+        run: python3 alat-uji/uji_karung_bekas_gratis.py && python3 alat-uji/uji_karung_bekas_gratis.py --kontrol
+      - name: "Belah kemasan hasil adukan (owner 10 Des 2026): kemasan jadi ukuran apa pun boleh dibongkar; tombol cepat Belah dari L kg di Jual & Stok (kemasan habis, nama sama, habis dibagi, terkecil) membuka Adukan terisi tanpa tulisan; kantong lama KEMBALI ke buku kantong (tipe kembali, rata-rata tetap, bukan uang / beli / biaya), modal hasil Σ persis, hapus adukan mencabutnya; tablet: penjaga kiriman & teks rules v30 (penafsir mini); layar Jual & Stok asli di jsc; pembaca buku kantong terdaftar (kotak pasir + statis + kontrol; asap cadangan toko dilewati di CI)"
+        if: matrix.bagian == 3
+        run: python3 alat-uji/uji_belah_kemasan.py && python3 alat-uji/uji_belah_kemasan.py --kontrol
+      - name: "Sisa susut dijual ½ karung (owner 15 Des 2026): sisa buku karung di bawah ½ karung (susut pemasok) ≥ setelan owner (Menu › Peran › Atur, bawaan 20 kg, 1–25) = ½ karung lagi mengambil SELURUH sisanya (buku jadi 0, uang ½ karung); chip, lembar, keranjang, ubah jumlah, nota, buku bertimbang berat asli; Menu asli di jsc (kotak pasir + kontrol)"
+        if: matrix.bagian == 2
+        run: python3 alat-uji/uji_sisa_setengah.py && python3 alat-uji/uji_sisa_setengah.py --kontrol
+      - name: "Kg bebas di belakang wadah (owner 15 Des 2026): taruh 5/10/15/20/25 kg atau ketik (bawaan 1 karung penuh) — buku merek turun sebanyak kg itu, catatan karung sebagian (penuhKg), karung sebagian tidak jadi karung bekas saat habis, karung penuh seperti dulu, wadah aktif / bahan campuran; layar Stok (statis) (kotak pasir + kontrol)"
+        if: matrix.bagian == 3
+        run: python3 alat-uji/uji_taruh_sebagian.py && python3 alat-uji/uji_taruh_sebagian.py --kontrol
+      - name: "Karung bekas per merek & ukuran (owner 15 Des 2026): buku karungbekas_<uk>kg_<merek> + campur; adukan melahirkan karung bekas dari karung pemasok yang dituang (kembali, dikurangkan dari bahan; hapus mencabutnya); kantong hasil 25/50 kg karung bekas seukuran; kemasan adukan dibuka di belakang wadah habis → balik ke buku kantongnya (titipan staf); rak Jual per merek, gratis, kantong literan; nilai 25 kg sendiri; dokumen tablet atas teks rules v30-2 (kotak pasir + kontrol)"
+        if: matrix.bagian == 1
+        run: python3 alat-uji/uji_karung_bekas_merek.py && python3 alat-uji/uji_karung_bekas_merek.py --kontrol
       - name: "Ganti nama pelanggan = nama TAMPIL (B2, owner 8 Des): satu dokumen pelangganCatatan, nota & bon lama tidak ditulis ulang, semua layar menyebut nama baru, yang diketik ditulis atas nama tercatat, nama kembar ditolak (kotak pasir + kontrol)"
         if: matrix.bagian == 1
         run: python3 alat-uji/uji_ganti_nama_pelanggan.py && python3 alat-uji/uji_ganti_nama_pelanggan.py --kontrol

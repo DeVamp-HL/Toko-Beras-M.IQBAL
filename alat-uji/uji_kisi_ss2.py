@@ -145,7 +145,7 @@ if __name__ == '__main__':
     if '--kontrol' in sys.argv:
         A = 'baru/js/data/akses.js'
         rusak = {
-            'penjaga tidak menegakkan kisi (kembali ke main)': (A, "  for (const t of tindakanKiriman(D, hak.jatahNego)) { if (hak[t] !== 'sendiri' || (SERVER_BUKA[t] || []).indexOf(P) < 0) return { tolak: tolakTindakan(t) }; }\n", ''),
+            'penjaga tidak menegakkan kisi (kembali ke main)': (A, "  for (const t of tindakanKiriman(D, hak.jatahNego, hak.karungGratis)) { if (hak[t] !== 'sendiri' || (SERVER_BUKA[t] || []).indexOf(P) < 0) return { tolak: tolakTindakan(t) }; }\n", ''),
             'kisi ditegakkan tapi SERVER_BUKA diabaikan': (A, " || (SERVER_BUKA[t] || []).indexOf(P) < 0) return { tolak: tolakTindakan(t) }; }", ") return { tolak: tolakTindakan(t) }; }"),
             'potongan tidak dihitung nego': (A, " || (Number(d.potonganTransaksi) || 0) > 0", ''),
             'nego tidak dihitung': (A, "if (!negoDalamJatah(d, jatahNego) ||", "if (false ||"),
