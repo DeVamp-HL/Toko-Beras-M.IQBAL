@@ -137,13 +137,20 @@ bongkar kemasan berkantong) dinilai teks rules lewat penafsir mini di `alat-uji/
 
 ## Hasil Playground & terbit
 
-**DRAF — belum terbit.** Diisi owner sesudah Playground & Publish: tanggal & jam terbit (riwayat versi Console), sidik SHA-256 isi yang diterbitkan
-(`shasum -a 256 firestore.rules`), baris 2 editor saat Playground, dan hasil lima kasus Wajib owner (★BK3 & ★BK24: tulis "UID tablet Penjaga laci", bukan UID-nya).
+**TERBIT 16 Des 2026 ± 00.23 WIB** (riwayat versi Console: "Today • 12:23 AM"), atas perintah owner ("Sudah oke, lanjut" sesudah pratinjau 15 Des),
+SESUDAH Playground di bawah dan SEBELUM PR paket ini digabung.
+
+- Isi yang diterbitkan: sidik SHA-256 `c38c0998…`, 114.557 byte = `firestore.rules` di ujung cabang rilis `865541b4` (diunduh dari GitHub ke editor Console,
+  dicocokkan sidiknya sebelum Playground, sebelum Publish, dan sesudah halaman dimuat ulang). Baris 2 editor: `ATURAN FIRESTORE v30 FINAL`. Versi sebelumnya
+  di Console = v29 (`bb95e490…`, 109.897 byte — dibaca dari editor sebelum v30 ditempel).
+- Akun Penjaga laci: satu-satunya dokumen `aksesAkun` (aktif, peran `ben`) — UID-nya tidak dicatat di sini.
+- Playground **Wajib owner** — dijalankan SEBELUM Publish atas isi editor v30 (belum terbit). Penyedia `password`; angka lewat Build document bertipe int64;
+  `tanggal` 2026-12-16.
 
 | # | Kasus | Wajib | Hasil Playground |
 |---|---|---|---|
-| 1 | ★BK1 owner create `stokBahanKemasan/uji-v30-kembali` | LOLOS | (belum dijalankan) |
-| 2 | ★BK3 Penjaga laci (UID tablet asli) create `stokBahanKemasan/uji-v30-kembali` | LOLOS | (belum dijalankan) |
-| 3 | ★BK2 kasir@ create `stokBahanKemasan/uji-v30-kembali` | DITOLAK | (belum dijalankan) |
-| 4 | ★BK17 akun belum terdaftar create `stokBahanKemasan/uji-v30-kembali` | DITOLAK | (belum dijalankan) |
-| 5 | ★BK24 Penjaga laci (UID tablet asli) create `stokBahanLiteran/uji-v30-kembali` | LOLOS | (belum dijalankan) |
+| 1 | ★BK1 owner create `stokBahanKemasan/uji-v30-kembali` | LOLOS | Simulated write allowed |
+| 2 | ★BK3 Penjaga laci (UID tablet asli) create `stokBahanKemasan/uji-v30-kembali` | LOLOS | Simulated write allowed (UID tablet Penjaga laci; pembeda v30) |
+| 3 | ★BK2 kasir@ create `stokBahanKemasan/uji-v30-kembali` | DITOLAK | DITOLAK — cabang owner salah, lalu cabang staf berhenti dengan galat "Null value error" di `akun()` (kasir@ tidak punya `aksesAkun`); galat = tolak, sama dengan server |
+| 4 | ★BK17 akun belum terdaftar create `stokBahanKemasan/uji-v30-kembali` | DITOLAK | DITOLAK — galat "Null value error" di `akun()` (uid `baru1` tanpa `aksesAkun`); galat = tolak |
+| 5 | ★BK24 Penjaga laci (UID tablet asli) create `stokBahanLiteran/uji-v30-kembali` | LOLOS | Simulated write allowed (rincian: `stafKembaliKB` — pola `karungbekas…` dievaluasi; pembeda v30-2) |
