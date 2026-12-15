@@ -16,11 +16,12 @@ uji_arsip_hapus.py — 3b (keputusan owner 8 Des 2026): HAPUS PERMANEN nama yang
     arKonteks harga.js yang SAMA (dijalankan di uji ini); Menu punya tab Nama dihapus; Laporan menyebut kelompok yang disembunyikan; gerak + saklar
     tanpa-gerak; rules: produkArsip terbaca staf (tablet), tulisan aturanToko & katalog harga = owner saja (rules TIDAK diubah).
 KOTAK PASIR (ANGKA & NAMA CONTOH), jam dikunci 19 Sep 2026 10:00 WIB. ASAP DATA TOKO (baca saja, cadangan terbaru di _privat/): semua nama arsip yang
-lolos penjaga dihapus permanen → laba Agu–Des per bulan, neraca tiap akhir bulan, dan buku stok byte-sama; nama yang dihapus hilang dari daftar-daftar itu.
-Angka toko hanya dicetak di layar, tidak pernah ditulis ke repo.
+lolos penjaga dihapus permanen → laba Agu–Des per bulan, neraca tiap akhir bulan, dan buku stok byte-sama; nama yang dihapus (oleh asap ini DAN yang sudah dihapus
+owner sebelumnya) hilang dari daftar-daftar itu; yang dihitung "dihapus" cuma hapusan asap ini, daftar diukur sebelum pulihkan. Angka toko hanya dicetak di layar,
+tidak pernah ditulis ke repo. ASAP CONTOH (selalu, juga di CI): jalan asap yang sama di kotak pasir yang owner-nya sudah pernah menghapus permanen satu nama.
 
     python3 alat-uji/uji_arsip_hapus.py            → N lulus · 0 gagal (+ asap data toko bila ada cadangan)
-    python3 alat-uji/uji_arsip_hapus.py --kontrol  → logika & jangkar layar yang dirusak wajib ketahuan (keluar 3 kalau ada yang DIAM / BASI)
+    python3 alat-uji/uji_arsip_hapus.py --kontrol  → logika, jangkar layar, dan kode asap yang dirusak wajib ketahuan (keluar 3 kalau ada yang DIAM / BASI)
 """
 import os, re, sys, json, glob, subprocess, tempfile
 SINI = os.path.dirname(os.path.abspath(__file__)); AKAR = os.path.abspath(os.path.join(SINI, '..'))
@@ -281,13 +282,17 @@ if (CADANGAN) {
   var uSemuaHb = function () { return lpHargaBeli('2026-01-01', TGL_CAD, 'nama'); };
   var uArsipAwal = arRingkasHapus(KXC); var uTanpaArahC = uTanpaArah(uArsipAwal).length; var uBisa = uArsipAwal.filter(function (x) { return x.bisaHapusPermanen; }).map(function (x) { return x.kunci; });
   var uSebab = {}; uArsipAwal.forEach(function (x) { x.sebabHapus.forEach(function (t) { var k = /belum nol/.test(t) ? 'buku belum nol' : /keranjang/.test(t) ? 'keranjang' : /parkir/.test(t) ? 'nota parkir' : /order rutin/.test(t) ? 'order rutin' : /pesanan ke/.test(t) ? 'pesanan ke pemasok' : /pesanan/.test(t) ? 'pesanan pelanggan' : /nama wadah/.test(t) ? 'nama wadah literan' : /isi wadah/.test(t) ? 'isi wadah' : /literan langsung/.test(t) ? 'literan langsung' : 'lain'; uSebab[k] = (uSebab[k] || 0) + 1; }); });
-  var hb0 = uSemuaHb(); var kat0 = hgSemua(new Date(TGL_CAD + 'T12:00:00+07:00')).baris.length; var db0 = daftarBarang().length; var km0 = kmDaftar().baris.length, jb0 = jbDaftar().baris.length;
+  var uUkurDaftar = function () { return { kat: hgSemua(new Date(TGL_CAD + 'T12:00:00+07:00')).baris.length, db: daftarBarang().length, km: kmDaftar().baris.length, jb: jbDaftar().baris.length }; };
+  var hb0 = uSemuaHb(); var uD0 = uUkurDaftar();
+  // nama yang SUDAH dihapus permanen sebelum asap ini (owner memakai fiturnya — data toko 12 Des 2026) bukan hapusan asap: dulu ikut dihitung "dihapus"
+  // sehingga dihapus ≠ bisa walau tidak ada yang salah (uji penuh 16 Des)
+  var uLama = arRingkasDihapus().map(function (x) { return x.kunci; });
   // hapus permanen semua yang lolos penjaga, per kiriman ≤ AR_HAPUS_MAKS_DOK harga katalog (seperti owner mengetuk beberapa kali)
   var uKiriman = 0, uSisaK = uBisa.slice(), uGagalK = '', uUkuran = 12;
   while (uSisaK.length && uKiriman < 200) { var uAmbil = uSisaK.slice(0, uUkuran); var uT = arSusunHapusPermanen(uAmbil, WC, true, KXC, 'Owner');
     if (uT.tolak) { if (/Terlalu banyak/.test(uT.tolak) && uUkuran > 1) { uUkuran = Math.max(1, Math.floor(uUkuran / 2)); continue; } uGagalK = uT.tolak; break; }
     uTerapkan(uT); uSisaK = uSisaK.slice(uAmbil.length); uKiriman += 1; }
-  var uDihapus = arRingkasDihapus().map(function (x) { return x.kunci; }); var uNamaH = {}; uDihapus.forEach(function (k) { if (k.indexOf('K:') === 0) uNamaH[k.slice(2)] = true; });   // nama BERAS yang dihapus (kemasan senama bukan nama beras)
+  var uDihapus = arRingkasDihapus().map(function (x) { return x.kunci; }); var uBaru = uDihapus.filter(function (k) { return uLama.indexOf(k) < 0; }); var uNamaH = {}; uDihapus.forEach(function (k) { if (k.indexOf('K:') === 0) uNamaH[k.slice(2)] = true; });   // nama BERAS yang dihapus (kemasan senama bukan nama beras)
   var uRakC = uRak(); var hb1 = uSemuaHb(); var uCekH = arPemeriksaHapus();
   var uHbB = hb1.baris.filter(function (r) { var n = (r.anggota || []).concat(r.beli ? [].concat.apply([], r.beli.semua.map(function (x) { return String(x.merk).split(', '); })) : []).filter(Boolean); return n.length && n.every(uCekH); }).length;
   var uDbB = daftarBarang().filter(function (b) { return b.jenis === 'karung' ? uCekH(b.kunci) && Math.abs(b.sisa) < 0.005 : arDihapusKemasan(b.kunci.slice(0, b.kunci.lastIndexOf('|')), Number(b.kunci.slice(b.kunci.lastIndexOf('|') + 1))) && Math.abs(b.sisa) < 0.0005; }).length;
@@ -302,10 +307,13 @@ if (CADANGAN) {
   var uTempatB = barangTempat().filter(function (b) { return (b.jenis === 'karung' ? uCekH(b.nama) : uDihapus.indexOf(b.kunci) >= 0) && Math.abs(b.sisa) < 0.005; }).length;
   var uPilihB = calonMerkMasuk().filter(function (m) { return uNamaH[m]; }).length + kmDaftar().baris.filter(function (b) { return uNamaH[b.merk]; }).length + jbDaftar().baris.filter(function (b) { return uNamaH[b.merk]; }).length;
   var l1 = uLapC(); var nNota1 = cacheMentah('penjualan').length + cacheMentah('batchMasuk').length + cacheMentah('produksiKemasan').length;
-  // pulihkan satu dari Menu: kembali ke Produk arsip
-  var uPulihOk = null; if (uDihapus.length) { var uK1 = uDihapus[0]; uTerapkan(arSusunPulihHapus(uK1, WC)); uPulihOk = arRingkas().some(function (x) { return x.kunci === uK1; }) && !arRingkasDihapus().some(function (x) { return x.kunci === uK1; }) && uLapC() === l0; }
-  uAsap = { arsip: uArsipAwal.length, bisa: uBisa.length, sebab: uSebab, dihapus: uDihapus.length, kiriman: uKiriman, gagalK: uGagalK, sama: l1 === l0, notaSama: nNota1 === nNota0,
-    hb: [hb0.baris.length, hb1.baris.length, hb1.dihapus.n], kat: [kat0, hgSemua(new Date(TGL_CAD + 'T12:00:00+07:00')).baris.length], db: [db0, daftarBarang().length], km: [km0, kmDaftar().baris.length], jb: [jb0, jbDaftar().baris.length],
+  // daftar diukur SEBELUM pulihkan: dulu diukur sesudahnya, nama yang dipulihkan tampil lagi → daftar Stok / Kelas mutu / Jenis beras tampak "naik"
+  var uD1 = uUkurDaftar();
+  // pulihkan satu dari Menu: kembali ke Produk arsip (hapusan asap ini dulu; tidak ada → hapusan lama)
+  var uPulihOk = null; var uK1 = uBaru[0] || uDihapus[0];
+  if (uK1) { uTerapkan(arSusunPulihHapus(uK1, WC)); uPulihOk = arRingkas().some(function (x) { return x.kunci === uK1; }) && !arRingkasDihapus().some(function (x) { return x.kunci === uK1; }) && uLapC() === l0; }
+  uAsap = { arsip: uArsipAwal.length, bisa: uBisa.length, sebab: uSebab, lama: uLama.length, baru: uBaru.length, dihapus: uDihapus.length, kiriman: uKiriman, gagalK: uGagalK, sama: l1 === l0, notaSama: nNota1 === nNota0,
+    hb: [hb0.baris.length, hb1.baris.length, hb1.dihapus.n], kat: [uD0.kat, uD1.kat], db: [uD0.db, uD1.db], km: [uD0.km, uD1.km], jb: [uD0.jb, uD1.jb],
     bocor: { hb: uHbB, db: uDbB, rak: uRakB, kat: uKatB, kk: uKkB, pilih: uPilihB, hpp: uHppB, cocok: uCocokB, retur: uReturB, kartu: uKartuB, tempat: uTempatB }, pulihOk: uPulihOk, tanpaArah: uTanpaArahC };
 }
 print(J({ lulus: lulus, gagal: gagal, asap: uAsap }));
@@ -331,19 +339,49 @@ def ar_konteks(harga):
     return m.group(0).replace('WB.', '').strip() if m else None
 
 
-def utama(js, harga, pakai_cadangan):
-    cad = 'null'; tgl = ''
+# ASAP CONTOH (tanpa cadangan: CI, --kontrol, dan selalu di uji biasa): kotak pasir yang owner-nya SUDAH pernah menghapus permanen satu nama (Lama) — data
+# toko 12 Des 2026 juga begitu. Sisa (buku 30 kg) tertahan, Biru · Royal (buku nol) lolos. Asap wajib menghitung hapusannya SENDIRI (1, bukan 2) dan mengukur
+# daftar sebelum pulihkan (daftar Stok turun 1, bukan "naik" karena nama yang dipulihkan tampil lagi). Cacat dua-duanya ketahuan uji penuh 16 Des 2026.
+CONTOH_ASAP = dict(KOTAK, aturanToko=[x for x in KOTAK['aturanToko'] if x['id'] != 'produkArsip'] + [{'id': 'produkArsip', 'tanggal': '2026-09-17', 'jam': '08:00', 'daftar': [
+    {'kunci': 'K:Sisa', 'jenis': 'beras', 'nama': 'Sisa', 'tanggal': '2026-09-16', 'jam': '08:00'},
+    {'kunci': 'K:Lama', 'jenis': 'beras', 'nama': 'Lama', 'tanggal': '2026-09-16', 'jam': '08:00', 'hapus': True, 'hapusTanggal': '2026-09-17', 'hapusJam': '08:00', 'hapusOleh': 'Owner Contoh'},
+    {'kunci': 'K:Biru · Royal', 'jenis': 'beras', 'nama': 'Biru · Royal', 'tanggal': '2026-09-16', 'jam': '08:00'}]}])
+CONTOH_HARAP = {'arsip': 2, 'bisa': 1, 'lama': 1, 'baru': 1, 'sebab': {'buku belum nol': 1}, 'turunStok': 1, 'pulihOk': True}
+
+
+def asap_gagal(a, contoh=False):
+    """Syarat lulus asap (data toko / contoh). '' = lulus."""
+    s = []
+    if not (a['sama'] and a['notaSama']): s.append('laba/neraca/buku stok atau nota/kedatangan/adukan berubah')
+    if a['pulihOk'] is False: s.append('pulihkan dari Menu tidak mengembalikan nama ke Produk arsip')
+    if a['gagalK']: s.append('kiriman ditolak: ' + a['gagalK'][:160])
+    if a['baru'] != a['bisa']: s.append('%d lolos penjaga tapi %d dihapus permanen oleh asap ini' % (a['bisa'], a['baru']))
+    if any(a['bocor'].values()): s.append('nama dihapus masih tampil: ' + json.dumps(dict((k, v) for k, v in a['bocor'].items() if v)))
+    if a['tanpaArah']: s.append('%d sebab tertahan tanpa jalan keluar' % a['tanpaArah'])
+    naik = [k for k in ('hb', 'kat', 'db', 'km', 'jb') if a[k][1] > a[k][0]]
+    if naik: s.append('daftar BERTAMBAH sesudah hapus permanen: ' + ', '.join(naik))
+    if contoh:
+        dapat = {'arsip': a['arsip'], 'bisa': a['bisa'], 'lama': a['lama'], 'baru': a['baru'], 'sebab': a['sebab'], 'turunStok': a['db'][0] - a['db'][1], 'pulihOk': a['pulihOk']}
+        if dapat != CONTOH_HARAP: s.append('contoh: ' + json.dumps(dapat, ensure_ascii=False) + ' ≠ ' + json.dumps(CONTOH_HARAP, ensure_ascii=False))
+    return '; '.join(s)
+
+
+def utama(js, harga, pakai_cadangan, sk=None):
+    """pakai_cadangan & ada cadangan → asap DATA TOKO dikembalikan (dinilai pemanggil); selain itu asap CONTOH dinilai di sini sebagai satu pemeriksaan."""
     p = cadangan_toko() if pakai_cadangan else None
     if p:
         d = json.load(open(p, encoding='utf-8')); kol = re.findall(r"\{ nama: '(\w+)'", open(os.path.join(AKAR, 'baru/js/data/koleksi.js'), encoding='utf-8').read())
         cad = json.dumps(dict((n, d[n]) for n in kol if isinstance(d.get(n), list))); tgl = os.path.basename(p).split('miqbal-')[-1][:10]
+    else: cad = json.dumps(CONTOH_ASAP); tgl = '2026-09-19'
     lama = uji_arsip_produk.lama_penyusun()
     if not lama: return 0, ['susunIsiKatalogKasir() pembantu.js tidak terkunci sidik — pembanding katalog kasir tidak sah'], None
     kx = ar_konteks(harga)
     if not kx: return 0, ['harga.js: arKonteks (penjaga wadah hapus permanen) tidak ketemu — uji tidak bisa menjalankan kode layarnya'], None
-    h, e = uji_arsip_produk.jalan(JAM_TETAP + js + '\n' + lama + '\nvar KOTAK = ' + json.dumps(KOTAK) + ';\nvar CADANGAN = ' + cad + ';\nvar TGL_CAD = ' + json.dumps(tgl) + ';\n' + SKENARIO.replace('%%AR_KONTEKS%%', kx))
+    h, e = uji_arsip_produk.jalan(JAM_TETAP + js + '\n' + lama + '\nvar KOTAK = ' + json.dumps(KOTAK) + ';\nvar CADANGAN = ' + cad + ';\nvar TGL_CAD = ' + json.dumps(tgl) + ';\n' + (sk or SKENARIO).replace('%%AR_KONTEKS%%', kx))
     if h is None: return 0, ['JSC JATUH: ' + e], None
-    return h['lulus'], h['gagal'], h.get('asap')
+    if p: return h['lulus'], h['gagal'], h.get('asap')
+    ga = asap_gagal(h['asap'], True) if h.get('asap') else 'asap tidak berjalan'
+    return h['lulus'] + (0 if ga else 1), h['gagal'] + (['asap contoh (hapusan lama owner, daftar sebelum pulihkan): ' + ga] if ga else []), None
 
 
 def periksa_layar(T):
@@ -473,6 +511,14 @@ RUSAK_LAYAR = {
     'Rules: produkArsip tidak terbaca staf': ('rules', "'hargaTingkat', 'produkArsip', 'bukuPegangan', 'rutin'] && staf(['ben', 'karyawan'])", "'hargaTingkat', 'bukuPegangan', 'rutin'] && staf(['ben', 'karyawan'])"),
     'Akses: tablet tidak mendengar produkArsip': ('akses', "'hargaTingkat', 'produkArsip', 'bukuPegangan'], pengaturan:", "'hargaTingkat', 'bukuPegangan'], pengaturan:"),
 }
+# kontrol kode ASAP uji ini sendiri (dijalankan di asap contoh): dua cacat yang membuat asap data toko gagal palsu 16 Des 2026 wajib ketahuan
+RUSAK_ASAP = {
+    'asap menghitung hapusan lama owner sebagai hapusan asap ini': ("var uBaru = uDihapus.filter(function (k) { return uLama.indexOf(k) < 0; });", "var uBaru = uDihapus;"),
+    'asap mengukur daftar sesudah pulihkan (daftar tampak naik)': ("kat: [uD0.kat, uD1.kat], db: [uD0.db, uD1.db], km: [uD0.km, uD1.km], jb: [uD0.jb, uD1.jb],",
+                                                                  "kat: [uD0.kat, uUkurDaftar().kat], db: [uD0.db, uUkurDaftar().db], km: [uD0.km, uUkurDaftar().km], jb: [uD0.jb, uUkurDaftar().jb],"),
+    'asap memulihkan hapusan lama lalu mengukur daftar': ("var uPulihOk = null; var uK1 = uBaru[0] || uDihapus[0];\n  if (uK1) { uTerapkan(arSusunPulihHapus(uK1, WC));",
+                                                         "var uPulihOk = null; var uK1 = uLama[0];\n  if (uK1) { uTerapkan(arSusunPulihHapus(uK1, WC)); uD1 = uUkurDaftar();"),
+}
 
 
 def baca_layar():
@@ -496,21 +542,31 @@ if __name__ == '__main__':
             _, g, _ = utama(js.replace(a, ganti), T['harga'], False)
             print(('BERBUNYI ' if g else 'DIAM!!   ') + nama + ' → ' + (g[0][:140] if g else '-'))
             if not g: kode = 3
+        for nama, (a, ganti) in RUSAK_ASAP.items():
+            if SKENARIO.count(a) != 1: print('KONTROL BASI  ' + nama + ' (jangkar ' + str(SKENARIO.count(a)) + '×)'); kode = 3; continue
+            _, g, _ = utama(js, T['harga'], False, SKENARIO.replace(a, ganti))
+            print(('BERBUNYI ' if g else 'DIAM!!   ') + nama + ' → ' + (g[0][:140] if g else '-'))
+            if not g: kode = 3
         sys.exit(kode)
-    l, g, asap = utama(js, T['harga'], True)
+    l, g, _ = utama(js, T['harga'], False)   # kotak pasir + asap contoh (sama dengan CI)
     gl = periksa_layar(T); g = g + gl; l += len(periksa_layar(dict((k, '') for k in T))) - len(gl)   # tiap pemeriksaan statis yang lulus = satu lulus
-    print('HAPUS PERMANEN ARSIP (kotak pasir): %d lulus · %d gagal' % (l, len(g)))
+    print('HAPUS PERMANEN ARSIP (kotak pasir + asap contoh): %d lulus · %d gagal' % (l, len(g)))
     for x in g: print('   ✗ ' + x)
-    if asap:
-        print('ASAP DATA TOKO (%s, baca saja): %d nama di Produk arsip · %d lolos penjaga → dihapus permanen dalam %d kiriman · sebab tertahan: %s'
-              % (os.path.basename(cadangan_toko()), asap['arsip'], asap['dihapus'], asap['kiriman'], json.dumps(asap['sebab'], ensure_ascii=False)))
-        print('   laba Agu–Des per bulan, neraca tiap akhir bulan, buku stok & kemasan byte-sama: %s · nota/kedatangan/adukan utuh: %s · pulihkan satu dari Menu: %s' % (asap['sama'], asap['notaSama'], asap['pulihOk']))
-        print('   Laporan › Harga beli (semua waktu) %d → %d kelompok (%d disembunyikan) · Katalog harga %d → %d baris · daftar Stok %d → %d · Kelas mutu %d → %d · Jenis beras %d → %d'
-              % (tuple(asap['hb']) + tuple(asap['kat']) + tuple(asap['db']) + tuple(asap['km']) + tuple(asap['jb'])))
-        print('   nama dihapus yang masih tampil — Harga beli %(hb)d · Stok %(db)d · Stok › HPP %(hpp)d · rak Jual %(rak)d · katalog %(kat)d · katalog HP kasir %(kk)d · pilihan (Barang masuk, Kelas mutu, Jenis beras) %(pilih)d · Stok › Cocokkan %(cocok)d · Retur tanpa nota %(retur)d · Kartu stok %(kartu)d · Stok › Tempat %(tempat)d' % asap['bocor'])
-        print('   sebab tertahan tanpa jalan keluar: %d' % asap['tanpaArah'])
-        if not (asap['sama'] and asap['notaSama'] and asap['pulihOk'] is not False and not asap['gagalK'] and asap['dihapus'] == asap['bisa'] and not any(asap['bocor'].values()) and not asap['tanpaArah']):
-            g.append('asap data toko: ' + json.dumps(dict((k, asap[k]) for k in ('sama', 'notaSama', 'pulihOk', 'gagalK', 'bocor', 'dihapus', 'bisa', 'tanpaArah')), ensure_ascii=False)[:400])
-    elif not cadangan_toko():
-        print('ASAP DATA TOKO: tidak ada cadangan di _privat/ — dilewati')
+    p = cadangan_toko()
+    if p:
+        _, gc, asap = utama(js, T['harga'], True)   # kotak pasirnya sama dengan putaran pertama; yang dipakai cuma asapnya
+        if not asap:
+            g.append('asap data toko tidak berjalan: ' + '; '.join(gc)[:300]); print('ASAP DATA TOKO: ✗ tidak berjalan — ' + '; '.join(gc)[:300])
+        else:
+            print('ASAP DATA TOKO (%s, baca saja): %d nama di Produk arsip · %d lolos penjaga → %d dihapus permanen dalam %d kiriman · %d sudah dihapus permanen sebelumnya · sebab tertahan: %s'
+                  % (os.path.basename(p), asap['arsip'], asap['bisa'], asap['baru'], asap['kiriman'], asap['lama'], json.dumps(asap['sebab'], ensure_ascii=False)))
+            print('   laba Agu–Des per bulan, neraca tiap akhir bulan, buku stok & kemasan byte-sama: %s · nota/kedatangan/adukan utuh: %s · pulihkan satu dari Menu: %s' % (asap['sama'], asap['notaSama'], asap['pulihOk']))
+            print('   sebelum → sesudah hapus (diukur sebelum pulihkan): Laporan › Harga beli (semua waktu) %d → %d kelompok (%d disembunyikan) · Katalog harga %d → %d baris · daftar Stok %d → %d · Kelas mutu %d → %d · Jenis beras %d → %d'
+                  % (tuple(asap['hb']) + tuple(asap['kat']) + tuple(asap['db']) + tuple(asap['km']) + tuple(asap['jb'])))
+            print('   nama dihapus (sebelumnya & oleh asap ini) yang masih tampil — Harga beli %(hb)d · Stok %(db)d · Stok › HPP %(hpp)d · rak Jual %(rak)d · katalog %(kat)d · katalog HP kasir %(kk)d · pilihan (Barang masuk, Kelas mutu, Jenis beras) %(pilih)d · Stok › Cocokkan %(cocok)d · Retur tanpa nota %(retur)d · Kartu stok %(kartu)d · Stok › Tempat %(tempat)d' % asap['bocor'])
+            print('   sebab tertahan tanpa jalan keluar: %d' % asap['tanpaArah'])
+            ga = asap_gagal(asap)
+            if ga: g.append('asap data toko: ' + ga); print('   ✗ asap data toko: ' + ga)
+    else:
+        print('ASAP DATA TOKO: tidak ada cadangan di _privat/ — dilewati (asap contoh tetap berjalan)')
     sys.exit(2 if g else 0)
