@@ -5463,3 +5463,19 @@ Lima butir, satu paket dengan karung bekas gratis & belah kemasan (keputusan own
   campur. Akun bukan-owner menitip (tanda membawa `jenisKb` / `koleksiKb`), owner mencatat. Riwayat & batal ikut mencabutnya.
 - **Rules v30-2**: fungsi `stafKembaliKB` + sambungan create di blok stokBahanLiteran (tipe `'kembali'`, jenis karung bekas, 1..100, ≥ 0, tglStaf) — cermin
   `akses.js kembaliSahKB`. Kasus Playground ★BK24–★BK35 (Wajib + ★BK24). Kelahiran opname tetap dititip.
+
+## Harga acuan Bapanas: harga kemarin + tombol "Tarik sekarang" (keputusan owner 16 Des 2026: "Kemarin + tombol tarik"; cabang `perbaikan/acuan-bapanas`)
+
+- **Sebab gagal (selidik 16 Des):** (1) harga beras `today` di Panel Harga Bapanas masih 0 sampai pagi — fungsi server Jumat 06.00 hanya membaca `today`,
+  jadi hasilnya selalu kosong; (2) dari server Google Jakarta ketiga permintaan habis waktu 30 detik (27 Nov & 11 Des), padahal dari perangkat di Indonesia
+  dijawab ±0,5 detik — dugaan kuat alamat cloud diblokir (belum terbukti).
+- `functions/acuan.js` `sisirHarga`: `today` 0 / tidak sah → `yesterday` DENGAN tanggal `yesterday_date`; tanpa tanggal terbaca = dilewati (tidak ditebak).
+  Server baru memakainya sesudah owner memasang ulang (`bash functions/pasang.sh` di Cloud Shell) — tidak wajib, tombol di bawah tidak bergantung server.
+- `baru/js/layar/acuan-bapanas-logika.js` = SALINAN PERSIS bagian pembaca `functions/acuan.js` (di antara dua penanda) + `tarikDariPerangkat` (tiga tingkat
+  berurutan, 20 detik per tingkat, tanpa cookie/cache). Ubah di `functions/acuan.js` dulu lalu salin — `alat-uji/uji_banding_pemasok.py` menolak beda
+  satu huruf dan membandingkan hasil keduanya atas contoh yang sama.
+- Harga & Pemasok › Banding › Harga acuan: tombol **Tarik sekarang** (harga.js `bdTarikSekarang`) → `BC.bcSusunTarikPerangkat` menulis
+  `aturanToko/acuanTarik` bertanda `dari: 'perangkat'`; tarik GAGAL tidak menimpa hasil ok sebelumnya. Kalimat menyebut "lewat perangkat owner" /
+  "lewat server (Jumat 06.00)". CSP /baru/ connect-src + `https://api-panelhargav2.badanpangan.go.id` (API ber-`Access-Control-Allow-Origin: *`;
+  `alat-uji/uji_csp.py` membukanya hanya bila modul ini memakainya).
+- Dibuktikan 16 Des dari peramban sungguhan (pane pratinjau): 4 harga (eceran & penggilingan, premium & medium) bertanggal 15 Des dalam 1,1 detik; grosir kosong.

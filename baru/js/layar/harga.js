@@ -41,6 +41,7 @@ import * as SC from './stok-catat-logika.js';
 import { ugIsiSekarang } from './uang-logika.js';
 // paket Banding pemasok (owner 26 Nov 2026): keluarga keempat — harga tawaran & acuan (catatan), banding bulanan, laporan mingguan, rapor pemasok, tren modal
 import * as BC from './banding-catat-logika.js';
+import * as AB from './acuan-bapanas-logika.js';   // owner 16 Des 2026: "Tarik sekarang" harga acuan dari perangkat owner (server Google tidak tersambung ke Bapanas)
 import * as BD from './banding-pemasok-logika.js';
 
 const IKON = {
@@ -469,6 +470,9 @@ export function pasangLayarHarga(akar, opsi) {
     bdSampai: () => { const d = Object.assign({}, st().bdCatat || {}); d.sampaiToko = !d.sampaiToko; if (d.sampaiToko) d.ongkirPerKg = ''; set({ bdCatat: d }); },
     bdSimpan: async () => { const d = st().bdCatat; if (d) await tulis(BC.susunCatatBanding(d.jenis, d, waktu(), 'Owner')); },
     bdHapus: async ({ id }) => { if (st().bdYakinHapus !== id) return set({ bdYakinHapus: id, kabar: 'Ketuk "YAKIN — hapus" sekali lagi untuk menghapus catatan itu', kabarAwas: true }); await tulis(BC.susunHapusBanding(id, waktu())); },
+    bdTarikSekarang: async () => { if (st().bdTarikJalan) return; set({ bdTarikJalan: true, kabar: 'Menarik harga acuan dari Panel Harga Bapanas lewat perangkat ini…', kabarAwas: false });
+      let d = null; try { d = await AB.tarikDariPerangkat((u, o) => fetch(u, o), new Date()); } catch (e) { d = null; } finally { set({ bdTarikJalan: false }); }
+      await tulis(BC.bcSusunTarikPerangkat(d)); },
     bdPakaiTarik: async ({ i }) => { const x = BC.bcTarik().harga[Number(i)]; if (!x) return;
       await tulis(BC.susunCatatBanding('acuan', { tanggal: x.tanggal, sumber: x.sumber, tingkat: x.tingkat, mutu: x.mutu, wilayah: x.wilayah, hargaPerKg: x.hargaPerKg, otomatis: true, catatan: x.nama }, waktu(), 'Owner · tarik otomatis')); },
     bdTandaiKetik: (v) => set({ bdTandai: String(v).slice(0, 160) }),
@@ -1248,6 +1252,7 @@ export function pasangLayarHarga(akar, opsi) {
       ${A.acuan.map((e, i) => h`<div class="kartu bd-kelas" data-k="bd-ac-${e.id}" style="--i: ${i};"><div class="hg-kepala"><span class="nm">${e.sumber} · ${e.tingkatNama.split(' /')[0]} ${e.mutu}</span><span class="md">${bdTgl(e.tanggal)}${e.wilayah ? ' · ' + e.wilayah : ''}</span></div>
         <div class="bd-acuan"><div class="n">${RP(e.hargaPerKg)}<span class="k2">/kg${e.gerak ? (e.gerak > 0 ? ' ▲ ' : ' ▼ ') + RP(Math.abs(e.gerak)) : ''}</span></div><div class="k2">${e.kalimat}</div></div></div>`)}
       <div class="kartu" data-k="bd-tarik" style="gap: 4px;"><div class="label">Tarik otomatis · ${T.sumber || 'Panel Harga Bapanas'}</div><div class="${T.ada && T.status === 'gagal' ? 'pita-info awas' : 'k2'}">${T.kalimat}</div>
+        <div class="kaca-btn kecil ${s.bdTarikJalan ? 'mati' : 'aktif'}" data-aksi="bdTarikSekarang" data-k="bd-tarik-sekarang">${s.bdTarikJalan ? 'Menarik…' : 'Tarik sekarang'}</div>
         ${(T.harga || []).map((x, i) => h`<div class="bd-entri" data-k="bd-t-${i}"><div><div>${x.nama || x.mutu} · ${x.tingkat} ${x.mutu} · ${RP(x.hargaPerKg)}/kg</div><div class="k2">${bdTgl(x.tanggal)}${x.wilayah ? ' · ' + x.wilayah : ''}${x.tebakTingkat ? ' · tingkat harga DITEBAK — periksa di panelharga.badanpangan.go.id sebelum Pakai' : ''}</div></div>
           <div class="kaca-btn kecil ${x.dipakai ? 'mati' : 'aktif'}" data-aksi="bdPakaiTarik" data-i="${i}">${x.dipakai ? 'sudah dicatat' : 'Pakai'}</div></div>`)}</div>
       ${gambarBdEntri(s, E, 'Catatan harga acuan 62 hari')}`;
