@@ -564,11 +564,37 @@ export async function pulihkanArsip(tahun, daftar, progres) {
 // (bpKumpul = penyusun ringkasan & pembacanya); uji_belanja_tutup_buku.py menjaga Belanja sebelum = sesudah ritual.
 export const RINGKAS_KREDIT_HARI = 90;   // KR1: tanggal ≥ hari ini − 89 (infoKreditPelanggan)
 const ltGeser = (iso, n) => { const d = new Date(String(iso) + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
-/** Ringkasan tahun era yang sedang terlihat (batch penanda tahun itu), atau null. */
+// owner 16 Des 2026 (PBP-10, "Bikin alias"): ALIAS NAMA lintas tutup buku. SATUKAN owner sesudah tutup buku menulis aturanToko/pelanggan.aliasArsip
+// { kunciLama: { ke: kunciBaru, nama: nama baru, pada } } (dokumen yang memang dibaca tablet — rules tidak berubah). Ringkasan tahun yang diarsip TIDAK ditulis ulang
+// (angka tahun lalu tetap); pembacanya (ringkasArsip) melihatnya lewat alias: bagian pelanggan & kredit.hari nama lama DIGABUNG ke nama baru — daftar pelanggan
+// tidak memunculkan nama lama lagi, batas bon (kreditLintas) & syarat langganan nama baru ikut menghitung belanja tahun lalu nama lama. Alias berantai diikuti.
+export function aliasArsip() {
+  const d = (_cache.aturan || []).find((x) => x && String(x.id) === 'pelanggan'); const a = d && d.aliasArsip;
+  return a && typeof a === 'object' && !Array.isArray(a) ? a : {};
+}
+/** Kunci ujung alias (lama → baru → …), paling banyak 10 langkah (lingkaran berhenti). */
+export function ujungAlias(A, k) { let x = String(k || ''); const lewat = {}; for (let i = 0; i < 10 && A[x] && A[x].ke && !lewat[x]; i++) { lewat[x] = 1; x = String(A[x].ke); } return x; }
+const tambahPeta = (a, b) => { const o = Object.assign({}, a || {}); Object.keys(b || {}).forEach((t) => { o[t] = (Number(o[t]) || 0) + (Number(b[t]) || 0); }); return o; };
+/** Ringkasan tahun dengan alias diterapkan (salinan baru; R asli tidak diubah). Tanpa alias yang mengenai R = R apa adanya. */
+export function terapkanAliasArsip(R, A) {
+  if (!R || !A) return R; const lama = Object.keys(A).filter((k) => ujungAlias(A, k) !== k && ((R.pelanggan && R.pelanggan[k]) || (R.kredit && R.kredit.hari && R.kredit.hari[k])));
+  if (!lama.length) return R;
+  const pel = Object.assign({}, R.pelanggan || {}); const kh = Object.assign({}, (R.kredit && R.kredit.hari) || {});
+  lama.forEach((k) => { const ke = ujungAlias(A, k); const tujuan = A[k] || {};
+    const r = pel[k]; if (r) { const t = pel[ke]; pel[ke] = t ? Object.assign({}, t, { hari: tambahPeta(t.hari, r.hari), jam: tambahPeta(t.jam, r.jam), total: (Number(t.total) || 0) + (Number(r.total) || 0),
+      tahun: tambahPeta(t.tahun, r.tahun), barang: tambahPeta(t.barang, r.barang), nota: (Number(t.nota) || 0) + (Number(r.nota) || 0), urut: Math.max(Number(t.urut) || 0, Number(r.urut) || 0) })
+      : Object.assign({}, r, { nama: String((A[ke] && A[ke].nama) || tujuan.nama || r.nama) }); delete pel[k]; }
+    if (kh[k]) { kh[ke] = tambahPeta(kh[ke], kh[k]); delete kh[k]; } });
+  return Object.assign({}, R, { pelanggan: pel, kredit: Object.assign({}, R.kredit || {}, { hari: kh }), alias: lama.length });
+}
+let _aliasIngat = { R: null, kunci: '', hasil: null };
+/** Ringkasan tahun era yang sedang terlihat (batch penanda tahun itu) — lewat alias nama owner (aliasArsip) — atau null. */
 export function ringkasArsip() {
   const era = eraBuku(); if (era === null) return null;
   const b = (_cache.batch || []).find((x) => x && x.tutupBuku && x.penandaBuku && Number(x.tahunDari) === era && x.ringkasTahun && pembukaBerlaku(x));
-  return b ? b.ringkasTahun : null;
+  if (!b) return null; const A = aliasArsip(); const kunci = JSON.stringify(A);
+  if (_aliasIngat.R !== b.ringkasTahun || _aliasIngat.kunci !== kunci) _aliasIngat = { R: b.ringkasTahun, kunci, hasil: terapkanAliasArsip(b.ringkasTahun, A) };
+  return _aliasIngat.hasil;
 }
 /** KR1 per hari: { kunci pelanggan: { tanggal: Σ hargaTotal } } — saringan sama dengan infoKreditPelanggan (penjualan berlaku, namaPelanggan, hargaTotal). */
 export function kreditHarian(dari, sampai) {

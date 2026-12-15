@@ -301,19 +301,19 @@ var PB2p = (function () {
   out.halangan = panel('bu rahma+ibu rahma warung', 'bu rahma'); out.balik = panel('bu rahma+ibu rahma warung', 'ibu rahma warung');
   var RGt = rincianGabung(KINI, 'bu rahma', 'ibu rahma warung'); out.rgBawa = !!RGt.tolak && !!RGt.pakai && RGt.pakai.kunci === 'bu rahma' && !!RGt.lain && RGt.lain.kunci === 'ibu rahma warung';
   out.sgPolos = Object.keys(susunGabung(KINI, 'bu rahma', 'ibu rahma warung', W)).join(); pulih(s);
-  // ringkasan tutup buku 2026: "Tukang Arsip" hanya hidup di ringkasan (+ kartu) → SATUKAN ke "Pak Arsip" ditolak, panel tetap utuh
+  // ringkasan tutup buku 2026: "Tukang Arsip" hanya hidup di ringkasan (+ kartu) → owner 16 Des 2026 (alias nama): SATUKAN ke "Pak Arsip" BOLEH (menulis alias), panel utuh
   pasok('batchMasuk', [{ id: 'tb2026', tanggal: '2026-12-31', tutupBuku: true, penandaBuku: true, tahunDari: 2026, merkList: [], pemasok: 'TUTUP BUKU 2026',
     ringkasTahun: { tahun: 2026, cutoff: '2026-12-31', pelanggan: { 'tukang arsip': { nama: 'Tukang Arsip', hari: { '2026-12-05': 1 }, total: 100000, nota: 1, tahun: { '2026': 100000 } } }, kredit: { dari: '2026-10-03', hari: { 'tukang arsip': { '2026-12-05': 100000 } } } } }]);
   pasok('pelangganCatatan', cacheMentah('pelangganCat').concat([{ id: 'tukang arsip', nama: 'Tukang Arsip', catatan: 'contoh' }])); pasok('penjualan', cacheMentah('penjualan').concat([{ id: 8701, tanggal: '2027-01-05', jam: '09:00', namaPelanggan: 'Pak Arsip', caraBayar: 'Tunai', jenis: 'literan', merkSumber: 'Angsa', hargaTotal: 100000 }]));
-  kiniUji = new Date('2027-01-10T10:00:00+07:00'); out.arsip = panel('pak arsip+tukang arsip', 'pak arsip'); out.arsipBawa = (function () { var r = rincianGabung(kiniUji, 'pak arsip', 'tukang arsip'); return !!r.tolak && !!r.pakai && !!r.lain; })();
+  kiniUji = new Date('2027-01-10T10:00:00+07:00'); out.arsip = panel('pak arsip+tukang arsip', 'pak arsip'); out.arsipBoleh = (function () { var r = rincianGabung(kiniUji, 'pak arsip', 'tukang arsip'); return !r.tolak && r.arsip === '2026' && /alias nama/.test(r.arti); })();
   kiniUji = KINI; pasok('batchMasuk', []); pulih(s);
   out.hilang = panel('bu rahma+nama yang sudah hilang', 'bu rahma');
   return out; })();
-ok('PBP-2 (tinjauan): SATUKAN yang ditolak (tingkat harga masih atas nama lama / nama yang hanya hidup di ringkasan tutup buku) TETAP menggambar dua pilihan nama & "Bukan — dua orang berbeda"; hanya SATUKAN diganti alasannya; memilih nama yang lain membuka SATUKAN; nama yang sudah hilang = pita saja seperti dulu',
+ok('PBP-2 (tinjauan): SATUKAN yang ditolak (tingkat harga masih atas nama lama) TETAP menggambar dua pilihan nama & "Bukan — dua orang berbeda"; hanya SATUKAN diganti alasannya; memilih nama yang lain membuka SATUKAN; nama yang sudah hilang = pita saja seperti dulu',
   !PB2p.galat && PB2p.biasa.bukan === 1 && PB2p.biasa.pilih === 2 && PB2p.biasa.satukanNyala && !PB2p.biasa.tolak
   && PB2p.halangan.bukan === 1 && PB2p.halangan.pilih === 2 && PB2p.halangan.satukan === 0 && /^Belum bisa disatukan — masih atas nama/.test(PB2p.halangan.tolak) && !PB2p.halangan.pitaSaja
   && PB2p.balik.bukan === 1 && PB2p.balik.pilih === 2 && PB2p.balik.satukanNyala && !PB2p.balik.tolak && PB2p.rgBawa && PB2p.sgPolos === 'tolak'
-  && PB2p.arsip.bukan === 1 && PB2p.arsip.pilih === 2 && PB2p.arsip.satukan === 0 && /hanya tercatat di ringkasan tutup buku 2026/.test(PB2p.arsip.tolak) && PB2p.arsipBawa
+  && PB2p.arsip.bukan === 1 && PB2p.arsip.pilih === 2 && PB2p.arsip.satukanNyala && !PB2p.arsip.tolak && PB2p.arsipBoleh
   && PB2p.hilang.pitaSaja && PB2p.hilang.bukan === 0, JSON.stringify(PB2p));
 ok('bukan kembar: dicatat di aturanToko/pelangganKembar → pasangan itu tidak ditawarkan lagi', (function () { var r = susunBukanKembar('bu rahma+ibu rahma warung', W); var s = simpan(); terapkan(r); var t = r.dokumen[0].data.id === 'pelangganKembar' && pasanganKembar(semuaOrang(KINI)).length === 0 && susunWajah(KINI, '').kembar.length === 0; pulih(s); return t; })());
 // ---- ATUR

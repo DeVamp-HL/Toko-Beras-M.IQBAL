@@ -213,15 +213,17 @@ ok('sisir: beras premium & medium dikenali (angka "13.100" terbaca), SPHP / Bulo
    && H1[1].hargaPerKg === 13100 && H1[1].tanggal === '2026-11-27' && H1.every(function (x) { return x.tebakTingkat && x.tingkat === 'eceran'; }), J(H1));
 var H2 = FA.sisirHarga({ status: 'ok', data: { items: [{ commodity: 'Beras Medium', geomean_today: 13250.6, province_name: 'Wilayah Contoh' }] } }, 'produsen', '2026-11-27');
 ok('sisir bentuk lain (bersarang, kunci inggris): wilayah terbawa, harga dibulatkan rupiah', H2.length === 1 && H2[0].hargaPerKg === 13251 && H2[0].wilayah === 'Wilayah Contoh', J(H2));
+var H2k = FA.sisirHarga({ data: [{ nama: 'Beras Medium', harga: 13000, tanggal_kemarin: '24/11/2026' }] }, 'eceran', '2026-11-27');
+ok('sisir bentuk lain: kolom tanggal KEMARIN tidak dibaca sebagai tanggal harga (tanggal tarik dipakai)', H2k.length === 1 && H2k[0].tanggal === '2026-11-27', J(H2k));
 // bentuk jawaban Panel Harga yang TERLIHAT 26 Nov 2026 (angka contoh): today = hari ini, yesterday & yesterday_date = kemarin (tidak dipakai), 0 = belum ada data
 var BAP = function (rows) { return { status: 'success', message: 'Berhasil mendapatkan data', data: rows, request_data: { level_harga_id: '3' } }; };
 var bar = function (id, nama, today, kemarin) { return { id: id, name: nama, satuan: 'Rp./Kg', today: today, yesterday: kemarin, yesterday_date: '25-11-2026', gap: today - kemarin, gap_percentage: 0.1, gap_change: 'down', gap_color: 'green', background: 'https://contoh/ikon.png' }; };
 var H3 = FA.sisirHarga(BAP([bar(1, 'Gula Pasir', 18000, 18100), bar(27, 'Beras Premium', 15800, 15900), bar(28, 'Beras Medium', 13400, 13500), bar(109, 'Beras SPHP', 12400, 12450), bar(165, 'Beras Medium Non SPHP', 14100, 14200)]), 'eceran', '2026-11-26', false);
-ok('bentuk Panel Harga: harga HARI INI (today), bertanggal hari tarik — bukan yesterday_date; SPHP & Non SPHP dilewati; tingkat terbukti (bukan tebakan)', H3.length === 2 && H3[0].hargaPerKg === 15800 && H3[0].tanggal === '2026-11-26' && H3[1].hargaPerKg === 13400 && H3[1].mutu === 'medium'
+ok('bentuk Panel Harga (owner 16 Des 2026 "selalu kemarin"): harga KEMARIN (yesterday, hari penuh) bertanggal yesterday_date — today diabaikan; SPHP & Non SPHP dilewati; tingkat terbukti (bukan tebakan)', H3.length === 2 && H3[0].hargaPerKg === 15900 && H3[0].tanggal === '2026-11-25' && H3[1].hargaPerKg === 13500 && H3[1].mutu === 'medium'
    && H3.every(function (x) { return x.tebakTingkat === false && x.wilayah === 'nasional'; }), J(H3));
 var H4 = FA.sisirHarga(BAP([bar(5, 'Beras Medium Penggilingan', 12900, 13000), bar(6, 'Beras Premium Penggilingan', 14600, 14700)]), 'produsen', '2026-11-26', false);
 var H5 = FA.sisirHarga(BAP([bar(15, 'Beras Premium', 0, 0), bar(16, 'Beras Medium', 0, 0)]), 'grosir', '2026-11-26', true);
-ok('level produsen (Penggilingan) terbaca; harga 0 = belum ada data → dilewati, bukan Rp0', H4.length === 2 && H4[0].mutu === 'medium' && H4[0].hargaPerKg === 12900 && H5.length === 0, J([H4, H5]));
+ok('level produsen (Penggilingan) terbaca (harga kemarin); harga 0 = belum ada data → dilewati, bukan Rp0', H4.length === 2 && H4[0].mutu === 'medium' && H4[0].hargaPerKg === 13000 && H4[0].tanggal === '2026-11-25' && H5.length === 0, J([H4, H5]));
 ok('fungsi menarik tiga tingkat: eceran & produsen terbukti, grosir ditandai tebakan', J(FA.ACUAN_LEVEL.map(function (L) { return [L.id, L.tingkat, L.tebak]; })) === J([[3, 'eceran', false], [1, 'produsen', false], [2, 'grosir', true]]));
 var D0 = FA.dokTarik([{ tingkat: 'eceran', json: { message: 'kosong' } }, { tingkat: 'produsen', galat: 'server menjawab 403' }], new Date('2026-11-26T23:00:00Z'));
 ok('tarik tanpa harga dikenali = status gagal + pesan + potongan jawaban (bukan angka karangan); tanggal WIB', D0.status === 'gagal' && D0.harga.length === 0 && /403/.test(D0.pesan) && D0.contoh.indexOf('kosong') >= 0 && D0.tanggal === '2026-11-27', J(D0));
@@ -239,13 +241,13 @@ var H6 = FA.sisirHarga(BAP([{ id: 27, name: 'Beras Premium', today: 0, yesterday
 ok('hari ini 0 → harga KEMARIN dengan tanggal kemarin (yesterday_date), bukan tanggal tarik; SPHP tetap dilewati', H6.length === 2 && H6[0].hargaPerKg === 16269 && H6[0].tanggal === '2026-12-15' && H6[1].hargaPerKg === 13726 && H6[1].tanggal === '2026-12-15', J(H6));
 var H7 = FA.sisirHarga(BAP([{ id: 27, name: 'Beras Premium', today: 0, yesterday: 16269 }, { id: 28, name: 'Beras Medium', today: 0, yesterday: 0, yesterday_date: '15-12-2026' }]), 'eceran', '2026-12-16', false);
 ok('kemarin tanpa tanggal terbaca / kemarin 0 → dilewati (tanggal tidak ditebak, bukan Rp0)', H7.length === 0, J(H7));
-var H8 = FA.sisirHarga(BAP([{ id: 27, name: 'Beras Premium', today: 16400, yesterday: 16269, yesterday_date: '15-12-2026' }]), 'eceran', '2026-12-16', false);
-ok('hari ini ada → tetap harga HARI INI bertanggal tarik', H8.length === 1 && H8[0].hargaPerKg === 16400 && H8[0].tanggal === '2026-12-16', J(H8));
+var H8 = FA.sisirHarga(BAP([{ id: 27, name: 'Beras Premium', today: 14900, yesterday: 16269, yesterday_date: '15-12-2026' }]), 'eceran', '2026-12-16', false);
+ok('hari ini SUDAH ada (pagi-pagi baru sebagian pasar: 14.900 vs kemarin 16.269) → tetap harga KEMARIN bertanggal 15 Des, angka hari ini diabaikan', H8.length === 1 && H8[0].hargaPerKg === 16269 && H8[0].tanggal === '2026-12-15', J(H8));
 var AB = MODUL_AB();
 var CONTOH = [[S1, 'eceran', '2026-11-27', true], [{ status: 'ok', data: { items: [{ commodity: 'Beras Medium', geomean_today: 13250.6, province_name: 'Wilayah Contoh' }] } }, 'produsen', '2026-11-27', true],
   [BAP([bar(27, 'Beras Premium', 15800, 15900), bar(28, 'Beras Medium', 13400, 13500), bar(109, 'Beras SPHP', 12400, 12450)]), 'eceran', '2026-11-26', false],
   [BAP([{ id: 27, name: 'Beras Premium', today: 0, yesterday: 16269, yesterday_date: '15-12-2026' }, { id: 5, name: 'Beras Medium Penggilingan', today: 0, yesterday: 13619, yesterday_date: '15-12-2026' }]), 'produsen', '2026-12-16', false],
-  [BAP([{ id: 28, name: 'Beras Medium', today: 800, yesterday: 0, yesterday_date: '15-12-2026' }, { id: 27, name: 'Beras Premium', today: '16.400', yesterday: 0 }]), 'eceran', '2026-12-16', false]];   // batas harga (800 ditolak) & teks bertitik
+  [BAP([{ id: 28, name: 'Beras Medium', today: 0, yesterday: 800, yesterday_date: '15-12-2026' }, { id: 27, name: 'Beras Premium', today: 0, yesterday: '16.400', yesterday_date: '15-12-2026' }]), 'eceran', '2026-12-16', false]];   // batas harga (800 ditolak) & teks bertitik
 ok('salinan pembaca di perangkat (acuan-bapanas-logika) = pembaca server PERSIS atas contoh yang sama (sisir & dokumen tarik)', CONTOH.every(function (c) { return J(AB.sisirHarga(c[0], c[1], c[2], c[3])) === J(FA.sisirHarga(c[0], c[1], c[2], c[3])); })
    && J(AB.dokTarik([{ tingkat: 'eceran', json: CONTOH[3][0] }, { tingkat: 'grosir', galat: 'x' }], new Date('2026-12-15T23:00:00Z'))) === J(FA.dokTarik([{ tingkat: 'eceran', json: CONTOH[3][0] }, { tingkat: 'grosir', galat: 'x' }], new Date('2026-12-15T23:00:00Z')))
    && J(AB.ACUAN_LEVEL) === J(FA.ACUAN_LEVEL));
@@ -374,12 +376,12 @@ RUSAK = [
     ('sisir acuan ikut SPHP', 'A', FA, "if (m && !/sphp|bulog/i.test(nama)) {", "if (m) {"),
     ('tarik tanpa harga ditulis ok', 'A', FA, "status: harga.length ? 'ok' : 'gagal'", "status: 'ok'"),
     ('tarik memakai tanggal kemarin (yesterday_date) untuk harga hari ini', 'A', FA, "if (!tanggal && KUNCI_TANGGAL.test(k) && !KUNCI_KEMARIN.test(k) && (typeof v === 'string')) tanggal = isoDari(v);", "if (!tanggal && KUNCI_TANGGAL.test(k) && (typeof v === 'string')) tanggal = isoDari(v);"),
-    ('tarik memakai harga kemarin', 'A', FA, "if ('today' in o) harga = angkaHarga(o.today);", "if ('yesterday' in o) harga = angkaHarga(o.yesterday);"),
+    ('tarik memakai harga HARI INI (belum final) bila ada', 'A', FA, "if (panel && isoDari(o.yesterday_date)) { harga = angkaHarga(o.yesterday);", "if (panel && isoDari(o.yesterday_date)) { harga = angkaHarga(o.today) || angkaHarga(o.yesterday);"),
     ('tingkat terbukti tetap ditandai tebakan', 'A', FA, "tebakTingkat: tebak !== false,", "tebakTingkat: true,"),
     # owner 16 Des 2026: harga kemarin saat hari ini 0 + tombol Tarik sekarang dari perangkat owner
-    ('hari ini 0 → tidak memakai harga kemarin (hasil kosong lagi)', 'A', FA, "      if (harga === null && 'today' in o && isoDari(o.yesterday_date)) { harga = angkaHarga(o.yesterday); if (harga !== null) tanggal = isoDari(o.yesterday_date); }   // 16 Des: hari ini belum ada → kemarin\n", ""),
+    ('bentuk Panel tidak memakai harga kemarin sama sekali (hasil kosong lagi)', 'A', FA, "if (panel && isoDari(o.yesterday_date)) { harga = angkaHarga(o.yesterday);", "if (false) { harga = angkaHarga(o.yesterday);"),
     ('harga kemarin bertanggal hari tarik', 'A', FA, "if (harga !== null) tanggal = isoDari(o.yesterday_date); }", "}"),
-    ('harga kemarin tanpa tanggal terbaca tetap dipakai (tanggal ditebak)', 'A', FA, "if (harga === null && 'today' in o && isoDari(o.yesterday_date)) {", "if (harga === null && 'today' in o) {"),
+    ('harga kemarin tanpa tanggal terbaca tetap dipakai (tanggal ditebak)', 'A', FA, "if (panel && isoDari(o.yesterday_date)) {", "if (panel) {"),
     ('salinan perangkat beda dari server (batas harga)', 'A', AB, "const HARGA_MIN = 1000, HARGA_MAKS = 100000;", "const HARGA_MIN = 500, HARGA_MAKS = 100000;"),
     ('Tarik sekarang berhenti di tingkat pertama yang gagal', 'A', AB, "galat: 'server menjawab ' + (r ? r.status : 'kosong') }); continue; }", "galat: 'server menjawab ' + (r ? r.status : 'kosong') }); break; }"),
     ('Tarik sekarang mengirim cookie', 'A', AB, "credentials: 'omit'", "credentials: 'include'"),

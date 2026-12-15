@@ -6,10 +6,11 @@
 //   { status: 'success', message, data: [{ id, name: 'Beras Premium', satuan: 'Rp./Kg', today: 16070, yesterday: 16199, yesterday_date: '25-11-2026', gap, … }], request_data }
 //   level_harga_id 1 = 'Beras Medium/Premium Penggilingan' (PRODUSEN, terbukti dari namanya) · 3 = 'Beras Premium/Medium' + 'Beras SPHP' + 'Beras Medium Non SPHP'
 //   (KONSUMEN / eceran — besarnya sama dengan harga eceran yang dikutip berita) · 2 = 'Beras Premium/Medium' bernilai 0 hari itu (diduga pedagang besar: TEBAKAN).
-// `today` = harga HARI INI → bertanggal hari tarik (WIB). Nilai 0 = belum ada data hari itu.
-// Owner 16 Des 2026 (selidik harga acuan selalu gagal): harga beras `today` masih 0 sampai pagi (terlihat 16 Des ±00.30 WIB: premium/medium eceran &
-// penggilingan 0, kemarin 16.269/13.726 bertanggal 15-12-2026) — dulu hasilnya kosong. Kini bila `today` 0 / tidak sah, dipakai `yesterday` DENGAN TANGGAL
-// `yesterday_date` (bukan tanggal tarik); tanpa yesterday_date yang terbaca = dilewati (tanggal tidak ditebak). Keduanya 0 = dilewati.
+// `today` = harga HARI INI (belum final — tidak dipakai, lihat di bawah); `yesterday` + `yesterday_date` = hari kemarin. Nilai 0 = belum ada data hari itu.
+// Owner 16 Des 2026 (selidik harga acuan selalu gagal): harga beras `today` masih 0 sampai pagi (±00.30 WIB), lalu jam 05.06 WIB `today` baru sebagian pasar —
+// SEMUA jenis eceran ±8 % di bawah kemarin (premium 14.900 vs 16.269). Keputusan owner 16 Des "selalu kemarin": bentuk Panel Harga (today/yesterday) SELALU
+// memakai `yesterday` (hari penuh yang sudah final) DENGAN TANGGAL `yesterday_date`; `today` diabaikan. Tanpa yesterday_date terbaca / kemarin 0 = dilewati
+// (tanggal tidak ditebak, bukan Rp0).
 // SALINAN PERSIS di baru/js/layar/acuan-bapanas-logika.js (tombol "Tarik sekarang" dari perangkat owner — server Google tidak tersambung ke Bapanas);
 // alat-uji/uji_banding_pemasok.py membandingkan keduanya atas contoh yang sama.
 // Pembacanya tetap menyisir seluruh JSON (bentuk bisa berubah): objek bernama "beras premium" / "beras medium" (bukan SPHP / Bulog) + angka harga 1.000–100.000.
@@ -56,9 +57,9 @@ function sisirHarga(json, tingkat, tanggalCadangan, tebak) {
       if (!tanggal && KUNCI_TANGGAL.test(k) && !KUNCI_KEMARIN.test(k) && (typeof v === 'string')) tanggal = isoDari(v);
       if (KUNCI_WILAYAH.test(k) && typeof v === 'string' && bersih(v)) wilayah = bersih(v).slice(0, 60); });
     const m = /beras\s+(premium|medium)/i.exec(nama);
-    if (m && !/sphp|bulog/i.test(nama)) { if ('today' in o) harga = angkaHarga(o.today);   // bentuk Panel Harga (terbukti 26 Nov 2026)
-      if (harga === null && 'today' in o && isoDari(o.yesterday_date)) { harga = angkaHarga(o.yesterday); if (harga !== null) tanggal = isoDari(o.yesterday_date); }   // 16 Des: hari ini belum ada → kemarin
-      kunci.forEach((k) => { if (harga === null && !('today' in o) && KUNCI_HARGA.test(k) && !KUNCI_TANGGAL.test(k) && !KUNCI_KEMARIN.test(k)) harga = angkaHarga(o[k]); });
+    const panel = 'today' in o || 'yesterday' in o;   // bentuk Panel Harga (terbukti 26 Nov 2026)
+    if (m && !/sphp|bulog/i.test(nama)) { if (panel && isoDari(o.yesterday_date)) { harga = angkaHarga(o.yesterday); if (harga !== null) tanggal = isoDari(o.yesterday_date); }   // owner 16 Des: selalu kemarin
+      kunci.forEach((k) => { if (harga === null && !panel && KUNCI_HARGA.test(k) && !KUNCI_TANGGAL.test(k) && !KUNCI_KEMARIN.test(k)) harga = angkaHarga(o[k]); });
       const mutu = m[1].toLowerCase(); const w = wilayah || 'nasional'; const id = mutu + '|' + w.toLowerCase();
       if (harga !== null && !ada[id]) { ada[id] = true; out.push({ nama: nama.slice(0, 60), mutu, tingkat, tebakTingkat: tebak !== false, hargaPerKg: harga, tanggal: tanggal || tanggalCadangan, wilayah: w }); } }
     kunci.forEach((k) => { const v = o[k]; if (v && typeof v === 'object') jalan(v, wilayah); });

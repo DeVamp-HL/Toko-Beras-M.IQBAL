@@ -87,6 +87,14 @@ ok('1: mingguan jatuh Senin 30 Nov, belum dicentang 2 Des = LEWAT', bP && bP.kea
 var bB = RO.baris.find(function (b) { return b.id === 'banding'; });
 ok('1: mingguan jatuh Jumat (sesudah hari ini) = NANTI, tetap boleh dicentang lebih awal', bB && bB.keadaan === 'nanti' && bB.bisaCentang, J(bB));
 ok('1: jatuh sebelum RN_MULAI tidak ditagih (28 Nov: Senin 23 Nov jatuh sebelum daftar lahir 27 Nov = belum, bukan lewat)', (function () { var R = rnHari(new Date('2026-11-28T14:00:00+07:00'), akO); var x = R.baris.find(function (b) { return b.id === 'putar-karung'; }); return x && x.keadaan === 'belum'; })());
+// owner 16 Des 2026: rutin per HARI DAGANG — lewat tengah malam selama Tutup hari kemarin belum ada = masih kemarin (Tutup hari 1 Des ADA di kotak, 2 Des belum)
+var KM3 = new Date('2026-12-03T00:30:00+07:00');
+ok('1: hari dagang — 3 Des 00.30 & Tutup hari 2 Des belum ada → rutin masih 2 Des; 3 Des 13.00 → 3 Des; 2 Des 00.30 (Tutup hari 1 Des ada) → 2 Des',
+  rnHariDagang(KM3) === '2026-12-02' && rnHari(KM3, akK).iso === '2026-12-02' && /^Hari dagang 2 Des 2026 \(belum Tutup hari\) /.test(rnHari(KM3, akK).kalimat) && /^Hari ini /.test(rnHari(KINI, akK).kalimat) && rnHariDagang(new Date('2026-12-03T13:00:00+07:00')) === '2026-12-03'
+  && rnHariDagang(new Date('2026-12-02T00:30:00+07:00')) === '2026-12-02' && rnHariDagang(new Date('2026-12-03T09:00:00+07:00')) === '2026-12-02',
+  J([rnHariDagang(KM3), rnHariDagang(new Date('2026-12-02T00:30:00+07:00'))]));
+var rM = susunCentangRutin('bersih', '', { tanggal: '2026-12-03', jam: '00:30', kini: '2026-12-02T17:30:00.000Z', idUnik: W.idUnik }, akK, KM3); var dM = rM.dokumen && rM.dokumen[0];
+ok('1: centang 3 Des 00.30 masuk putaran HARI DAGANG 2 Des; dokumen tetap bertanggal & berjam sungguhan (3 Des 00.30)', dM && dM.data.periode === '2026-12-02' && dM.data.tanggal === '2026-12-03' && dM.data.jam === '00:30', J(rM));
 // centang
 var r1 = susunCentangRutin('bersih', 'sudah disapu', W, akK, KINI); var d1 = r1.dokumen && r1.dokumen[0];
 ok('1: karyawan mencentang butir "semua" = satu dokumen rutinCek berbentuk rules v25 (cekRutinSah) & kolom RN_CEK_KOLOM', d1 && d1.koleksi === 'rutinCek' && cekRutinSah(Object.assign({}, d1.data, { olehUid: 'uid-kry', oleh: 'UJI K' }))
@@ -273,6 +281,8 @@ print(JSON.stringify({ lulus: lulus, gagal: gagal }));
 """
 
 RUSAK = [
+    ('rutin memakai tanggal kalender, bukan hari dagang', RN, "  const iso = rnHariDagang(kini); const peran = rnPeran(akun);", "  const iso = hariIniIso(kini); const peran = rnPeran(akun);"),
+    ('hari dagang mengabaikan Tutup hari kemarin (rutin pagi jatuh ke kemarin)', RN, "return isoT === iso || ambilTutupHari().some((t) => t && t.tanggal === isoT) ? iso : isoT;", "return isoT;"),
     ('karyawan melihat butir penjaga', RN, "export const rnTerlihat = (b, peran) => peran === 'owner' || b.untuk === 'semua' || (peran === 'penjaga' && b.untuk === 'penjaga');", "export const rnTerlihat = (b, peran) => true;"),
     ('mingguan memakai tanggal, bukan Senin', RN, "export function rnPeriode(ulang, iso) { return ulang === 'harian' ? iso : ulang === 'mingguan' ? rnSenin(iso) : iso.slice(0, 7); }", "export function rnPeriode(ulang, iso) { return ulang === 'harian' ? iso : ulang === 'mingguan' ? iso : iso.slice(0, 7); }"),
     ('centang kedua menimpa yang pertama', RN, "if (!p[d.periode]) p[d.periode] =", "p[d.periode] ="),
