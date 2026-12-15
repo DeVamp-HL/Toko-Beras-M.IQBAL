@@ -247,7 +247,8 @@ KONTROL = [
     ('satwa mengepak lewat animasi selain transform', {LC: [("@keyframes lgKepakKupu { from { transform: scaleX(1); } to { transform: scaleX(0.16); } }", "@keyframes lgKepakKupu { from { width: 20px; } to { width: 4px; } }")]}, ('statis',)),
     ('sambaran kembali di belakang kaca', {LJ: [("if (hidupAda) g.insertBefore(sambar, hidupAda); else g.appendChild(sambar);", "latar.appendChild(sambar);")]}, ('statis',)),
     ('lokasi memakai GPS perangkat', {LJ: [("const lokasi = () => {", "const gps = () => navigator.geolocation.getCurrentPosition(() => {});\n  const lokasi = () => {")]}, ('statis',)),
-    ('CSP membuka host Open-Meteo lain', {IX: [("https://geocoding-api.open-meteo.com;", "https://geocoding-api.open-meteo.com https://archive-api.open-meteo.com;")]}, ('statis',)),
+    # owner 16 Des 2026: connect-src kini diakhiri host Panel Harga Bapanas (tombol Tarik sekarang) — jangkar tanpa titik koma
+    ('CSP membuka host Open-Meteo lain', {IX: [("https://geocoding-api.open-meteo.com ", "https://geocoding-api.open-meteo.com https://archive-api.open-meteo.com ")]}, ('statis',)),
     ('atur Perangkat menyimpan lokasi mentah', {SL: [("o.cuaca = lgLokasiSah(isi.cuaca !== undefined ? isi.cuaca : A.cuaca);", "o.cuaca = isi.cuaca;")]}, ('statis',)),
     ('matahari jam 12 kembali ke tengah atas (di balik papan nama)', {LL: [("[lgJamKe(12, 0), 75, 14]", "[lgJamKe(12, 0), 50, 15]")]}, ('jsc',)),
     ('lintasan tegak lewat di balik kotak Masuk HP', {LL: [("[lgJamKe(12, 30), 82, 23]", "[lgJamKe(12, 30), 82, 45]")]}, ('jsc',)),
