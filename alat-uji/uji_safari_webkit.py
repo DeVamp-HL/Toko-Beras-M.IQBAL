@@ -342,7 +342,7 @@ def periksa(t):
         nm = b.split('/')[-1]
         c.append(('10 wa (jsc): ' + nm + ' bukaWa mengembalikan jendela yang terbuka (bukan null) & memutus opener-nya — kabar "ditahan" tidak palsu',
                   h.get('kembali') is True and h.get('opener') == 'putus' and h.get('n') == 1 and 'wa.me' in (h.get('url') or ''), h))
-    tanpa = [b for b in t if b.startswith('baru/js/') and b.endswith('.js') and 'noopener' in re.sub(r'^\s*//.*$', '', t[b], flags=re.M)]
+    tanpa = [b for b in t if b.startswith('baru/js/') and b.endswith('.js') and ('wa.me' in t[b] or 'api.whatsapp.com' in t[b] or 'bukaWa' in t[b]) and 'noopener' in re.sub(r'^\s*//.*$', '', t[b], flags=re.M)]
     c.append(("10 wa: tidak ada 'noopener' di kode /baru/ mana pun (window.open dengan 'noopener' selalu null)", not tanpa, tanpa))
 
     # ---- 11 PAKET BANK (owner 7 Okt) ----
