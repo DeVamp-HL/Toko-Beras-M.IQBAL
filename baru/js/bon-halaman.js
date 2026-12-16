@@ -60,7 +60,7 @@
     // tombol WhatsApp toko: HANYA untuk proyek toko dan nomor berbentuk 62… (angka saja) — tautan dari proyek lain tidak bisa mengarahkan ke nomor lain
     var wa = String(d.wa || '');
     if (H.proyek === PROYEK_TOKO && /^62[1-9][0-9]{7,12}$/.test(wa)) {
-      var a = document.createElement('a'); a.className = 'tombol'; a.rel = 'noopener noreferrer'; a.target = '_blank';
+      var a = document.createElement('a'); a.className = 'tombol'; a.rel = 'noreferrer'; a.target = '_blank';   // noreferrer sudah memutus opener (aturan HTML); kata satunya dilarang uji Safari no. 10
       a.href = 'https://wa.me/' + wa + '?text=' + encodeURIComponent('Halo, saya mau tanya soal bon a.n. ' + String(d.nama || '')); a.textContent = 'Tanya toko lewat WhatsApp'; isi.appendChild(a);
     }
     isi.appendChild(el('p', 'redup', 'Tautan ini khusus untuk Anda — jangan dibagikan. Pertanyaan soal bon: hubungi Toko Beras M.IQBAL.'));
