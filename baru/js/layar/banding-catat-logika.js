@@ -228,8 +228,11 @@ export function bcTarik() {
     .map((x) => { const h = { nama: bcBersih(x.nama).slice(0, 60), mutu: x.mutu, tingkat: x.tingkat, hargaPerKg: Number(x.hargaPerKg), tanggal: x.tanggal, wilayah: bcBersih(x.wilayah).slice(0, BC_BATAS.wilayah), sumber };
       return Object.assign(h, { dipakai: semua.some((e) => bcSama(e, Object.assign({ jenis: 'acuan' }, h))), tebakTingkat: x.tebakTingkat !== false }); });
   const status = d.status === 'ok' ? 'ok' : 'gagal';
-  return { ada: true, pada: String(d.pada || ''), tanggal: String(d.tanggal || ''), status, pesan: bcBersih(d.pesan).slice(0, 300), sumber, dari, harga,
-    kalimat: status === 'ok' ? (harga.length ? harga.length + ' harga ditarik dari ' + sumber + ' ' + BC_TARIK_DARI[dari] + ' (ditarik ' + tanggalPendek(String(d.tanggal || '')) + '; tanggal tiap harga di bawah) — periksa, lalu Pakai yang benar.' : 'Tarik jalan tapi tidak menemukan harga beras medium / premium — ketik manual.')
+  // owner 16 Des 2026: tarik server Jumat yang gagal tidak menimpa hasil ok (functions/acuan.js putusTulisTarik) — disebut, daftar di bawah tetap hasil yang berhasil
+  const sg = status === 'ok' && d.serverGagal && typeof d.serverGagal === 'object' ? d.serverGagal : null;
+  const kataSg = sg ? ' Tarik server ' + tanggalPendek(String(sg.tanggal || '')) + ' GAGAL (' + (bcBersih(sg.pesan).slice(0, 80) || 'tanpa keterangan') + ') — tidak menimpa hasil ini.' : '';
+  return { ada: true, pada: String(d.pada || ''), tanggal: String(d.tanggal || ''), status, pesan: bcBersih(d.pesan).slice(0, 300), sumber, dari, harga, serverGagal: sg,
+    kalimat: status === 'ok' ? (harga.length ? harga.length + ' harga ditarik dari ' + sumber + ' ' + BC_TARIK_DARI[dari] + ' (ditarik ' + tanggalPendek(String(d.tanggal || '')) + '; tanggal tiap harga di bawah) — periksa, lalu Pakai yang benar.' + kataSg : 'Tarik jalan tapi tidak menemukan harga beras medium / premium — ketik manual.' + kataSg)
       : 'Tarik ' + BC_TARIK_DARI[dari] + ' GAGAL ' + tanggalPendek(String(d.tanggal || '')) + ': ' + (bcBersih(d.pesan) || 'tanpa keterangan') + ' — coba "Tarik sekarang" atau ketik manual.' };
 }
 /**
