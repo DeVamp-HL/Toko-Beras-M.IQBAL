@@ -25,6 +25,7 @@
     if ('mapValue' in v) { var o = {}, f = (v.mapValue || {}).fields || {}; Object.keys(f).forEach(function (k) { o[k] = nilai(f[k]); }); return o; }
     return null;
   }
+  var APA = { bon: 'bon baru', bayar: 'pembayaran', retur: 'barang kembali (retur)' };
   function bacaHash() {
     var h = String(location.hash || '').replace(/^#/, ''); var o = {};
     h.split('&').forEach(function (p) { var i = p.indexOf('='); if (i > 0) o[p.slice(0, i)] = decodeURIComponent(p.slice(i + 1)); });
@@ -46,6 +47,22 @@
       b.appendChild(kiri); b.appendChild(el('div', '', rp(x.sisa))); n.appendChild(b);
     });
     isi.appendChild(n);
+    // owner 16 Des 2026 (bayar bon yang rapi): riwayat — bon & pembayaran terbaru (tanggal · apa · jumlah), ditulis toko bersama ringkasannya
+    var riw = (Array.isArray(d.riwayat) ? d.riwayat : []).filter(function (x) { return x && APA[x.apa] && Number(x.n) > 0; }).slice(0, 12);
+    if (riw.length) {
+      var r = el('div', 'kartu'); r.appendChild(el('div', 'toko', 'Riwayat terakhir'));
+      riw.forEach(function (x) {
+        var b = el('div', 'baris'); var kiri = el('div'); kiri.appendChild(el('div', '', tgl(x.tanggal))); kiri.appendChild(el('div', 'redup', APA[x.apa]));
+        b.appendChild(kiri); b.appendChild(el('div', x.apa === 'bon' ? '' : 'masuk', (x.apa === 'bon' ? '+ ' : '− ') + rp(x.n))); r.appendChild(b);
+      });
+      isi.appendChild(r);
+    }
+    // tombol WhatsApp toko: HANYA untuk proyek toko dan nomor berbentuk 62… (angka saja) — tautan dari proyek lain tidak bisa mengarahkan ke nomor lain
+    var wa = String(d.wa || '');
+    if (H.proyek === PROYEK_TOKO && /^62[1-9][0-9]{7,12}$/.test(wa)) {
+      var a = document.createElement('a'); a.className = 'tombol'; a.rel = 'noopener noreferrer'; a.target = '_blank';
+      a.href = 'https://wa.me/' + wa + '?text=' + encodeURIComponent('Halo, saya mau tanya soal bon a.n. ' + String(d.nama || '')); a.textContent = 'Tanya toko lewat WhatsApp'; isi.appendChild(a);
+    }
     isi.appendChild(el('p', 'redup', 'Tautan ini khusus untuk Anda — jangan dibagikan. Pertanyaan soal bon: hubungi Toko Beras M.IQBAL.'));
   }
   window.addEventListener('hashchange', function () { location.reload(); });   // tautan lain dibuka di tab yang sama: cuma # yang berubah → baca ulang

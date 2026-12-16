@@ -28,7 +28,7 @@ export const BATAS_HASIL_ADUKAN_STAF = 8;   // adukan: 8 hasil × (produksi + ka
 // rules v7 (owner 7 Okt, JS2-C): persetujuan — yang minta nego membaca keputusan owner (pendengar koleksi utuh; rules bukan saringan)
 export const BACA_STAF = ['penjualan', 'piutangMutasi', 'pelangganCatatan', 'pelangganTitip', 'pesanan', 'tagihPelanggan', 'strukKeluar', 'tandaKenal',
   'batchMasuk', 'produksiKemasan', 'penyesuaianStok', 'penyesuaianKemasan', 'retur', 'karantina', 'stokBahanKemasan', 'stokBahanLiteran', 'wadahLiteran', 'pindahTempat',
-  'katalogHargaKarung', 'katalogHargaKemasan', 'katalogHargaLiteran', 'hargaWadah', 'persetujuan', 'suratJalan', 'orderRutin', 'cekGudang', 'ambilBarang'];   // v23: titipan & ambil barang (bonPublik TIDAK — owner saja)   // v19 (paket KPI laba): cek mingguan gudang   // rules v10 (B3): surat jalan & antar · v11 (B4): jadwal order rutin
+  'katalogHargaKarung', 'katalogHargaKemasan', 'katalogHargaLiteran', 'hargaWadah', 'persetujuan', 'suratJalan', 'orderRutin', 'cekGudang', 'ambilBarang', 'bonPublik'];   // v23: titipan & ambil barang · v31 (owner 16 Des 2026, bayar bon yang rapi): + bonPublik — tablet tahu kode halaman cek bon tiap pelanggan (QR struk bon & bukti bayar)   // v19 (paket KPI laba): cek mingguan gudang   // rules v10 (B3): surat jalan & antar · v11 (B4): jadwal order rutin
 // rules v29 (B16, owner 4 Des 2026): koleksi `penawaran` (penawaran harga) OWNER SAJA — sengaja TIDAK di BACA_STAF / BUAT_STAF / UBAH_STAF: tablet tidak
 // mendengarkannya dan kiriman bukan-owner ke sana ditolak di sini sebelum dikirim (server v29: allow read, write: if owner()). Daftar ini dicocokkan
 // alat-uji/periksa_rules.py dengan rules v29 (koleksi lama yang owner saja cukup tidak disebut di daftar staf mana pun).
@@ -72,7 +72,7 @@ export function pendengarUang(akun) {
   return BACA_UANG.map((n) => ({ nama: n })).concat(Object.keys(DOK_UANG).map((n) => ({ nama: n, dok: DOK_UANG[n].slice() })));
 }
 // §4 — CREATE bukan-owner: koleksi → peran yang boleh. Menambah peran nanti = menambah satu nama di sini DAN di daftar yang sama di firestore.rules.
-export const BUAT_STAF = { penjualan: ['ben', 'karyawan'], piutangMutasi: ['ben', 'karyawan'], stokBahanLiteran: ['ben', 'karyawan'], stokBahanKemasan: ['ben', 'karyawan'],
+export const BUAT_STAF = { bonPublik: ['ben', 'karyawan'],   /* rules v31 (owner 16 Des 2026): ringkasan cek bon dibuat / diperbarui tablet yang mencatat pembayaran (stafCekBon) */ penjualan: ['ben', 'karyawan'], piutangMutasi: ['ben', 'karyawan'], stokBahanLiteran: ['ben', 'karyawan'], stokBahanKemasan: ['ben', 'karyawan'],
   produksiKemasan: ['ben', 'karyawan'], pelangganCatatan: ['ben', 'karyawan'], strukKeluar: ['ben', 'karyawan'], tandaKenal: ['ben', 'karyawan'], logAktivitas: ['ben', 'karyawan'], perangkatStatus: ['ben', 'karyawan'], cekGudang: ['ben'],   /* rules v19 (paket KPI laba, owner 24 Nov 2026): cek gudang = ben */ kepatuhanCek: ['ben'],   /* rules v22 (owner 26 Nov 2026): tanda kalender kepatuhan = ben */
   fotoTanda: ['ben'],   /* rules v26 (paket P8, owner 27 Nov 2026): tanda foto nota kedatangan = ben */ rutinCek: ['ben', 'karyawan'],   /* rules v25 (paket P6, owner 27 Nov 2026): centang rutin = ben & karyawan */ wadahLiteran: ['ben', 'karyawan'], batchMasuk: ['ben', 'karyawan'], persetujuan: ['ben', 'karyawan'], suratJalan: ['ben'], pesanan: ['ben'], orderRutin: ['ben'], ambilBarang: ['ben', 'karyawan'], jagaLog: ['ben', 'karyawan'], fotoBukti: ['ben', 'karyawan'] };   // rules v27 (owner 28 Nov 2026): absen jaga & foto bukti yang diminta owner   // rules v23: karcis ambil nanti (bonPublik owner saja)   // rules v11 (B4): pesanan & jadwal rutin = ben   // rules v5 (putaran 39): wadahLiteran hanya tipe takar/karung/karungIsi/cek; batchMasuk hanya batch LAHIR BUKU 0 kg (periksaKiriman)
 // rules v7 (owner 7 Okt, JS2-C): persetujuan hanya PERMINTAAN NEGO "menunggu" atas nama sendiri, tanpa kolom keputusan (stafMintaNego; periksaKiriman di bawah)
@@ -96,7 +96,19 @@ export const KOLOM_BUKAN_PESANAN_BARU = ['dibatalkan', 'alasanBatal', 'nasibUang
 // rules v24 (paket tanggal janji, owner 27 Nov 2026): Penjaga laci mengisi / menggeser JANJI DATANG pesanan ke pemasok yang masih menunggu (= stafJanjiPemasok;
 // = JN_KOLOM_JANJI janji-logika.js). Isi pesanan, status, rupiah tidak tersentuh.
 export const KOLOM_JANJI_PEMASOK = ['janjiTanggal', 'janjiRiwayat'];
+// rules v31 (owner 16 Des 2026, bayar bon yang rapi): ringkasan cek bon dari tablet — kolom = stafCekBon (hasOnly), bentuk = cekBonSah di bawah; kunci tidak
+// boleh berganti saat diperbarui; cabut tautan (hapus) tetap owner. Ditulis apa adanya TANPA atribusi (firebase.js) — dibaca tanpa login.
+export const CEK_BON_KOLOM = ['id', 'kunci', 'nama', 'sisa', 'nota', 'riwayat', 'wa', 'toko', 'diperbarui'];
+export const CEK_BON_NOTA_MAKS = 30;
+export const CEK_BON_RIWAYAT_MAKS = 12;
+export function cekBonSah(d) {
+  if (!d || typeof d !== 'object') return false; if (Object.keys(d).some((k) => CEK_BON_KOLOM.indexOf(k) < 0)) return false;
+  const id = String(d.id === undefined ? '' : d.id);
+  return typeof d.id === 'string' && id.length >= 20 && id.length <= 64 && typeof d.kunci === 'string' && d.kunci.length > 0 && d.kunci.length <= 80 && typeof d.nama === 'string' && d.nama.length <= 60
+    && typeof d.sisa === 'number' && isFinite(d.sisa) && d.sisa >= 0 && Array.isArray(d.nota) && d.nota.length <= CEK_BON_NOTA_MAKS && Array.isArray(d.riwayat) && d.riwayat.length <= CEK_BON_RIWAYAT_MAKS;
+}
 export const UBAH_STAF = {
+  bonPublik: { peran: ['ben', 'karyawan'], kolom: CEK_BON_KOLOM },
   pesanan: { peran: ['ben', 'karyawan'], kolom: KOLOM_JADI_NOTA.concat(KOLOM_ATUR_PESANAN.filter((k) => KOLOM_JADI_NOTA.indexOf(k) < 0), KOLOM_ATRIBUSI_UBAH) },
   orderRutin: { peran: ['ben'], kolom: KOLOM_UBAH_RUTIN.concat(KOLOM_ATRIBUSI_UBAH) },
   pesananPemasok: { peran: ['ben'], kolom: KOLOM_JANJI_PEMASOK.concat(KOLOM_ATRIBUSI_UBAH) },
@@ -326,6 +338,9 @@ export function tindakanKiriman(D, jatahNego, karungGratis) {
   // owner 10 Des 2026: karung bekas gratis dalam batas harian seluruh toko bukan nego; lewat batas / tanda di barang lain / Rp0 tanpa tanda = nego
   if (jual.length && !karungGratisDalamBatas(jual.map((x) => x.data || {}), karungGratis)) t.nego = 1;
   if (!jual.length && baru.some((x) => x.koleksi === 'piutangMutasi')) t.terimaBon = 1;
+  // owner 16 Des 2026 (bon lama dibayar sekalian): pembayaran bon LAMA yang ikut kiriman nota (ber-bersamaNota) tetap tindakan terima bon — peran yang tidak
+  // boleh terima bon tidak bisa memakainya lewat nota (pelunasan nota itu sendiri, ber-notaTrxId / untukPesanan, bukan terima bon)
+  if (jual.length && baru.some((x) => x.koleksi === 'piutangMutasi' && x.data && x.data.bersamaNota !== undefined && x.data.bersamaNota !== null && String(x.data.bersamaNota) !== '')) t.terimaBon = 1;
   // B3 (rules v10): surat jalan baru = antar (ikut notanya) · surat jalan yang ditandai (update) = terima antar
   if (ada('suratJalan')) t.antar = 1;
   if ((D || []).some((x) => x.ada && x.koleksi === 'suratJalan')) t.terimaAntar = 1;
@@ -466,6 +481,8 @@ export function periksaKiriman(akun, dokumen, hapus, hakPeran, kini) {
       if (x.koleksi === 'kepatuhanCek' && !cekPatuhSah(d)) return { tolak: 'Bentuk tanda kalender kepatuhan tidak sah — buka lagi butirnya' };
       // rules v23 (owner 26 Nov 2026): titipan & barang diambil dari tablet — jenis titip|ambil, isi 1–20 baris, catatan ≤ 160 huruf (stafAmbilBarang)
       if (x.koleksi === 'ambilBarang' && !ambilBarangSah(d)) return { tolak: 'Bentuk catatan titipan / ambil barang tidak sah — buka lagi lembarnya' };
+      // rules v31 (owner 16 Des 2026): ringkasan cek bon dari tablet — bentuk ringkasan saja (stafCekBon)
+      if (x.koleksi === 'bonPublik' && !cekBonSah(d)) return { tolak: 'Bentuk ringkasan cek bon tidak sah — muat ulang aplikasi' };
       // rules v25 (paket P6, owner 27 Nov 2026): centang rutin dari tablet / HP staf — butir & putaran berbentuk tetap, catatan ≤ 160 huruf (stafCekRutin)
       if (x.koleksi === 'rutinCek' && !cekRutinSah(d)) return { tolak: 'Bentuk centang rutin tidak sah — buka lagi daftarnya' };
       // rules v26 (paket P8, owner 27 Nov 2026): tanda foto nota kedatangan dari tablet — idBon = id kedatangan, jenis bon|tunai, kolom dibatasi (stafTandaFoto)
@@ -519,6 +536,8 @@ export function periksaKiriman(akun, dokumen, hapus, hakPeran, kini) {
       const lama = x.lama || {}; const kunci = {}; Object.keys(lama).concat(Object.keys(d)).forEach((kk) => { kunci[kk] = true; });
       const berubah = Object.keys(kunci).filter((kk) => JSON.stringify(lama[kk]) !== JSON.stringify(d[kk]));
       const liar = berubah.filter((kk) => u.kolom.indexOf(kk) < 0); if (liar.length) return { tolak: tolakTindakan('koreksi') };
+      // rules v31: ringkasan cek bon diperbarui tablet — bentuk yang sama, dan halaman seseorang tidak dialihkan ke orang lain (kunci tetap)
+      if (x.koleksi === 'bonPublik') { if (!cekBonSah(d) || String(lama.kunci || '') !== String(d.kunci || '')) return { tolak: 'Bentuk ringkasan cek bon tidak sah — muat ulang aplikasi' }; continue; }
       // pesanan: jadi nota (ben & karyawan, kolom KOLOM_JADI_NOTA — stafUbahPesanan) · B4 rules v11: Ben mengubah / mengantar / membatalkan pesanan yang belum
       // tuntas (kolom KOLOM_ATUR_PESANAN, status dipesan / diantar / batal — stafAturPesanan)
       if (x.koleksi === 'pesanan') {

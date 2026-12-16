@@ -90,6 +90,7 @@ tidak menyaring, jadi pendengar koleksi akan ditolak utuh.
 | pesanan | O · B W | O | O · **B W: §5 baris 1** | O |
 | logAktivitas | O | O · K · B W (1 per kiriman, `dokumen[]`) | O | O |
 | perangkatStatus | O | O · K · B W (dokumen perangkatnya, §5 baris 2) | O · K · **B W: §5 baris 2** | O |
+| bonPublik (ringkasan cek bon, dibaca tanpa login per kode ≥ 20 huruf) | get: siapa pun yang tahu kodenya · list: O · B W (rules v31, bayar bon yang rapi 16 Des 2026 — tablet tahu kode halaman tiap pelanggan) | O · B W (v31: bentuk ringkasan saja — `stafCekBon`: kolom dibatasi, tanpa atribusi, sisa ≥ 0) | O · B W (v31: bentuk yang sama + `kunci` tidak boleh berganti) | O (cabut tautan) |
 | aksesAkun/{uid} | O · pemiliknya | O (`peran` ∈ ben/karyawan; tak pernah owner) | O | O |
 | permintaanAkses/{uid} | O | pemilik uid, selama `aksesAkun`-nya belum ada | — | O |
 | aturanToko/{8 dok §3} | O · B W | O | O | O |

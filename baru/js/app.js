@@ -172,7 +172,7 @@ terapkanMode();
 // dicat (css/kinerja.css html.ringan). ?ringan=1 / ?ringan=0 memaksanya (pemeriksaan di peramban Mac).
 try { const r = q.get('ringan'); document.documentElement.classList.toggle('ringan', r === '1' || (r !== '0' && /Android/i.test(String(navigator.userAgent || '')))); } catch (e) { /* tanpa navigator */ }
 const akar = document.getElementById('layar');
-const layar = pasangLayarJual(akar, { lonceng: pintuLonceng, akun: () => akunKini(), gantiMode, mode: () => mode, statusTeks, statusAwas, statusRingkas, versiData: () => versi, pemegang: () => fb.pemegangPerangkat(),
+const layar = pasangLayarJual(akar, { proyekId: () => ((fb.proyekUji && fb.proyekUji()) || {}).projectId || '', lonceng: pintuLonceng, akun: () => akunKini(), gantiMode, mode: () => mode, statusTeks, statusAwas, statusRingkas, versiData: () => versi, pemegang: () => fb.pemegangPerangkat(),
   ditolak: () => (sumberData().jenis === 'firestore' && statusFb.ditolak) || [],   // B1 (owner 8 Des 2026): pendengar yang ditolak server (rak jenis beras tablet menyebut sebabnya)
   // tinjauan B16: pendengar koleksi yang DITOLAK server (mis. penawaran sebelum rules v29 terbit) — layar menyebutnya, bukan menggambar daftar kosong
   koleksiDitolak: (nama) => (statusFb.ditolak || []).indexOf(String(nama)) >= 0,
@@ -180,15 +180,23 @@ const layar = pasangLayarJual(akar, { lonceng: pintuLonceng, akun: () => akunKin
   // B3 (owner 18 Nov 2026): bukti terima antar (tanda tangan & foto) — koleksi buktiTerima dibaca sekali saat dibuka (tidak didengar); mode cadangan = simulasi di panel
   bukti: { ada: () => sumberData().jenis === 'firestore', baca: (idSJ) => fb.bacaBuktiTerima(idSJ), simpan: (d) => fb.simpanBuktiTerima(d) },
   // owner 26 Nov 2026 (QR satu pintu): struk bon / faktur di-scan → Pelanggan › Bon orang itu dengan lembar bayar terbuka (pindah ditolak hak akun = kabar, tidak dibuka)
-  bukaBayarBon: (orang, isi) => { if (pindah('pelanggan') && tabKini === 'pelanggan') pelanggan.buka('bon', orang, null, { bayar: isi }); } });
+  bukaBayarBon: (orang, isi) => { if (pindah('pelanggan') && tabKini === 'pelanggan') pelanggan.buka('bon', orang, null, orang ? { bayar: isi } : { terima: true }); } });   // owner 16 Des 2026: tanpa orang = "Terima bayar bon" (cari nama)
 // owner 26 Nov 2026 (cek bon dari HP, rules v23): ringkasan bonPublik ditulis ulang dari perangkat OWNER begitu bon berubah — hanya sesudah SEMUA data terbaca
 // dari server (data separuh = sisa bon salah di HP pelanggan), tidak saat offline / simulasi cadangan; satu kiriman berisi hanya ringkasan yang berbeda.
 let _bpJam = 0; let _bpJalan = false;
+// owner 16 Des 2026 (bayar bon yang rapi, rules v31): karyawan (ben / karyawan) ikut MENYEGARKAN ringkasan yang sudah ada — tablet toko yang mencatat pembayaran
+// tidak lagi menunggu HP / Mac owner hidup; tautan BARU untuk orang yang punya bon tetapi belum punya tautan dibuat dari perangkat owner saja di sini (tablet
+// membuatnya saat mencetak bukti — pelanggan.js). Sebelum v31 terbit pendengar bonPublik karyawan ditolak server → cekBonBoleh() salah → tidak menulis apa pun.
+const BP_SEKALI = 15;
+function cekBonBoleh() {
+  const a = akunKini(); if (!a) return false; if (a.jenis === 'owner') return true;
+  return sumberData().jenis === 'firestore' && bisaBekerja(a) && (statusFb.ditolak || []).indexOf('bonPublik') < 0;
+}
 function sinkronCekBon() {
   clearTimeout(_bpJam);
   _bpJam = setTimeout(async () => {
-    const a = akunKini(); if (_bpJalan || !a || a.jenis !== 'owner' || sumberData().jenis !== 'firestore' || statusFb.offline || !(statusFb.koleksiTotal > 0 && statusFb.koleksiSiap >= statusFb.koleksiTotal)) return;
-    let d = []; try { d = BP.bpPerluTulis(new Date(), { kini: new Date().toISOString() }); } catch (e) { console.error('cek bon', e); return; }
+    const a = akunKini(); if (_bpJalan || !a || !cekBonBoleh() || sumberData().jenis !== 'firestore' || statusFb.offline || !(statusFb.koleksiTotal > 0 && statusFb.koleksiSiap >= statusFb.koleksiTotal)) return;
+    let d = []; try { const w = { kini: new Date().toISOString() }; d = BP.bpPerluTulis(new Date(), w); if (a.jenis === 'owner') d = d.concat(BP.bpPerluBuat(new Date(), w, BP_SEKALI)); d = d.slice(0, BP_SEKALI); } catch (e) { console.error('cek bon', e); return; }
     if (!d.length) return;
     _bpJalan = true; try { await tulisDokumen(d); } catch (e) { console.error('cek bon', e); } finally { _bpJalan = false; }
   }, 8000);
@@ -251,7 +259,7 @@ const stok = pasangLayarStok(document.getElementById('layarStok'), { lonceng: pi
   // paket P8 (owner 27 Nov 2026, A94 · rules v26): foto nota kedatangan — owner & tablet Penjaga laci; tanda ringan ikut (arsip-foto-logika afTandaDari); mode cadangan = simulasi
   foto: { ada: () => sumberData().jenis === 'firestore', baca: (idBon) => fb.bacaFotoBon(idBon), simpan: (d, t) => fb.simpanFotoBon(d, t), hapus: (id, idBon) => fb.hapusFotoBon(id, idBon) } });
 // owner 26 Nov 2026 (cek bon dari HP): proyekId = proyek uji bila dipasang (tautan cek bon menyebutnya), '' = proyek toko
-const pelanggan = pasangLayarPelanggan(document.getElementById('layarPelanggan'), { proyekId: () => ((fb.proyekUji && fb.proyekUji()) || {}).projectId || '', lonceng: pintuLonceng, akun: () => akunKini(), gantiMode, mode: () => mode, sekarang: () => sekarangCadangan, statusRingkas, pindah: (t) => pindah(t),
+const pelanggan = pasangLayarPelanggan(document.getElementById('layarPelanggan'), { cekBonBoleh: () => cekBonBoleh(), proyekId: () => ((fb.proyekUji && fb.proyekUji()) || {}).projectId || '', lonceng: pintuLonceng, akun: () => akunKini(), gantiMode, mode: () => mode, sekarang: () => sekarangCadangan, statusRingkas, pindah: (t) => pindah(t),
   keTujuan: (t) => keTujuan(t) });   // owner 7 Okt: lembar bon → Kartu piutang berkop di Laporan (keTujuan didefinisikan di bawah; dipanggil saat ketukan)
 // owner 22 Nov 2026 (sidik jari Tahap A): pintu Menu tablet — nyalakan / matikan (orang pilihan owner yang jaga), intip uang (orang lain jaga)
 function tutupIntip() { if (!_intip) return; _intip = false; segarkanUang(); try { menu.gambar(); } catch (e) { /* Menu belum terpasang */ } }

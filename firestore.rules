@@ -1,4 +1,21 @@
 // ============================================================================
+// ATURAN FIRESTORE v31 FINAL — Toko Beras M.IQBAL (DRAF 16 Des 2026, BAYAR BON YANG RAPI) = v30 FINAL + PERSIS satu fungsi baru `stafCekBon` (tepat sesudah
+// stafAmbilBarang) dan blok bonPublik yang diperluas — tanpa baris lain yang berubah (alat-uji/periksa_rules.py membandingkannya dengan firestore.rules.v30;
+// uji server: docs/uji-rules-v31.md). Owner menerbitkan v31 SEKALI lewat Console SEBELUM kode bayar bon yang rapi tayang (tanpa v31: tablet / HP staf
+// ditolak server saat mendengar daftar cek bon — Jual di perangkat staf memasang pita merah "koleksi ditolak server: bonPublik" tiap dibuka sampai v31
+// terbit & aplikasi dimuat ulang — bukan kerusakan penjualan, nota & bayar bon tetap tercatat; struk bon & bukti bayar dari tablet dicetak dengan QR
+// WhatsApp toko, dan halaman cek bon baru diperbarui saat perangkat owner terbuka; perangkat owner tetap jalan seperti dulu):
+//   (v31-1) bonPublik list: owner() → owner() || staf(['ben', 'karyawan']) — keputusan owner 16 Des 2026 ("pakai cara yang seharusnya": pelanggan yang
+//           punya bon mendapat struk ber-QR halaman cek bonnya, dari perangkat mana pun). Tablet perlu tahu kode halaman tiap pelanggan untuk mencetaknya
+//           di struk bon & bukti bayar. Isinya ringkasan bon (nama tampil, sisa, nota belum lunas, riwayat) — data yang sudah dibaca staf dari buku bon.
+//           get per kode ≥ 20 huruf tanpa login tidak berubah; tamu, kasir@ & akun belum terdaftar tetap tidak bisa mendaftar.
+//   (v31-2) bonPublik create & update: + stafCekBon(['ben', 'karyawan'], kode) — tablet yang mencatat pembayaran bon memperbarui halaman cek bon orang itu
+//           saat itu juga, dan membuat halaman bagi pelanggan bon yang belum punya. Bentuk dibatasi: kode 20–64 huruf = kolom id, kunci 1–80 huruf, nama
+//           ≤ 60 huruf, sisa angka ≥ 0, nota daftar ≤ 30, riwayat daftar ≤ 12, kolom hanya id · kunci · nama · sisa · nota · riwayat · wa · toko · diperbarui.
+//           Update tambahan: kunci tidak boleh berganti (halaman seseorang tidak bisa dialihkan ke orang lain). Hapus (cabut tautan) tetap owner.
+//           Dokumen ini ditulis apa adanya TANPA atribusi (dibaca tanpa login — nama & uid penulis tidak boleh ikut), jadi staf(), bukan stafBuat().
+// Kepala v30 di bawah ini apa adanya.
+// ----------------------------------------------------------------------------
 // ATURAN FIRESTORE v30 FINAL — Toko Beras M.IQBAL (DRAF 10 + 15 Des 2026, BELAH KEMASAN & KARUNG BEKAS PER MEREK) = v29 FINAL + PERSIS dua fungsi baru
 // `stafKembali` & `stafKembaliKB` (tepat sesudah stafBuatTipe, berurutan) dan dua sambungan create (stafKembali di blok stokBahanKemasan, stafKembaliKB di blok
 // stokBahanLiteran) — tanpa baris lain yang berubah (alat-uji/periksa_rules.py membandingkannya dengan firestore.rules.v29; uji server: docs/uji-rules-v30.md). Owner menerbitkan v30 SEKALI lewat Console SEBELUM kode belah kemasan
@@ -392,6 +409,13 @@ service cloud.firestore {
         && d.get('jenis', '') in ['titip', 'ambil'] && d.get('trxId', 0) is string && d.trxId.size() > 0 && d.trxId.size() <= 60
         && d.get('isi', 0) is list && d.isi.size() > 0 && d.isi.size() <= 20 && d.get('catatan', '') is string && d.get('catatan', '').size() <= 160
         && d.keys().hasOnly(['id', 'tanggal', 'jam', 'jenis', 'trxId', 'namaPelanggan', 'isi', 'catatan', 'oleh', 'olehUid', 'operatorId', 'perangkat', 'lokasi', 'diubahOleh', 'diubahOlehUid', 'diubahPerangkat', 'diubahPada']);
+    }
+    // v31 (owner 16 Des 2026, bayar bon yang rapi): ringkasan cek bon ditulis tablet yang mencatat pembayaran — bentuk ringkasan saja, tanpa atribusi (dibaca tanpa login)
+    function stafCekBon(peranBoleh, kode) {
+      let d = request.resource.data;
+      return staf(peranBoleh) && kode.size() >= 20 && kode.size() <= 64 && d.get('id', '') == kode && d.get('kunci', 0) is string && d.kunci.size() > 0 && d.kunci.size() <= 80
+        && d.get('nama', 0) is string && d.nama.size() <= 60 && d.get('sisa', '') is number && d.sisa >= 0 && d.get('nota', 0) is list && d.nota.size() <= 30
+        && d.get('riwayat', 0) is list && d.riwayat.size() <= 12 && d.keys().hasOnly(['id', 'kunci', 'nama', 'sisa', 'nota', 'riwayat', 'wa', 'toko', 'diperbarui']);
     }
     // v24 (paket tanggal janji, owner 27 Nov 2026: "Owner + Penjaga laci dari tablet"): Penjaga laci mengisi / menggeser JANJI DATANG pesanan ke pemasok yang masih menunggu
     function stafJanjiPemasok(peranBoleh) {
@@ -1246,10 +1270,14 @@ service cloud.firestore {
     }
 
     // v23 (owner 26 Nov 2026): cek sisa bon dari HP pelanggan — ringkasan per pelanggan bernama kode acak; dibaca SIAPA PUN yang tahu kodenya, tidak bisa didaftar
+    // v31 (owner 16 Des 2026, bayar bon yang rapi): + didaftar Penjaga laci & karyawan (kode halaman untuk QR struk bon), dibuat / diperbarui tablet yang mencatat
+    // pembayaran (stafCekBon; kunci tidak boleh berganti saat diperbarui); cabut tautan (hapus) tetap owner
     match /bonPublik/{kode} {
       allow get: if kode.size() >= 20;
-      allow list: if owner();
-      allow create, update, delete: if owner();
+      allow list: if owner() || staf(['ben', 'karyawan']);
+      allow create: if owner() || stafCekBon(['ben', 'karyawan'], kode);
+      allow update: if owner() || (stafCekBon(['ben', 'karyawan'], kode) && request.resource.data.kunci == resource.data.kunci);
+      allow delete: if owner();
     }
 
     // v26 (paket P8, owner 27 Nov 2026): tanda "sudah berfoto" satu per foto (tanpa gambar) — dibaca owner (hitungan Dasbor), dibuat owner atau Penjaga laci

@@ -313,8 +313,9 @@ print(J({ lulus: lulus, gagal: gagal }));
 
 STATIS = [
     ('Pelanggan: tab Faktur, rekap pajak, tempo & batas di kartu, pilih faktur saat bayar, tempo bawaan & stop bon di Atur', 'pelanggan',
-     ['data-kolom="stopBonHari"', 'stopBonHari: String(a.stopBonHari)', "['faktur', 'Faktur']", 'function gambarUFaktur(s, owner)', 'data-kolom="tempoHari"', 'data-kolom="batasKredit"', 'data-aksi="bayarFaktur"', 'data-kolom="tempoBawaan"', 'data-aksi="uFUnduh"',
-      "B.susunBayarBon(kini(), st().orangBon, b.nominal, b.cara, b.catatan, b.pengantar, waktu(), b.faktur || [])"]),
+     ['data-kolom="stopBonHari"', 'stopBonHari: String(a.stopBonHari)', "['faktur', 'Faktur']", 'function gambarUFaktur(s, owner)', 'data-kolom="tempoHari"', 'data-kolom="batasKredit"', 'data-aksi="bayarNota"', 'data-kolom="tempoBawaan"', 'data-aksi="uFUnduh"',
+      # owner 16 Des 2026 (bayar menunjuk nota): faktur ikut daftar NOTA di lembar bayar; faktur dari struk yang di-scan tetap dibawa (fk)
+      "const r = B.susunBayarBon(kini(), o, b.nominal, b.cara, b.catatan, b.pengantar, waktu(), fk, { untukNota: fk.length ? [] : C.tuju,", "${x.faktur ? ' · faktur ' + x.faktur : ''}"]),
     ('Jual: minta persetujuan bon, bayar kurang ikut KR1 di lembar Bayar, jadikan faktur di lembar Struk', 'jual',
      ['mintaKredit: () =>', 'const pitaMintaKredit = (s, bonN) =>', 'L.alasanKunciKredit(s, bonN)', 'jadikanFaktur: () =>', 'data-aksi="jadikanFaktur"', 'FK.fkSusunJadikan(x.nota']),
     ('app memasang id perangkat ke nomor faktur', 'app', ['fkPasangPerangkat(fb.idPerangkat());']),
@@ -344,10 +345,10 @@ RUSAK = [
     ('persetujuan kemarin ikut dipakai', FK, "m.status === 'disetujui' && String(m.diputusTanggal || '') === String(tanggal) && ", "m.status === 'disetujui' && "),
     ('persetujuan kecil dipakai untuk bon besar', FK, "&& Math.round(Number(m.nominal) || 0) >= n && fkMilik", "&& fkMilik"),
     ('nota tidak mencatat persetujuan yang dipakai', JL, "    if (setujuId) d.kreditSetujuId = setujuId;", ""),
-    ('pembayaran beralamat diabaikan', FK, "  if (Array.isArray(m.untukFaktur) && m.untukFaktur.length) return m.untukFaktur.map(String).filter(Boolean);", ""),
+    ('pembayaran beralamat diabaikan', FK, "const fk = Array.isArray(m.untukFaktur) ? m.untukFaktur.map(String).filter(Boolean) : [];", "const fk = [];"),   # 16 Des 2026: tujuan bayar = faktur ATAU nota (fkTujuanBayar)
     ('bayar saat beli faktur tidak beralamat', FK, "const t = m.notaTrxId !== undefined && m.notaTrxId !== null ? (P || fkPeta()).nota[String(m.notaTrxId)] : null;", "const t = null;"),
     ('Bon memakai loop lama (pilihan faktur tidak terlihat)', BN, "export function rincianBelumLunas(d) { return fkRincian(d); }", "export function rincianBelumLunas(d) { return bnRincianLama(d); }"),
-    ('bayar melebihi faktur pilihan diterima', BN, "    if (n > sisaPilih) return", "    if (false) return"),
+    ('bayar melebihi faktur pilihan diterima', BN, "    if (n > sisaPilih) return { tolak: 'Pembayaran '", "    if (false) return { tolak: 'Pembayaran '"),   # 16 Des 2026: diikat ke cabang faktur (bnCocok punya penolak nota pilihan sendiri)
     ('penjaga menerima permintaan bon atas nama orang lain', AK, " || String(d.mintaUid || '') !== String(akun.uid || '')) return { tolak: tolakTindakan('jualBon') };", ") return { tolak: tolakTindakan('jualBon') };"),
     ('penjaga menerima permintaan bon dari karyawan', AK, " || KREDIT_STAF.indexOf(P) < 0 || (hak.jualBon || 'tidak') === 'tidak'", ""),
     ('permintaan bon ikut setujui sekaligus', SL, "m.tindakan !== HT_TINDAKAN && m.tindakan !== FK_TINDAKAN,", "m.tindakan !== HT_TINDAKAN,"),
@@ -383,7 +384,7 @@ RUSAK = [
 ]
 RUSAK_STATIS = [
     ('ganti pembeli tanpa ketukan kedua', 'jual', "if (!b.yakin) return set({ gpBuka: Object.assign({}, b, { yakin: true }) });", ""),
-    ('lembar bayar bon tanpa pilihan faktur', 'pelanggan', 'data-aksi="bayarFaktur"', 'data-aksi="x"'),
+    ('lembar bayar bon tanpa pilihan nota (faktur ikut daftar nota)', 'pelanggan', 'data-aksi="bayarNota"', 'data-aksi="x"'),
     ('id perangkat tidak dipasang', 'app', 'fkPasangPerangkat(fb.idPerangkat());', ''),
     ('PBP-8: pratinjau kartu kembali "kasir MENOLAK" walau batas owner diisi', 'pelanggan', "const terdaftar = dikenali || P.plBatasDraf(d.batasKredit) !== null;", "const terdaftar = dikenali;"),
     ('PBP-8: lembar bon kembali membaca ciri saja', 'pelanggan', "${O.terdaftar ? '' :", "${O.dikenali ? '' :"),

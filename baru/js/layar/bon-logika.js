@@ -9,9 +9,9 @@
 // `tagihPelanggan` supaya besok layar tahu janji siapa yang lewat. Macet = bon tertua lebih tua dari N hari DAN tidak ada pembayaran selama itu (usul saja).
 import { hitungPiutang } from '../mesin/beku.js';
 import { kunciPelanggan, formatTanggal } from '../mesin/pembantu.js';
-import { cacheMentah, ambilTutupHari, ambilPiutangMutasi, eraBuku, ambilPenjualan, kunciNota } from '../data/toko.js';
+import { cacheMentah, ambilTutupHari, ambilPiutangMutasi, eraBuku, ambilPenjualan, kunciNota, tolakKunciTanggal } from '../data/toko.js';
 import { RP, hariIniIso, LEBIH_AMBANG, kalimatLebih, pecahLebih } from '../inti/format.js';
-import { aturPelanggan, kartuTersimpan, hariKe, hariMingguKe, HARI_PANJANG } from './pelanggan-logika.js';
+import { aturPelanggan, kartuTersimpan, hariKe, hariMingguKe, HARI_PANJANG, NAMA_HARI } from './pelanggan-logika.js';
 // B2 (owner 17 Nov 2026): pembayaran boleh menunjuk faktur tertentu — pembagian sisa ke baris bon dipusatkan di faktur-logika (fkAlokasi)
 import { fkRincian, fkAlokasi, fkAdaAlamat, fkTerbukaOrang, fkKartu, fkHariSah, fkSemua, fkPetaTerdaftar } from './faktur-logika.js';
 // P1 (owner 27 Nov 2026, A116): lama piutang (DSO) — penjualan bon dihitung sejak catatan pertama toko
@@ -257,28 +257,165 @@ export function susunTagih(kini, kunci, janjiHari, w) {
 /** audit 39b no. 3 (tinjauan T6): kalimat pembayaran bon yang jujur soal tutup hari. Titik kas tutup hari bertanggal hari itu, dan tempat uang hanya
  *  menghitung gerakan SESUDAH tanggal titik (uang-logika saldoKantong) — pembayaran yang dicatat sesudah hari itu ditutup baru ikut kas (dan potongan
  *  QRIS-nya baru dicatat) kalau tutup hari diulang. '' = tidak ada yang perlu dikatakan (tunai, hari belum ditutup). */
-export function kalimatBayarTutup(cara, tanggal) {
+export function kalimatBayarTutup(cara, tanggal, kataHari) {
   const t = (ambilTutupHari() || []).find((x) => x && x.tanggal === tanggal);
-  if (t) return 'hari ini SUDAH ditutup' + (t.jam ? ' jam ' + t.jam : '') + ' — uang ini' + (cara === 'QRIS' ? ' dan potongan QRIS (MDR)-nya' : '') + ' baru ikut hitungan kas kalau tutup hari diulang';
+  if (t) return (kataHari || 'hari ini') + ' SUDAH ditutup' + (t.jam ? ' jam ' + t.jam : '') + ' — uang ini' + (cara === 'QRIS' ? ' dan potongan QRIS (MDR)-nya' : '') + ' baru ikut hitungan kas kalau tutup hari diulang';
   return cara === 'QRIS' ? 'potongan QRIS (MDR)-nya, kalau ada, dicatat saat tutup hari' : '';
 }
+// ---------- owner 16 Des 2026: BAYAR MENUNJUK NOTA · UANG DITERIMA KEMARIN · PENJAGA PEMBAYARAN KEMBAR ----------
+// Cadangan toko 16 Des: 140 dari 188 pembayaran bon terjadi di hari orangnya belanja lagi, 37 kali jumlahnya pas dengan nota yang BUKAN tertua, dan 34 kali
+// dicatat malam harinya dari rumah. Jadi: (1) pembayaran boleh MENUNJUK nota (piutangMutasi.untukNota = kunci nota pnNota: 'n:<kunci nota>' / 'sa:<id saldo
+// awal>') — pembagiannya di faktur-logika fkAlokasi, mesin beku tidak disentuh, jumlah sisa tetap = sisa mesin; (2) tanggal = hari UANG DITERIMA (boleh mundur;
+// karyawan sejauh setelan owner aturanToko/pelanggan.bonMundurStaf, owner selama bulannya belum dikunci) dan catatan susulan menyimpan kapan ia dicatat
+// (dicatatTanggal, dicatatJam; jam uang diterima tidak diketahui → jam kosong); (3) orang, tanggal & jumlah yang sama sudah tercatat → ditanya dulu.
+// Pembayaran LAMA tidak diubah (keputusan owner 16 Des: "Yasudah biarkan").
+export const BN_MUNDUR_PILIHAN = [[0, 'Hari ini saja'], [1, 'Kemarin'], [3, '3 hari'], [7, '7 hari']];
+const BN_BULAN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+const bnIsoSah = (t) => /^\d{4}-\d\d-\d\d$/.test(String(t || ''));
+/** 'Min 13 Des' (tahun disebut bila bukan tahun `tahunKini`) — tanggal nota di lembar bayar, struk bukti bayar, dan halaman cek bon. */
+export function bnHariTgl(iso, tahunKini) {
+  if (!bnIsoSah(iso)) return 'tanpa tanggal'; const t = String(iso);
+  return NAMA_HARI[hariMingguKe(t)] + ' ' + Number(t.slice(8, 10)) + ' ' + BN_BULAN[Number(t.slice(5, 7)) - 1] + (tahunKini && String(tahunKini) !== t.slice(0, 4) ? ' ' + t.slice(0, 4) : '');
+}
+/** Nota bon satu orang yang masih terbuka, TERTUA dulu — pilihan di lembar bayar (pnNota yang sama dengan papan jatuh tempo & halaman cek bon). */
+export function bnNotaOrang(kini, kunci, semua) {
+  const iso = hariIniIso(kini);
+  return pnNota(kini, semua).nota.filter((x) => x.orang === kunci && x.sisa > 0.5)
+    .map((x) => Object.assign({}, x, { sisa: Math.round(x.sisa), umur: bnIsoSah(x.tanggal) ? Math.max(0, hariKe(iso) - hariKe(x.tanggal)) : null }))
+    .sort((a, c) => String(a.tanggal || '').localeCompare(String(c.tanggal || '')) || String(a.kunci).localeCompare(String(c.kunci)));
+}
+/** Bahan struk SISA BON ("cetak bon"): nama, sisa, nota yang masih terbuka tertua dulu. null = nama tidak ada di buku bon. */
+export function bnRekap(kini, kunci) { const B = semuaBon(kini); const b = B.find((x) => x.kunci === kunci); return b ? { kunci, nama: b.nama, sisa: Math.max(0, Math.round(b.sisa)), nota: b.sisa > 0 ? bnNotaOrang(kini, kunci, B).map((x) => ({ kunci: x.kunci, tanggal: x.tanggal, sisa: x.sisa })) : [] } : null; }
+/** Bagi uang `n` ke nota: yang ditunjuk (tuju, tertua dulu di antaranya) atau — tanpa tujuan — semua nota tertua dulu. Sama dengan fkAlokasi untuk satu pembayaran baru. */
+const bnBagi = (N, tuju, n) => { let s = n; const kena = []; (tuju.length ? N.filter((x) => tuju.indexOf(x.kunci) >= 0) : N).forEach((x) => { if (s <= 0) return; const a = Math.min(x.sisa, s); s -= a;
+  kena.push({ kunci: x.kunci, tanggal: x.tanggal, ket: x.ket, faktur: x.faktur || '', bayar: a, sisaBaru: x.sisa - a }); }); return kena; };
+const bnSebutNota = (xs, th) => xs.map((x) => bnHariTgl(x.tanggal, th)).join(', ');
+/**
+ * Jumlah yang diketik cocok dengan apa (lembar bayar & Jual "bon lama"). Pilihan kasir (`pilih` = kunci nota) menang; tanpa pilihan, jumlah yang PAS dengan
+ * TEPAT SATU nota menunjuk nota itu sendiri (opsi.tanpaOto = kasir mematikannya); pas dengan semua bon = lunas; selain itu tertua dulu seperti buku bon.
+ * opsi.diterima = tanggal uang diterima bila BUKAN hari ini: uang hanya bisa menutup nota yang sudah lahir pada tanggal itu.
+ * → { n, jenis: kosong|semua|pilih|satu|tertua, tuju: [kunci nota yang ditulis ke untukNota], kena: [{ kunci, tanggal, bayar, sisaBaru }], sisaNota: nota yang
+ *   masih terbuka SESUDAHNYA, sisaBaru, total, nota (semua nota terbuka), sisaPilih, pas, tolak (true = tidak boleh disimpan), teks }
+ */
+export function bnCocok(kini, kunci, nominal, pilih, opsi) {
+  const O = opsi || {}; const B = semuaBon(kini); const b = B.find((x) => x.kunci === kunci) || null; const N = b && b.sisa > 0 ? bnNotaOrang(kini, kunci, B) : [];
+  const n = Math.round(bnAngka(nominal)); const total = b ? Math.max(0, Math.round(b.sisa)) : 0; const th = hariIniIso(kini).slice(0, 4);
+  const pil = (Array.isArray(pilih) ? pilih : []).map(String).filter((k, i, a) => a.indexOf(k) === i && N.some((x) => x.kunci === k));
+  const sisaPilih = N.filter((x) => pil.indexOf(x.kunci) >= 0).reduce((a, x) => a + x.sisa, 0);
+  const terima = bnIsoSah(O.diterima) && O.diterima < hariIniIso(kini) ? String(O.diterima) : ''; const lahir = (x) => !terima || !bnIsoSah(x.tanggal) || x.tanggal <= terima;
+  const hasil = (jenis, tuju, teks, tolak) => { const kena = tolak || !(n > 0) ? [] : bnBagi(N, tuju, n);
+    const sisaNota = N.map((x) => { const k = kena.find((y) => y.kunci === x.kunci); return Object.assign({}, x, { sisa: k ? k.sisaBaru : x.sisa }); }).filter((x) => x.sisa > 0);
+    return { n, jenis, tuju, kena, sisaNota, sisaBaru: tolak ? total : Math.max(0, total - n), total, nota: N, sisaPilih, pas: !tolak && kena.length > 0 && kena.every((k) => k.sisaBaru <= 0), tolak: !!tolak, teks }; };
+  if (!b || !N.length) return hasil('kosong', [], b && b.sisa > 0 ? '' : 'Tidak ada bon yang terbuka.', false);
+  if (pil.length) {
+    const muda = N.filter((x) => pil.indexOf(x.kunci) >= 0 && !lahir(x));
+    if (muda.length) return hasil('pilih', pil, 'Nota ' + bnSebutNota(muda, th) + ' lahir sesudah ' + bnHariTgl(terima, th) + ' — uang yang diterima hari itu tidak bisa untuk nota itu. Ganti notanya atau tanggal uang diterima.', true);
+    if (!(n > 0)) return hasil('pilih', pil, 'Ketik jumlah uangnya — nota yang dipilih ' + RP(sisaPilih) + '.', false);
+    if (n > sisaPilih) return hasil('pilih', pil, 'Lebih ' + RP(n - sisaPilih) + ' dari nota yang dipilih (' + RP(sisaPilih) + '). Ketuk nota berikutnya, atau kosongkan pilihan supaya menutup yang tertua dulu.', true);
+    const dipilih = N.filter((x) => pil.indexOf(x.kunci) >= 0);
+    return hasil('pilih', pil, n === sisaPilih ? 'Pas dengan nota ' + bnSebutNota(dipilih, th) + '.' : 'Cicilan untuk nota ' + bnSebutNota(dipilih, th) + ': belum menutup ' + (dipilih.length > 1 ? 'semuanya' : 'nota itu') + '.', false);
+  }
+  if (!(n > 0)) return hasil('kosong', [], 'Ketuk nota yang dibayar, atau ketik jumlah uangnya.', false);
+  if (n > total) return hasil('tertua', [], 'Jumlah ' + RP(n) + ' melebihi semua bonnya (' + RP(total) + ').', true);
+  const boleh = N.filter(lahir); const sisaBoleh = boleh.reduce((a, x) => a + x.sisa, 0);
+  if (terima && n > sisaBoleh) return hasil('tertua', [], 'Sampai ' + bnHariTgl(terima, th) + ' bonnya baru ' + RP(sisaBoleh) + ' — nota sesudah tanggal itu belum ada waktu uangnya diterima.', true);
+  if (n === total && boleh.length === N.length) return hasil('semua', [], 'Pas dengan semua bonnya.', false);
+  const pas = boleh.filter((x) => x.sisa === n);
+  if (pas.length === 1 && !O.tanpaOto) return hasil('satu', [pas[0].kunci], 'Pas dengan nota ' + bnHariTgl(pas[0].tanggal, th) + '.', false);
+  const H = hasil('tertua', [], '', false);
+  H.teks = (pas.length > 1 ? 'Pas dengan ' + pas.length + ' nota (' + bnSebutNota(pas, th) + ') — ketuk yang dimaksud. Kalau tidak diketuk, uang' : pas.length === 1 ? 'Uang' : 'Tidak pas dengan satu nota. Uang')
+    + ' menutup nota tertua dulu: ' + H.kena.map((k) => bnHariTgl(k.tanggal, th) + ' ' + RP(k.bayar)).join(', ') + '.' + (pas.length ? '' : ' Ketuk nota kalau maksudnya nota lain.');
+  return H;
+}
+/** Pembayaran yang SAMA sudah tercatat: orang, tanggal uang diterima, dan jumlah yang sama (penjaga kembar — 4 pasang di cadangan toko 16 Des). */
+export function bnKembar(kunci, tanggal, n) {
+  // hanya pembayaran BON yang berdiri sendiri (layar Bon / bon lama sekalian nota). Uang yang terikat ke nota / pesanan / surat jalannya sendiri (dibayar saat
+  // beli, uang muka pesanan, bayar di tempat & setoran pengantar) bukan kembaran — angkanya wajar sama dengan nota yang kemudian dibayar di layar Bon
+  const terikat = (m) => [m.notaTrxId, m.untukPesanan, m.untukSJ].some((v) => v !== undefined && v !== null && String(v) !== '');
+  return ambilPiutangMutasi().filter((m) => m && m.tipe === 'bayar' && !terikat(m) && kunciPelanggan(m.namaPelanggan) === kunci && String(m.tanggal || '') === String(tanggal) && Math.round(Number(m.nominal) || 0) === n);
+}
+/**
+ * BON LAMA DIBAYAR SEKALIAN DENGAN NOTA (layar Jual, owner 16 Des 2026). Pembeli bernama yang masih punya bon terbuka: kasir mencentang nota lama yang ikut
+ * dibayar; uangnya dijumlah dengan belanja jadi satu angka TERIMA dan satu struk. Mesin nota TIDAK disentuh — pembayaran bon lama adalah catatan bayar bon
+ * biasa (menunjuk nota, susunBayarBon) yang ikut SATU kiriman dengan notanya.
+ *   isi     = { untuk: kunci pembeli, nota: [kunci nota pilihan], nominal: ketikan (kosong = persis nota pilihan), sentuh: true sesudah kasir mengubah pilihan }
+ *   tagihan = { cara, perlu (yang dibayar sekarang untuk belanja), uang (uang diterima, Tunai) }
+ * Nota yang sisanya ≤ batas "kurang bayar receh" (setelan owner, 0 = mati) TERPILIH SENDIRI selama kasir belum mengubah pilihan.
+ * Nota baru BON: belanjanya tidak dibayar sekarang — TERIMA = bon lama saja, tunai. Uang diterima kurang dari belanja + bon lama DITOLAK (kasir mengurangi
+ * bon lama yang dibayar) — tidak diam-diam menjadikan belanjanya bon baru.
+ */
+export function bnSekalian(kini, nama, isi, tagihan) {
+  const kunci = kunciPelanggan(nama); const T = tagihan || {}; const I = isi && isi.untuk === kunci ? isi : {};
+  const C0 = kunci ? bnCocok(kini, kunci, '', [], {}) : null; const N = C0 ? C0.nota : [];
+  const kosong = { ada: false, kunci, nota: [], pilih: [], sisaPilih: 0, bayar: 0, caraBon: 'Tunai', belanja: 0, terima: 0, uang: 0, uangNota: 0, kembalian: 0, total: 0, sisaBaru: 0, batas: 0, otomatis: false, tolak: '' };
+  if (!N.length) return kosong;
+  const batas = Math.max(0, Math.round(Number(aturPelanggan().bonRecehBatas) || 0)); const receh = batas > 0 ? N.filter((x) => x.sisa <= batas).map((x) => x.kunci) : [];
+  const pilih = I.sentuh ? (Array.isArray(I.nota) ? I.nota : []).map(String).filter((k, i, a) => a.indexOf(k) === i && N.some((x) => x.kunci === k)) : receh;
+  const sisaPilih = N.filter((x) => pilih.indexOf(x.kunci) >= 0).reduce((a, x) => a + x.sisa, 0);
+  const ketik = bnKosong(I.nominal) ? null : Math.round(bnAngka(I.nominal)); const bayar = !pilih.length ? 0 : ketik === null ? sisaPilih : Math.max(0, ketik);
+  const cara = T.cara; const caraBon = cara === 'QRIS' || cara === 'Transfer' ? cara : 'Tunai';
+  const belanja = cara === 'Kredit' ? 0 : Math.max(0, Math.round(Number(T.perlu) || 0)); const terima = belanja + bayar; const uang = cara === 'Tunai' ? Math.max(0, Math.round(Number(T.uang) || 0)) : 0;
+  let tolak = '';
+  if (pilih.length && !(bayar > 0)) tolak = 'Ketik jumlah bon lama yang dibayar, atau lepas centang notanya';
+  else if (bayar > sisaPilih) tolak = 'Bon lama yang dibayar ' + RP(bayar) + ' lebih dari nota yang dicentang (' + RP(sisaPilih) + ') — centang nota berikutnya atau kurangi jumlahnya';
+  else if (bayar > 0 && uang > 0 && uang < terima) tolak = 'Uang diterima ' + RP(uang) + ' kurang ' + RP(terima - uang) + ' dari belanja + bon lama (' + RP(terima) + ') — kurangi bon lama yang dibayar, atau betulkan uang yang diterima';
+  return { ada: true, kunci, nota: N.map((x) => Object.assign({}, x, { pilih: pilih.indexOf(x.kunci) >= 0, receh: receh.indexOf(x.kunci) >= 0 })), pilih, sisaPilih, bayar, caraBon, belanja, terima, uang,
+    uangNota: bayar > 0 && uang > 0 ? Math.max(0, uang - bayar) : uang, kembalian: uang > 0 ? Math.max(0, uang - terima) : 0, total: C0.total, sisaBaru: Math.max(0, C0.total - bayar), batas, otomatis: !I.sentuh && receh.length > 0, tolak };
+}
+/** Dokumen pembayaran bon lama yang ikut kiriman nota trxId. {dokumen: []} bila tidak ada yang dibayar · {tolak} · {dokumen, bukti, bayar, sisaBaru, ringkas}.
+ *  Penjaga kembar tidak dipakai di sini: pembayaran ini menunjuk nota, dan nota yang sudah dibayar tidak lagi terbuka untuk dicentang. */
+export function susunBayarSekalian(kini, nama, isi, tagihan, w, trxId) {
+  const S = bnSekalian(kini, nama, isi, tagihan); if (!S.ada || !(S.bayar > 0)) return S.ada && S.tolak ? { tolak: S.tolak } : { dokumen: [], bayar: 0 };
+  if (S.tolak) return { tolak: S.tolak };
+  const r = susunBayarBon(kini, S.kunci, S.bayar, S.caraBon, 'Dibayar sekalian nota', '', w, [], { untukNota: S.pilih, yakinKembar: true }); if (r.tolak) return { tolak: r.tolak };
+  r.dokumen[0].data.bersamaNota = String(trxId);
+  return { dokumen: r.dokumen, bukti: r.bukti, bayar: S.bayar, terima: S.terima, sisaBaru: r.bukti.sisaBaru, ringkas: 'bon lama dibayar ' + RP(S.bayar) + (r.bukti.sisaBaru > 0 ? ' (sisa bon lama ' + RP(r.bukti.sisaBaru) + ')' : ' (bon lama LUNAS)') };
+}
 /** untukFaktur (B2, owner 17 Nov): nomor-nomor faktur yang DIPILIH dibayar — kosong = tertua dulu. Hanya faktur orang ini yang masih terbuka; nominal ≤ sisa
- *  faktur pilihan (kelebihannya tidak diam-diam pindah ke faktur lain: owner/kasir memilih ulang atau mengosongkan pilihan). */
-export function susunBayarBon(kini, kunci, nominal, cara, catatan, pengantar, w, untukFaktur) {
+ *  faktur pilihan (kelebihannya tidak diam-diam pindah ke faktur lain: owner/kasir memilih ulang atau mengosongkan pilihan).
+ *  opsi (owner 16 Des 2026): { untukNota: [kunci nota pilihan], diterima: 'YYYY-MM-DD' (hari uang diterima; kosong = hari ini), staf: true bila bukan owner
+ *  (batas mundur setelan owner berlaku), yakinKembar: true sesudah kasir menjawab "ya, ini pembayaran kedua" }. → + bukti (bahan struk bukti bayar). */
+export function susunBayarBon(kini, kunci, nominal, cara, catatan, pengantar, w, untukFaktur, opsi) {
+  const O = opsi || {};
   const b = semuaBon(kini).find((x) => x.kunci === kunci); if (!b) return { tolak: 'Nama itu tidak ada di buku bon' };
   if (b.status === 'lebih') return { tolak: ntTampil(b.nama) + ': ' + kalimatLebih(pecahLebih(b)) + '. Tidak ada bon untuk dibayar.' }; const n = Math.round(bnAngka(nominal));
   if (!(n > 0)) return { tolak: 'Ketik jumlah yang dibayar' }; if (n > b.sisa) return { tolak: 'Pembayaran ' + RP(n) + ' melebihi sisa bonnya (' + RP(b.sisa) + ') — kalau memang lebih, catat sisanya sebagai penjualan biasa, bukan pembayaran bon' };
+  // tanggal uang diterima: hari ini, atau mundur (catatan susulan)
+  const terima = bnKosong(O.diterima) ? w.tanggal : String(O.diterima).trim(); const susulan = terima !== w.tanggal;
+  if (susulan) {
+    if (!bnIsoSah(terima) || !isFinite(hariKe(terima))) return { tolak: 'Tanggal uang diterima tidak terbaca — pilih ulang' };
+    if (terima > w.tanggal) return { tolak: 'Tanggal uang diterima tidak boleh sesudah hari ini' };
+    const mundur = hariKe(w.tanggal) - hariKe(terima); const maks = aturPelanggan().bonMundurStaf;
+    if (O.staf && mundur > maks) return { tolak: (maks > 0 ? 'Karyawan mencatat uang yang diterima paling lama ' + maks + ' hari ke belakang' : 'Karyawan hanya mencatat uang yang diterima hari ini') + ' (aturan owner) — yang lebih lama dicatat owner' };
+    const kc = tolakKunciTanggal(terima); if (kc) return { tolak: kc };
+  }
   // owner 24 Nov 2026: Transfer = masuk rekening tanpa MDR (kantongBayar mesin)
-  const c = cara === 'QRIS' || cara === 'Transfer' ? cara : 'Tunai'; const data = { id: w.idUnik(), tipe: 'bayar', namaPelanggan: b.nama, nominal: n, tanggal: w.tanggal, jam: w.jam, caraBayar: c, catatan: String(catatan || '').trim(), dicatatDi: 'sistem' };
+  const c = cara === 'QRIS' || cara === 'Transfer' ? cara : 'Tunai'; const data = { id: w.idUnik(), tipe: 'bayar', namaPelanggan: b.nama, nominal: n, tanggal: terima, jam: susulan ? '' : w.jam, caraBayar: c, catatan: String(catatan || '').trim(), dicatatDi: 'sistem' };
+  if (susulan) { data.susulan = true; data.dicatatTanggal = w.tanggal; data.dicatatJam = w.jam; }
   if (!bnKosong(pengantar) && kunciPelanggan(pengantar) !== kunci) data.dibawaOleh = String(pengantar).trim();
   const pilih = (Array.isArray(untukFaktur) ? untukFaktur : []).map(String).filter((x, i, a) => x && a.indexOf(x) === i);
+  const pilN = (Array.isArray(O.untukNota) ? O.untukNota : []).map(String).filter((x, i, a) => x && a.indexOf(x) === i);
+  if (pilih.length && pilN.length) return { tolak: 'Pilih faktur ATAU nota yang dibayar, jangan keduanya' };
   if (pilih.length) {
     const buka = fkTerbukaOrang(kini, kunci); const asing = pilih.filter((no) => !buka.some((f) => f.no === no)); if (asing.length) return { tolak: 'Faktur ' + asing.join(', ') + ' bukan faktur terbuka ' + ntTampil(b.nama) + ' — pilih ulang' };
     const sisaPilih = buka.filter((f) => pilih.indexOf(f.no) >= 0).reduce((a, f) => a + f.sisa, 0);
     if (n > sisaPilih) return { tolak: 'Pembayaran ' + RP(n) + ' melebihi sisa faktur yang dipilih (' + RP(sisaPilih) + ') — tambah faktur yang dipilih, atau kosongkan pilihan supaya menutup yang tertua dulu' };
     data.untukFaktur = pilih;
   }
-  const sisaBaru = b.sisa - n; return { dokumen: [{ koleksi: 'piutangMutasi', data }], sisaBaru, patch: { kabar: (sisaBaru <= 0 ? ntTampil(b.nama) + ' LUNAS. Pembayaran ' + RP(n) + ' dicatat' : 'Pembayaran ' + RP(n) + ' dicatat — sisa bon ' + ntTampil(b.nama) + ' sekarang ' + RP(sisaBaru) + ', belum lunas') + ' · ' + (c === 'Tunai' ? 'laci' : 'rekening') + ' bertambah, laba tidak berubah (sudah dihitung waktu berasnya dijual)' + (kalimatBayarTutup(c, data.tanggal) ? '; ' + kalimatBayarTutup(c, data.tanggal) : '') + (data.dibawaOleh ? ' · dibawa ' + data.dibawaOleh : '') + '.', kabarAwas: false } };
+  // bayar menunjuk nota: hanya nota orang ini yang masih terbuka; lebih dari sisa nota pilihan DITOLAK (uang tidak pindah diam-diam ke nota lain)
+  const C = bnCocok(kini, kunci, n, pilN, { diterima: susulan ? terima : '', tanpaOto: true });
+  if (pilN.length) { const asing = pilN.filter((k) => !C.nota.some((x) => x.kunci === k)); if (asing.length) return { tolak: 'Nota yang dipilih sudah tidak terbuka di buku bon ' + ntTampil(b.nama) + ' — pilih ulang' }; }
+  if (!pilih.length && C.tolak) return { tolak: C.teks };
+  if (pilN.length) data.untukNota = pilN;
+  // penjaga kembar: orang, tanggal, dan jumlah yang sama sudah tercatat → tanya dulu (dua ketukan)
+  const K = bnKembar(kunci, terima, n);
+  if (K.length && !O.yakinKembar) { const j = bnJamBaku(K[K.length - 1].jam).slice(0, 5);
+    return { tolak: 'Pembayaran ' + RP(n) + ' a.n. ' + ntTampil(b.nama) + ' untuk ' + (susulan ? formatTanggal(terima) : 'hari ini') + ' SUDAH tercatat' + (j ? ' jam ' + j.replace(':', '.') : '') + (K.length > 1 ? ' (' + K.length + ' kali)' : '') + '. Kalau ini memang pembayaran lain, ketuk sekali lagi', perluYakin: true, kembar: true }; }
+  const sisaBaru = b.sisa - n; const tutup = kalimatBayarTutup(c, terima, susulan ? formatTanggal(terima) : '');
+  const bukti = { idMutasi: data.id, kunci, nama: b.nama, nominal: n, cara: c, tanggal: terima, susulan, dicatatTanggal: w.tanggal, dicatatJam: w.jam, sisaSebelum: Math.round(b.sisa), sisaBaru: Math.max(0, Math.round(sisaBaru)),
+    kena: pilih.length ? [] : C.kena, sisaNota: pilih.length ? [] : C.sisaNota.map((x) => ({ kunci: x.kunci, tanggal: x.tanggal, sisa: x.sisa })), dibawaOleh: data.dibawaOleh || '' };
+  return { dokumen: [{ koleksi: 'piutangMutasi', data }], sisaBaru, bukti, patch: { kabar: (sisaBaru <= 0 ? ntTampil(b.nama) + ' LUNAS. Pembayaran ' + RP(n) + ' dicatat' : 'Pembayaran ' + RP(n) + ' dicatat — sisa bon ' + ntTampil(b.nama) + ' sekarang ' + RP(sisaBaru) + ', belum lunas')
+    + (susulan ? ' · catatan SUSULAN: uang masuk kas ' + formatTanggal(terima) + ', bukan hari ini' : '') + ' · ' + (c === 'Tunai' ? 'laci' : 'rekening') + ' bertambah, laba tidak berubah (sudah dihitung waktu berasnya dijual)' + (tutup ? '; ' + tutup : '') + (data.dibawaOleh ? ' · dibawa ' + data.dibawaOleh : '') + '.', kabarAwas: false } };
 }
 /**
  * Paket F2 (owner 8 Okt 2026): piutang yang sudah DIHAPUS dari buku ternyata dibayar. Hapus buku lama tidak disentuh (jejaknya permanen) — dibalik dengan catatan
