@@ -342,7 +342,9 @@ def periksa(t):
         nm = b.split('/')[-1]
         c.append(('10 wa (jsc): ' + nm + ' bukaWa mengembalikan jendela yang terbuka (bukan null) & memutus opener-nya — kabar "ditahan" tidak palsu',
                   h.get('kembali') is True and h.get('opener') == 'putus' and h.get('n') == 1 and 'wa.me' in (h.get('url') or ''), h))
-    tanpa = [b for b in t if b.startswith('baru/js/') and b.endswith('.js') and ('wa.me' in t[b] or 'api.whatsapp.com' in t[b] or 'bukaWa' in t[b]) and 'noopener' in re.sub(r'^\s*//.*$', '', t[b], flags=re.M)]
+    # SEMUA berkas /baru/js, bukan hanya yang menyebut WhatsApp: antar-panel, terima-barang-panel & menu membuka WhatsApp lewat ST.tautanWa / susunWa… tanpa kata
+    # wa.me / bukaWa — penyaring per kata kunci melewatkan mereka (dicoba 16 Des 2026, dikembalikan atas keputusan owner)
+    tanpa = [b for b in t if b.startswith('baru/js/') and b.endswith('.js') and 'noopener' in re.sub(r'^\s*//.*$', '', t[b], flags=re.M)]
     c.append(("10 wa: tidak ada 'noopener' di kode /baru/ mana pun (window.open dengan 'noopener' selalu null)", not tanpa, tanpa))
 
     # ---- 11 PAKET BANK (owner 7 Okt) ----
@@ -402,6 +404,9 @@ KONTROL = [
     # owner 7 Okt (sisa #104)
     ("10 wa: uang.js bukaWa memakai 'noopener' lagi (lama)", {UANG: [("encodeURIComponent(teks), '_blank'); if (w)", "encodeURIComponent(teks), '_blank', 'noopener'); if (w)")]}),
     ("10 wa: harga.js bukaWa memakai 'noopener' lagi (lama)", {HARGA: [("window.open(tautan, '_blank'); if (w)", "window.open(tautan, '_blank', 'noopener'); if (w)")]}),
+    # 16 Des 2026: layar yang membuka WhatsApp lewat ST.tautanWa (tanpa kata wa.me / bukaWa di berkasnya) tetap dijaga — penyaring per kata kunci melewatkannya
+    ('10 wa: antar-panel.js membuka WhatsApp dengan noopener (WhatsApp lewat ST.tautanWa)', {'baru/js/layar/antar-panel.js': [("window.open(ST.tautanWa(teks), '_blank');", "window.open(ST.tautanWa(teks), '_blank', 'noopener');")]}),
+    ('10 wa: halaman cek bon memakai rel noopener lagi', {'baru/js/bon-halaman.js': [("a.rel = 'noreferrer';", "a.rel = 'noopener noreferrer';")]}),
     ('10 wa: harga.js bukaWa tidak memutus opener', {HARGA: [("window.open(tautan, '_blank'); if (w) { try { w.opener = null; }", "window.open(tautan, '_blank'); if (w) { try { void 0; }")]}),
     ('11 paket: dialog cetak dibuka sesudah menunggu (gestur habis, seperti dulu)', {LAP: [("      cetakHtml(dok.map(", "      await null; cetakHtml(dok.map(")]}),
     ('11 paket: semua kertas paket bernomor sama', {LAP: [("kertas(d, r.nomor + i, 'p' + (r.nomor + i))", "kertas(d, r.nomor, 'p' + r.nomor)")]}),
