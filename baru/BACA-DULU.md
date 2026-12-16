@@ -5496,6 +5496,13 @@ Lima butir, satu paket dengan karung bekas gratis & belah kemasan (keputusan own
 - **Tidak diubah (keputusan owner):** nota dari penawaran tetap harga hari itu; jatah karung bekas gratis tetap termasuk nota owner; laci uang ditunda (belum punya
   laci); APK SUNMI batal (cetak per potong sudah gagal 20 Nov; struk bergambar lewat jaringan).
 
+## Tarik server yang gagal tidak menimpa hasil "Tarik sekarang" (owner 16 Des 2026; cabang `perbaikan/acuan-server-tidak-menimpa`)
+
+- Server Google tidak tersambung ke Bapanas, jadi `tarikAcuan` (Jumat 06.00) hampir pasti GAGAL. Dulu hasil gagal itu MENIMPA `aturanToko/acuanTarik` — daftar harga
+  dari tombol "Tarik sekarang" hilang tiap Jumat pagi. Kini `functions/acuan.js putusTulisTarik`: server gagal + hasil OK ada → cukup `set({ serverGagal }, { merge: true })`;
+  selain itu ditulis penuh. Layar (`bcTarik`) menyebut "Tarik server <tgl> GAGAL (…) — tidak menimpa hasil ini."
+- Berlaku sesudah owner memasang ulang fungsi server (Cloud Shell: `bash functions/pasang.sh`) — sekalian memasang kabar jaga / periksa toko / kabar omzet terbaru.
+
 ## Bayar bon yang rapi (keputusan owner 16 Des 2026: "Oke, bangun"; cabang `fitur/bayar-bon-rapi`; RULES v31, mesin beku tidak disentuh)
 
 Asal: analisis cadangan 16 Des — bon dibayar di meja saat belanja lagi, PER NOTA (bukan tertua dulu), dan dicatat susulan dari Mac owner.
