@@ -595,8 +595,9 @@ jobs:
   # uji peramban + kontrolnya di dalam `uji`, pekerjaan itu melewati batas 10 menitnya (PR #41: dihentikan di kontrol antrean kasir
   # sesudah uji utamanya lulus 60/60). Dipisah supaya batas waktu tiap pekerjaan tetap berarti dan Pages tetap menunggu keduanya.
   uji-peramban:
-    # 17 Des 2026 (owner): macos-latest (= macOS 26) dua kali tak kebagian mesin 15 menit di antrean GitHub → pindah ke pool macOS 15 (arm64, Chrome ada)
-    runs-on: macos-15
+    # 17 Des 2026 (owner): mesin Mac TERBARU, ditulis jelas (macOS 26 arm64 = isi macos-latest per Des 2026). Sempat dicoba macos-15 — antrean GitHub
+    # malam itu penuh di semua jenis Mac, jadi bukan soal jenis mesin.
+    runs-on: macos-26
     timeout-minutes: 60
     # 22 Nov 2026: empat uji Chrome dibagi DUA job paralel (dulu berurutan ±12 menit): 1 = tirai + antrean kasir (±6½ mnt), 2 = katalog + salinan (±5½ mnt)
     strategy:
