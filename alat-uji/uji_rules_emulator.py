@@ -329,8 +329,9 @@ KONTROL_V23 = [
     ('Penjaga laci boleh mengubah catatan ambil', [("      allow create: if owner() || stafAmbilBarang(['ben', 'karyawan'], id);\n      allow update, delete: if owner();", "      allow create: if owner() || stafAmbilBarang(['ben', 'karyawan'], id);\n      allow update: if owner() || staf(['ben']);\n      allow delete: if owner();")], ['★C14']),
     ('cek bon tidak terbaca tanpa login', [("      allow get: if kode.size() >= 20;", "      allow get: if owner();")], ['★C4']),
     ('kode pendek boleh dibaca', [("      allow get: if kode.size() >= 20;", "      allow get: if true;")], ['★C22']),
-    ('siapa pun boleh mendaftar kode cek bon', [("      allow list: if owner();\n      allow create, update, delete: if owner();", "      allow list: if true;\n      allow create, update, delete: if owner();")], ['★C18']),
-    ('staf boleh menulis ringkasan cek bon', [("      allow list: if owner();\n      allow create, update, delete: if owner();", "      allow list: if owner();\n      allow create, update, delete: if owner() || staf(['ben', 'karyawan']);")], ['★C20']),
+    # v31 (16 Des 2026): jangkar = bentuk blok v31 (list + staf, create lewat stafCekBon) — sama dengan kontrol v23 di periksa_rules.py
+    ('siapa pun boleh mendaftar kode cek bon', [("      allow list: if owner() || staf(['ben', 'karyawan']);\n      allow create: if owner() || stafCekBon", "      allow list: if true;\n      allow create: if owner() || stafCekBon")], ['★C18']),
+    ('staf boleh menulis ringkasan cek bon', [("      allow create: if owner() || stafCekBon(['ben', 'karyawan'], kode);", "      allow create: if owner() || staf(['ben', 'karyawan']);")], ['★C20']),
 ]
 # ---- V22 (owner 26 Nov 2026, paket Stok minus, label & kepatuhan: kalender kepatuhan dari tablet): kasus ★Q docs/uji-rules-v22.md (periksa_rules.KASUS_V22) atas
 # firestore.rules (v22) dan atas firestore.rules.v21 — yang berbeda WAJIB persis periksa_rules.BEDA_V21. Kontrol: ubahan v22 dirusak.
@@ -1405,17 +1406,21 @@ def jalankan_emulator():
     # ---- V23 (owner 26 Nov 2026, paket QR kedua): kasus ★C atas firestore.rules cabang ini (v23) dan atas firestore.rules.v22; kontrol ubahan v23
     v22lama_t = baca('firestore.rules.v22')
     print('— V23 · %d kasus ★C atas firestore.rules (v23)' % len(P.KASUS_V23), flush=True)
-    H23 = jalankan_semua(J, v7, P.KASUS_V23); lap['v23'] = H23
+    # kasus V23 yang putusannya DIUBAH versi sesudahnya (dinilai atas firestore.rules cabang ini; pembanding v22 tetap memakai harapan v23 aslinya):
+    #   ★C21 Penjaga laci mendaftar cek bon — v31-1 (owner 16 Des 2026): staf boleh mendaftar (kode halaman untuk QR struk bon) → LOLOS
+    KINI_V23 = {'★C21': True}
+    K23 = [K[:8] + (KINI_V23[K[0]],) + K[9:] if K[0] in KINI_V23 else K for K in P.KASUS_V23]; asli23 = {K[0]: 'LOLOS' if K[8] else 'DITOLAK' for K in P.KASUS_V23}
+    H23 = jalankan_semua(J, v7, K23); lap['v23'] = H23
     for x in H23: print('  %s %-6s %-26s %-48s → %-13s wajib %-7s %s' % ('✓' if x['ok'] else '✗', x['no'], x['akun'] + ' ' + x['op'], x['jalur'][:48], x['hasil'], x['wajib'], x['ket'][:90]), flush=True)
     print('— V23 · kasus yang sama atas firestore.rules.v22 (yang berbeda wajib persis BEDA_V22 = %s)' % ', '.join(sorted(P.BEDA_V22)), flush=True)
     H23l = jalankan_semua(J, v22lama_t, P.KASUS_V23); lap['v23lama'] = []
     for a, b in zip(H23, H23l):
-        harap = ('DITOLAK' if a['wajib'] == 'LOLOS' else 'LOLOS') if a['no'] in P.BEDA_V22 else a['wajib']
+        harap = ('DITOLAK' if asli23[a['no']] == 'LOLOS' else 'LOLOS') if a['no'] in P.BEDA_V22 else asli23[a['no']]
         r23 = {'no': b['no'], 'jalur': b['jalur'], 'hasilV22': b['hasil'], 'hasilV23': a['hasil'], 'harapV22': harap, 'ok': b['hasil'] == harap and b['hasil'] != 'TIDAK TERUKUR'}
         lap['v23lama'].append(r23)
         if not r23['ok'] or a['no'] in P.BEDA_V22: print('  %s %-6s v22 %-13s v23 %-13s harap v22 %s' % ('✓' if r23['ok'] else '✗', r23['no'], r23['hasilV22'], r23['hasilV23'], harap), flush=True)
     print('— V23 · KONTROL: ubahan v23 dirusak → kasus sasaran wajib berbalik', flush=True)
-    lap['kontrolV23'] = []; per23 = {K[0]: K for K in P.KASUS_V23}; utuh23 = {x['no']: x for x in H23}
+    lap['kontrolV23'] = []; per23 = {K[0]: K for K in K23}; utuh23 = {x['no']: x for x in H23}
     for nama, ganti, sasaran in KONTROL_V23:
         try:
             R = rusak(v7, ganti); hs = jalankan_semua(J, R, [per23[s] for s in sasaran])

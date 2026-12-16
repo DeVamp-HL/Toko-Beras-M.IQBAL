@@ -5524,7 +5524,7 @@ Asal: analisis cadangan 16 Des — bon dibayar di meja saat belanja lagi, PER NO
   Scan QR itu di tablet: berkunci nota → nota + lembar bayar notanya; tanpa kunci → lembar bayar orangnya (`tkUraiPindai` jenis `bon`).
 - **Rules v31 (satu-satunya ubahan rules):** `bonPublik` — `list` owner + Penjaga laci & karyawan; `create`/`update` staf lewat `stafCekBon` (bentuk dibatasi,
   TANPA atribusi penulis karena dokumen dibaca tanpa login, `kunci` tidak boleh berganti); `delete` tetap owner. Cermin: `akses.js` (`BACA_STAF`,
-  `BUAT_STAF`, `UBAH_STAF`, `cekBonSah`). **Owner menerbitkan v31 lewat Console (Playground lima kasus Wajib dulu) SEBELUM kode ini tayang** — tanpa itu
+  `BUAT_STAF`, `UBAH_STAF`, `cekBonSah`). **v31 TERBIT 16 Des 2026 ± 09.27 WIB, SEBELUM kode ini tayang** (Playground ★CB1 ★CB2 ★CB9 ★CB12 cocok; ★CB7 = emulator CI karena Playground tak punya "list") — tanpa itu
   tablet memasang pita "koleksi ditolak server: bonPublik" (penjualan tidak terganggu). Catatan uji: `docs/uji-rules-v31.md`.
 - **Terima bayar bon dari Jual.** Tombol "Terima bayar bon" (cari nama → lembar bayar) dan tautan "terima bayar bon" di baris bon pembeli.
 - **Bon lama dibayar SEKALIAN dengan nota** (`bon-logika.js bnSekalian` / `susunBayarSekalian`, kotak di lembar Bayar): pembeli bernama yang masih punya bon →

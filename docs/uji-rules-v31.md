@@ -96,5 +96,16 @@ Kasus di bawah dinilai `alat-uji/periksa_rules.py` (penafsir mini, tiap dorongan
 
 ## Hasil Playground & terbit
 
-Belum diterbitkan. Sesudah owner menjalankan lima kasus Wajib dan menekan Publish, catat di sini: tanggal & jam terbit, hasil tiap kasus (LOLOS / DITOLAK),
-dan "UID tablet Penjaga laci" (tanpa menyalin UID-nya).
+**TERBIT 16 Des 2026 ± 09.27 WIB** (atas perintah owner; Playground & Publish dijalankan Claude lewat Chrome owner). Isi editor sebelum Publish = `firestore.rules`
+cabang `fitur/bayar-bon-rapi` (SHA-256 berawalan `a152930d`, 118.216 byte, baris 2 `ATURAN FIRESTORE v31 FINAL`); sesudah halaman dimuat ulang, rules yang
+terbit = sidik yang sama. Sebelumnya terpasang v30 (`c38c0998`).
+
+Hasil (daftar, bukan tabel — tabel ★CB di atas tetap satu-satunya sumber kolom Wajib yang dibaca `periksa_rules.py`):
+- ★CB1 · owner@ → LOLOS ("Simulated write allowed") — sesuai Wajib.
+- ★CB2 · UID tablet Penjaga laci (aktif, peran ben) → LOLOS ("Simulated write allowed") — pembeda v31, sesuai Wajib.
+- ★CB7 · **tidak bisa disimulasikan**: Playground Des 2026 hanya punya jenis get / create / update / delete (tanpa list). Dibuktikan emulator CI (PR, job
+  `rules`, bagian V31: staf list → LOLOS) — sesuai Wajib.
+- ★CB9 · kasir@ (UID contoh tanpa aksesAkun) → "Error running simulation — Null value error" di `akun()` = ditolak server — sesuai Wajib.
+- ★CB12 · tamu (Authenticated mati) → "Simulated write denied" — sesuai Wajib.
+
+Dokumen yang dibangun di Playground: isi contoh di atas (`nota` & `riwayat` berisi satu teks kosong — bentuk bawaan isian daftar Playground; tetap daftar ≤ 30 / ≤ 12).

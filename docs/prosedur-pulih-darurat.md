@@ -90,7 +90,7 @@
    - Berkas dari era tutup buku yang lain ditolak sendiri (penjaga era).
    - Sesudahnya: tutup tab, **matikan server** (Ctrl-C), hapus folder (`git worktree remove /tmp/sistem-lama` atau `rm -rf /tmp/sistem-lama`).
 3. **Kembalikan `firestore.rules` SEGERA.** Tempel isi `firestore.rules` → **Publish**. Sidiknya dihitung dari repo SAAT ITU
-   (`shasum -a 256 firestore.rules`; per 16 Des 2026 = v31 bayar bon yang rapi (tablet mendaftar & memperbarui ringkasan halaman cek bon; v30 terbit 16 Des 2026 ± 00.23 WIB, v31 diterbitkan owner lewat Console SEBELUM kodenya tayang — lihat `docs/uji-rules-v31.md`), berawalan `a152930d`, 118.216 byte; baris 2 editor `ATURAN FIRESTORE v31 FINAL`). Catat jam.
+   (`shasum -a 256 firestore.rules`; per 16 Des 2026 = v31 bayar bon yang rapi (tablet mendaftar & memperbarui ringkasan halaman cek bon; v30 terbit 16 Des 2026 ± 00.23 WIB, v31 terbit 16 Des 2026 ± 09.27 WIB — lihat `docs/uji-rules-v31.md`), berawalan `a152930d`, 118.216 byte; baris 2 editor `ATURAN FIRESTORE v31 FINAL`). Catat jam.
    Jendela darurat = jam langkah 1 sampai jam langkah 3. Kalau langkah 0 menambahkan `localhost:8731` di kunci API: cabut barisnya sekarang, catat jamnya.
 4. **Periksa aturan yang berlaku — owner sendiri, empat hal:**
    - (a) **Isi editor = berkas repo.** Di Console › Rules klik di editor → ⌘A → ⌘C, lalu di Terminal (folder repo, sesudah `git fetch origin`):
