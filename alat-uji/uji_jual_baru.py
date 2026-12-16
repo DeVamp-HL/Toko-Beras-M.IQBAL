@@ -176,8 +176,13 @@ ok('G: sesudah dibatalkan — bon Deka pulih, stok Kembang kembali 37, omzet har
 mulaiNota(); terap(ketukChip(s, chip('kemasan', 'Kembang|5'))); terap({ ketik: '1' }); terap(masukkan(s)); terap(pilihCara(s, 'Kredit')); terap({ pelanggan: 'Deka' });
 ok('C: Deka belum terdaftar → KR1 mengunci bon', /belum terdaftar/.test(alasanTolak(s)), alasanTolak(s));
 terap({ kreditDibuka: true }); R = simpanNota(s, W); ok('C: owner membuka kredit sekali → sah, baris membawa kreditDibukaOwner', !R.tolak && R.nota.dokumen[0].data.kreditDibukaOwner === true, R.tolak);
+// syarat bon (kunciKr1 → fkSyaratBon) memakai jam ASLI (Date.now), bukan s.sekarang: "≥ 2 nota dalam 90 hari" DAN "langganan ≥ 1 bulan". Nota Bu Suti
+// bertanggal 18 & 19 Sep 2026 — dulu lulus karena jam asli kebetulan di antara 18 Okt dan 16 Des 2026; sejak 17 Des gagal palsu. Jam dikunci ke 1 Des 2026
+// (langganan 2½ bulan, kedua nota masih dalam 90 hari) selama dua kasus berikut, lalu dikembalikan.
+var jamAsliC = Date.now; Date.now = function () { return new Date('2026-12-01T10:00:00').getTime(); };
 terap({ kreditDibuka: false, pelanggan: 'Bu Suti' }); ok('C: Bu Suti terdaftar, batas 2× belanja bulanan (rata 72.000 → 144.000): 72.000 boleh', alasanTolak(s) === '', alasanTolak(s));
 terap(ketukChip(s, chip('kemasan', 'Kembang|5'))); terap({ ketik: '2' }); terap(masukkan(s)); ok('C: 216.000 melewati batas 144.000 → dikunci', /Melewati batas kredit Rp144\.000/.test(alasanTolak(s)), alasanTolak(s));
+Date.now = jamAsliC;
 // 39b no. 9: "buka kredit SEKALI" milik STRUK — ikut diparkir, tidak bocor ke pembeli berikutnya, pulih saat struknya dibuka lagi
 mulaiNota(); terap(ketukChip(s, chip('kemasan', 'Kembang|5'))); terap({ ketik: '1' }); terap(masukkan(s)); terap(pilihCara(s, 'Kredit')); terap({ pelanggan: 'Deka', kreditDibuka: true });
 ok('39b-9: bon Deka (belum terdaftar) dibuka owner → sah', alasanTolak(s) === '', alasanTolak(s));
