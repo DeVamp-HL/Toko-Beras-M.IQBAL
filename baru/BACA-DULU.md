@@ -5502,3 +5502,42 @@ Lima butir, satu paket dengan karung bekas gratis & belah kemasan (keputusan own
   dari tombol "Tarik sekarang" hilang tiap Jumat pagi. Kini `functions/acuan.js putusTulisTarik`: server gagal + hasil OK ada → cukup `set({ serverGagal }, { merge: true })`;
   selain itu ditulis penuh. Layar (`bcTarik`) menyebut "Tarik server <tgl> GAGAL (…) — tidak menimpa hasil ini."
 - Berlaku sesudah owner memasang ulang fungsi server (Cloud Shell: `bash functions/pasang.sh`) — sekalian memasang kabar jaga / periksa toko / kabar omzet terbaru.
+
+## Bayar bon yang rapi (keputusan owner 16 Des 2026: "Oke, bangun"; cabang `fitur/bayar-bon-rapi`; RULES v31, mesin beku tidak disentuh)
+
+Asal: analisis cadangan 16 Des — bon dibayar di meja saat belanja lagi, PER NOTA (bukan tertua dulu), dan dicatat susulan dari Mac owner.
+
+- **Bayar MENUNJUK NOTA.** Lembar bayar (Pelanggan › Bon) memajang nota terbuka orang itu (`bon-logika.js bnNotaOrang`, kunci `n:<nota>` / `sa:<saldo awal>`);
+  nota yang diketuk ditulis di catatan bayar sebagai `untukNota` dan `faktur-logika.js fkTujuanBayar/fkAlokasi` membaginya ke nota itu. TOTAL bon tetap dari
+  mesin (`hitungPiutang` tidak diubah) — yang berubah hanya nota MANA yang padam. `bnCocok`: pilihan kasir menang (lebih dari nota pilihan DITOLAK), pas TEPAT
+  satu nota → ditunjuk sendiri, pas dua nota → tidak menebak (tertua dulu + kalimat). Catatan lama tanpa `untukNota` terbaca seperti dulu (tidak ditulis ulang).
+- **Uang diterima kemarin (catatan susulan).** `susunBayarBon` opsi `diterima`: tanggal catatan = hari uang diterima (kas hari itu), jam KOSONG, `susulan` +
+  `dicatatTanggal/dicatatJam`. Karyawan dibatasi `aturPelanggan().bonMundurStaf` (0/1/3/7 hari, bawaan 1) — dijaga aplikasi; server hanya menjaga bulan
+  (`tglStaf`). Uang kemarin tidak boleh menutup nota yang lahir sesudahnya.
+- **Penjaga kembar.** Orang + tanggal + jumlah yang sama sudah tercatat → ditanya dulu (ketukan kedua = `yakinKembar`). Yang dihitung hanya pembayaran bon
+  yang berdiri sendiri; uang yang terikat notanya (`notaTrxId`), pesanan (`untukPesanan`) atau surat jalan (`untukSJ`) bukan kembaran.
+- **Bukti bayar & struk sisa bon** (`bukti-bayar-logika.js`): kertas ringkas — dibayar, SISA BON / LUNAS, nota yang belum lunas (maks 6 baris), dua tanggal bila
+  susulan; teks polos dipatah di spasi. Dicetak dari tablet (pos terima bon); QR di bawahnya = halaman cek bon orang itu.
+- **Tautan cek bon lahir sendiri.** `app.js sinkronCekBon`: perangkat owner membuat tautan untuk tiap orang yang masih berutang (`bpPerluBuat`, bertahap) dan
+  menyegarkan ringkasan; tablet menyegarkan ringkasan yang sudah ada dan membuat tautan saat mencetak bukti (`bpSusunSegar`). Ringkasan + riwayat (maks 12) +
+  nomor WA toko; halaman `bon.html` punya tombol WhatsApp. Struk BON bernama → QR halaman cek bon + kunci nota (`bpQr`, ≤ 106 huruf); selain itu QR WhatsApp.
+  Scan QR itu di tablet: berkunci nota → nota + lembar bayar notanya; tanpa kunci → lembar bayar orangnya (`tkUraiPindai` jenis `bon`).
+- **Rules v31 (satu-satunya ubahan rules):** `bonPublik` — `list` owner + Penjaga laci & karyawan; `create`/`update` staf lewat `stafCekBon` (bentuk dibatasi,
+  TANPA atribusi penulis karena dokumen dibaca tanpa login, `kunci` tidak boleh berganti); `delete` tetap owner. Cermin: `akses.js` (`BACA_STAF`,
+  `BUAT_STAF`, `UBAH_STAF`, `cekBonSah`). **v31 TERBIT 16 Des 2026 ± 09.27 WIB, SEBELUM kode ini tayang** (Playground ★CB1 ★CB2 ★CB9 ★CB12 cocok; ★CB7 = emulator CI karena Playground tak punya "list") — tanpa itu
+  tablet memasang pita "koleksi ditolak server: bonPublik" (penjualan tidak terganggu). Catatan uji: `docs/uji-rules-v31.md`.
+- **Terima bayar bon dari Jual.** Tombol "Terima bayar bon" (cari nama → lembar bayar) dan tautan "terima bayar bon" di baris bon pembeli.
+- **Bon lama dibayar SEKALIAN dengan nota** (`bon-logika.js bnSekalian` / `susunBayarSekalian`, kotak di lembar Bayar): pembeli bernama yang masih punya bon →
+  nota lama yang diketuk ikut dibayar; belanja + bon lama = satu angka TERIMA, satu struk. Catatannya = bayar bon biasa ber-`untukNota` + `bersamaNota`
+  (trxId nota barunya), ikut SATU kiriman dengan nota (batas dokumen nota akun bukan-owner dikurangi satu). Mesin nota tidak disentuh: uang yang diteruskan
+  ke nota = uang diterima − bon lama (kembaliannya sama); struk (`struk-logika.js stBonLama`) mencetak "Bayar bon lama", TERIMA, uang diterima seluruhnya,
+  sisa bon. Nota baru BON → TERIMA = bon lama saja (tunai). Uang diterima kurang dari belanja + bon lama DITOLAK (tidak diam-diam jadi bon baru).
+  Tidak ditawarkan di nota tukar & rinci karcis. Nota dibatalkan → pembayaran bon lamanya TETAP (kabar menyebutnya; hapus di Pelanggan › Bon bila perlu).
+  Penjaga kiriman: catatan ber-`bersamaNota` di kiriman nota = tindakan terima bon.
+- **Kurang bayar receh** (`aturPelanggan().bonRecehBatas`, bawaan Rp20.000, 0 = mati; Pelanggan › Atur): nota yang sisanya ≤ batas TERPILIH SENDIRI di kotak
+  bon lama sampai kasir melepasnya.
+- **Tidak dikerjakan (keputusan owner):** kasir darurat HP tidak diberi kotak bon lama; pembayaran lama tidak ditulis ulang.
+- **Disetujui owner 16 Des 2026** (sesudah dijelaskan dengan contoh): nota dibatalkan TIDAK membatalkan bayar bon lamanya; uang kurang dari belanja +
+  bon lama DITOLAK (kurangnya tetap di nota lama, bukan bon baru); nota baru BON + bon lama → laci menerima bon lama saja; catatan susulan tidak mencetak
+  bukti sendiri; batas mundur karyawan dijaga aplikasi (server menjaga bulan). Pemeriksaan kedua lewat agen DITUNDA owner ke perburuan bug berikutnya.
+- Uji: `alat-uji/uji_bayar_bon.py` (+ `--kontrol`), `periksa_rules.py` (v31 + kontrol), `uji_rules_emulator.py` (bagian V31 — emulator sungguhan di runner).

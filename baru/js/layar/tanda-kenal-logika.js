@@ -31,6 +31,9 @@ export const TK_AWALAN_SJ = 'MIQ:J:';
 export const TK_QR_WA_MAKS = 106;
 // tautan WhatsApp yang dicetak toko: kunci di belakang '#' — t/g/i = kunci nota (bentuk tkQrNota tanpa awalan), j = id surat jalan
 const WA_TAUTAN = /^https?:\/\/(?:wa\.me|api\.whatsapp\.com)\/[^#\s]*#([tgij]):(.+)$/;
+// owner 16 Des 2026 (bayar bon yang rapi): QR struk BON & bukti bayar = tautan halaman cek bon '…/bon.html#k=<kode>' (+ '&t:<kunci nota>' di struk bon — tablet
+// membuka notanya seperti dulu; halaman cek bon mengabaikannya)
+const BON_TAUTAN = /^https?:\/\/[^\s#]+\/bon\.html#k=([A-Za-z0-9]{20,64})((?:&[^\s]*)?)$/;
 /** Nomor WhatsApp toko → bentuk wa.me (62…, angka saja). 0858… · +62 858-… · 62858… · 858… diterima; '' = bukan nomor yang bisa dipakai. */
 export function tkWaNomor(teks) {
   const d = String(teks === undefined || teks === null ? '' : teks).trim().replace(/[\s.()-]/g, '').replace(/^\+/, '');
@@ -69,11 +72,14 @@ export function tkQrSJ(sj, o, lembar) {
 
 /** Hasil scan → { jenis: 'nota', kunci: { trxId } | { grupNota } | { id } } · { jenis: 'sj', id } (surat jalan) · { jenis: 'rusak', kode } (berawalan
  *  QR toko tapi tidak utuh) · { jenis: 'lain', kode } (bukan QR toko: barcode kemasan, tautan lain, dsb.) · null (kosong).
+ *  Tautan cek bon (owner 16 Des 2026): berkunci nota → { jenis: 'nota', kunci, bon: <kode> }; tanpa kunci nota (bukti bayar, struk sisa bon) → { jenis: 'bon', kode }.
  *  Tautan WhatsApp toko (tkQrStruk / tkQrSJ) dibaca dari kunci di belakang '#'. Kunci selalu TEKS — notaDari membandingkan sebagai teks. */
 export function tkUraiPindai(teks) {
   const t = String(teks === undefined || teks === null ? '' : teks).trim();
   if (!t) return null;
   const wa = WA_TAUTAN.exec(t);
+  const bn = BON_TAUTAN.exec(t);
+  if (bn) { const e = /&([tgi]):([^&\s]+)/.exec(bn[2] || ''); const u = e ? tkUraiPindai(TK_AWALAN_NOTA + e[1] + ':' + e[2]) : null; return u && u.jenis === 'nota' ? Object.assign({}, u, { bon: bn[1] }) : { jenis: 'bon', kode: bn[1] }; }
   if (wa) { const u = tkUraiPindai(wa[1] === 'j' ? TK_AWALAN_SJ + wa[2] : TK_AWALAN_NOTA + wa[1] + ':' + wa[2]); return u && u.jenis === 'rusak' ? { jenis: 'rusak', kode: t } : u; }
   if (t.indexOf(TK_AWALAN_SJ) === 0) { const id = t.slice(TK_AWALAN_SJ.length); return id && CETAK.test(id) && t.length <= TK_PANJANG_MAKS ? { jenis: 'sj', id } : { jenis: 'rusak', kode: t }; }
   if (t.indexOf(TK_AWALAN_NOTA) !== 0) return { jenis: 'lain', kode: t };

@@ -13,6 +13,8 @@ import * as PK from '../inti/perangkat.js';   // paket S1 (19 Nov 2026): lampu C
 import * as PR from '../inti/printer.js';   // T1 (16 Nov 2026): printer USB tablet kasir — aplikasi CPad / WebUSB; tanpa printer = dialog cetak
 import * as TK from './tanda-kenal-logika.js';
 import * as SP from './pindai-logika.js';
+import * as BO from './bon-logika.js';   // owner 16 Des 2026: bon lama dibayar sekalian dengan nota (bnSekalian)
+import * as BP from './bon-publik-logika.js';   // owner 16 Des 2026 (bayar bon yang rapi): QR struk bon = halaman cek bon pelanggannya
 import * as CP from './cap-logika.js';
 import * as AB from './ambil-logika.js';   // owner 26 Nov 2026: karcis ambil nanti (rules v23)   // owner 26 Nov 2026: cap langganan   // owner 26 Nov 2026 (QR satu pintu): keadaan nota menurut data saat struknya di-scan
 // owner 26 Nov 2026 (label & kedaluwarsa): label kemasan LENGKAP (kelas mutu, berat bersih, nama & alamat toko, tanggal kemas, baik dipakai sebelum) + label tanggal masuk
@@ -82,6 +84,10 @@ export function pasangLayarJual(akar, opsi) {
   const SB = () => Object.assign({}, K.baca(), { batasBaris: batasBarisNota(opsi.akun ? opsi.akun() : null), batasDok: batasDokumenKirim(opsi.akun ? opsi.akun() : null), tembusBoleh: !bukanOwner(opsi.akun ? opsi.akun() : null) });   // putaran 31b: hanya owner boleh jual dulu tandai dicocokkan
   // owner 7 Okt (JS2-C): batas nego per orang — akun yang masuk & kisi nego-nya ikut ke logika nego (tawar, bangun ulang baris bernego, minta owner)
   // tinjauan 7 Okt: + bisa-tidaknya MINTA OWNER dari perangkat ini (server) — kalimat nego menyebut jalan keluar yang sungguh ada
+  // owner 16 Des 2026 (bayar bon yang rapi): BON LAMA DIBAYAR SEKALIAN — hanya pembeli bernama yang masih punya bon terbuka, akun yang boleh terima bon,
+  // bukan nota tukar (uangnya bisa keluar) dan bukan rinci karcis (notanya bertanggal lampau). null = kotaknya tidak ada.
+  const bonLamaKini = (s, t) => { if (!s.pelanggan || s.tukar || s.karcis || !s.keranjang.length || !tombolAkun(opsi.akun ? opsi.akun() : null, 'terimaBon').boleh) return null;
+    const B = BO.bnSekalian(s.sekarang || new Date(), s.pelanggan, s.bonLama, { cara: s.cara, perlu: t.perlu, uang: t.uang }); return B.ada ? B : null; };
   const SBN = () => { const a = opsi.akun ? opsi.akun() : null; return Object.assign(SB(), { negoAkun: a, negoHak: hakAkun(a, 'nego'), negoBisaMinta: !!(bolehMintaOwner(a) || {}).boleh }); };
 
   // 25c (owner 27 Sep): jenis beras juga di Jual — BARIS SARING di atas rak, bukan tata letak baru: urutan rak per ukuran, termurah dulu (desain
@@ -121,6 +127,12 @@ export function pasangLayarJual(akar, opsi) {
     // owner 26 Nov 2026 (karcis ambil nanti, rules v23): saklar di Bayar, daftar titipan, serahkan barang (catatan 'ambil' tambah-saja; stok & uang tidak disentuh)
     ambilNantiSaklar: () => { const s = S(); if (s.antar) return set({ kabar: 'Nota ini diantar — pilih salah satu: diantar atau diambil nanti', kabarAwas: true }); set({ ambilNanti: !s.ambilNanti, kabar: '' }); },
     bukaTitipan: () => set({ lembar: 'titipan', kabar: '' }),
+    // owner 16 Des 2026: pembeli di keranjang punya bon → satu ketukan ke lembar bayar bon orang itu (keranjangnya tetap tersimpan di Jual)
+    bayarBonPembeli: () => { const tb = tombolAkun(opsi.akun ? opsi.akun() : null, 'terimaBon'); if (!tb.boleh) return set({ kabar: tb.kalimat, kabarAwas: true });
+      const k = S().pelanggan ? kunciPelanggan(S().pelanggan) : ''; if (!k || !opsi.bukaBayarBon) return set({ kabar: 'Bayar bon dicatat di layar Pelanggan › Bon', kabarAwas: true }); opsi.bukaBayarBon(k, {}); },
+    // owner 16 Des 2026 (bayar bon yang rapi): tablet di meja = pos terima bon — satu ketukan ke Pelanggan › Bon › "Terima bayar bon" (cari nama → lembar bayar)
+    terimaBayarBon: () => { const tb = tombolAkun(opsi.akun ? opsi.akun() : null, 'terimaBon'); if (!tb.boleh) return set({ kabar: tb.kalimat, kabarAwas: true });
+      if (!opsi.bukaBayarBon) return set({ kabar: 'Bayar bon dicatat di layar Pelanggan › Bon', kabarAwas: true }); opsi.bukaBayarBon(null, null); },
     ambilBuka: ({ trx }) => { const K = AB.abKeadaan(trx); if (!K || K.batal) return set({ kabar: 'Nota ini tidak punya barang titipan', kabarAwas: true }); if (K.habis) return set({ kabar: 'Barang titipan ' + (K.nama || 'nota ini') + ' ' + AB.abKataHabis(K), kabarAwas: true });
       set({ lembar: 'ambil', abTrx: String(trx), abIsi: null, abCatatan: null, kabar: '' }); },   // abIsi = HANYA yang diketik (isian dijaga); kosong = ambil semua sisanya
     ambilKetik: (v, el) => { const o = Object.assign({}, S().abIsi || {}); o[el.dataset.id] = String(v || '').replace(/[^\d,.]/g, '').slice(0, 6); set({ abIsi: o }); },
@@ -199,9 +211,13 @@ export function pasangLayarJual(akar, opsi) {
     // putaran 23: jual dengan bon hanya bila kisi SS2 & server membuka untuk peran ini (karyawan: minta owner) — tombol mati berkata sebabnya
     cara: ({ cara }) => { const tb = cara === 'Kredit' ? tombolAkun(opsi.akun ? opsi.akun() : null, 'jualBon') : { boleh: true }; if (!tb.boleh) return set({ kabar: tb.kalimat, kabarAwas: true }); set(L.pilihCara(S(), cara)); },
     pecahan: ({ n }) => set(L.tambahUang(S(), Number(n))),
-    uangPas: () => set(L.uangPas(S())),
+    uangPas: () => { const s = S(); const B = bonLamaKini(s, L.hitungTagihan(s)); set(B && B.bayar > 0 && !B.tolak ? { uang: B.terima } : L.uangPas(s)); },   // owner 16 Des 2026: PAS = belanja + bon lama
     uangKetik: () => set(L.uangKetik(S())),
     hapusUang: () => set({ uang: 0 }),
+    // ---- bon lama dibayar sekalian (owner 16 Des 2026) ----
+    bonLamaNota: ({ kunci }) => { const s = S(); const B = bonLamaKini(s, L.hitungTagihan(s)); if (!B) return; const p = B.pilih.slice(); const i = p.indexOf(String(kunci)); if (i >= 0) p.splice(i, 1); else p.push(String(kunci));
+      set({ bonLama: { untuk: B.kunci, nota: p, nominal: '', sentuh: true }, uang: 0, kabar: '' }); },   // pilihan berubah → uang diterima diketuk ulang (angka TERIMA berubah)
+    bonLamaKetik: (v) => { const s = S(); const B = bonLamaKini(s, L.hitungTagihan(s)); if (!B) return; set({ bonLama: { untuk: B.kunci, nota: B.pilih, nominal: String(v || '').replace(/\D/g, '').slice(0, 12), sentuh: true }, uang: 0 }); },
     simpan: async () => aksi.catatNota(false),
     simpanTembus: async () => aksi.catatNota(true),   // putaran 31b: ketukan kedua owner — jual dulu, tandai untuk dicocokkan
     // owner 3 Okt (freeze saat catat nota): "Mencatat…" digambar DULU (satu bingkai), baru nota disusun (±0,2 detik di Mac); ketukan ganda selama
@@ -214,8 +230,16 @@ export function pasangLayarJual(akar, opsi) {
     },
     catatNotaInti: async (tembusYakin) => {
       // tinjauan 7 Okt: SBN — baris yang dipulihkan sesudah muat ulang diputus ulang (nego) dengan akun yang masuk; harga berubah → keranjang diperbarui, nota ditahan
-      const r = L.simpanNota(Object.assign(SBN(), { tembusYakin: tembusYakin === true, dilayani: dilayaniSah() }));   // owner 17 Nov: hanya mode owner, hanya nama yang masih aktif
+      // owner 16 Des 2026 (bon lama dibayar sekalian): dihitung dari keadaan yang SAMA dengan notanya; uang yang diteruskan ke mesin nota = uang diterima
+      // dikurangi bon lama (nota menyimpan uang & kembalian BELANJA-nya; kembaliannya sama). Ditolak di sini = belum ada yang ditulis.
+      const s0 = SBN(); const T0 = L.hitungTagihan(s0); const BL = bonLamaKini(s0, T0);
+      if (BL && BL.tolak) return set({ kabar: BL.tolak, kabarAwas: true });
+      // catatan bayar bon lama = SATU dokumen lagi di kiriman yang sama → batas dokumen nota akun bukan-owner dikurangi satu (0 = owner, tanpa batas)
+      const r = L.simpanNota(Object.assign({}, s0, BL && BL.bayar > 0 ? { uang: BL.uangNota, batasDok: s0.batasDok > 0 ? Math.max(1, s0.batasDok - 1) : s0.batasDok } : {}, { tembusYakin: tembusYakin === true, dilayani: dilayaniSah() }));   // owner 17 Nov: hanya mode owner, hanya nama yang masih aktif
       if (r.tolak) return set(Object.assign({}, r.perbarui || {}, { kabar: r.tolak, kabarAwas: true, tembusTanya: r.perluTembus || null }));
+      if (BL && BL.bayar > 0) { const sb = BO.susunBayarSekalian(s0.sekarang || new Date(), s0.pelanggan, s0.bonLama, { cara: s0.cara, perlu: T0.perlu, uang: T0.uang }, L.waktuSekarang(s0.sekarang || undefined), r.nota.trxId);
+        if (sb.tolak) return set({ kabar: sb.tolak, kabarAwas: true });
+        r.dokumen = r.dokumen.concat(sb.dokumen); r.ringkas += ' · ' + sb.ringkas; r.patch = Object.assign({}, r.patch, { bonLama: null, notaTerakhir: Object.assign({}, r.patch.notaTerakhir, { ringkas: r.ringkas, bonLama: { nominal: sb.bayar, id: sb.dokumen[0].data.id } }) }); }
       const keranjangTadi = S().keranjang.slice(); const uangTadi = S().cara === 'Tunai' ? S().uang : 0;
       // penutup omzet (owner 29 Sep): angka Hari ini SEBELUM nota ini ditahan selama adegan berjalan. Dipasang SEBELUM menulis (tinjauan 29 Sep):
       // Firestore memancarkan snapshot lokal sebelum server mengaku → dulu angka sempat naik, turun lagi, lalu naik saat koin mendarat.
@@ -338,7 +362,8 @@ export function pasangLayarJual(akar, opsi) {
         // kalau yang pertama ditolak server, yang kedua tetap jalan dan layar tetap bilang "dibatalkan")
         const h = await tulisDokumen(p.dokumen, p.hapus, { jejakHapus: 'dicabut bersama nota yang dibatalkan' });
         if (h && h.gagal) return set({ kabar: 'DITOLAK, nota TIDAK dibatalkan: ' + h.pesan, kabarAwas: true });
-        set({ notaTerakhir: null, kabar: kabarKiriman(h, 'Nota dibatalkan — ' + p.jumlah + ' baris ditandai dibatalkan (tidak dihapus)' + (p.hapus.some((x) => x.koleksi === 'retur') ? '; retur tukarnya ikut dicabut (lahir bersama, pergi bersama)' : '')), kabarAwas: false });
+        set({ notaTerakhir: null, kabar: kabarKiriman(h, 'Nota dibatalkan — ' + p.jumlah + ' baris ditandai dibatalkan (tidak dihapus)' + (p.hapus.some((x) => x.koleksi === 'retur') ? '; retur tukarnya ikut dicabut (lahir bersama, pergi bersama)' : '')
+          + (nt && nt.bonLama ? ' · pembayaran BON LAMA ' + RP(nt.bonLama.nominal) + ' yang dicatat bersama nota ini TETAP berlaku — kalau uangnya ikut dikembalikan, hapus di Pelanggan › Bon' : '')), kabarAwas: !!(nt && nt.bonLama) });
       } catch (e) { set({ kabar: 'GAGAL membatalkan: ' + (e && e.message ? e.message : e), kabarAwas: true }); }
     },
     bukaPelanggan: () => set({ lembar: 'pelanggan', cariPelanggan: '' }),
@@ -428,7 +453,8 @@ export function pasangLayarJual(akar, opsi) {
     scanBayar: () => { const n = notaStruk(); const K = n ? SP.spKeadaanNota(n.nota, S().sekarang || new Date()) : null; if (!K || !K.bayar) return;
       const tb = tombolAkun(opsi.akun ? opsi.akun() : null, 'terimaBon'); if (!tb.boleh) return set({ kabar: tb.kalimat, kabarAwas: true });
       if (!opsi.bukaBayarBon) return set({ kabar: 'Bayar bon dicatat di layar Pelanggan › Bon', kabarAwas: true });
-      opsi.bukaBayarBon(K.bayar.orang, { nominal: K.bayar.nominal, faktur: K.bayar.faktur.slice(), catatan: K.bayar.catatan }); },
+      // owner 16 Des 2026 (bayar menunjuk nota): nota struk itu terpilih di lembar bayar (kunci nota = grupNota dulu, seperti buku bon)
+      opsi.bukaBayarBon(K.bayar.orang, { nominal: K.bayar.nominal, faktur: K.bayar.faktur.slice(), catatan: K.bayar.catatan, nota: ['n:' + String(n.nota.grupNota || n.nota.trxId || n.nota.id)] }); },
     strukKertas: ({ mm }) => set({ strukKertas: Number(mm) }),
     strukSertakan: ({ nama }) => { const kini = Object.assign({}, ST.stAtur().sertakan, S().strukSertakan || {}); const t = Object.assign({}, S().strukSertakan || {}); t[nama] = !kini[nama]; set({ strukSertakan: t }); },
     kirimWa: () => { const n = notaStruk(); if (!n) return; const st = ST.susunStruk(n.nota, n.atur, n.pilih); const w = bukaWa(st.wa);
@@ -465,7 +491,12 @@ export function pasangLayarJual(akar, opsi) {
   // `mencetak` = saat cetakan yang sedang ditunggu dimulai (0 = tidak ada); sesudah PK.BATAS_SIBUK_MS dianggap selesai supaya tombol tidak macet.
   let mencetak = 0;
   // owner 26 Nov 2026 (QR satu pintu): isi QR struk — nomor WhatsApp toko dari setelan struk + nomor nota pendek & tanggal yang SAMA dengan tulisan struknya
-  const qrStruk = (nota) => TK.tkQrStruk(nota, { wa: ST.stAtur().kop.wa, no: ST.stNoNota(nota), tgl: nota && nota.tanggal });
+  // owner 16 Des 2026 (bayar bon yang rapi): struk BON bernama → QR = halaman cek bon orang itu (rincian & riwayat), dengan kunci nota di ekornya supaya
+  // tablet tetap membuka notanya; halaman cek bonnya belum dikenal perangkat ini / struk tunai → QR WhatsApp toko seperti dulu
+  const dasarTautan = () => { try { return new URL('.', location.href).href; } catch (e) { return ''; } };
+  const qrStruk = (nota) => { const wa = TK.tkQrStruk(nota, { wa: ST.stAtur().kop.wa, no: ST.stNoNota(nota), tgl: nota && nota.tanggal });
+    if (!nota || nota.cara !== 'Kredit' || !nota.nama) return wa; const D = BP.bpUntuk(nota.nama); if (!D) return wa;
+    const k = TK.tkQrNota(nota); return BP.bpQr(D.id, dasarTautan(), opsi.proyekId ? opsi.proyekId() : '', k ? k.slice(TK.TK_AWALAN_NOTA.length) : '', TK.TK_QR_WA_MAKS) || wa; };
   // Kabar gagal cetak tidak boleh hidup lebih lama dari gagalnya: begitu struk berikutnya SUNGGUH keluar, kabar gagal yang masih terpampang dibuang.
   let kabarGagal = '';
   const kabariGagal = (teks) => { kabarGagal = teks; set({ kabar: teks, kabarAwas: true }); };
@@ -982,9 +1013,10 @@ export function pasangLayarJual(akar, opsi) {
             <div class="kaca-btn" data-aksi="bukaTandaKenal" data-k="tb-tanda-kenal">Label &amp; kartu</div>
             ${(() => { const n = AB.abDaftar().length; return h`<div class="kaca-btn ${n ? 'aktif' : ''}" data-aksi="bukaTitipan" data-k="tb-titipan">Titipan${n ? ' · ' + n : ''}</div>`; })()}
             <div class="kaca-btn" data-aksi="pembeliLain">Pembeli lain</div>
+            <div class="kaca-btn" data-aksi="terimaBayarBon" data-k="tb-terima-bon">Terima bayar bon</div>
           </div>
           ${(() => { const TP = s.pelanggan ? L.tingkatPembeli(s.pelanggan, s.sekarang) : null; return TP ? h`<div class="pita-info emas tingkat-pita" data-k="tg-${kunciPelanggan(s.pelanggan)}">Harga ${TP.nama} untuk ${ntTampil(s.pelanggan)} · ${TP.teks}</div>` : ''; })()}
-          ${info && info.sisa > 0 ? h`<div class="ket">Bon ${ntTampil(s.pelanggan)} sekarang ${RP(info.sisa)} · biasa belanja ${RP(info.rataBulanan)}/bulan</div>` : info && info.lebih > 0 ? h`<div class="ket awas-teks" data-k="jl-lebih">${ntTampil(s.pelanggan)}: ${kalimatLebih({ uang: info.lebihUang, hapus: info.lebihHapus })}. ${info.lebihHapus > 0.5 ? 'Nota Kredit atas nama ini ikut dipotong dari sisa di bawah nol itu — balik dulu hapus bukunya.' : 'Nota Kredit atas nama ini memakai kelebihan itu lebih dulu.'}</div>` : ''}
+          ${info && info.sisa > 0 ? h`<div class="ket" data-k="jl-bon-pembeli">Bon ${ntTampil(s.pelanggan)} sekarang ${RP(info.sisa)} · biasa belanja ${RP(info.rataBulanan)}/bulan · <span class="tautan" data-aksi="bayarBonPembeli">terima bayar bon</span></div>` : info && info.lebih > 0 ? h`<div class="ket awas-teks" data-k="jl-lebih">${ntTampil(s.pelanggan)}: ${kalimatLebih({ uang: info.lebihUang, hapus: info.lebihHapus })}. ${info.lebihHapus > 0.5 ? 'Nota Kredit atas nama ini ikut dipotong dari sisa di bawah nol itu — balik dulu hapus bukunya.' : 'Nota Kredit atas nama ini memakai kelebihan itu lebih dulu.'}</div>` : ''}
           ${info && info.pesanan && info.pesanan.length && !s.pesananId ? h`<div class="pita-info" data-aksi="bukaPesanan" data-saring="${s.pelanggan}" style="cursor: pointer;">${info.pesanan.length} pesanan ${ntTampil(s.pelanggan)} belum tuntas — ketuk untuk melihat / mencatat jualnya</div>` : ''}
           <div class="bulat"></div>
           <div class="total"><span class="label">Subtotal</span><span class="n" style="font-size: 16px;">${RP(t.subtotal)}</span></div>
@@ -1377,7 +1409,7 @@ export function pasangLayarJual(akar, opsi) {
     if (s.lembar === 'titipan') return gambarTitipan(s, L1, muncul, kepala);   // owner 26 Nov 2026: karcis ambil nanti
     if (s.lembar === 'ambil') return gambarAmbil(s, L1, muncul, kepala);
     if (s.lembar === 'bayar') {
-      const tolak = L.alasanTolak(s);
+      const tolak = L.alasanTolak(s); const bl = bonLamaKini(s, t);   // owner 16 Des 2026: bon lama dibayar sekalian
       const bonN = L.bonKeranjang(s, t); const kunciKredit = bonN > 0 && s.keranjang.length && s.pelanggan ? L.alasanKunciKredit(s, bonN) : null;   // B2: bayar kurang ikut batas
       return h`${L1}<div class="lembar ${muncul}" data-k="lembar-${s.lembar}">
         ${kepala('Bayar', s.keranjang.length + ' barang' + (s.pelanggan ? ' · ' + s.pelanggan : ''))}
@@ -1392,8 +1424,8 @@ export function pasangLayarJual(akar, opsi) {
           <div class="label">Uang yang diterima — ketuk lembarannya</div>
           <div class="pecahan">${L.PECAHAN.map((p) => h`<div class="kaca-btn" data-aksi="pecahan" data-n="${p}">${p >= 1000 ? p / 1000 + ' rb' : p}</div>`)}<div class="kaca-btn aktif" data-aksi="uangPas">PAS</div></div>
           <div class="total"><span class="label">diterima ${t.uang ? h`<span class="ket" style="text-decoration: underline; cursor: pointer;" data-aksi="hapusUang">hapus</span>` : ''}</span><span class="n" style="font-size: 20px;" data-gulir="${t.uang}">${RP(t.uang)}</span></div>
-          ${t.kembalian ? h`<div class="total" data-k="kembalian"><span class="label">Kembalian</span><span class="n" style="font-size: 20px;" data-gulir="${t.kembalian}">${RP(t.kembalian)}</span></div>` : ''}
-          ${t.sisaJadiBon ? h`<div class="pita-info awas">kurang ${RP(t.kurang)} — sisanya jadi bon atas nama ${s.pelanggan ? ntTampil(s.pelanggan) : '… (pilih nama pembelinya)'}. Yang kurang dicatat di buku bon, bukan ditolak, bukan dianggap lunas.</div>` : ''}
+          ${(bl && bl.bayar > 0 ? bl.kembalian : t.kembalian) ? h`<div class="total" data-k="kembalian"><span class="label">Kembalian</span><span class="n" style="font-size: 20px;" data-gulir="${bl && bl.bayar > 0 ? bl.kembalian : t.kembalian}">${RP(bl && bl.bayar > 0 ? bl.kembalian : t.kembalian)}</span></div>` : ''}
+          ${t.sisaJadiBon && !(bl && bl.bayar > 0) ? h`<div class="pita-info awas">kurang ${RP(t.kurang)} — sisanya jadi bon atas nama ${s.pelanggan ? ntTampil(s.pelanggan) : '… (pilih nama pembelinya)'}. Yang kurang dicatat di buku bon, bukan ditolak, bukan dianggap lunas.</div>` : ''}
 ` : ''}
         ${s.cara === 'Transfer' ? h`<div class="pita-info" data-k="pita-transfer">Transfer = angka persis, masuk rekening usaha tanpa potongan — dicocokkan dengan mutasi rekening saat tutup hari.</div>` : ''}
         ${s.cara === 'QRIS' ? h`<div class="pita-info">QRIS = angka persis, tidak dibulatkan. Yang masuk rekening sudah dipotong MDR — catatan toko, tidak dicetak di struk.</div>` : ''}
@@ -1402,6 +1434,7 @@ export function pasangLayarJual(akar, opsi) {
         ${!kunciKredit && bonN > 0 && s.pelanggan && FK.fkUsaha(s.pelanggan) ? h`<div class="ket" data-k="faktur-akan">jadi FAKTUR · jatuh tempo ${tanggalPendek(FK.fkTambahHari(hariIniIso(s.sekarang || new Date()), FK.fkTempo(s.pelanggan).hari))} · tempo ${FK.fkTempoTeks(FK.fkTempo(s.pelanggan))}</div>` : ''}
         ${s.kreditDibuka && s.cara === 'Kredit' ? h`<div class="ket">kredit dibuka sekali oleh owner — nota membawa tanda kreditDibukaOwner</div>` : ''}
         <div class="kaca-btn" data-aksi="bukaPelanggan">${s.pelanggan ? ntTampil(s.pelanggan) : 'Nama pembeli'}</div>
+        ${bl ? gambarBonLama(s, t, bl) : ''}
         ${(() => { const C = s.pelanggan ? CP.capHitung(s.pelanggan) : null; if (!C) return '';   // owner 26 Nov 2026: cap langganan (cap-logika.js) — hadiahnya diberikan lewat jalan biasa, nota ini ditandai
           return h`<div class="ket" data-k="cap-bayar">${CP.capTeksBayar(C, Math.max(0, t.total))}</div>${C.tersedia > 0 || s.capTukar ? h`<div class="kaca-btn ${s.capTukar ? 'aktif' : ''}" data-aksi="capTandai" data-k="cap-tandai">${s.capTukar ? 'Hadiah cap DIBERIKAN di nota ini — ketuk untuk batal' : 'Tandai: hadiah cap diberikan di nota ini'}${C.hadiah ? ' · ' + C.hadiah : ''}</div>` : ''}`; })()}
         ${(() => { const ada = s.keranjang.some((b) => b.trx && (b.trx.jenis === 'karung' || b.trx.jenis === 'kemasan') && !b.trx.penggantiRetur); if (!ada || s.antar || s.tukar) return '';   // owner 26 Nov 2026: karcis ambil nanti
@@ -1410,7 +1443,7 @@ export function pasangLayarJual(akar, opsi) {
         ${akunOwner() ? h`<div class="label">Dilayani</div><div class="bendera" data-k="dilayani">${[''].concat(daftarPelayan()).map((nm) => h`<span class="pil ${dilayaniSah() === nm ? 'nyala' : ''}" data-aksi="pilihDilayani" data-n="${nm}" data-k="dl-${nm || 'owner'}">${nm || namaOwner()}</span>`)}</div>${daftarPelayan().length ? '' : h`<div class="ket">Belum ada karyawan aktif — atur di Uang › Orang & upah.</div>`}` : ''}
         ${L.perluYakinLebih(s) ? h`<div class="kaca-btn awas" data-aksi="tkYakinLebih" data-k="tk-yakin-lebih">nilainya memang berubah</div>` : ''}
         ${pitaTolak(s, 'bayar')}${s.tembusTanya && s.tembusTanya.length && s.keranjang.length ? h`<div class="kaca-btn awas" data-aksi="simpanTembus" data-k="tembus-bayar">JUAL DULU, TANDAI</div>` : ''}
-        <div class="utama ${tolak ? 'redup' : ''}" data-aksi="simpan">${tolak || 'CATAT NOTA · ' + RP(t.total) + (t.muka > 0 ? ' (bayar sekarang ' + RP(t.perlu) + ')' : '')}</div>
+        <div class="utama ${tolak || (bl && bl.tolak) ? 'redup' : ''}" data-aksi="simpan" data-k="catat-nota">${tolak || (bl && bl.tolak) || (bl && bl.bayar > 0 ? 'CATAT · TERIMA ' + RP(bl.terima) : 'CATAT NOTA · ' + RP(t.total) + (t.muka > 0 ? ' (bayar sekarang ' + RP(t.perlu) + ')' : ''))}</div>
         <div class="ket" style="text-align: center;">${sumber.jenis === 'cadangan' ? 'SIMULASI — tidak ke Firestore' : 'masuk ke koleksi penjualan yang sama dengan sistem lama; bisa dibatalkan ' + L.BATAS_URUNGKAN_DETIK + ' detik sesudahnya'}</div>
         ${s.cara === 'Tunai' ? h`<div class="bulat"></div><div class="ket">atau ketik nominal uang yang diterima:</div><div class="angka" style="font-size: 20px;">${s.ketik ? RP(L.angkaKetik(s.ketik)) : 'Rp0'}</div>${tuts('uangKetik', 'PAKAI NOMINAL INI')}` : ''}
       </div>`;
@@ -1529,6 +1562,23 @@ export function pasangLayarJual(akar, opsi) {
     return '';
   }
   // owner 26 Nov 2026 (karcis ambil nanti, rules v23): daftar titipan pembeli & lembar serahkan barang
+  // owner 16 Des 2026 (bayar bon yang rapi): BON LAMA · BAYAR SEKALIAN — nota lama pembeli ini yang masih terbuka; yang dicentang ikut dibayar di nota ini
+  // (satu angka TERIMA, satu struk). Nota "kurang bayar" (sisa ≤ batas setelan owner) tercentang sendiri sampai kasir mengubahnya.
+  function gambarBonLama(s, t, bl) {
+    const th = hariIniIso(s.sekarang || new Date()).slice(0, 4); const I = s.bonLama && s.bonLama.untuk === bl.kunci ? s.bonLama : {}; const MAKS = 10;
+    const tampil = bl.nota.filter((x, i) => i < MAKS || x.pilih); const lain = bl.nota.length - tampil.length;
+    return h`<div data-k="bon-lama">
+      <div class="label">Bon lama ${ntTampil(s.pelanggan)} · ${RP(bl.total)} — ketuk nota yang dibayar sekalian</div>
+      <div class="tombol-baris" style="flex-wrap: wrap;">${tampil.map((x) => h`<div class="kaca-btn ${x.pilih ? 'aktif' : ''}" data-aksi="bonLamaNota" data-kunci="${x.kunci}" data-k="bl-${x.kunci}">${x.pilih ? '✓ ' : ''}${BO.bnHariTgl(x.tanggal, th)} · ${RP(x.sisa)}${x.receh ? ' · kurang bayar' : ''}</div>`)}</div>
+      ${lain > 0 ? h`<div class="ket">+ ${lain} nota lain — bayar dari Pelanggan › Bon</div>` : ''}
+      ${bl.pilih.length ? h`
+        <div class="ket">Bon lama yang dibayar (Rp) — kosong = persis nota yang diketuk (${RP(bl.sisaPilih)})</div>
+        <input class="ketik-nama" id="blNominal" type="text" inputmode="numeric" placeholder="${bl.sisaPilih}" value="${I.nominal || ''}" data-ketik="bonLamaKetik" data-k="bl-nominal">
+        <div class="total" data-k="bl-terima"><span class="label">TERIMA</span><span class="n">${RP(bl.terima)}</span></div>
+        <div class="ket" data-k="bl-sisa">${s.cara === 'Kredit' ? 'tunai · bon lama saja (belanja ini jadi bon)' : 'belanja ' + RP(bl.belanja) + ' + bon lama ' + RP(bl.bayar)} · ${bl.sisaBaru > 0 ? 'sisa bon lama sesudah ini ' + RP(bl.sisaBaru) : 'bon lama LUNAS sesudah ini'}${bl.otomatis ? ' · nota kurang bayar sampai ' + RP(bl.batas) + ' terpilih sendiri (aturan owner) — ketuk untuk melepas' : ''}</div>` : h`<div class="ket" data-k="bl-kosong">belum ada yang diketuk — nota ini tidak membayar bon lama</div>`}
+      ${bl.tolak ? h`<div class="pita-info awas" data-k="bl-tolak">${bl.tolak}</div>` : ''}
+    </div>`;
+  }
   function gambarTitipan(s, L1, muncul, kepala) {
     const D = AB.abDaftar();
     return h`${L1}<div class="lembar ${muncul}" data-k="lembar-titipan">${kepala('Titipan pembeli', D.length ? D.length + ' nota — sudah dibayar, barangnya masih di toko' : 'tidak ada barang titipan')}
@@ -1721,11 +1771,21 @@ export function pasangLayarJual(akar, opsi) {
   gambar(); gulirkan(akar, RP);
   // paket S2a (19 Nov 2026): scanner tablet saat layar Jual di depan (app.js yang memanggil). QR struk toko → lembar struk nota itu terbuka
   // (cetak ulang, WhatsApp, retur dari lembar yang sama). Kode lain = barcode barang (paket S2b, pindaiBarcode).
+  // owner 16 Des 2026 (bayar bon yang rapi): QR bukti bayar / struk sisa bon = kode halaman cek bon → Pelanggan › Bon orang itu, lembar bayar terbuka.
+  // Kodenya tidak dikenal perangkat ini (tautan dicabut, atau akun ini belum boleh membaca daftar cek bon) → dikatakan, tidak menebak orangnya.
+  function pindaiBon(kode) {
+    const D = BP.bpSemua().find((d) => String(d.id) === String(kode));
+    if (!D) { lampu('lampuAsing'); return set({ kabar: 'QR ini halaman cek bon pelanggan, tapi kodenya tidak dikenal perangkat ini (tautannya sudah dicabut, atau akun ini belum boleh membaca daftar cek bon) — buka Pelanggan › Bon dan cari namanya', kabarAwas: true }); }
+    const tb = tombolAkun(opsi.akun ? opsi.akun() : null, 'terimaBon'); if (!tb.boleh) return set({ kabar: tb.kalimat, kabarAwas: true });
+    if (!opsi.bukaBayarBon) return set({ kabar: 'Bayar bon dicatat di layar Pelanggan › Bon', kabarAwas: true });
+    lampu('lampuKenal'); opsi.bukaBayarBon(D.kunci, {});
+  }
   function pindai(teks) {
     const u = TK.tkUraiPindai(teks); if (!u || terkunci()) return;
     if (u.jenis === 'lain') return pindaiBarcode(u.kode);
     if (u.jenis === 'rusak') { lampu('lampuAsing'); return set({ kabar: 'QR struk tidak terbaca utuh — scan ulang, atau cari notanya di Riwayat', kabarAwas: true }); }
     if (u.jenis === 'sj') return pindaiSJ(u.id);   // owner 26 Nov 2026 (QR satu pintu): lembar surat jalan
+    if (u.jenis === 'bon') return pindaiBon(u.kode);   // owner 16 Des 2026: bukti bayar bon / struk sisa bon → lembar bayar orang itu
     if (!TK.tkLembarBolehDiganti(S().lembar)) return set({ kabar: 'Struk ter-scan, tapi lembar ini masih terbuka — tutup dulu, lalu scan lagi', kabarAwas: true });
     if (!ST.notaDari(u.kunci)) return set({ kabar: 'Nota dari struk ini tidak ada di data perangkat ini — mungkin nota lama yang sudah ditutup bukunya', kabarAwas: true });
     lampu('lampuKenal');

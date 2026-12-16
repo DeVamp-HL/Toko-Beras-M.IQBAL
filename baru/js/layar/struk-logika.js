@@ -204,6 +204,12 @@ export function stPakaiLebih(r, nota, bb) {
   }, 0);
   return sebelum < LEBIH_AMBANG ? Math.min(-sebelum, Math.max(0, (nota.total || 0) - ((bb && bb.nominal) || 0))) : 0;
 }
+/** Bon LAMA yang dibayar sekalian dengan nota ini (layar Jual, owner 16 Des 2026): catatan bayar bon ber-bersamaNota = trxId nota. null = tidak ada. */
+export function stBonLama(nota) {
+  if (!nota || nota.trxId === undefined || nota.trxId === null || String(nota.trxId) === '') return null;
+  const t = (ambilPiutangMutasi() || []).filter((m) => m && m.tipe === 'bayar' && m.bersamaNota !== undefined && m.bersamaNota !== null && String(m.bersamaNota) === String(nota.trxId));
+  const n = t.reduce((a, m) => a + (Number(m.nominal) || 0), 0); return n > 0 ? { nominal: n, cara: bakuCaraBayar(t[0].caraBayar), id: t.map((m) => m.id) } : null;
+}
 export function bayarSaatBeli(nota) {
   if (!nota || nota.cara !== 'Kredit') return null;
   const semua = (ambilPiutangMutasi() || []).filter((m) => m && m.tipe === 'bayar');
@@ -294,6 +300,7 @@ export function susunStruk(nota, atur, pilih) {
   let sisaBon = null, sisaBonPer = null, dibayarBeli = null, sisaNota = null, lebihBayar = 0;
   // JLC-1: nota sebagian yang dibayar saat beli atas total penuhnya — sisa nota ini tidak tercetak minus (kelebihannya ada di "Sisa bon")
   const sisaDari = (x) => (nota.sebagian ? Math.max(0, x) : x);
+  const bonLama = stBonLama(nota);   // owner 16 Des 2026: bon lama yang dibayar sekalian dengan nota ini
   if (nota.cara === 'Kredit') {
     // audit 39b no. 8: uang yang diterima di meja ikut tercetak; TOTAL = dibayar saat beli + sisa nota ini (menutup)
     const bb = bayarSaatBeli(nota); if (bb && bb.nominal > 0) { dibayarBeli = bb.nominal; sisaNota = sisaDari(nota.total - bb.nominal); }
@@ -324,6 +331,7 @@ export function susunStruk(nota, atur, pilih) {
     // ulang kemudian tidak berbunyi "belum dibayar" + "Sisa bon Rp0" tanpa keterangan
     // sisaBonPer menempel di baris angkanya: Pusat Dokumen (laporan-logika dokumenKecil 'nota') hanya memakai baris yang berangka, jadi tanggal
     // saldo ikut ke label barisnya di sana (tinjauan 30 Sep: tanpa ini cetak ulang lewat Dokumen kehilangan tanggalnya)
+    if (bonLama) baris('Bayar bon lama' + (bonLama.cara !== 'Tunai' ? ' · ' + bonLama.cara : ''), RP(bonLama.nominal), { jenis: 'bayar' });   // owner 16 Des 2026: dibayar sekalian nota ini
     if (S.bon && nota.nama) { const r = hitungPiutang().find((x) => x.kunci === kunciPelanggan(nota.nama)); sisaBon = r ? Math.max(0, r.sisa) : 0; sisaBonPer = (pilih && pilih.kini) || hariIniIso();
       // no. 4: saldo NEGATIF (pembayaran melebihi bon) dulu tercetak "Sisa bon Rp0" — kini disebut kelebihan bayar; sisaBon tetap 0 (tidak ada bon).
       // B1: yang dicetak untuk pembeli hanya bagian UANG (bayar melebihi semua bon); hapus buku yang ternyata dibayar bukan uangnya → "Sisa bon Rp0".
@@ -334,7 +342,12 @@ export function susunStruk(nota, atur, pilih) {
     // tidak sama dengan TOTAL, total saat beli tercetak di atasnya supaya struk tetap menutup (tanpa ini terbaca seolah toko masih berutang kembalian).
     const dibayarMeja = nota.uangDiterima - (nota.kembalian || 0);
     if (nota.sebagian && nota.uangDiterima > 0 && Math.abs(dibayarMeja - nota.total) >= 1 && nota.totalSaatBeli > 0 && Math.abs(nota.totalSaatBeli - nota.total) >= 1) baris('Total saat beli', RP(nota.totalSaatBeli), { jenis: 'bayar' });
-    if (nota.uangDiterima > 0) { baris('Uang diterima', RP(nota.uangDiterima), { jenis: 'bayar' }); if (nota.kembalian > 0) baris('Kembali', RP(nota.kembalian), { jenis: 'bayar' }); }
+    // owner 16 Des 2026 (bon lama dibayar sekalian): belanja + bon lama = TERIMA; uang yang diterima di meja mencakup keduanya (nota hanya menyimpan bagian
+    // belanjanya, kembaliannya sama); sisa bon orang itu saat struk disusun ikut tercetak
+    if (bonLama) { baris('Bayar bon lama' + (bonLama.cara !== nota.cara ? ' · ' + bonLama.cara : ''), RP(bonLama.nominal), { jenis: 'bayar' }); if (!nota.sebagian && nota.berlaku) baris('TERIMA', RP(nota.total + bonLama.nominal), { tebal: true, jenis: 'bayar' }); }
+    if (nota.uangDiterima > 0) { baris('Uang diterima', RP(nota.uangDiterima + (bonLama ? bonLama.nominal : 0)), { jenis: 'bayar' }); if (nota.kembalian > 0) baris('Kembali', RP(nota.kembalian), { jenis: 'bayar' }); }
+    if (bonLama && S.bon && nota.nama) { const r = hitungPiutang().find((x) => x.kunci === kunciPelanggan(nota.nama)); sisaBon = r ? Math.max(0, r.sisa) : 0; sisaBonPer = (pilih && pilih.kini) || hariIniIso();
+      baris('Sisa bon ' + ntTampil(nota.nama), RP(sisaBon), { sisaBonPer, jenis: 'bayar' }); baris('  per ' + formatTanggal(sisaBonPer), '', { jenis: 'catatan' }); }
   }
   // owner 26 Nov 2026 (cap langganan, cap-logika.js): cap pembeli bernama SAAT struk disusun (seperti sisa bon) — hanya bila owner sudah memulai cap
   if (nota.nama && (nota.berlaku || nota.sebagian)) { const C = capHitung(nota.nama); if (C) baris(capTeks(C), '', { jenis: 'catatan' }); }

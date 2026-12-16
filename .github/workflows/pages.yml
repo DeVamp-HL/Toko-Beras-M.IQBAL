@@ -340,6 +340,9 @@ jobs:
       - name: "Karcis ambil nanti & cek bon dari HP (owner 26 Nov 2026, rules v23): titipan karung & kemasan ikut kiriman nota, serahkan sebagian (melebihi sisa / pecahan ditolak), nota dibatalkan = gugur, diarsip = tetap; kode cek bon acak merata, ringkasan = buku bon, tulis ulang hanya yang berubah, cabut = hapus; bon.html CSP ketat, bonPublik tanpa atribusi penulis (kotak pasir + statis + kontrol)"
         if: matrix.bagian == 3
         run: python3 alat-uji/uji_ambil_bon.py && python3 alat-uji/uji_ambil_bon.py --kontrol
+      - name: "Bayar bon yang rapi (owner 16 Des 2026, rules v31): pembayaran menunjuk nota (pilihan kasir menang, pas satu nota ditunjuk sendiri, dua nota tidak ditebak), catatan susulan (uang diterima kemarin, batas mundur karyawan = setelan owner), penjaga kembar dua ketukan, bukti bayar & struk sisa bon, tautan cek bon lahir sendiri + QR struk bon, penjaga kiriman ringkasan dari tablet + kontrol"
+        if: matrix.bagian == 3
+        run: python3 alat-uji/uji_bayar_bon.py && python3 alat-uji/uji_bayar_bon.py --kontrol
       - name: "Pondasi (owner 24 Nov 2026): delapan lampu pondasi toko — utang ÷ harta, bon yang segera jatuh tempo vs uang toko, uang cukup berapa hari biaya, hasil atas harta & modal, ambil pribadi vs laba, laju tumbuh (omzet naik ditopang utang = merah), porsi pemasok terbesar, prakiraan 30 hari; hanya membaca fungsi sumber layar lain (tanpa rumus uang baru), ambang kebijakan milik owner (mati = tanpa warna), belum bisa dihitung DISEBUT, Dasbor = angka yang sama; disiplin dalam; paket kedua: kuartal K1–K4 = Σ tiga bulan (Σ kuartal = tahun, kuartal tidak utuh ditandai), kekayaan akhir bulan/kuartal dari hitungan tutup hari, lama kirim & gerak harga beli pemasok, skenario omzet turun & pola hari, nota · nego · selisih laci per orang, modal = posisi toko saat sistem mulai mencatat; PR B: target per kuartal (laju hari, satu pintu tulis setelan), rapor kuartal berkop, pengingat target kuartal; PR C: buku pegangan (bab per peran, satu dokumen, owner menulis · staf membaca — rules v20) (kotak pasir + kontrol)"
         if: matrix.bagian == 3
         run: python3 alat-uji/uji_pondasi.py && python3 alat-uji/uji_pondasi.py --kontrol
@@ -592,7 +595,9 @@ jobs:
   # uji peramban + kontrolnya di dalam `uji`, pekerjaan itu melewati batas 10 menitnya (PR #41: dihentikan di kontrol antrean kasir
   # sesudah uji utamanya lulus 60/60). Dipisah supaya batas waktu tiap pekerjaan tetap berarti dan Pages tetap menunggu keduanya.
   uji-peramban:
-    runs-on: macos-latest
+    # 17 Des 2026 (owner): mesin Mac TERBARU, ditulis jelas (macOS 26 arm64 = isi macos-latest per Des 2026). Sempat dicoba macos-15 — antrean GitHub
+    # malam itu penuh di semua jenis Mac, jadi bukan soal jenis mesin.
+    runs-on: macos-26
     timeout-minutes: 60
     # 22 Nov 2026: empat uji Chrome dibagi DUA job paralel (dulu berurutan ±12 menit): 1 = tirai + antrean kasir (±6½ mnt), 2 = katalog + salinan (±5½ mnt)
     strategy:

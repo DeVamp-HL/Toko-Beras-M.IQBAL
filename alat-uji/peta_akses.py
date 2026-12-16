@@ -521,7 +521,10 @@ def periksa_kiriman(src):
     if "const keranjangJual = () => ({ keranjang: opsi.keranjangJual().keranjang, antrean: opsi.keranjangJual().antrean, batasDok: batasDokumenKirim(opsi.akun ? opsi.akun() : null) });" not in S: cacat.append('stok.js: panel isi ulang wadah tidak menerima batas dokumen akun (keranjangJual)')   # 39b no. 21
     # tinjauan 7 Okt: nota dicatat lewat SBN() (= SB() + akun nego, untuk baris yang dipulihkan) — SBN wajib dibangun dari SB() supaya batas baris tetap ikut
     if "return Object.assign(SB(), { negoAkun: a, negoHak: hakAkun(a, 'nego')," not in J: cacat.append('jual.js: SBN() tidak dibangun dari SB() — batas baris hilang di jalur nego / catat nota')
-    for pang in ['L.simpanNota(Object.assign(SBN(), { tembusYakin: tembusYakin === true, dilayani: dilayaniSah() }))', 'L.masukkan(SB(), Number(n))', 'L.masukkan(SB())', 'L.ulangiPembelian(SB(), rakKini(), g)', 'L.ulangiBarisNota(SB(), rakKini(), ']:
+    # owner 16 Des 2026 (bon lama dibayar sekalian): nota disusun dari s0 = SBN(); bila bon lama ikut dibayar, batas dokumen nota DIKURANGI satu (catatan bayar bonnya ikut kiriman itu)
+    if 'const s0 = SBN(); const T0 = L.hitungTagihan(s0); const BL = bonLamaKini(s0, T0);' not in J: cacat.append('jual.js: nota tidak lagi disusun dari SBN() — batas baris & batas dokumen hilang di jalur catat nota')
+    if 'r.dokumen = r.dokumen.concat(sb.dokumen);' not in J: cacat.append('jual.js: catatan bayar bon lama tidak ikut kiriman notanya')
+    for pang in ['L.simpanNota(Object.assign({}, s0, BL && BL.bayar > 0 ? { uang: BL.uangNota, batasDok: s0.batasDok > 0 ? Math.max(1, s0.batasDok - 1) : s0.batasDok } : {}, { tembusYakin: tembusYakin === true, dilayani: dilayaniSah() }))', 'L.masukkan(SB(), Number(n))', 'L.masukkan(SB())', 'L.ulangiPembelian(SB(), rakKini(), g)', 'L.ulangiBarisNota(SB(), rakKini(), ']:
         if pang not in J: cacat.append('jual.js: ' + pang + ' tidak ada — jalur itu melewati batas baris')
     if 'L.simpanNota(S())' in J or re.search(r'L\.masukkan\(S\(\)', J): cacat.append('jual.js masih memanggil logika nota tanpa batas baris (S() bukan SB())')
     if "A.susunSimpanAdukan(Object.assign({}, d, { batasHasil: batasHasilAdukan(opsi.akun ? opsi.akun() : null), batasDok: batasDokumenKirim(opsi.akun ? opsi.akun() : null) })" not in S: cacat.append('stok.js tidak menyerahkan batas hasil & batas dokumen sekali kirim adukan ke logika')   # belah kemasan (owner 10 Des 2026): + batasDok — kantong lama kembali ikut dihitung
@@ -568,7 +571,8 @@ OWNER_JALUR = {
     # owner 26 Nov 2026 (paket brankas & catatan susulan): Catat isi brankas = pola Catat isi rekening (satu penyusun susunTitikTempat)
     'susunTitikTempat': 'catat isi rekening / brankas: 1 dokumen pengaturan/titikKas bertanggal kemarin atau hari ini (pola susunTitikRekening)', 'susunTitikBrankas': 'catat isi brankas: 1 dokumen pengaturan/titikKas bertanggal kemarin atau hari ini (pola susunTitikRekening)',
     'susunTitikRekening': 'catat isi rekening (putaran 29): 1 dokumen pengaturan/titikKas bertanggal kemarin atau hari ini (nilai baru dinilai; tenggang 3 hari melindungi tanggal 1–3)',
-    'susunBayarBon': 'terima bon: 1 piutangMutasi bertanggal hari ini', 'susunHapusBon': 'hapus buku piutang: 1 piutangMutasi bertanggal hari ini',
+    'susunBayarBon': 'terima bon: 1 piutangMutasi bertanggal hari ini',
+    'susunBayarSekalian': 'bon lama dibayar sekalian nota (owner 16 Des 2026): 1 piutangMutasi bertanggal hari ini lewat susunBayarBon, ikut kiriman notanya — jual.js mengurangi batas dokumen nota satu (diperiksa di atas)', 'susunHapusBon': 'hapus buku piutang: 1 piutangMutasi bertanggal hari ini',
     'susunBayarSesudahHapus': 'dibayar sesudah dihapus buku (Paket F2): paling banyak 2 piutangMutasi (hapus buku minus + bayar) bertanggal hari ini',
     'susunBayarTagihan': '1 dokumen: biayaBulanan bulan INI atau pengeluaranHarian hari ini', 'susunBonus': '2 dokumen: biayaBulanan bulan INI + slipUpah hari ini',
     'susunKasbonKaryawan': '1 kasbonMutasi bertanggal hari ini', 'susunKeluar': 'uang keluar: paling banyak 2 dokumen (pengeluaranHarian + kasbon) bertanggal hari ini',
@@ -866,7 +870,8 @@ if __name__ == '__main__':
                 'tindakan baru dibuka server tanpa hitungan': rusak(AK, "terimaAntar: ['ben', 'karyawan'], pesanan: ['ben'], kedatangan: ['ben'] };", "terimaAntar: ['ben', 'karyawan'], pesanan: ['ben'], kedatangan: ['ben'], cekBaru: ['ben'] };"),   # v15: + kedatangan
                 'karyawan boleh menulis aturan wadah': rusak(AK, "if (x.koleksi === 'wadahLiteran' && TIPE_WADAH_STAF.indexOf(String(d.tipe || '')) < 0) return { tolak: tolakTindakan('atur') };", ""),
                 'karyawan boleh menulis kedatangan sungguhan sebagai batch lahir': rusak(AK, "if (x.koleksi === 'batchMasuk' && !batchLahir(d) && !(P === 'ben' && batchTablet(d) && (hak.kedatangan || 'tidak') === 'sendiri')) return { tolak: tolakTindakan('kedatangan') };", ""),   # v15: + kedatangan tablet
-                'jual.js mencatat nota tanpa batas baris': rusak('baru/js/layar/jual.js', 'L.simpanNota(Object.assign(SBN(), { tembusYakin: tembusYakin === true, dilayani: dilayaniSah() }))', 'L.simpanNota(Object.assign(S(), { tembusYakin: tembusYakin === true, dilayani: dilayaniSah() }))'),
+                'jual.js mencatat nota tanpa batas baris': rusak('baru/js/layar/jual.js', 'const s0 = SBN(); const T0 = L.hitungTagihan(s0);', 'const s0 = S(); const T0 = L.hitungTagihan(s0);'),
+                'jual.js: bon lama ikut kiriman nota tanpa mengurangi batas dokumen': rusak('baru/js/layar/jual.js', '{ uang: BL.uangNota, batasDok: s0.batasDok > 0 ? Math.max(1, s0.batasDok - 1) : s0.batasDok }', '{ uang: BL.uangNota }'),
                 'jual.js: SBN tanpa batas baris (tinjauan 7 Okt)': rusak('baru/js/layar/jual.js', "return Object.assign(SB(), { negoAkun: a, negoHak: hakAkun(a, 'nego'),", "return Object.assign({}, S(), { negoAkun: a, negoHak: hakAkun(a, 'nego'),"),
                 'stok.js menyimpan adukan tanpa batas hasil': rusak('baru/js/layar/stok.js', "Object.assign({}, d, { batasHasil: batasHasilAdukan(opsi.akun ? opsi.akun() : null), batasDok: batasDokumenKirim(opsi.akun ? opsi.akun() : null) })", 'd'),
                 # belah kemasan (owner 10 Des 2026): kantong lama 'kembali' ikut batas dokumen sekali kirim adukan

@@ -134,7 +134,9 @@ ok('BP: kode 22 huruf [A-Za-z0-9], byte ≥ 248 DIBUANG (tidak dibagi rata)', ko
 ok('BP: kode sah = 20–64 huruf alfanumerik', bpKodeSah(kode) && !bpKodeSah('abc') && !bpKodeSah('x'.repeat(22) + '/') && !bpKodeSah(''));
 var R = bpRingkas('Bu Sari', KINI);
 ok('BP: ringkasan = buku bon (sisa 300.000) + nota belum lunas per pembagian buku bon (10 Nov 150.000, 20 Nov 150.000) + jatuh tempo', R && R.sisa === 300000 && J(R.nota.map(function (x) { return [x.tanggal, x.sisa]; })) === J([['2026-11-10', 150000], ['2026-11-20', 150000]]) && R.nota.every(function (x) { return /^\d{4}-\d\d-\d\d$/.test(x.jatuhTempo); }) && R.nama === 'Bu Sari', J(R));
-ok('BP: ringkasan TIDAK memuat data lain (kunci, nama, sisa, nota, toko saja)', J(Object.keys(R).sort()) === J(['kunci', 'nama', 'nota', 'sisa', 'toko']));
+// owner 16 Des 2026 (bayar bon yang rapi): + riwayat (tanggal · apa · jumlah saja)
+ok('BP: ringkasan TIDAK memuat data lain (kunci, nama, sisa, nota, riwayat, toko, nomor WA toko saja)', J(Object.keys(R).sort()) === J(['kunci', 'nama', 'nota', 'riwayat', 'sisa', 'toko', 'wa']), Object.keys(R));
+ok('BP: riwayat hanya berisi tanggal, apa, n — tanpa jam, catatan, atau nama kasir', R.riwayat.length > 0 && R.riwayat.every(function (x) { return J(Object.keys(x).sort()) === J(['apa', 'n', 'tanggal']) && ['bon', 'bayar', 'retur'].indexOf(x.apa) >= 0 && x.n > 0; }), R.riwayat);
 var B1 = bpSusunBuat('Bu Sari', KINI, W, urutan([1, 2, 3, 4, 5]));
 ok('BP: buat tautan = satu dokumen bonPublik/<kode> berisi ringkasan + jam diperbarui', B1.dokumen && B1.dokumen[0].koleksi === 'bonPublik' && B1.dokumen[0].data.id === B1.kode && B1.dokumen[0].data.sisa === 300000 && B1.dokumen[0].data.diperbarui === W.kini, J(B1));
 ok('BP: tanpa bon → ditolak', !!bpSusunBuat('Orang Baru', KINI, W).tolak);
@@ -182,7 +184,7 @@ RUSAK = [
     ('cek bon: jam ikut dibandingkan (tulis tiap kali)', BP, "return bpSama(d, R) ? null :", "return false ? null :"),
     ('lintas-kode-dobel-mati-T1: nota dibandingkan JSON apa adanya (peka urutan kunci)', BP, "JSON.stringify(bpUrut(d.nota || [])) === JSON.stringify(bpUrut(R.nota))", "JSON.stringify(d.nota || []) === JSON.stringify(R.nota)"),
     ('lintas-kode-dobel-mati-T1: isi nota tidak dibandingkan sama sekali', BP, "JSON.stringify(bpUrut(d.nota || [])) === JSON.stringify(bpUrut(R.nota))", "(d.nota || []).length === R.nota.length"),
-    ('cek bon: lunas = ringkasan tidak ditulis', BP,"|| { kunci: d.kunci, nama: d.nama, sisa: 0, nota: [], toko: 'Toko Beras M.IQBAL' }", "|| null; if (!R) return null"),
+    ('cek bon: lunas = ringkasan tidak ditulis', BP,"|| { kunci: d.kunci, nama: d.nama, sisa: 0, nota: [], riwayat: Array.isArray(d.riwayat) ? d.riwayat : [], wa: bpWaToko(), toko: 'Toko Beras M.IQBAL' }", "|| null; if (!R) return null"),
     ('cek bon: buat dua tautan untuk satu orang', BP, "  if (bpUntuk(nama)) return { tolak:", "  if (false) return { tolak:"),
     ('PRM-4: retur tidak mengurangi titipan', AB, "sisa: Math.max(0, abAngka(j - d - r))", "sisa: Math.max(0, abAngka(j - d))"),
     ('PRM-4: retur kemasan dibaca dari kolom karung', AB, "[x.satuan === 'karung' ? 'karung' : 'kemasan']", "['karung']"),
@@ -202,8 +204,10 @@ STATIS = [
     ('halaman cek bon: kode dari # (tidak ke server), satu GET tanpa kredensial, 404 = tautan dicabut', 'hal',
      ["String(location.hash || '')", "credentials: 'omit'", "if (r.status === 404) { pesan('Tautan tidak berlaku'", "/documents/bonPublik/' + encodeURIComponent(H.kode)"]),
     ('penulis pusat: bonPublik ditulis APA ADANYA (tanpa nama / uid / perangkat / lokasi penulis)', 'fb', ["if (kkMentah(x.koleksi) || x.koleksi === 'bonPublik') { b.set(doc(db, x.koleksi, String(x.data.id)), x.data);"]),
-    ('app.js: ringkasan cek bon ditulis dari OWNER saja, sesudah semua data terbaca, bukan simulasi', 'app',
-     ["a.jenis !== 'owner' || sumberData().jenis !== 'firestore' || statusFb.offline || !(statusFb.koleksiTotal > 0 && statusFb.koleksiSiap >= statusFb.koleksiTotal)) return;", 'dengarkan(sinkronCekBon);']),
+    # owner 16 Des 2026 (rules v31): karyawan ikut menyegarkan ringkasan yang ADA (cekBonBoleh: pendengarnya tidak ditolak server); tautan baru di sini = owner
+    ('app.js: ringkasan cek bon ditulis perangkat yang BOLEH (owner; karyawan sesudah v31), sesudah semua data terbaca, bukan simulasi; tautan baru massal = owner', 'app',
+     ["!cekBonBoleh() || sumberData().jenis !== 'firestore' || statusFb.offline || !(statusFb.koleksiTotal > 0 && statusFb.koleksiSiap >= statusFb.koleksiTotal)) return;", 'dengarkan(sinkronCekBon);',
+      "return sumberData().jenis === 'firestore' && bisaBekerja(a) && (statusFb.ditolak || []).indexOf('bonPublik') < 0;", "if (a.jenis === 'owner') d = d.concat(BP.bpPerluBuat(new Date(), w, BP_SEKALI));"]),
     ('Pelanggan: cek bon hanya untuk owner, cabut bertanya dulu', 'pelanggan', ["${!bukanOwner(opsi.akun ? opsi.akun() : null) && (O.sisa > 0 || BP.bpUntuk(O.nama)) ? gambarCekBon(s, O) : ''}", 'data-aksi="cekBonCabutTanya"', 'YA, CABUT']),
     ('Jual: saklar diambil nanti, daftar titipan, lembar serahkan, tombol serahkan di pita scan', 'jual',
      ['data-aksi="ambilNantiSaklar"', 'data-aksi="bukaTitipan"', "if (s.lembar === 'ambil') return gambarAmbil(s, L1, muncul, kepala);", 'data-aksi="ambilBuka" data-trx="${K.titip.trxId}"', "const r = AB.abSusunAmbil(s.abTrx, isi, tkWaktu(), s.abCatatan || '');"]),
@@ -213,6 +217,7 @@ STATIS = [
       "${K.habis ? h`<div class=\"pita-info\">Barang titipan nota ini ${AB.abKataHabis(K)}.</div>`"]),
     ('Stok › Cocokkan menyebut barang titipan', 'stok', ['data-k="cocok-titipan"', 'AB.abRingkasBarang()']),
     ('struk menulis baris titipan', 'struk', ["if ((nota.berlaku || nota.sebagian) && nota.trxId) abBarisStruk(nota.trxId).forEach("]),
+    ('halaman cek bon: riwayat + tombol WhatsApp hanya proyek toko & nomor 62…', 'hal', ["if (H.proyek === PROYEK_TOKO && /^62[1-9][0-9]{7,12}$/.test(wa)) {", "a.href = 'https://wa.me/' + wa + '?text='", "var riw = (Array.isArray(d.riwayat) ? d.riwayat : [])"]),
     ('index.html memuat modul baru lebih dulu', 'index', ['<link rel="modulepreload" href="js/layar/ambil-logika.js">', '<link rel="modulepreload" href="js/layar/bon-publik-logika.js">']),
 ]
 RUSAK_STATIS = [
@@ -224,6 +229,9 @@ RUSAK_STATIS = [
     ('DB-6: halaman cek bon memajang nama toko dari dokumen', 'hal', "el('div', 'toko', 'Toko Beras M.IQBAL' + (H.proyek !== PROYEK_TOKO ?", "el('div', 'toko', String(d.toko || 'Toko Beras M.IQBAL') + (H.proyek !== PROYEK_TOKO ?"),
     ('bon.html boleh menyambung ke mana saja', 'html', 'connect-src https://firestore.googleapis.com;', 'connect-src *;'),
     ('penulis pusat menempelkan atribusi ke bonPublik', 'fb', "if (kkMentah(x.koleksi) || x.koleksi === 'bonPublik') {", "if (kkMentah(x.koleksi)) {"),
+    ('karyawan menulis cek bon walau pendengarnya ditolak server (rules belum v31)', 'app', " && (statusFb.ditolak || []).indexOf('bonPublik') < 0;", ";"),
+    ('karyawan ikut membuat tautan baru massal', 'app', "if (a.jenis === 'owner') d = d.concat(BP.bpPerluBuat(", "if (a) d = d.concat(BP.bpPerluBuat("),
+    ('halaman cek bon: tombol WhatsApp untuk proyek mana pun', 'hal', "if (H.proyek === PROYEK_TOKO && /^62[1-9][0-9]{7,12}$/.test(wa)) {", "if (wa) {"),
     ('cek bon ditulis tanpa menunggu semua data', 'app', " || !(statusFb.koleksiTotal > 0 && statusFb.koleksiSiap >= statusFb.koleksiTotal)) return;", ") return;"),
 ]
 

@@ -6,7 +6,7 @@
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex, nofollow">
 <!-- owner 26 Nov 2026 (rules v23): cek sisa bon dari HP pelanggan. Halaman TANPA login: kode ada di bagian # alamat (tidak terkirim ke server Pages), satu GET
-     REST ke bonPublik/<kode> (rules: get per kode ≥ 20 huruf, tidak bisa didaftar). Tanpa SDK Firebase, tanpa penyimpanan, tanpa tautan keluar. -->
+     REST ke bonPublik/<kode> (rules: get per kode ≥ 20 huruf, tidak bisa didaftar). Tanpa SDK Firebase, tanpa penyimpanan. Satu-satunya tautan keluar = tombol WhatsApp toko (owner 16 Des 2026): dibuat skrip, hanya ke wa.me/<nomor toko 62…>. -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src https://firestore.googleapis.com; base-uri 'none'; form-action 'none'">
 <title>Cek sisa bon · Toko Beras M.IQBAL</title>
 <style>
@@ -24,6 +24,8 @@
   .baris:first-child { border-top: 0; }
   .lewat { color: var(--awas); }
   .awas { color: var(--awas); }
+  .masuk { color: var(--emas); font-weight: 600; }
+  .tombol { display: block; margin-top: 14px; padding: 14px; border-radius: 14px; border: 1px solid var(--emas); color: var(--emas); text-align: center; text-decoration: none; font-weight: 600; }
 </style>
 </head>
 <body>

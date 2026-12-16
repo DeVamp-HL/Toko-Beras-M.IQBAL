@@ -370,7 +370,9 @@ print('@@HASIL@@' + J(H));
 
 def jalankan(ganti=None):
     js, peta, urut = modul_es.bundel(LAYAR, ULM.LINGKUNGAN, ganti)
-    kode = js + '\nvar CAD = ' + json.dumps(ULM.kotak()) + ';\nvar JAM = ' + json.dumps(ULM.JAM) + ';\nvar TITIK = ' + json.dumps(ULM.TITIK_KOTAK) + ';\n' + SKENARIO
+    # owner 16 Des 2026 (bayar bon yang rapi): sesudah CATAT PEMBAYARAN halaman cek bon orang itu dibuat (kode acak — crypto.getRandomValues, tidak ada di jsc)
+    acak = "var __acakN = 0; var crypto = { getRandomValues: function (b) { for (var i = 0; i < b.length; i++) { __acakN = (__acakN * 1103515245 + 12345) % 2147483648; b[i] = (__acakN >> 8) % 248; } return b; } };\n"
+    kode = acak + js + '\nvar CAD = ' + json.dumps(ULM.kotak()) + ';\nvar JAM = ' + json.dumps(ULM.JAM) + ';\nvar TITIK = ' + json.dumps(ULM.TITIK_KOTAK) + ';\n' + SKENARIO
     with tempfile.NamedTemporaryFile('w', suffix='.js', delete=False, encoding='utf-8') as f: f.write(kode); p = f.name
     try: r = subprocess.run([ULM.JSC, p], capture_output=True, text=True, env=dict(os.environ, TZ='Asia/Jakarta'), timeout=600)
     finally: os.unlink(p)

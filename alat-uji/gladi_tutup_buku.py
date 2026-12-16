@@ -12,7 +12,7 @@ dimatikan sesudah tiap skenario. Dijalankan di dalam `firebase emulators:exec` (
 SKENARIO (urutannya = urutan ritual owner; langkah tiap skenario = daftar nama di SKENARIO, langkahnya fungsi bernama di SKENARIO_JS). Semua di data MACET
 (23 hari berjualan tanpa tutup hari, pola toko 6 Okt) — sejak Paket A gerbang g1 dibuka lewat putusan per tanggal ("Simpan putusan"), bukan data bersih:
   latihan  31 Des 2026 21.45 WIB: masuk sebagai owner contoh → muat penuh → Uang › Tutup buku → LATIHAN tujuh langkah sampai "Latihan selesai" → DIAM
-           5 dtk — TANPA satu pun tulisan/hapus ke server selain denyut perangkat & katalog kasir (latar, bukan tutup buku).
+           5 dtk — TANPA satu pun tulisan/hapus ke server selain denyut perangkat, katalog kasir & ringkasan cek bon (latar, bukan tutup buku).
   gerbang  1 Jan 2027 15.30 WIB (sesudah reset kuota): SUNGGUHAN boleh; g1 "23 hari belum ditutup & belum diputus" memblokir, tombol "1 hal belum beres —
            bereskan dulu"; mengetuknya tidak memajukan langkah dan tidak menulis apa pun. Lalu alasan diketik per tanggal → "Simpan putusan" = SATU dokumen
            aturanToko/putusanHari (dicek di server) → g1 beres → periksa lolos → DIAM tanpa tulisan.
@@ -65,8 +65,9 @@ EMAIL_KARYAWAN = 'karyawan.contoh@gladi.contoh'
 SPARK = {'baca': 50000, 'tulis': 20000, 'hapus': 20000}
 TOKO_ARSIP = 17000   # proyeksi dokumen tahun 2026 di toko akhir Des (audit kesiapan: ±16,5–18 rb) — pengali "perkiraan skala toko" di ringkasan
 MEPET = 0.8          # jalur yang memakai > 80% kuota satu hari (skala toko) diberi peringatan di ringkasan
-# tulisan LATAR (bukan tutup buku): denyut perangkat & katalog HP kasir yang diterbitkan owner otomatis
-LATAR = {'perangkatStatus', 'ringkasanKasir'}
+# tulisan LATAR (bukan tutup buku): denyut perangkat, katalog HP kasir yang diterbitkan owner otomatis, dan ringkasan halaman cek bon yang dibuat & disegarkan
+# perangkat owner sendiri untuk tiap pelanggan berbon (bayar bon yang rapi, owner 16 Des 2026 — app.js sinkronCekBon; data contoh gladi punya puluhan pelanggan berbon)
+LATAR = {'perangkatStatus', 'ringkasanKasir', 'bonPublik'}
 # koleksi yang DIDENGAR halaman owner (koleksi.js + dokumen katalog kasir): tulisan halaman sendiri ke sana ditagih 1 baca per dokumen oleh Firestore (dokumen
 # masuk/berubah di hasil pendengar), tetapi SDK tidak memunculkan docChange baru saat server mengakuinya (perubahan metadata saja) → ditambahkan dari REST
 DIDENGAR = set(re.findall(r"\{ nama: '(\w+)'", open(os.path.join(AKAR, 'baru/js/data/koleksi.js'), encoding='utf-8').read())) | {
@@ -967,7 +968,7 @@ def cek_latihan(S, data, c):
               and (info(s6, 'kabar') or '').startswith('Latihan: tidak ada yang dikunci. Potret 2026: ') and ' Ringkasan 2026: ' in (info(s6, 'kabar') or '') and not info(s6, 'kabarAwas'),
               {'kabar': (info(s6, 'kabar') or '')[:700], 'kabarAwas': info(s6, 'kabarAwas')} if s6 else TAK_TERCAPAI))
     t = tulisan_bukan_latar(sesudah); diam = any(x['nama'].startswith('diam') for x in sesudah)
-    c.append(('LATIHAN TANPA MENULIS: 0 tulis & 0 hapus ke server selama tujuh langkah DAN 5 dtk diam sesudahnya (selain denyut perangkat & katalog kasir)',
+    c.append(('LATIHAN TANPA MENULIS: 0 tulis & 0 hapus ke server selama tujuh langkah DAN 5 dtk diam sesudahnya (selain denyut perangkat, katalog kasir & ringkasan cek bon)',
               bool(sesudah) and diam and not t, t if sesudah and diam else TAK_TERCAPAI))
 
 

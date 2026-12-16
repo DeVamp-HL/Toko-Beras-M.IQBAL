@@ -169,7 +169,7 @@ def periksa(t):
     def sebelum(k, tombol):
         i, j = jual.find("pitaTolak(s, '%s')" % k), jual.find(tombol)
         return 0 <= i < j and jual.count("pitaTolak(s, '%s')" % k) == 1
-    PT = [('bayar', 'data-aksi="simpan">${tolak'), ('bayar-karcis', 'data-aksi="simpanRinci"'), ('kcbatal', 'data-aksi="kcBatalSimpan"'), ('aturStruk', 'data-aksi="simpanAturStruk"'),
+    PT = [('bayar', 'data-aksi="simpan" data-k="catat-nota">${tolak'), ('bayar-karcis', 'data-aksi="simpanRinci"'), ('kcbatal', 'data-aksi="kcBatalSimpan"'), ('aturStruk', 'data-aksi="simpanAturStruk"'),
           ('aturWadah', 'data-aksi="simpanAturWadah"'), ('pengganti', 'data-aksi="tkSudahPilih"'), ('cekWadah', 'data-aksi="cwCatat"')]
     c.append(('lembar lain: kalimat tolak di dalam lembar, sebelum tombolnya (bayar, simpan rincian, batal karcis, atur struk, harga wadah, pengganti, cek wadah)', all(sebelum(k, b) for k, b in PT), [k for k, b in PT if not sebelum(k, b)]))
     c.append(('lembar karcis & struk: kalimat tolak tergambar (karcis: sesudah kepala bila formulir batal tertutup; struk: di bawah tombol WA/Cetak)', "${s.kcBatal ? '' : pitaTolak(s, 'karcis')}" in jual and jual.find('data-aksi="cetakStruk">Cetak</div></div>') < jual.find("pitaTolak(s, 'struk')"), ''))

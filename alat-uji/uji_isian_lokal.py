@@ -20,7 +20,8 @@ LOKAL_KE_KUNCI = {'KUNCI_DRAF_MASUK': 'masuk', 'KUNCI_DRAF_COCOK': 'cocok', 'KUN
 BUKAN_ISIAN = {
     'harga': {'kal': 'alat hitung naik/turun massal — hasilnya baru jadi isian lewat draf katalog di server', 'cariStaf': 'pencarian barang di Harga & Pemasok versi tablet (owner 28 Nov 2026) — saringan tampilan'},
     'pelanggan': {'cari': 'pencarian', 'titipCari': 'pencarian', 'uCariO': 'pencarian nama (Usaha › + pelanggan)', 'uCariB': 'pencarian barang (Usaha › Harga barang)',
-                  'uCariK': 'pencarian nama (Usaha › harga khusus)', 'uCariKB': 'pencarian barang (Usaha › harga khusus)'},
+                  'uCariK': 'pencarian nama (Usaha › harga khusus)', 'uCariKB': 'pencarian barang (Usaha › harga khusus)',
+                  'terimaBon': 'pencarian nama di "Terima bayar bon" (owner 16 Des 2026) — isian pembayarannya sendiri = bayar (dijaga)'},
     'menu': {'cari': 'pencarian', 'owSandi': 'sandi akun owner (sidik jari Tahap B, 23 Nov 2026) — SENGAJA tidak pernah disimpan sebagai draf / ditanyakan; dikosongkan begitu Nyalakan diketuk',
              'owAlasan': 'alasan menolak di kartu Putusan owner (tablet) — dipakai saat itu juga, bersama tempel jari',
              'cuacaCari': 'pencarian nama tempat untuk langit gerbang (owner 26 Nov 2026) — tempat yang DIPILIH masuk ke atur Perangkat (isian dijaga)'},

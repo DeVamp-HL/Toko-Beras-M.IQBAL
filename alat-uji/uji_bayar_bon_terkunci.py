@@ -178,7 +178,7 @@ if __name__ == '__main__':
             ('rules: pembayaran pelanggan kasir@ lepas dari kunci', 'r', "allow create: if (owner() && tglBaru('tanggal')) || (owner() && pintuTulis('piutangMutasi',", "allow create: if (owner() && tglBaru('tanggal')) || kasir() || (owner() && pintuTulis('piutangMutasi',"),
             ('sistem baru: bayar bon ditulis bertanggal bon', 'j', "const bayar = { id, tanggal: w.tanggal, jam: w.jam, tipe: 'bayar',", "const bayar = { id, tanggal: H.bon.tanggal || w.tanggal, jam: w.jam, tipe: 'bayar',"),
             ('sistem baru: penjaga menilai bonTanggal untuk semua tipe', 'j', "if (koleksi === 'utangPemasokMutasi' && d.tipe === 'saldoAwal') return kpIdx(d.bonTanggal || null);", "if (koleksi === 'utangPemasokMutasi' && d.bonTanggal) return kpIdx(d.bonTanggal || null);"),
-            ('sistem baru: pembayaran pelanggan bertanggal nota lama', 'j', "const data = { id: w.idUnik(), tipe: 'bayar', namaPelanggan: b.nama, nominal: n, tanggal: w.tanggal,", "const data = { id: w.idUnik(), tipe: 'bayar', namaPelanggan: b.nama, nominal: n, tanggal: '2026-08-12',"),
+            ('sistem baru: pembayaran pelanggan bertanggal nota lama', 'j', "const data = { id: w.idUnik(), tipe: 'bayar', namaPelanggan: b.nama, nominal: n, tanggal: terima,", "const data = { id: w.idUnik(), tipe: 'bayar', namaPelanggan: b.nama, nominal: n, tanggal: '2026-08-12',"),   # 16 Des 2026: tanggal = hari uang diterima (catatan susulan)
             ('sistem baru: penjaga pusat tidak memeriksa kunci', 'j', "  if (N.terkunci.length) return { gagal: true, terkunci: true,", "  if (false) return { gagal: true, terkunci: true,"),
         ]
         kode = 0

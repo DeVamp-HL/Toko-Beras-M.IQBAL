@@ -209,7 +209,11 @@ def periksa_statis(logika, jual, app):
     ok('modul tanpa impor (dijalankan apa adanya di jsc)', not re.search(r'^\s*import\s', logika, re.M))
     ok('jual.js: QR dicetak hanya bila setelan printer perangkat menyertakan QR, isinya dari tkQrStruk (nomor WA toko setelan struk + nomor nota & tanggal struk)',
        "const qr = PR.prAtur().qr ? qrStruk(nota) : '';" in jual and "PR.cetakGaris(st.garis, { logoToko: st.logo, qr })" in jual and jual.count('PR.cetakGaris(') == 1
-       and "const qrStruk = (nota) => TK.tkQrStruk(nota, { wa: ST.stAtur().kop.wa, no: ST.stNoNota(nota), tgl: nota && nota.tanggal });" in jual and 'TK.tkQrNota(' not in jual)
+       and "const qrStruk = (nota) => { const wa = TK.tkQrStruk(nota, { wa: ST.stAtur().kop.wa, no: ST.stNoNota(nota), tgl: nota && nota.tanggal });" in jual
+       # owner 16 Des 2026 (bayar bon yang rapi): struk BON bernama yang orangnya punya halaman cek bon → QR = tautan halaman itu + kunci nota; selain itu
+       # tetap QR WhatsApp. tkQrNota hanya dipakai SEKALI, untuk mengambil kunci nota di ekor tautan — QR nota polos tidak dicetak lagi
+       and "if (!nota || nota.cara !== 'Kredit' || !nota.nama) return wa; const D = BP.bpUntuk(nota.nama); if (!D) return wa;" in jual
+       and "const k = TK.tkQrNota(nota); return BP.bpQr(D.id, dasarTautan(), opsi.proyekId ? opsi.proyekId() : '', k ? k.slice(TK.TK_AWALAN_NOTA.length) : '', TK.TK_QR_WA_MAKS) || wa; };" in jual and jual.count('TK.tkQrNota(') == 1)
     blok = jual[jual.index('  function pindai(teks) {'):]; blok = blok[:blok.index('\n  }\n') + 5]
     urut = [blok.find(x) for x in ("u.jenis === 'lain'", "u.jenis === 'rusak'", 'TK.tkLembarBolehDiganti(S().lembar)', 'ST.notaDari(u.kunci)', 'aksi.bukaStruk(')]
     ok('jual.js: scan diperiksa dulu (kode lain, rusak, lembar terbuka, nota ada) BARU membuka struk', all(x >= 0 for x in urut) and urut == sorted(urut) and blok.count('aksi.bukaStruk(') == 1, urut)
@@ -261,7 +265,7 @@ def periksa_statis(logika, jual, app):
     ok('jual.js S4: cetak label — jumlah sah, printer ada, kode DICATAT (ditolak = berhenti), BARU dicetak', all(x >= 0 for x in urut) and urut == sorted(urut) and lc.count('PR.cetakLabel(') == 1 and lc.count('tulisDokumen(') == 1, urut)
     ok('jual.js S4: label gagal tercetak = berkabar & menyebut kodenya sudah tercatat; label tidak menyentuh keranjang / harga',
        "set({ kabar: 'Label tidak tercetak: '" in lc and "kodenya sudah tercatat, tinggal tekan Cetak label lagi" in lc and 'keranjang' not in lc and 'harga' not in lc.lower())
-    ok('jual.js S4: lampu kejadian scan & kartu lewat pembungkus yang menelan galat', jual.count("lampu('lampuKenal')") == 4 and jual.count("lampu('lampuAsing')") == 4 and not re.search(r"(?<!['\w.])lampu(Kenal|Asing|Kertas)\(", jual))
+    ok('jual.js S4: lampu kejadian scan & kartu lewat pembungkus yang menelan galat', jual.count("lampu('lampuKenal')") == 5 and jual.count("lampu('lampuAsing')") == 5 and not re.search(r"(?<!['\w.])lampu(Kenal|Asing|Kertas)\(", jual))
     # ---- QR satu pintu (owner 26 Nov 2026) ----
     blok = jual[jual.index('  function pindai(teks) {'):]; blok = blok[:blok.index('\n  }\n') + 5]
     ok('jual.js QR1: kode surat jalan diteruskan ke pindaiSJ sebelum pemeriksaan nota; struk dari scan membawa tanda scan', "if (u.jenis === 'sj') return pindaiSJ(u.id);" in blok
@@ -277,7 +281,7 @@ def periksa_statis(logika, jual, app):
     urut = [sb.find(x) for x in ("if (!K || !K.bayar) return;", "tombolAkun(opsi.akun ? opsi.akun() : null, 'terimaBon'); if (!tb.boleh) return set(", 'opsi.bukaBayarBon(K.bayar.orang,')]
     ok('jual.js QR2: tombol bayar — ada bon?, hak akun, BARU membuka Pelanggan (tidak menulis apa pun)', all(x >= 0 for x in urut) and urut == sorted(urut) and 'tulis' not in sb, urut)
     ok('app.js QR2: bayar bon dari struk membuka Pelanggan › Bon hanya bila pindah layar diizinkan',
-       "bukaBayarBon: (orang, isi) => { if (pindah('pelanggan') && tabKini === 'pelanggan') pelanggan.buka('bon', orang, null, { bayar: isi }); } });" in app)
+       "bukaBayarBon: (orang, isi) => { if (pindah('pelanggan') && tabKini === 'pelanggan') pelanggan.buka('bon', orang, null, orang ? { bayar: isi } : { terima: true }); } });" in app)   # 16 Des 2026: tanpa orang = daftar "Terima bayar bon"
     pl = baca('baru', 'js', 'layar', 'pelanggan.js')
     ok('pelanggan.js QR2: buka(…, isi.bayar) membuka lembar bayar orang ITU saja, isiannya dirapikan (nominal angka, catatan ≤ 60 = batas ketik)',
        "const by = isi && isi.bayar; if (!by || keluarga !== 'bon' || !orang || st().orangBon !== orang) return;" in pl and "nominal: String(by.nominal || '').replace(/\\D/g, '').slice(0, 14), catatan: String(by.catatan || '').slice(0, 60)" in pl)
@@ -335,7 +339,7 @@ MUTASI = [
     ('QR1: scan surat jalan menimpa lembar berisi isian', 'jual', "const s = S(); if (!TK.tkLembarBolehDiganti(s.lembar) && s.lembar !== 'antar') return set(", "const s = S(); if (false) return set("),
     ('QR1: surat jalan yang sudah diterima dibuka lagi tanda terimanya', 'jual', "    if (sj.status === 'berangkat') return aksi.ajTerimaBuka({ id: sj.id });", "    return aksi.ajTerimaBuka({ id: sj.id });"),
     ('QR2: pita scan tampil di struk yang dibuka biasa', 'jual', "strukScan: !!scan, strukSertakan: null, kabar: '' }),", "strukScan: true, strukSertakan: null, kabar: '' }),"),
-    ('QR2: tombol bayar tanpa memeriksa hak akun', 'jual', "const tb = tombolAkun(opsi.akun ? opsi.akun() : null, 'terimaBon'); if (!tb.boleh) return set({ kabar: tb.kalimat, kabarAwas: true });\n      if (!opsi.bukaBayarBon)", "\n      if (!opsi.bukaBayarBon)"),
+    ('QR2: tombol bayar tanpa memeriksa hak akun', 'jual', "if (!K || !K.bayar) return;\n      const tb = tombolAkun(opsi.akun ? opsi.akun() : null, 'terimaBon'); if (!tb.boleh) return set({ kabar: tb.kalimat, kabarAwas: true });\n      if (!opsi.bukaBayarBon)", "if (!K || !K.bayar) return;\n      if (!opsi.bukaBayarBon)"),   # 16 Des 2026: jangkar diikat ke scanBayar (tombol "Terima bayar bon" memakai kalimat yang sama)
     ('QR kedua: ulangi struk mencampur keranjang orang lain', 'jual', "if (nm && !sama && s0.keranjang.length) return set(", "if (false) return set("),
     ('QR: ketikan scanner tidak dibuang', 'app', "  if (panelOrang.hidden && tabKini === 'jual') hapusKetikanScan(x && x.data);\n", ""),
     ('QR: ketikan orang di kotak ikut terhapus', 'app', "if (v.length <= p.nilai.length || (p.nilai + kode).indexOf(v) !== 0) return;", "if (v.length <= p.nilai.length) return;"),

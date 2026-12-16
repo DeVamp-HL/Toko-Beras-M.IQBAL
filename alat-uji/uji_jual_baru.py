@@ -176,8 +176,13 @@ ok('G: sesudah dibatalkan — bon Deka pulih, stok Kembang kembali 37, omzet har
 mulaiNota(); terap(ketukChip(s, chip('kemasan', 'Kembang|5'))); terap({ ketik: '1' }); terap(masukkan(s)); terap(pilihCara(s, 'Kredit')); terap({ pelanggan: 'Deka' });
 ok('C: Deka belum terdaftar → KR1 mengunci bon', /belum terdaftar/.test(alasanTolak(s)), alasanTolak(s));
 terap({ kreditDibuka: true }); R = simpanNota(s, W); ok('C: owner membuka kredit sekali → sah, baris membawa kreditDibukaOwner', !R.tolak && R.nota.dokumen[0].data.kreditDibukaOwner === true, R.tolak);
+// syarat bon (kunciKr1 → fkSyaratBon) memakai jam ASLI (Date.now), bukan s.sekarang: "≥ 2 nota dalam 90 hari" DAN "langganan ≥ 1 bulan". Nota Bu Suti
+// bertanggal 18 & 19 Sep 2026 — dulu lulus karena jam asli kebetulan di antara 18 Okt dan 16 Des 2026; sejak 17 Des gagal palsu. Jam dikunci ke 1 Des 2026
+// (langganan 2½ bulan, kedua nota masih dalam 90 hari) selama dua kasus berikut, lalu dikembalikan.
+var jamAsliC = Date.now; Date.now = function () { return new Date('2026-12-01T10:00:00').getTime(); };
 terap({ kreditDibuka: false, pelanggan: 'Bu Suti' }); ok('C: Bu Suti terdaftar, batas 2× belanja bulanan (rata 72.000 → 144.000): 72.000 boleh', alasanTolak(s) === '', alasanTolak(s));
 terap(ketukChip(s, chip('kemasan', 'Kembang|5'))); terap({ ketik: '2' }); terap(masukkan(s)); ok('C: 216.000 melewati batas 144.000 → dikunci', /Melewati batas kredit Rp144\.000/.test(alasanTolak(s)), alasanTolak(s));
+Date.now = jamAsliC;
 // 39b no. 9: "buka kredit SEKALI" milik STRUK — ikut diparkir, tidak bocor ke pembeli berikutnya, pulih saat struknya dibuka lagi
 mulaiNota(); terap(ketukChip(s, chip('kemasan', 'Kembang|5'))); terap({ ketik: '1' }); terap(masukkan(s)); terap(pilihCara(s, 'Kredit')); terap({ pelanggan: 'Deka', kreditDibuka: true });
 ok('39b-9: bon Deka (belum terdaftar) dibuka owner → sah', alasanTolak(s) === '', alasanTolak(s));
@@ -1837,7 +1842,7 @@ if __name__ == '__main__':
             'pilihan pelanggan tidak mengalahkan aturan': js.replace("if (p === 'tidak') return { cetak: false, wa: false, teks: 'tidak (pilihan ' + ntTampil(nota.nama) + ')' };", ""),   # B2 (8 Des): kalimat menyebut nama tampil
             'aturan WA bon menyala untuk nota tunai juga': js.replace("const wa = A.oto.wa === 'semua' || (A.oto.wa === 'bon' && nota.cara === 'Kredit');", "const wa = A.oto.wa === 'semua' || A.oto.wa === 'bon';"),
             'kop tidak dari setelan owner': js.replace("baris(A.kop.nama.toUpperCase(), '', { tebal: true, tengah: true, jenis: 'kop' });", "baris('TOKO BERAS M.IQBAL', '', { tebal: true, tengah: true, jenis: 'kop' });"),
-            'kembalian tidak tertulis': js.replace("if (nota.uangDiterima > 0) { baris('Uang diterima', RP(nota.uangDiterima), { jenis: 'bayar' }); if (nota.kembalian > 0) baris('Kembali', RP(nota.kembalian), { jenis: 'bayar' }); }", ""),
+            'kembalian tidak tertulis': js.replace("if (nota.uangDiterima > 0) { baris('Uang diterima', RP(nota.uangDiterima + (bonLama ? bonLama.nominal : 0)), { jenis: 'bayar' }); if (nota.kembalian > 0) baris('Kembali', RP(nota.kembalian), { jenis: 'bayar' }); }", ""),   # 16 Des 2026: uang diterima memuat bon lama yang dibayar sekalian
             'nota dibatalkan disusun seolah masih berlaku': js.replace("  else if (!nota.berlaku) baris('(catatan ini sudah ' + (nota.dibatalkan ? 'dibatalkan' : 'dikoreksi') + ')', '', { jenis: 'catatan', tebal: true });", ""),
             'setelan kertas 70 mm diterima': js.replace("const kertas = Number(a.kertas); if (!ST_KOLOM[kertas]) return { tolak: 'Lebar kertas hanya 58 atau 80 mm' };", "const kertas = Number(a.kertas);"),
         }
