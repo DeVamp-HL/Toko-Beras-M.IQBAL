@@ -66,9 +66,18 @@ function dokTarik(hasil, kini) {
     x.forEach((y) => { if (harga.length < ACUAN_MAKS) harga.push(y); }); });
   return { id: 'acuanTarik', pada, tanggal, sumber: ACUAN_SUMBER, alamat: ACUAN_ALAMAT, status: harga.length ? 'ok' : 'gagal', pesan: pesan.join(' · ').slice(0, 300), harga, contoh };
 }
+/**
+ * Owner 16 Des 2026: tarik SERVER (Jumat 06.00) yang GAGAL tidak menimpa hasil OK yang sudah ada — mis. hasil tombol "Tarik sekarang" dari perangkat owner, karena
+ * server Google tidak tersambung ke Bapanas. Gagalnya cukup dicatat di kolom serverGagal (layar menyebutnya). → { ganti: dokumen penuh } | { gabung: kolom }.
+ */
+function putusTulisTarik(d, lama) {
+  if (d && d.status !== 'ok' && lama && lama.status === 'ok' && Array.isArray(lama.harga) && lama.harga.length)
+    return { gabung: { serverGagal: { pada: String(d.pada || ''), tanggal: String(d.tanggal || ''), pesan: bersih(d.pesan).slice(0, 300) } } };
+  return { ganti: d };
+}
 // ===== SALINAN functions/acuan.js — SELESAI =====
 
-export { ACUAN_SUMBER, ACUAN_ALAMAT, ACUAN_LEVEL, ACUAN_MAKS, sisirHarga, dokTarik, angkaHarga, isoDari };
+export { ACUAN_SUMBER, ACUAN_ALAMAT, ACUAN_LEVEL, ACUAN_MAKS, sisirHarga, dokTarik, angkaHarga, isoDari, putusTulisTarik };
 export const ACUAN_WAKTU_MS = 20000;   // per tingkat; tiga tingkat berurutan ≤ 1 menit
 
 /**

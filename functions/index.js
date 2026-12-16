@@ -14,7 +14,7 @@ const { getFirestore } = require('firebase-admin/firestore');
 const { getMessaging } = require('firebase-admin/messaging');
 const { pesanNotif, pesanPutus, pesanDariOwner, kirimanTablet, saringPenerima, tokenMati } = require('./pesan');
 const { onSchedule } = require('firebase-functions/v2/scheduler');
-const { ACUAN_ALAMAT, ACUAN_LEVEL, dokTarik } = require('./acuan');
+const { ACUAN_ALAMAT, ACUAN_LEVEL, dokTarik, putusTulisTarik } = require('./acuan');
 
 initializeApp();
 setGlobalOptions({ region: process.env.LOKASI || 'asia-southeast2', maxInstances: 2, memory: '256MiB' });
@@ -97,8 +97,11 @@ exports.tarikAcuan = onSchedule({ schedule: 'every friday 06:00', timeZone: 'Asi
     } catch (e) { hasil.push({ tingkat: L.tingkat, tebak: L.tebak, galat: String((e && e.message) || e) }); }
   }
   const d = dokTarik(hasil, new Date());
-  await getFirestore().collection('aturanToko').doc('acuanTarik').set(d);
-  console.log('tarikAcuan', d.status, d.harga.length, 'harga', d.pesan);
+  const ref = getFirestore().collection('aturanToko').doc('acuanTarik');
+  // owner 16 Des 2026: tarik server yang GAGAL tidak menimpa hasil OK yang sudah ada (tombol "Tarik sekarang" dari perangkat owner) — cukup kolom serverGagal
+  const lama = d.status === 'ok' ? null : await ref.get(); const P = putusTulisTarik(d, lama && lama.exists ? lama.data() : null);
+  if (P.gabung) await ref.set(P.gabung, { merge: true }); else await ref.set(P.ganti);
+  console.log('tarikAcuan', d.status, d.harga.length, 'harga', d.pesan, P.gabung ? '(hasil ok yang ada tidak ditimpa)' : '');
 });
 
 // paket Stok minus, label & kepatuhan (owner 26 Nov 2026: "Oh iya adakan/pasang notifikasi"): PUSH PAGI KALENDER KEPATUHAN tiap hari 07.00 WIB — butir kalender

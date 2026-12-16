@@ -233,6 +233,16 @@ ok('hasil tarik dibaca layar sebagai USULAN (status ok, 2 harga, belum dipakai)'
 var x0 = TR.harga[0]; var PK = susunCatatBanding('acuan', { tanggal: x0.tanggal, sumber: x0.sumber, tingkat: x0.tingkat, mutu: x0.mutu, wilayah: x0.wilayah, hargaPerKg: x0.hargaPerKg, otomatis: true }, W, 'Owner · tarik otomatis');
 aturDengan([D1, dokAt(PK)], ['banding-2026-11']);
 ok('Pakai satu harga tarik → tercatat sebagai acuan bertanda otomatis, lalu ditandai "sudah dicatat"', bcTarik().harga[0].dipakai === true && bcTarik().harga[1].dipakai === false && dokAt(PK).entri.slice(-1)[0].otomatis === true);
+// ---- owner 16 Des 2026: tarik SERVER yang gagal tidak menimpa hasil OK (mis. dari Tarik sekarang) — cukup kolom serverGagal, layar menyebutnya
+var OKP = FA.dokTarik([{ tingkat: 'eceran', json: S1 }], new Date('2026-12-15T23:00:00Z')); OKP.dari = 'perangkat';
+var GGS = FA.dokTarik([{ tingkat: 'eceran', galat: 'The operation was aborted due to timeout' }], new Date('2026-12-17T23:01:00Z'));
+var PT1 = FA.putusTulisTarik(GGS, OKP), PT2 = FA.putusTulisTarik(GGS, null), PT3 = FA.putusTulisTarik(OKP, GGS), PT4 = FA.putusTulisTarik(GGS, Object.assign({}, OKP, { harga: [] }));
+ok('server GAGAL + hasil OK ada → TIDAK ditimpa, cukup serverGagal (tanggal & pesan); tanpa hasil lama / hasil lama kosong → ditulis penuh; server OK → selalu ditulis penuh',
+  !PT1.ganti && PT1.gabung && PT1.gabung.serverGagal.tanggal === '2026-12-18' && /timeout/.test(PT1.gabung.serverGagal.pesan) && Object.keys(PT1.gabung).length === 1
+  && PT2.ganti === GGS && PT3.ganti === OKP && PT4.ganti === GGS, J([PT1, PT2, PT3, PT4]));
+aturDengan([Object.assign({}, OKP, PT1.gabung)]); var TS = bcTarik();
+ok('layar: hasil ok tetap tampil (harga bisa di-Pakai) + kalimat menyebut tarik server 18 Des GAGAL yang tidak menimpanya', TS.status === 'ok' && TS.harga.length === 2 && !!TS.serverGagal && /Tarik server 18 Des 2026 GAGAL \(.*timeout.*\) — tidak menimpa hasil ini\./.test(TS.kalimat), J(TS));
+aturDengan([]);
 aturDengan([]);
 ok('belum pernah tarik = kalimat jujur (ketuk Tarik sekarang; server belum pernah tersambung), bukan daftar kosong diam', !bcTarik().ada && /Belum pernah ditarik/.test(bcTarik().kalimat) && /Tarik sekarang/.test(bcTarik().kalimat));
 // ---- owner 16 Des 2026: harga hari ini 0 sampai pagi → harga kemarin bertanggal kemarin; tombol Tarik sekarang dari perangkat owner ----
@@ -336,7 +346,8 @@ STATIS = [
      "import * as AB from './acuan-bapanas-logika.js';"]),
     ('riwayat setelan: catatan banding & hasil tarik bukan setelan', 'rsd', ["'aturanToko/banding-', 'aturanToko/acuanTarik'"]),
     ('riwayat setelan: judul Banding pemasok & acuanTarik dokumen sistem', 'rsl', ["bandingPemasok: 'Banding pemasok'", 'acuanTarik: true']),
-    ('fungsi server: tarik acuan terjadwal Jumat 06.00 WIB menulis aturanToko/acuanTarik saja', 'fi', ["exports.tarikAcuan = onSchedule({ schedule: 'every friday 06:00', timeZone: 'Asia/Jakarta'", "collection('aturanToko').doc('acuanTarik').set(d)"]),
+    ('fungsi server: tarik acuan terjadwal Jumat 06.00 WIB menulis aturanToko/acuanTarik saja — gagal tidak menimpa hasil ok (putusTulisTarik)', 'fi', ["exports.tarikAcuan = onSchedule({ schedule: 'every friday 06:00', timeZone: 'Asia/Jakarta'", "const ref = getFirestore().collection('aturanToko').doc('acuanTarik');",
+     "const P = putusTulisTarik(d, lama && lama.exists ? lama.data() : null);", "if (P.gabung) await ref.set(P.gabung, { merge: true }); else await ref.set(P.ganti);"]),
     ('notifikasi HP: judul usul banding', 'fp', ["hargaBanding: 'Usul harga tawaran / acuan',\n  hargaJual: 'Usul harga jual'"]),
     ('stok-catat: tanda AWAS terstruktur (satu penilai ambang)', 'ck', ["const tanda = (id) => { if (hasil.tanda.indexOf(id) < 0) hasil.tanda.push(id); };", "hasil.awas.push(teks); tanda(id); }); }"]),
     ('bundel uji: banding-catat ikut otomatis di belakang sistem-logika', 'bundel', ["BC_PEMAKAI = ('sistem-logika.js', 'banding-pemasok-logika.js')"]),
@@ -386,6 +397,8 @@ RUSAK = [
     ('Tarik sekarang berhenti di tingkat pertama yang gagal', 'A', AB, "galat: 'server menjawab ' + (r ? r.status : 'kosong') }); continue; }", "galat: 'server menjawab ' + (r ? r.status : 'kosong') }); break; }"),
     ('Tarik sekarang mengirim cookie', 'A', AB, "credentials: 'omit'", "credentials: 'include'"),
     ('Tarik sekarang tanpa tanda perangkat', 'A', AB, "return Object.assign(dokTarik(hasil, kini || new Date()), { dari: 'perangkat' });", "return dokTarik(hasil, kini || new Date());"),
+    ('server: tarik gagal menimpa hasil ok', 'A', FA, "  if (d && d.status !== 'ok' && lama && lama.status === 'ok' && Array.isArray(lama.harga) && lama.harga.length)", "  if (false)"),
+    ('layar: tarik server gagal tidak disebut', 'A', BC, "const sg = status === 'ok' && d.serverGagal && typeof d.serverGagal === 'object' ? d.serverGagal : null;", "const sg = null;"),
     ('tarik GAGAL menimpa hasil ok', 'A', BC, "  if (d.status !== 'ok' && lama && lama.status === 'ok' && Array.isArray(lama.harga) && lama.harga.length)\n    return { patch: { kabar: 'Tarik GAGAL: ' + pesan + ' — hasil tarik ' + tanggalPendek(String(lama.tanggal || '')) + ' tetap dipakai', kabarAwas: true } };\n", ""),
     ('kalimat tarik tidak menyebut dari mana', 'A', BC, "' harga ditarik dari ' + sumber + ' ' + BC_TARIK_DARI[dari] + ' (ditarik '", "' harga ditarik dari ' + sumber + ' (ditarik '"),
     ('papan Persetujuan memasang usul banding sekaligus', 'B', SL, "if (m.tindakan === BC_TINDAKAN) Object.assign(b, { n: 0, sekaligus: false,", "if (m.tindakan === BC_TINDAKAN) Object.assign(b, { n: 0, sekaligus: true,"),
@@ -398,6 +411,7 @@ RUSAK_STATIS = [
     ('keluarga Banding hilang dari Harga & Pemasok', 'harga', "['banding', 'Banding pemasok']", "['bandingX', 'Banding pemasok']"),
     ('langkah CI dicabut', 'pages', 'python3 alat-uji/uji_banding_pemasok.py && python3 alat-uji/uji_banding_pemasok.py --kontrol', 'python3 alat-uji/uji_banding_pemasok.py'),
     ('hasil tarik ikut riwayat setelan', 'rsd', "'aturanToko/banding-', 'aturanToko/acuanTarik'", "'aturanToko/banding-'"),
+    ('fungsi server menulis hasil tarik apa adanya (gagal menimpa ok)', 'fi', "if (P.gabung) await ref.set(P.gabung, { merge: true }); else await ref.set(P.ganti);", "await ref.set(d);"),
     ('tombol Tarik sekarang hilang dari Harga acuan', 'harga', 'data-aksi="bdTarikSekarang"', 'data-aksi="bdTarikX"'),
     ('salinan pembaca perangkat beda satu huruf dari functions/acuan.js', 'ab', "const ACUAN_MAKS = 12;", "const ACUAN_MAKS = 13;"),
 ]
