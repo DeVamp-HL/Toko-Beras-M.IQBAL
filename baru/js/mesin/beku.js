@@ -4,7 +4,7 @@
 import { ambilAmplopLaba, ambilBahanKemasan, ambilBahanLiteran, ambilBiayaBulanan, ambilHargaKarung, ambilHargaKemasan, ambilHargaLiteran, ambilKarantina, ambilKasbonMutasi, ambilModalOwner, ambilPelangganCatatan, ambilPengeluaranHarian, ambilPenjualan, ambilPenjualanSemua, ambilPenyesuaianKemasan, ambilPenyesuaianStok, ambilPesanan, ambilPetaJenisBeras, ambilPiutangMutasi, ambilProduksi, ambilProduksiBerlaku, ambilRetur, ambilSemuaBatch, ambilSetoranKas, ambilTembusanStok, ambilTitikKas, ambilTutupHari, ambilUtangOwnerMutasi, ambilUtangPemasokMutasi, wzDiKeranjangAktif, wzDiKeranjangParkir, cacheMentah, ingatStokKarung } from '../data/toko.js';
 // modal FIFO (owner 9 Okt 2026), saklar aturanToko/catatStok
 import { mfMasaBerlaku, mfHariSebelum, mfPasang } from './modal-fifo.js';
-import { AMBANG_HARI_KRITIS, HARGA_AWAL_BAHAN_LITERAN, JENDELA_LAJU_HARI, JENIS_BAHAN_KEMASAN, JENIS_LITERAN_KHUSUS, KAPASITAS_KARUNG_BEKAS_LITER, KOLEKSI_AMPLOP, KOLEKSI_BAHAN_KEMASAN, KOLEKSI_BAHAN_LITERAN, KOLEKSI_BATCH, KOLEKSI_BULANAN, KOLEKSI_HARIAN, KOLEKSI_KARANTINA, KOLEKSI_KASBON, KOLEKSI_MODAL, KOLEKSI_PENJUALAN, KOLEKSI_PENYESUAIAN, KOLEKSI_PENY_KEMASAN, KOLEKSI_PESANAN, KOLEKSI_PIUTANG, KOLEKSI_PRODUKSI, KOLEKSI_RETUR, KOLEKSI_SETORAN, KOLEKSI_TEMBUSAN, KOLEKSI_TUTUP, KOLEKSI_UTANG_OWNER, KOLEKSI_UTANG_PEMASOK, LABEL_BAHAN_KEMASAN, LABEL_BAHAN_LITERAN, MULAI_SUSUT_LABA, NEGO_LANTAI, PILIHAN_JENIS_BERAS, POS_BIAYA_BULANAN, RASIO_DEFAULT, RASIO_KONVERSI, TANGGAL_STOK_AWAL, batchDiutang, caraBayarKunci, cocok, daftarModalOwner, kasbonPotongGaji, kunciKemasan, hppTaksiranRetur, hppTercatat, jumlahTrx, uangKembaliRetur, labelBahan, formatRupiah, potonganGajiPerPegawai, tanggalLokalIso, geserHari, akhirBulanIso, bulanDari, isoKeTanggal, kunciPelanggan, namaSingkatTrx, formatTanggal, namaBulanPanjang, penjualanMasihBerlaku, tkPenjualanHidup, tkTargetPengganti, tkApakahYatim, tkSetTertaut, daftarGerakanKas, totalUtangPemasokSemua, bakuCaraBayar, bulatKeAtas500, pesananBelumTuntas, tbCutoff, tbPunyaBerat, produksiMasihBerlaku, wzJumlahDiDaftar, merkPunyaKarungBerat, cariHargaKarungPerKg, hargaKarungUtuh, tentukanKemasanLiteran, jumlahKemasanLiteran, hargaBahanLiteranEfektif, catatanPelangganBerisi, infoKreditPelanggan, rtKunciNota, rtRantaiNota, twBanyak, twSatuanDibayar, rtDasarNota, rtKalimatLebih, susunIsiKatalogKasir, tebakJenisBeras, jenisUntukMerk, semuaMerkDikenal, acakPin } from './pembantu.js';
+import { AMBANG_HARI_KRITIS, HARGA_AWAL_BAHAN_LITERAN, JENDELA_LAJU_HARI, JENIS_BAHAN_KEMASAN, JENIS_LITERAN_KHUSUS, KAPASITAS_KARUNG_BEKAS_LITER, KOLEKSI_AMPLOP, KOLEKSI_BAHAN_KEMASAN, KOLEKSI_BAHAN_LITERAN, KOLEKSI_BATCH, KOLEKSI_BULANAN, KOLEKSI_HARIAN, KOLEKSI_KARANTINA, KOLEKSI_KASBON, KOLEKSI_MODAL, KOLEKSI_PENJUALAN, KOLEKSI_PENYESUAIAN, KOLEKSI_PENY_KEMASAN, KOLEKSI_PESANAN, KOLEKSI_PIUTANG, KOLEKSI_PRODUKSI, KOLEKSI_RETUR, KOLEKSI_SETORAN, KOLEKSI_TEMBUSAN, KOLEKSI_TUTUP, KOLEKSI_UTANG_OWNER, KOLEKSI_UTANG_PEMASOK, LABEL_BAHAN_KEMASAN, LABEL_BAHAN_LITERAN, MULAI_SUSUT_LABA, NEGO_LANTAI, PILIHAN_JENIS_BERAS, POS_BIAYA_BULANAN, RASIO_DEFAULT, RASIO_KONVERSI, TANGGAL_STOK_AWAL, batchDiutang, caraBayarKunci, cocok, daftarModalOwner, kasbonPotongGaji, kunciKemasan, hppTaksiranRetur, hppTercatat, jumlahTrx, uangKembaliRetur, returNotaTanpaModal, petaNotaRetur, labelBahan, formatRupiah, potonganGajiPerPegawai, tanggalLokalIso, geserHari, akhirBulanIso, bulanDari, isoKeTanggal, kunciPelanggan, namaSingkatTrx, formatTanggal, namaBulanPanjang, penjualanMasihBerlaku, tkPenjualanHidup, tkTargetPengganti, tkApakahYatim, tkSetTertaut, daftarGerakanKas, totalUtangPemasokSemua, bakuCaraBayar, bulatKeAtas500, pesananBelumTuntas, tbCutoff, tbPunyaBerat, produksiMasihBerlaku, wzJumlahDiDaftar, merkPunyaKarungBerat, cariHargaKarungPerKg, hargaKarungUtuh, tentukanKemasanLiteran, jumlahKemasanLiteran, hargaBahanLiteranEfektif, catatanPelangganBerisi, infoKreditPelanggan, rtKunciNota, rtRantaiNota, twBanyak, twSatuanDibayar, rtDasarNota, rtKalimatLebih, susunIsiKatalogKasir, tebakJenisBeras, jenisUntukMerk, semuaMerkDikenal, acakPin } from './pembantu.js';
 // ---- mesin beku (verbatim; lihat catatan di pembantu.js soal baris kosong) ----
   function hitungArusKasInti(cocok, bayaranBln) {
     const jmlHarga = arr => arr.reduce((a, x) => a + (x.hargaTotal || 0), 0);
@@ -172,30 +172,36 @@ import { AMBANG_HARI_KRITIS, HARGA_AWAL_BAHAN_LITERAN, JENDELA_LAJU_HARI, JENIS_
     // sudah lewat laba, persis alasan nilaiRp 0 itu ditulis. Diperiksa sebelum baris ini
     // ditulis, bukan sesudahnya.
     const returPeriode = ambilRetur().filter(r => cocok(r.tanggal));
-    let returUang = 0, returHpp = 0;
+    // returUang & returHpp = retur yang memotong MARGIN. Retur atas nota TANPA modal (audit 17 Des 2026 T2) dipisah ke
+    // returUangTanpaHpp: mengurangi omzet penuh & omzet tanpa modal, tidak menyentuh margin (notanya tidak pernah ikut).
+    let returUang = 0, returHpp = 0, returUangTanpaHpp = 0, returJumlahTanpaHpp = 0;
     if (returPeriode.length > 0) {
-      returUang = returPeriode.reduce((a, r) => a + uangKembaliRetur(r), 0);
-      const adaUtuh = returPeriode.some(r => r.kondisi === 'utuh');
+      const peta = returPeriode.some(r => r.notaAsalId) ? petaNotaRetur() : {};
+      const kenaMargin = returPeriode.filter(r => !returNotaTanpaModal(r, peta));
+      returUang = kenaMargin.reduce((a, r) => a + uangKembaliRetur(r), 0);
+      returUangTanpaHpp = returPeriode.reduce((a, r) => a + uangKembaliRetur(r), 0) - returUang;
+      returJumlahTanpaHpp = returPeriode.length - kenaMargin.length;
+      const adaUtuh = kenaMargin.some(r => r.kondisi === 'utuh');
       // Stok baru dihitung kalau memang ada retur utuh di periode ini — fungsi ini
       // dipanggil per bulan dalam pengulangan laporan, dan sebagian besar periode nihil.
       if (adaUtuh) {
         const stokKrg = hitungStokKarungPerMerk(), stokKem = hitungStokKemasan();
-        returPeriode.forEach(r => {
+        kenaMargin.forEach(r => {
           if (r.kondisi === 'utuh') returHpp += hppTaksiranRetur(r, stokKrg, stokKem);
         });
       }
     }
     const omzetHitung = omzetHitungKotor - returUang;
     const hpp = hppKotor - returHpp;
-    return {
+    return Object.assign({
       jumlahTrx: semua.length, jumlahHitung: terhitung.length, jumlahTanpaHpp: tanpaHpp.length,
-      omzetPenuh: semua.reduce((a, p) => a + (p.hargaTotal || 0), 0) - returUang,
+      omzetPenuh: semua.reduce((a, p) => a + (p.hargaTotal || 0), 0) - returUang - returUangTanpaHpp,
       omzetHitung, hpp, margin: omzetHitung - hpp,
       // Dipajang terpisah supaya layar bisa MENYEBUT pengurangnya, bukan cuma memajang
       // hasil yang lebih kecil tanpa sebab. Omzet - HPP tetap = margin.
       returUang, returHpp, returJumlah: returPeriode.length,
-      omzetTanpaHpp: tanpaHpp.reduce((a, p) => a + (p.hargaTotal || 0), 0)
-    };
+      omzetTanpaHpp: tanpaHpp.reduce((a, p) => a + (p.hargaTotal || 0), 0) - returUangTanpaHpp
+    }, returJumlahTanpaHpp ? { returUangTanpaHpp, returJumlahTanpaHpp } : {});
   }
   function hitungLabaBersihRentang(dariIso, sampaiIso, bayaranBln) {
     const cocok = t => !!t && t >= dariIso && t <= sampaiIso;

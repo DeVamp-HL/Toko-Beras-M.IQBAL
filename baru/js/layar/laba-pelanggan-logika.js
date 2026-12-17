@@ -19,7 +19,7 @@
 // barisnya dulu, retur menutup nota asalnya, sisanya menutup bon TERTUA dulu (= mesin). Baris nota periode itu yang lunas → hari sampai lunas, ditimbang
 // rupiah. Bon yang ditutup hapus buku tidak dihitung "dibayar".
 import { hitungPiutang } from '../mesin/beku.js';
-import { akhirBulanIso, hppTercatat, kunciPelanggan, hppTaksiranRetur, uangKembaliRetur } from '../mesin/pembantu.js';
+import { akhirBulanIso, hppTercatat, kunciPelanggan, hppTaksiranRetur, uangKembaliRetur, returNotaTanpaModal, petaNotaRetur } from '../mesin/pembantu.js';
 import { ambilPenjualan, ambilPenjualanSemua, ambilRetur, ingatStokKarung, ingatStokKemasan, tahunDiarsip, kunciNota, ingatPerVersi } from '../data/toko.js';
 import { RP, KG, hariIniIso, geserBulan } from '../inti/format.js';
 import { ugLabaBersih, ugBayaran } from './uang-logika.js';
@@ -145,8 +145,8 @@ function pgHitung(key, n, iso, bayaran) {
   const retur = (ambilRetur() || []).filter((r) => cocok(r.tanggal)); const adaUtuh = retur.some((r) => r.kondisi === 'utuh');
   const stokKrg = adaUtuh ? ingatStokKarung() : null; const stokKem = adaUtuh ? ingatStokKemasan() : null; const asal = {};
   if (retur.length) (ambilPenjualanSemua() || []).forEach((p) => { asal[String(p.id)] = p; });
-  retur.forEach((r) => { const pa = asal[String(r.notaAsalId)]; const g = ke(kunciPelanggan(pa ? pa.namaPelanggan : r.namaPelanggan)); g.nRetur += 1; g.returUang += uangKembaliRetur(r); g.kgKembali += Number(r.totalKg) || 0;
-    if (r.kondisi === 'utuh') g.returHpp += hppTaksiranRetur(r, stokKrg, stokKem); });
+  const PNR = retur.length ? petaNotaRetur() : {}; retur.forEach((r) => { const pa = asal[String(r.notaAsalId)]; const g = ke(kunciPelanggan(pa ? pa.namaPelanggan : r.namaPelanggan)); g.nRetur += 1; if (returNotaTanpaModal(r, PNR)) g.omzetTanpaHpp -= uangKembaliRetur(r); else g.returUang += uangKembaliRetur(r); g.kgKembali += Number(r.totalKg) || 0;
+    if (r.kondisi === 'utuh' && !returNotaTanpaModal(r, PNR)) g.returHpp += hppTaksiranRetur(r, stokKrg, stokKem); });
   // tingkat tiap orang: tingkat SEKARANG (aturanToko/hargaTingkat.orang); yang tingkatnya sudah dicabut tapi notanya periode ini bertingkat → tingkat di nota terakhirnya
   const tingkatOrang = (k) => { const t = A.orang[k] ? htTingkat(A, A.orang[k]) : null; if (t) return { id: t.id, nama: t.nama, dulu: false };
     const r = (baris[k] || []).filter((p) => p.tingkatId).sort((a, b) => (Number(b.id) || 0) - (Number(a.id) || 0))[0];
@@ -243,9 +243,9 @@ export function pgOrangBulan(kunci, kini, n) {
     if (retur.length) {
       const asal = {}; (ambilPenjualanSemua() || []).forEach((p) => { asal[String(p.id)] = p; }); const adaUtuh = retur.some((r) => r.kondisi === 'utuh');
       const stokKrg = adaUtuh ? ingatStokKarung() : null; const stokKem = adaUtuh ? ingatStokKemasan() : null;
-      retur.forEach((r) => { const pa = asal[String(r.notaAsalId)]; const namaAsal = pa ? pa.namaPelanggan : r.namaPelanggan; if (!k || kunciPelanggan(namaAsal) !== k) return;
-        const g = per[String(r.tanggal || '').slice(0, 7)]; g.nRetur += 1; g.returUang += uangKembaliRetur(r); g.kgKembali += Number(r.totalKg) || 0;
-        if (r.kondisi === 'utuh') g.returHpp += hppTaksiranRetur(r, stokKrg, stokKem); });
+      const PNR = retur.length ? petaNotaRetur() : {}; retur.forEach((r) => { const pa = asal[String(r.notaAsalId)]; const namaAsal = pa ? pa.namaPelanggan : r.namaPelanggan; if (!k || kunciPelanggan(namaAsal) !== k) return;
+        const g = per[String(r.tanggal || '').slice(0, 7)]; g.nRetur += 1; if (returNotaTanpaModal(r, PNR)) g.omzetTanpaHpp -= uangKembaliRetur(r); else g.returUang += uangKembaliRetur(r); g.kgKembali += Number(r.totalKg) || 0;
+        if (r.kondisi === 'utuh' && !returNotaTanpaModal(r, PNR)) g.returHpp += hppTaksiranRetur(r, stokKrg, stokKem); });
     }
     return bulan.map((b) => { if (!per[b]) return { key: b, nama: lpBulanPendek(b, true), diarsip: true, berjalan: b === akhir, omzet: 0, kg: 0, nNota: 0, labaKotor: null, pct: null, nTanpaHpp: 0, keadaan: 'diarsip' };
       const G = pgJadi(per[b]); return { key: b, nama: lpBulanPendek(b, true), diarsip: false, berjalan: b === akhir, omzet: G.omzet, kg: G.kg, nNota: G.nNota, labaKotor: G.labaKotor, pct: G.pct, nTanpaHpp: G.nTanpaHpp, keadaan: G.keadaan, dilepas: G.dilepas }; });

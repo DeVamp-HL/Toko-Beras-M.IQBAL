@@ -86,7 +86,7 @@ export function jrKejadian() {
     const R = ambilRetur(); const S = R.some((r) => r.kondisi === 'utuh') ? jrStokRetur() : null;
     R.forEach((r) => { const ru = uangKembaliRetur(r); const refund = jrN(r.nominalRefund); const sel = jrN(r.selisihHargaTukar); const pb = jrN(r.potongBon); const nama = r.merkSumber || r.namaProduk || '';
       const b = [['retur', ru]]; if (refund > 0) b.push([kas(r.id, '', 0, refund), -refund]); if (sel > 0) b.push([kas(r.id, '', 0, sel), -sel]); if (pb) b.push(['antara', -pb]);
-      if (sel < 0) b.push([kas(r.id, '', -sel, 0), -sel], ['tukarTambah', sel]);
+      if (sel < 0) b.push([kas(r.id, '', -sel, 0), -sel]);   // audit 17 Des 2026 T1: uang tambahan tukar = penjualan (uangKembaliRetur bertanda), bukan lagi akun di luar laba
       if (r.kondisi === 'utuh' && S) { const hk = hppTaksiranRetur(r, S.krg, S.kem); b.push(['persediaan', hk], ['hppKembali', -hk]); }
       dorong(jrE(r.tanggal, r.jam, 'retur', r.id, 'Retur — ' + nama + (r.kondisi === 'utuh' ? ' (utuh, kembali ke stok)' : ''), b)); });
     // kasbon

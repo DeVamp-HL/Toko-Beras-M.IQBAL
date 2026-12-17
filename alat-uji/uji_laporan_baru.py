@@ -984,7 +984,7 @@ if __name__ == '__main__':
             # ---- 39b no. 37 (owner 2 Okt "37 buka"): retur nota BON memotong bon
             '39b-37: mesin piutang tidak menghitung mutasi retur (bon tidak turun)': js.replace("        s.retur += n;\n", ""),
             '39b-37: mesin piutang: retur tidak memadamkan bon tertua (umur bon salah)': js.replace("        sisaBayar += m.nominal - x;\n", ""),   # jangkar disesuaikan tinjauan MM1: bagian retur tanpa nota asal
-            '39b-37: laba tidak membaca potongBon (penjualan tidak turun)': js.replace(" + Math.max(0, r.selisihHargaTukar || 0) + (r.potongBon || 0);", " + Math.max(0, r.selisihHargaTukar || 0);"),
+            '39b-37: laba tidak membaca potongBon (penjualan tidak turun)': js.replace(" + (r.selisihHargaTukar || 0) + (r.potongBon || 0);", " + (r.selisihHargaTukar || 0);"),
             '39b-37: retur nota bon jadi uang keluar laci': js.replace("penyelesaian: 'potongBon', nominalRefund: 0, potongBon: nilai,", "penyelesaian: 'potongBon', nominalRefund: nilai, potongBon: nilai,"),
             '39b-37: retur nota bon tanpa mutasi piutang': js.replace("const dokumen = [{ koleksi: 'retur', data: capModalKembali(draf) }, { koleksi: 'piutangMutasi', data: mutasi }];", "const dokumen = [{ koleksi: 'retur', data: capModalKembali(draf) }];"),
             '39b-37: retur melebihi sisa bon lolos (jadi kelebihan bayar tanpa uang)': js.replace("if (nilai - B.sisa > 0.5) {", "if (false) {"),
@@ -1021,7 +1021,7 @@ if __name__ == '__main__':
             'SBW-7: modal kembali yang tersimpan di dokumen diabaikan': js.replace("    if (typeof r.hppKembali === 'number' && isFinite(r.hppKembali)) return Math.round(r.hppKembali);\n    if (r.tanggal)", "    if (r.tanggal)"),
             'SBW-7: retur kemasan tidak menyimpan modal kembali': js.replace("return sk ? Object.assign(d, { hppKembali: Math.round((Number(d.jumlahUnit) || 0) * (sk.hppRataRataPerUnit || 0)) }) : d;", "return d;"),
             'SBW-7: modal kembali kemasan dari buku hari ini, bukan buku sampai hari retur': js.replace("const sk = ingatStokKemasan(d.tanggal || '')[kunciKemasan(d.namaProduk, d.ukuranKemasan)];", "const sk = ingatStokKemasan()[kunciKemasan(d.namaProduk, d.ukuranKemasan)];"),
-            'per merek: modal retur utuh tidak kembali': js.replace("if (r.kondisi === 'utuh') g.returHpp += hppTaksiranRetur(r, stokKrg, stokKem); else g.kgRusak += kg;", "if (r.kondisi !== 'utuh') g.kgRusak += kg;"),
+            'per merek: modal retur utuh tidak kembali': js.replace("if (r.kondisi === 'utuh') { if (!returNotaTanpaModal(r, PNR)) g.returHpp += hppTaksiranRetur(r, stokKrg, stokKem); } else g.kgRusak += kg;", "if (r.kondisi !== 'utuh') g.kgRusak += kg;"),
             'per merek: susut dihitung dari selisih positif': js.replace("if (kg < 0 || (kg === 0 && rp < 0)) { g.susutKg -= kg; g.susutRp += rp; } else { g.naikKg += kg; g.naikRp += rp; }", "{ g.susutKg += Math.abs(kg); g.susutRp += rp; }"),
             'per merek: stok naik mengurangi susut diam-diam (selisih bersih)': js.replace("if (kg < 0 || (kg === 0 && rp < 0)) { g.susutKg -= kg; g.susutRp += rp; } else { g.naikKg += kg; g.naikRp += rp; }", "{ g.susutKg -= kg; g.susutRp += rp; }"),
             'per merek: susut sebelum 1 Sep 2026 ikut': js.replace("x.nilaiRp !== 0 && !!x.tanggal && x.tanggal >= MULAI_SUSUT_LABA && cocok(x.tanggal);", "x.nilaiRp !== 0 && !!x.tanggal && cocok(x.tanggal);"),

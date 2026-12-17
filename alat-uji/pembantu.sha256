@@ -1,4 +1,4 @@
-# sha256 55 fungsi + 36 konstanta pembantu mesin beku di baru/js/mesin/pembantu.js (alat-uji/beku2.py --catat).
+# sha256 57 fungsi + 36 konstanta pembantu mesin beku di baru/js/mesin/pembantu.js (alat-uji/beku2.py --catat).
 # Berkas ini hanya boleh berubah lewat commit yang menyebut "membekukan ulang"
 # dan disetujui pemilik. CI membandingkan pembantu.js ke berkas ini (beku2.py --sidik).
 9c52c63d1815de611bdc3abce6d54b3b3c50286f1e79d0ce6dfd3b640fcfb02f  AMBANG_HARI_KRITIS
@@ -46,7 +46,9 @@ bb90053a4403c6692d5a680a74c3dceb315422ddae5069dea203d9b6a63faac5  kunciKemasan
 56bb2419684cd0fd8e1edd335d70482e415bc326af1c20ad60f546b7d8eff145  hppTaksiranRetur
 140e4612fd02f80260e522b1fcd16469eecfaa07bf2e37b76f9e2f0a012cf9f8  hppTercatat
 40580da54112b236d27a732e99ca4821c859f08cf5b8683245265685fc7d5da0  jumlahTrx
-aebb59a069abeea732ba070d0d6330ac01b531b3d7857d5a95dadefee14b86aa  uangKembaliRetur
+6fe7bbf86ecea6aaff883a1a24517ee26c6f052f80f11a1bd3b43d639cfc3eff  uangKembaliRetur
+b1942e57017d2391c3f70a19da048aeb2a8eaf10ad32e37a4f6d0e093036d63e  returNotaTanpaModal
+6f6af0c30d9c89672664851a41d4bfe86fb9795f69a1cb0d8d7a8403201bd80a  petaNotaRetur
 1ffc409c0c1ad5b8bc8faf4f479d9c51af0a98216ad33f87029797c32b1233f8  labelBahan
 46342d88d6902517883ea8632ea2489ba6ba2de98d1b6c3660ca32a1a6b2394b  formatRupiah
 d6da9cf2e5dabd535a525aa6e8e7c4ec0b398c419266abfeb9894828e8aa692a  potonganGajiPerPegawai
