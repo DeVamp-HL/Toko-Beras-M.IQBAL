@@ -274,7 +274,7 @@ function opnamePenuhHitung() {
   const beras = {}, kemasan = {}; let sebagian = '';
   const tandai = (peta, t, k) => { if (!t || !k) return; (peta[t] = peta[t] || {})[k] = true; if (t > sebagian) sebagian = t; };
   ambilPenyesuaianStok().forEach((x) => { if (x && !x.dariRework && x.kgFisik !== null && x.kgFisik !== undefined) tandai(beras, String(x.tanggal || ''), String(x.merk || '')); });
-  ambilWadahLiteran().forEach((x) => { if (!x || !x.dariCocok) return; const t = String(x.tanggal || ''); if (!t) return;
+  ambilWadahLiteran().forEach((x) => { if (!(x && x.dariCocok)) return; const t = String(x.tanggal || ''); if (!t) return;
     [x.merk, x.stokWadah].concat(Object.keys(x.komposisi || {})).forEach((m) => { if (m) tandai(beras, t, String(m)); }); });
   ambilPenyesuaianKemasan().forEach((x) => { if (x && !x.dariRework) tandai(kemasan, String(x.tanggal || ''), kunciKemasan(x.namaProduk, x.ukuranKemasan)); });
   const tgl = Object.keys(Object.assign({}, beras, kemasan)).sort().reverse().slice(0, OPNAME_CARI);

@@ -398,7 +398,7 @@ RUSAK = [
     ('opname penuh: hitungan sebagian / timbang cepat satu merek dianggap opname (perilaku lama)', 'baru/js/data/toko.js', "    if (!kurang.length) return {", "    if (true) return {"),
     ('opname penuh: kemasan tidak ikut syarat', 'baru/js/data/toko.js', ".concat(Object.keys(KM).filter((k) => (Number(KM[k] && KM[k].sisaUnit) || 0) > 0.0005 && !M[k])", ".concat(Object.keys(KM).filter((k) => false && !M[k])"),
     ('opname penuh: buku wadah & karung terbuka ikut syarat (opname 30 Nov tidak pernah terbaca penuh)', 'baru/js/data/toko.js', "const K = stokMerekSaja(ingatStokKarung(kmr));", "const K = ingatStokKarung(kmr);"),
-    ('opname penuh: titik samakan wadah tidak dibaca', 'baru/js/data/toko.js', "ambilWadahLiteran().forEach((x) => { if (!x || !x.dariCocok) return;", "ambilWadahLiteran().forEach((x) => { if (true) return;"),
+    ('opname penuh: titik samakan wadah tidak dibaca', 'baru/js/data/toko.js', "ambilWadahLiteran().forEach((x) => { if (!(x && x.dariCocok)) return;", "ambilWadahLiteran().forEach((x) => { if (true) return;"),
     ('opname penuh: pengingat sistem kembali ke penyesuaian apa pun', 'baru/js/layar/sistem-logika.js', "const opnameAkhir = opnamePenuh().akhir;", "const opnameAkhir = opnamePenuh().sebagian;"),
     ('tugas: cek gudang tidak membaca setelan owner', GD, "const tiap = gdAturPengingat().gudangTiap;", "const tiap = 7;"),
     ('sistem-lonceng-T1: gudang-logika mengabaikan salinan pengingat tablet (Rutin tablet beda dengan lonceng)', GD, "const d = gdDokAtur('pengingat') || gdSalinanTablet() || {};", "const d = gdDokAtur('pengingat') || {};"),
