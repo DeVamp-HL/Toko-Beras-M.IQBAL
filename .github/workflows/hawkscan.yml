@@ -21,7 +21,7 @@ jobs:
     timeout-minutes: 75
     steps:
       - name: Ambil isi repo
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
       - name: Isolasi Firebase (pemindai tidak boleh membaca / menulis Firestore sungguhan)
         run: |
           for d in firestore.googleapis.com firebase.googleapis.com identitytoolkit.googleapis.com securetoken.googleapis.com firebaseinstallations.googleapis.com www.gstatic.com; do

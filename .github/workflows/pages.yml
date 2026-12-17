@@ -45,7 +45,7 @@ jobs:
         bagian: [1, 2, 3]
     steps:
       - name: Ambil isi repo
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       # 3 Okt 2026 (owner: sistem lama & kasir.html "bumi hanguskan"): index.html & kasir.html di akar kini halaman PENGALIH tanpa script ke baru/
       # (versi terakhirnya di tag git sistem-lama-terakhir). Langkah yang dulu memeriksa index.html dipindah ke kasir darurat atau dihapus:
@@ -612,7 +612,7 @@ jobs:
         bagian: [1, 2]
     steps:
       - name: Ambil isi repo
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: "Tirai & ganti orang (23c/23d): 0 angka rupiah sebelum masuk, keranjang & isian tujuh layar tidak terbawa ke akun berikutnya — Chrome headless + kontrol (keluar 4 = GAGAL JARINGAN)"
         if: matrix.bagian == 1
@@ -646,18 +646,20 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: Ambil isi repo
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Siapkan Pages
-        uses: actions/configure-pages@v5
+        uses: actions/configure-pages@v6
 
       # T1 langkah 4 (owner 16 Nov 2026): salinan aplikasi tablet. sw-baru.js di repo TIDAK dicap; di sini (hanya di runner, tidak di-commit) diisi
       # VERSI = commit ini, daftar SEMUA berkas halaman /baru/ + sidik SHA-256-nya. Tablet memasang versi ini hanya bila tiap berkas cocok sidiknya.
       - name: "Cap salinan aplikasi /baru/ (T1 langkah 4): daftar berkas + sidik SHA-256 versi ini ke baru/sw-baru.js"
         run: python3 alat-uji/cap_sw_baru.py --tulis
 
+      # 18 Des 2026: upload-pages-artifact v4+ tidak membawa berkas bertitik (.mailmap, .gitignore). Situs tidak butuh berkas bertitik,
+      # dan cap_sw_baru.py (glob) juga tidak mendaftarnya, jadi daftar sidik /baru/ tetap cocok dengan isi bungkusan.
       - name: Bungkus seluruh folder apa adanya
-        uses: actions/upload-pages-artifact@v3
+        uses: actions/upload-pages-artifact@v5
         with:
           path: '.'
 
@@ -672,7 +674,7 @@ jobs:
 
       - name: Terbitkan
         id: deploy
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
         continue-on-error: true
 
       - name: "DICOBA ULANG: terbitkan (percobaan 2 dari 3) — tunggu 45 detik"
@@ -685,7 +687,7 @@ jobs:
       - name: Terbitkan (percobaan 2)
         id: deploy2
         if: steps.deploy.outcome == 'failure'
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
         continue-on-error: true
 
       - name: "DICOBA ULANG: terbitkan (percobaan 3 dari 3) — tunggu 90 detik"
@@ -698,4 +700,4 @@ jobs:
       - name: Terbitkan (percobaan 3 — terakhir, gagal = job gagal)
         id: deploy3
         if: steps.deploy.outcome == 'failure' && steps.deploy2.outcome == 'failure'
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5

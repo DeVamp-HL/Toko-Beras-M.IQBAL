@@ -69,21 +69,21 @@ jobs:
       GLADI_SKALA: ${{ github.event.inputs.skala || '0.65' }}
     steps:
       - name: Ambil isi repo
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Java untuk emulator Firestore
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '21'
 
       - name: Node untuk firebase-tools (dan penilai data contoh)
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: '22'
 
       - name: Simpanan jar emulator
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.cache/firebase/emulators
           key: emulator-firebase-tools-${{ env.FIREBASE_TOOLS_VERSI }}
@@ -223,7 +223,7 @@ jobs:
 
       - name: Artefak laporan gladi
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: laporan-gladi-tutup-buku-${{ matrix.bagian }}
           path: gladi-hasil/
