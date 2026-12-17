@@ -32,6 +32,7 @@ import { ntTampil } from './nama-tampil-logika.js';
 import * as BKT from './bukti-bayar-logika.js';
 import * as ST from './struk-logika.js';
 import * as PR from '../inti/printer.js';
+import { gambarStruk, siapkanHuruf } from '../inti/struk-kanvas.js';   // owner 17 Des 2026: bukti bayar bon di dialog cetak = gambar berlogo + QR
 import { hasilTakDiketahui, masihMencetak, printerSibuk, KALIMAT_MASIH_MENCETAK, asliAda } from '../inti/perangkat.js';
 
 const IKON = {
@@ -114,17 +115,23 @@ export function pasangLayarPelanggan(akar, opsi) {
     return r.kode;
   }
   const qrCekBon = (kode) => (kode && PR.prAtur().qr ? BP.bpQr(kode, dasarTautan(), opsi.proyekId ? opsi.proyekId() : '') : '');
+  /** Logo toko ikut bila setelan struk menyertakannya — aturan yang sama dengan nota Jual (st.logo) dan slip uang (titipan-panel pakaiLogo). */
+  const pakaiLogo = () => { const A = ST.stAtur(); return !(A.sertakan && A.sertakan.logo === false); };
   /** Satu kertas lewat printer perangkat ini; tanpa printer → dialog cetak peramban (di aplikasi tablet dialog hanya berkelebat: dikatakan terus terang). */
   async function cetakKertas(garis, qr, apa) {
     const atur = ST.stAtur(); const kertas = Number(atur.kertas) === 58 ? 58 : 80;
+    const buka = () => { try { window.print(); } catch (e) { set({ kabar: 'Dialog cetak tidak bisa dibuka: ' + (e && e.message ? e.message : e), kabarAwas: true }); } };
+    // dialog cetak: gambar yang sama dengan printer (logo + QR di dalam gambar); printer bergaya teks / gambar gagal → teks + tautannya
     const dialog = () => { if (asliAda()) return set({ kabar: apa + ' TIDAK tercetak: di tablet ini hanya keluar lewat printer tablet — periksa di Jual › Struk › "Printer tablet ini", lalu cetak lagi', kabarAwas: true });
       const el = document.getElementById('cetakStruk'); if (!el) return set({ kabar: 'Dialog cetak tidak tersedia di layar ini', kabarAwas: true });
-      el.textContent = BKT.bktTeks(garis, kertas === 58 ? 32 : 48) + (qr ? '\n\n' + qr : ''); el.className = 'cetak-struk k' + kertas;
-      try { window.print(); } catch (e) { set({ kabar: 'Dialog cetak tidak bisa dibuka: ' + (e && e.message ? e.message : e), kabarAwas: true }); } };
+      const polos = () => { el.textContent = BKT.bktTeks(garis, kertas === 58 ? 32 : 48) + (qr ? '\n\n' + qr : ''); el.className = 'cetak-struk k' + kertas; buka(); };
+      if (PR.prAtur().gaya === 'teks') return polos();
+      return siapkanHuruf().then(() => { const im = document.createElement('img'); im.alt = apa; im.src = gambarStruk(garis, { kertas, logoToko: pakaiLogo(), qr: qr || '' }).kanvas.toDataURL('image/png');
+        el.textContent = ''; el.appendChild(im); el.className = 'cetak-struk gambar k' + kertas; buka(); }).catch(() => polos()); };
     if (printerSibuk()) return set({ kabar: KALIMAT_MASIH_MENCETAK, kabarAwas: true });
     let j = 'dialog'; try { j = await PR.jalurCetak(); } catch (e) { j = 'dialog'; }
     if (j === 'dialog') return dialog();
-    try { const r = await PR.cetakGaris(garis, { qr: qr || '' });
+    try { const r = await PR.cetakGaris(garis, { qr: qr || '', logoToko: pakaiLogo() });
       set({ kabar: apa + ' dicetak' + (r.peringatan ? ' — ' + r.peringatan : '') + (qr ? '' : PR.prAtur().qr ? ' · tanpa QR: halaman cek bonnya belum bisa dibuat dari perangkat ini' : ' · tanpa QR: saklar QR printer perangkat ini mati'), kabarAwas: !!r.peringatan }); }
     catch (e) {
       if (masihMencetak(e)) return set({ kabar: KALIMAT_MASIH_MENCETAK, kabarAwas: true });
