@@ -148,6 +148,21 @@ ok('⛔ (sanggahan #121) satu-satunya perangkat diam masih berantrean: ket TIDAK
 ok('⛔ (sanggahan #121) butir perangkat yang masih menyimpan antrean juga menunjuk jalan perangkat hilang; tolakan "sudah tidak dipakai" (pintu masuk) memakai kalimat yang sama',
   butir(D1, 'perangkatAntre').ket.indexOf('nyalakan & sambungkan perangkat itu sampai antreannya terkirim; ' + KP_KALIMAT_HILANG) >= 0 && /akan ditolak sesudah dikunci/.test(butir(D1, 'perangkatAntre').ket)
   && /^HP hilang terakhir melaporkan 3 antrean \/ 1 ditolak — nyalakan & kirim dulu, tidak bisa dilupakan dari sini; /.test(tolakH) && tolakH.indexOf(KP_KALIMAT_HILANG) >= 0, J([butir(D1, 'perangkatAntre').ket, tolakH]));
+// ---- penjaga pensiun "gagal tertutup" (17 Des 2026; dulu uji_gagal_tertutup.py di sistem lama): gerbang yang TIDAK BISA BERTANYA menahan, tidak membuka.
+// Kontrol: keadaan yang sama dengan antrean 0 & dari server WAJIB boleh — membuktikan uji ini mengukur pintunya, bukan dirinya sendiri.
+var satuOwner = semula.perangkat.filter(function (p) { return p.id === 'hp-owner'; });
+var tanpaKolom = { id: 'hp-bisu', nama: 'HP bisu', pada: '2026-09-24T02:45:00.000Z', gagal: 0, aplikasi: 'baru' };
+var gt = function (daftar) { pasok('perangkatStatus', daftar); var D = kpDaftarPeriksa('2026-08', kini(), K()); pasok('perangkatStatus', semula.perangkat); return butir(D, 'perangkatAntre'); };
+var gtNol = gt(satuOwner.concat([Object.assign({}, tanpaKolom, { antrean: 0 })])), gtHilang = gt(satuOwner.concat([tanpaKolom])), gtNull = gt(satuOwner.concat([Object.assign({}, tanpaKolom, { antrean: null })])),
+    gtTeks = gt(satuOwner.concat([Object.assign({}, tanpaKolom, { antrean: '' })])), gtNaN = gt(satuOwner.concat([Object.assign({}, tanpaKolom, { antrean: NaN })]));
+ok('⛔ gagal tertutup: antrean 0 → boleh (kontrol); antrean TIDAK dilaporkan (hilang / null / teks kosong / NaN) → MENAHAN, rincian "antrean tidak dilaporkan", ket menyebut jumlahnya & jalan perangkat hilang',
+  gtNol.ok && !gtHilang.ok && !gtNull.ok && !gtTeks.ok && !gtNaN.ok && gtHilang.blokir && /HP bisu · antrean tidak dilaporkan/.test(gtHilang.rincian.join()) && /1 perangkat tidak melaporkan antreannya/.test(gtHilang.ket)
+  && gtHilang.ket.indexOf(KP_KALIMAT_HILANG) >= 0 && gtNol.ket === 'semua perangkat melaporkan antrean kosong', J([gtNol, gtHilang, gtNull.ok, gtTeks.ok, gtNaN.ok]));
+var gtCampur = gt(satuOwner.concat([tanpaKolom, { id: 'tab-dua', nama: 'Tablet dua', pada: '2026-09-24T02:45:00.000Z', antrean: 2, gagal: 0, aplikasi: 'baru' }]));
+ok('⛔ gagal tertutup: perangkat berantrean & perangkat bisu disebut berdua (2 antre / tidak dilaporkan), hitungan bisu hanya yang bisu', !gtCampur.ok && gtCampur.rincian.length === 2 && /Tablet dua · 2 antre/.test(gtCampur.rincian.join()) && /1 perangkat tidak melaporkan/.test(gtCampur.ket), J(gtCampur));
+var gtServer = (function () { var D0 = kpDaftarPeriksa('2026-08', kini(), K()); if (typeof setelDariCache === 'function') setelDariCache('perangkatStatus', true); var D1b = kpDaftarPeriksa('2026-08', kini(), K()); if (typeof setelDariCache === 'function') setelDariCache('perangkatStatus', false); return [butir(D0, 'denyutServer'), butir(D1b, 'denyutServer')]; })();
+ok('⛔ gagal tertutup: daftar perangkat dari SALINAN PERANGKAT (belum dijawab server) MENAHAN kunci bulan; dari server → beres (kontrol)',
+  typeof setelDariCache === 'function' && gtServer[0].ok && gtServer[0].blokir && !gtServer[1].ok && /salinan perangkat/.test(gtServer[1].ket) && /bisa basi/.test(gtServer[1].ket), J(gtServer));
 var D7 = denganCacheSementara([{ koleksi: 'penjualan', data: { id: 'a2b', tanggal: '2026-08-12', jam: '10:05', caraBayar: 'Kredit', namaPelanggan: 'Bu Sari', jenis: 'karung', merkSumber: 'Angsa', totalKg: 50, beratKarungAcuan: 50, jumlahKarung: 1, hargaTotal: 50000, hppTotalSaatJual: 47500, trxId: 't-a2' } }], function () { return kpDaftarPeriksa('2026-08', kini(), K()); });
 ok('TB-7 hari tanpa tutup menghitung NOTA (kunciNota), bukan baris — 12 Agu 2 baris satu nota = "1 nota"', D7.hari.some(function (h) { return h.iso === '2026-08-12' && h.nNota === 1; }) && butir(D7, 'hari').rincian.some(function (r) { return /12 Agu.* · 1 nota$/.test(r); }), J([D7.hari, butir(D7, 'hari').rincian]));
 ok('hari tanpa tutup: hari BERNOTA hanya bisa "diterima apa adanya" (bukan libur); hari tanpa nota boleh libur; tutup hari tidak dibuat mundur',
@@ -452,7 +467,11 @@ if __name__ == '__main__':
             'perangkat diam berantrean: ket tanpa jalan perangkat hilang (seperti main)': js.replace("+ (diamAntre.length ? '. ' + diamAntre.map(kpNamaDenyut).join(', ') + ' masih melaporkan antrean / ditolak, jadi tidak bisa dinyatakan tidak dipakai dari sini — ' + KP_KALIMAT_HILANG : '')", ""),
             'perangkat diam berantrean: ket tetap menawarkan "nyatakan sudah tidak dipakai" (tombolnya tidak ada)': js.replace("+ (diamBisa.length ? ', atau nyatakan sudah tidak dipakai' : '')", "+ ', atau nyatakan sudah tidak dipakai'"),
             'perangkat diam berantrean ditawari tombol "sudah tidak dipakai"': js.replace("aksi: diamBisa.map((p) =>", "aksi: diam.map((p) =>"),
-            'perangkat berantrean: ket tanpa jalan perangkat hilang': js.replace("sampai antreannya terkirim; ' + KP_KALIMAT_HILANG : 'semua perangkat melaporkan antrean kosong',", "sampai antreannya terkirim' : 'semua perangkat melaporkan antrean kosong',"),
+            'perangkat berantrean: ket tanpa jalan perangkat hilang': js.replace("+ '; ' + KP_KALIMAT_HILANG : 'semua perangkat melaporkan antrean kosong',", ": 'semua perangkat melaporkan antrean kosong',"),
+            # penjaga pensiun "gagal tertutup" (17 Des 2026): gerbang yang tidak bisa bertanya menahan
+            'antrean TIDAK dilaporkan dibaca 0 (gerbang membuka, seperti sebelum 17 Des)': js.replace("const antreLain = perangkat.filter((p) => antreTakTahu(p) || p.antrean > 0);", "const antreLain = perangkat.filter((p) => (Number(p.antrean) || 0) > 0);"),
+            'antrean berbentuk teks / null dibaca 0': js.replace("const antreTakTahu = (p) => typeof p.antrean !== 'number' || !isFinite(p.antrean);", "const antreTakTahu = (p) => p.antrean === undefined;"),
+            'denyut dari salinan perangkat (basi) tidak menahan': js.replace("tambah({ id: 'denyutServer', blokir: true, ok: !basiDenyut,", "tambah({ id: 'denyutServer', blokir: true, ok: true,"),
             'nama butir prosedur meleset dari catatan prosedur ("perangkat hilang")': js.replace("const KP_BUTIR_HILANG = 'Perangkat hilang atau rusak';", "const KP_BUTIR_HILANG = 'perangkat hilang';"),
             'tolakan "sudah tidak dipakai" tanpa jalan perangkat hilang': js.replace("tidak bisa dilupakan dari sini; ' + KP_KALIMAT_HILANG + '.' };", "tidak bisa dilupakan dari sini.' };"),
             'libur boleh di hari bernota': js.replace(": x.jenis === 'libur' && !jual[t]) ? x : null", ": x.jenis === 'libur') ? x : null"),

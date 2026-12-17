@@ -480,6 +480,9 @@ jobs:
       - name: "CSP /baru/ (keputusan owner 1 Okt: Pasang) + kasir darurat (3 Okt, kasir-v32: hash saja, koneksi persis Firebase REST, data-aksi ↔ penangan) + pengalih (index, kasir, 404 — 7 Okt): meta sebelum script, hash script sebaris = isinya, tanpa onclick sebaris"
         if: matrix.bagian == 3
         run: python3 alat-uji/uji_csp.py && python3 alat-uji/uji_csp.py --kontrol
+      - name: "Penjaga pensiun (17 Des 2026): empat pola cacat sistem lama diperiksa di /baru/ — dua arah (kawat sandung), gagal tertutup (Kunci bulan), escape setengah, stok minus (neraca) + kontrol positif"
+        if: matrix.bagian == 3
+        run: python3 alat-uji/uji_penjaga_pensiun.py && python3 alat-uji/uji_penjaga_pensiun.py --kontrol
       - name: "Audit 39b no. 28: kabar sesudah kiriman jujur — antre = \"Tersimpan di perangkat, menunggu server\" di enam layar + Jual (panel wadah, umum, setelan, pesanan, tarik balik, batal nota) + kiriman bertahap; pil kepala menyebut yang DITOLAK server (jsc)"
         if: matrix.bagian == 2
         run: python3 alat-uji/uji_kabar_antre.py && python3 alat-uji/uji_kabar_antre.py --kontrol

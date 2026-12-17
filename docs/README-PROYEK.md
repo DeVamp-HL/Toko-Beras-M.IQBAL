@@ -59,9 +59,10 @@ Sisanya (kotak pasir `/baru/` di jsc, uji peramban di runner) terdaftar di `.git
 **Pensiun 3 Okt 2026 — yang dihapus bersama objeknya** (alasan juga tertulis di `pages.yml`): `alat-uji/harness/` (mengevaluasi modul
 `index.html`), `alat-uji/pindah_mesin.py` (menyalin mesin dari `index.html`; sumber kebenaran kini `baru/js/mesin/` + `beku2.py`),
 `uji_sistem_lama_bacasaja.py` (penjaga tulis `index.html`), dan empat penjaga pola yang hanya membaca `index.html` dan tidak dijalankan CI:
-`uji_dua_arah.py`, `uji_gagal_tertutup.py`, `uji_onclick_aman.py`, `uji_stok_minus.py` (+ `ukur_jepitan.sh`). Apakah keempat pola cacat itu
-(jepitan dua arah, gerbang yang gagal membuka, onclick tanpa escape, stok minus dibaca "0") sudah punya penjaga setara di `/baru/` BELUM diperiksa
-satu per satu; onclick sebaris di `/baru/` dan kasir darurat (kasir-v32) sudah tertutup CSP (`uji_csp.py`).
+`uji_dua_arah.py`, `uji_gagal_tertutup.py`, `uji_onclick_aman.py`, `uji_stok_minus.py` (+ `ukur_jepitan.sh`). Keempat pola cacat itu
+(jepitan dua arah, gerbang yang gagal membuka, onclick tanpa escape, stok minus dibaca "0") **diperiksa satu per satu di `/baru/` pada 17 Des 2026** —
+hasil & penjaganya di `alat-uji/uji_penjaga_pensiun.py` (kepala berkas) dan `baru/BACA-DULU.md` › Penjaga pensiun. Satu gerbang yang gagal membuka
+ditemukan & ditutup (daftar periksa Kunci bulan).
 
 ### Membekukan ulang mesin uang (= membuka mesin)
 `alat-uji/beku.sha256` & `alat-uji/pembantu.sha256` hanya boleh berubah lewat `python3 alat-uji/beku2.py --catat`
