@@ -35,7 +35,7 @@ jobs:
       PEMBANDING: ${{ github.event.inputs.pembanding || github.base_ref || 'main' }}
     steps:
       - name: Ambil isi repo (seluruh riwayat, supaya cabang pembanding tersedia)
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
 

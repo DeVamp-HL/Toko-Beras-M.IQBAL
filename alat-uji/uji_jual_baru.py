@@ -108,7 +108,10 @@ terap(uangPas(s)); t = hitungTagihan(s); ok('PAS → kembalian 0, tidak kurang',
 terap({ uang: 0 }); terap(tambahUang(s, 100000)); terap(tambahUang(s, 100000)); terap(tambahUang(s, 20000)); ok('220.000 → kembalian 4.000', hitungTagihan(s).kembalian === 4000);
 terap({ uang: 0 }); ok('tunai tanpa uang diterima ditolak', /uang yang diterima/.test(alasanTolak(s)));
 terap(pilihCara(s, 'Kredit')); terap({ pelanggan: '' }); ok('bon tanpa nama ditolak', /nama/.test(alasanTolak(s))); terap({ pelanggan: 'Deka' }); ok('bon Deka dikunci KR1 — belum terdaftar di buku Pelanggan', /belum terdaftar/.test(alasanTolak(s)), alasanTolak(s)); terap({ kreditDibuka: true }); ok('owner buka kredit sekali → sah', alasanTolak(s) === ''); terap({ kreditDibuka: false });
-var info = infoPelanggan('Deka'); ok('info kredit Deka: sisa bon 890.000 (saldo awal 200.000 + kredit 690.000), rata 90 hari dari mesin', info.sisa === 890000 && info.rataBulanan === 230000, JSON.stringify(info));
+// rata 90 hari (infoKreditPelanggan) memakai jam ASLI (Date.now). Nota Deka bertanggal 19 Sep 2026 → sejak 18 Des 2026 WIB keluar jendela 90 hari
+// dan uji gagal palsu (PR #265). Jam dikunci ke 1 Des 2026 seperti kasus C di bawah, lalu dikembalikan.
+var jamAsliI = Date.now; Date.now = function () { return new Date('2026-12-01T10:00:00').getTime(); };
+var info = infoPelanggan('Deka'); Date.now = jamAsliI; ok('info kredit Deka: sisa bon 890.000 (saldo awal 200.000 + kredit 690.000), rata 90 hari dari mesin', info.sisa === 890000 && info.rataBulanan === 230000, JSON.stringify(info));
 
 // ---- nego
 terap(pilihCara(s, 'Tunai')); var id = s.keranjang[0].id;

@@ -39,28 +39,28 @@ jobs:
     timeout-minutes: 30
     steps:
       - name: Ambil isi repo
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
 
       - name: Java 21 (syarat Capacitor 7)
-        uses: actions/setup-java@v5
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '21'
 
       - name: Node 22
-        uses: actions/setup-node@v5
+        uses: actions/setup-node@v7
         with:
           node-version: '22'
 
       - name: Python + Pillow (ikon)
-        uses: actions/setup-python@v6
+        uses: actions/setup-python@v7
         with:
           python-version: '3.12'
 
       # 19 Nov 2026 (run 6): Maven Central menjawab 429 "Too Many Requests" ke runner → bangun gagal sebelum satu baris pun dikompilasi.
       # Pustaka yang sudah terunduh disimpan antar-run supaya bangun berikutnya nyaris tidak menyentuh Maven Central.
       - name: Simpanan pustaka Gradle
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: |
             ~/.gradle/caches/modules-2
@@ -146,7 +146,7 @@ jobs:
           ls -la ../keluaran
 
       - name: Simpan APK
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v7
         with:
           name: apk-tablet-kasir
           path: apk/keluaran/*.apk
@@ -200,7 +200,7 @@ jobs:
 
       - name: Simpan AAB (Google Play)
         if: env.AAB_SIAP == '1'
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v7
         with:
           name: aab-google-play
           path: apk/keluaran/*.aab
