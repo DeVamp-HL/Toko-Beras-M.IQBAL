@@ -1,15 +1,11 @@
 name: HawkScan (keamanan situs)
 # DAST mingguan + manual atas situs yang diterbitkan (berkas yang dilacak git), di runner GitHub — tidak pernah di Mac owner.
 # Kunci API = rahasia repo HAWK_API_KEY (dipasang owner 30 Sep 2026). Tidak menyentuh Firestore: domain Firebase diblokir di /etc/hosts.
+# DIMATIKAN 18 Des 2026 (owner): paket StackHawk kedaluwarsa ("Payment Required"), run mingguan merah sejak 22 Nov.
+# Jadwal & pemicu PR dicabut; tinggal jalan manual. Untuk menghidupkan lagi: perpanjang paket StackHawk, lalu kembalikan
+# blok `schedule` (cron '0 19 * * 0') dan `pull_request` (paths hawkscan.yml, stackhawk.yml, alat-uji/server_hawk.py).
 on:
   workflow_dispatch:
-  schedule:
-    - cron: '0 19 * * 0'   # Senin 02.00 WIB
-  pull_request:            # hanya bila alat HawkScan sendiri berubah (supaya teruji sebelum digabung)
-    paths:
-      - '.github/workflows/hawkscan.yml'
-      - '.github/stackhawk.yml'
-      - 'alat-uji/server_hawk.py'
 permissions:
   contents: read
 concurrency:
