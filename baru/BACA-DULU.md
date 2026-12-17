@@ -5541,8 +5541,30 @@ Asal: analisis cadangan 16 Des — bon dibayar di meja saat belanja lagi, PER NO
   `gambarPolos`, yang tidak punya logo toko dan menitipkan QR ke perintah QR printer (`GS ( k`) — perintah itu tidak keluar di printer toko untuk tautan
   cek bon (sebabnya di printer belum terbukti). Kini `gambarPolos` menggambar logo toko (`logoToko`, setelan struk "logo toko") dan QR-nya sendiri di
   tengah di bawah baris terakhir (`qrDiGambar` → perintah QR printer dibuang), sama dengan QR nota sejak 20 Nov; dialog cetak memakai gambar yang sama.
-  Terbukti di Mac: QR di gambar 80 & 58 mm dibaca BarcodeDetector = tautannya. **Belum terbukti di printer toko.**
+  Terbukti di Mac: QR di gambar 80 & 58 mm dibaca BarcodeDetector = tautannya. **Terbukti di printer toko 17 Des 2026** (owner: struk sisa bon
+  berlogo + QR keluar utuh).
 - **Disetujui owner 16 Des 2026** (sesudah dijelaskan dengan contoh): nota dibatalkan TIDAK membatalkan bayar bon lamanya; uang kurang dari belanja +
   bon lama DITOLAK (kurangnya tetap di nota lama, bukan bon baru); nota baru BON + bon lama → laci menerima bon lama saja; catatan susulan tidak mencetak
   bukti sendiri; batas mundur karyawan dijaga aplikasi (server menjaga bulan). Pemeriksaan kedua lewat agen DITUNDA owner ke perburuan bug berikutnya.
 - Uji: `alat-uji/uji_bayar_bon.py` (+ `--kontrol`), `periksa_rules.py` (v31 + kontrol), `uji_rules_emulator.py` (bagian V31 — emulator sungguhan di runner).
+
+## Penjaga pensiun: empat pola cacat sistem lama diperiksa di `/baru/` (17 Des 2026; cabang `claude/project-thread-7n5o3t`; mesin beku & rules tidak disentuh)
+
+Asal: `docs/README-PROYEK.md` mencatat sejak 3 Okt bahwa empat penjaga yang ikut dihapus bersama `index.html` BELUM diperiksa padanannya di `/baru/`.
+Penjaga barunya: `alat-uji/uji_penjaga_pensiun.py` (+ `--kontrol`, CI bagian 3).
+
+- **Gagal tertutup — DITEMUKAN & DITUTUP (daftar periksa Kunci bulan, `kunci-periode-logika.js`).** (a) antrean perangkat yang TIDAK dilaporkan (kolom hilang,
+  null, teks, NaN) dulu dibaca 0 = bersih (`Number(p.antrean) || 0`); kini dianggap belum kosong — rincian "antrean tidak dilaporkan", ket menyebut
+  jumlahnya. (b) butir ⛔ baru `denyutServer`: daftar perangkat yang masih dari salinan perangkat (`koleksiDariCache('perangkatStatus')`, belum dijawab
+  server) menahan kunci — sama dengan penjaga ambil alih tutup buku. Diuji jalan di `uji_kunci_periode.py` (+3 kasus, +3 kontrol). Tidak diubah:
+  tombol "sudah tidak dipakai" (`kpMasihAntre`) tetap membaca antrean yang tidak dilaporkan sebagai bersih, supaya perangkat lama tanpa kolom itu tidak
+  terkunci selamanya di daftar.
+- **Escape setengah — satu sisa dibetulkan.** onclick sebaris sudah mustahil (CSP) dan `h`` ` meng-escape sendiri. Pil Atur struk di `jual.js` masih memakai
+  `.replace(/"/g, '&quot;')` saja (nilainya konstanta, jadi tidak bisa disalahgunakan) — kini `esc()`. Bentuk itu kini dilarang di semua berkas terbit kecuali
+  di dalam escaper penuh yang meng-escape `&` lebih dulu.
+- **Stok minus — sudah setara, tidak diubah.** `hitungNeraca` (mesin beku) tidak menjepit dan membawa `sackMinus` / `bagsMinus` / `adaStokMinus`; dijaga
+  `beku2.py --sidik` + `uji_stok_baru.py` (LBH-7). Penjaga pensiun menambah jangkar statis dan memastikan keduanya tetap di CI. Nilai stok di KPI/Menu yang
+  menghitung buku minus sebagai 0 = disengaja dan tertulis di kodenya ("tidak ada uang yang tertahan di barang yang tidak ada").
+- **Dua arah — fiturnya tidak ada di `/baru/`.** Kartu "ke mana uang / vonis kas" sistem lama tidak dipindah. Penjaga = kawat sandung: kaki
+  `jadiStok/jadiPiutang/jadiKasbon` yang muncul lagi tidak boleh dijepit dan wajib membawa kalimat arah sebaliknya.
+

@@ -4,7 +4,7 @@
 // hal yang sama: sampaiBulan hanya naik satu bulan (atau pertama kali dari kosong), turun tepat satu dengan alasan, dan tidak pernah bulan yang masih dalam
 // tenggang minimal. Keputusan owner K1–K6 & syarat 25b: docs/peta-kunci-periode.md.
 import { KP_ID, KP_ID_ATUR, KP_TENGGANG_MIN, KP_KUNCI_MULAI, KP_SIAP_25B, KP_VERSI_KASIR_25B, KP_VERSI_HARI, kpVersiKasirCukup, kpPerangkatKasir, kpNamaAplikasiKasir, kpWib, kpIdx, kpBulanStr, kpGeser, kpNamaBulan, kpAkhirBulan, kpBolehDikunci, kpDok, kpBulanDok, kpKalimat } from '../data/kunci-periode.js';
-import { cacheMentah, dokDiCache, ambilPenjualan, ambilPenjualanSemua, ambilTutupHari, ambilSemuaBatch, ambilProduksi, ambilUtangPemasokMutasi, ambilPiutangMutasi, kunciSampai, kunciTenggang, ingatNeraca, kunciNota } from '../data/toko.js';
+import { cacheMentah, koleksiDariCache, dokDiCache, ambilPenjualan, ambilPenjualanSemua, ambilTutupHari, ambilSemuaBatch, ambilProduksi, ambilUtangPemasokMutasi, ambilPiutangMutasi, kunciSampai, kunciTenggang, ingatNeraca, kunciNota } from '../data/toko.js';
 import { ugLabaBersih } from './uang-logika.js';
 import { kunciPelanggan } from '../mesin/pembantu.js';
 import { RP, tanggalPendek } from '../inti/format.js';
@@ -98,10 +98,16 @@ export function kpDaftarPeriksa(bulan, kini, K) {
   tambah({ id: 'antreIni', blokir: true, ok: !tertahan.length, teks: 'Tidak ada catatan ' + nama + ' yang tertahan / ditolak server di perangkat ini', ket: tertahan.length ? tertahan.length + ' kiriman — kirim dulu (sambungkan internet) atau putuskan di Menu › Toko ini › Perangkat & antrean › Antrean kirim' : 'bersih', rincian: tertahan.slice(0, 6) });
   const parkir = (K.parkir || []).filter((p) => !p.pada || kpWib(new Date(p.pada)).idx <= kpIdx(bulan));
   tambah({ id: 'parkir', blokir: true, ok: !parkir.length, teks: 'Tidak ada nota parkir dari ' + nama, ket: parkir.length ? parkir.length + ' nota diparkir — catat atau buang di Jual dulu' : 'bersih', rincian: parkir.map((p) => (p.pelanggan || 'tanpa nama') + ' · ' + (p.n || 0) + ' baris · ' + (p.pada ? 'diparkir ' + kpTgl(kpWib(new Date(p.pada)).iso) : 'tanggal parkirnya tidak tercatat (diparkir sebelum pembaruan ini)')) });
+  // Penjaga pensiun "gagal tertutup" (dulu uji_gagal_tertutup.py di sistem lama, 17 Des 2026): gerbang yang tidak bisa bertanya MENAHAN, tidak membuka.
+  // (a) Daftar perangkat yang masih dari SALINAN PERANGKAT (belum dijawab server) bisa basi — sama dengan penjaga ambil alih tutup buku (koleksiDariCache).
+  const basiDenyut = koleksiDariCache('perangkatStatus');
+  tambah({ id: 'denyutServer', blokir: true, ok: !basiDenyut, teks: 'Denyut perangkat sudah dijawab server', ket: basiDenyut ? 'daftar perangkat di layar ini masih dari salinan perangkat (belum dijawab server) — bisa basi, jadi antrean perangkat lain tidak bisa dipastikan kosong. Sambungkan internet, tunggu data terbaru, lalu buka daftar ini lagi' : 'terbaru dari server' });
+  // (b) antrean yang TIDAK dilaporkan (kolom hilang / bukan angka) = tidak diketahui → menahan. Dulu `Number(p.antrean) || 0` membacanya 0 = bersih.
   const perangkat = cacheMentah('perangkat'); const t = kini.getTime();
-  const antreLain = perangkat.filter((p) => (Number(p.antrean) || 0) > 0);
-  tambah({ id: 'perangkatAntre', blokir: true, ok: !antreLain.length, teks: 'Tidak ada perangkat yang masih menyimpan antrean', ket: antreLain.length ? 'tulisan offline dari perangkat ini untuk ' + nama + ' akan ditolak sesudah dikunci — nyalakan & sambungkan perangkat itu sampai antreannya terkirim; ' + KP_KALIMAT_HILANG : 'semua perangkat melaporkan antrean kosong',
-    rincian: antreLain.map((p) => kpNamaDenyut(p) + ' · ' + p.antrean + ' antre' + (p.aplikasi ? ' · ' + p.aplikasi : '') + (p.pada ? ' · denyut ' + kpTgl(kpWib(new Date(p.pada)).iso) : '')) });
+  const antreTakTahu = (p) => typeof p.antrean !== 'number' || !isFinite(p.antrean);
+  const antreLain = perangkat.filter((p) => antreTakTahu(p) || p.antrean > 0); const nTakTahu = antreLain.filter(antreTakTahu).length;
+  tambah({ id: 'perangkatAntre', blokir: true, ok: !antreLain.length, teks: 'Tidak ada perangkat yang masih menyimpan antrean', ket: antreLain.length ? 'tulisan offline dari perangkat ini untuk ' + nama + ' akan ditolak sesudah dikunci — nyalakan & sambungkan perangkat itu sampai antreannya terkirim' + (nTakTahu ? ' (' + nTakTahu + ' perangkat tidak melaporkan antreannya — dianggap belum kosong sampai denyut berikutnya melaporkannya)' : '') + '; ' + KP_KALIMAT_HILANG : 'semua perangkat melaporkan antrean kosong',
+    rincian: antreLain.map((p) => kpNamaDenyut(p) + ' · ' + (antreTakTahu(p) ? 'antrean tidak dilaporkan' : p.antrean + ' antre') + (p.aplikasi ? ' · ' + p.aplikasi : '') + (p.pada ? ' · denyut ' + kpTgl(kpWib(new Date(p.pada)).iso) : '')) });
   const diam = perangkat.filter((p) => { const x = p.pada ? new Date(p.pada).getTime() : NaN; return !isFinite(x) || t - x > KP_DENYUT_MS; });
   // tombol "sudah tidak dipakai" hanya untuk perangkat diam yang laporan terakhirnya antrean 0 & ditolak 0; sisanya disebut namanya + jalan perangkat hilang
   const diamBisa = diam.filter((p) => !kpMasihAntre(p)), diamAntre = diam.filter(kpMasihAntre);

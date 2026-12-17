@@ -1,7 +1,7 @@
 // LAYAR JUAL — GAMBAR & KETUKAN. Satu markup untuk tiga lebar; lebar diatur css/kerangka.css.
 // Logika (rak, tagihan, antrean, bayar) ada di jual-logika.js dan diuji tanpa peramban.
 import { nanti, segera } from '../inti/jadwal.js';   // owner 29 Sep: bunyi data/status digabung sekali per bingkai (lag & freeze)
-import { h, mentah, pasang, delegasi } from '../inti/dom.js';
+import { h, mentah, esc, pasang, delegasi } from '../inti/dom.js';
 import { terkunci } from '../inti/kunci.js';
 import { buatKeadaan } from '../inti/keadaan.js';
 import { RP, DESIMAL, tanggalPendek, kalimatLebih, ringkasLebih } from '../inti/format.js';
@@ -1637,7 +1637,7 @@ export function pasangLayarJual(akar, opsi) {
   }
   function gambarAturStruk(s, L1, muncul, kepala) {
     const a = s.aturStruk || ST.stAtur(); const n = s.strukKunci ? ST.notaDari(s.strukKunci) : null; const kunci = n && n.nama ? kunciPelanggan(n.nama) : '';
-    const pil = (nyala, aksi, data, teks) => h`<span class="pil ${nyala ? 'nyala' : ''}" data-aksi="${aksi}" ${mentah(Object.keys(data).map((k) => 'data-' + k + '="' + String(data[k]).replace(/"/g, '&quot;') + '"').join(' '))}>${teks}</span>`;
+    const pil = (nyala, aksi, data, teks) => h`<span class="pil ${nyala ? 'nyala' : ''}" data-aksi="${aksi}" ${mentah(Object.keys(data).map((k) => 'data-' + k + '="' + esc(data[k]) + '"').join(' '))}>${teks}</span>`;
     return h`${L1}<div class="lembar ${muncul}" data-k="lembar-aturStruk">
       ${kepala('Atur struk', 'kop & kalimat kaki berlaku untuk kertas dan WhatsApp sekaligus — setelan owner')}
       <input class="ketik-nama sempit" id="stKopNama" type="text" value="${a.kop.nama}" data-ketik="aturStrukKop" data-kolom="nama" placeholder="Nama toko (kop)">
