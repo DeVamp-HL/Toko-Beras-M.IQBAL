@@ -103,6 +103,37 @@ var CG3 = gdCekGudang(KINI); var SC3 = ssCekGudang(KINI); var O3 = gdOpname(KINI
 ok('3 (sistem-lonceng-T1): tablet tanpa dokumen pengingat — selang cek gudang 3 & opname 2 hari dari salinan di dokumen Peran, dibaca sama oleh gudang-logika & sistem-logika',
   CG3.jatuh === SC3.jatuh && CG3.jatuh === '2026-11-20' && O3.jatuh === op3.jatuh && O3.tiap === 2 && ssAtur('pengingat').opnameTiap === 2, J([CG3, SC3.jatuh, O3, op3 && op3.jatuh]));
 pasok('cekGudang', []); aturDengan([]);
+// owner 18 Des 2026 (rutin opname akhir bulan): hanya OPNAME PENUH yang menggeser pengingat — timbang cepat satu merek tidak lagi
+var PS0 = JSON.parse(J(cacheMentah('penyesuaianStok') || [])), PK0 = JSON.parse(J(cacheMentah('penyesuaianKemasan') || [])), WL0 = JSON.parse(J(cacheMentah('wadahLiteran') || []));
+var DOP = '2026-11-17'; var KK = ingatStokKarung('2026-11-16'); var KM = ingatStokKemasan('2026-11-16');
+var mPerlu = Object.keys(KK).filter(function (m) { return (Number(KK[m].sisaKg) || 0) > 0.05; }).sort(); var kPerlu = Object.keys(KM).filter(function (k) { return (Number(KM[k].sisaUnit) || 0) > 0.0005; }).sort();
+var rB = function (m, t, x) { nId += 1; return Object.assign({ id: 'op' + nId, tanggal: t || DOP, jam: '21:00', merk: m, kgSistem: Number(KK[m] ? KK[m].sisaKg : 0), kgFisik: Number(KK[m] ? KK[m].sisaKg : 0), selisihKg: 0, nilaiRp: 0, alasan: 'Cocokkan stok', bagian: 'tumpukan', cocokPersis: true }, x || {}); };
+var rK = function (k, t) { nId += 1; var a = k.split('|'); return { id: 'opk' + nId, tanggal: t || DOP, jam: '21:00', namaProduk: a[0], ukuranKemasan: Number(a[1]), unitSistem: KM[k].sisaUnit, unitFisik: KM[k].sisaUnit, selisihUnit: 0, nilaiRp: 0, alasan: 'Cocokkan stok', cocokPersis: true }; };
+ok('3 (opname penuh): kotak pasir punya beras & kemasan berisi untuk diuji', mPerlu.length >= 1 && kPerlu.length >= 2, J([mPerlu, kPerlu]));
+pasok('penyesuaianStok', mPerlu.map(function (m) { return rB(m); })); pasok('penyesuaianKemasan', kPerlu.map(function (k) { return rK(k); }));
+var OP1 = gdOpname(KINI); var sp1 = ssSumberPengingat(KINI, {}).find(function (p) { return p.jenis === 'opname'; });
+ok('3 (opname penuh): semua merek & kemasan berisi dihitung di satu tanggal (yang pas ikut, selisih 0) = opname penuh · pengingat sistem = sumber yang sama', OP1.akhir === DOP && !OP1.nBelum && sp1 && sp1.jatuh === OP1.jatuh, J([OP1, sp1 && sp1.jatuh]));
+pasok('penyesuaianStok', mPerlu.map(function (m) { return rB(m); }).concat([rB(mPerlu[0], '2026-11-18', { selisihKg: -0.5, kgFisik: 1, cocokPersis: false })]));
+var OP2 = gdOpname(KINI);
+ok('3 (opname penuh): timbang cepat SATU merek sesudahnya TIDAK menggeser jadwal (akar Oktober 2026) — hitungan terakhir tetap terbaca sebagai sebagian', OP2.akhir === DOP && OP2.sebagian === '2026-11-18', J(OP2));
+pasok('penyesuaianStok', mPerlu.slice(1).map(function (m) { return rB(m); }));
+var OP3 = gdOpname(KINI); var T3 = gdTugas(KINI, W).daftar.find(function (x) { return x.id === 'opname'; });
+ok('3 (opname penuh): satu merek berisi tidak dihitung → bukan opname penuh; namanya disebut di tugas gudang', OP3.akhir === '' && OP3.perlu && OP3.belum.indexOf(mPerlu[0]) >= 0 && T3.n === 1 && T3.ket.indexOf(mPerlu[0]) >= 0, J([OP3, T3]));
+pasok('penyesuaianStok', mPerlu.map(function (m) { return rB(m); })); pasok('penyesuaianKemasan', kPerlu.slice(1).map(function (k) { return rK(k); }));
+var OP4 = gdOpname(KINI);
+ok('3 (opname penuh): kemasan berisi yang tidak dihitung juga membuat opname belum penuh', OP4.akhir === '' && OP4.nBelum === 1, J(OP4));
+pasok('penyesuaianKemasan', kPerlu.map(function (k) { return rK(k); }));
+pasok('penyesuaianStok', mPerlu.slice(1).map(function (m) { return rB(m); })); pasok('wadahLiteran', WL0.concat([{ id: 'wl-op', tanggal: DOP, jam: '21:05', wadah: 'Wadah Uji', tipe: 'isi', isiKg: 5, komposisi: (function () { var o = {}; o[mPerlu[0]] = 5; return o; })(), dariCocok: true }]));
+var OP5 = gdOpname(KINI);
+ok('3 (opname penuh): merek yang dihitung lewat wadah (titik samakan Cocokkan, cocok persis = tanpa baris per merek) tetap terhitung', OP5.akhir === DOP, J(OP5));
+// buku wadah / karung terbuka (petaBukuWadah) tidak ikut syarat — opname penuh 30 Nov 2026 hanya terbaca penuh dengan aturan ini
+var BM0 = JSON.parse(J(cacheMentah('batch') || []));
+pasok('batchMasuk', BM0.concat([{ id: 'b-wadah-op', tanggal: '2026-11-10', caraBayar: 'tunai', biayaBongkar: 0, merkList: [{ merk: 'Wadah Uji Buku', satuan: 'kg', totalKg: 30, subtotalHarga: 390000, hargaPerKg: 13000, stokWadah: 'Wadah Uji' }] }]));
+pasok('penyesuaianStok', mPerlu.map(function (m) { return rB(m); })); pasok('penyesuaianKemasan', kPerlu.map(function (k) { return rK(k); })); pasok('wadahLiteran', WL0);
+var KW = ingatStokKarung('2026-11-16'); var OP6 = gdOpname(KINI);
+ok('3 (opname penuh): buku wadah berisi (Wadah Uji Buku, dicek lewat cek wadah harian) tidak menghalangi opname penuh semua merek & kemasan', petaBukuWadah()['Wadah Uji Buku'] && (Number(KW['Wadah Uji Buku'] && KW['Wadah Uji Buku'].sisaKg) || 0) > 0.05 && OP6.akhir === DOP, J([KW['Wadah Uji Buku'], OP6]));
+pasok('batchMasuk', BM0);
+pasok('penyesuaianStok', PS0); pasok('penyesuaianKemasan', PK0); pasok('wadahLiteran', WL0);
 ok('3: pindah stok antar lokasi: satu lokasi → disebut tidak berlaku (bukan 0)', /tidak berlaku/.test(T.pindahLokasi), T.pindahLokasi);
 ok('3: kemasan lewat ikut tugas (awas)', t('kemasan').n >= 1 && t('kemasan').awas === true, J(t('kemasan')));
 
@@ -363,7 +394,12 @@ RUSAK = [
     ('minus: urut terbalik (yang paling dalam di belakang)', GD, "(a.dinilai ? a.rp - b.rp : a.jumlah - b.jumlah)", "(a.dinilai ? b.rp - a.rp : b.jumlah - a.jumlah)"),
     ('buang: kantong & bahan lupa (tidak menutup)', GD, "luar.forEach((x) => { bahan.hilangRp += Number(x.susutRp) || 0; bahan.naikRp += Number(x.naikRp) || 0; });", "luar.forEach((x) => { bahan.hilangRp += 0; });"),
     ('buang: rusak tanpa jenis (semua ke satu kelompok)', GD, "const G = g(gdJenis(nama)); let rp = 0;", "const G = g('Lain'); let rp = 0;"),
-    ('tugas: opname tiap angka tetap 30', GD, "const jatuh = akhir ? gdTambahHari(akhir, Number(A.opnameTiap) || 14) : iso;", "const jatuh = akhir ? gdTambahHari(akhir, 30) : iso;"),
+    ('tugas: opname tiap angka tetap 30', GD, "const jatuh = akhir ? gdTambahHari(akhir, tiap) : iso;", "const jatuh = akhir ? gdTambahHari(akhir, 30) : iso;"),
+    ('opname penuh: hitungan sebagian / timbang cepat satu merek dianggap opname (perilaku lama)', 'baru/js/data/toko.js', "    if (!kurang.length) return {", "    if (true) return {"),
+    ('opname penuh: kemasan tidak ikut syarat', 'baru/js/data/toko.js', ".concat(Object.keys(KM).filter((k) => (Number(KM[k] && KM[k].sisaUnit) || 0) > 0.0005 && !M[k])", ".concat(Object.keys(KM).filter((k) => false && !M[k])"),
+    ('opname penuh: buku wadah & karung terbuka ikut syarat (opname 30 Nov tidak pernah terbaca penuh)', 'baru/js/data/toko.js', "const K = stokMerekSaja(ingatStokKarung(kmr));", "const K = ingatStokKarung(kmr);"),
+    ('opname penuh: titik samakan wadah tidak dibaca', 'baru/js/data/toko.js', "ambilWadahLiteran().forEach((x) => { if (!x || !x.dariCocok) return;", "ambilWadahLiteran().forEach((x) => { if (true) return;"),
+    ('opname penuh: pengingat sistem kembali ke penyesuaian apa pun', 'baru/js/layar/sistem-logika.js', "const opnameAkhir = opnamePenuh().akhir;", "const opnameAkhir = opnamePenuh().sebagian;"),
     ('tugas: cek gudang tidak membaca setelan owner', GD, "const tiap = gdAturPengingat().gudangTiap;", "const tiap = 7;"),
     ('sistem-lonceng-T1: gudang-logika mengabaikan salinan pengingat tablet (Rutin tablet beda dengan lonceng)', GD, "const d = gdDokAtur('pengingat') || gdSalinanTablet() || {};", "const d = gdDokAtur('pengingat') || {};"),
     ('kemasan: yang terjual = adukan TERBARU (bukan terlama)', LB, "for (let i = lapisan.length - 1; i >= 0 && s > 0; i--) { const L = lapisan[i];", "for (let i = 0; i < lapisan.length && s > 0; i++) { const L = lapisan[i];"),

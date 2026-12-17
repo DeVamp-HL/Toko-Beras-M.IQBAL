@@ -58,7 +58,8 @@ export const RN_BAWAAN = [
   // ---- bulanan
   { id: 'cek-aturan', nama: 'Cek aturan bulanan (HET, potongan QRIS, pajak)', ulang: 'bulanan', hari: 1, untuk: 'owner', otomatis: 'aturan', ket: 'terbaca dari kalender kepatuhan' },
   { id: 'alat', nama: 'Cek alat: timbangan, printer, tablet, mesin jahit karung', ulang: 'bulanan', hari: 1, untuk: 'penjaga', ket: 'yang rusak kabari owner' },
-  { id: 'opname', nama: 'Opname rutin sesuai jadwal', ulang: 'bulanan', hari: 15, untuk: 'owner', otomatis: 'opname', ket: 'terbaca dari Stok › Cocokkan (jadwal di Atur pengingat)' },
+  // owner 18 Des 2026: opname PENUH tiap akhir bulan (hari 0 = akhir bulan) — tuntas bila Stok › Cocokkan mencatat semua barang berisi di satu tanggal bulan itu
+  { id: 'opname', nama: 'Opname penuh akhir bulan', ulang: 'bulanan', hari: 0, untuk: 'owner', otomatis: 'opname', ket: 'terbaca dari Stok › Cocokkan — semua merek & kemasan berisi dihitung di satu tanggal' },
   { id: 'pajak', nama: 'Setor PPh final bulan lalu', ulang: 'bulanan', hari: 15, untuk: 'owner', ket: 'Laporan › Pajak' },
   { id: 'tagihan', nama: 'Bayar listrik, internet & tagihan tetap', ulang: 'bulanan', hari: 20, untuk: 'owner', ket: 'Uang › Tagihan' },
   { id: 'upah', nama: 'Hitung hari kerja & upah karyawan', ulang: 'bulanan', hari: 0, untuk: 'owner', ket: 'Uang › Upah' },
@@ -131,7 +132,9 @@ export function rnOtomatis(kunci, b, iso, periode, kini, peran) {
   if (kunci === 'cekGudang') { const G = gdCekGudang(kini); const sudah = !!G.terakhir && G.terakhir >= periode; return sudah ? P({ sudah: true, teks: 'dicek ' + tanggalPendek(G.terakhir) }) : P({ teks: G.teks }); }
   if (kunci === 'cadangan') { if (peran !== 'owner') return P({ tidakTerbaca: true, teks: 'diunduh owner' }); let akhir = ''; cacheMentah('cadangan').forEach((c) => { if (c && c.ok !== false && String(c.tanggal || '') > akhir) akhir = String(c.tanggal); });
     return akhir && akhir >= periode ? P({ sudah: true, teks: 'diunduh ' + tanggalPendek(akhir) }) : P({ teks: akhir ? 'terakhir ' + tanggalPendek(akhir) : 'belum pernah' }); }
-  if (kunci === 'opname') { const O = gdOpname(kini); return !O.perlu ? P({ sudah: true, teks: 'terakhir ' + tanggalPendek(O.akhir) + ' · berikutnya ' + tanggalPendek(O.jatuh) }) : P({ teks: O.akhir ? 'sudah waktunya (terakhir ' + tanggalPendek(O.akhir) + ')' : 'belum pernah dicocokkan' }); }
+  // owner 18 Des 2026: hanya opname PENUH (gdOpname). Butir bulanan tuntas bila opname penuh jatuh di bulan putaran itu; putaran lain tetap ikut jadwal Atur pengingat.
+  if (kunci === 'opname') { const O = gdOpname(kini); const sudah = b && b.ulang === 'bulanan' ? !!O.akhir && O.akhir >= periode : !O.perlu; const sisa = O.sisaTeks ? ' · ' + O.sisaTeks : '';
+    return sudah ? P({ sudah: true, teks: 'opname penuh ' + tanggalPendek(O.akhir) }) : P({ teks: (O.akhir ? 'opname penuh terakhir ' + tanggalPendek(O.akhir) : 'belum pernah opname penuh') + sisa }); }
   if (kunci === 'aturan') { if (peran === 'semua') return P({ tidakTerbaca: true, teks: 'dicek owner' }); const K = ptKalender(kini); const a = K.aturan.filter((x) => x.nyala);
     const belum = a.filter((x) => !(x.riwayat || []).some((r) => r.periode === periode)); return !a.length ? P({ sudah: true, teks: 'tidak ada cek aturan yang menyala' }) : belum.length ? P({ teks: 'belum: ' + belum.map((x) => x.nama).join(', ') }) : P({ sudah: true, teks: 'semua ' + a.length + ' sudah dicek bulan ini' }); }
   return P({ tidakTerbaca: true, teks: 'sumbernya tidak dikenal' });
