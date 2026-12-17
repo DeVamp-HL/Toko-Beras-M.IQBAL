@@ -10,7 +10,7 @@
 // owner 24 Nov 2026: grosir vs ecer per jenis barang
 import { geRingkas, geBaris, geJenis } from './grosir-ecer-logika.js';
 import { hitungLabaRentang, hitungArusKasInti, barisSusutStok, bayaranBiayaBulanan, hitungNeraca, kasPada, hitungPiutang, hitungUtangPemasok } from '../mesin/beku.js';
-import { akhirBulanIso, bulanDari, namaBulanPanjang, caraBayarKunci, hppTercatat, namaSingkatTrx, kunciPelanggan, formatTanggal, hppTaksiranRetur, uangKembaliRetur, MULAI_SUSUT_LABA } from '../mesin/pembantu.js';
+import { akhirBulanIso, bulanDari, namaBulanPanjang, caraBayarKunci, hppTercatat, namaSingkatTrx, kunciPelanggan, formatTanggal, hppTaksiranRetur, uangKembaliRetur, returNotaTanpaModal, petaNotaRetur, MULAI_SUSUT_LABA } from '../mesin/pembantu.js';
 import { ambilPenjualan, ambilPenjualanSemua, ambilPengeluaranHarian, ambilPiutangMutasi, ambilTutupHari, ambilTitikKas, ambilDokumenCetak, cacheMentah, kunciSampai, kunciNota, jumlahNota, returUangPerHari, ambilHargaTerbit, eraBuku, tahunDiarsip, potretTahun, potretBulan, potretHari, catatanPertama, ingatGerakanKas, ingatKasPada, ingatNeraca,
   ambilRetur, ambilPenyesuaianStok, ambilPenyesuaianKemasan, ambilBahanKemasan, ambilBahanLiteran, petaBukuWadah, merkAsalKunci, petaUkuran, ukuranDigabung, ingatStokKarung, ingatStokKemasan, ambilProduksiBerlaku , ingatPerVersi , kunciLuarCache, bukuMinusStok } from '../data/toko.js';
 import { RP, ANGKA, KG, hariIniIso, tanggalPendek, lebihBayarDari, LEBIH_AMBANG, pecahLebih, ringkasLebih, geserBulan } from '../inti/format.js';
@@ -366,7 +366,7 @@ function jenisRentangHitung(awal, akhir) {
   const rinci = { literan: lpMerekKosong('Literan'), kemasan: lpMerekKosong('Kemasan'), repacking: lpMerekKosong('Repack') }; const buang = { ongkir: lpMerekKosong('ongkir') };
   ambilPenjualan().forEach((p) => { if (!cocok(p.tanggal)) return; lpNotaKeMerek(p, g[geJenis(p)], luar); if (rinci[p.jenis]) lpNotaKeMerek(p, rinci[p.jenis], buang); });
   const retur = ambilRetur().filter((r) => cocok(r.tanggal)); const adaUtuh = retur.some((r) => r.kondisi === 'utuh'); const stokKrg = adaUtuh ? ingatStokKarung() : null; const stokKem = adaUtuh ? ingatStokKemasan() : null;
-  retur.forEach((r) => { [g[geJenis({ jenis: r.jenisAsal })], rinci[r.jenisAsal]].forEach((x) => { if (!x) return; x.nRetur += 1; x.returUang += uangKembaliRetur(r); x.kgKembali += Number(r.totalKg) || 0; if (r.kondisi === 'utuh') x.returHpp += hppTaksiranRetur(r, stokKrg, stokKem); }); });
+  const PNR = retur.length ? petaNotaRetur() : {}; retur.forEach((r) => { [g[geJenis({ jenis: r.jenisAsal })], rinci[r.jenisAsal]].forEach((x) => { if (!x) return; x.nRetur += 1; if (returNotaTanpaModal(r, PNR)) x.omzetTanpaHpp -= uangKembaliRetur(r); else x.returUang += uangKembaliRetur(r); x.kgKembali += Number(r.totalKg) || 0; if (r.kondisi === 'utuh' && !returNotaTanpaModal(r, PNR)) x.returHpp += hppTaksiranRetur(r, stokKrg, stokKem); }); });
   const jadi = {}; Object.keys(g).forEach((k) => { jadi[k] = lpJadiMerek(g[k], false, 0); });
   return { awal, akhir, arsip: lpTutup(awal.slice(0, 7)) || lpTutup(akhir.slice(0, 7)), grosir: jadi.grosir, ecer: jadi.ecer, lain: jadi.lain, ecerRinci: ['literan', 'kemasan', 'repacking'].map((k) => Object.assign(lpJadiMerek(rinci[k], false, 0), { id: k })), semua: lpGabungMerek([jadi.grosir, jadi.ecer, jadi.lain], 'Seluruh toko', false, 0, false) };
 }
@@ -404,8 +404,8 @@ function merekRentangHitung(awal, akhir) {
   const ke = (x) => (x.merek ? (per[x.merek] = per[x.merek] || lpMerekKosong(x.merek)) : luar[x.luar]);
   ambilPenjualan().forEach((p) => { if (cocok(p.tanggal)) lpNotaKeMerek(p, ke(lpMerekBaris(p, P)), luar); });
   const retur = ambilRetur().filter((r) => cocok(r.tanggal)); const adaUtuh = retur.some((r) => r.kondisi === 'utuh'); const stokKrg = adaUtuh ? ingatStokKarung() : null; const stokKem = adaUtuh ? ingatStokKemasan() : null;
-  retur.forEach((r) => { const g = ke(lpMerekNama(r.jenisAsal === 'karung' ? r.merkSumber : (r.namaProduk || r.merkSumber), P)); g.nRetur += 1; g.returUang += uangKembaliRetur(r); g.kgKembali += Number(r.totalKg) || 0;
-    if (r.kondisi === 'utuh') g.returHpp += hppTaksiranRetur(r, stokKrg, stokKem); });
+  const PNR = retur.length ? petaNotaRetur() : {}; retur.forEach((r) => { const g = ke(lpMerekNama(r.jenisAsal === 'karung' ? r.merkSumber : (r.namaProduk || r.merkSumber), P)); g.nRetur += 1; if (returNotaTanpaModal(r, PNR)) g.omzetTanpaHpp -= uangKembaliRetur(r); else g.returUang += uangKembaliRetur(r); g.kgKembali += Number(r.totalKg) || 0;
+    if (r.kondisi === 'utuh' && !returNotaTanpaModal(r, PNR)) g.returHpp += hppTaksiranRetur(r, stokKrg, stokKem); });
   const merek = {}; Object.keys(per).forEach((n) => { merek[n] = lpJadiMerek(per[n], false, 0); });
   const semua = lpGabungMerek(Object.keys(per).map((n) => merek[n]).concat(Object.keys(luar).map((k) => lpJadiMerek(luar[k], false, 0))), 'Seluruh toko', false, 0, false);
   return { awal, akhir, arsip: lpBulanDitutup(awal, akhir).length > 0, merek, semua };   // LH-6: SETIAP bulan di rentang, bukan dua ujungnya saja
@@ -429,8 +429,8 @@ function lpKumpulMerek(awal, akhir, P) {
   // retur rentang itu — uang kembali memotong omzet (uangKembaliRetur), modal dibatalkan HANYA yang utuh (hppTaksiranRetur, pembantu yang sama dengan mesin: modal
   // kembali tersimpan di dokumen, atau buku SAMPAI hari retur — SBW-7, owner 8 Des 2026; buku sekarang yang dikirim di sini hanya cadangan retur tanpa tanggal)
   const retur = ambilRetur().filter((r) => cocok(r.tanggal)); const adaUtuh = retur.some((r) => r.kondisi === 'utuh'); const stokKrg = adaUtuh ? ingatStokKarung() : null; const stokKem = adaUtuh ? ingatStokKemasan() : null;
-  retur.forEach((r) => { const g = ke(lpMerekNama(r.jenisAsal === 'karung' ? r.merkSumber : (r.namaProduk || r.merkSumber), P)); const kg = Number(r.totalKg) || 0; g.nRetur += 1; g.returUang += uangKembaliRetur(r); g.kgKembali += kg;
-    if (r.kondisi === 'utuh') g.returHpp += hppTaksiranRetur(r, stokKrg, stokKem); else g.kgRusak += kg; });
+  const PNR = retur.length ? petaNotaRetur() : {}; retur.forEach((r) => { const g = ke(lpMerekNama(r.jenisAsal === 'karung' ? r.merkSumber : (r.namaProduk || r.merkSumber), P)); const kg = Number(r.totalKg) || 0; g.nRetur += 1; if (returNotaTanpaModal(r, PNR)) g.omzetTanpaHpp -= uangKembaliRetur(r); else g.returUang += uangKembaliRetur(r); g.kgKembali += kg;
+    if (r.kondisi === 'utuh') { if (!returNotaTanpaModal(r, PNR)) g.returHpp += hppTaksiranRetur(r, stokKrg, stokKem); } else g.kgRusak += kg; });
   // susut & selisih stok rentang itu — baris barisSusutStok. Kurang dari buku = susut; LEBIH dari buku = stok naik, ditulis terpisah (tidak mengurangi susut)
   const catat = (g, kg, rp) => { g.nSusut += 1; if (kg < 0 || (kg === 0 && rp < 0)) { g.susutKg -= kg; g.susutRp += rp; } else { g.naikKg += kg; g.naikRp += rp; } };
   // A71: timbang sampel karung tertutup (Cocokkan › Tumpukan, sampel.alamiKg = berat karung yang dihitung menurut sampel − menurut buku) = susut ALAMI; rupiahnya
@@ -697,7 +697,7 @@ export function lpJenisRentang(dari, sampai, bayaran) {
     if (tercatat) { g.adaHitung = true; g.omzetHitung += harga; g.hppHitung += p.hppTotalSaatJual || 0; } else { g.nTanpaHpp += 1; g.omzetTanpaHpp += harga; }
     if (ong) { const o = per.lain; if (tercatat) { o.adaHitung = true; o.omzetHitung += ong; } else o.omzetTanpaHpp += ong; } });
   const retur = ambilRetur().filter((r) => cocok(r.tanggal)); const adaUtuh = retur.some((r) => r.kondisi === 'utuh'); const stokKrg = adaUtuh ? ingatStokKarung() : null; const stokKem = adaUtuh ? ingatStokKemasan() : null;
-  retur.forEach((r) => { const g = per[lpJenisRetur(r, peta)]; g.nRetur += 1; g.returUang += uangKembaliRetur(r); if (r.kondisi === 'utuh') g.returHpp += hppTaksiranRetur(r, stokKrg, stokKem); });
+  const PNR = retur.length ? petaNotaRetur() : {}; retur.forEach((r) => { const g = per[lpJenisRetur(r, peta)]; g.nRetur += 1; if (returNotaTanpaModal(r, PNR)) g.omzetTanpaHpp -= uangKembaliRetur(r); else g.returUang += uangKembaliRetur(r); if (r.kondisi === 'utuh' && !returNotaTanpaModal(r, PNR)) g.returHpp += hppTaksiranRetur(r, stokKrg, stokKem); });
   const jenis = LP_JENIS.map((j) => lpJadiJenis(per[j.id])); const lain = lpJadiJenis(per.lain); const semua = jenis.concat([lain]);
   const sig = (f) => semua.reduce((a, g) => a + (Number(g[f]) || 0), 0); const banding = (nm, x, y) => ({ nama: nm, jenis: x, laporan: y, beda: x - y, cocok: Math.abs(x - y) < 0.5 });
   const identitas = [banding('laba kotor', semua.reduce((a, g) => a + (g.margin || 0), 0), L.margin), banding('omzet ber-HPP', sig('omzet'), L.omzetHitung), banding('omzet tanpa modal', sig('omzetTanpaHpp'), L.omzetTanpaHpp), banding('jumlah baris nota', sig('nBaris'), L.jumlahTrx)];

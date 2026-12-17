@@ -112,7 +112,23 @@ import { bayaranBiayaBulanan, hitungPiutang, hitungStokBahanLiteran, hitungStokK
     // memotong bon (kolom potongBon + mutasi piutang tipe 'retur'), bukan uang laci. Laba & omzet
     // membacanya di sini sebagai pengurang penjualan; jalur kas (hitungArusKasInti,
     // daftarGerakanKas) membaca nominalRefund langsung, jadi kas tidak bergerak.
-    return (r.nominalRefund || 0) + Math.max(0, r.selisihHargaTukar || 0) + (r.potongBon || 0);
+    // TUKAR "PEMBELI MENAMBAH" (audit 17 Des 2026 T1, izin owner): selisihHargaTukar NEGATIF = uang pembeli masuk laci. Dulu hanya kas yang
+    // membacanya (tukarMasuk) — omzet, laba & dasar PPh tidak pernah. Pengganti tukar tanpa nota dijual Rp0 (pil "pengganti retur"), jadi uang
+    // tambahan itu satu-satunya jejak harga barang pengganti yang lebih mahal. Kini selisih dibaca BERTANDA: uang tambahan mengurangi "uang
+    // kembali" (boleh negatif = omzet bertambah). Jalur kas tidak berubah (membaca kolomnya sendiri).
+    return (r.nominalRefund || 0) + (r.selisihHargaTukar || 0) + (r.potongBon || 0);
+  }
+  function returNotaTanpaModal(r, peta) {
+    // RETUR ATAS NOTA TANPA MODAL (audit 17 Des 2026 T2, izin owner): nota asal tanpa HPP tidak pernah ikut margin, jadi returnya juga tidak boleh
+    // memotong margin — uangnya mengurangi omzet tanpa modal. Retur tanpa nota / nota yang tidak ditemukan = rumus lama (memotong margin).
+    if (!r || r.notaAsalId === undefined || r.notaAsalId === null || r.notaAsalId === '') return false;
+    const p = peta ? peta[String(r.notaAsalId)] : ambilPenjualanSemua().find(x => String(x.id) === String(r.notaAsalId));
+    return !!p && !hppTercatat(p);
+  }
+  function petaNotaRetur() {
+    const peta = {};
+    ambilPenjualanSemua().forEach(p => { peta[String(p.id)] = p; });
+    return peta;
   }
   function labelBahan(jenis) { return LABEL_BAHAN_KEMASAN[jenis] || LABEL_BAHAN_LITERAN[jenis] || jenis; }
 
@@ -551,4 +567,4 @@ import { bayaranBiayaBulanan, hitungPiutang, hitungStokBahanLiteran, hitungStokK
     return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
   }
 
-export { AMBANG_HARI_KRITIS, HARGA_AWAL_BAHAN_LITERAN, JENDELA_LAJU_HARI, JENIS_BAHAN_KEMASAN, JENIS_LITERAN_KHUSUS, KAPASITAS_KARUNG_BEKAS_LITER, KOLEKSI_AMPLOP, KOLEKSI_BAHAN_KEMASAN, KOLEKSI_BAHAN_LITERAN, KOLEKSI_BATCH, KOLEKSI_BULANAN, KOLEKSI_HARIAN, KOLEKSI_KARANTINA, KOLEKSI_KASBON, KOLEKSI_MODAL, KOLEKSI_PENJUALAN, KOLEKSI_PENYESUAIAN, KOLEKSI_PENY_KEMASAN, KOLEKSI_PESANAN, KOLEKSI_PIUTANG, KOLEKSI_PRODUKSI, KOLEKSI_RETUR, KOLEKSI_SETORAN, KOLEKSI_TEMBUSAN, KOLEKSI_TUTUP, KOLEKSI_UTANG_OWNER, KOLEKSI_UTANG_PEMASOK, LABEL_BAHAN_KEMASAN, LABEL_BAHAN_LITERAN, MULAI_SUSUT_LABA, NEGO_LANTAI, PILIHAN_JENIS_BERAS, POS_BIAYA_BULANAN, RASIO_DEFAULT, RASIO_KONVERSI, TANGGAL_STOK_AWAL, batchDiutang, caraBayarKunci, cocok, daftarModalOwner, kasbonPotongGaji, kunciKemasan, hppTaksiranRetur, hppTercatat, jumlahTrx, uangKembaliRetur, labelBahan, formatRupiah, potonganGajiPerPegawai, tanggalLokalIso, geserHari, akhirBulanIso, bulanDari, isoKeTanggal, kunciPelanggan, namaSingkatTrx, formatTanggal, namaBulanPanjang, penjualanMasihBerlaku, tkPenjualanHidup, tkTargetPengganti, tkApakahYatim, tkSetTertaut, daftarGerakanKas, totalUtangPemasokSemua, bakuCaraBayar, bulatKeAtas500, pesananBelumTuntas, tbCutoff, tbPunyaBerat, produksiMasihBerlaku, wzJumlahDiDaftar, merkPunyaKarungBerat, cariHargaKarungPerKg, hargaKarungUtuh, tentukanKemasanLiteran, jumlahKemasanLiteran, hargaBahanLiteranEfektif, catatanPelangganBerisi, infoKreditPelanggan, rtKunciNota, rtRantaiNota, twBanyak, twSatuanDibayar, rtDasarNota, rtKalimatLebih, susunIsiKatalogKasir, tebakJenisBeras, jenisUntukMerk, semuaMerkDikenal, acakPin };
+export { AMBANG_HARI_KRITIS, HARGA_AWAL_BAHAN_LITERAN, JENDELA_LAJU_HARI, JENIS_BAHAN_KEMASAN, JENIS_LITERAN_KHUSUS, KAPASITAS_KARUNG_BEKAS_LITER, KOLEKSI_AMPLOP, KOLEKSI_BAHAN_KEMASAN, KOLEKSI_BAHAN_LITERAN, KOLEKSI_BATCH, KOLEKSI_BULANAN, KOLEKSI_HARIAN, KOLEKSI_KARANTINA, KOLEKSI_KASBON, KOLEKSI_MODAL, KOLEKSI_PENJUALAN, KOLEKSI_PENYESUAIAN, KOLEKSI_PENY_KEMASAN, KOLEKSI_PESANAN, KOLEKSI_PIUTANG, KOLEKSI_PRODUKSI, KOLEKSI_RETUR, KOLEKSI_SETORAN, KOLEKSI_TEMBUSAN, KOLEKSI_TUTUP, KOLEKSI_UTANG_OWNER, KOLEKSI_UTANG_PEMASOK, LABEL_BAHAN_KEMASAN, LABEL_BAHAN_LITERAN, MULAI_SUSUT_LABA, NEGO_LANTAI, PILIHAN_JENIS_BERAS, POS_BIAYA_BULANAN, RASIO_DEFAULT, RASIO_KONVERSI, TANGGAL_STOK_AWAL, batchDiutang, caraBayarKunci, cocok, daftarModalOwner, kasbonPotongGaji, kunciKemasan, hppTaksiranRetur, hppTercatat, jumlahTrx, uangKembaliRetur, returNotaTanpaModal, petaNotaRetur, labelBahan, formatRupiah, potonganGajiPerPegawai, tanggalLokalIso, geserHari, akhirBulanIso, bulanDari, isoKeTanggal, kunciPelanggan, namaSingkatTrx, formatTanggal, namaBulanPanjang, penjualanMasihBerlaku, tkPenjualanHidup, tkTargetPengganti, tkApakahYatim, tkSetTertaut, daftarGerakanKas, totalUtangPemasokSemua, bakuCaraBayar, bulatKeAtas500, pesananBelumTuntas, tbCutoff, tbPunyaBerat, produksiMasihBerlaku, wzJumlahDiDaftar, merkPunyaKarungBerat, cariHargaKarungPerKg, hargaKarungUtuh, tentukanKemasanLiteran, jumlahKemasanLiteran, hargaBahanLiteranEfektif, catatanPelangganBerisi, infoKreditPelanggan, rtKunciNota, rtRantaiNota, twBanyak, twSatuanDibayar, rtDasarNota, rtKalimatLebih, susunIsiKatalogKasir, tebakJenisBeras, jenisUntukMerk, semuaMerkDikenal, acakPin };

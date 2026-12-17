@@ -2,7 +2,7 @@
 # Berkas ini hanya boleh berubah lewat commit yang menyebut "membekukan ulang"
 # dan disetujui pemilik. CI membandingkan beku.js ke berkas ini (beku2.py --sidik).
 1f56bab3ed2fad461be38f7de12682647ebadbe58cf1ff5f53da8f18a00dd832  hitungArusKasInti
-81dfda469ee7c3a0e43796281540abfd100a005c4eab4f3cedb84f96693a5b41  hitungLabaRentang
+d025dc83c964d1ff0181bc643100a5ffea29fb5a05bafd884005812726b164c7  hitungLabaRentang
 30220f8f6a12ebfc65a10ed16bc883274587833b037cfabaf2f67e0da7e29a64  hitungLabaBersihRentang
 8b05e83b325753a6ca68b122337e9d81ec7ebb29df57a9e56aa99c1b6618ada3  barisSusutStok
 0a50ca197e72de521886597785d66db85189f528ca150dd154aab5616100ebc3  bayaranBiayaBulanan

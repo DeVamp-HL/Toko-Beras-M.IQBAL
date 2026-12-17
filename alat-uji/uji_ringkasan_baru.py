@@ -162,7 +162,8 @@ var langsungTahun = hidup.filter(function (p) { return (p.tanggal || '').slice(0
 // 39b no. 37 (keputusan owner 2 Okt): retur atas nota BON tidak mengembalikan uang (nominalRefund 0) — nilainya memotong bon (kolom potongBon) dan TETAP
 // mengurangi omzet. Rumus pembanding ini dulu berhenti di uang kembali + selisih tukar → begitu retur nota bon pertama muncul di data toko (Nov 2026),
 // bulan & tahun "tidak sama" padahal Ringkasan = Laporan. Ditulis ulang di sini dengan sengaja (bukan memanggil uangKembaliRetur mesin): pembanding harus mandiri.
-var uangR = function (r) { return (r.nominalRefund || 0) + Math.max(0, r.selisihHargaTukar || 0) + (r.potongBon || 0); };
+// audit 17 Des 2026 T1 (izin owner): selisih tukar dibaca BERTANDA — uang tambahan pembeli (selisih minus) menambah omzet.
+var uangR = function (r) { return (r.nominalRefund || 0) + (r.selisihHargaTukar || 0) + (r.potongBon || 0); };
 var rJumlah = function (f) { return (CAD.retur || []).filter(function (r) { return f(String(r.tanggal || '')); }).reduce(function (a, r) { return a + uangR(r); }, 0); };
 var fHari = function (t) { return t === akhir; }, fBulan = function (t) { return t.slice(0, 7) === akhir.slice(0, 7) && t <= akhir; }, fTahun = function (t) { return t.slice(0, 4) === akhir.slice(0, 4) && t <= akhir; };
 langsungHari -= rJumlah(fHari); langsungBulan -= rJumlah(fBulan); langsungTahun -= rJumlah(fTahun);
@@ -174,15 +175,15 @@ print(JSON.stringify({ akhir: akhir, hariCocok: R.angka === langsungHari && R.an
 # Rumus pembanding SEBELUM 19 Nov 2026 (tidak kenal potongBon) — dipakai --kontrol: atas KOTAK_ASAP rumus lama ini WAJIB berbunyi.
 ASAP_LAMA = ASAP.replace(" + (r.potongBon || 0); };", "; };")
 
-# KOTAK_ASAP (ANGKA CONTOH): penjualan KOTAK + empat retur — uang kembali, nota BON (potongBon), tukar yang dikembalikan, tukar yang ditagih (selisih minus = bukan retur uang).
-#   hari terakhir 19 Sep → retur hari 20.000 · bulan (Sep s/d 19) 20.000 + 30.000 = 50.000 · tahun 50.000 + 10.000 + 5.000 = 65.000
+# KOTAK_ASAP (ANGKA CONTOH): penjualan KOTAK + empat retur — uang kembali, nota BON (potongBon), tukar yang dikembalikan, tukar yang ditagih (selisih minus = uang tambahan pembeli, MENAMBAH omzet — audit 17 Des 2026 T1).
+#   hari terakhir 19 Sep → retur hari 20.000 · bulan (Sep s/d 19) 20.000 + 30.000 − 7.000 = 43.000 · tahun 43.000 + 10.000 + 5.000 = 58.000
 RETUR_ASAP = [
   {'id': 'ra1', 'tanggal': '2026-09-19', 'jam': '10:00', 'nominalRefund': 20000, 'kondisi': 'utuh', 'penyelesaian': 'refund'},
   {'id': 'ra2', 'tanggal': '2026-09-18', 'jam': '11:00', 'nominalRefund': 0, 'potongBon': 30000, 'kondisi': 'utuh', 'penyelesaian': 'potongBon'},
   {'id': 'ra3', 'tanggal': '2026-08-30', 'jam': '12:00', 'nominalRefund': 10000, 'selisihHargaTukar': 5000, 'kondisi': 'utuh', 'penyelesaian': 'tukar'},
   {'id': 'ra4', 'tanggal': '2026-09-01', 'jam': '12:00', 'nominalRefund': 0, 'selisihHargaTukar': -7000, 'kondisi': 'utuh', 'penyelesaian': 'tukar'},
 ]
-RETUR_ASAP_HARAP = [20000, 50000, 65000]
+RETUR_ASAP_HARAP = [20000, 43000, 58000]
 
 
 def asap_contoh(js, asap=None):
@@ -460,7 +461,7 @@ if __name__ == '__main__':
             print(('BERBUNYI ' if g else 'DIAM!!   ') + nama + ' → ' + (g[0][:120] if g else '-'))
             if not g: kode = 3
         # asap atas kotak contoh: mesin / Ringkasan yang melupakan retur nota bon wajib ketahuan, dan rumus pembanding LAMA (tanpa potongBon) wajib berbunyi
-        rusak_asap = [('asap: mesin & Ringkasan melupakan retur nota bon (potongBon)', "return (r.nominalRefund || 0) + Math.max(0, r.selisihHargaTukar || 0) + (r.potongBon || 0);", "return (r.nominalRefund || 0) + Math.max(0, r.selisihHargaTukar || 0);", None),
+        rusak_asap = [('asap: mesin & Ringkasan melupakan retur nota bon (potongBon)', "return (r.nominalRefund || 0) + (r.selisihHargaTukar || 0) + (r.potongBon || 0);", "return (r.nominalRefund || 0) + (r.selisihHargaTukar || 0);", None),
                       ('asap: Ringkasan bruto (tidak mengurangi uang retur)', "return { omzet: omzet - retur, penjualan: omzet,", "return { omzet: omzet, penjualan: omzet,", None),
                       ('asap: rumus pembanding lama (uang kembali + selisih tukar saja) atas retur nota bon', None, None, ASAP_LAMA)]
         for nama, lama, baru, asap in rusak_asap:
