@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-AUDIT HITUNG-ULANG INDEPENDEN — Toko Beras M.IQBAL (Fase 0A, 26 Agu 2026)
+AUDIT HITUNG-ULANG INDEPENDEN — Toko Beras M.IQBAL (Fase 0A, 26 Agu 2026; rantai kas sistem baru 17 Des 2026)
 
 Menghitung ulang SEMUA angka uang dari dokumen mentah berkas backup (unduhBackup
 versi >= 4), dengan implementasi TERPISAH dari index.html — python, bukan JS —
@@ -359,28 +359,133 @@ def utang_pemasok(kol):
         if hidup: hasil[nm] = hidup
     return hasil
 
+# ===== Gerakan kas per baris (port daftarGerakanKas, baru/js/mesin/pembantu.js) =====
+# Jumlahnya sama dengan arus_kas di atas; bedanya di sini tiap baris membawa tanggal, jam & id,
+# yang dibutuhkan untuk "catatan susulan" (dicatat sesudah tutup tapi bertanggal hari tutup itu).
+def gerakan_baris(kol, bayaran):
+    R = []
+    def dorong(x, masuk, keluar, jenis):
+        if masuk > 0 or keluar > 0:
+            R.append({'t': x.get('tanggal') or '', 'jam': x.get('jam') or '', 'id': x.get('id'),
+                      'masuk': masuk, 'keluar': keluar, 'jenis': jenis})
+    for p in jual_berlaku(kol('penjualan')):
+        if cb(p) != 'kredit': dorong(p, p.get('hargaTotal') or 0, 0, 'jual')
+    for m in kol('piutangMutasi'):
+        if m.get('tipe') == 'bayar': dorong(m, m.get('nominal') or 0, 0, 'pelunasan piutang')
+    for m in kol('kasbonMutasi'):
+        if m.get('tipe') == 'bayar' and str(m.get('caraBayar') or '').strip().lower() != 'potong gaji':
+            dorong(m, m.get('nominal') or 0, 0, 'kasbon kembali')
+        elif m.get('tipe') == 'ambil': dorong(m, 0, m.get('nominal') or 0, 'kasbon')
+    for x in daftar_modal(kol):
+        setor = x.get('tipe') == 'setor'
+        dorong(x, (x.get('nominal') or 0) if setor else 0, 0 if setor else (x.get('nominal') or 0), 'modal owner')
+    for k in kol('batchMasuk'):
+        if k.get('stokAwal'): continue
+        nb = sum((m.get('subtotalHarga') or 0) for m in (k.get('merkList') or []))
+        dorong(k, 0, (0 if k.get('caraBayar') == 'utang' else nb) + (k.get('biayaBongkar') or 0), 'belanja/bongkar')
+    for m in kol('utangPemasokMutasi'):
+        if m.get('tipe') == 'bayar': dorong(m, 0, m.get('nominal') or 0, 'bayar bon')
+    for x in bayaran:
+        if x['tanggal'] and x['nominal'] > 0:
+            R.append({'t': x['tanggal'], 'jam': '', 'id': 0, 'masuk': 0, 'keluar': x['nominal'], 'jenis': 'biaya bulanan'})
+    for h in kol('pengeluaranHarian'):
+        if h.get('kategori') in ('toko', 'owner'): dorong(h, 0, h.get('nominal') or 0, 'uang keluar ' + h['kategori'])
+    for m in kol('utangOwnerMutasi'):
+        if m.get('tipe') == 'bayar': dorong(m, 0, m.get('nominal') or 0, 'bayar utang ke owner')
+    for r in kol('retur'):
+        dorong(r, max(0, -(r.get('selisihHargaTukar') or 0)),
+               (r.get('nominalRefund') or 0) + max(0, r.get('selisihHargaTukar') or 0), 'retur')
+    for nama in ('stokBahanKemasan', 'stokBahanLiteran'):
+        for b in kol(nama):
+            if b.get('tipe') == 'beli' and b.get('tanggal') != TANGGAL_STOK_AWAL:
+                dorong(b, 0, b.get('hargaTotal') or 0, 'beli bahan')
+    return R
+
+WIB = datetime.timedelta(hours=7)
+def _jam_sah(j):
+    j = str(j or '')
+    return j[:5] if len(j) >= 5 and j[2] == ':' and j[:2].isdigit() and j[3:5].isdigit() else ''
+
+def _waktu_wib(iso_utc):
+    try:
+        u = datetime.datetime.strptime(str(iso_utc)[:19], '%Y-%m-%dT%H:%M:%S')
+    except ValueError:
+        return None
+    return u + WIB
+
+def jam_gerak(r):
+    """Jam DICATAT satu baris (ringkasan wtJamGerak, waktu-tutup-logika.js): jam dokumennya; kalau kosong,
+    cap waktu id (Date.now saat ditulis) bila hari WIB-nya = tanggal baris; selain itu '' (tidak diketahui =
+    dianggap sebelum, persis aplikasi). Jam slip upah & pos biaya bulanan TIDAK dibaca (penyederhanaan)."""
+    j = _jam_sah(r.get('jam'))
+    if j: return j
+    try:
+        n = float(r.get('id'))
+    except (TypeError, ValueError):
+        return ''
+    if n < 1e12: return ''
+    w = datetime.datetime.fromtimestamp(n / 1000, datetime.timezone.utc).replace(tzinfo=None) + WIB
+    return w.strftime('%H:%M') if w.strftime('%Y-%m-%d') == r['t'] else ''
+
+def titik_sesudah(a):
+    """Isi SEMUA tempat uang SESUDAH tutup `a` — patokan kas yang dipakai aplikasi untuk tutup berikutnya.
+    Sistem lama: laci dibawa ke besok + rekening + amplop + brankas (angka dokumennya sudah sesudah setoran).
+    Sistem baru (sistemBaru, baru/js/layar/tutup-hari-logika.js susunTutup): kasFisik* = isi SEBELUM langkah
+    Sisihkan laba (laci → amplop, sisihJadi) dan Amankan laci (laci → brankas, pindahUang 'pd-'), sedangkan
+    kasAwalBesokLaci = laci SESUDAH keduanya. Alat versi 6 Sep menjumlah laci-sesudah + brankas-sebelum, jadi
+    uang yang diamankan & disisihkan malam itu hilang dari patokan — itulah 'BEDA' tiap malam sejak 25 Sep.
+    Dokumen yang membawa `titik` (sejak Okt) dipakai langsung; yang belum, disusun ulang dari kolomnya.
+    Potongan QRIS (MDR) yang lahir malam itu memotong rekening patokan (titik.rekening = rekening − mdrBaru)."""
+    if isinstance(a.get('titik'), dict):
+        t = a['titik']
+        return sum((t.get(k) or 0) for k in ('laci', 'rekening', 'amplop', 'brankas')), 'titik'
+    if a.get('sistemBaru'):
+        mdr = (a.get('mdr') or {}).get('jadi') or 0
+        return ((a.get('kasAwalBesokLaci') or 0) + (a.get('kasFisikRekening') or 0) - mdr
+                + (a.get('kasFisikAmplop') or 0) + (a.get('sisihJadi') or 0)
+                + (a.get('kasFisikBrankas') or 0) + (a.get('amankanJadi') or 0)), 'susun ulang'
+    return ((a.get('kasAwalBesokLaci') if a.get('kasAwalBesokLaci') is not None
+             else (a.get('kasFisikLaci') or 0) - (a.get('setoranOwner') or 0))
+            + (a.get('kasFisikRekening') or 0) + (a.get('kasFisikAmplop') or 0) + (a.get('kasFisikBrankas') or 0)), 'lama'
+
+def susulan(a, baris):
+    """Catatan bertanggal hari patokan `a` yang DICATAT sesudah patokan itu dipasang (ugSusulan /
+    wtSesudahPatokan). Hitungan fisik `a` belum memuatnya dan jendela tanggal (a, b] juga tidak — aplikasi
+    menambahkannya ke kas seharusnya tutup berikutnya. Hanya bila patokan dipasang pada hari tanggalnya sendiri
+    (WIB). Pindah tempat (amplop laba, pindah uang) jumlahnya nol untuk TOTAL, jadi tidak dibaca di sini."""
+    w = _waktu_wib(a.get('dipasangPada') or a.get('diubahPada') or '')
+    if not w or w.strftime('%Y-%m-%d') != a.get('tanggal'): return 0, []
+    jam_t = w.strftime('%H:%M')
+    kena = [r for r in baris if r['t'] == a.get('tanggal') and jam_gerak(r) > jam_t]
+    return sum(r['masuk'] - r['keluar'] for r in kena), kena
+
 # ===== Rantai kas antar tutupHari (verifikasi kasSeharusnya & selisih yang tercatat) =====
-def rantai_tutup(kol):
+# Semua angka di sini = TOTAL keempat tempat uang (laci + rekening + amplop + brankas). Pindah uang antar
+# tempat (pindahUang, amplopLaba) tidak mengubah total, jadi cukup patokannya yang benar (titik_sesudah).
+def rantai_tutup(kol, baris):
     tutup = sorted(kol('tutupHari'), key=lambda t: t.get('tanggal') or '')
-    baris = []
+    hasil = []
     for i in range(1, len(tutup)):
         a, b = tutup[i - 1], tutup[i]
-        titik = ((a.get('kasAwalBesokLaci') if a.get('kasAwalBesokLaci') is not None
-                  else (a.get('kasFisikLaci') or 0) - (a.get('setoranOwner') or 0))
-                 + (a.get('kasFisikRekening') or 0) + (a.get('kasFisikAmplop') or 0) + (a.get('kasFisikBrankas') or 0))
+        titik, asal = titik_sesudah(a)
         cocok = lambda t, d1=a.get('tanggal'), d2=b.get('tanggal'): bool(t) and d1 < t <= d2
         g = arus_kas_kol(cocok)
-        # Dokumen setoran malam d2 ditulis SESUDAH kasSeharusnya dihitung & uang dihitung
-        # fisik (simpanTutupHari) — keduanya pra-setoran. Jendela gerakan kita memuat
-        # setoran d2, jadi ditambahkan balik supaya sebanding dengan angka yang tercatat.
-        harusnya = titik + g['masuk'] - g['keluar'] + (b.get('setoranOwner') or 0)
+        # Aplikasi baru menambahkan catatan susulan ke kas seharusnya sejak paket brankas & catatan susulan
+        # (owner 26 Nov 2026; dokumen sesudahnya bertanda aturanSusulan). Tutup sebelum itu tidak — kecuali
+        # yang ditutup ulang sesudahnya (diubahPada ≥ 26 Nov).
+        pakai_susulan = b.get('sistemBaru') and (b.get('aturanSusulan') or str(b.get('diubahPada') or '') >= '2026-11-26')
+        su, su_baris = susulan(a, baris) if pakai_susulan else (0, [])
+        # Setoran malam d2 (sistem lama) & potongan QRIS malam d2 (sistem baru) ditulis SESUDAH kasSeharusnya
+        # dihitung — keduanya ada di jendela gerakan kita, jadi ditambahkan balik supaya sebanding.
+        mdr_b = ((b.get('mdr') or {}).get('jadi') or 0) if b.get('sistemBaru') else 0
+        harusnya = titik + g['masuk'] - g['keluar'] + su + (b.get('setoranOwner') or 0) + mdr_b
         fisik = ((b.get('kasFisikLaci') or 0) + (b.get('kasFisikRekening') or 0)
                  + (b.get('kasFisikAmplop') or 0) + (b.get('kasFisikBrankas') or 0))
-        baris.append({'tanggal': b.get('tanggal'),
+        hasil.append({'tanggal': b.get('tanggal'), 'asalTitik': asal, 'susulan': su, 'susulanBaris': su_baris,
                       'seharusnyaAudit': round(harusnya), 'seharusnyaTercatat': b.get('kasSeharusnya'),
                       'selisihAudit': round(fisik - harusnya), 'selisihTercatat': b.get('selisih'),
                       'alasan': b.get('alasanSelisih') or ''})
-    return baris
+    return hasil
 
 # ===== Laporan utama =====
 def utama():
@@ -391,6 +496,7 @@ def utama():
     global arus_kas_kol
     bayaran = bayaran_biaya_bulanan(kol)
     arus_kas_kol = lambda cocok: arus_kas(kol, cocok, bayaran)
+    baris_kas = gerakan_baris(kol, bayaran)
     beda = []
     def cek(nama, a, b, toleransi=0.5):
         if b is None: return
@@ -469,12 +575,13 @@ def utama():
 
     # [C] Rantai kas antar tutup hari
     print("\n[C] Rantai kas antar Tutup Hari (audit vs tercatat):")
-    for r in rantai_tutup(kol):
+    for r in rantai_tutup(kol, baris_kas):
         tanda = "OK " if (r['seharusnyaTercatat'] is None or abs(r['seharusnyaAudit'] - r['seharusnyaTercatat']) < 1) else "BEDA"
         print(f"  {r['tanggal']}: seharusnya {rp(r['seharusnyaAudit'])}"
               + (f" (tercatat {rp(r['seharusnyaTercatat'])})" if r['seharusnyaTercatat'] is not None else " (tercatat: -)")
               + f" · selisih audit {rp(r['selisihAudit'])} vs tercatat {rp(r['selisihTercatat'] or 0)} [{tanda}]"
-              + (f" · alasan: {r['alasan']}" if r['alasan'] else ""))
+              + (f" · alasan: {r['alasan']}" if r['alasan'] else "")
+              + (f" · susulan {rp(r['susulan'])}" if r['susulan'] else ""))
         if tanda == "BEDA":
             beda.append(f"tutup {r['tanggal']}: kasSeharusnya audit {rp(r['seharusnyaAudit'])} ≠ tercatat {rp(r['seharusnyaTercatat'])}")
 
@@ -529,16 +636,30 @@ def utama():
     modal = sum((1 if m.get('tipe') == 'setor' else -1) * (m.get('nominal') or 0) for m in daftar_modal(kol))
     print(f"    Amplop laba: {rp(amplop)} · Modal owner tertanam: {rp(modal)}")
 
-    # [G] Kas seharusnya sekarang (dari tutup terakhir)
+    # [G] Kas seharusnya SEKARANG — dari patokan kas yang dipakai aplikasi (pengaturan/titikKas);
+    # cadangan tanpa dokumen itu memakai patokan sesudah tutup terakhir.
+    patokan = next((x for x in kol('pengaturan') if x.get('id') == 'titikKas'), None)
     tutup = sorted(kol('tutupHari'), key=lambda t: t.get('tanggal') or '')
-    if tutup:
-        a = tutup[-1]
-        titik = ((a.get('kasAwalBesokLaci') if a.get('kasAwalBesokLaci') is not None
-                  else (a.get('kasFisikLaci') or 0) - (a.get('setoranOwner') or 0))
-                 + (a.get('kasFisikRekening') or 0) + (a.get('kasFisikAmplop') or 0) + (a.get('kasFisikBrankas') or 0))
+    if patokan or tutup:
+        if patokan:
+            a, asal = patokan, 'titik kas aplikasi'
+            titik = sum((a.get(k) or 0) for k in ('laci', 'rekening', 'amplop', 'brankas'))
+        else:
+            a = tutup[-1]; titik, asal = titik_sesudah(a)
         g = arus_kas_kol(lambda t, _d=a.get('tanggal'): bool(t) and t > _d)
-        print(f"\n[G] Kas seharusnya SEKARANG (sejak tutup {a.get('tanggal')}): {rp(titik + g['masuk'] - g['keluar'])}"
-              f"  = titik {rp(titik)} + masuk {rp(g['masuk'])} − keluar {rp(g['keluar'])}")
+        su, _ = susulan(a, baris_kas)
+        print(f"\n[G] Kas seharusnya SEKARANG (patokan {a.get('tanggal')}, {asal}): {rp(titik + g['masuk'] - g['keluar'] + su)}"
+              f"  = titik {rp(titik)} + masuk {rp(g['masuk'])} − keluar {rp(g['keluar'])}"
+              + (f" + susulan {rp(su)}" if su else ""))
+        if patokan:
+            print("    per tempat (patokan): " + ", ".join(f"{k} {rp(a.get(k) or 0)}" for k in ('laci', 'rekening', 'amplop', 'brankas')))
+            # Laci patokan boleh minus bila tutup terakhir MEMISAH uang hari baru (sesudah 00.00) ke besok:
+            # uangnya ada di laci, catatannya bertanggal besok (hariBaru.net) — yang diperiksa laci + net itu.
+            hb = next((t.get('hariBaru') for t in tutup if t.get('tanggal') == a.get('tanggal')), None) or {}
+            laci_nyata = (a.get('laci') or 0) + ((hb.get('net') or 0) if hb.get('pilih') == 'sekarang' else 0)
+            if laci_nyata < -0.5: beda.append(f"patokan kas {a.get('tanggal')}: laci MINUS {rp(laci_nyata)}")
+            elif (a.get('laci') or 0) < -0.5:
+                print(f"    laci patokan {rp(a.get('laci'))} = minus karena uang hari baru {rp(hb.get('net') or 0)} dipisah ke {hb.get('tanggal')} — fisik {rp(laci_nyata)}")
 
     print("\n" + "=" * 72)
     if beda:
