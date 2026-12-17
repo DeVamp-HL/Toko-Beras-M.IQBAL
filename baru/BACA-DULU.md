@@ -5537,6 +5537,11 @@ Asal: analisis cadangan 16 Des — bon dibayar di meja saat belanja lagi, PER NO
 - **Kurang bayar receh** (`aturPelanggan().bonRecehBatas`, bawaan Rp20.000, 0 = mati; Pelanggan › Atur): nota yang sisanya ≤ batas TERPILIH SENDIRI di kotak
   bon lama sampai kasir melepasnya.
 - **Tidak dikerjakan (keputusan owner):** kasir darurat HP tidak diberi kotak bon lama; pembayaran lama tidak ditulis ulang.
+- **Uji kertas owner 17 Des 2026:** bukti bayar & sisa bon keluar TANPA logo dan "Scan QR di bawah" TANPA QR. Sebabnya: baris bukti tanpa `jenis` →
+  `gambarPolos`, yang tidak punya logo toko dan menitipkan QR ke perintah QR printer (`GS ( k`) — perintah itu tidak keluar di printer toko untuk tautan
+  cek bon (sebabnya di printer belum terbukti). Kini `gambarPolos` menggambar logo toko (`logoToko`, setelan struk "logo toko") dan QR-nya sendiri di
+  tengah di bawah baris terakhir (`qrDiGambar` → perintah QR printer dibuang), sama dengan QR nota sejak 20 Nov; dialog cetak memakai gambar yang sama.
+  Terbukti di Mac: QR di gambar 80 & 58 mm dibaca BarcodeDetector = tautannya. **Belum terbukti di printer toko.**
 - **Disetujui owner 16 Des 2026** (sesudah dijelaskan dengan contoh): nota dibatalkan TIDAK membatalkan bayar bon lamanya; uang kurang dari belanja +
   bon lama DITOLAK (kurangnya tetap di nota lama, bukan bon baru); nota baru BON + bon lama → laci menerima bon lama saja; catatan susulan tidak mencetak
   bukti sendiri; batas mundur karyawan dijaga aplikasi (server menjaga bulan). Pemeriksaan kedua lewat agen DITUNDA owner ke perburuan bug berikutnya.

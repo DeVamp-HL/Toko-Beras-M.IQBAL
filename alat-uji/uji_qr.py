@@ -175,7 +175,15 @@ def periksa_statis():
     ok('struk-kanvas: nama yang melayani dikecilkan supaya berhenti sebelum daerah tenang QR; tanpa QR ukurannya tetap',
        "const pxN = qrSisi ? muatLebar(M.pelayan, (px) => F_ITA(600, px), P(40), qrX - QR_TENANG * qrT - (L + P(36))) : P(40);" in gs)
     ok('struk-kanvas: kalimat kaki tidak menabrak QR, dan hasilnya MENGATAKAN apakah QR sudah ada di gambar',
-       "y = Math.max(y, capY + P(92), qrSisi ? blokY + qrSisi + P(10) : 0);" in gs and "const jadi = jadiBit(kanvas, c, W, y); jadi.qrDiGambar = !!qrSisi;" in gs and 'qrDiGambar' not in polos and polos)
+       "y = Math.max(y, capY + P(92), qrSisi ? blokY + qrSisi + P(10) : 0);" in gs and "const jadi = jadiBit(kanvas, c, W, y); jadi.qrDiGambar = !!qrSisi;" in gs)
+    # owner 17 Des 2026: bukti bayar bon (gaya polos) tercetak "Scan QR di bawah" TANPA QR — perintah QR printer tidak keluar di printer toko. Gaya polos kini
+    # menggambar QR-nya sendiri (di tengah, selebar isi, berdaerah tenang) dan MENGATAKANNYA lewat qrDiGambar; dulu uji ini justru melarang qrDiGambar di sini.
+    ok('struk-kanvas gaya polos (bukti bayar bon): QR digambar di dalam gambar di bawah baris terakhir, berdaerah tenang, dan hasilnya mengatakan qrDiGambar',
+       "const qr = o.qr ? qrSusun(o.qr) : null; const qrT = qr ? qrTitikMuat(qr.modul, lebarIsi) : 0; const qrSisi = qrT ? qr.modul * qrT : 0;" in polos
+       and "if (qr.bit[b * qr.modul + kk]) ctx.fillRect(qrX + kk * qrT, y + b * qrT, qrT, qrT);" in polos and polos.count("Math.max(U.jarak, QR_TENANG * qrT)") == 2
+       and "const jadi = jadiBit(kanvas, ctx, titik, y); jadi.qrDiGambar = !!qrSisi; return jadi;" in polos)
+    ok('struk-kanvas gaya polos: logo toko digambar bila diminta (logo perangkat sendiri tetap menang)',
+       "} else if (o.logoToko) { y += gambarLogoToko(ctx, titik / 2, y, Math.round(150 * U.k)) + U.jarak * 2; }" in polos)
     ok('printer.js: teks QR diteruskan ke gambar; perintah QR printer DIBUANG hanya bila gambarnya sudah memuat QR (tidak dobel, tidak hilang)',
        "const g = gambarStruk(garis, { kertas: a.kertas, logo: teksKeLogo(a.logo), logoToko: !!o.logoToko, qr: o.qr || '' });" in pr
        and "const sg = epSusunGambar(g, g.qrDiGambar ? Object.assign({}, o, { qr: '' }) : o);" in pr)

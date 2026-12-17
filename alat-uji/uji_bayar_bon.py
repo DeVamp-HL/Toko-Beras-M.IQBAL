@@ -28,7 +28,7 @@ BN = 'baru/js/layar/bon-logika.js'; BKT = 'baru/js/layar/bukti-bayar-logika.js';
 TK = 'baru/js/layar/tanda-kenal-logika.js'; PL = 'baru/js/layar/pelanggan-logika.js'; AK = 'baru/js/data/akses.js'
 MODUL = bundel_baru.lengkapi(list(uji_ambil_bon.MODUL) + [BKT])
 SUMBER = {'pelanggan': 'baru/js/layar/pelanggan.js', 'jual': 'baru/js/layar/jual.js', 'app': 'baru/js/app.js', 'rules': 'firestore.rules', 'index': 'baru/index.html',
-          'pages': '.github/workflows/pages.yml', 'hal': 'baru/js/bon-halaman.js'}
+          'pages': '.github/workflows/pages.yml', 'hal': 'baru/js/bon-halaman.js', 'kanvas': 'baru/js/inti/struk-kanvas.js', 'kerangka': 'baru/css/kerangka.css'}
 JAM = "var __KINI = new Date('2026-12-16T10:00:00+07:00').getTime(); Date.now = function () { return __KINI; };\n"
 jual = uji_ambil_bon.jual
 
@@ -241,6 +241,14 @@ print(J({ lulus: lulus, gagal: gagal }));
 """
 
 STATIS = [
+    # owner 17 Des 2026 (foto kertas): bukti bayar & sisa bon tercetak tanpa logo dan "Scan QR di bawah" tanpa QR — gaya polos kini berlogo & QR digambar di dalamnya
+    ('Pelanggan: bukti bayar / sisa bon dicetak berlogo (setelan struk) dengan QR di DALAM gambar — printer maupun dialog cetak', 'pelanggan',
+     ["const pakaiLogo = () => { const A = ST.stAtur(); return !(A.sertakan && A.sertakan.logo === false); };", "PR.cetakGaris(garis, { qr: qr || '', logoToko: pakaiLogo() })",
+      "gambarStruk(garis, { kertas, logoToko: pakaiLogo(), qr: qr || '' })", "import { gambarStruk, siapkanHuruf } from '../inti/struk-kanvas.js';"]),
+    ('struk-kanvas gaya polos: logo toko + QR digambar (bukan perintah QR printer) dan qrDiGambar dikatakan', 'kanvas',
+     ["} else if (o.logoToko) { y += gambarLogoToko(ctx, titik / 2, y, Math.round(150 * U.k)) + U.jarak * 2; }",
+      "if (qr.bit[b * qr.modul + kk]) ctx.fillRect(qrX + kk * qrT, y + b * qrT, qrT, qrT);", "const jadi = jadiBit(kanvas, ctx, titik, y); jadi.qrDiGambar = !!qrSisi; return jadi;"]),
+    ('Obrolan owner: pilihan Pesan / Tugas / Tugas + wajib foto tidak boleh menciut di bawah daftar obrolan', 'kerangka', [".lo-wadah > .jalur { flex: none; flex-wrap: wrap; overflow: visible; }"]),
     ('Pelanggan: lembar bayar menunjuk nota + uang diterima kapan + dua ketukan kembar', 'pelanggan', ['data-aksi="bayarNota"', 'data-aksi="bayarTerima"', 'untukNota: fk.length ? [] : C.tuju', 'yakinKembar', 'CATAT PEMBAYARAN', 'YA, INI PEMBAYARAN LAIN']),
     ('Pelanggan: bukti bayar & struk sisa bon bisa dicetak', 'pelanggan', ['data-k="bukti-bayar"', 'data-aksi="buktiCetak"', 'data-aksi="cetakSisaBon"', 'BKT.bktGaris(', 'BKT.bktGarisSisa(']),
     ('Pelanggan: "Terima bayar bon" — cari nama → lembar bayar', 'pelanggan', ['data-aksi="terimaBuka"', 'data-aksi="terimaPilih"', 'data-ketik="terimaKetik"', "if (isi && isi.terima && keluarga === 'bon' && !orang)"]),
@@ -313,6 +321,10 @@ RUSAK = [
     ('penjaga kiriman: bentuk ringkasan baru tidak dinilai', AK, "if (x.koleksi === 'bonPublik' && !cekBonSah(d)) return { tolak:", "if (false) return { tolak:"),
 ]
 RUSAK_STATIS = [
+    ('bukti bayar tanpa logo di printer (lama)', 'pelanggan', "PR.cetakGaris(garis, { qr: qr || '', logoToko: pakaiLogo() })", "PR.cetakGaris(garis, { qr: qr || '' })"),
+    ('gaya polos menyerahkan QR ke perintah printer lagi (lama: "Scan QR di bawah" tanpa QR)', 'kanvas', "const jadi = jadiBit(kanvas, ctx, titik, y); jadi.qrDiGambar = !!qrSisi; return jadi;", "return jadiBit(kanvas, ctx, titik, y);"),
+    ('gaya polos tanpa logo toko (lama)', 'kanvas', "} else if (o.logoToko) { y += gambarLogoToko(ctx, titik / 2, y, Math.round(150 * U.k)) + U.jarak * 2; }", "}"),
+    ('baris pilihan obrolan boleh menciut lagi (tertutup daftar obrolan)', 'kerangka', ".lo-wadah > .jalur { flex: none; flex-wrap: wrap; overflow: visible; }", ""),
     ('lembar bayar tidak meneruskan nota pilihan', 'pelanggan', 'untukNota: fk.length ? [] : C.tuju', 'untukNota: []'),
     ('kabar tolak / tanya kembar tidak tergambar di lembar bayar (tertinggal di atas layar)', 'pelanggan', '${s.kabar && s.kabarAwas ? h`<div class="pita-info awas" data-k="by-kabar">${s.kabar}</div>` : \'\'}\n', ''),
     ('sesudah tercatat layar tidak kembali ke atas (Cetak bukti tak terlihat)', 'pelanggan', "{ penerima: namaPenerima() }) });\n      keAtas();", "{ penerima: namaPenerima() }) });"),

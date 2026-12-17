@@ -58,7 +58,8 @@ export function gambarStruk(garis, opsi) {
   if ((garis || []).some((g) => g && g.jenis)) return gambarSertifikat(garis, opsi);   // owner 17 Nov: struk nota = gaya Sertifikat
   return gambarPolos(garis, opsi);
 }
-/** Gaya polos lama (garis tanpa `jenis`). */
+/** Gaya polos (garis tanpa `jenis`): bukti bayar bon, struk sisa bon, contoh lama. opsi: { kertas, logo (bitmap perangkat), logoToko (bool),
+ *  qr (teks QR; digambar di tengah di bawah baris terakhir bila bisa disusun) }. Hasil jadiBit + qrDiGambar. */
 function gambarPolos(garis, opsi) {
   const o = opsi || {}; const titik = EP_TITIK[o.kertas] || EP_TITIK[80]; const U = ukuran(titik);
   const kanvas = document.createElement('canvas'); kanvas.width = titik; kanvas.height = 4000 * Math.max(1, Math.ceil((garis || []).length / 60));
@@ -74,7 +75,7 @@ function gambarPolos(garis, opsi) {
     const img = ctx.createImageData(o.logo.lebar, o.logo.tinggi);
     for (let i = 0; i < o.logo.bit.length; i++) { const v = o.logo.bit[i] ? 0 : 255; img.data[i * 4] = v; img.data[i * 4 + 1] = v; img.data[i * 4 + 2] = v; img.data[i * 4 + 3] = 255; }
     ctx.putImageData(img, Math.round((titik - o.logo.lebar) / 2), y); y += o.logo.tinggi + U.jarak * 2;
-  }
+  } else if (o.logoToko) { y += gambarLogoToko(ctx, titik / 2, y, Math.round(150 * U.k)) + U.jarak * 2; }   // owner 17 Des 2026: bukti bayar bon berlogo seperti nota
 
   let pertama = true;
   (garis || []).forEach((g, i) => {
@@ -111,9 +112,18 @@ function gambarPolos(garis, opsi) {
       y += Math.round(px * 1.32);
     });
   });
+  // owner 17 Des 2026 (bukti bayar bon tercetak "Scan QR di bawah" TANPA QR di printer toko): QR digambar DI DALAM gambar, di tengah di bawah baris
+  // terakhir, dengan daerah tenang di atas & bawahnya — sama dengan QR nota sejak 20 Nov (terbukti dibaca). Perintah QR printer tidak dipakai lagi
+  // untuk struk ini; teks yang tidak bisa disusun qr.js (> 106 huruf / bukan ASCII) tetap lewat perintah QR printer seperti dulu.
+  const qr = o.qr ? qrSusun(o.qr) : null; const qrT = qr ? qrTitikMuat(qr.modul, lebarIsi) : 0; const qrSisi = qrT ? qr.modul * qrT : 0;
+  if (qrSisi) {
+    y += Math.max(U.jarak, QR_TENANG * qrT); const qrX = Math.round((titik - qrSisi) / 2); ctx.fillStyle = '#000';
+    for (let b = 0; b < qr.modul; b++) for (let kk = 0; kk < qr.modul; kk++) if (qr.bit[b * qr.modul + kk]) ctx.fillRect(qrX + kk * qrT, y + b * qrT, qrT, qrT);
+    y += qrSisi + Math.max(U.jarak, QR_TENANG * qrT);
+  }
   y += U.jarak * 2;
 
-  return jadiBit(kanvas, ctx, titik, y);
+  const jadi = jadiBit(kanvas, ctx, titik, y); jadi.qrDiGambar = !!qrSisi; return jadi;
 }
 /** Kanvas → bit hitam/putih (ambang 160) + pratinjau persis yang tercetak. */
 function jadiBit(kanvas, ctx, titik, y) {
