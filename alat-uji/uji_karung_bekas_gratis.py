@@ -335,7 +335,7 @@ def jalan_hak_tablet(ganti=None):
 
 
 RUSAK_HAK = [
-    ('rules: staf hanya boleh nota bernilai (hargaTotal > 0)', [("&& (string(d.get('caraBayar', '')).lower() != 'kredit' || a.peran in peranKredit);\n    }", "&& (string(d.get('caraBayar', '')).lower() != 'kredit' || a.peran in peranKredit) && d.get('hargaTotal', 0) > 0;\n    }")]),
+    ('rules: staf hanya boleh nota bernilai (hargaTotal > 0)', [("&& (string(d.get('caraBayar', '')).lower() != 'kredit' || peranTermasuk(a.peran, peranKredit));\n    }", "&& (string(d.get('caraBayar', '')).lower() != 'kredit' || a.peran in peranKredit) && d.get('hargaTotal', 0) > 0;\n    }")]),
     ('rules: kolom wadahGratis dilarang di nota staf', [("&& !d.keys().hasAny(['dibatalkan', 'dikoreksiOleh', 'dikoreksiPada', 'dibatalkanPada', 'namaDihapus'])", "&& !d.keys().hasAny(['dibatalkan', 'dikoreksiOleh', 'dikoreksiPada', 'dibatalkanPada', 'namaDihapus', 'wadahGratis'])")]),
     ('rules: staf tidak boleh memakai karung bekas (stokBahanLiteran pakai)', [("pintuTulis('stokBahanLiteran', id, bulanDok(request.resource.data, 'tanggal'))) || (stafBuatTipe(['ben', 'karyawan'], 'pakai')", "pintuTulis('stokBahanLiteran', id, bulanDok(request.resource.data, 'tanggal'))) || (false")]),
     ('rules: karyawan tidak boleh mencatat nota', [("(stafBuatJual(['ben', 'karyawan'], ['ben']) && tglStaf('tanggal'))", "(stafBuatJual(['ben'], ['ben']) && tglStaf('tanggal'))")]),
@@ -540,7 +540,7 @@ try {
   ketik('karungGratisHarian', '3'); var st = aksi('simpanAtur');
   var dok = [].concat.apply([], TULIS).filter(function (x) { return x.koleksi === 'aturanToko' && String(x.data.id) === 'peran'; })[0];
   ok('MENU: ketik 3 → SIMPAN ATURAN menulis aturanToko/peran.karungGratisHarian = 3 (setelan lain ikut utuh), lalu ngAtur().karungGratis = 3 — angka yang dibaca layar Jual & penjaga kiriman',
-    st === 'ok' && !!dok && dok.data.karungGratisHarian === 3 && dok.data.jatahBen !== undefined && NGL.ngAtur().karungGratis === 3, J([st, dok && dok.data.karungGratisHarian, NGL.ngAtur().karungGratis, TULIS.length]));
+    st === 'ok' && !!dok && dok.data.karungGratisHarian === 3 && dok.data.jatahPenjagaLaci !== undefined && NGL.ngAtur().karungGratis === 3, J([st, dok && dok.data.karungGratisHarian, NGL.ngAtur().karungGratis, TULIS.length]));
   var h2 = A.__html || '';
   ok('MENU: sesudah simpan, ringkasan pintu Atur menyebut "karung bekas gratis 3 lembar/hari"', pintu(h2).indexOf('karung bekas gratis 3 lembar/hari') >= 0, pintu(h2).slice(0, 600));
   aksi('bukaAtur'); ketik('karungGratisHarian', '0'); aksi('simpanAtur'); var h3 = A.__html || '';
@@ -659,7 +659,7 @@ RUSAK_APP = [
     ('app.js: setelSumberHak tanpa karungGratis', [(", { karungGratis: { batas: ngAtur().karungGratis, sudah: lembarGratisTercatat } }", "")]),
     ('app.js: batas karung gratis dibaca dari kolom yang salah', [("batas: ngAtur().karungGratis, sudah", "batas: ngAtur().karungGratisHarian, sudah")]),
     ('app.js: hitungan tercatat bukan fungsi per tanggal', [("sudah: lembarGratisTercatat }", "sudah: 0 }")]),
-    ('app.js: kisi peran tidak ikut (hak cuma jatah)', [("Object.assign({}, (ssAtur('peran').hak || {})[a.peran] || {}, { jatahNego: ngJatah(a) }", "Object.assign({}, { jatahNego: ngJatah(a) }")]),
+    ('app.js: kisi peran tidak ikut (hak cuma jatah)', [("Object.assign({}, (ssAtur('peran').hak || {})[peranKanon(a.peran)] || {}, { jatahNego: ngJatah(a) }", "Object.assign({}, { jatahNego: ngJatah(a) }")]),
 ]
 
 if __name__ == '__main__':

@@ -4,6 +4,7 @@
 // TIDAK ADA RUMUS BARU: tiap baris = fungsi layar sumbernya apa adanya, dan semua datanya sudah ada di daftar baca staf (akses.js BACA_STAF: wadahLiteran, pesanan,
 // suratJalan, piutangMutasi, tagihPelanggan, penjualan, ambilBarang) + rutinCek / aturanToko/rutin (rules v25). Satu baris galat tidak mematikan yang lain.
 import { hariIniIso, tanggalPendek, tanggalTutupAktif, RP } from '../inti/format.js';
+import { peranKanon } from '../data/akses.js';
 import { susunWadah } from './stok-logika.js';
 import { wbCekHari } from './wadah-bernama-logika.js';
 import { poDaftarAktif, poHariKe } from './pesanan-logika.js';
@@ -16,7 +17,7 @@ import { rnHari } from './rutin-logika.js';
 import { ntTampil } from './nama-tampil-logika.js';
 
 /** Akun yang mendarat di halaman tugas sesudah masuk: akun staf yang bekerja (bukan owner, bukan kasir@). */
-export const tsMendarat = (akun) => !!akun && akun.jenis === 'aktif' && (akun.peran === 'ben' || akun.peran === 'karyawan');
+export const tsMendarat = (akun) => !!akun && akun.jenis === 'aktif' && (peranKanon(akun.peran) === 'penjagaLaci' || akun.peran === 'karyawan');
 
 /**
  * Tugas hari ini untuk satu akun staf. → { iso, daftar: [{ id, nama, n, ket, awas, tujuan, baris?, galat? }], terbuka, n, nGalat, awas, kalimat }.

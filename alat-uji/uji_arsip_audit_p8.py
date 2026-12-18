@@ -83,7 +83,7 @@ ok('AF: penjaga kiriman MENOLAK foto nota kas kecil (uk-…), kolom asing, jenis
 var akB = { jenis: 'aktif', peran: 'ben', uid: 'uid-uji-b', nama: 'UJI B' }, akK = { jenis: 'aktif', peran: 'karyawan', uid: 'uid-uji-k', nama: 'UJI K' };
 ok('AF: boleh memotret nota = owner & Penjaga laci aktif; karyawan & akun mati tidak', bolehFotoNota({ jenis: 'owner' }) && bolehFotoNota(akB) && !bolehFotoNota(akK) && !bolehFotoNota({ jenis: 'mati', peran: 'ben' }) && !bolehFotoNota(null));
 var PK = periksaKiriman(akB, [{ koleksi: 'fotoTanda', data: atr(T1) }], [], { }, KINI);
-ok('AF: BUAT_STAF fotoTanda = Penjaga laci; kiriman tanda yang sah lolos penjaga, yang berjenis kas ditolak; karyawan ditolak', J(BUAT_STAF.fotoTanda) === J(['ben']) && !PK.tolak
+ok('AF: BUAT_STAF fotoTanda = Penjaga laci; kiriman tanda yang sah lolos penjaga, yang berjenis kas ditolak; karyawan ditolak', J(BUAT_STAF.fotoTanda) === J(['penjagaLaci']) && !PK.tolak
   && !!periksaKiriman(akB, [{ koleksi: 'fotoTanda', data: atr(Object.assign({}, T1, { jenis: 'kas' })) }], [], {}, KINI).tolak && !!periksaKiriman(akK, [{ koleksi: 'fotoTanda', data: atr(T1) }], [], {}, KINI).tolak, J(PK));
 var BL = afBelum(KINI);
 ok('AF: belum berfoto 30 hari = kedatangan nyata tanpa tanda (tunai 28 Nov & 1 Des); bon 29 Nov bertanda; stok awal, lahir buku & kedatangan Okt tidak dihitung', BL.kedatangan === 3 && BL.berfoto === 1
@@ -379,7 +379,7 @@ RUSAK = [
     ('SL-5 susulan: kartu kedatangan baru mewarisi bacaan server kartu sebelumnya (foto yang tadi tersimpan tidak terhitung)', FNP, "{ id: String(id), muat: 'belum', daftar: [], pesan: '' }; set({ fn:", "{ id: String(id), muat: 'belum', daftar: [], pesan: '', idServer: (st().fn || {}).idServer }; set({ fn:"),
     ('SL-5: foto yang tersimpan di putaran tidak dicatat (kabar tanpa jumlah tersimpan)', FNP, "      tersimpan.add(String((x && x.data ? x.data : r.data).id));\n", ""),
     ('SL-5: id tanda foto kedatangan lain ikut', AF, "filter((t) => t && String(t.idBon) === String(idBon) && t.id !== undefined", "filter((t) => t && t.id !== undefined"),
-    ('akses: karyawan boleh memotret nota', AK, "export const FOTO_STAF = ['ben'];", "export const FOTO_STAF = ['ben', 'karyawan'];"),
+    ('akses: karyawan boleh memotret nota', AK, "export const FOTO_STAF = ['penjagaLaci'];", "export const FOTO_STAF = ['penjagaLaci', 'karyawan'];"),
     ('akses: foto nota kas kecil dari tablet diterima', AK, "return ID_KEDATANGAN_SAH.test(String(d.idBon || '')) && typeof d.idBon === 'string' && ", "return typeof d.idBon === 'string' && "),
 ]
 STATIS = [
@@ -419,7 +419,7 @@ STATIS = [
     ('index.html memuat modul baru lebih dulu', 'index', ['<link rel="modulepreload" href="js/layar/arsip-foto-logika.js">', '<link rel="modulepreload" href="js/layar/omzet-perangkat-logika.js">', '<link rel="modulepreload" href="js/layar/jejak-cari-logika.js">',
       '<link rel="modulepreload" href="js/layar/dasbor-publik-logika.js">', '<link rel="modulepreload" href="js/layar/foto-nota-panel.js">', '<link rel="modulepreload" href="js/layar/arsip-audit-panel.js">']),
     ('foto nota (SL-9): fnLihat dijaga hak lihat, fnHapus tetap owner saja', 'fnp', ["      if (!fnBolehLihat(ak())) return; ubah(id, { muat: 'muat',", "const F = st().fn; if (!F || bukanOwner(ak())) return; if (F.yakinHapus !== String(id))"]),
-    ('akses.js: Penjaga laci membuat tanda foto (BUAT_STAF) & penjaga kiriman tanda', 'ak', ["fotoTanda: ['ben'],", "if (x.koleksi === 'fotoTanda' && !tandaFotoSah(d))"]),
+    ('akses.js: Penjaga laci membuat tanda foto (BUAT_STAF) & penjaga kiriman tanda', 'ak', ["fotoTanda: ['penjagaLaci'],", "if (x.koleksi === 'fotoTanda' && !tandaFotoSah(d))"]),
     ('bundel uji: arsip-foto ikut otomatis bila Dasbor dibundel', 'bundel', ["AF_MODUL = 'baru/js/layar/arsip-foto-logika.js'", "AF_PEMAKAI = ('dasbor-logika.js'"]),
     ('peta_akses: kiriman tanda foto Penjaga laci diukur', 'peta', ["catat('tanda foto nota'"]),
     ('CSS: kisi foto nota (Stok) & batang omzet per perangkat (Menu, bergerak)', 'css_stok', ['.layar-stok .fn-kisi', '.layar-stok .fn-besar']),

@@ -191,8 +191,8 @@ var PN = ssPeran();
 ok('peran: bawaan desain — Ben 11 sendiri · 4 minta owner · 3 tidak; karyawan 7 · 1 · 10 (nilai kisi tersimpan tetap); YANG DIGAMBAR = kebenaran server (23c): Ben 10 boleh · 1 tertutup server (hitung laci; kedatangan dibuka rules v15, owner 22 Nov 2026) · 4 · 3, karyawan 6 · 1 tertutup server (kedatangan) · 1 · 10 (B3 18 Nov: + antar — Ben sendiri, karyawan tidak; + terima antar — keduanya sendiri; B4 18 Nov: + pesanan — Ben sendiri, karyawan tidak); owner semua boleh (B1 16 Nov: + hargaPelanggan — Ben minta owner, karyawan tidak boleh)',
   PN.peran[1].ket === '10 boleh sendiri · 1 tertutup server · 4 minta owner · 3 tidak boleh' && PN.peran[2].ket === '6 boleh sendiri · 1 tertutup server · 1 minta owner · 10 tidak boleh' && PN.hak('ben', 'hitungLaci') === 'sendiri' && PN.hak('karyawan', 'kedatangan') === 'sendiri' && PN.hak('owner', 'hapus') === 'sendiri' && PN.hak('karyawan', 'isiUlang') === 'sendiri', J(PN.peran));   // putaran 39: + isiUlang (rules v5) → Ben 8 sendiri, karyawan 6
 var PH = susunPutarHak('ben', 'nego', W);
-ok('putar hak: Ben nego "minta owner" → "tidak boleh" (putaran sendiri → owner → tidak), dokumen aturanToko/peran menyimpan jejaknya; hak owner DITOLAK', PH.dokumen && PH.dokumen[0].data.id === 'peran' && PH.dokumen[0].data.hak.ben.nego === 'tidak' && PH.dokumen[0].data.hak.karyawan.jualBon === 'owner' && PH.dokumen[0].data.jejak.length === 1 && /minta owner → tidak boleh/.test(PH.dokumen[0].data.jejak[0].teks) && !!susunPutarHak('owner', 'nego', W).tolak && /owner/i.test(susunAturSistem('peran', { hak: { owner: { nego: 'tidak' } } }, W).tolak || ''), J(PH));
-pasok('aturanToko', KOTAK.aturanToko.concat([PH.dokumen[0].data])); var PH2 = susunPutarHak('ben', 'nego', W); ok('putar hak lagi: tidak boleh → boleh sendiri; jejak jadi 2', PH2.dokumen[0].data.hak.ben.nego === 'sendiri' && PH2.dokumen[0].data.jejak.length === 2, J(PH2)); pasok('aturanToko', KOTAK.aturanToko);
+ok('putar hak: Ben nego "minta owner" → "tidak boleh" (putaran sendiri → owner → tidak), dokumen aturanToko/peran menyimpan jejaknya; hak owner DITOLAK', PH.dokumen && PH.dokumen[0].data.id === 'peran' && PH.dokumen[0].data.hak.penjagaLaci.nego === 'tidak' && PH.dokumen[0].data.hak.karyawan.jualBon === 'owner' && PH.dokumen[0].data.jejak.length === 1 && /minta owner → tidak boleh/.test(PH.dokumen[0].data.jejak[0].teks) && !!susunPutarHak('owner', 'nego', W).tolak && /owner/i.test(susunAturSistem('peran', { hak: { owner: { nego: 'tidak' } } }, W).tolak || ''), J(PH));
+pasok('aturanToko', KOTAK.aturanToko.concat([PH.dokumen[0].data])); var PH2 = susunPutarHak('ben', 'nego', W); ok('putar hak lagi: tidak boleh → boleh sendiri; jejak jadi 2', PH2.dokumen[0].data.hak.penjagaLaci.nego === 'sendiri' && PH2.dokumen[0].data.jejak.length === 2, J(PH2)); pasok('aturanToko', KOTAK.aturanToko);
 var PS = ssPersetujuan(KINI);
 ok('persetujuan: 2 menunggu (terbaru dulu: m1 lalu m2), 1 riwayat; yang kecil (≤ 300.000) cuma m2; saran m2: karyawan bon = minta owner memang', PS.menunggu.length === 2 && PS.menunggu[0].id === 'm1' && PS.riwayat.length === 1 && PS.kecil === 1 && /memang minta owner/.test(PS.menunggu[1].saran), J(PS.menunggu.map(function (m) { return m.id + ':' + m.saran; })));
 ok('putus: menolak tanpa alasan DITOLAK; menolak beralasan → status ditolak + alasan; menyetujui → disetujui; yang sudah diputus ditolak lagi', !!susunPutusPersetujuan('m1', false, '', W).tolak && susunPutusPersetujuan('m1', false, 'jatah habis', W).dokumen[0].data.status === 'ditolak' && susunPutusPersetujuan('m1', false, 'jatah habis', W).dokumen[0].data.alasanTolak === 'jatah habis' && susunPutusPersetujuan('m2', true, '', W).dokumen[0].data.status === 'disetujui' && !!susunPutusPersetujuan('m0', true, '', W).tolak);
@@ -299,9 +299,9 @@ ok('sistem-lonceng-T1 salinan KECIL: hanya jenis tablet (nyala & siapa ' + SS_PE
 ok('sistem-lonceng-T1 tablet: cache TANPA dokumen pengingat + dokumen Peran bersalinan → setelan owner berlaku (kemasan mati, kalender kepatuhan ke Owner saja, hari 5); lonceng Penjaga laci DIAM, Owner tetap menerima kalender kepatuhan',
   T1tab.kemasan === false && J(T1tab.patuh) === J(['Owner']) && T1tab.hari === 5 && J(T1tab.ben) === '[]' && J(T1tab.owner) === J(['patuh']), J(T1tab));
 // simpan Peran (dokumen DITIMPA utuh) di perangkat owner: salinan ikut — dari aturan pengingat yang terbaca, juga kalau dokumen Peran lama belum bersalinan
-var T1peran = denganCacheSementara([T1D[0], { koleksi: 'aturanToko', data: { id: 'peran', jatahBen: 10 } }], function () { var r = susunAturSistem('peran', { jatahBen: 12 }, W); return r.dokumen ? r.dokumen[0].data : r; });
+var T1peran = denganCacheSementara([T1D[0], { koleksi: 'aturanToko', data: { id: 'peran', jatahBen: 10 } }], function () { var r = susunAturSistem('peran', { jatahPenjagaLaci: 12 }, W); return r.dokumen ? r.dokumen[0].data : r; });
 ok('sistem-lonceng-T1 simpan Peran (mis. jatah nego) di perangkat owner: salinan pengingat untuk tablet tetap ikut, disusun dari aturan pengingat yang tersimpan (dokumen Peran lama tanpa salinan ikut terisi)',
-  T1peran.jatahBen === 12 && J(T1peran.pengingatTablet) === J(T1S), J(T1peran.pengingatTablet));
+  T1peran.jatahPenjagaLaci === 12 && J(T1peran.pengingatTablet) === J(T1S), J(T1peran.pengingatTablet));
 var T1tolak = denganCacheSementara([{ koleksi: 'aturanToko', data: { id: 'peran', ringkasOrang: 'oxxx9' } }], function () { return susunAturSistem('pengingat', { nyala: { kemasan: false } }, W); });
 ok('sistem-lonceng-T1: setelan Peran yang ditolak = Aturan pengingat TIDAK disimpan setengah (tanpa salinan tablet) dan sebabnya disebut',
   !T1tolak.dokumen && /^Aturan pengingat belum tersimpan: salinannya untuk tablet ikut setelan Peran/.test(T1tolak.tolak || '') && /Ringkas hari ini/.test(T1tolak.tolak || ''), J(T1tolak));
@@ -331,8 +331,8 @@ ok('sistem-lonceng-T1 betulkan: salinan tablet yang TERSIMPAN sama (urutan kunci
   T1B.pajak === 'pengingat' && T1B.hariPajak === 'pengingat' && T1B.ulang === 'pengingat', J(T1B));
 ok('sistem-lonceng-T1 betulkan: jenis tablet berubah (kemasan dimatikan) → Peran tetap ikut dengan salinan baru, dan riwayat Peran TIDAK bertambah (hak, hak tablet & orang di tablet isinya sama; salinan tercatat di Pengingat)',
   T1B.kemasan === 'pengingat+peran' && T1B.salinanKemasan === false && T1B.riwayat === 1 && !T1B.ubahBaru.length, J(T1B));
-var T1B_rp = T1B_tulis(Object.assign({}, T1B_P0, { hak: Object.assign({}, T1B_P0.hak, { ben: Object.assign({}, T1B_P0.hak.ben, { nego: T1B_P0.hak.ben.nego === 'tidak' ? 'owner' : 'tidak' }) }) }), T1B_SRV);
-ok('sistem-lonceng-T1 betulkan: perubahan Peran yang SUNGGUH dibuat owner (satu hak Penjaga laci) tetap tercatat — hanya kolom itu', (T1B_rp.riwayatUbah || []).length === 2 && J(T1B_rp.riwayatUbah[1].ubah.map(function (u) { return u.k; })) === J(['hak.ben']), J(T1B_rp.riwayatUbah));
+var T1B_rp = T1B_tulis(Object.assign({}, T1B_P0, { hak: Object.assign({}, T1B_P0.hak, { penjagaLaci: Object.assign({}, T1B_P0.hak.penjagaLaci, { nego: T1B_P0.hak.penjagaLaci.nego === 'tidak' ? 'owner' : 'tidak' }) }) }), T1B_SRV);
+ok('sistem-lonceng-T1 betulkan: perubahan Peran yang SUNGGUH dibuat owner (satu hak Penjaga laci) tetap tercatat — hanya kolom itu', (T1B_rp.riwayatUbah || []).length === 2 && J(T1B_rp.riwayatUbah[1].ubah.map(function (u) { return u.k; })) === J(['hak.penjagaLaci']), J(T1B_rp.riwayatUbah));
 var T1B_tolak = denganCacheSementara([{ koleksi: 'aturanToko', data: Object.assign({}, T1B_SRV, { ringkasOrang: 'oxxx9' }) }], function () { var r = susunSaklarPengingat('pajak', W); return r.tolak ? 'DITOLAK' : r.dokumen.map(function (d) { return d.data.id; }).join('+'); });
 ok('sistem-lonceng-T1 betulkan: salinan sama → saklar jenis khusus owner tersimpan walau setelan Peran sekarang ditolak (Peran tidak disentuh)', T1B_tolak === 'pengingat', T1B_tolak);
 // ---- bentuk dokumen: semua yang ditulis punya id & koleksi yang dikenal koleksi.js
@@ -372,12 +372,12 @@ ok('sanggahan K34: panel tablet untuk uang PELANGGAN (janji bayar, faktur, hari 
   ['janji', 'faktur', 'tagih'].every(function (j) { return kal34(j, BEN34) === SS_PENGINGAT_BAYAR_PELANGGAN && kal34(j, KRY34) === SS_PENGINGAT_BAYAR_PELANGGAN; })
   && ['bon', 'cadangan', 'opname', 'kantong', 'pajak'].every(function (j) { return kal34(j, BEN34) === SS_PENGINGAT_OWNER; })
   && /catat dulu bayarannya di Pelanggan → Bon/.test(SS_PENGINGAT_BAYAR_PELANGGAN) && /diselesaikan atau ditunda owner/.test(SS_PENGINGAT_BAYAR_PELANGGAN) && /kabari owner lewat Obrolan di lonceng/.test(SS_PENGINGAT_BAYAR_PELANGGAN)
-  && BUAT_STAF.piutangMutasi.indexOf('ben') >= 0 && BUAT_STAF.piutangMutasi.indexOf('karyawan') >= 0, J([kal34('janji', BEN34), kal34('bon', BEN34)]));
+  && BUAT_STAF.piutangMutasi.indexOf('penjagaLaci') >= 0 && BUAT_STAF.piutangMutasi.indexOf('karyawan') >= 0, J([kal34('janji', BEN34), kal34('bon', BEN34)]));
 var kk34B = ssPengingatKakiLihat(BEN34), kk34K = ssPengingatKakiLihat(KRY34);
 ok('sanggahan K34: kaki tab Kalender — Penjaga laci: cek timbangan & gudang DAN kalender kepatuhan diisi di sini; karyawan: tidak (hak ben, rules v19 / v22); keduanya: bayaran pelanggan di Pelanggan → Bon; tidak ada "hanya melihat"',
   /^Cek timbangan & gudang dan kalender kepatuhan diisi di sini — pilih barisnya\. Pengingat lain diselesaikan atau ditunda owner\./.test(kk34B) && !/gudang|kepatuhan/.test(kk34K) && /^Pengingat diselesaikan atau ditunda owner\./.test(kk34K)
   && [kk34B, kk34K].every(function (k) { return /Bayaran pelanggan tetap dicatat di Pelanggan → Bon\.$/.test(k) && !/hanya melihat/.test(k); })
-  && BUAT_STAF.cekGudang.join() === 'ben' && BUAT_STAF.kepatuhanCek.join() === 'ben', J([kk34B, kk34K]));
+  && BUAT_STAF.cekGudang.join() === 'penjagaLaci' && BUAT_STAF.kepatuhanCek.join() === 'penjagaLaci', J([kk34B, kk34K]));
 print(JSON.stringify({ lulus: lulus, gagal: gagal }));
 """
 
@@ -751,13 +751,13 @@ if __name__ == '__main__':
         if not gL or gL == ['BASI']: kode = 3
         # K34 (owner 2 Des 2026): pengingat owner saja — layar asli (modul_es, jangkar wajib tepat 1×), statis penangan, logika & pendengar
         rusak['K34: penyelesai pengingat = siapa saja (ssPengingatOwner selalu benar)'] = js.replace("const ssPengingatOwner = (akun) => !akun || akun.jenis === 'owner';", "const ssPengingatOwner = (akun) => true;")
-        rusak['K34: tablet Penjaga laci tidak mendengar pengingat (pendengarPeran)'] = js.replace("\n  if (akun.peran === 'ben') BACA_BEN_PENGINGAT.forEach((n) => out.push({ nama: n, saring: PENGINGAT_SARING }));", "")
+        rusak['K34: tablet Penjaga laci tidak mendengar pengingat (pendengarPeran)'] = js.replace("\n  if (pj) BACA_BEN_PENGINGAT.forEach((n) => out.push({ nama: n, saring: PENGINGAT_SARING }));", "")
         # K34-T (owner 3 Des 2026, rules v28 "tutup lebih rapat"): saringan pendengar tablet & tanda tablet di dokumen pengingat
         rusak['K34-T: pendengar pengingat tablet tanpa saringan tablet == true'] = js.replace("BACA_BEN_PENGINGAT.forEach((n) => out.push({ nama: n, saring: PENGINGAT_SARING }));", "BACA_BEN_PENGINGAT.forEach((n) => out.push({ nama: n }));")
         rusak['K34-T: opname kejutan (owner saja) ikut daftar tablet'] = js.replace("const SS_PENGINGAT_TABLET = ['bon',", "const SS_PENGINGAT_TABLET = ['kejutan', 'bon',")
         rusak['K34-T: dokumen pengingat tanpa tanda tablet'] = js.replace("tambahan, { tablet: ssPengingatTablet(p.jenis) }) });", "tambahan) });")
         rusak['K34-T: semua dokumen pengingat bertanda tablet (pajak & uang ikut terbaca)'] = js.replace("{ tablet: ssPengingatTablet(p.jenis) }", "{ tablet: true }")
-        rusak['K34: karyawan ikut mendengar pengingat'] = js.replace("if (akun.peran === 'ben') BACA_BEN_PENGINGAT.forEach(", "BACA_BEN_PENGINGAT.forEach(")
+        rusak['K34: karyawan ikut mendengar pengingat'] = js.replace("if (pj) BACA_BEN_PENGINGAT.forEach(", "BACA_BEN_PENGINGAT.forEach(")
         # sanggahan K34 (3 Des 2026): petunjuk uang pelanggan & tugas Penjaga laci di kalimat tablet
         rusak['sanggahan K34: panel tablet tanpa Pelanggan → Bon (kalimat owner untuk semua jenis)'] = js.replace("const ssPengingatKalimatLihat = (p, akun) => (p && SS_PENGINGAT_UANG_PELANGGAN.indexOf(p.jenis) >= 0 && ssBuatStaf(akun, 'piutangMutasi') ? SS_PENGINGAT_BAYAR_PELANGGAN : SS_PENGINGAT_OWNER);", "const ssPengingatKalimatLihat = (p, akun) => SS_PENGINGAT_OWNER;")
         rusak['sanggahan K34: faktur pelanggan tidak dianggap uang pelanggan'] = js.replace("const SS_PENGINGAT_UANG_PELANGGAN = ['janji', 'faktur', 'tagih'];", "const SS_PENGINGAT_UANG_PELANGGAN = ['janji', 'tagih'];")

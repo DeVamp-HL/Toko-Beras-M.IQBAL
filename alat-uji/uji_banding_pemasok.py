@@ -335,12 +335,12 @@ STATIS = [
     ('Harga & Pemasok: keluarga keempat Banding pemasok + lima tab + lembar catat / atur', 'harga', ["['banding', 'Banding pemasok']", "s.keluarga === 'banding' ? gambarBanding(s, L)", 'function gambarBdBulan(s)', 'function gambarBdMinggu(s)',
      'function gambarBdRapor(s)', 'function gambarBdAcuan(s)', 'function gambarBdTren()', "BC.susunCatatBanding(d.jenis, d, waktu(), 'Owner')", 'BC.susunAturBanding(', 'BC.susunTandaiBanding(bulan', "'bdCatat', 'aturBd'"]),
     ('tab Banding = BD_TAB (lima tab)', 'bd', ["export const BD_TAB = [['minggu', 'Minggu ini'], ['bulan', 'Banding bulan'], ['rapor', 'Rapor pemasok'], ['acuan', 'Harga acuan'], ['tren', 'Tren modal']];"]),
-    ('tablet: kartu usul hanya Penjaga laci, kirim lewat bcSusunUsul', 'menu', ["${akunM.peran === 'ben' ? kartuUsulBanding(s, { akun: akunM }) : ''}", 'aksiUsulBanding({ set, st, tulis, akun: opsi.akun, waktu })', "['ub', (v) =>"]),
+    ('tablet: kartu usul hanya Penjaga laci, kirim lewat bcSusunUsul', 'menu', ["${S.ssPenjagaLaci(akunM) ? kartuUsulBanding(s, { akun: akunM }) : ''}", 'aksiUsulBanding({ set, st, tulis, akun: opsi.akun, waktu })', "['ub', (v) =>"]),
     ('panel tablet menulis usul saja', 'panel', ['BC.bcSusunUsul(d.jenis, d, ak(), waktu())']),
     ('Menu: baris Banding pemasok menuju keluarga banding', 'menuL', ["{ nama: 'Banding pemasok',", "tujuan: { ke: 'harga', keluarga: 'banding'"]),
     ('sistem-logika: pengingat banding & papan Persetujuan', 'sl', ["import { bcSumberPengingat, bcPasangUsul, bcTeksUsul, BC_TINDAKAN } from './banding-catat-logika.js';", 'bcSumberPengingat(iso).forEach((p) => out.push(p));',
      "setuju && m.tindakan === BC_TINDAKAN ? bcPasangUsul(m, w)", "if (m.tindakan === BC_TINDAKAN) Object.assign(b, { n: 0, sekaligus: false"]),
-    ('akses.js: usul banding Penjaga laci saja (cermin rules v21)', 'ak', ["if (P !== 'ben' || !usulBandingSah(d, akun.uid))"]),
+    ('akses.js: usul banding Penjaga laci saja (cermin rules v21)', 'ak', ["if (P !== 'penjagaLaci' || !usulBandingSah(d, akun.uid))"]),
     ('rules v21: fungsi usul di create persetujuan', 'rules', ["|| stafUsulBanding(['ben'])", 'function stafUsulBanding(peranBoleh)', 'ATURAN FIRESTORE v21 FINAL']),
     ('Harga acuan: tombol Tarik sekarang dari perangkat owner (server Google tidak tersambung ke Bapanas, owner 16 Des 2026)', 'harga', ['data-aksi="bdTarikSekarang"', 'AB.tarikDariPerangkat(', 'await tulis(BC.bcSusunTarikPerangkat(d));',
      "import * as AB from './acuan-bapanas-logika.js';"]),
@@ -407,7 +407,7 @@ RUSAK = [
     ('akses.js membolehkan harga karung', 'B', AK, "&& d.hargaPerKg >= 1000 && d.hargaPerKg <= 100000 &&", "&& d.hargaPerKg >= 1000 &&"),
 ]
 RUSAK_STATIS = [
-    ('tablet: kartu usul tampil untuk karyawan', 'menu', "${akunM.peran === 'ben' ? kartuUsulBanding(s, { akun: akunM }) : ''}", "${kartuUsulBanding(s, { akun: akunM })}"),
+    ('tablet: kartu usul tampil untuk karyawan', 'menu', "${S.ssPenjagaLaci(akunM) ? kartuUsulBanding(s, { akun: akunM }) : ''}", "${kartuUsulBanding(s, { akun: akunM })}"),
     ('keluarga Banding hilang dari Harga & Pemasok', 'harga', "['banding', 'Banding pemasok']", "['bandingX', 'Banding pemasok']"),
     ('langkah CI dicabut', 'pages', 'python3 alat-uji/uji_banding_pemasok.py && python3 alat-uji/uji_banding_pemasok.py --kontrol', 'python3 alat-uji/uji_banding_pemasok.py'),
     ('hasil tarik ikut riwayat setelan', 'rsd', "'aturanToko/banding-', 'aturanToko/acuanTarik'", "'aturanToko/banding-'"),

@@ -35,6 +35,15 @@ def polos(teks):
     return teks
 
 
+# v32 (owner 18 Des 2026): penerjemah id peran lama → id jabatan (peranKanon, peranDokKanon, peranDokLama). Fungsi terangkat, urutan tidak menentukan.
+PK_MODUL = 'baru/js/data/peran-kanon.js'
+PK_PEMAKAI = ('akses.js', 'nego-logika.js', 'sistem-logika.js', 'tablet-logika.js', 'rutin-logika.js', 'tugas-staf-logika.js', 'tutup-tablet-logika.js', 'tutup-tablet-panel.js', 'akses-layar.js', 'app.js', 'menu.js')
+
+# v32 (owner 18 Des 2026): penerjemah id peran (data/peran-kanon.js: fungsi saja, tanpa impor) ikut di PRELUDE — banyak alat uji menyusun daftar modulnya sendiri
+# (MODUL_KIRIM, MODUL_DATA, daftar tangan) tanpa lengkapi(). Deklarasi fungsi boleh berulang di skrip jsc: salinan modul yang ikut di bundel (kontrol yang
+# mengubah isinya) datang belakangan dan menang.
+PRELUDE += '\n// ===== baru/js/data/peran-kanon.js (prelude v32) =====\n' + polos(open(os.path.join(AKAR, 'baru/js/data/peran-kanon.js'), encoding='utf-8').read())
+
 # B1 (owner 16 Nov 2026): jual-logika, nego-logika & sistem-logika memakai harga-tingkat-logika (harga pelanggan usaha). Alat uji lama menyusun daftar
 # modulnya sendiri — modul itu ikut OTOMATIS (sekali, di belakang) bila pemakainya ada, supaya tiap alat uji tidak perlu diubah satu per satu.
 HT_MODUL = 'baru/js/layar/harga-tingkat-logika.js'
@@ -248,6 +257,10 @@ KB_PEMAKAI = ('wadah-bernama-logika.js', 'stok-adukan-logika.js', 'wadah-jual-lo
 
 def lengkapi(daftar):
     d = list(daftar)
+    # 18 Des 2026 (rules v32, peran bernama jabatan): penerjemah id peran = data/peran-kanon.js (modul daun tanpa impor, fungsi saja) — ikut otomatis di belakang
+    # bila ada modul yang memakainya (akses.js mengekspornya ulang; nego-logika & layar lain membacanya lewat akses.js).
+    if any(os.path.basename(x) in PK_PEMAKAI for x in d) and not any(x.endswith('peran-kanon.js') for x in d):
+        d.append(PK_MODUL)
     # 18 Des 2026: firebase.js menerbitkan ringkasanKasir/jaga lewat jaga-kasir.js (modul daun: toko.js saja) — ikut otomatis di belakang.
     if any(x.endswith('data/firebase.js') for x in d) and not any(x.endswith('jaga-kasir.js') for x in d):
         d.append('baru/js/data/jaga-kasir.js')

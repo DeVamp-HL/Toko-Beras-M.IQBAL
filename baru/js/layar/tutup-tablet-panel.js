@@ -9,11 +9,12 @@ import * as ST from './struk-logika.js';
 import * as PR from '../inti/printer.js';
 import { asliAda, printerSibuk, masihMencetak, hasilTakDiketahui, KALIMAT_MASIH_MENCETAK, KALIMAT_TAK_DIKABARI } from '../inti/perangkat.js';
 import { hakAkun, tombolAkun } from './akses-layar.js';
+import { peranKanon } from '../data/akses.js';
 
 export const HL_DRAF_KOSONG = HL.HL_DRAF_KOSONG;
 const kelasStatus = (st) => (st === 'disetujui' ? 'lunas' : st === 'ditolak' ? 'awas' : 'tunggu');
 /** Kartu ini tampil untuk akun tablet Penjaga laci yang kisi hitungLaci-nya bukan "tidak boleh" (server: rules v16 stafHitungLaci(['ben'])). */
-export const hlTampil = (akun) => !!akun && akun.jenis === 'aktif' && akun.peran === 'ben' && hakAkun(akun, 'hitungLaci') !== 'tidak';
+export const hlTampil = (akun) => !!akun && akun.jenis === 'aktif' && peranKanon(akun.peran) === 'penjagaLaci' && hakAkun(akun, 'hitungLaci') !== 'tidak';
 
 /** Kartu panel. s.hl = draf (HL_DRAF_KOSONG); s.hlCekYakin = { W, kg } (dikosongkan = dua ketukan); opsi = { akun, kini }. */
 export function kartuTutupTablet(s, opsi) {

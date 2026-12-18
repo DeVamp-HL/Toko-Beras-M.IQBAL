@@ -195,7 +195,7 @@ def periksa_statis(t):
     R = t[RULES]; rata = lambda s: re.sub(r'\s+', ' ', s)
     tanpa = re.sub(r'//[^\n]*', '', R)
     ok('rules v14: stafBacaUang() = masuk() + bacaUangDari(akun()); bacaUangDari = aktif + peran ben + bacaUang (default false)',
-       'function stafBacaUang() { return masuk() && bacaUangDari(akun()); }' in tanpa and "function bacaUangDari(a) { return a.aktif == true && a.peran == 'ben' && a.get('bacaUang', false) == true; }" in tanpa)
+       'function stafBacaUang() { return masuk() && bacaUangDari(akun()); }' in tanpa and "function bacaUangDari(a) { return a.aktif == true && peranTermasuk(a.peran, ['ben']) && a.get('bacaUang', false) == true; }" in tanpa)   # v32: alias id jabatan
     blok = dict((m.group(1), m.group(2)) for m in re.finditer(r'\n    match /(\w+)/\{\w+\} \{\n(.*?)\n    \}', tanpa, re.S))
     dibuka = sorted(n for n, b in blok.items() if re.search(r'allow read: if owner\(\) \|\| stafBacaUang\(\);', b))
     m = re.search(r"export const BACA_UANG = \[([^\]]*)\];", t[AK]); baca_uang = sorted(re.findall(r"'(\w+)'", m.group(1))) if m else []
@@ -305,8 +305,8 @@ def main():
             ('cetak lupa kalimat barang habis', RTL, R.replace('    if (R.habis && R.habis.n) g.push(rtTeksHabis(R.habis)); }', '    }')),
             ('baris akun kembali memakai nama saat minta didaftarkan', MN, M.replace('<b>Akun tablet</b> <span class="k2">${a.email} · ', '<b>${a.nama || a.email}</b> <span class="k2">${a.email} · ')),
             ('pesanan tuntas ikut', RTL, R.replace("['dipesan', 'diantar'].indexOf(String(x.status || '')) >= 0 && ", '')),
-            ('tanda bacaUang untuk karyawan juga', AK, A.replace("bacaUang: peran === 'ben' && dok.bacaUang === true, hakFotoNota:", "bacaUang: dok.bacaUang === true, hakFotoNota:")),
-            ('koleksi uang masuk pendengar dasar (layar staf lain ikut membaca uang)', AK, A.replace("const out = BACA_STAF.concat(akun.peran === 'ben' ? BACA_BEN : []).concat(akun.peran === 'ben' ? BACA_BEN_JANJI : []).map((n) => ({ nama: n }));", "const out = BACA_STAF.concat(BACA_UANG).concat(akun.peran === 'ben' ? BACA_BEN : []).concat(akun.peran === 'ben' ? BACA_BEN_JANJI : []).map((n) => ({ nama: n }));")),   # v22: + BACA_BEN (kalender kepatuhan)
+            ('tanda bacaUang untuk karyawan juga', AK, A.replace("bacaUang: peran === 'penjagaLaci' && dok.bacaUang === true, hakFotoNota:", "bacaUang: dok.bacaUang === true, hakFotoNota:")),
+            ('koleksi uang masuk pendengar dasar (layar staf lain ikut membaca uang)', AK, A.replace("const out = BACA_STAF.concat(pj ? BACA_BEN : []).concat(pj ? BACA_BEN_JANJI : []).map((n) => ({ nama: n }));", "const out = BACA_STAF.concat(BACA_UANG).concat(akun.peran === 'ben' ? BACA_BEN : []).concat(akun.peran === 'ben' ? BACA_BEN_JANJI : []).map((n) => ({ nama: n }));")),   # v22: + BACA_BEN (kalender kepatuhan)
             ('orang Ringkas tidak diperiksa ada di daftar', SL, S.replace("if (ro && !(o.operator || {})[ro]) tolak = tolak || 'Orang pembuka Ringkas hari ini tidak ada di daftar tablet'; else o.ringkasOrang = ro;", 'o.ringkasOrang = ro;')),
             ('menandai akun tanpa ketukan kedua', SL, S.replace('if (U.bacaUang && !yakin) return', 'if (false) return')),
             ('peran turun tetap membaca uang', SL, S.replace("turunDariBen && a.bacaUang ? { bacaUang: false } : {}", '{}')),
@@ -314,7 +314,7 @@ def main():
             ('cabut semua pendengar lupa data uang', FB, F.replace('  cabutUang(false);\n  _pendengarKoleksi.forEach(', '  _pendengarKoleksi.forEach(')),
             ('app tidak menyegarkan data uang saat data / status berubah', APP, AP.replace('  fb.dengarkanStatus(() => segarkanUang());', '')),
             ('Menu menggambar kartu tanpa gerbang', MN, M.replace('${RT.rtTampil(akunM) || intipNyala() ? kartuRingkas(', '${true ? kartuRingkas(')),
-            ('rules: tanda dibaca untuk karyawan juga (peran tidak dinilai)', RULES, RU.replace("a.aktif == true && a.peran == 'ben' && a.get('bacaUang', false) == true", "a.aktif == true && a.get('bacaUang', false) == true")),
+            ('rules: tanda dibaca untuk karyawan juga (peran tidak dinilai)', RULES, RU.replace("a.aktif == true && peranTermasuk(a.peran, ['ben']) && a.get('bacaUang', false) == true", "a.aktif == true && a.get('bacaUang', false) == true")),
             ('rules: satu koleksi uang terbuka TULIS untuk akun bertanda', RULES, RU.replace("    match /pindahUang/{id} {\n      allow read: if owner() || stafBacaUang();\n      allow create: if owner() && tglBaru('tanggal');", "    match /pindahUang/{id} {\n      allow read: if owner() || stafBacaUang();\n      allow create: if (owner() || stafBacaUang()) && tglBaru('tanggal');")),
             ('rules: koleksi uang yang dibaca beda dengan akses.js', RULES, RU.replace("    match /tutupHari/{id} {\n      allow read: if owner() || stafBacaUang();", "    match /tutupHari/{id} {\n      allow read: if owner();")),
         ]

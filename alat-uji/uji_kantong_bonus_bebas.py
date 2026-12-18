@@ -930,7 +930,7 @@ RUSAK_HAK = [
     ('rules: staf tidak boleh memakai paper bag / karung bekas', [("pintuTulis('stokBahanLiteran', id, bulanDok(request.resource.data, 'tanggal'))) || (stafBuatTipe(['ben', 'karyawan'], 'pakai')", "pintuTulis('stokBahanLiteran', id, bulanDok(request.resource.data, 'tanggal'))) || (false")]),
     # tinjauan 9 Des: isi fungsi pembantu yang berubah — dulu lolos pencocok teks
     ('rules: stafBuatTipe mewajibkan kolom yang tidak ditulis dokumen kantong', [("function stafBuatTipe(peranBoleh, tipe) { return stafBuat(peranBoleh) && request.resource.data.tipe == tipe; }", "function stafBuatTipe(peranBoleh, tipe) { return stafBuat(peranBoleh) && request.resource.data.tipe == tipe && request.resource.data.get('nomorSeri', '') != ''; }")]),
-    ('rules: aktifDengan diperketat (karyawan tidak lagi dianggap aktif)', [("function aktifDengan(a, peranBoleh) { return a.aktif == true && a.peran in peranBoleh; }", "function aktifDengan(a, peranBoleh) { return a.aktif == true && a.peran in peranBoleh && a.peran != 'karyawan'; }")]),
+    ('rules: aktifDengan diperketat (karyawan tidak lagi dianggap aktif)', [("function aktifDengan(a, peranBoleh) { return a.aktif == true && peranTermasuk(a.peran, peranBoleh); }", "function aktifDengan(a, peranBoleh) { return a.aktif == true && peranTermasuk(a.peran, peranBoleh) && a.peran != 'karyawan'; }")]),
     ('rules: tglStaf menolak bulan berjalan', [("function tglStaf(f) { return bebas(bulanDok(request.resource.data, f)); }", "function tglStaf(f) { return bebas(bulanDok(request.resource.data, f)) && false; }")]),
 ]
 
@@ -1026,8 +1026,8 @@ RUSAK = [
     ('karung: kantong otomatis membeku (tidak ikut liter bonus yang berubah)', JL, "pilih: k && bawaanTanpa ? KANTONG_OTOMATIS : null }; }", "pilih: k && bawaanTanpa ? { jenis: jenisK || '', lembar: nK, dijual: false } : null }; }"),
     ('karung: kantong gratis tidak masuk HPP', JL, "kantongDipilih: true }); t.hppTotalSaatJual += KB.biaya;", "kantongDipilih: true });"),
     ('karung: kantong gratis tanpa tanda dipilih (struk diam, buku tidak dipegang)', JL, "jumlahKemasanLiteranDipakai: KB.n, kantongDipilih: true });", "jumlahKemasanLiteranDipakai: KB.n });"),
-    ('penjaga perangkat: karyawan tidak boleh menulis buku kantong kemasan', AK, "stokBahanKemasan: ['ben', 'karyawan'],", "stokBahanKemasan: ['ben'],"),
-    ('penjaga perangkat: ben tidak boleh menulis buku paper bag / karung bekas', AK, "stokBahanLiteran: ['ben', 'karyawan'],", "stokBahanLiteran: ['karyawan'],"),
+    ('penjaga perangkat: karyawan tidak boleh menulis buku kantong kemasan', AK, "stokBahanKemasan: ['penjagaLaci', 'karyawan'],", "stokBahanKemasan: ['penjagaLaci'],"),
+    ('penjaga perangkat: ben tidak boleh menulis buku paper bag / karung bekas', AK, "stokBahanLiteran: ['penjagaLaci', 'karyawan'],", "stokBahanLiteran: ['karyawan'],"),
     ('karung berbonus liter tanpa tombol kantong', JL, "const bonusKarung = !!t && t.jenis === 'karung' && Number(t.bonusLiter) > 0;", "const bonusKarung = false;"),
     ('karung tanpa bonus liter tetap diberi kantong', JL, "if (!teksKantongBaris(b.trx)) return karung ?", "if (false) return karung ?"),
     ('karung: kantong dijual tanpa tanda bonus liter', JL, "if (karung) barisJual.kantongBonusLiter = true;", "if (false) barisJual.kantongBonusLiter = true;"),

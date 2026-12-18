@@ -174,10 +174,10 @@ KONTROL_V13 = [
 ]
 # ---- V14 (owner 21 Nov 2026: data uang untuk Ringkas hari ini di tablet): kasus ★W docs/uji-rules-v14.md (periksa_rules.KASUS_V14) atas firestore.rules (v14)
 # dan atas firestore.rules.v13 — yang berbeda WAJIB persis periksa_rules.BEDA_V13 (yang dibuka v14). Kontrol: satu suku v14 dirusak → kasus sasarannya wajib berbalik.
-KONTROL_V14 = [
-    ('tanda baca uang tidak dinilai', [("a.aktif == true && a.peran == 'ben' && a.get('bacaUang', false) == true", "a.aktif == true && a.peran == 'ben'")], ['★W15']),
-    ('karyawan bertanda ikut membaca', [("a.aktif == true && a.peran == 'ben' && a.get('bacaUang', false) == true", "a.aktif == true && a.get('bacaUang', false) == true")], ['★W16']),
-    ('akun nonaktif bertanda tetap membaca', [("a.aktif == true && a.peran == 'ben' && a.get('bacaUang', false) == true", "a.peran == 'ben' && a.get('bacaUang', false) == true")], ['★W17']),
+KONTROL_V14 = [   # v32: jangkar = bentuk v32 (peranTermasuk)
+    ('tanda baca uang tidak dinilai', [("a.aktif == true && peranTermasuk(a.peran, ['ben']) && a.get('bacaUang', false) == true", "a.aktif == true && peranTermasuk(a.peran, ['ben'])")], ['★W15']),
+    ('karyawan bertanda ikut membaca', [("a.aktif == true && peranTermasuk(a.peran, ['ben']) && a.get('bacaUang', false) == true", "a.aktif == true && a.get('bacaUang', false) == true")], ['★W16']),
+    ('akun nonaktif bertanda tetap membaca', [("a.aktif == true && peranTermasuk(a.peran, ['ben']) && a.get('bacaUang', false) == true", "peranTermasuk(a.peran, ['ben']) && a.get('bacaUang', false) == true")], ['★W17']),
     ('titik kas tertutup lagi untuk akun bertanda', [(" || (id == 'titikKas' && stafBacaUang())", "")], ['★W14']),
     ('uang keluar harian tertutup lagi untuk akun bertanda', [("    match /pengeluaranHarian/{id} {\n      allow read: if owner() || stafBacaUang();", "    match /pengeluaranHarian/{id} {\n      allow read: if owner();")], ['★W5']),
 ]
@@ -272,8 +272,8 @@ KONTROL_V28 = [
 # ---- V27 (owner 28 Nov 2026, tablet saat owner pergi): kasus ★TP docs/uji-rules-v27.md (periksa_rules.KASUS_V27) atas firestore.rules (v27) dan atas firestore.rules.v26 —
 # yang berbeda WAJIB persis periksa_rules.BEDA_V26. Kontrol: ubahan v27 dirusak.
 KONTROL_V27 = [
-    ('foto nota dibaca Penjaga laci tanpa tanda hak', [("function hakDari(a, k) { return a.aktif == true && a.peran == 'ben' && a.get(k, false) == true; }", "function hakDari(a, k) { return a.aktif == true && a.peran == 'ben'; }")], ['★TP28']),
-    ('karyawan bertanda ikut membaca foto nota', [("function hakDari(a, k) { return a.aktif == true && a.peran == 'ben' && a.get(k, false) == true; }", "function hakDari(a, k) { return a.aktif == true && a.get(k, false) == true; }")], ['★TP29']),
+    ('foto nota dibaca Penjaga laci tanpa tanda hak', [("function hakDari(a, k) { return a.aktif == true && peranTermasuk(a.peran, ['ben']) && a.get(k, false) == true; }", "function hakDari(a, k) { return a.aktif == true && peranTermasuk(a.peran, ['ben']); }")], ['★TP28']),
+    ('karyawan bertanda ikut membaca foto nota', [("function hakDari(a, k) { return a.aktif == true && peranTermasuk(a.peran, ['ben']) && a.get(k, false) == true; }", "function hakDari(a, k) { return a.aktif == true && a.get(k, false) == true; }")], ['★TP29']),
     ('usul tablet langsung "disetujui"', [("in ['hargaJual', 'belanja', 'kabarToko', 'tugasSelesai'] && d.get('status', '') == 'menunggu'", "in ['hargaJual', 'belanja', 'kabarToko', 'tugasSelesai']")], ['★TP8']),
     ('usul tablet bertindakan bebas', [("d.get('tindakan', '') in ['hargaJual', 'belanja', 'kabarToko', 'tugasSelesai']", "d.get('tindakan', '') is string")], ['★TP11']),
     ('usul tablet tidak dibuka', [(" || stafUsulTablet(['ben', 'karyawan']);", ";")], ['★TP4']),
@@ -393,6 +393,33 @@ KONTROL_V30 = [
     ('karung bekas: kunci merek tanpa batas 40', [("d.jenis.matches('karungbekas(_[0-9]{1,3}kg_[a-z0-9_]{1,40})?')", "d.jenis.matches('karungbekas(_[0-9]{1,3}kg_[a-z0-9_]{1,80})?')")], ['★BK34']),
     ('karung bekas: campur tidak dikenal (bagian merek wajib)', [("d.jenis.matches('karungbekas(_[0-9]{1,3}kg_[a-z0-9_]{1,40})?')", "d.jenis.matches('karungbekas_[0-9]{1,3}kg_[a-z0-9_]{1,40}')")], ['★BK26']),
 ]
+# ---- V32 (peran bernama jabatan, owner 18 Des 2026): kasus ★PJ docs/uji-rules-v32.md (periksa_rules.KASUS_V32) atas firestore.rules (v32) dan atas
+# firestore.rules.v31 — yang berbeda WAJIB persis periksa_rules.BEDA_V31. KEMBARAN: tiap kasus v7–v31 dengan akun / absen ber-id 'penjagaLaci' wajib sama hasilnya
+# dengan aslinya (ber-'ben') di server — hak Penjaga laci sama persis. Kontrol: tiap suku v32 dirusak. Jangkar = fungsi peranTermasuk & enam pemakaiannya.
+_PT = "    function peranTermasuk(p, daftar) { return p in daftar || (p == 'penjagaLaci' && 'ben' in daftar); }"
+KONTROL_V32 = [
+    ('alias dicabut (peranTermasuk = in saja)', [(_PT, _PT.replace(" || (p == 'penjagaLaci' && 'ben' in daftar)", ""))], ['★PJ1', '★PJ6', '★PJ7', '★PJ9', '★PJ10', '★PJ11', '★PJ13', '★PJ15', '★PJ16']),
+    ('alias juga untuk salah eja (huruf kecil)', [(_PT, _PT.replace("(p == 'penjagaLaci' && 'ben' in daftar)", "(p.lower() == 'penjagalaci' && 'ben' in daftar)"))], ['★PJ19', '★PJ22']),
+    ('aktifDengan tanpa alias', [("return a.aktif == true && peranTermasuk(a.peran, peranBoleh); }", "return a.aktif == true && a.peran in peranBoleh; }")], ['★PJ6', '★PJ9', '★PJ10']),
+    ('hak foto nota tanpa alias', [("function hakDari(a, k) { return a.aktif == true && peranTermasuk(a.peran, ['ben'])", "function hakDari(a, k) { return a.aktif == true && a.peran == 'ben'")], ['★PJ13']),
+    ('baca uang tanpa alias', [("function bacaUangDari(a) { return a.aktif == true && peranTermasuk(a.peran, ['ben'])", "function bacaUangDari(a) { return a.aktif == true && a.peran == 'ben'")], ['★PJ11']),
+    ('absen jaga menerima peran apa saja', [("&& peranTermasuk(d.get('peran', ''), ['ben', 'karyawan'])", "&& d.get('peran', '') is string")], ['★PJ17']),
+    ('absen jaga tanpa alias', [("&& peranTermasuk(d.get('peran', ''), ['ben', 'karyawan'])", "&& d.get('peran', '') in ['ben', 'karyawan']")], ['★PJ15', '★PJ16']),
+    ('jual Kredit tanpa alias', [("|| peranTermasuk(a.peran, peranKredit));", "|| a.peran in peranKredit);")], ['★PJ7']),
+    ('aksesAkun boleh berperan owner', [("peranTermasuk(request.resource.data.peran, ['ben', 'karyawan'])", "peranTermasuk(request.resource.data.peran, ['ben', 'karyawan', 'owner'])")], ['★PJ3']),
+]
+
+
+def kembar_v32(K):
+    """kasus K → kembarannya ber-id jabatan (aksesAkun & absen ber-'ben' jadi 'penjagaLaci'), atau None bila tidak ada yang berubah."""
+    no, nama, aud, op, kol, id_, data, ubah_db, boleh, maks = K
+    db = dict(P.DB_UJI_V7); db.update(ubah_db or {}); db = dict((k, v) for k, v in db.items() if v is not None)
+    db2, data2, ubah = P.kembar_jabatan(db, data, kol)
+    if not ubah: return None
+    u2 = dict(ubah_db or {}); u2.update(dict((k, v) for k, v in db2.items() if k.startswith('aksesAkun/') and v is not db.get(k)))
+    return (no, nama + ' [kembaran penjagaLaci]', aud, op, kol, id_, data2, u2, boleh, maks)   # nomor SAMA: saringan daftar (SARING_V28) & kolom Wajib dicari per nomor
+
+
 # ---- V31 (bayar bon yang rapi, owner 16 Des 2026): kasus ★CB docs/uji-rules-v31.md (periksa_rules.KASUS_V31) atas firestore.rules (v31) dan atas
 # firestore.rules.v30 — yang berbeda WAJIB persis periksa_rules.BEDA_V30. Kontrol: tiap suku v31 dirusak. Jangkar = baris blok bonPublik / isi stafCekBon.
 _CB_LIST = "      allow list: if owner() || staf(['ben', 'karyawan']);\n      allow create: if owner() || stafCekBon(['ben', 'karyawan'], kode);"
@@ -1248,6 +1275,40 @@ def jalankan_emulator():
         print('  %s %s → %s' % ('BERBUNYI' if k['berbunyi'] else 'DIAM!!  ', nama, k.get('galat') or ', '.join('%s %s (wajib %s)' % x for x in k['hasil'])), flush=True)
     # ---- V29 (B16, owner 4 Des 2026): kasus ★PW atas firestore.rules cabang ini (v29) dan atas firestore.rules.v28; kontrol blok v29. Jam bagian ini dibuat
     # TEPAT sebelum bagian ini & dijaga terhadap tengah malam WIB (jalan_v29_berjaga) — J awal jalan basi sesudah bagian V8–V28.
+    # ---- V32 (peran bernama jabatan, owner 18 Des 2026): kasus ★PJ atas firestore.rules (v32) & firestore.rules.v31; kembaran v7–v31; kontrol suku v32
+    v31lama_t = baca('firestore.rules.v31')
+    print('— V32 · %d kasus ★PJ atas firestore.rules (v32)' % len(P.KASUS_V32), flush=True)
+    H32 = jalankan_semua(J, v7, P.KASUS_V32); lap['v32'] = H32
+    for x in H32: print('  %s %-6s %-26s %-48s → %-13s wajib %-7s %s' % ('✓' if x['ok'] else '✗', x['no'], x['akun'] + ' ' + x['op'], x['jalur'][:48], x['hasil'], x['wajib'], x['ket'][:90]), flush=True)
+    print('— V32 · kasus yang sama atas firestore.rules.v31 (yang berbeda wajib persis BEDA_V31 = %s)' % ', '.join(sorted(P.BEDA_V31)), flush=True)
+    H32l = jalankan_semua(J, v31lama_t, P.KASUS_V32); lap['v32lama'] = []
+    for a, b in zip(H32, H32l):
+        harap = ('DITOLAK' if a['wajib'] == 'LOLOS' else 'LOLOS') if a['no'] in P.BEDA_V31 else a['wajib']
+        r32 = {'no': b['no'], 'jalur': b['jalur'], 'hasilV31': b['hasil'], 'hasilV32': a['hasil'], 'harapV31': harap, 'ok': b['hasil'] == harap and b['hasil'] != 'TIDAK TERUKUR'}
+        lap['v32lama'].append(r32)
+        if not r32['ok'] or a['no'] in P.BEDA_V31: print('  %s %-6s v31 %-13s v32 %-13s harap v31 %s' % ('✓' if r32['ok'] else '✗', r32['no'], r32['hasilV31'], r32['hasilV32'], harap), flush=True)
+    pasang_aturan(v7); w32 = wajib_dok(); asli, kembar = [], []
+    for K in P.kasus_semua_v32():
+        K2 = kembar_v32(K)
+        if K2: asli.append(K); kembar.append(K2)
+    print('— V32 · KEMBARAN: %d kasus v7–v31 dengan akun / absen ber-id penjagaLaci, wajib sama dengan aslinya di server' % len(kembar), flush=True)
+    lap['v32kembar'] = []
+    for K, K2 in zip(asli, kembar):
+        a, b = jalankan_kasus(K, J, w32), jalankan_kasus(K2, J, w32)
+        r = {'no': K[0], 'jalur': a['jalur'], 'asli': a['hasil'], 'kembar': b['hasil'], 'ok': a['hasil'] == b['hasil'] and a['hasil'] in ('LOLOS', 'DITOLAK')}
+        lap['v32kembar'].append(r)
+        if not r['ok']: print('  ✗ %-7s %-48s asli %-13s kembaran %s' % (r['no'], r['jalur'][:48], r['asli'], r['kembar']), flush=True)
+    print('  %d/%d kembaran sama hasilnya' % (sum(1 for x in lap['v32kembar'] if x['ok']), len(lap['v32kembar'])), flush=True)
+    print('— V32 · KONTROL: suku v32 (alias id jabatan) dirusak → kasus sasaran wajib berbalik', flush=True)
+    lap['kontrolV32'] = []; per32 = {K[0]: K for K in P.KASUS_V32}; utuh32 = {x['no']: x for x in H32}
+    for nama, ganti, sasaran in KONTROL_V32:
+        try:
+            R = rusak(v7, ganti); hs = jalankan_semua(J, R, [per32[s] for s in sasaran])
+            balik = [h for h in hs if h['hasil'] in ('LOLOS', 'DITOLAK') and h['hasil'] != h['wajib'] and utuh32.get(h['no'], {}).get('ok')]
+            k = {'nama': nama, 'sasaran': sasaran, 'hasil': [(h['no'], h['hasil'], h['wajib']) for h in hs], 'berbunyi': len(balik) == len(sasaran)}
+        except Exception as e: k = {'nama': nama, 'sasaran': sasaran, 'hasil': [], 'berbunyi': False, 'galat': str(e)[:300]}
+        lap['kontrolV32'].append(k)
+        print('  %s %s → %s' % ('BERBUNYI' if k['berbunyi'] else 'DIAM!!  ', nama, k.get('galat') or ', '.join('%s %s (wajib %s)' % x for x in k['hasil'])), flush=True)
     # ---- V31 (bayar bon yang rapi, owner 16 Des 2026): kasus ★CB atas firestore.rules cabang ini (v31) dan atas firestore.rules.v30; kontrol suku v31
     v30lama_t = baca('firestore.rules.v30')
     print('— V31 · %d kasus ★CB atas firestore.rules (v31)' % len(P.KASUS_V31), flush=True)
@@ -1521,7 +1582,10 @@ def jalankan_emulator():
                       'v30': ringkas(lap['v30']), 'v30lama': {'kasus': len(lap['v30lama']), 'sesuai': sum(1 for x in lap['v30lama'] if x['ok'])},
                       'kontrolV30': {'jumlah': len(lap['kontrolV30']), 'berbunyi': sum(1 for x in lap['kontrolV30'] if x['berbunyi'])},
                       'v31': ringkas(lap['v31']), 'v31lama': {'kasus': len(lap['v31lama']), 'sesuai': sum(1 for x in lap['v31lama'] if x['ok'])},
-                      'kontrolV31': {'jumlah': len(lap['kontrolV31']), 'berbunyi': sum(1 for x in lap['kontrolV31'] if x['berbunyi'])}}
+                      'kontrolV31': {'jumlah': len(lap['kontrolV31']), 'berbunyi': sum(1 for x in lap['kontrolV31'] if x['berbunyi'])},
+                      'v32': ringkas(lap['v32']), 'v32lama': {'kasus': len(lap['v32lama']), 'sesuai': sum(1 for x in lap['v32lama'] if x['ok'])},
+                      'v32kembar': {'kasus': len(lap['v32kembar']), 'sama': sum(1 for x in lap['v32kembar'] if x['ok'])},
+                      'kontrolV32': {'jumlah': len(lap['kontrolV32']), 'berbunyi': sum(1 for x in lap['kontrolV32'] if x['berbunyi'])}}
     lap['lulus'] = (all(x['ok'] for x in A) and all(x['ok'] for x in lap['v6']) and all(x['berbunyi'] for x in lap['kontrol']) and lap['kontrolKasir']['berbunyi']
                     and all(x['ok'] for v in lap['kasir'].values() for x in v['cek'])
                     and all(x['ok'] for x in lap['v8']) and all(x['ok'] for x in lap['v8lama']) and all(x['berbunyi'] for x in lap['kontrolV8'])
@@ -1547,7 +1611,9 @@ def jalankan_emulator():
                     and all(x['ok'] for x in lap['v28']) and all(x['ok'] for x in lap['v28lama']) and all(x['berbunyi'] for x in lap['kontrolV28'])
                     and all(x['ok'] for x in lap['v29']) and all(x['ok'] for x in lap['v29lama']) and all(x['berbunyi'] for x in lap['kontrolV29'])
                     and all(x['ok'] for x in lap['v30']) and all(x['ok'] for x in lap['v30lama']) and all(x['berbunyi'] for x in lap['kontrolV30'])
-                    and all(x['ok'] for x in lap['v31']) and all(x['ok'] for x in lap['v31lama']) and all(x['berbunyi'] for x in lap['kontrolV31']))
+                    and all(x['ok'] for x in lap['v31']) and all(x['ok'] for x in lap['v31lama']) and all(x['berbunyi'] for x in lap['kontrolV31'])
+                    and all(x['ok'] for x in lap['v32']) and all(x['ok'] for x in lap['v32lama']) and all(x['berbunyi'] for x in lap['kontrolV32'])
+                    and len(lap['v32kembar']) >= 150 and all(x['ok'] for x in lap['v32kembar']))
     return lap
 
 
@@ -1607,7 +1673,9 @@ def ringkasan_md(lap):
            '- **V30 (belah kemasan: kantong lama kembali dari tablet)**: %s atas v30 · atas v29 %d/%d sesuai (berbeda tepat %s) · kontrol v30 %d/%d berbunyi'
            % (f(R['v30']), R['v30lama']['sesuai'], R['v30lama']['kasus'], ', '.join(sorted(P.BEDA_V29)), R['kontrolV30']['berbunyi'], R['kontrolV30']['jumlah']),
            '- **V31 (bayar bon yang rapi: cek bon didaftar & diperbarui tablet)**: %s atas v31 · atas v30 %d/%d sesuai (berbeda tepat %s) · kontrol v31 %d/%d berbunyi'
-           % (f(R['v31']), R['v31lama']['sesuai'], R['v31lama']['kasus'], ', '.join(sorted(P.BEDA_V30)), R['kontrolV31']['berbunyi'], R['kontrolV31']['jumlah']), '']
+           % (f(R['v31']), R['v31lama']['sesuai'], R['v31lama']['kasus'], ', '.join(sorted(P.BEDA_V30)), R['kontrolV31']['berbunyi'], R['kontrolV31']['jumlah']),
+           '- **V32 (peran bernama jabatan: penjagaLaci = ben)**: %s atas v32 · atas v31 %d/%d sesuai (berbeda tepat %s) · kembaran v7–v31 %d/%d sama hasilnya · kontrol v32 %d/%d berbunyi'
+           % (f(R['v32']), R['v32lama']['sesuai'], R['v32lama']['kasus'], ', '.join(sorted(P.BEDA_V31)), R['v32kembar']['sama'], R['v32kembar']['kasus'], R['kontrolV32']['berbunyi'], R['kontrolV32']['jumlah']), '']
     out += ['### A · kasus (v7)', '', '| no | akun · operasi · jalur | wajib | emulator v7 | v6 |', '|---|---|---|---|---|']
     v6 = {x['no']: x for x in lap['v6']}
     for x in lap['v7']:
@@ -1798,6 +1866,19 @@ def periksa(rules=None, dok=None, html=None):
             Mx = RM.Rules(rusak(R, ganti)); diam = [s for s in sasaran if nilai_model(Mx, per17[s]).boleh == per17[s][8]]
             c.append(('kontrol v17 "%s": jangkar tepat 1× & model membalik %s' % (nama, ', '.join(sasaran)), not diam, {'diam': diam}))
     except Exception as e: c.append(('model v17 (KASUS_V17)', False, str(e)[:300]))
+    # V32 (peran bernama jabatan, owner 18 Des 2026): model atas v32 = kolom wajib KASUS_V32; atas firestore.rules.v31 berbeda tepat BEDA_V31; kembaran berbentuk; kontrol V32 membalik sasarannya
+    try:
+        M32, M31lama = RM.Rules(R), RM.Rules(baca('firestore.rules.v31'))
+        salah32 = [K[0] for K in P.KASUS_V32 if nilai_model(M32, K).boleh != K[8]]; beda31 = {K[0] for K in P.KASUS_V32 if nilai_model(M31lama, K).boleh != nilai_model(M32, K).boleh}
+        c.append(('model v32 = kolom Wajib di %d kasus ★PJ; berbeda dari firestore.rules.v31 tepat %s' % (len(P.KASUS_V32), ', '.join(sorted(P.BEDA_V31))), not salah32 and beda31 == set(P.BEDA_V31), {'salah v32': salah32, 'beda v31': sorted(beda31)}))
+        kb = [(K, kembar_v32(K)) for K in P.kasus_semua_v32()]; kb = [(K, K2) for K, K2 in kb if K2]
+        beda_kb = [K[0] for K, K2 in kb if nilai_model(M32, K).boleh != nilai_model(M32, K2).boleh]
+        c.append(('model v32: %d kembaran v7–v31 (akun / absen ber-id penjagaLaci) = hasil aslinya' % len(kb), len(kb) >= 150 and not beda_kb, {'beda': beda_kb[:20]}))
+        per32 = {K[0]: K for K in P.KASUS_V32}
+        for nama, ganti, sasaran in KONTROL_V32:
+            Mx = RM.Rules(rusak(R, ganti)); diam = [s for s in sasaran if nilai_model(Mx, per32[s]).boleh == per32[s][8]]
+            c.append(('kontrol v32 "%s": jangkar tepat 1× & model membalik %s' % (nama, ', '.join(sasaran)), not diam, {'diam': diam}))
+    except Exception as e: c.append(('model v32 (KASUS_V32)', False, str(e)[:300]))
     # V31 (bayar bon yang rapi, owner 16 Des 2026): model atas v31 = kolom wajib KASUS_V31; atas firestore.rules.v30 berbeda tepat BEDA_V30; kontrol V31 (jangkar tepat 1×) membalik sasarannya
     try:
         M31, M30lama = RM.Rules(R), RM.Rules(baca('firestore.rules.v30'))

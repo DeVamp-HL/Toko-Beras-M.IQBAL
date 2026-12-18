@@ -5,6 +5,9 @@
 // Keputusan owner 24 Sep: akun tanpa aksesAkun aktif = nol akses (kecuali minta didaftarkan); owner dikenali lewat EMAIL, aksesAkun tak pernah
 // memberi peran owner; jalur kasir@ tetap milik kasir@ saja; satu baris jejak per kiriman bukan-owner memuat daftar dokumennya.
 import { KOLEKSI } from './koleksi.js';
+// v32 (owner 18 Des 2026): SATU penerjemah id peran — modul daun data/peran-kanon.js, diekspor ulang dari sini
+import { peranKanon, peranDokKanon, peranDokLama } from './peran-kanon.js';
+export { peranKanon, peranDokKanon, peranDokLama };
 import { kpNilaiKiriman, kpNamaBulan } from './kunci-periode.js';
 // paket 8 Des: bonus bebas — satu rumus dengan layar Jual (nego-logika)
 import { bonusBaris, kantongLewatOtomatis } from '../inti/format.js';
@@ -14,8 +17,12 @@ import { lembarKarungGratis, gratisTakSah } from '../inti/format.js';
 export const EMAIL_OWNER = 'owner@tokoberasmiqbal.web.app';
 export const EMAIL_KASIR = 'kasir@tokoberasmiqbal.web.app';
 // Id peran = SS_PERAN tanpa owner. UTANG (dicatat owner 24 Sep): 'ben' memakai nama orang; peran harus bernama jabatan. Data SS2 bergantung padanya.
-export const PERAN_BUKAN_OWNER = ['ben', 'karyawan'];
-export const NAMA_PERAN = { owner: 'Owner', ben: 'Penjaga laci', karyawan: 'Karyawan' };
+// Peran bernama jabatan (owner 18 Des 2026, fase 1 dari 3): id Penjaga laci = 'penjagaLaci' (nama tampil tetap "Penjaga laci"; 'karyawan' tidak diganti).
+// Data lama ('ben' di aksesAkun, aturanToko/peran, jagaLog, persetujuan, cadangan) dibaca lewat peranKanon (data/peran-kanon.js) — SATU penerjemah, dipakai di setiap titik baca
+// peran. Rules v32 menerima keduanya dengan hak sama persis (peranTermasuk); fase 2 = tombol "Rapikan nama peran" (sistem-logika ssRapikanPeran);
+// fase 3 = rules v33 membuang 'ben' (penerjemah ini TETAP: riwayat & cadangan lama). Daftar peran di sini = daftar di rules dengan 'ben' dibaca 'penjagaLaci'.
+export const PERAN_BUKAN_OWNER = ['penjagaLaci', 'karyawan'];
+export const NAMA_PERAN = { owner: 'Owner', penjagaLaci: 'Penjaga laci', karyawan: 'Karyawan' };
 export const BATAS_ACCESS_CALL = 20;   // per batch/transaksi (dokumentasi Firebase); cache dianggap TIDAK ada (keputusan owner poin 4)
 // Putaran 23c (owner 24 Sep): kiriman bukan-owner dijaga SISA 2 di bawah batas Firebase. Terburuk per jenis kiriman dihitung dari fungsi
 // aslinya oleh alat-uji/peta_akses.py --kiriman (CI, gagal bila > 18). Batas baris/hasil di bawah membuat terburuknya 17.
@@ -65,19 +72,19 @@ export const BACA_RUTIN = ['rutinCek'];
 export const BACA_BEN_PENGINGAT = ['pengingat'];
 export const PENGINGAT_SARING = { kolom: 'tablet', nilai: true };
 /** Akun ini DITANDAI owner boleh membaca data uang (rules v14 bacaUangDari): Penjaga laci aktif + bacaUang. Owner tidak perlu (membaca semuanya). */
-export const bacaUangAkun = (akun) => !!akun && akun.jenis === 'aktif' && akun.peran === 'ben' && akun.bacaUang === true;
+export const bacaUangAkun = (akun) => !!akun && akun.jenis === 'aktif' && peranKanon(akun.peran) === 'penjagaLaci' && akun.bacaUang === true;
 /** Pendengar data uang akun bertanda (bentuk = pendengarPeran): kosong bila akun tidak bertanda. */
 export function pendengarUang(akun) {
   if (!bacaUangAkun(akun)) return [];
   return BACA_UANG.map((n) => ({ nama: n })).concat(Object.keys(DOK_UANG).map((n) => ({ nama: n, dok: DOK_UANG[n].slice() })));
 }
 // §4 — CREATE bukan-owner: koleksi → peran yang boleh. Menambah peran nanti = menambah satu nama di sini DAN di daftar yang sama di firestore.rules.
-export const BUAT_STAF = { bonPublik: ['ben', 'karyawan'],   /* rules v31 (owner 16 Des 2026): ringkasan cek bon dibuat / diperbarui tablet yang mencatat pembayaran (stafCekBon) */ penjualan: ['ben', 'karyawan'], piutangMutasi: ['ben', 'karyawan'], stokBahanLiteran: ['ben', 'karyawan'], stokBahanKemasan: ['ben', 'karyawan'],
-  produksiKemasan: ['ben', 'karyawan'], pelangganCatatan: ['ben', 'karyawan'], strukKeluar: ['ben', 'karyawan'], tandaKenal: ['ben', 'karyawan'], logAktivitas: ['ben', 'karyawan'], perangkatStatus: ['ben', 'karyawan'], cekGudang: ['ben'],   /* rules v19 (paket KPI laba, owner 24 Nov 2026): cek gudang = ben */ kepatuhanCek: ['ben'],   /* rules v22 (owner 26 Nov 2026): tanda kalender kepatuhan = ben */
-  fotoTanda: ['ben'],   /* rules v26 (paket P8, owner 27 Nov 2026): tanda foto nota kedatangan = ben */ rutinCek: ['ben', 'karyawan'],   /* rules v25 (paket P6, owner 27 Nov 2026): centang rutin = ben & karyawan */ wadahLiteran: ['ben', 'karyawan'], batchMasuk: ['ben', 'karyawan'], persetujuan: ['ben', 'karyawan'], suratJalan: ['ben'], pesanan: ['ben'], orderRutin: ['ben'], ambilBarang: ['ben', 'karyawan'], jagaLog: ['ben', 'karyawan'], fotoBukti: ['ben', 'karyawan'] };   // rules v27 (owner 28 Nov 2026): absen jaga & foto bukti yang diminta owner   // rules v23: karcis ambil nanti (bonPublik owner saja)   // rules v11 (B4): pesanan & jadwal rutin = ben   // rules v5 (putaran 39): wadahLiteran hanya tipe takar/karung/karungIsi/cek; batchMasuk hanya batch LAHIR BUKU 0 kg (periksaKiriman)
+export const BUAT_STAF = { bonPublik: ['penjagaLaci', 'karyawan'],   /* rules v31 (owner 16 Des 2026): ringkasan cek bon dibuat / diperbarui tablet yang mencatat pembayaran (stafCekBon) */ penjualan: ['penjagaLaci', 'karyawan'], piutangMutasi: ['penjagaLaci', 'karyawan'], stokBahanLiteran: ['penjagaLaci', 'karyawan'], stokBahanKemasan: ['penjagaLaci', 'karyawan'],
+  produksiKemasan: ['penjagaLaci', 'karyawan'], pelangganCatatan: ['penjagaLaci', 'karyawan'], strukKeluar: ['penjagaLaci', 'karyawan'], tandaKenal: ['penjagaLaci', 'karyawan'], logAktivitas: ['penjagaLaci', 'karyawan'], perangkatStatus: ['penjagaLaci', 'karyawan'], cekGudang: ['penjagaLaci'],   /* rules v19 (paket KPI laba, owner 24 Nov 2026): cek gudang = ben */ kepatuhanCek: ['penjagaLaci'],   /* rules v22 (owner 26 Nov 2026): tanda kalender kepatuhan = ben */
+  fotoTanda: ['penjagaLaci'],   /* rules v26 (paket P8, owner 27 Nov 2026): tanda foto nota kedatangan = ben */ rutinCek: ['penjagaLaci', 'karyawan'],   /* rules v25 (paket P6, owner 27 Nov 2026): centang rutin = ben & karyawan */ wadahLiteran: ['penjagaLaci', 'karyawan'], batchMasuk: ['penjagaLaci', 'karyawan'], persetujuan: ['penjagaLaci', 'karyawan'], suratJalan: ['penjagaLaci'], pesanan: ['penjagaLaci'], orderRutin: ['penjagaLaci'], ambilBarang: ['penjagaLaci', 'karyawan'], jagaLog: ['penjagaLaci', 'karyawan'], fotoBukti: ['penjagaLaci', 'karyawan'] };   // rules v27 (owner 28 Nov 2026): absen jaga & foto bukti yang diminta owner   // rules v23: karcis ambil nanti (bonPublik owner saja)   // rules v11 (B4): pesanan & jadwal rutin = ben   // rules v5 (putaran 39): wadahLiteran hanya tipe takar/karung/karungIsi/cek; batchMasuk hanya batch LAHIR BUKU 0 kg (periksaKiriman)
 // rules v7 (owner 7 Okt, JS2-C): persetujuan hanya PERMINTAAN NEGO "menunggu" atas nama sendiri, tanpa kolom keputusan (stafMintaNego; periksaKiriman di bawah)
 export const TIPE_WADAH_STAF = ['takar', 'karung', 'karungIsi', 'cek'];   // = stafBuatWadah di rules v5
-export const KREDIT_STAF = ['ben'];   // penjualan caraBayar Kredit (jualBon): ben `sendiri`, karyawan `owner`
+export const KREDIT_STAF = ['penjagaLaci'];   // penjualan caraBayar Kredit (jualBon): ben `sendiri`, karyawan `owner`
 // §5 — dua pengecualian UPDATE. Kolom atribusi ubah ikut (penulis pusat menulisnya); kolom pencipta (oleh, perangkat, lokasi) TIDAK pernah ditambah bukan-owner.
 export const KOLOM_ATRIBUSI_UBAH = ['diubahOleh', 'diubahOlehUid', 'diubahPerangkat', 'diubahPada'];
 // rules v10 (B3, owner 18 Nov 2026): surat jalan — pengantar menandai diterima / gagal antar (kolom = AJ_KOLOM_TANDAI antar-logika.js = stafTandaiSJ rules v10)
@@ -108,20 +115,20 @@ export function cekBonSah(d) {
     && typeof d.sisa === 'number' && isFinite(d.sisa) && d.sisa >= 0 && Array.isArray(d.nota) && d.nota.length <= CEK_BON_NOTA_MAKS && Array.isArray(d.riwayat) && d.riwayat.length <= CEK_BON_RIWAYAT_MAKS;
 }
 export const UBAH_STAF = {
-  bonPublik: { peran: ['ben', 'karyawan'], kolom: CEK_BON_KOLOM },
-  pesanan: { peran: ['ben', 'karyawan'], kolom: KOLOM_JADI_NOTA.concat(KOLOM_ATUR_PESANAN.filter((k) => KOLOM_JADI_NOTA.indexOf(k) < 0), KOLOM_ATRIBUSI_UBAH) },
-  orderRutin: { peran: ['ben'], kolom: KOLOM_UBAH_RUTIN.concat(KOLOM_ATRIBUSI_UBAH) },
-  pesananPemasok: { peran: ['ben'], kolom: KOLOM_JANJI_PEMASOK.concat(KOLOM_ATRIBUSI_UBAH) },
-  suratJalan: { peran: ['ben', 'karyawan'], kolom: KOLOM_TANDAI_SJ.concat(KOLOM_ATRIBUSI_UBAH) },
-  perangkatStatus: { peran: ['ben', 'karyawan'], kolom: ['id', 'nama', 'akun', 'akunUid', 'aplikasi', 'pada', 'antrean', 'gagal', 'versi', 'pemegang', 'lokasi'] },
+  bonPublik: { peran: ['penjagaLaci', 'karyawan'], kolom: CEK_BON_KOLOM },
+  pesanan: { peran: ['penjagaLaci', 'karyawan'], kolom: KOLOM_JADI_NOTA.concat(KOLOM_ATUR_PESANAN.filter((k) => KOLOM_JADI_NOTA.indexOf(k) < 0), KOLOM_ATRIBUSI_UBAH) },
+  orderRutin: { peran: ['penjagaLaci'], kolom: KOLOM_UBAH_RUTIN.concat(KOLOM_ATRIBUSI_UBAH) },
+  pesananPemasok: { peran: ['penjagaLaci'], kolom: KOLOM_JANJI_PEMASOK.concat(KOLOM_ATRIBUSI_UBAH) },
+  suratJalan: { peran: ['penjagaLaci', 'karyawan'], kolom: KOLOM_TANDAI_SJ.concat(KOLOM_ATRIBUSI_UBAH) },
+  perangkatStatus: { peran: ['penjagaLaci', 'karyawan'], kolom: ['id', 'nama', 'akun', 'akunUid', 'aplikasi', 'pada', 'antrean', 'gagal', 'versi', 'pemegang', 'lokasi'] },
 };
 export const LAYAR_STAF = ['jual', 'pelanggan', 'stok', 'menu'];
 // §1 — tindakan SS2 yang DIBUKA server putaran ini, per peran. Selebihnya tertutup (hitung laci & kedatangan: §6).
-export const SERVER_BUKA = { jualTunai: ['ben', 'karyawan'], jualBon: ['ben'], terimaBon: ['ben', 'karyawan'], adukan: ['ben', 'karyawan'], pelangganBaru: ['ben', 'karyawan'], isiUlang: ['ben', 'karyawan'],
-  antar: ['ben'], terimaAntar: ['ben', 'karyawan'], pesanan: ['ben'], kedatangan: ['ben'] };   // rules v15 (owner 22 Nov 2026): barang masuk dari tablet = Penjaga laci (stafCatatMasuk)   // rules v11 (B4): pesanan, PO, jadwal rutin & uang muka = ben   // rules v10 (B3): bikin surat jalan = ben (stafBuatSJ) · tandai diterima / gagal = ben & karyawan (stafTandaiSJ)   // isiUlang: rules v5 (putaran 39)
+export const SERVER_BUKA = { jualTunai: ['penjagaLaci', 'karyawan'], jualBon: ['penjagaLaci'], terimaBon: ['penjagaLaci', 'karyawan'], adukan: ['penjagaLaci', 'karyawan'], pelangganBaru: ['penjagaLaci', 'karyawan'], isiUlang: ['penjagaLaci', 'karyawan'],
+  antar: ['penjagaLaci'], terimaAntar: ['penjagaLaci', 'karyawan'], pesanan: ['penjagaLaci'], kedatangan: ['penjagaLaci'] };   // rules v15 (owner 22 Nov 2026): barang masuk dari tablet = Penjaga laci (stafCatatMasuk)   // rules v11 (B4): pesanan, PO, jadwal rutin & uang muka = ben   // rules v10 (B3): bikin surat jalan = ben (stafBuatSJ) · tandai diterima / gagal = ben & karyawan (stafTandaiSJ)   // isiUlang: rules v5 (putaran 39)
 export const KALIMAT_MINTA_OWNER = 'Perlu persetujuan owner — alurnya menyusul';
 
-const namaPeran = (p) => NAMA_PERAN[p] || p;
+const namaPeran = (p) => NAMA_PERAN[peranKanon(p)] || p;
 
 /** Keadaan akun sesudah Firebase Auth menjawab. dok = isi aksesAkun/{uid} (null = belum ada). Owner HANYA lewat email. */
 export function keadaanAkun(email, uid, dok) {
@@ -130,12 +137,12 @@ export function keadaanAkun(email, uid, dok) {
   if (e === EMAIL_OWNER) return { jenis: 'owner', peran: 'owner', nama: 'Owner', uid, email: e };
   if (e === EMAIL_KASIR) return { jenis: 'kasir', peran: null, nama: 'kasir@', uid, email: e, kalimat: 'Akun kasir@ hanya untuk kasir darurat. Di sini masuk dengan akun pribadi yang didaftarkan owner.' };
   if (!dok) return { jenis: 'belum', peran: null, nama: '', uid, email: e, kalimat: 'Akun ini belum didaftarkan owner' };
-  const peran = String(dok.peran || '');
+  const peran = peranKanon(String(dok.peran || ''));
   if (dok.aktif !== true) return { jenis: 'nonaktif', peran: null, nama: String(dok.nama || ''), uid, email: e, kalimat: 'Akun ini dinonaktifkan owner' };
   if (PERAN_BUKAN_OWNER.indexOf(peran) < 0) return { jenis: 'nonaktif', peran: null, nama: String(dok.nama || ''), uid, email: e, kalimat: 'Peran akun ini tidak dikenal ("' + peran + '") — minta owner memperbaikinya' };
   // rules v14: tanda bacaUang hanya berarti untuk Penjaga laci (bacaUangDari) — dibawa ke akun supaya firebase.js tahu boleh memasang pendengar uang
   // rules v27 (owner 28 Nov 2026): tanda hakFotoNota (ditulis owner lewat Hak tablet per peran) = akun Penjaga laci boleh MEMBACA foto nota pemasok (fotoBon)
-  return { jenis: 'aktif', peran, nama: String(dok.nama || '').trim() || e, uid, email: e, bacaUang: peran === 'ben' && dok.bacaUang === true, hakFotoNota: peran === 'ben' && dok.hakFotoNota === true };
+  return { jenis: 'aktif', peran, nama: String(dok.nama || '').trim() || e, uid, email: e, bacaUang: peran === 'penjagaLaci' && dok.bacaUang === true, hakFotoNota: peran === 'penjagaLaci' && dok.hakFotoNota === true };
 }
 export const bisaBekerja = (akun) => !!akun && (akun.jenis === 'owner' || akun.jenis === 'aktif');
 /** data-lapisan DL-2 dibetulkan (tinjauan): dokumen aksesAkun/{uid} yang ADA tetapi tidak lagi memberi akses (dinonaktifkan owner / peran tidak dikenal — sama
@@ -165,10 +172,11 @@ export function kalimatPermintaanGagal(kode) {
 export function pendengarPeran(akun) {
   if (!bisaBekerja(akun)) return [];
   if (akun.jenis === 'owner') return KOLEKSI.map((k) => ({ nama: k.nama }));
-  const out = BACA_STAF.concat(akun.peran === 'ben' ? BACA_BEN : []).concat(akun.peran === 'ben' ? BACA_BEN_JANJI : []).map((n) => ({ nama: n }));   // v22: + BACA_BEN (ben) · v24: + BACA_BEN_JANJI (ben)
-  Object.keys(DOK_STAF).forEach((n) => out.push({ nama: n, dok: DOK_STAF[n].concat(akun.peran === 'ben' ? (DOK_BEN[n] || []).concat(DOK_BEN_PATUH[n] || []) : []).concat(DOK_STAF_RUTIN[n] || []) }));   // v16: + DOK_BEN (ben) · v22: + DOK_BEN_PATUH (ben) · v25: + DOK_STAF_RUTIN (ben & karyawan)
+  const pj = peranKanon(akun.peran) === 'penjagaLaci';   // BACA_BEN* / DOK_BEN* = bacaan Penjaga laci (nama konstanta lama, staf(['ben']) di rules)
+  const out = BACA_STAF.concat(pj ? BACA_BEN : []).concat(pj ? BACA_BEN_JANJI : []).map((n) => ({ nama: n }));   // v22: + BACA_BEN (ben) · v24: + BACA_BEN_JANJI (ben)
+  Object.keys(DOK_STAF).forEach((n) => out.push({ nama: n, dok: DOK_STAF[n].concat(pj ? (DOK_BEN[n] || []).concat(DOK_BEN_PATUH[n] || []) : []).concat(DOK_STAF_RUTIN[n] || []) }));   // v16: + DOK_BEN (ben) · v22: + DOK_BEN_PATUH (ben) · v25: + DOK_STAF_RUTIN (ben & karyawan)
   BACA_RUTIN.forEach((n) => out.push({ nama: n }));   // v25: rutinCek (ben & karyawan)
-  if (akun.peran === 'ben') BACA_BEN_PENGINGAT.forEach((n) => out.push({ nama: n, saring: PENGINGAT_SARING }));   // v28 (K34): keadaan pengingat (Penjaga laci saja), bertanda tablet saja
+  if (pj) BACA_BEN_PENGINGAT.forEach((n) => out.push({ nama: n, saring: PENGINGAT_SARING }));   // v28 (K34): keadaan pengingat (Penjaga laci saja), bertanda tablet saja
   return out;
 }
 /** Batas baris per nota / hasil per adukan untuk akun ini (0 = tanpa batas: owner). Layar menyerahkannya ke logika (s.batasBaris, draf.batasHasil). */
@@ -191,7 +199,7 @@ export function tombolTindakan(akun, tindakan, hak, namaTindakan) {
   if (!bisaBekerja(akun)) return { boleh: false, kalimat: akun.kalimat || 'Akun ini belum bisa mencatat' };
   if (hak === 'tidak') return { boleh: false, kalimat: 'Peran ' + namaPeran(akun.peran) + ' tidak boleh ' + String(namaTindakan || tindakan).toLowerCase() };
   if (hak !== 'sendiri') return { boleh: false, kalimat: KALIMAT_MINTA_OWNER };
-  const buka = SERVER_BUKA[tindakan] || []; if (buka.indexOf(akun.peran) < 0) return { boleh: false, kalimat: KALIMAT_MINTA_OWNER };
+  const buka = SERVER_BUKA[tindakan] || []; if (buka.indexOf(peranKanon(akun.peran)) < 0) return { boleh: false, kalimat: KALIMAT_MINTA_OWNER };
   return { boleh: true, kalimat: '' };
 }
 
@@ -415,7 +423,7 @@ export function ambilBarangSah(d) {
 // rules v26 (paket P8, owner 27 Nov 2026: "owner + tablet Penjaga laci"): foto nota / bon KEDATANGAN dari tablet Penjaga laci (= stafFotoNota) dan tanda "sudah berfoto"
 // (= stafTandaFoto). idBon = id kedatangan (angka, bentuk w.idUnik). Foto & tandanya ditulis firebase.js simpanFotoBon (bukan lewat tulisBerkas) — penjaga ini
 // dipanggil di sana sebelum kirim. Kolom atribusi penulis pusat ikut boleh. Baca & hapus foto tetap owner.
-export const FOTO_STAF = ['ben'];
+export const FOTO_STAF = ['penjagaLaci'];
 export const ID_KEDATANGAN_SAH = /^[0-9]{10,16}(\.[0-9]{1,6})?$/;
 export const FOTO_NOTA_KOLOM = ['id', 'idBon', 'pemasok', 'tanggalBon', 'noBon', 'tanggal', 'jam', 'jenis', 'base64', 'byte', 'lebar', 'tinggi', 'oleh', 'olehUid', 'operatorId', 'perangkat', 'lokasi'].concat(KOLOM_ATRIBUSI_UBAH);
 export const TANDA_FOTO_KOLOM = ['id', 'idBon', 'jenis', 'pemasok', 'tanggalBon', 'tanggal', 'jam', 'byte', 'oleh', 'olehUid', 'operatorId', 'perangkat', 'lokasi'].concat(KOLOM_ATRIBUSI_UBAH);
@@ -441,7 +449,7 @@ export const usulTabletSah = (d, uid) => !!d && USUL_TABLET.indexOf(d.tindakan) 
 export function jagaSah(d) {
   if (!d || typeof d !== 'object' || Object.keys(d).some((k) => JAGA_KOLOM.indexOf(k) < 0)) return false;
   return typeof d.id === 'string' && d.id.length > 0 && /^\d{4}-\d{2}-\d{2}$/.test(String(d.tanggal || '')) && /^\d{2}:\d{2}$/.test(String(d.jam || '')) && typeof d.nama === 'string' && d.nama.length > 0 && d.nama.length <= 40
-    && (d.peran === 'ben' || d.peran === 'karyawan');
+    && PERAN_BUKAN_OWNER.indexOf(peranKanon(d.peran)) >= 0;   // v32: absen lama berperan ben di antrean & absen berperan penjagaLaci sama-sama diterima server
 }
 export function buktiSah(d) {
   if (!d || typeof d !== 'object' || Object.keys(d).some((k) => BUKTI_KOLOM.indexOf(k) < 0)) return false;
@@ -449,12 +457,12 @@ export function buktiSah(d) {
     && typeof d.base64 === 'string' && d.base64.length > 0 && d.base64.length <= 960000;
 }
 /** Akun ini boleh memotret nota kedatangan (rules v26): owner, atau akun staf aktif berperan FOTO_STAF. */
-export const bolehFotoNota = (akun) => !!akun && (akun.jenis === 'owner' || (bisaBekerja(akun) && akun.jenis !== 'owner' && FOTO_STAF.indexOf(akun.peran) >= 0));
+export const bolehFotoNota = (akun) => !!akun && (akun.jenis === 'owner' || (bisaBekerja(akun) && akun.jenis !== 'owner' && FOTO_STAF.indexOf(peranKanon(akun.peran)) >= 0));
 export function periksaKiriman(akun, dokumen, hapus, hakPeran, kini) {
   if (!akun) return { tolak: 'Belum masuk' };
   if (akun.jenis === 'owner') return { accessCall: 0 };
   if (!bisaBekerja(akun)) return { tolak: akun.kalimat || 'Akun ini belum bisa mencatat' };
-  const P = akun.peran; const hak = hakPeran || {};
+  const P = peranKanon(akun.peran); const hak = hakPeran || {};
   const tolakTindakan = (t) => { const h = hak[t] || 'tidak'; return h === 'tidak' ? 'Peran ' + namaPeran(P) + ' tidak boleh ' + (NAMA_TINDAKAN[t] || t) : KALIMAT_MINTA_OWNER; };
   if (hapus && hapus.length) return { tolak: tolakTindakan('hapus') };
   const D = dokumen || []; if (!D.length) return { tolak: 'Tidak ada yang dikirim' };
@@ -499,7 +507,7 @@ export function periksaKiriman(akun, dokumen, hapus, hakPeran, kini) {
       else if ((x.koleksi === 'stokBahanLiteran' || x.koleksi === 'stokBahanKemasan') && d.tipe !== 'pakai') return { tolak: tolakTindakan('hargaBeli') };
       // rules v5 (putaran 39): karyawan menulis wadahLiteran hanya takar / karung / karungIsi / cek (aturan wadah & titik samakan isi = owner), batchMasuk hanya batch LAHIR BUKU 0 kg
       if (x.koleksi === 'wadahLiteran' && TIPE_WADAH_STAF.indexOf(String(d.tipe || '')) < 0) return { tolak: tolakTindakan('atur') };
-      if (x.koleksi === 'batchMasuk' && !batchLahir(d) && !(P === 'ben' && batchTablet(d) && (hak.kedatangan || 'tidak') === 'sendiri')) return { tolak: tolakTindakan('kedatangan') };
+      if (x.koleksi === 'batchMasuk' && !batchLahir(d) && !(P === 'penjagaLaci' && batchTablet(d) && (hak.kedatangan || 'tidak') === 'sendiri')) return { tolak: tolakTindakan('kedatangan') };
       // rules v10 (B3, owner 18 Nov 2026): surat jalan baru buatan Ben — status 'berangkat', tanpa kolom keputusan (stafBuatSJ)
       if (x.koleksi === 'suratJalan' && (d.status !== 'berangkat' || KOLOM_BUKAN_SJ_BARU.some((k) => k in d))) return { tolak: tolakTindakan('antar') };
       // rules v11 (B4, owner 18 Nov 2026): pesanan baru buatan Ben — 'dipesan', belum bernota, tanpa kolom batal (stafBuatPesanan)
@@ -521,11 +529,11 @@ export function periksaKiriman(akun, dokumen, hapus, hakPeran, kini) {
       if (x.koleksi === 'persetujuan' && d.tindakan === 'uangKeluar') { const n = d.nominal; if (d.status !== 'menunggu' || ['diputusPada', 'diputusTanggal', 'diputusJam', 'alasanTolak', 'koreksiOwner', 'balasan'].some((k) => k in d) || JENIS_TITIPAN.indexOf(d.jenis) < 0 || !(typeof n === 'number' && Number.isInteger(n) && n > 0) || (hak.uangKeluar || 'tidak') === 'tidak' || String(d.mintaUid || '') !== String(akun.uid || '')
         || (d.jenis === 'bongkar' && !(typeof d.batchId === 'string' && d.batchId.length > 0)) || (d.jenis === 'bayarBon' && !(typeof d.pemasok === 'string' && d.pemasok.length > 0 && d.pemasok.length <= 60))) return { tolak: tolakTindakan('uangKeluar') }; continue; }
       // rules v15: KABAR barang masuk untuk owner — bentuk "menunggu" bertindakan barangMasuk atas nama sendiri, menunjuk kedatangannya, tanpa keputusan (stafKabarMasuk)
-      if (x.koleksi === 'persetujuan' && d.tindakan === 'barangMasuk') { if (P !== 'ben' || d.status !== 'menunggu' || ['diputusPada', 'diputusTanggal', 'diputusJam', 'alasanTolak', 'balasan'].some((k) => k in d) || !(typeof d.batchId === 'string' && d.batchId.length > 0) || String(d.mintaUid || '') !== String(akun.uid || '')) return { tolak: tolakTindakan('kedatangan') }; continue; }
+      if (x.koleksi === 'persetujuan' && d.tindakan === 'barangMasuk') { if (P !== 'penjagaLaci' || d.status !== 'menunggu' || ['diputusPada', 'diputusTanggal', 'diputusJam', 'alasanTolak', 'balasan'].some((k) => k in d) || !(typeof d.batchId === 'string' && d.batchId.length > 0) || String(d.mintaUid || '') !== String(akun.uid || '')) return { tolak: tolakTindakan('kedatangan') }; continue; }
       // rules v16: HITUNGAN LACI untuk tutup hari — Penjaga laci saja, kisi hitungLaci bukan "tidak boleh" (stafHitungLaci); harinya ditutup owner
-      if (x.koleksi === 'persetujuan' && d.tindakan === 'hitungLaci') { if (P !== 'ben' || (hak.hitungLaci || 'tidak') === 'tidak' || !hitungLaciSah(d, akun.uid)) return { tolak: tolakTindakan('hitungLaci') }; continue; }
+      if (x.koleksi === 'persetujuan' && d.tindakan === 'hitungLaci') { if (P !== 'penjagaLaci' || (hak.hitungLaci || 'tidak') === 'tidak' || !hitungLaciSah(d, akun.uid)) return { tolak: tolakTindakan('hitungLaci') }; continue; }
       // rules v21: USUL harga tawaran / acuan (banding pemasok) — Penjaga laci saja (stafUsulBanding); catatannya ditulis owner saat menyetujui
-      if (x.koleksi === 'persetujuan' && d.tindakan === 'hargaBanding') { if (P !== 'ben' || !usulBandingSah(d, akun.uid)) return { tolak: 'Usul harga tawaran / acuan hanya dari Penjaga laci, atas nama orang yang jaga, harga per kg Rp1.000–Rp100.000' }; continue; }
+      if (x.koleksi === 'persetujuan' && d.tindakan === 'hargaBanding') { if (P !== 'penjagaLaci' || !usulBandingSah(d, akun.uid)) return { tolak: 'Usul harga tawaran / acuan hanya dari Penjaga laci, atas nama orang yang jaga, harga per kg Rp1.000–Rp100.000' }; continue; }
       // rules v27: USUL dari tablet (harga jual, daftar belanja, kabar toko, tugas selesai) — atas nama sendiri, "menunggu", teks 1–500 (stafUsulTablet)
       if (x.koleksi === 'persetujuan' && USUL_TABLET.indexOf(d.tindakan) >= 0) { if (!usulTabletSah(d, akun.uid)) return { tolak: 'Usul dari tablet harus atas nama orang yang jaga, menunggu owner, dengan kalimat 1–500 huruf' }; continue; }
       // rules v13: PESAN untuk owner — bentuk "menunggu" bertindakan pesan atas nama sendiri, teks 1–500 huruf, tanpa keputusan / balasan (stafKirimPesan)
@@ -546,7 +554,7 @@ export function periksaKiriman(akun, dokumen, hapus, hakPeran, kini) {
         else if (BUAT_STAF.pesanan.indexOf(P) < 0 || ['dipesan', 'diantar', 'batal'].indexOf(String(d.status || '')) < 0 || berubah.some((kk) => KOLOM_ATUR_PESANAN.concat(KOLOM_ATRIBUSI_UBAH).indexOf(kk) < 0)) return { tolak: tolakTindakan('pesanan') };
       }
       // rules v24 (paket tanggal janji): janji datang pesanan ke pemasok yang MASIH MENUNGGU — Penjaga laci saja, bentuk tanggal & riwayat (stafJanjiPemasok)
-      if (x.koleksi === 'pesananPemasok' && (P !== 'ben' || String(lama.status || '') !== 'menunggu' || !janjiPemasokSah(d))) return { tolak: tolakTindakan('kedatangan') };
+      if (x.koleksi === 'pesananPemasok' && (P !== 'penjagaLaci' || String(lama.status || '') !== 'menunggu' || !janjiPemasokSah(d))) return { tolak: tolakTindakan('kedatangan') };
       // rules v10 (B3): surat jalan yang masih di jalan → diterima / gagal antar (stafTandaiSJ); batal = owner
       if (x.koleksi === 'suratJalan' && (String(lama.status || '') !== 'berangkat' || ['diterima', 'gagal'].indexOf(String(d.status || '')) < 0)) return { tolak: tolakTindakan('terimaAntar') };
     }

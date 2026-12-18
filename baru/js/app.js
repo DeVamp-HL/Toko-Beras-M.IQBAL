@@ -13,7 +13,7 @@ import { pasangLayarLaporan } from './layar/laporan.js';
 import * as fb from './data/firebase.js';
 import { muatCadangan } from './data/cadangan.js';
 import { dengarkan, sumberData, tulisDokumen, dokDiCache, ingatPerVersi, cacheMentah, ingatStokKarung } from './data/toko.js';
-import { bolehLayar, bisaBekerja, teksMasukSebagai } from './data/akses.js';
+import { bolehLayar, bisaBekerja, teksMasukSebagai, peranKanon } from './data/akses.js';
 import { ssAtur, ssHakTablet, ssSerahLaci } from './layar/sistem-logika.js';
 // owner 7 Okt (JS2-C): jatah nego akun yang masuk ikut ke penjaga kiriman
 import { ngJatah, ngAtur } from './layar/nego-logika.js';
@@ -127,7 +127,7 @@ function segarkanUang() { try { fb.setelDataUang(rtBukaUang(akunKini()) || intip
 // owner 22 Nov 2026: intip uang = jari owner membuka Ringkas sementara saat orang lain jaga (syaratnya dinilai ulang tiap kali: orang berganti / sidik jari mati = tertutup)
 function intipAktif() { return _intip && SJ.sjBolehIntip(akunKini(), sjLokal(), akunAsli()); }
 fb.setelAkunEfektif((a) => { const e = akunKini(); return e && e.uid === a.uid && e.operatorId ? e : null; });
-fb.setelSumberHak(() => { const a = akunKini(); if (!a || !a.peran || a.peran === 'owner') return {}; try { return Object.assign({}, (ssAtur('peran').hak || {})[a.peran] || {}, { jatahNego: ngJatah(a) }, { karungGratis: { batas: ngAtur().karungGratis, sudah: lembarGratisTercatat } }); } catch (e) { return {}; } });
+fb.setelSumberHak(() => { const a = akunKini(); if (!a || !a.peran || a.peran === 'owner') return {}; try { return Object.assign({}, (ssAtur('peran').hak || {})[peranKanon(a.peran)] || {}, { jatahNego: ngJatah(a) }, { karungGratis: { batas: ngAtur().karungGratis, sudah: lembarGratisTercatat } }); } catch (e) { return {}; } });
 
 // Kelas gelap juga di <html>: Safari iOS 26/27 mewarnai daerah poni/jam dari warna dasar & color-scheme elemen akar,
 // bukan dari theme-color — tanpa ini poninya putih di mode gelap. theme-color ikut diganti untuk peramban lain.
@@ -318,7 +318,7 @@ const ownerTablet = {
 };
 // owner 26 Nov 2026 (stok minus, label & kepatuhan — "pasang notifikasi"): sumber pengingat yang dihitung modulnya sendiri (tanpa impor balik ke sistem-logika).
 // Kalender kepatuhan = owner & Penjaga laci (aturanToko/kepatuhan dibaca ben sejak rules v22); kemasan & buku minus = semua akun yang bekerja (data stok dibaca semua).
-function sumberPatuh() { const a = akunKini(); if (!a || !(a.jenis === 'owner' || (a.jenis === 'aktif' && a.peran === 'ben'))) return []; try { return ptSumberPengingat(sekarangCadangan || new Date()); } catch (e) { console.error('pengingat kepatuhan', e); return []; } }
+function sumberPatuh() { const a = akunKini(); if (!a || !(a.jenis === 'owner' || (a.jenis === 'aktif' && peranKanon(a.peran) === 'penjagaLaci'))) return []; try { return ptSumberPengingat(sekarangCadangan || new Date()); } catch (e) { console.error('pengingat kepatuhan', e); return []; } }
 function sumberGudang() { const a = akunKini(); if (!a || !(a.jenis === 'owner' || a.jenis === 'aktif')) return []; const k = sekarangCadangan || new Date(); const out = [];
   try { gdSumberPengingat(k).forEach((x) => out.push(x)); } catch (e) { console.error('pengingat stok minus', e); }
   try { lbSumberPengingat(k).forEach((x) => out.push(x)); } catch (e) { console.error('pengingat kemasan', e); }
@@ -790,7 +790,7 @@ function catatJaga(op) {
     const a = akunAsli(); if (!a || a.jenis === 'owner' || sumberData().jenis !== 'firestore' || !op) return;
     const d = new Date(); const dua = (n) => String(n).padStart(2, '0');
     const data = { id: 'jg-' + d.getTime() + '-' + Math.floor(Math.random() * 1e4), tanggal: d.getFullYear() + '-' + dua(d.getMonth() + 1) + '-' + dua(d.getDate()), jam: dua(d.getHours()) + ':' + dua(d.getMinutes()),
-      pada: d.toISOString(), nama: String(op.nama || '').slice(0, 40), peran: op.peran === 'ben' ? 'ben' : 'karyawan', orangId: String(op.id || '') };
+      pada: d.toISOString(), nama: String(op.nama || '').slice(0, 40), peran: peranKanon(op.peran) === 'penjagaLaci' ? 'penjagaLaci' : 'karyawan', orangId: String(op.id || '') };
     tulisDokumen([{ koleksi: 'jagaLog', data }]).catch((e) => console.error('absen jaga', e));
   } catch (e) { console.error('absen jaga', e); }
 }

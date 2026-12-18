@@ -11,6 +11,7 @@
 //  4. Owner MENYELESAIKAN LEMBAR: "Pakai hitungan ini" (hlTerapkan) mengisi lembar Tutup hari (laci, timbang, amankan); owner cek QRIS / lewati lalu Tutup →
 //     hitungannya disetujui di kiriman yang sama (tutup-hari-logika susunTutup).
 import { cacheMentah } from '../data/toko.js';
+import { peranKanon } from '../data/akses.js';
 import { RP, KG, tanggalPendek, tanggalTutupAktif, hariIniIso } from '../inti/format.js';
 import { aturTutup, barangTimbang, tdKiniDari, tdSaat, tdKgHariBaru, HL_TINDAKAN } from './tutup-hari-logika.js';
 import { ugAngka } from './uang-logika.js';
@@ -61,7 +62,7 @@ export function hlHitung(draf, kini) {
 export function hlSusunKirim(draf, akun, w) {
   const d = Object.assign(HL_DRAF_KOSONG(), draf || {});
   if (!akun || !akun.uid) return { tolak: 'Belum masuk — hitungan laci butuh orang yang jaga' };
-  if (akun.peran !== 'ben') return { tolak: 'Hitungan laci dikirim Penjaga laci' };
+  if (peranKanon(akun.peran) !== 'penjagaLaci') return { tolak: 'Hitungan laci dikirim Penjaga laci' };
   const H = hlHitung(d, tdKiniDari(w)); if (H.tolakHitung) return { tolak: H.tolakHitung }; if (H.tolakTimbang) return { tolak: H.tolakTimbang };
   if (H.amankanBisa && H.pindah > 0 && d.amankan !== 'sudah' && d.amankan !== 'tidak') return { tolak: 'Amankan laci: sudah dipindah ' + RP(H.pindah) + ' ke brankas? Pilih Sudah atau Tidak dipindah' };
   const amankan = H.amankanBisa && d.amankan === 'sudah' ? H.pindah : 0;

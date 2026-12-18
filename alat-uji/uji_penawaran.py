@@ -605,7 +605,7 @@ RUSAK = [
     ('HAPUS NAMA ditahan juga oleh penawaran yang sudah selesai (jalan buntu)', PL, "const pwJalan = pwSemua.filter((p) => ['dibuat', 'terkirim', 'diterima'].indexOf(p.status || 'dibuat') >= 0);", "const pwJalan = pwSemua;"),
     ('kalimat HAPUS NAMA diam soal penawaran lalu', PL, "(pwSemua.length ? ', ' + pwSemua.length + ' penawaran lalu tetap menyebut nama ini (jejak)' : '')", "''"),
     ('masa berlaku 0 / 61 diterima', PO, "n >= PO_BERLAKU_PENAWARAN_MIN && n <= PO_BERLAKU_PENAWARAN_MAKS ? n : null;", "n >= 0 ? n : null;"),
-    ('tablet boleh menulis penawaran', AK, "jagaLog: ['ben', 'karyawan'], fotoBukti: ['ben', 'karyawan'] };", "jagaLog: ['ben', 'karyawan'], fotoBukti: ['ben', 'karyawan'], penawaran: ['ben', 'karyawan'] };"),
+    ('tablet boleh menulis penawaran', AK, "jagaLog: ['penjagaLaci', 'karyawan'], fotoBukti: ['penjagaLaci', 'karyawan'] };", "jagaLog: ['penjagaLaci', 'karyawan'], fotoBukti: ['penjagaLaci', 'karyawan'], penawaran: ['penjagaLaci', 'karyawan'] };"),
     ('tablet mendengar penawaran', AK, "'suratJalan', 'orderRutin', 'cekGudang', 'ambilBarang', 'bonPublik'];", "'suratJalan', 'orderRutin', 'cekGudang', 'ambilBarang', 'bonPublik', 'penawaran'];"),
 ]
 RUSAK_STATIS = [

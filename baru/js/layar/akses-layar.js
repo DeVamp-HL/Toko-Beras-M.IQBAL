@@ -1,7 +1,7 @@
 // Layar mengikuti peran (putaran 23, Tahap 3 — setipis mungkin, keputusan owner 24 Sep: yang login 1–2 bulan ke depan hanya owner).
 // Satu pintu untuk layar: kisi SS2 (sistem-logika) × yang dibuka server (akses.js). Penegaknya tetap penulis pusat & rules;
 // di sini hanya supaya tombol tampil MATI dengan kalimat sebabnya, bukan hilang diam-diam.
-import { tombolTindakan, batasBarisNota, batasHasilAdukan, batasDokumenKirim, bolehLayar, bisaBekerja, BUAT_STAF, BACA_STAF } from '../data/akses.js';
+import { tombolTindakan, batasBarisNota, batasHasilAdukan, batasDokumenKirim, bolehLayar, bisaBekerja, BUAT_STAF, BACA_STAF, peranKanon } from '../data/akses.js';
 import { ssPeran, SS_TINDAKAN, ssHakTabletAkun } from './sistem-logika.js';
 
 export const bukanOwner = (akun) => !!akun && akun.jenis !== 'owner';
@@ -31,7 +31,7 @@ export function hakAkun(akun, tindakan) { return bukanOwner(akun) ? ssPeran().ha
  */
 export function bolehMintaOwner(akun) {
   if (!bukanOwner(akun)) return { boleh: false, kalimat: 'Owner tidak perlu minta persetujuan' };
-  const buka = (BUAT_STAF.persetujuan || []).indexOf(akun.peran) >= 0 && BACA_STAF.indexOf('persetujuan') >= 0;
+  const buka = (BUAT_STAF.persetujuan || []).indexOf(peranKanon(akun.peran)) >= 0 && BACA_STAF.indexOf('persetujuan') >= 0;
   return buka ? { boleh: true, kalimat: '' } : { boleh: false, kalimat: 'Minta owner dari perangkat ini belum bisa — server belum membuka permintaan nego untuk akun karyawan. Pakai batas jatah, parkir struk ini sampai owner datang, atau owner yang mencatat nota ini.' };
 }
 export { batasBarisNota, batasHasilAdukan, batasDokumenKirim };

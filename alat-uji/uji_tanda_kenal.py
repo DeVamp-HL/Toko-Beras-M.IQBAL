@@ -233,7 +233,7 @@ def periksa_statis(logika, jual, app):
     ok('koleksi.js: tandaKenal didengar penuh (kelas tetap — dokumennya tanpa cap jam server)', "{ nama: 'tandaKenal',          urut: 'id',    cache: 'tandaKenal', kelas: 'tetap' }," in kol)
     ok('toko.js: ambilTandaKenal membaca cache yang sama', "export function ambilTandaKenal() { return _cache.tandaKenal || []; }" in baca('baru', 'js', 'data', 'toko.js'))
     baca_staf = re.search(r"export const BACA_STAF = \[(.*?)\];", aks, re.S).group(1); buat_staf = re.search(r"export const BUAT_STAF = \{(.*?)\};", aks, re.S).group(1)
-    ok('akses.js: akun tablet membaca & membuat tandaKenal (ben, karyawan) — sama dengan rules v12', "'tandaKenal'" in baca_staf and "tandaKenal: ['ben', 'karyawan']" in buat_staf)
+    ok('akses.js: akun tablet membaca & membuat tandaKenal (ben, karyawan) — sama dengan rules v12', "'tandaKenal'" in baca_staf and "tandaKenal: ['penjagaLaci', 'karyawan']" in buat_staf)   # v32: id jabatan
     blok = re.search(r"\n    match /tandaKenal/\{id\} \{\n(.*?)\n    \}", rules, re.S)
     ok('firestore.rules: blok tandaKenal — baca owner/ben/karyawan, buat owner atau staf atas nama sendiri, ubah & hapus owner',
        blok and [x.strip() for x in blok.group(1).split('\n')] == ["allow read: if owner() || staf(['ben', 'karyawan']);", "allow create: if owner() || stafBuat(['ben', 'karyawan']);", "allow update, delete: if owner();"])

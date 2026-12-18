@@ -264,7 +264,7 @@ ok('4: kalimat = jumlah tugas terbuka', TK.n === TK.terbuka.reduce(function (a, 
 var PK = pendengarPeran(akK), PB = pendengarPeran(akB); var dokP = function (P) { return (P.find(function (x) { return x.nama === 'aturanToko'; }) || {}).dok || []; }; var kol = function (P) { return P.map(function (x) { return x.nama; }); };
 ok('4: v25 — karyawan & Penjaga laci mendengar rutinCek + aturanToko/rutin; sumber halaman tugas lain sudah di daftar baca staf', [PK, PB].every(function (P) { return kol(P).indexOf('rutinCek') >= 0 && dokP(P).indexOf('rutin') >= 0
     && ['wadahLiteran', 'pesanan', 'suratJalan', 'piutangMutasi', 'tagihPelanggan', 'penjualan', 'ambilBarang'].every(function (n) { return kol(P).indexOf(n) >= 0; }); }) && dokP(PK).indexOf('kepatuhan') < 0, J([kol(PK), dokP(PK)]));
-ok('4: v25 — BUAT_STAF rutinCek = ben & karyawan (= rules stafCekRutin)', J(BUAT_STAF.rutinCek) === '["ben","karyawan"]');
+ok('4: v25 — BUAT_STAF rutinCek = Penjaga laci & karyawan (= rules stafCekRutin; v32 id jabatan)', J(BUAT_STAF.rutinCek) === '["penjagaLaci","karyawan"]');
 // TS-1: bagian yang GAGAL dihitung (data belum termuat / rusak) tidak pernah tampil beres — baris awas, pita awas, kalimat menyebut "tidak terbaca"
 (function () {
   var abAsli = abDaftar, rnAsli = rnHari; var tgAsli = JSON.parse(J(GK.penjualan));
@@ -333,7 +333,7 @@ RUSAK = [
     ('TS-1: kalimat "Semua tugas beres" walau ada galat', TS, "const kalimat = galat.length ? (ringkas ? ringkas + ' · ' : '') + galat.length + ' bagian tidak terbaca — buka ulang / kabari owner' : ringkas || 'Semua tugas beres — selamat jualan';",
      "const kalimat = ringkas || 'Semua tugas beres — selamat jualan';"),
     ('TS-1: pita tidak awas karena galat', TS, "awas: out.some((x) => x.awas || x.galat)", "awas: out.some((x) => x.awas && !x.galat)"),
-    ('owner ikut mendarat', TS, "export const tsMendarat = (akun) => !!akun && akun.jenis === 'aktif' && (akun.peran === 'ben' || akun.peran === 'karyawan');", "export const tsMendarat = (akun) => !!akun;"),
+    ('owner ikut mendarat', TS, "export const tsMendarat = (akun) => !!akun && akun.jenis === 'aktif' && (peranKanon(akun.peran) === 'penjagaLaci' || akun.peran === 'karyawan');", "export const tsMendarat = (akun) => !!akun;"),
     ('karyawan tidak mendengar rutinCek', AK, "  BACA_RUTIN.forEach((n) => out.push({ nama: n }));   // v25: rutinCek (ben & karyawan)\n", ""),
     ('karyawan tidak mendengar aturanToko/rutin', AK, ".concat(DOK_STAF_RUTIN[n] || []) }));", " }));"),
     ('penjaga kiriman rutinCek hilang', AK, "      if (x.koleksi === 'rutinCek' && !cekRutinSah(d)) return { tolak: 'Bentuk centang rutin tidak sah — buka lagi daftarnya' };\n", ""),

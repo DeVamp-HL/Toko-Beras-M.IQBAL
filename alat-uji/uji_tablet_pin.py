@@ -126,7 +126,7 @@ function dokPeran() { return (cacheMentah('aturan').find(function (d) { return S
     ok('akun efektif: nama & peran orang, uid & email akun tablet, kode orang ikut; bisa bekerja', E.nama === 'Ani Contoh' && E.peran === 'karyawan' && E.uid === 'uid-tablet' && E.email === TAB.email
       && E.operatorId === 'oani1' && E.akunNama === 'Tablet Contoh' && bisaBekerja(E) && teksMasukSebagai(E) === 'Ani Contoh (Karyawan)', J(E));
     ok('peran orang tidak pernah melebihi akun tablet: orang Ben di akun tablet karyawan = karyawan', tbEfektif(TAB_K, { id: 'oben1', nama: 'Ben Contoh', peran: 'ben' }).peran === 'karyawan'
-      && tbEfektif(TAB, { id: 'oben1', nama: 'Ben Contoh', peran: 'ben' }).peran === 'ben');
+      && tbEfektif(TAB, { id: 'oben1', nama: 'Ben Contoh', peran: 'ben' }).peran === 'penjagaLaci');   // v32: id lama dibaca id jabatan
     var M = tbMenunggu(TAB, 'pilih');
     ok('menunggu orang: TIDAK bisa bekerja (tirai menutup), uid tetap', M.jenis === 'pilihOrang' && !bisaBekerja(M) && M.uid === 'uid-tablet' && tbMenunggu(TAB, 'muat').kalimat === 'Memuat daftar orang…', J(M));
     // ---- 4 · owner menambah orang (dokumen aturanToko/peran, kolom lain utuh)
@@ -137,7 +137,7 @@ function dokPeran() { return (cacheMentah('aturan').find(function (d) { return S
     var o1 = (d1.data && d1.data.operator || {}).oani1 || {};
     ok('tambah: PIN tersimpan hanya sebagai PBKDF2 (= hashlib), garam acak, 100.000 putaran; PIN-nya sendiri TIDAK ada', o1.acak === HASH['2580'] && o1.garam === GARAM_UJI && o1.iterasi === 100000
       && !/2580/.test(J(d1)) && !/"pin"/.test(J(d1)), J(o1));
-    ok('tambah: kisi hak, batas sekaligus, jatah nego, jejak TIDAK hilang', d1.data.hak.ben.nego === 'owner' && d1.data.batasSekaligus === 250000 && d1.data.jatahBen === 40 && d1.data.jejak.length === 1, J(d1.data).slice(0, 300));
+    ok('tambah: kisi hak, batas sekaligus, jatah nego, jejak TIDAK hilang', d1.data.hak.penjagaLaci.nego === 'owner' && d1.data.batasSekaligus === 250000 && d1.data.jatahPenjagaLaci === 40 && d1.data.jejak.length === 1, J(d1.data).slice(0, 300));
     terapkanKeCache(T1.dokumen);
     ok('daftar dari dokumen: 1 orang, aktif, Karyawan', J(tbDaftar().map(function (o) { return [o.id, o.nama, o.peran, o.aktif]; })) === J([['oani1', 'Ani Contoh', 'karyawan', true]]), J(tbDaftar()));
     ok('tambah ditolak: nama kembar (huruf besar/kecil), PIN lemah, ulangan beda, peran owner',
@@ -167,7 +167,7 @@ function dokPeran() { return (cacheMentah('aturan').find(function (d) { return S
     var rl = await tbPeriksa(A, '7319', {}, KINI);
     ok('libur: nama tetap di daftar, tidak bisa masuk, hitungan salah tidak bertambah', !L.tolak && A.aktif === false && !rl.ok && /libur/.test(rl.kalimat) && J(rl.peta) === '{}', J(rl));
     var Pr = tbSusunPeran('oani1', 'ben', W); terapkanKeCache(Pr.dokumen);
-    ok('ubah peran: Ben; peran owner ditolak', !Pr.tolak && tbDaftar()[0].peran === 'ben' && /tidak dikenal/.test(tbSusunPeran('oani1', 'owner', W).tolak || ''));
+    ok('ubah peran: Ben; peran owner ditolak', !Pr.tolak && tbDaftar()[0].peran === 'penjagaLaci' && /tidak dikenal/.test(tbSusunPeran('oani1', 'owner', W).tolak || ''));
     var Hp = tbSusunHapus('oani1', W);
     ok('hapus orang terakhir: daftar kosong, kalimat menyebut tablet kembali TANPA PIN', !Hp.tolak && J(Hp.dokumen[0].data.operator) === '{}' && /TANPA PIN/.test(Hp.patch.kabar), J(Hp).slice(0, 200));
     // ---- 8 · bentuk tidak sah ditolak
@@ -244,8 +244,8 @@ def periksa_statis(t):
        'display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); align-items: center; background: var(--nav);' in t['baru/css/identitas.css']
        and 'repeat(5, minmax(0, 1fr)); align-items: center; background: var(--nav)' not in t['baru/css/identitas.css'] and "el.hidden = !!a && !bolehLayarIni(a, el.dataset.tujuan) || (el.dataset.staf === '1' && (!a || a.jenis === 'owner'));" in app)
     ak = t['baru/js/data/akses.js']; sl = t['baru/js/layar/sistem-logika.js']
-    ok('nama peran di layar: "Penjaga laci" (owner 21 Nov 2026: bukan lagi "Ben (penjaga laci)"); kunci perannya tetap ben',
-       "ben: 'Penjaga laci'" in ak and "['ben', 'Penjaga laci']" in sl and not [b for b in t if 'Ben (penjaga laci)' in t[b]])
+    ok('nama peran di layar: "Penjaga laci" (owner 21 Nov 2026: bukan lagi "Ben (penjaga laci)"); kunci perannya penjagaLaci (rules v32)',
+       "penjagaLaci: 'Penjaga laci'" in ak and "['penjagaLaci', 'Penjaga laci']" in sl and not [b for b in t if 'Ben (penjaga laci)' in t[b]])
     return out
 
 
@@ -263,12 +263,12 @@ KONTROL = [
     ('kunci diam 10 menit (bukan 5)', {TL: [("export const TB_LAMA_DIAM_MS = 5 * 60 * 1000;", "export const TB_LAMA_DIAM_MS = 10 * 60 * 1000;")]}, ('jsc',)),
     ('salah ke-5 tidak mengunci', {TL: [("P[id] = n >= TB_BATAS_SALAH ?", "P[id] = false ?")]}, ('jsc',)),
     ('terkunci tetap diperiksa (PIN benar masuk)', {TL: [("  if (s.terkunci) return { ok: false, peta: peta || {}, kalimat: op.nama + ' terkunci", "  if (false) return { ok: false, peta: peta || {}, kalimat: op.nama + ' terkunci")]}, ('jsc',)),
-    ('peran orang melebihi akun tablet', {TL: [("const peran = akun.peran === 'karyawan' ? 'karyawan' : op.peran;", "const peran = op.peran;")]}, ('jsc',)),
+    ('peran orang melebihi akun tablet', {TL: [("const peran = peranKanon(akun.peran) === 'karyawan' ? 'karyawan' : peranKanon(op.peran);", "const peran = peranKanon(op.peran);")]}, ('jsc',)),
     ('semua libur = tablet terbuka tanpa PIN', {TL: [("if ((daftar || []).length) return 'pilih';", "if ((daftar || []).filter((o) => o.aktif).length) return 'pilih';")]}, ('jsc',)),
     ('PIN urutan diterima', {TL: [("if (naik || turun) return", "if (false) return")]}, ('jsc',)),
     # dua lapis: tablet-logika tidak pernah menaruh PIN, DAN pembersih sistem-logika membuang kolom asing — kontrolnya merusak keduanya
     ('PIN tersimpan apa adanya (dua lapis dirusak)', {TL: [("peta[id] = { nama: tbTeks(i.nama), peran: i.peran, aktif: true, garam,", "peta[id] = { pin: String(i.pin), nama: tbTeks(i.nama), peran: i.peran, aktif: true, garam,")],
-      'baru/js/layar/sistem-logika.js': [("out[id] = { nama: n, peran: o.peran,", "out[id] = { pin: o.pin, nama: n, peran: o.peran,")]}, ('jsc',)),
+      'baru/js/layar/sistem-logika.js': [("out[id] = { nama: n, peran: pr,", "out[id] = { pin: o.pin, nama: n, peran: pr,")]}, ('jsc',)),
     ('putaran PBKDF2 diabaikan', {TL: [("iterations: Number(iterasi) || TB_ITERASI", "iterations: 1000")]}, ('jsc',)),
     ('libur menambah hitungan salah / tetap diperiksa', {TL: [("  if (!op.aktif) return { ok: false, peta: peta || {}, kalimat: op.nama + ' sedang libur", "  if (false) return { ok: false, peta: peta || {}, kalimat: op.nama + ' sedang libur")]}, ('jsc',)),
     ('simpan setelan peran menghapus orang di tablet', {'baru/js/layar/sistem-logika.js': [("if (ot.tolak) tolak = tolak || ot.tolak; else o.operator = ot.peta;", "if (ot.tolak) tolak = tolak || ot.tolak;")]}, ('jsc',)),
@@ -280,7 +280,7 @@ KONTROL = [
     ('gerbang: bisa digeser mendatar lagi', {'baru/css/gerbang.css': [(".gm-isi { overflow-x: hidden; overscroll-behavior: contain; }", ".gm-isi { overscroll-behavior: contain; }")]}, ('statis',)),
     ('gerbang: panel jaga kembali satu lajur di tablet mendatar', {'baru/css/gerbang.css': [('grid-template-areas: "kepala kepala" "daftar pin" "catatan pin" "salinan pin" "keluar pin";', 'grid-template-areas: none;')]}, ('statis',)),
     ('bilah menu bawah kembali lima lajur mati', {'baru/css/identitas.css': [("grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); align-items: center; background: var(--nav);", "grid-template-columns: repeat(5, minmax(0, 1fr)); align-items: center; background: var(--nav);")]}, ('statis',)),
-    ('label peran kembali "Ben (penjaga laci)"', {'baru/js/data/akses.js': [("ben: 'Penjaga laci'", "ben: 'Ben (penjaga laci)'")]}, ('statis',)),
+    ('label peran kembali "Ben (penjaga laci)"', {'baru/js/data/akses.js': [("penjagaLaci: 'Penjaga laci'", "penjagaLaci: 'Ben (penjaga laci)'")]}, ('statis',)),
     ('kunci diam dicabut dari app.js', {'baru/js/app.js': [("setInterval(() => { if (_jaga && TB.tbHarusKunci(_sentuh, Date.now())) kunciOrang(); }, 15000);", "")]}, ('statis',)),
 ]
 

@@ -12,6 +12,10 @@ Keputusan owner 24 Sep yang berlaku di atas teks prompt: pendaftaran mandiri mat
 jalur kasir dipersempit ke email kasir@; update pendamping saat jual boleh bila dibatasi per kolom dan tidak mengubah uang/berat tercatat;
 access call dianggap TANPA cache; satu baris jejak per kiriman bukan-owner yang memuat daftar semua dokumennya; yang login 1–2 bulan ke depan hanya owner.
 
+**Peran bernama jabatan (rules v32, owner 18 Des 2026):** kolom `ben` di peta ini = jabatan **Penjaga laci**, id aplikasi `penjagaLaci`. Rules v32 menerima
+`'penjagaLaci'` di setiap daftar ber-`'ben'` dengan hak sama persis (`peranTermasuk`); aplikasi membaca id lama lewat `akses.js` `peranKanon`. Sesudah rules v33
+daftar di rules ikut ber-`'penjagaLaci'`. Rincian: `docs/uji-rules-v32.md`.
+
 ## 1 · Tindakan SS2 → fungsi → tulisan
 
 Kisi `SS_TINDAKAN` (13) × hak bawaan `SS_HAK_BAWAAN`. `sendiri` = boleh sendiri, `owner` = minta owner, `tidak` = tidak boleh.
