@@ -11,6 +11,7 @@
 //     bulanan pada tanggal `hari` (0 = akhir bulan). Sebelum jatuh = "nanti" (boleh dicentang lebih awal); sesudah jatuh belum = "lewat". Putaran sebelum RN_MULAI
 //     tidak ditagih.
 import { cacheMentah, ambilTutupHari } from '../data/toko.js';
+import { peranKanon } from '../data/akses.js';
 import { hariIniIso, tanggalPendek, tanggalTutupAktif } from '../inti/format.js';
 import { gdCekGudang, gdOpname } from './gudang-logika.js';
 import { wbCekHari } from './wadah-bernama-logika.js';
@@ -112,7 +113,7 @@ export function rnHariDagang(kini) {
   return isoT === iso || ambilTutupHari().some((t) => t && t.tanggal === isoT) ? iso : isoT;
 }
 /** Siapa akun ini dalam daftar rutin: 'owner' · 'penjaga' (ben) · 'semua' (karyawan) · '' (tidak bekerja). */
-export const rnPeran = (akun) => (!akun ? '' : akun.jenis === 'owner' ? 'owner' : akun.jenis === 'aktif' ? (akun.peran === 'ben' ? 'penjaga' : 'semua') : '');
+export const rnPeran = (akun) => (!akun ? '' : akun.jenis === 'owner' ? 'owner' : akun.jenis === 'aktif' ? (peranKanon(akun.peran) === 'penjagaLaci' ? 'penjaga' : 'semua') : '');
 /** Butir terlihat oleh peran itu (owner semua; Penjaga laci = semua + penjaga; karyawan = semua). */
 export const rnTerlihat = (b, peran) => peran === 'owner' || b.untuk === 'semua' || (peran === 'penjaga' && b.untuk === 'penjaga');
 

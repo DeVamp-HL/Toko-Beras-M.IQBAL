@@ -46,9 +46,9 @@ var KRG = function (ubah) { return Object.assign({ jenis: 'karung', merkSumber: 
 
 // ---- A · bawaan & setelan (satu sumber)
 var A0 = ngAtur();
-ok('A: bawaan rancangan JS2 — owner 100 %, Ben 50 %, karyawan 0 %, langkah Rp500, di bawah modal: owner', A0.jatah.owner === 100 && A0.jatah.ben === 50 && A0.jatah.karyawan === 0 && A0.langkah === 500 && J(A0.bawahModal) === '["owner"]', J(A0));
+ok('A: bawaan rancangan JS2 — owner 100 %, Ben 50 %, karyawan 0 %, langkah Rp500, di bawah modal: owner', A0.jatah.owner === 100 && A0.jatah.penjagaLaci === 50 && A0.jatah.karyawan === 0 && A0.langkah === 500 && J(A0.bawahModal) === '["owner"]', J(A0));
 var P0 = ssPeran(); var S0 = ssAtur('peran');
-ok('A: Menu › Sistem › Peran membaca angka yang SAMA (ssAtur/ssPeran = ngAtur): jatah Ben 50, karyawan 0, langkah 500, bawah modal [owner]', P0.jatahBen === A0.jatah.ben && P0.jatahKaryawan === A0.jatah.karyawan && S0.langkahNego === A0.langkah && J(S0.bawahModal) === J(A0.bawahModal), J([P0.jatahBen, P0.jatahKaryawan, S0.langkahNego, S0.bawahModal]));
+ok('A: Menu › Sistem › Peran membaca angka yang SAMA (ssAtur/ssPeran = ngAtur): jatah Ben 50, karyawan 0, langkah 500, bawah modal [owner]', P0.jatahPenjagaLaci === A0.jatah.penjagaLaci && P0.jatahKaryawan === A0.jatah.karyawan && S0.langkahNego === A0.langkah && J(S0.bawahModal) === J(A0.bawahModal), J([P0.jatahPenjagaLaci, P0.jatahKaryawan, S0.langkahNego, S0.bawahModal]));
 pasok('aturanToko', [{ id: 'peran', hak: S0.hak, batasSekaligus: 300000, jatahBen: 40, jatahKaryawan: 10, jatahAkun: { 'uid-ben': 60 }, bawahModal: ['owner', 'uid:uid-ben'], langkahNego: 1000, jejak: [] }]);
 var A1 = ngAtur();
 ok('A: setelan owner: jatah akun Ben 60 % MENANG atas peran Ben 40 %; karyawan 10 %; Ben boleh di bawah modal (uid); langkah Rp1.000; owner tetap 100', ngJatah(BEN) === 60 && ngJatah(KRY) === 10 && ngJatah(OWN) === 100 && ngBolehBawahModal(BEN) && !ngBolehBawahModal(KRY) && A1.langkah === 1000, J([ngJatah(BEN), ngJatah(KRY), A1]));
@@ -56,8 +56,8 @@ ok('A: ssPeran menampilkan setelan yang sama (jatah karyawan 10, per akun Ben 60
 var at1 = susunAturSistem('peran', { jatahKaryawan: '120' }, W), at2 = susunAturSistem('peran', { jatahAkun: { 'uid-ben': 'x' } }, W);
 var at3 = susunAturSistem('peran', { jatahAkun: { 'uid-ben': '', 'uid-kry': '25' }, bawahModal: ['owner', 'ben', 'uid:uid-kry', 'uid-kry', 'tamu', 'owner'], langkahNego: '500' }, W);
 ok('A: Atur menolak jatah karyawan 120 % dan jatah akun bukan angka; kosong = ikut peran (tidak ditulis); bawah modal disaring ke kunci dikenal tanpa ganda; setelan lain tetap',
-  /jatahKaryawan harus 0–100/.test(at1.tolak || '') && /0–100 %/.test(at2.tolak || '') && !at3.tolak && J(at3.dokumen[0].data.jatahAkun) === '{"uid-kry":25}' && J(at3.dokumen[0].data.bawahModal) === '["owner","ben","uid:uid-kry"]'
-  && at3.dokumen[0].data.jatahBen === 40 && at3.dokumen[0].data.langkahNego === 500 && at3.dokumen[0].data.batasSekaligus === 300000, J([at1, at2, at3.dokumen && at3.dokumen[0].data]));
+  /jatahKaryawan harus 0–100/.test(at1.tolak || '') && /0–100 %/.test(at2.tolak || '') && !at3.tolak && J(at3.dokumen[0].data.jatahAkun) === '{"uid-kry":25}' && J(at3.dokumen[0].data.bawahModal) === '["owner","penjagaLaci","uid:uid-kry"]'
+  && at3.dokumen[0].data.jatahPenjagaLaci === 40 && at3.dokumen[0].data.langkahNego === 500 && at3.dokumen[0].data.batasSekaligus === 300000, J([at1, at2, at3.dokumen && at3.dokumen[0].data]));
 var putar = susunPutarHak('ben', 'nego', W);
 ok('A: memutar satu hak di kisi tidak menghapus setelan nego (jatah, per akun, bawah modal, langkah ikut tertulis)', putar.dokumen && putar.dokumen[0].data.jatahKaryawan === 10 && putar.dokumen[0].data.jatahAkun['uid-ben'] === 60 && putar.dokumen[0].data.langkahNego === 1000 && J(putar.dokumen[0].data.bawahModal) === '["owner","uid:uid-ben"]', J(putar.dokumen && putar.dokumen[0].data));
 pasok('aturanToko', []);

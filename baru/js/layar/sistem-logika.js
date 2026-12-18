@@ -15,7 +15,7 @@ import { tempoPemasok, petaGulir, gulirBon } from './bon-pemasok-logika.js';
 import { kantongLama } from './wadah-jual-logika.js';
 import { RP, ANGKA, hariIniIso, jamKini, tanggalPendek, geserBulan } from '../inti/format.js';
 import { semuaBon, pesanTagih, pnHariTagih } from './bon-logika.js';
-import { SERVER_BUKA, PERAN_BUKAN_OWNER, BUAT_STAF } from '../data/akses.js';
+import { SERVER_BUKA, PERAN_BUKAN_OWNER, BUAT_STAF, peranKanon, peranDokKanon, peranDokLama } from '../data/akses.js';
 import { HB_TEMPAT } from '../data/hemat-baca.js';
 // owner 7 Okt (JS2-C): bawaan batas nego satu sumber
 import { NG_BAWAAN, ngPeriksaMinta } from './nego-logika.js';
@@ -47,10 +47,10 @@ export const SS_TINDAKAN = [['jualTunai', 'Jual tunai & kembalian', 'Jual'], ['j
   ['isiUlang', 'Isi ulang & cek wadah literan', 'Stok'],
   ['antar', 'Bikin surat jalan & antar (bersama notanya)', 'Jual'], ['terimaAntar', 'Tandai barang antaran diterima / gagal', 'Jual'],
   ['pesanan', 'Bikin & ubah pesanan, PO, jadwal rutin & uang muka', 'Jual']].map((t) => ({ id: t[0], nama: t[1], modul: t[2] }));   // B3 (owner 18 Nov 2026) — rules v10   // putaran 39 (owner 29 Sep): karyawan menuang & mengecek wadah — rules v5
-export const SS_PERAN = [['owner', 'Owner'], ['ben', 'Penjaga laci'], ['karyawan', 'Karyawan (giliran)']].map((p) => ({ id: p[0], nama: p[1] }));
+export const SS_PERAN = [['owner', 'Owner'], ['penjagaLaci', 'Penjaga laci'], ['karyawan', 'Karyawan (giliran)']].map((p) => ({ id: p[0], nama: p[1] }));
 export const SS_NILAI_HAK = ['sendiri', 'owner', 'tidak'];
 export const SS_LABEL_HAK = { sendiri: 'boleh sendiri', owner: 'minta owner', tidak: 'tidak boleh' };
-const SS_HAK_BAWAAN = { ben: { jualTunai: 'sendiri', jualBon: 'sendiri', nego: 'owner', terimaBon: 'sendiri', hitungLaci: 'sendiri', uangKeluar: 'owner', adukan: 'sendiri', kedatangan: 'sendiri', hargaBeli: 'tidak', koreksi: 'owner', hapus: 'tidak', pelangganBaru: 'sendiri', atur: 'tidak', isiUlang: 'sendiri', hargaPelanggan: 'owner', antar: 'sendiri', terimaAntar: 'sendiri', pesanan: 'sendiri' },
+const SS_HAK_BAWAAN = { penjagaLaci: { jualTunai: 'sendiri', jualBon: 'sendiri', nego: 'owner', terimaBon: 'sendiri', hitungLaci: 'sendiri', uangKeluar: 'owner', adukan: 'sendiri', kedatangan: 'sendiri', hargaBeli: 'tidak', koreksi: 'owner', hapus: 'tidak', pelangganBaru: 'sendiri', atur: 'tidak', isiUlang: 'sendiri', hargaPelanggan: 'owner', antar: 'sendiri', terimaAntar: 'sendiri', pesanan: 'sendiri' },
   karyawan: { jualTunai: 'sendiri', jualBon: 'owner', nego: 'tidak', terimaBon: 'sendiri', hitungLaci: 'tidak', uangKeluar: 'tidak', adukan: 'sendiri', kedatangan: 'sendiri', hargaBeli: 'tidak', koreksi: 'tidak', hapus: 'tidak', pelangganBaru: 'sendiri', atur: 'tidak', isiUlang: 'sendiri', hargaPelanggan: 'tidak', antar: 'tidak', terimaAntar: 'sendiri', pesanan: 'tidak' } };   // B4 (owner 18 Nov 2026): pesanan, PO, jadwal rutin = owner + Ben — rules v11
 // jenis yang hari-sebelumnya dibawa sumbernya sendiri (bukan angka Atur pengingat)
 export const SS_HARI_DI_SUMBER = { patuh: 'hari sebelum diatur per butir (Laporan › Pajak › Kalender)', kemasan: 'tanda dekat diatur di Jual › Label & kartu › Atur label' };
@@ -78,8 +78,8 @@ export const SS_PENERIMA = ['Owner', 'Ben'];
 export const SS_ATUR_BAWAAN = {
   perangkat: { batasAntre: 30, batasDenyut: 15, pemegang: ['Owner', 'Ben'], cuaca: null },   // cuaca: lokasi langit gerbang { nama, lat, lon } (owner 26 Nov 2026)
   // owner 7 Okt (JS2-C): jatah nego per peran (% margin) + per akun (uid → %, kosong = ikut peran), siapa boleh di bawah modal ('owner' | peran | 'uid:…'), langkah batas
-  peran: { serahLaci: false, hak: SS_HAK_BAWAAN, batasSekaligus: 300000, jatahBen: NG_BAWAAN.ben, jatahKaryawan: NG_BAWAAN.karyawan, jatahAkun: {}, bawahModal: NG_BAWAAN.bawahModal.slice(), langkahNego: NG_BAWAAN.langkah, naikCepat1: NG_BAWAAN.naikCepat[0], naikCepat2: NG_BAWAAN.naikCepat[1], karungGratisHarian: NG_BAWAAN.karungGratis, sisaSetengahKg: NG_BAWAAN.sisaSetengah, jejak: [],
-    operator: {}, ringkasOrang: '', intipDetik: 60, hakTablet: { ben: {}, karyawan: {} }, kabarTablet: { habis: true, menipis: true, bawahModal: true } },   // owner 28 Nov 2026: hak tablet per peran (SS_HAK_TABLET), bawaan semua mati   // owner 22 Nov 2026 (sidik jari Tahap A): intip uang tertutup sendiri sesudah intipDetik tidak disentuh · putaran T1 langkah 3 (owner 16 Nov): orang di tablet — tablet-logika.js · owner 21 Nov: orang yang membuka Ringkas hari ini (kode orang, '' = mati)
+  peran: { serahLaci: false, hak: SS_HAK_BAWAAN, batasSekaligus: 300000, jatahPenjagaLaci: NG_BAWAAN.penjagaLaci, jatahKaryawan: NG_BAWAAN.karyawan, jatahAkun: {}, bawahModal: NG_BAWAAN.bawahModal.slice(), langkahNego: NG_BAWAAN.langkah, naikCepat1: NG_BAWAAN.naikCepat[0], naikCepat2: NG_BAWAAN.naikCepat[1], karungGratisHarian: NG_BAWAAN.karungGratis, sisaSetengahKg: NG_BAWAAN.sisaSetengah, jejak: [],
+    operator: {}, ringkasOrang: '', intipDetik: 60, hakTablet: { penjagaLaci: {}, karyawan: {} }, kabarTablet: { habis: true, menipis: true, bawahModal: true } },   // owner 28 Nov 2026: hak tablet per peran (SS_HAK_TABLET), bawaan semua mati   // owner 22 Nov 2026 (sidik jari Tahap A): intip uang tertutup sendiri sesudah intipDetik tidak disentuh · putaran T1 langkah 3 (owner 16 Nov): orang di tablet — tablet-logika.js · owner 21 Nov: orang yang membuka Ringkas hari ini (kode orang, '' = mati)
   // owner 18 Des 2026 (cadangan otomatis): saklar bawaan MATI, jam tulis tiap hari (sesudah tutup hari), berapa berkas -otomatis yang disimpan di folder
   cadangan: { simpanHari: 30, ambangKuota: 80, cadanganTiap: 7, otomatis: false, jamOtomatis: '23:00', simpanOtomatis: 14 },
   // owner 28 Nov 2026 (rules v27, tablet saat owner pergi): kabar ke HP owner dari fungsi server (functions/jaga.js ATUR_BAWAAN — bentuk & bawaan SAMA). Tiga kabar
@@ -104,17 +104,18 @@ export function ssBersihkanOrangTablet(peta) {
     if (!/^o[a-z0-9]{3,24}$/.test(id)) return { tolak: 'Kode orang di tablet tidak sah (' + id + ')' };
     if (n.length < 2 || n.length > 30) return { tolak: 'Nama orang di tablet harus 2–30 huruf' };
     if (nama[n.toLowerCase()]) return { tolak: 'Nama "' + n + '" dua kali di daftar tablet' }; nama[n.toLowerCase()] = 1;
-    if (PERAN_BUKAN_OWNER.indexOf(o.peran) < 0) return { tolak: 'Peran ' + n + ' tidak dikenal' };
+    const pr = peranKanon(o.peran); if (PERAN_BUKAN_OWNER.indexOf(pr) < 0) return { tolak: 'Peran ' + n + ' tidak dikenal' };
     if (!/^g[0-9a-f]{32}$/.test(t(o.garam)) || !/^[0-9a-f]{64}$/.test(t(o.acak))) return { tolak: 'PIN ' + n + ' tidak berbentuk sah — atur ulang PIN-nya' };
     const it = Number(o.iterasi); if (!(it >= 10000 && it <= 1000000 && Math.floor(it) === it)) return { tolak: 'Hitungan PIN ' + n + ' tidak sah' };
-    out[id] = { nama: n, peran: o.peran, aktif: o.aktif !== false, garam: t(o.garam), acak: t(o.acak), iterasi: it, dibuat: t(o.dibuat), diubah: t(o.diubah) };
+    out[id] = { nama: n, peran: pr, aktif: o.aktif !== false, garam: t(o.garam), acak: t(o.acak), iterasi: it, dibuat: t(o.dibuat), diubah: t(o.diubah) };
   }
   return { peta: out };
 }
 /** Setelan layar `id` (perangkat | peran | cadangan | lokasi | pengingat): dokumen owner ditimpakan ke bawaan, kolom demi kolom (bawaan mengisi yang belum diatur).
  *  pengingat tanpa dokumennya (tablet: rules tidak memberi aturanToko/pengingat) = salinan kecil aturanToko/peran.pengingatTablet (sistem-lonceng-T1). */
 export function ssAtur(id) {
-  const B = ssSalin(SS_ATUR_BAWAAN[id]); const d = cacheMentah('aturan').find((x) => String(x.id) === id) || (id === 'pengingat' ? ssSalinanPengingatTerbaca() : null) || null; if (!d) return B;
+  const B = ssSalin(SS_ATUR_BAWAAN[id]); const d0 = cacheMentah('aturan').find((x) => String(x.id) === id) || (id === 'pengingat' ? ssSalinanPengingatTerbaca() : null) || null; if (!d0) return B;
+  const d = id === 'peran' ? peranDokKanon(d0) : d0;   // v32 (owner 18 Des 2026): id peran lama (ben, jatahBen) dibaca sebagai id jabatan — simpan berikutnya menulis id baru
   Object.keys(B).forEach((k) => {
     if (d[k] === undefined || d[k] === null) return;
     if (k === 'hak' || k === 'nyala' || k === 'ke') { Object.keys(d[k] || {}).forEach((sub) => { B[k][sub] = (k === 'hak' ? Object.assign({}, B[k][sub] || {}, d[k][sub] || {}) : d[k][sub]); }); }
@@ -130,21 +131,21 @@ export function ssAtur(id) {
 export const SS_HAK_TABLET = [
   { id: 'harga', nama: 'Buka layar Harga & Pemasok', ket: 'tanpa ini layar Harga tidak tampil di tablet' },
   { id: 'notaPemasok', nama: 'Lihat nota pemasok', ket: 'kedatangan & isi notanya (jumlah, kg, pemasok)' },
-  { id: 'fotoNota', nama: 'Lihat foto nota', ket: 'Penjaga laci saja — server membukanya lewat tanda di akun tablet', hanya: 'ben' },
+  { id: 'fotoNota', nama: 'Lihat foto nota', ket: 'Penjaga laci saja — server membukanya lewat tanda di akun tablet', hanya: 'penjagaLaci' },
   { id: 'hargaBeli', nama: 'Lihat harga beli & modal', ket: 'rupiah per kg dari pemasok; tanpa ini rupiah beli disembunyikan' },
-  { id: 'catatHargaBeli', nama: 'Catat harga beli pemasok', ket: 'usul harga tawaran / acuan — berlaku sesudah owner setujui', hanya: 'ben' },
+  { id: 'catatHargaBeli', nama: 'Catat harga beli pemasok', ket: 'usul harga tawaran / acuan — berlaku sesudah owner setujui', hanya: 'penjagaLaci' },
   { id: 'belanja', nama: 'Susun daftar belanja', ket: 'dikirim ke HP owner; owner yang mengirim pesanan ke pemasok' },
   { id: 'hargaJual', nama: 'Usul ubah harga jual', ket: 'berlaku sesudah owner setujui dari HP' },
 ];
-export const SS_PERAN_TABLET = ['ben', 'karyawan'];
+export const SS_PERAN_TABLET = ['penjagaLaci', 'karyawan'];
 function ssBersihHakTablet(x) {
   const out = {}; SS_PERAN_TABLET.forEach((p) => { const sumber = (x && typeof x === 'object' && x[p]) || {}; out[p] = {};
     SS_HAK_TABLET.forEach((H) => { if (sumber[H.id] === true && (!H.hanya || H.hanya === p)) out[p][H.id] = true; }); });
   return out;
 }
 /** Hak tablet satu peran: true / false. Owner selalu boleh. */
-export function ssHakTablet(peran, id) {
-  if (peran === 'owner') return true; const H = SS_HAK_TABLET.find((x) => x.id === id); if (!H || (H.hanya && H.hanya !== peran)) return false;
+export function ssHakTablet(peran0, id) {
+  const peran = peranKanon(peran0); if (peran === 'owner') return true; const H = SS_HAK_TABLET.find((x) => x.id === id); if (!H || (H.hanya && H.hanya !== peran)) return false;
   return ((ssBersihHakTablet(ssAtur('peran').hakTablet) || {})[peran] || {})[id] === true;
 }
 /** paket C (SL-3 pembantu, 2 Des 2026): SATU gerbang hak tablet untuk sebuah AKUN — owner & mode cadangan (tanpa akun) selalu boleh, akun tablet menurut
@@ -159,25 +160,27 @@ export function susunSerahLaci(nyala, w) {
   return r;
 }
 /** Nyalakan / matikan satu hak tablet untuk satu peran. fotoNota = juga tanda hakFotoNota di tiap akun tablet berperan Penjaga laci (rules v27). */
-export function susunHakTablet(peran, id, nyala, w) {
+export function susunHakTablet(peran0, id, nyala, w) {
+  const peran = peranKanon(peran0);
   if (SS_PERAN_TABLET.indexOf(peran) < 0) return { tolak: 'Peran tidak dikenal' };
   const H = SS_HAK_TABLET.find((x) => x.id === id); if (!H) return { tolak: 'Hak tidak dikenal' };
   if (H.hanya && H.hanya !== peran) return { tolak: H.nama + ' hanya untuk Penjaga laci' };
   const ht = ssBersihHakTablet(ssAtur('peran').hakTablet); if (nyala) ht[peran][id] = true; else delete ht[peran][id];
   const r = susunAturSistem('peran', { hakTablet: ht }, w); if (r.tolak) return r;
-  if (id === 'fotoNota') cacheMentah('aksesAkun').filter((a) => a && a.peran === 'ben').forEach((a) => { if ((a.hakFotoNota === true) !== !!nyala) r.dokumen.push({ koleksi: 'aksesAkun', data: Object.assign({}, a, { hakFotoNota: !!nyala }) }); });
+  if (id === 'fotoNota') cacheMentah('aksesAkun').filter((a) => a && peranKanon(a.peran) === 'penjagaLaci').forEach((a) => { if ((a.hakFotoNota === true) !== !!nyala) r.dokumen.push({ koleksi: 'aksesAkun', data: Object.assign({}, a, { hakFotoNota: !!nyala }) }); });
   const nm = (SS_PERAN.find((p) => p.id === peran) || {}).nama || peran;
   r.patch = Object.assign({}, r.patch, { kabar: nm + ': ' + H.nama.toLowerCase() + (nyala ? ' — DIBUKA' : ' — ditutup') + (id === 'fotoNota' ? ' (butuh rules v27 terbit)' : ''), kabarAwas: false });
   return r;
 }
 /** Simpan setelan satu layar; ditolak menyebut sebabnya (nama kosong, angka di luar batas, lokasi utama hilang, dst.). */
-export function susunAturSistem(id, isi, w) {
+export function susunAturSistem(id, isi0, w) {
+  const isi = id === 'peran' ? peranDokKanon(isi0 || {}) : isi0;   // v32: kiriman ber-id peran lama (hak.ben, jatahBen, …) dibaca sebagai id jabatan
   const A = ssAtur(id); const o = {}; const nama = (arr, maks) => (Array.isArray(arr) ? arr : []).map((x) => String(x == null ? '' : x).trim()).filter(Boolean).slice(0, maks || 20);
   const angka = (k, min, maks, satuan) => { const n = ssAngka(isi[k] !== undefined ? isi[k] : A[k], min, maks); if (n === null) return k + ' harus ' + min + '–' + maks + (satuan ? ' ' + satuan : ''); o[k] = Math.round(n); return ''; };
   let tolak = '';
   if (id === 'perangkat') { tolak = angka('batasAntre', 1, 600, 'menit') || angka('batasDenyut', 1, 600, 'menit'); o.pemegang = nama(isi.pemegang !== undefined ? isi.pemegang : A.pemegang); if (!tolak && !o.pemegang.some((x) => x.toLowerCase() === 'owner')) tolak = 'Owner tidak bisa dihapus dari daftar pencatat';
     o.cuaca = lgLokasiSah(isi.cuaca !== undefined ? isi.cuaca : A.cuaca); }   // owner 26 Nov 2026: lokasi langit & cuaca gerbang (null = langit ikut jam saja)
-  else if (id === 'peran') { tolak = angka('batasSekaligus', 0, 50000000, 'rupiah') || angka('jatahBen', 0, 100, '%') || angka('jatahKaryawan', 0, 100, '%') || angka('langkahNego', 1, 1000000, 'rupiah') || angka('naikCepat1', 0, 100000, 'rupiah') || angka('naikCepat2', 0, 100000, 'rupiah') || angka('intipDetik', 15, 600, 'detik'); o.hak = ssSalin(A.hak); o.jejak = (A.jejak || []).slice(0, 40);
+  else if (id === 'peran') { tolak = angka('batasSekaligus', 0, 50000000, 'rupiah') || angka('jatahPenjagaLaci', 0, 100, '%') || angka('jatahKaryawan', 0, 100, '%') || angka('langkahNego', 1, 1000000, 'rupiah') || angka('naikCepat1', 0, 100000, 'rupiah') || angka('naikCepat2', 0, 100000, 'rupiah') || angka('intipDetik', 15, 600, 'detik'); o.hak = ssSalin(A.hak); o.jejak = (A.jejak || []).slice(0, 40);
     // owner 10 Des 2026: karung bekas gratis per hari untuk SELURUH toko (staf; owner tidak dibatasi), 0 = staf tidak boleh memberi gratis
     if (!tolak && angka('karungGratisHarian', 0, 100000, 'lembar')) tolak = 'Karung bekas gratis per hari harus 0–100.000 lembar (0 = staf tidak boleh memberi gratis)';
     // owner 15 Des 2026: sisa buku karung (susut pemasok) paling sedikit sekian kg boleh dijual ½ karung — 1–25 kg (25 = cuma sisa ½ karung penuh)
@@ -302,7 +305,8 @@ export const SS_TERTUTUP_SERVER = { hargaPelanggan: 'setelan harga hanya ditulis
   kedatangan: 'barang masuk dari tablet hanya untuk Penjaga laci (rules v15, keputusan owner 22 Nov 2026) — karyawan tidak mencatat kedatangan',
   uangKeluar: 'uang keluar dari tablet selalu jadi TITIPAN ke owner (rules v13) — laci di buku berkurang sesudah owner menyetujui' };
 export const SS_LABEL_TAMPIL = { sendiri: 'boleh sendiri', server: 'tertutup server', owner: 'minta owner', tidak: 'tidak boleh' };
-export function ssHakServer(peran, tindakan, nilai) {
+export function ssHakServer(peran0, tindakan, nilai) {
+  const peran = peranKanon(peran0);
   if (peran === 'owner') return { nilai, label: SS_LABEL_TAMPIL[nilai], ket: '' };
   if (nilai === 'sendiri' && (SERVER_BUKA[tindakan] || []).indexOf(peran) < 0) return { nilai: 'server', label: SS_LABEL_TAMPIL.server, ket: SS_TERTUTUP_SERVER[tindakan] || 'server belum membuka tindakan ini untuk peran ini' };
   if (nilai === 'owner' && tindakan === HT_TINDAKAN) return { nilai, label: SS_LABEL_TAMPIL.owner, ket: 'usul ke owner lewat papan Persetujuan — berlaku sesudah owner setujui' };   // B1 (owner 16 Nov 2026), rules v8
@@ -311,38 +315,44 @@ export function ssHakServer(peran, tindakan, nilai) {
   return { nilai, label: SS_LABEL_TAMPIL[nilai] || nilai, ket: '' };
 }
 export function ssPeran() {
-  const A = ssAtur('peran'); const hak = (peran, t) => (peran === 'owner' ? 'sendiri' : (A.hak[peran] || {})[t] || 'tidak');
+  const A = ssAtur('peran'); const hak = (peran0, t) => { const peran = peranKanon(peran0); return peran === 'owner' ? 'sendiri' : (A.hak[peran] || {})[t] || 'tidak'; };
   const tampil = (peran, t) => ssHakServer(peran, t, hak(peran, t));
-  return { tindakan: SS_TINDAKAN, hak, tampil, batasSekaligus: A.batasSekaligus, jatahBen: A.jatahBen, jatahKaryawan: A.jatahKaryawan, jatahAkun: A.jatahAkun || {}, bawahModal: A.bawahModal || [], langkahNego: A.langkahNego, karungGratisHarian: A.karungGratisHarian, sisaSetengahKg: A.sisaSetengahKg, jejak: (A.jejak || []).slice(0, 12),
+  return { tindakan: SS_TINDAKAN, hak, tampil, batasSekaligus: A.batasSekaligus, jatahPenjagaLaci: A.jatahPenjagaLaci, jatahKaryawan: A.jatahKaryawan, jatahAkun: A.jatahAkun || {}, bawahModal: A.bawahModal || [], langkahNego: A.langkahNego, karungGratisHarian: A.karungGratisHarian, sisaSetengahKg: A.sisaSetengahKg, jejak: (A.jejak || []).slice(0, 12),
     peran: SS_PERAN.map((p) => ({ id: p.id, nama: p.nama, ket: p.id === 'owner' ? 'semua boleh · tidak diubah' : ['sendiri', 'server', 'owner', 'tidak'].map((v) => [SS_TINDAKAN.filter((t) => tampil(p.id, t.id).nilai === v).length, SS_LABEL_TAMPIL[v]]).filter((x) => x[0] > 0).map((x) => x[0] + ' ' + x[1]).join(' · ') })) };
 }
 /** Ketuk satu hak = memutar sendiri → minta owner → tidak boleh; hak owner tidak diubah. */
-export function susunPutarHak(peran, tindakan, w) {
+export function susunPutarHak(peran0, tindakan, w) {
+  const peran = peranKanon(peran0);
   if (peran === 'owner') return { tolak: 'Hak owner tidak diubah — owner selalu boleh semuanya (dan tidak mengubah haknya sendiri)' };
   const P = ssPeran(); const T = SS_TINDAKAN.find((t) => t.id === tindakan); const R = SS_PERAN.find((p) => p.id === peran); if (!T || !R) return { tolak: 'Tindakan / peran tidak dikenal' };
   const lama = P.hak(peran, tindakan); const baru = SS_NILAI_HAK[(SS_NILAI_HAK.indexOf(lama) + 1) % 3]; const hak = {}; hak[peran] = {}; hak[peran][tindakan] = baru;
-  const r = susunAturSistem('peran', { hak, batasSekaligus: P.batasSekaligus, jatahBen: P.jatahBen }, w); if (r.tolak) return r;
+  const r = susunAturSistem('peran', { hak, batasSekaligus: P.batasSekaligus, jatahPenjagaLaci: P.jatahPenjagaLaci }, w); if (r.tolak) return r;
   r.dokumen[0].data.jejak = [{ tanggal: w.tanggal, jam: w.jam, teks: R.nama + ' · ' + T.nama + ': ' + SS_LABEL_HAK[lama] + ' → ' + SS_LABEL_HAK[baru] }].concat(P.jejak).slice(0, 40);
   const srv = ssHakServer(peran, tindakan, baru);
   r.patch = { kabar: R.nama + ' kini ' + SS_LABEL_HAK[baru] + ' untuk "' + T.nama + '"' + (srv.nilai === 'server' ? ' — tapi server menutupnya untuk peran ini (' + srv.ket + '), jadi tampil "tertutup server"' : ' — berlaku di tablet begitu tersambung'), kabarAwas: srv.nilai === 'server' }; return r;
 }
 // ---------- SS2 · AKUN PER ORANG (putaran 23): permintaan akses & akun terdaftar — HANYA owner menulis (rules: aksesAkun tulis = owner, peran ∈ ben/karyawan) ----------
 export const SS_KALIMAT_SERVER = 'Server menegakkan: baca & catat baru. Koreksi, hapus, dan \'minta owner\' tertutup sampai alur persetujuan ada.';
-export const SS_PERAN_AKUN = SS_PERAN.filter((p) => p.id !== 'owner');   // aksesAkun TIDAK pernah memberi peran owner (owner = email)
+export const SS_PERAN_AKUN = SS_PERAN.filter((p) => p.id !== 'owner');
+/** Akun ini Penjaga laci? (v32: id lama 'ben' dibaca lewat peranKanon) */
+/** Nama tampil satu id peran (id lama ikut diterjemahkan). */
+export const ssNamaPeran = (p) => (SS_PERAN.find((x) => x.id === peranKanon(p)) || {}).nama || String(p || '?');
+export const ssPenjagaLaci = (akun) => !!akun && peranKanon(akun.peran) === 'penjagaLaci';   // aksesAkun TIDAK pernah memberi peran owner (owner = email)
 export function ssAkun() {
   const akunDok = cacheMentah('aksesAkun'); const terdaftar = (uid) => akunDok.some((a) => String(a.uid || a.id) === uid);
   const minta = cacheMentah('permintaanAkses').map((m) => ({ uid: String(m.uid || m.id), email: String(m.email || ''), nama: String(m.nama || ''), pada: String(m.pada || '') }))
     .filter((m) => !terdaftar(m.uid)).sort((a, b) => b.pada.localeCompare(a.pada));
-  const akun = akunDok.map((a) => ({ uid: String(a.uid || a.id), nama: String(a.nama || ''), email: String(a.email || ''), peran: String(a.peran || ''), aktif: a.aktif === true, bacaUang: a.peran === 'ben' && a.bacaUang === true,
-    namaPeran: (SS_PERAN.find((p) => p.id === a.peran) || { nama: String(a.peran || '?') }).nama })).sort((x, y) => (Number(y.aktif) - Number(x.aktif)) || x.nama.localeCompare(y.nama));
+  const akun = akunDok.map((a) => ({ uid: String(a.uid || a.id), nama: String(a.nama || ''), email: String(a.email || ''), peran: String(peranKanon(a.peran) || ''), aktif: a.aktif === true, bacaUang: peranKanon(a.peran) === 'penjagaLaci' && a.bacaUang === true,
+    namaPeran: (SS_PERAN.find((p) => p.id === peranKanon(a.peran)) || { nama: String(a.peran || '?') }).nama, peranLama: peranKanon(a.peran) !== a.peran })).sort((x, y) => (Number(y.aktif) - Number(x.aktif)) || x.nama.localeCompare(y.nama));
   return { minta, akun };
 }
 /** Daftarkan = tulis aksesAkun/{uid} DAN hapus permintaannya — satu batch (tulisDokumen dengan hapus). */
-export function susunDaftarkan(uid, peran, w) {
+export function susunDaftarkan(uid, peran0, w) {
+  const peran = peranKanon(peran0);
   const m = ssAkun().minta.find((x) => x.uid === String(uid)); if (!m) return { tolak: 'Permintaannya sudah tidak ada' };
   if (!SS_PERAN_AKUN.some((p) => p.id === peran)) return { tolak: 'Pilih perannya dulu (' + SS_PERAN_AKUN.map((p) => p.nama).join(' atau ') + ') — akun tidak pernah bisa jadi owner' };
   const data = { id: m.uid, uid: m.uid, nama: m.nama, email: m.email, peran, aktif: true, dibuatPada: w.kini };
-  if (peran === 'ben' && ssHakTablet('ben', 'fotoNota')) data.hakFotoNota = true;   // rules v27: hak foto nota per peran ikut ke akun Penjaga laci yang baru didaftarkan
+  if (peran === 'penjagaLaci' && ssHakTablet('penjagaLaci', 'fotoNota')) data.hakFotoNota = true;   // rules v27: hak foto nota per peran ikut ke akun Penjaga laci yang baru didaftarkan
   return { dokumen: [{ koleksi: 'aksesAkun', data }], hapus: [{ koleksi: 'permintaanAkses', id: m.uid }], jejakHapus: 'minta akses disetujui: ' + m.email + ' → ' + peran,
     patch: { akunPilih: {}, kabar: m.nama + ' (' + m.email + ') didaftarkan sebagai ' + (SS_PERAN.find((p) => p.id === peran) || {}).nama + ' — layarnya terbuka sendiri di perangkatnya.', kabarAwas: false } };
 }
@@ -356,20 +366,55 @@ export function susunTolakAkses(uid, alasan, w) {
 /** Ubah peran / aktif. Menonaktifkan & mengaktifkan = dua ketukan; nonaktif langsung mencabut semua pendengar di perangkat orang itu. */
 export function susunUbahAkun(uid, ubah, w, yakin) {
   const a = cacheMentah('aksesAkun').find((x) => String(x.uid || x.id) === String(uid)); if (!a) return { tolak: 'Akun itu tidak ditemukan' };
-  const U = ubah || {}; void w;
+  const U = Object.assign({}, ubah || {}); void w; if (U.peran !== undefined) U.peran = peranKanon(U.peran);
   if (U.peran !== undefined && !SS_PERAN_AKUN.some((p) => p.id === U.peran)) return { tolak: 'Peran tidak dikenal — akun tidak pernah bisa jadi owner' };
   if (U.aktif !== undefined && !yakin) return { tolak: 'Ketuk sekali lagi untuk ' + (U.aktif ? 'mengaktifkan' : 'menonaktifkan') + ' ' + (a.nama || a.email) + (U.aktif ? '' : ' — perangkatnya langsung berhenti membaca data toko'), perluYakin: true };
   // rules v14 (owner 21 Nov 2026): tanda bacaUang = akun ini membaca data uang untuk Ringkas hari ini di tablet. Hanya Penjaga laci; menyalakan = dua ketukan.
   if (U.bacaUang !== undefined) {
-    if (U.bacaUang && (U.peran !== undefined ? U.peran : a.peran) !== 'ben') return { tolak: 'Data uang untuk Ringkas hari ini hanya untuk akun Penjaga laci (akun tablet)' };
+    if (U.bacaUang && peranKanon(U.peran !== undefined ? U.peran : a.peran) !== 'penjagaLaci') return { tolak: 'Data uang untuk Ringkas hari ini hanya untuk akun Penjaga laci (akun tablet)' };
     if (U.bacaUang && !yakin) return { tolak: 'Ketuk sekali lagi: akun ' + (a.nama || a.email) + ' akan MEMBACA data uang toko (titik kas, uang keluar, kasbon, upah, ambil pribadi). Di tablet angkanya tampil hanya saat orang pilihan lu yang jaga.', perluYakin: true };
   }
-  const turunDariBen = U.peran !== undefined && U.peran !== 'ben';   // peran pindah dari Penjaga laci = tanda baca uang ikut mati
+  const turunDariBen = U.peran !== undefined && U.peran !== 'penjagaLaci';   // peran pindah dari Penjaga laci = tanda baca uang ikut mati
   // rules v27: tanda baca foto nota mengikuti peran — pindah dari Penjaga laci = mati; jadi Penjaga laci = ikut setelan Hak tablet per peran
-  const hakFoto = U.peran === undefined ? {} : U.peran === 'ben' ? (ssHakTablet('ben', 'fotoNota') ? { hakFotoNota: true } : {}) : a.hakFotoNota ? { hakFotoNota: false } : {};
+  const hakFoto = U.peran === undefined ? {} : U.peran === 'penjagaLaci' ? (ssHakTablet('penjagaLaci', 'fotoNota') ? { hakFotoNota: true } : {}) : a.hakFotoNota ? { hakFotoNota: false } : {};
   const data = Object.assign({}, a, U.peran !== undefined ? { peran: U.peran } : {}, U.aktif !== undefined ? { aktif: U.aktif === true } : {}, U.bacaUang !== undefined ? { bacaUang: U.bacaUang === true } : {}, turunDariBen && a.bacaUang ? { bacaUang: false } : {}, hakFoto);
   const teks = U.bacaUang !== undefined ? (U.bacaUang ? 'kini MEMBACA data uang untuk Ringkas hari ini di tablet' : 'tidak lagi membaca data uang') : U.peran !== undefined ? 'kini ' + (SS_PERAN.find((p) => p.id === U.peran) || {}).nama : U.aktif ? 'diaktifkan lagi' : 'DINONAKTIFKAN';
   return { dokumen: [{ koleksi: 'aksesAkun', data }], patch: { yakinAkun: null, kabar: (a.nama || a.email) + ' ' + teks + '.', kabarAwas: U.aktif === false } };
+}
+// ---------- v32 FASE 2 (owner 18 Des 2026, peran bernama jabatan): RAPIKAN NAMA PERAN ----------
+// Satu aksi owner (Menu › Toko ini › Peran & persetujuan) yang menulis ulang data HIDUP ber-id peran lama ke id jabatan: aksesAkun.peran, dan aturanToko/peran
+// (hak, hakTablet, jatahBen, bawahModal, operator.<orang>.peran — lewat susunAturSistem yang menulis bentuk kanon). Riwayat (jagaLog, persetujuan) & cadangan
+// TIDAK ditulis ulang — dibaca lewat peranKanon. Idempoten: sesudah rapi tidak ada yang ditulis. Butuh rules v32 terbit (aksesAkun peran 'penjagaLaci').
+// Jendela owner: malam sesudah tutup, cadangan manual dulu. Perubahan aturanToko/peran tercatat sendiri di riwayat setelan (riwayatUbah) + satu baris jejak.
+export function ssPeranPerluRapi() {
+  const akun = cacheMentah('aksesAkun').filter((a) => a && typeof a.peran === 'string' && peranKanon(a.peran) !== a.peran);
+  const d = cacheMentah('aturan').find((x) => x && String(x.id) === 'peran');
+  const atur = peranDokLama(d);
+  return { akun: akun.map((a) => ({ uid: String(a.uid || a.id), nama: String(a.nama || a.email || ''), dari: a.peran, ke: peranKanon(a.peran) })), atur, n: akun.length + atur.length };
+}
+export const SS_RAPI_YAKIN = 'Ketuk sekali lagi untuk merapikan nama peran. Sudah unduh cadangan manual? Lakukan di malam sesudah tutup (tablet tidak dipakai); sesudahnya masuk ulang di tablet. Butuh rules v32 sudah terbit.';
+export function susunRapikanPeran(w, yakin) {
+  const P = ssPeranPerluRapi(); if (!P.n) return { tolak: 'Nama peran sudah rapi — tidak ada yang perlu ditulis', sudah: true };
+  if (!yakin) return { tolak: SS_RAPI_YAKIN, perluYakin: true };
+  const akunDok = cacheMentah('aksesAkun').filter((a) => a && typeof a.peran === 'string' && peranKanon(a.peran) !== a.peran)
+    .map((a) => ({ koleksi: 'aksesAkun', data: Object.assign({}, a, { peran: peranKanon(a.peran) }) }));
+  let aturDok = [];
+  if (P.atur.length) {
+    const r = susunAturSistem('peran', {}, w); if (r.tolak) return { tolak: 'Setelan Peran belum bisa ditulis ulang: ' + r.tolak };
+    const teks = 'Nama peran dirapikan: Penjaga laci kini ber-id jabatan (' + P.atur.length + ' bagian setelan' + (P.akun.length ? ', ' + P.akun.length + ' akun' : '') + ') — hak tidak berubah';
+    aturDok = r.dokumen.slice(0, 1).map((d) => ({ koleksi: d.koleksi, data: Object.assign({}, d.data, { jejak: [{ tanggal: w.tanggal, jam: w.jam, teks }].concat(d.data.jejak || []).slice(0, 40) }) }));
+  }
+  return { dokumen: akunDok.concat(aturDok), patch: { yakinRapi: false, kabar: 'Nama peran dirapikan (' + P.n + ' bagian). Masuk ulang di tablet, lalu cek jual tunai, jual bon, hitung laci, foto nota, pengingat, buku pegangan & absen jaga.', kabarAwas: false } };
+}
+/** Ganti nama tampil akun (owner, dua ketukan). Akun tablet bersama dipakai bergantian dengan PIN per orang — namanya nama perangkat, bukan nama orang. */
+export const SS_NAMA_AKUN_TABLET = 'POS + Kasir';   // owner 18 Des 2026: layar masuk tablet "AKUN TABLET · POS + KASIR" (bukan nama orang; POS di depan supaya tidak tertukar dengan akun kasir@)
+export function susunNamaAkun(uid, nama, w, yakin) {
+  const a = cacheMentah('aksesAkun').find((x) => String(x.uid || x.id) === String(uid)); if (!a) return { tolak: 'Akun itu tidak ditemukan' };
+  const n = String(nama == null ? '' : nama).replace(/\s+/g, ' ').trim(); void w;
+  if (n.length < 2 || n.length > 40) return { tolak: 'Nama akun harus 2–40 huruf' };
+  if (n === String(a.nama || '')) return { tolak: 'Namanya sudah "' + n + '"' };
+  if (!yakin) return { tolak: 'Ketuk sekali lagi: nama akun ' + (a.nama || a.email) + ' jadi "' + n + '". Nama orang yang jaga tetap dari PIN masing-masing.', perluYakin: true };
+  return { dokumen: [{ koleksi: 'aksesAkun', data: Object.assign({}, a, { nama: n }) }], patch: { yakinNama: null, namaAkun: {}, kabar: 'Nama akun kini "' + n + '" — tampil di layar masuk perangkatnya sesudah dimuat ulang.', kabarAwas: false } };
 }
 /** Permintaan "minta owner" (ditulis tablet/Mac ke koleksi persetujuan): yang menunggu + riwayat keputusan. */
 export function ssPersetujuan(kini) {
@@ -377,12 +422,12 @@ export function ssPersetujuan(kini) {
   const semua = cacheMentah('persetujuan').filter((m) => m && m.tindakan !== 'pesanOwner' && m.tindakan !== 'tugasOwner').slice().sort(ssUrutTerbaru); const P = ssPeran();   // + tugas owner (28 Nov 2026): tugas ke tablet juga bukan permintaan
   // B2 (owner 17 Nov 2026): permintaan BON lewat batas kredit — kalimatnya dihitung ulang dari buku bon sekarang (fkTeksMinta), tindakan kisinya = jualBon
   const tKisi = (m) => (m.tindakan === FK_TINDAKAN ? 'jualBon' : m.tindakan);
-  const baris = (m) => { const Q = m.tindakan === 'nego' ? ngPeriksaMinta(m) : null; const HU = m.tindakan === HT_TINDAKAN ? htTeksUbah(m.ubah) : null; const KR = m.tindakan === FK_TINDAKAN ? fkTeksMinta(m) : null; return { id: String(m.id), dari: m.dari || '—', peran: m.peran || (String(m.dari || '').toLowerCase() === 'ben' ? 'ben' : 'karyawan'), tindakan: m.tindakan || '', namaTindakan: KR !== null ? 'Bon melewati batas kredit' : m.tindakan === TP_PESAN ? 'Pesan untuk owner' : (SS_TINDAKAN.find((t) => t.id === m.tindakan) || { nama: m.tindakan || 'tindakan' }).nama, modul: KR !== null ? 'Jual' : m.tindakan === TP_PESAN ? 'Pesan' : (SS_TINDAKAN.find((t) => t.id === m.tindakan) || { modul: '' }).modul,
+  const baris = (m) => { const Q = m.tindakan === 'nego' ? ngPeriksaMinta(m) : null; const HU = m.tindakan === HT_TINDAKAN ? htTeksUbah(m.ubah) : null; const KR = m.tindakan === FK_TINDAKAN ? fkTeksMinta(m) : null; return { id: String(m.id), dari: m.dari || '—', peran: peranKanon(m.peran) || (String(m.dari || '').toLowerCase() === 'ben' ? 'penjagaLaci' : 'karyawan'),   /* v32: riwayat persetujuan ber-'ben' dibaca lewat penerjemah */ tindakan: m.tindakan || '', namaTindakan: KR !== null ? 'Bon melewati batas kredit' : m.tindakan === TP_PESAN ? 'Pesan untuk owner' : (SS_TINDAKAN.find((t) => t.id === m.tindakan) || { nama: m.tindakan || 'tindakan' }).nama, modul: KR !== null ? 'Jual' : m.tindakan === TP_PESAN ? 'Pesan' : (SS_TINDAKAN.find((t) => t.id === m.tindakan) || { modul: '' }).modul,
     // sanggahan rules 7 Okt: permintaan NEGO tidak pernah ikut "setujui semua yang kecil" — rules tidak mengikat nominal / batas / alasan kiriman staf ke harga
     // barang, jadi owner melihatnya satu per satu; teks & angkanya dihitung ulang di sini (ngPeriksaMinta: barang, hargaMinta, jumlah + harga katalog sekarang)
     sekaligus: m.tindakan !== 'nego' && m.tindakan !== HT_TINDAKAN && m.tindakan !== FK_TINDAKAN,   // B1: usul harga pelanggan · B2: permintaan bon — dilihat satu per satu (kalimatnya dihitung ulang)
     teks: Q ? Q.teks : HU !== null ? HU : KR !== null ? KR : m.teks || '', n: Q ? Q.nominal || 0 : HU !== null ? 0 : Number(m.nominal) || 0, tanggal: m.tanggal || '', jam: m.jam || '', status: m.status || 'menunggu', alasanTolak: m.alasanTolak || '', diputusTanggal: m.diputusTanggal || '',
-    saran: m.tindakan === TP_PESAN ? 'Pesan dari tablet — tandai dibaca, boleh dengan balasan singkat' : m.tindakan && P.hak(m.peran || 'karyawan', tKisi(m)) === 'tidak' ? 'Peran ' + (m.dari || 'ini') + ' sebenarnya TIDAK BOLEH untuk ini — kalau sering, ubah haknya' : 'Menurut kisi hak, ini memang minta owner' }; };
+    saran: m.tindakan === TP_PESAN ? 'Pesan dari tablet — tandai dibaca, boleh dengan balasan singkat' : m.tindakan && P.hak(peranKanon(m.peran) || 'karyawan', tKisi(m)) === 'tidak' ? 'Peran ' + (m.dari || 'ini') + ' sebenarnya TIDAK BOLEH untuk ini — kalau sering, ubah haknya' : 'Menurut kisi hak, ini memang minta owner' }; };
   // owner 21 Nov 2026: titipan uang keluar → kalimat titipan (jenis · keterangan · nama · rupiah); pesan → bukan uang (n 0), tidak pernah ikut "setujui sekaligus"
   // owner 22 Nov 2026: kabar barang masuk (tablet) = seperti pesan — bukan uang, ditandai diperiksa, tidak pernah ikut "setujui sekaligus"
   const barisTP = (m) => { const b = baris(m); if (m.tindakan === TP_TINDAKAN) b.teks = tpTeks(m); if (m.tindakan === TP_PESAN || m.tindakan === TP_KABAR) Object.assign(b, { n: 0, sekaligus: false });
@@ -772,7 +817,7 @@ export const ssPengingatOwner = (akun) => !akun || akun.jenis === 'owner';
 // (BUAT_STAF.cekGudang / kepatuhanCek, rules v19 / v22). Kalimat panel & kaki tab Kalender akun bukan owner menyebut keduanya menurut hak akun itu.
 export const SS_PENGINGAT_UANG_PELANGGAN = ['janji', 'faktur', 'tagih'];
 export const SS_PENGINGAT_BAYAR_PELANGGAN = 'Kalau pelanggan sudah bayar, catat dulu bayarannya di Pelanggan → Bon. Pengingatnya diselesaikan atau ditunda owner — kabari owner lewat Obrolan di lonceng.';
-const ssBuatStaf = (akun, koleksi) => !!akun && (BUAT_STAF[koleksi] || []).indexOf(akun.peran) >= 0;
+const ssBuatStaf = (akun, koleksi) => !!akun && (BUAT_STAF[koleksi] || []).indexOf(peranKanon(akun.peran)) >= 0;
 /** Kalimat panel pengingat terpilih untuk akun bukan owner: pengingat uang pelanggan → catat bayarannya dulu di Pelanggan → Bon (bila akun ini boleh mencatatnya). */
 export const ssPengingatKalimatLihat = (p, akun) => (p && SS_PENGINGAT_UANG_PELANGGAN.indexOf(p.jenis) >= 0 && ssBuatStaf(akun, 'piutangMutasi') ? SS_PENGINGAT_BAYAR_PELANGGAN : SS_PENGINGAT_OWNER);
 /** Kaki tab Kalender untuk akun bukan owner: yang diisi di lembar ini (Penjaga laci: cek gudang & kalender kepatuhan), siapa menyelesaikan sisanya, di mana bayaran pelanggan dicatat. */
@@ -844,19 +889,19 @@ export function susunKePengingat(jenis, nama, w) {
 // Aturan kerja tertulis toko: owner menulis bab (judul · isi · untuk siapa) di Menu › Toko ini › Buku pegangan; staf MEMBACANYA di tablet. Satu dokumen,
 // bab berurutan. Bukan uang, bukan stok. Tidak ada tanda "sudah dibaca" (itu butuh tulisan staf — tidak dibuka rules v20).
 export const SS_PEGANGAN_ID = 'bukuPegangan';
-export const SS_PEGANGAN_UNTUK = [['semua', 'Semua'], ['ben', 'Penjaga laci'], ['karyawan', 'Karyawan']];
+export const SS_PEGANGAN_UNTUK = [['semua', 'Semua'], ['penjagaLaci', 'Penjaga laci'], ['karyawan', 'Karyawan']];
 export const SS_PEGANGAN_MAKS = { bab: 40, judul: 80, isi: 2000 };
 const ssPeganganDok = () => cacheMentah('aturan').find((d) => d && String(d.id) === SS_PEGANGAN_ID) || null;
 /** Buku pegangan yang tersimpan: { ada, n, bab: [{ id, judul, isi, untuk, untukNama }], tanggal, jam, teks }. Bab tanpa judul dibuang; `untuk` tak dikenal = semua. */
 export function ssPegangan() {
   const d = ssPeganganDok();
-  const bab = (d && Array.isArray(d.bab) ? d.bab : []).filter((b) => b && String(b.judul || '').trim()).map((b) => { const untuk = SS_PEGANGAN_UNTUK.some((u) => u[0] === b.untuk) ? b.untuk : 'semua';
+  const bab = (d && Array.isArray(d.bab) ? d.bab : []).filter((b) => b && String(b.judul || '').trim()).map((b) => { const u0 = peranKanon(b.untuk); const untuk = SS_PEGANGAN_UNTUK.some((u) => u[0] === u0) ? u0 : 'semua';   // v32: bab lama untuk ben = Penjaga laci
     return { id: String(b.id || ''), judul: String(b.judul).trim(), isi: String(b.isi || ''), untuk, untukNama: SS_PEGANGAN_UNTUK.find((u) => u[0] === untuk)[1] }; });
   return { ada: bab.length > 0, n: bab.length, bab, tanggal: d ? String(d.tanggal || '') : '', jam: d ? String(d.jam || '') : '',
     teks: bab.length ? bab.length + ' bab' + (d && d.tanggal ? ' · terakhir diubah ' + tanggalPendek(d.tanggal) : '') : 'belum ada isinya' };
 }
-/** Bab yang tampil untuk satu peran: owner semua; ben / karyawan = bab "semua" + bab untuk perannya. */
-export function ssPeganganUntuk(peran) { const B = ssPegangan().bab; return peran === 'owner' ? B : B.filter((b) => b.untuk === 'semua' || b.untuk === peran); }
+/** Bab yang tampil untuk satu peran: owner semua; Penjaga laci / karyawan = bab "semua" + bab untuk perannya. */
+export function ssPeganganUntuk(peran0) { const peran = peranKanon(peran0); const B = ssPegangan().bab; return peran === 'owner' ? B : B.filter((b) => b.untuk === 'semua' || b.untuk === peran); }
 /** Draf lembar tulis: bab yang ada (id) atau bab baru kosong. */
 export function ssDrafBab(id) { const b = id ? ssPegangan().bab.find((x) => x.id === id) : null; return b ? { id: b.id, judul: b.judul, isi: b.isi, untuk: b.untuk } : { id: '', judul: '', isi: '', untuk: 'semua' }; }
 // SATU dokumen memuat bab DAN pembagian tugas (paket keempat, 25 Nov 2026): tiap simpan membawa keduanya utuh — menyimpan bab tidak boleh menghapus tugas, dan sebaliknya.
@@ -866,7 +911,7 @@ const ssSimpanPegangan = (bab, w, kabar) => ({ dokumen: [ssDokPegangan(bab, ssTu
   patch: { bpgDraf: null, yakinBpg: null, kabar, kabarAwas: false } });
 /** Tambah bab baru (id kosong) atau ubah bab yang ada. Judul 3–80 huruf & tidak kembar, isi 5–2.000 huruf, untuk siapa wajib dipilih, paling banyak 40 bab. */
 export function susunBabPegangan(d, w) {
-  const judul = String((d && d.judul) || '').trim(), isi = String((d && d.isi) || '').replace(/\r\n/g, '\n').trim(), untuk = d ? d.untuk : ''; const M = SS_PEGANGAN_MAKS; const bab = ssPegangan().bab.slice();
+  const judul = String((d && d.judul) || '').trim(), isi = String((d && d.isi) || '').replace(/\r\n/g, '\n').trim(), untuk = d ? peranKanon(d.untuk) : ''; const M = SS_PEGANGAN_MAKS; const bab = ssPegangan().bab.slice();
   if (judul.length < 3) return { tolak: 'Judul bab paling sedikit 3 huruf' };
   if (judul.length > M.judul) return { tolak: 'Judul bab paling panjang ' + M.judul + ' huruf' };
   if (isi.length < 5) return { tolak: 'Isi bab belum ditulis' };

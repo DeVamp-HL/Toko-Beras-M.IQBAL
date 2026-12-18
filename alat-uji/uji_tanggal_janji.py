@@ -301,7 +301,7 @@ STATIS = [
     ('Bayar › Antar: isian dijanjikan sampai', 'antarP', ['${gambarJanji(s, a)}', 'data-aksi="ajJanji"', 'data-kolom="janji"', 'AJ.ajJanjiAntar(']),
     ('Pesanan: tanggal kirim = janji + lewat janji disebut', 'pesananP', ['Tanggal kirim · dijanjikan ke pemesan', 'LEWAT JANJI ']),
     ('jual-logika meneruskan janji ke surat jalan', 'jual', ["janji: ajJanjiAntar(s.antar, psJanji && psJanji.tanggalKirim, w.tanggal).tanggal"]),
-    ('akses.js: cermin rules v24', 'akses', ["export const BACA_BEN_JANJI = ['pesananPemasok'];", "export const KOLOM_JANJI_PEMASOK = ['janjiTanggal', 'janjiRiwayat'];", "if (x.koleksi === 'pesananPemasok' && (P !== 'ben' ||"]),
+    ('akses.js: cermin rules v24', 'akses', ["export const BACA_BEN_JANJI = ['pesananPemasok'];", "export const KOLOM_JANJI_PEMASOK = ['janjiTanggal', 'janjiRiwayat'];", "if (x.koleksi === 'pesananPemasok' && (P !== 'penjagaLaci' ||"]),
     ('rules v24: blok pesananPemasok dipecah + stafJanjiPemasok', 'rules', ['ATURAN FIRESTORE v24 FINAL', "      allow update: if owner() || stafJanjiPemasok(['ben']);", 'function stafJanjiPemasok(peranBoleh)']),
     ('docs/uji-rules-v24.md ada', 'dok24', ['## Wajib owner (3 kasus', '★I19']),
     ('bundel_baru: janji-logika ikut otomatis', 'bundel', ["JN_MODUL = 'baru/js/layar/janji-logika.js'"]),

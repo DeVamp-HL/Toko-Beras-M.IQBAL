@@ -540,7 +540,7 @@ try {
   ketik('karungGratisHarian', '3'); var st = aksi('simpanAtur');
   var dok = [].concat.apply([], TULIS).filter(function (x) { return x.koleksi === 'aturanToko' && String(x.data.id) === 'peran'; })[0];
   ok('MENU: ketik 3 → SIMPAN ATURAN menulis aturanToko/peran.karungGratisHarian = 3 (setelan lain ikut utuh), lalu ngAtur().karungGratis = 3 — angka yang dibaca layar Jual & penjaga kiriman',
-    st === 'ok' && !!dok && dok.data.karungGratisHarian === 3 && dok.data.jatahBen !== undefined && NGL.ngAtur().karungGratis === 3, J([st, dok && dok.data.karungGratisHarian, NGL.ngAtur().karungGratis, TULIS.length]));
+    st === 'ok' && !!dok && dok.data.karungGratisHarian === 3 && dok.data.jatahPenjagaLaci !== undefined && NGL.ngAtur().karungGratis === 3, J([st, dok && dok.data.karungGratisHarian, NGL.ngAtur().karungGratis, TULIS.length]));
   var h2 = A.__html || '';
   ok('MENU: sesudah simpan, ringkasan pintu Atur menyebut "karung bekas gratis 3 lembar/hari"', pintu(h2).indexOf('karung bekas gratis 3 lembar/hari') >= 0, pintu(h2).slice(0, 600));
   aksi('bukaAtur'); ketik('karungGratisHarian', '0'); aksi('simpanAtur'); var h3 = A.__html || '';

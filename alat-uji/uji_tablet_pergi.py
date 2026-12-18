@@ -63,7 +63,7 @@ var OWNER = { jenis: 'owner', nama: 'Owner', uid: 'uOwner' }; var TAB = { jenis:
 // ---- 1 · Hak tablet per peran
 ok('hak tablet bawaan: semua MATI untuk Penjaga laci & Karyawan', S_HAK().every(function (x) { return !ssHakTablet('ben', x) && !ssHakTablet('karyawan', x); }), J(S_HAK()));
 var rH = susunHakTablet('ben', 'harga', true, W); terap(rH);
-ok('menyalakan Harga & Pemasok untuk Penjaga laci = aturanToko/peran.hakTablet.ben.harga; Karyawan tetap mati', !rH.tolak && ssHakTablet('ben', 'harga') && !ssHakTablet('karyawan', 'harga') && rH.dokumen[0].data.id === 'peran', J(rH));
+ok('menyalakan Harga & Pemasok untuk Penjaga laci = aturanToko/peran.hakTablet.penjagaLaci.harga; Karyawan tetap mati', !rH.tolak && ssHakTablet('ben', 'harga') && !ssHakTablet('karyawan', 'harga') && rH.dokumen[0].data.id === 'peran', J(rH));
 ok('foto nota & catat harga beli hanya Penjaga laci (Karyawan ditolak)', !!susunHakTablet('karyawan', 'fotoNota', true, W).tolak && !!susunHakTablet('karyawan', 'catatHargaBeli', true, W).tolak);
 var rF = susunHakTablet('ben', 'fotoNota', true, W);
 ok('menyalakan foto nota menulis aksesAkun.hakFotoNota = true untuk akun Penjaga laci SAJA (server membuka fotoBon per akun)', rF.dokumen.filter(function (d) { return d.koleksi === 'aksesAkun'; }).map(function (d) { return d.data.uid + ':' + d.data.hakFotoNota; }).join(',') === 'uTab:true', J(rF.dokumen));
@@ -71,7 +71,7 @@ terap(rF);
 // owner 3 Des 2026: serah terima laci saat ganti jaga bisa dimatikan — bawaan MATI; menyalakan menulis aturanToko/peran.serahLaci, hak tablet tetap terbawa
 var sl0 = ssSerahLaci(); var rSL = susunSerahLaci(true, W); terap(rSL); var sl1 = ssSerahLaci(); var rSL0 = susunSerahLaci(false, W);
 ok('serah terima laci: bawaan MATI; dinyalakan = aturanToko/peran.serahLaci true dengan hak tablet lama tetap terbawa; dimatikan lagi = false',
-  sl0 === false && !rSL.tolak && sl1 === true && rSL.dokumen[0].data.id === 'peran' && rSL.dokumen[0].data.serahLaci === true && rSL.dokumen[0].data.hakTablet.ben.harga === true && rSL0.dokumen[0].data.serahLaci === false,
+  sl0 === false && !rSL.tolak && sl1 === true && rSL.dokumen[0].data.id === 'peran' && rSL.dokumen[0].data.serahLaci === true && rSL.dokumen[0].data.hakTablet.penjagaLaci.harga === true && rSL0.dokumen[0].data.serahLaci === false,
   J([sl0, rSL.dokumen && rSL.dokumen[0].data, sl1]));
 terap(rSL0);
 ok('setelan peran lain dibawa utuh saat hak diputar (orang di tablet, jatah nego, hak harga)', ssHakTablet('ben', 'harga') && ssHakTablet('ben', 'fotoNota') && J(ssAtur('peran').operator) === J({}));
@@ -90,7 +90,7 @@ var jg = { id: 'jg-1', tanggal: '2026-09-19', jam: '07:05', pada: 'x', nama: 'Pa
 ok('absen jaga sah: kolom terbatas, jam JJ:MM, peran ben/karyawan; kolom lain / peran owner ditolak', jagaSah(jg) && !jagaSah(Object.assign({}, jg, { omzet: 1 })) && !jagaSah(Object.assign({}, jg, { peran: 'owner' })) && !jagaSah(Object.assign({}, jg, { jam: '7:05' })) && !jagaSah(Object.assign({}, jg, { nama: '' })));
 var bk = { id: 'fbk-1', tugasId: '9001', tanggal: '2026-09-19', jam: '10:00', jenis: 'image/jpeg', base64: 'QUJD', byte: 3, lebar: 10, tinggi: 10 };
 ok('foto bukti sah: menunjuk tugas, gambar jpeg/png/webp ≤ 960.000 huruf; tanpa tugas / jenis lain / kolom lain ditolak', buktiSah(bk) && !buktiSah(Object.assign({}, bk, { tugasId: '' })) && !buktiSah(Object.assign({}, bk, { jenis: 'text/html' })) && !buktiSah(Object.assign({}, bk, { idBon: 'b1' })) && !buktiSah(Object.assign({}, bk, { base64: new Array(960002).join('a') })));
-ok('tablet boleh MEMBUAT jagaLog & fotoBukti (ben & karyawan), tidak membacanya (bukan pendengar staf)', BUAT_STAF.jagaLog.join() === 'ben,karyawan' && BUAT_STAF.fotoBukti.join() === 'ben,karyawan' && pendengarPeran(TAB).every(function (p) { return p.nama !== 'jagaLog' && p.nama !== 'fotoBukti'; }));
+ok('tablet boleh MEMBUAT jagaLog & fotoBukti (ben & karyawan), tidak membacanya (bukan pendengar staf)', BUAT_STAF.jagaLog.join() === 'penjagaLaci,karyawan' && BUAT_STAF.fotoBukti.join() === 'penjagaLaci,karyawan' && pendengarPeran(TAB).every(function (p) { return p.nama !== 'jagaLog' && p.nama !== 'fotoBukti'; }));
 
 // ---- 3 · putusan owner atas usul tablet
 var kunciApex = 'IR64 Apex|S', kunciAngsa = 'Angsa|S';   // baris katalog per kg (harga-logika: merk|S)

@@ -5,13 +5,13 @@
 // jaga?" sesudah 5 menit tidak disentuh; modal boleh tersimpan di tablet asal tidak tampil di layar staf; owner di tablet jualan saja pakai PIN — urusan
 // owner (uang, harga, laporan) tetap di HP/Mac owner.
 //
-// Tempat: aturanToko/peran.operator = { <id>: { nama, peran: 'ben'|'karyawan', aktif, garam, acak, iterasi, dibuat, diubah } } — dokumen yang SUDAH dibaca
+// Tempat: aturanToko/peran.operator = { <id>: { nama, peran: 'penjagaLaci'|'karyawan' (data lama 'ben' dibaca lewat peranKanon), aktif, garam, acak, iterasi, dibuat, diubah } } — dokumen yang SUDAH dibaca
 // akun staf (rules v7 aturanToko 'peran') dan hanya ditulis owner. Tanpa ubahan rules.
 // Orang yang jaga menggantikan NAMA akun tablet (oleh / diubahOleh di tiap catatan, pemegang di denyut) dan PERAN LAYAR-nya (kisi SS2); uid tetap uid
 // akun tablet (rules jujur()), server tetap menegakkan peran akun tablet. Peran orang tidak pernah lebih tinggi dari peran akun tablet.
 // PIN = siapa yang mencatat, BUKAN pengaman data: sandi akun tablet yang menjaga data toko. Disimpan sebagai PBKDF2-SHA256 (garam acak per orang).
 import { ssAtur, susunAturSistem, SS_MAKS_ORANG_TABLET } from './sistem-logika.js';
-import { PERAN_BUKAN_OWNER, NAMA_PERAN, bisaBekerja } from '../data/akses.js';
+import { PERAN_BUKAN_OWNER, NAMA_PERAN, bisaBekerja, peranKanon } from '../data/akses.js';
 
 export const TB_BATAS_SALAH = 5;                    // owner 16 Nov
 export const TB_LAMA_KUNCI_MS = 5 * 60 * 1000;      // owner 16 Nov
@@ -26,8 +26,8 @@ const tbTeks = (v) => String(v === undefined || v === null ? '' : v).trim();
 /** Daftar orang di tablet, urut nama. peta = aturanToko/peran.operator (kosong = dari cache: ssAtur('peran')). */
 export function tbDaftar(peta) {
   const P = peta === undefined ? (ssAtur('peran').operator || {}) : (peta || {});
-  return Object.keys(P).map((id) => { const o = P[id] || {}; return { id, nama: tbTeks(o.nama), peran: PERAN_BUKAN_OWNER.indexOf(o.peran) >= 0 ? o.peran : 'karyawan',
-    namaPeran: NAMA_PERAN[o.peran] || 'Karyawan', aktif: o.aktif !== false, garam: tbTeks(o.garam), acak: tbTeks(o.acak), iterasi: Number(o.iterasi) || TB_ITERASI,
+  return Object.keys(P).map((id) => { const o = P[id] || {}; const pr = peranKanon(o.peran); return { id, nama: tbTeks(o.nama), peran: PERAN_BUKAN_OWNER.indexOf(pr) >= 0 ? pr : 'karyawan',
+    namaPeran: NAMA_PERAN[pr] || 'Karyawan', aktif: o.aktif !== false, garam: tbTeks(o.garam), acak: tbTeks(o.acak), iterasi: Number(o.iterasi) || TB_ITERASI,
     dibuat: tbTeks(o.dibuat), diubah: tbTeks(o.diubah) }; })
     .filter((o) => o.nama).sort((a, b) => a.nama.localeCompare(b.nama, 'id'));
 }
@@ -45,7 +45,7 @@ export function tbKeadaan(akun, daftar, siap) {
 /** Akun yang dipakai layar & penulis selagi orang `op` jaga: nama & peran orang itu, uid/email akun tablet. Peran tidak pernah melebihi akun tablet. */
 export function tbEfektif(akun, op) {
   if (!akun || !op) return akun;
-  const peran = akun.peran === 'karyawan' ? 'karyawan' : op.peran;
+  const peran = peranKanon(akun.peran) === 'karyawan' ? 'karyawan' : peranKanon(op.peran);
   return Object.assign({}, akun, { nama: op.nama, peran, operatorId: op.id, akunNama: akun.nama });
 }
 /** Akun tablet yang menunggu orang (gerbang 'pilih' / 'muat'): TIDAK bisa bekerja → tirai menutup layar, isian tidak dibuang. */
@@ -129,10 +129,10 @@ const tbIdBaru = (w) => 'o' + (Date.parse(w.kini) || Date.now()).toString(36) + 
 
 /** Tambah orang: isi = { nama, peran, pin, pin2 }. alat = { subtle, acak } (uji). Kembali { dokumen, patch } | { tolak }. */
 export async function tbSusunTambah(isi, w, alat) {
-  const A = alat || {}; const peta = tbSalinPeta(); const i = isi || {};
+  const A = alat || {}; const peta = tbSalinPeta(); const i = Object.assign({}, isi || {});
   if (Object.keys(peta).length >= TB_MAKS_ORANG) return { tolak: 'Paling banyak ' + TB_MAKS_ORANG + ' orang di tablet' };
   const tn = tbNamaSah(i.nama, peta, null); if (tn) return { tolak: tn };
-  if (PERAN_BUKAN_OWNER.indexOf(i.peran) < 0) return { tolak: 'Pilih perannya: ' + TB_PERAN.map((p) => p.nama).join(' atau ') };
+  i.peran = peranKanon(i.peran); if (PERAN_BUKAN_OWNER.indexOf(i.peran) < 0) return { tolak: 'Pilih perannya: ' + TB_PERAN.map((p) => p.nama).join(' atau ') };
   const tp = tbPinSah(i.pin); if (tp) return { tolak: tp }; if (String(i.pin) !== String(i.pin2)) return { tolak: 'PIN kedua tidak sama dengan yang pertama' };
   const garam = tbGaram(A.acak); const acak = await tbTurunkan(String(i.pin), garam, TB_ITERASI, A.subtle);
   const id = A.id || tbIdBaru(w); peta[id] = { nama: tbTeks(i.nama), peran: i.peran, aktif: true, garam, acak, iterasi: TB_ITERASI, dibuat: w.kini, diubah: w.kini };
@@ -152,7 +152,8 @@ export function tbSusunAktif(id, aktif, w) {
   return tbSimpan(peta, w, o.nama + (aktif ? ' aktif lagi di tablet' : ' diliburkan — tidak bisa masuk di tablet sampai diaktifkan lagi'));
 }
 /** Ubah peran (owner). */
-export function tbSusunPeran(id, peran, w) {
+export function tbSusunPeran(id, peran0, w) {
+  const peran = peranKanon(peran0);
   const peta = tbSalinPeta(); const o = peta[id]; if (!o) return { tolak: 'Orang ini tidak ada di daftar' };
   if (PERAN_BUKAN_OWNER.indexOf(peran) < 0) return { tolak: 'Peran tidak dikenal' };
   o.peran = peran; o.diubah = w.kini; return tbSimpan(peta, w, o.nama + ' kini ' + (NAMA_PERAN[peran] || peran) + ' di tablet');

@@ -195,7 +195,7 @@ def periksa_statis(t):
     R = t[RULES]; rata = lambda s: re.sub(r'\s+', ' ', s)
     tanpa = re.sub(r'//[^\n]*', '', R)
     ok('rules v14: stafBacaUang() = masuk() + bacaUangDari(akun()); bacaUangDari = aktif + peran ben + bacaUang (default false)',
-       'function stafBacaUang() { return masuk() && bacaUangDari(akun()); }' in tanpa and "function bacaUangDari(a) { return a.aktif == true && a.peran == 'ben' && a.get('bacaUang', false) == true; }" in tanpa)
+       'function stafBacaUang() { return masuk() && bacaUangDari(akun()); }' in tanpa and "function bacaUangDari(a) { return a.aktif == true && peranTermasuk(a.peran, ['ben']) && a.get('bacaUang', false) == true; }" in tanpa)   # v32: alias id jabatan
     blok = dict((m.group(1), m.group(2)) for m in re.finditer(r'\n    match /(\w+)/\{\w+\} \{\n(.*?)\n    \}', tanpa, re.S))
     dibuka = sorted(n for n, b in blok.items() if re.search(r'allow read: if owner\(\) \|\| stafBacaUang\(\);', b))
     m = re.search(r"export const BACA_UANG = \[([^\]]*)\];", t[AK]); baca_uang = sorted(re.findall(r"'(\w+)'", m.group(1))) if m else []
@@ -314,7 +314,7 @@ def main():
             ('cabut semua pendengar lupa data uang', FB, F.replace('  cabutUang(false);\n  _pendengarKoleksi.forEach(', '  _pendengarKoleksi.forEach(')),
             ('app tidak menyegarkan data uang saat data / status berubah', APP, AP.replace('  fb.dengarkanStatus(() => segarkanUang());', '')),
             ('Menu menggambar kartu tanpa gerbang', MN, M.replace('${RT.rtTampil(akunM) || intipNyala() ? kartuRingkas(', '${true ? kartuRingkas(')),
-            ('rules: tanda dibaca untuk karyawan juga (peran tidak dinilai)', RULES, RU.replace("a.aktif == true && a.peran == 'ben' && a.get('bacaUang', false) == true", "a.aktif == true && a.get('bacaUang', false) == true")),
+            ('rules: tanda dibaca untuk karyawan juga (peran tidak dinilai)', RULES, RU.replace("a.aktif == true && peranTermasuk(a.peran, ['ben']) && a.get('bacaUang', false) == true", "a.aktif == true && a.get('bacaUang', false) == true")),
             ('rules: satu koleksi uang terbuka TULIS untuk akun bertanda', RULES, RU.replace("    match /pindahUang/{id} {\n      allow read: if owner() || stafBacaUang();\n      allow create: if owner() && tglBaru('tanggal');", "    match /pindahUang/{id} {\n      allow read: if owner() || stafBacaUang();\n      allow create: if (owner() || stafBacaUang()) && tglBaru('tanggal');")),
             ('rules: koleksi uang yang dibaca beda dengan akses.js', RULES, RU.replace("    match /tutupHari/{id} {\n      allow read: if owner() || stafBacaUang();", "    match /tutupHari/{id} {\n      allow read: if owner();")),
         ]

@@ -14,7 +14,7 @@ import { cacheMentah, ambilPenjualan, ambilHargaKemasan, ambilHargaLiteran, peta
 import { NEGO_LANTAI, kunciKemasan, hargaKarungUtuh, cariHargaKarungPerKg } from '../mesin/pembantu.js';
 import { RP } from '../inti/format.js';
 // owner 23 Nov 2026: bonus +1 staf masuk jatah nego — rumus batasnya satu dengan penjaga kiriman
-import { bonusDalamBatas } from '../data/akses.js';
+import { bonusDalamBatas, peranDokKanon, peranKanon } from '../data/akses.js';
 // paket 8 Des: bonus bebas — rumus satu dengan penjaga kiriman
 import { bonusBaris } from '../inti/format.js';
 // owner 10 Des 2026: batas karung bekas gratis per hari (setelan owner di dokumen yang sama dengan jatah nego)
@@ -23,7 +23,7 @@ import { batasKarungGratis } from '../inti/format.js';
 import { htHarga, htKgBarang } from './harga-tingkat-logika.js';
 
 // owner 7 Okt: bawaan = angka rancangan JS2 (owner 100 tetap, Ben 50, karyawan giliran 0, owner boleh di bawah modal dengan alasan, langkah Rp500)
-export const NG_BAWAAN = { ben: 50, karyawan: 0, langkah: 500, bawahModal: ['owner'], naikCepat: [5000, 10000], karungGratis: 5, sisaSetengah: 20 };   // sisaSetengah: owner 15 Des 2026, kg   // naikCepat: owner 5 Des 2026, Rp per karung 50 kg
+export const NG_BAWAAN = { penjagaLaci: 50, karyawan: 0, langkah: 500, bawahModal: ['owner'], naikCepat: [5000, 10000], karungGratis: 5, sisaSetengah: 20 };   // sisaSetengah: owner 15 Des 2026, kg   // naikCepat: owner 5 Des 2026, Rp per karung 50 kg
 // karungGratis (owner 10 Des 2026): lembar karung bekas gratis per hari, seluruh toko — angka SAMA dengan KARUNG_GRATIS_BAWAAN (inti/format.js, dijaga
 // uji_karung_bekas_gratis.py); ditulis angka di sini karena konstanta modul lain belum tentu terbaca saat bundel uji memuat baris ini
 export const NG_JATAH_OWNER = 100;
@@ -40,10 +40,10 @@ const ngPersen = (v, cadang) => { const n = Number(v); return v !== undefined &&
 const ngOwner = (akun) => !akun || akun.jenis === 'owner';
 /** Setelan nego yang berlaku: dokumen aturanToko/peran (Menu › Sistem › Peran › Atur) ditimpakan ke bawaan rancangan. */
 export function ngAtur() {
-  const d = cacheMentah('aturan').find((x) => String(x.id) === 'peran') || {};
+  const d = peranDokKanon(cacheMentah('aturan').find((x) => String(x.id) === 'peran')) || {};   // v32: id peran lama (ben, jatahBen) dibaca sebagai id jabatan
   const jatahAkun = {};
   if (d.jatahAkun && typeof d.jatahAkun === 'object') Object.keys(d.jatahAkun).forEach((u) => { const n = ngPersen(d.jatahAkun[u], null); if (n !== null) jatahAkun[u] = n; });
-  return { jatah: { owner: NG_JATAH_OWNER, ben: ngPersen(d.jatahBen, NG_BAWAAN.ben), karyawan: ngPersen(d.jatahKaryawan, NG_BAWAAN.karyawan) }, jatahAkun,
+  return { jatah: { owner: NG_JATAH_OWNER, penjagaLaci: ngPersen(d.jatahPenjagaLaci, NG_BAWAAN.penjagaLaci), karyawan: ngPersen(d.jatahKaryawan, NG_BAWAAN.karyawan) }, jatahAkun,
     bawahModal: Array.isArray(d.bawahModal) ? d.bawahModal.map(String) : NG_BAWAAN.bawahModal.slice(),
     langkah: Number(d.langkahNego) > 0 ? Math.round(Number(d.langkahNego)) : NG_BAWAAN.langkah,
     karungGratis: batasKarungGratis(d),   // owner 10 Des 2026: karung bekas gratis per hari, seluruh toko (0 = staf tidak boleh)
@@ -66,12 +66,12 @@ export function ngNaikCepat(trx, A0) {
 export function ngJatah(akun, A) {
   const a = A || ngAtur(); if (ngOwner(akun)) return NG_JATAH_OWNER;
   const u = String(akun.uid || ''); if (u && a.jatahAkun[u] !== undefined) return a.jatahAkun[u];
-  return a.jatah[akun.peran] !== undefined ? a.jatah[akun.peran] : 0;
+  const pr = peranKanon(akun.peran); return a.jatah[pr] !== undefined ? a.jatah[pr] : 0;
 }
 /** Boleh menjual di bawah modal (dengan alasan)? Daftar setelan: 'owner', id peran, atau 'uid:<uid>'. */
 export function ngBolehBawahModal(akun, A) {
   const L = (A || ngAtur()).bawahModal;
-  return ngOwner(akun) ? L.indexOf('owner') >= 0 : L.indexOf('uid:' + String(akun.uid || '')) >= 0 || L.indexOf(String(akun.peran || '')) >= 0;
+  return ngOwner(akun) ? L.indexOf('owner') >= 0 : L.indexOf('uid:' + String(akun.uid || '')) >= 0 || L.indexOf(String(peranKanon(akun.peran) || '')) >= 0;
 }
 const ngNama = (akun) => (ngOwner(akun) ? 'owner' : String(akun.nama || 'akun ini'));
 /** Modal per satuan BAYAR (modal baris ÷ satuan yang dibayar pembeli). Kemasan berbonus: modal unit bonus ikut ditanggung unit yang dibayar — tinjauan 7 Okt:

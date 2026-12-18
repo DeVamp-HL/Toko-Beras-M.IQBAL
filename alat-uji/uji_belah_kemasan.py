@@ -443,7 +443,8 @@ def periksa_rules_tablet(staf, rules_teks, rules_lama):
         x = staf.get(peran)
         if not x or not x.get('dokumen'): salah.append('RULES: adukan belah ' + peran + ' tidak terbentuk'); continue
         if not any(d['koleksi'] == 'stokBahanKemasan' and d['data'].get('tipe') == 'kembali' for d in x['dokumen']): salah.append('RULES: adukan ' + peran + ' tanpa kantong kembali'); continue
-        db = {'aksesAkun/' + x['uid']: {'uid': x['uid'], 'nama': peran.upper() + ' CONTOH', 'email': x['email'], 'peran': x['peran'], 'aktif': True}}
+        # v32: akun.peran di aplikasi = id jabatan (peranKanon); dokumen aksesAkun di server tetap 'ben' sampai owner merapikan (fase 2) — v29/v30 hanya mengenal 'ben'
+        db = {'aksesAkun/' + x['uid']: {'uid': x['uid'], 'nama': peran.upper() + ' CONTOH', 'email': x['email'], 'peran': 'ben' if x['peran'] == 'penjagaLaci' else x['peran'], 'aktif': True}}
         for d in x['dokumen']:
             h = R.nilai('create', d['koleksi'], str(d['data'].get('id')), auth={'uid': x['uid'], 'email': x['email']}, data=d['data'], sebelum=db, jam=jam)
             if h.boleh: lulus += 1
@@ -457,7 +458,7 @@ def periksa_rules_tablet(staf, rules_teks, rules_lama):
     for kunci, kal in (('literan', 'kantong kembali staf di buku literan (paper bag / karung bekas)'), ('jenisBebas', 'kantong kembali staf berjenis bukan kantong kemasan')):
         x = staf.get(kunci)
         if not x or not x.get('dokumen'): salah.append('RULES: dokumen uji %s dari tablet tidak terbentuk' % kunci); continue
-        db = {'aksesAkun/' + x['uid']: {'uid': x['uid'], 'nama': 'BEN CONTOH', 'email': x['email'], 'peran': x['peran'], 'aktif': True}}
+        db = {'aksesAkun/' + x['uid']: {'uid': x['uid'], 'nama': 'BEN CONTOH', 'email': x['email'], 'peran': 'ben' if x['peran'] == 'penjagaLaci' else x['peran'], 'aktif': True}}   # v32: aksesAkun server tetap ben sampai fase 2
         for d in x['dokumen']:
             for nama_r, Rx in (('v30', R), ('v29', R29)):
                 h = Rx.nilai('create', d['koleksi'], str(d['data'].get('id')), auth={'uid': x['uid'], 'email': x['email']}, data=d['data'], sebelum=db, jam=jam)
@@ -467,7 +468,7 @@ def periksa_rules_tablet(staf, rules_teks, rules_lama):
     x = staf.get('setengah')
     if not x or not x.get('dokumen'): salah.append('RULES: pemecah ½ karung dari tablet tidak terbentuk')
     else:
-        db = {'aksesAkun/' + x['uid']: {'uid': x['uid'], 'nama': 'BEN CONTOH', 'email': x['email'], 'peran': x['peran'], 'aktif': True}}
+        db = {'aksesAkun/' + x['uid']: {'uid': x['uid'], 'nama': 'BEN CONTOH', 'email': x['email'], 'peran': 'ben' if x['peran'] == 'penjagaLaci' else x['peran'], 'aktif': True}}   # v32: aksesAkun server tetap ben sampai fase 2
         for d in x['dokumen']:
             for nama_r, Rx in (('v30', R), ('v29', R29)):
                 h = Rx.nilai('create', d['koleksi'], str(d['data'].get('id')), auth={'uid': x['uid'], 'email': x['email']}, data=d['data'], sebelum=db, jam=jam)

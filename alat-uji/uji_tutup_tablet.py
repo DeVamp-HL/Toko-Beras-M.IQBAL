@@ -291,7 +291,7 @@ def periksa_statis(t):
     ok('logika & panel tablet tidak menulis sendiri (hanya menyusun; tulis lewat penulis layar)', not re.search(r'tulisDokumen|setDoc|writeBatch|import .*firebase', t[HLL] + t[HLP]))
     M = t[MN]
     ok('Menu akun tablet: kartu Tutup hari untuk Penjaga laci (hlTampil) + aksinya', "${hlTampil(akunM) ? kartuTutupTablet(s, { akun: akunM, kini: kini() }) : ''}" in M and "aksiTutupTablet({ set, st, tulis, akun: opsi.akun, waktu })" in M)
-    ok('kartu tablet hanya untuk Penjaga laci yang kisi hitungLaci-nya bukan "tidak"', "akun.peran === 'ben' && hakAkun(akun, 'hitungLaci') !== 'tidak'" in t[HLP])
+    ok('kartu tablet hanya untuk Penjaga laci yang kisi hitungLaci-nya bukan "tidak"', "peranKanon(akun.peran) === 'penjagaLaci' && hakAkun(akun, 'hitungLaci') !== 'tidak'" in t[HLP])
     U = t[UG]
     ok('Uang › Tutup hari: hitungan tablet di blok laci & di lembar yang sudah tertutup (tutup ulang)', "const laci = h`<div>${pitaHitungTablet(s, d, H, false)}" in U and "${pitaHitungTablet(s, d, H, true)}" in U and 'data-aksi="tdHlPakai"' in U and 'data-aksi="tdHlTolakBuka"' in U)
     ok('Uang › Uang keluar: pita hitungan laci menunggu → buka Tutup hari', 'data-k="hl-pita"' in U and 'data-aksi="tdHlKeTutup"' in U)
@@ -329,7 +329,7 @@ def main():
             ('hitungan bertanggal tulis, bukan hari yang ditutup', HLL, L.replace("tanggal: H.iso, jam: w.jam, tanggalTulis: w.tanggal", "tanggal: w.tanggal, jam: w.jam, tanggalTulis: w.tanggal")),
             ('Ben tidak memindah tapi amankan dianggap beres', HLL, L.replace("amankan: b.amankan > 0 ? 'beres' : 'lewat'", "amankan: 'beres'")),
             ('karyawan boleh mengirim hitungan (penjaga kiriman)', AK, A.replace("if (P !== 'ben' || (hak.hitungLaci || 'tidak') === 'tidak'", "if ((hak.hitungLaci || 'tidak') === 'tidak'")),
-            ('akun tablet tidak mendengar setelan tutup hari', AK, A.replace(".concat(akun.peran === 'ben' ? (DOK_BEN[n] || []).concat(DOK_BEN_PATUH[n] || []) : [])", ".concat(akun.peran === 'ben' ? (DOK_BEN_PATUH[n] || []) : [])")),   # v22: DOK_BEN (tutup hari) hilang, kalender tetap
+            ('akun tablet tidak mendengar setelan tutup hari', AK, A.replace(".concat(pj ? (DOK_BEN[n] || []).concat(DOK_BEN_PATUH[n] || []) : [])", ".concat(pj ? (DOK_BEN_PATUH[n] || []) : [])")),   # v22: DOK_BEN (tutup hari) hilang, kalender tetap
             # paket A (TH-4, TH-5, TH-6)
             ('TH-4: amankan dari tablet mengikuti status langkah (pindah uang tidak ditulis, titik laci kelebihan)', TDL, T.replace("const st = amankanKunci ? Object.assign({}, D.status || {}, { amankan: 'beres' }) : (D.status || {});", "const st = D.status || {};")),
             ('TH-5: tutup ulang menghapus penyesuaian timbang tanpa syarat', TDL, T.replace("if (x.dariTutup !== iso || !ditimbangUlang[x.merk]) return;", "if (x.dariTutup !== iso) return;")),
