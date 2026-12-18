@@ -328,7 +328,7 @@ def main():
             ('amankan ditebak walau setelan owner tak terbaca', HLL, L.replace("const amankanBisa = A.dariOwner;", "const amankanBisa = true;")),
             ('hitungan bertanggal tulis, bukan hari yang ditutup', HLL, L.replace("tanggal: H.iso, jam: w.jam, tanggalTulis: w.tanggal", "tanggal: w.tanggal, jam: w.jam, tanggalTulis: w.tanggal")),
             ('Ben tidak memindah tapi amankan dianggap beres', HLL, L.replace("amankan: b.amankan > 0 ? 'beres' : 'lewat'", "amankan: 'beres'")),
-            ('karyawan boleh mengirim hitungan (penjaga kiriman)', AK, A.replace("if (P !== 'ben' || (hak.hitungLaci || 'tidak') === 'tidak'", "if ((hak.hitungLaci || 'tidak') === 'tidak'")),
+            ('karyawan boleh mengirim hitungan (penjaga kiriman)', AK, A.replace("if (P !== 'penjagaLaci' || (hak.hitungLaci || 'tidak') === 'tidak'", "if ((hak.hitungLaci || 'tidak') === 'tidak'")),
             ('akun tablet tidak mendengar setelan tutup hari', AK, A.replace(".concat(pj ? (DOK_BEN[n] || []).concat(DOK_BEN_PATUH[n] || []) : [])", ".concat(pj ? (DOK_BEN_PATUH[n] || []) : [])")),   # v22: DOK_BEN (tutup hari) hilang, kalender tetap
             # paket A (TH-4, TH-5, TH-6)
             ('TH-4: amankan dari tablet mengikuti status langkah (pindah uang tidak ditulis, titik laci kelebihan)', TDL, T.replace("const st = amankanKunci ? Object.assign({}, D.status || {}, { amankan: 'beres' }) : (D.status || {});", "const st = D.status || {};")),

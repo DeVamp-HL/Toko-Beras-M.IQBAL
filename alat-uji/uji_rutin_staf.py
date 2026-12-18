@@ -333,7 +333,7 @@ RUSAK = [
     ('TS-1: kalimat "Semua tugas beres" walau ada galat', TS, "const kalimat = galat.length ? (ringkas ? ringkas + ' · ' : '') + galat.length + ' bagian tidak terbaca — buka ulang / kabari owner' : ringkas || 'Semua tugas beres — selamat jualan';",
      "const kalimat = ringkas || 'Semua tugas beres — selamat jualan';"),
     ('TS-1: pita tidak awas karena galat', TS, "awas: out.some((x) => x.awas || x.galat)", "awas: out.some((x) => x.awas && !x.galat)"),
-    ('owner ikut mendarat', TS, "export const tsMendarat = (akun) => !!akun && akun.jenis === 'aktif' && (akun.peran === 'ben' || akun.peran === 'karyawan');", "export const tsMendarat = (akun) => !!akun;"),
+    ('owner ikut mendarat', TS, "export const tsMendarat = (akun) => !!akun && akun.jenis === 'aktif' && (peranKanon(akun.peran) === 'penjagaLaci' || akun.peran === 'karyawan');", "export const tsMendarat = (akun) => !!akun;"),
     ('karyawan tidak mendengar rutinCek', AK, "  BACA_RUTIN.forEach((n) => out.push({ nama: n }));   // v25: rutinCek (ben & karyawan)\n", ""),
     ('karyawan tidak mendengar aturanToko/rutin', AK, ".concat(DOK_STAF_RUTIN[n] || []) }));", " }));"),
     ('penjaga kiriman rutinCek hilang', AK, "      if (x.koleksi === 'rutinCek' && !cekRutinSah(d)) return { tolak: 'Bentuk centang rutin tidak sah — buka lagi daftarnya' };\n", ""),

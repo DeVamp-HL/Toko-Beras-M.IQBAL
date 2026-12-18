@@ -335,7 +335,7 @@ def jalan_hak_tablet(ganti=None):
 
 
 RUSAK_HAK = [
-    ('rules: staf hanya boleh nota bernilai (hargaTotal > 0)', [("&& (string(d.get('caraBayar', '')).lower() != 'kredit' || a.peran in peranKredit);\n    }", "&& (string(d.get('caraBayar', '')).lower() != 'kredit' || a.peran in peranKredit) && d.get('hargaTotal', 0) > 0;\n    }")]),
+    ('rules: staf hanya boleh nota bernilai (hargaTotal > 0)', [("&& (string(d.get('caraBayar', '')).lower() != 'kredit' || peranTermasuk(a.peran, peranKredit));\n    }", "&& (string(d.get('caraBayar', '')).lower() != 'kredit' || a.peran in peranKredit) && d.get('hargaTotal', 0) > 0;\n    }")]),
     ('rules: kolom wadahGratis dilarang di nota staf', [("&& !d.keys().hasAny(['dibatalkan', 'dikoreksiOleh', 'dikoreksiPada', 'dibatalkanPada', 'namaDihapus'])", "&& !d.keys().hasAny(['dibatalkan', 'dikoreksiOleh', 'dikoreksiPada', 'dibatalkanPada', 'namaDihapus', 'wadahGratis'])")]),
     ('rules: staf tidak boleh memakai karung bekas (stokBahanLiteran pakai)', [("pintuTulis('stokBahanLiteran', id, bulanDok(request.resource.data, 'tanggal'))) || (stafBuatTipe(['ben', 'karyawan'], 'pakai')", "pintuTulis('stokBahanLiteran', id, bulanDok(request.resource.data, 'tanggal'))) || (false")]),
     ('rules: karyawan tidak boleh mencatat nota', [("(stafBuatJual(['ben', 'karyawan'], ['ben']) && tglStaf('tanggal'))", "(stafBuatJual(['ben'], ['ben']) && tglStaf('tanggal'))")]),
@@ -659,7 +659,7 @@ RUSAK_APP = [
     ('app.js: setelSumberHak tanpa karungGratis', [(", { karungGratis: { batas: ngAtur().karungGratis, sudah: lembarGratisTercatat } }", "")]),
     ('app.js: batas karung gratis dibaca dari kolom yang salah', [("batas: ngAtur().karungGratis, sudah", "batas: ngAtur().karungGratisHarian, sudah")]),
     ('app.js: hitungan tercatat bukan fungsi per tanggal', [("sudah: lembarGratisTercatat }", "sudah: 0 }")]),
-    ('app.js: kisi peran tidak ikut (hak cuma jatah)', [("Object.assign({}, (ssAtur('peran').hak || {})[a.peran] || {}, { jatahNego: ngJatah(a) }", "Object.assign({}, { jatahNego: ngJatah(a) }")]),
+    ('app.js: kisi peran tidak ikut (hak cuma jatah)', [("Object.assign({}, (ssAtur('peran').hak || {})[peranKanon(a.peran)] || {}, { jatahNego: ngJatah(a) }", "Object.assign({}, { jatahNego: ngJatah(a) }")]),
 ]
 
 if __name__ == '__main__':

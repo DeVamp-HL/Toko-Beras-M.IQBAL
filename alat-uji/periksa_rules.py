@@ -4455,8 +4455,8 @@ if __name__ == '__main__':
             TEKS_BEKU, TEKS_PEMBANTU = bk, pb; c = periksa(R, K, A); TEKS_BEKU = TEKS_PEMBANTU = None
             print(('BERBUNYI ' if c else 'DIAM!!   ') + nama + ' → ' + (c[0][:110] if c else '-'))
             if not c: kode = 3
-        # v19: penjaga kiriman / penyusun di halaman & berkas uji server — bentuk cek gudang berbeda dari rules / catatan ★G berkurang wajib ketahuan
-        AK0 = baca('baru/js/data/akses.js'); SL0 = baca('baru/js/layar/sistem-logika.js'); DOK19 = baca('docs/uji-rules-v19.md')
+        # v19: penjaga kiriman / penyusun di halaman & berkas uji server — bentuk cek gudang berbeda dari rules / catatan ★G berkurang wajib ketahuan   # v32: akses.js kontrol lama dibaca lewat akses_lama() (kosakata rules ≤ v31)
+        AK0 = akses_lama(baca('baru/js/data/akses.js')); SL0 = baca('baru/js/layar/sistem-logika.js'); DOK19 = baca('docs/uji-rules-v19.md')
         for nama, (akx, slx, dkx) in {'v19: penjaga kiriman membolehkan kolom nominal (beda dari rules)': (AK0.replace("export const CEK_GUDANG_KOLOM = ['id', 'tanggal',", "export const CEK_GUDANG_KOLOM = ['id', 'nominal', 'tanggal',"), None, None),
                                       'v19: periksaKiriman tidak menjaga cek gudang': (AK0.replace("if (x.koleksi === 'cekGudang' && !cekGudangSah(d))", "if (false)"), None, None),
                                       'v19: penyusun cek gudang menambah hal "atap"': (None, SL0.replace("['kutu', 'Tidak ada kutu / hama', 'kutu', '']]", "['kutu', 'Tidak ada kutu / hama', 'kutu', ''], ['atap', 'Atap', 'atap', '']]"), None),
@@ -4476,7 +4476,7 @@ if __name__ == '__main__':
             print(('BERBUNYI ' if c else 'DIAM!!   ') + nama + ' → ' + (c[0][:110] if c else '-'))
             if not c: kode = 3
         # v21: berkas uji server, salinan v20 & penjaga kiriman — catatan ★E berkurang / salinan pembanding berubah / perangkat membuka karyawan wajib ketahuan
-        DOK21 = baca('docs/uji-rules-v21.md'); V20S = baca('firestore.rules.v20'); AK21 = baca('baru/js/data/akses.js')
+        DOK21 = baca('docs/uji-rules-v21.md'); V20S = baca('firestore.rules.v20'); AK21 = akses_lama(baca('baru/js/data/akses.js'))
         for nama, (dkx, v20x, akx) in {'v21: catatan uji server kehilangan kasus ★E9': (re.sub(r'\n\| ★E9 \|[^\n]*', '', DOK21), None, None),
                                        'v21: Wajib owner tanpa ★E2': (re.sub(r'\n\| 2 \| ★E2 \|[^\n]*', '', DOK21), None, None),
                                        'v21: salinan firestore.rules.v20 sudah memuat usul banding (pembanding ikut berubah)': (None, V20S.replace("stafKabarMasuk(['ben']) || (stafHitungLaci(['ben']) && tglStaf('tanggal'));", "stafKabarMasuk(['ben']) || (stafHitungLaci(['ben']) && tglStaf('tanggal')) || stafUsulBanding(['ben']);"), None),
@@ -4487,7 +4487,7 @@ if __name__ == '__main__':
             print(('BERBUNYI ' if c else 'DIAM!!   ') + nama + ' → ' + (c[0][:110] if c else '-'))
             if not c: kode = 3
         # v28 (K34): berkas uji server, salinan v27, cermin akses.js — catatan ★PG berkurang / pembanding berubah / tablet tak mendengar / karyawan ikut mendengar wajib ketahuan
-        DOK28 = baca('docs/uji-rules-v28.md'); V27S = baca('firestore.rules.v27'); AK28 = baca('baru/js/data/akses.js')
+        DOK28 = baca('docs/uji-rules-v28.md'); V27S = baca('firestore.rules.v27'); AK28 = akses_lama(baca('baru/js/data/akses.js'))
         for nama, (dkx, v27x, akx) in {'v28: catatan uji server kehilangan kasus ★PG5': (re.sub(r'\n\| ★PG5 \|[^\n]*', '', DOK28), None, None),
                                        'v28: Wajib owner tanpa ★PG2': (re.sub(r'\n\| 2 \| ★PG2 \|[^\n]*', '', DOK28), None, None),
                                        'v28: kolom Wajib ★PG8 di docs dibalik (DITOLAK → LOLOS)': (re.sub(r'(\n\| ★PG8 \|[^\n]*?\| )DITOLAK( \|)', r'\1LOLOS\2', DOK28), None, None),
@@ -4496,7 +4496,7 @@ if __name__ == '__main__':
                                        'v28: pendengar pengingat tidak dipasang di pendengarPeran': (None, None, AK28.replace("\n  if (pj) BACA_BEN_PENGINGAT.forEach((n) => out.push({ nama: n, saring: PENGINGAT_SARING }));", "")),
                                        'v28: pendengar pengingat tablet tanpa saringan (ditolak utuh oleh v28)': (None, None, AK28.replace("out.push({ nama: n, saring: PENGINGAT_SARING })", "out.push({ nama: n })")),
                                        'v28: saringan pengingat menunjuk kolom lain': (None, None, AK28.replace("export const PENGINGAT_SARING = { kolom: 'tablet', nilai: true };", "export const PENGINGAT_SARING = { kolom: 'untukTablet', nilai: true };")),
-                                       'v28: pendengar pengingat untuk karyawan juga': (None, None, AK28.replace("if (akun.peran === 'ben') BACA_BEN_PENGINGAT.forEach(", "BACA_BEN_PENGINGAT.forEach(")),
+                                       'v28: pendengar pengingat untuk karyawan juga': (None, None, AK28.replace("if (pj) BACA_BEN_PENGINGAT.forEach(", "BACA_BEN_PENGINGAT.forEach(")),
                                        'v28: pengingat masuk BACA_STAF (karyawan ikut mendengar)': (None, None, AK28.replace("'cekGudang', 'ambilBarang', 'bonPublik'];", "'cekGudang', 'ambilBarang', 'bonPublik', 'pengingat'];")),
                                        'v28 (sanggahan K34): docs tidak menyebut pita merah Jual': (DOK28.replace('**pita merah `koleksi ditolak server: pengingat`**', '**pita merah**', 1), None, None),
                                        'v28 (sanggahan K34): docs mengecilkan akibat lagi ("layar lain tetap jalan", tanpa "bukan kerusakan penjualan")': (DOK28.replace('**Pita itu bukan kerusakan penjualan**', '**Layar lain tetap jalan**', 1), None, None)}.items():
@@ -4505,7 +4505,7 @@ if __name__ == '__main__':
             print(('BERBUNYI ' if c else 'DIAM!!   ') + nama + ' → ' + (c[0][:110] if c else '-'))
             if not c: kode = 3
         # v30 (belah kemasan): berkas uji server, salinan v29, cermin akses.js & penyusun adukan, kabar stok.js — catatan ★BK berkurang / pembanding berubah / penjaga longgar wajib ketahuan
-        DOK30 = baca('docs/uji-rules-v30.md'); V29S = baca('firestore.rules.v29'); AK30 = baca('baru/js/data/akses.js'); AD30 = baca('baru/js/layar/stok-adukan-logika.js'); SJ30 = baca('baru/js/layar/stok.js')
+        DOK30 = baca('docs/uji-rules-v30.md'); V29S = baca('firestore.rules.v29'); AK30 = akses_lama(baca('baru/js/data/akses.js')); AD30 = baca('baru/js/layar/stok-adukan-logika.js'); SJ30 = baca('baru/js/layar/stok.js')
         for nama, (dkx, v29x, akx, adx, sjx) in {'v30: catatan uji server kehilangan kasus ★BK6': (re.sub(r'\n\| ★BK6 \|[^\n]*', '', DOK30), None, None, None, None),
                                                  'v30: Wajib owner tanpa ★BK2': (re.sub(r'\n\| 3 \| ★BK2 \|[^\n]*', '', DOK30), None, None, None, None),
                                                  'v30: Wajib owner tanpa kasus pembeda ★BK3 (tinjauan 10 Des)': (re.sub(r'\n\| 2 \| ★BK3 \|[^\n]*', '', DOK30), None, None, None, None),
@@ -4547,7 +4547,7 @@ if __name__ == '__main__':
             print(('BERBUNYI ' if c else 'DIAM!!   ') + nama + ' → ' + (c[0][:110] if c else '-'))
             if not c: kode = 3
         # v31 (bayar bon yang rapi): berkas uji server, salinan v30, cermin akses.js, penulis tanpa atribusi, batas penyusun — catatan ★CB berkurang / pembanding berubah / penjaga longgar wajib ketahuan
-        DOK31 = baca('docs/uji-rules-v31.md'); V30S = baca('firestore.rules.v30'); AK31 = baca('baru/js/data/akses.js'); FB31 = baca('baru/js/data/firebase.js'); BP31 = baca('baru/js/layar/bon-publik-logika.js')
+        DOK31 = baca('docs/uji-rules-v31.md'); V30S = baca('firestore.rules.v30'); AK31 = akses_lama(baca('baru/js/data/akses.js')); FB31 = baca('baru/js/data/firebase.js'); BP31 = baca('baru/js/layar/bon-publik-logika.js')
         for nama, (dkx, v30x, akx, fbx, bpx) in {'v31: catatan uji server kehilangan kasus ★CB5': (re.sub(r'\n\| ★CB5 \|[^\n]*', '', DOK31), None, None, None, None),
                                                  'v31: Wajib owner tanpa kasus pembeda ★CB2': (re.sub(r'\n\| 2 \| ★CB2 \|[^\n]*', '', DOK31), None, None, None, None),
                                                  'v31: Urutan tanpa pemeriksaan baris 2 editor': (DOK31.replace('Periksa **baris 2 editor berbunyi\n   `ATURAN FIRESTORE v31 FINAL`**', 'Periksa isinya', 1), None, None, None, None),
@@ -4569,7 +4569,7 @@ if __name__ == '__main__':
             print(('BERBUNYI ' if c else 'DIAM!!   ') + nama + ' → ' + (c[0][:110] if c else '-'))
             if not c: kode = 3
         # v29 (B16): berkas uji server, salinan v28, cermin akses.js, kepala — catatan ★PW berkurang / pembanding berubah / tablet ikut mendengar / pita tidak disebut wajib ketahuan
-        DOK29 = baca('docs/uji-rules-v29.md'); V28S = baca('firestore.rules.v28'); AK29 = baca('baru/js/data/akses.js')
+        DOK29 = baca('docs/uji-rules-v29.md'); V28S = baca('firestore.rules.v28'); AK29 = akses_lama(baca('baru/js/data/akses.js'))
         for nama, (dkx, v28x, akx, rx) in {'v29: catatan uji server kehilangan kasus ★PW9': (re.sub(r'\n\| ★PW9 \|[^\n]*', '', DOK29), None, None, None),
                                            'v29: Wajib owner tanpa ★PW2': (re.sub(r'\n\| 2 \| ★PW2 \|[^\n]*', '', DOK29), None, None, None),
                                            'v29: kolom Wajib ★PW6 di docs dibalik (DITOLAK → LOLOS)': (re.sub(r'(\n\| ★PW6 \|[^\n]*?\| )DITOLAK( \|)', r'\1LOLOS\2', DOK29), None, None, None),
@@ -4599,7 +4599,7 @@ if __name__ == '__main__':
             print(('BERBUNYI ' if c else 'DIAM!!   ') + nama + ' → ' + (c[0][:110] if c else '-'))
             if not c: kode = 3
         # v26: berkas uji server, salinan v25, penjaga kiriman foto & tanda, penyusun tanda — catatan ★FD berkurang / pembanding berubah / penjaga longgar wajib ketahuan
-        DOK26 = baca('docs/uji-rules-v26.md'); V25S = baca('firestore.rules.v25'); AK26 = baca('baru/js/data/akses.js'); AF26 = baca('baru/js/layar/arsip-foto-logika.js')
+        DOK26 = baca('docs/uji-rules-v26.md'); V25S = baca('firestore.rules.v25'); AK26 = akses_lama(baca('baru/js/data/akses.js')); AF26 = baca('baru/js/layar/arsip-foto-logika.js')
         for nama, (dkx, v25x, akx, afx) in {'v26: catatan uji server kehilangan kasus ★FD18': (re.sub(r'\n\| ★FD18 \|[^\n]*', '', DOK26), None, None, None),
                                             'v26: Wajib owner tanpa ★FD2': (re.sub(r'\n\| 2 \| ★FD2 \|[^\n]*', '', DOK26), None, None, None),
                                             'v26: salinan firestore.rules.v25 sudah memuat dasborPublik (pembanding ikut berubah)': (None, V25S.replace("    match /ringkasanKasir/{id} {", "    match /dasborPublik/{kode} {\n      allow get: if kode.size() >= 20;\n    }\n\n    match /ringkasanKasir/{id} {"), None, None),
@@ -4613,7 +4613,7 @@ if __name__ == '__main__':
             print(('BERBUNYI ' if c else 'DIAM!!   ') + nama + ' → ' + (c[0][:110] if c else '-'))
             if not c: kode = 3
         # v25: berkas uji server, salinan v24, penjaga kiriman & bacaan staf, penyusun rutin — catatan ★O berkurang / pembanding berubah / staf tak mendengar wajib ketahuan
-        DOK25 = baca('docs/uji-rules-v25.md'); V24S = baca('firestore.rules.v24'); AK25 = baca('baru/js/data/akses.js'); RN25 = baca('baru/js/layar/rutin-logika.js')
+        DOK25 = baca('docs/uji-rules-v25.md'); V24S = baca('firestore.rules.v24'); AK25 = akses_lama(baca('baru/js/data/akses.js')); RN25 = baca('baru/js/layar/rutin-logika.js')
         for nama, (dkx, v24x, akx, rnx) in {'v25: catatan uji server kehilangan kasus ★O8': (re.sub(r'\n\| ★O8 \|[^\n]*', '', DOK25), None, None, None),
                                             'v25: Wajib owner tanpa ★O3': (re.sub(r'\n\| 3 \| ★O3 \|[^\n]*', '', DOK25), None, None, None),
                                             'v25: salinan firestore.rules.v24 sudah memuat rutin (pembanding ikut berubah)': (None, V24S.replace("'bukuPegangan'] && staf(['ben', 'karyawan']))", "'bukuPegangan', 'rutin'] && staf(['ben', 'karyawan']))"), None, None),
@@ -4627,14 +4627,14 @@ if __name__ == '__main__':
             print(('BERBUNYI ' if c else 'DIAM!!   ') + nama + ' → ' + (c[0][:110] if c else '-'))
             if not c: kode = 3
         # v24: berkas uji server, salinan v23, penjaga kiriman & bacaan ben, penyusun janji — catatan ★I berkurang / pembanding berubah / karyawan ikut membaca wajib ketahuan
-        DOK24 = baca('docs/uji-rules-v24.md'); V23S = baca('firestore.rules.v23'); AK24 = baca('baru/js/data/akses.js'); JN24 = baca('baru/js/layar/janji-logika.js')
+        DOK24 = baca('docs/uji-rules-v24.md'); V23S = baca('firestore.rules.v23'); AK24 = akses_lama(baca('baru/js/data/akses.js')); JN24 = baca('baru/js/layar/janji-logika.js')
         for nama, (dkx, v23x, akx, jnx) in {'v24: catatan uji server kehilangan kasus ★I9': (re.sub(r'\n\| ★I9 \|[^\n]*', '', DOK24), None, None, None),
                                             'v24: Wajib owner tanpa ★I3': (re.sub(r'\n\| 3 \| ★I3 \|[^\n]*', '', DOK24), None, None, None),
                                             'v24: salinan firestore.rules.v23 sudah memuat janji pemasok (pembanding ikut berubah)': (None, V23S.replace("    match /pesananPemasok/{id} {\n      allow read, write: if owner();", "    match /pesananPemasok/{id} {\n      allow read, write: if owner() || staf(['ben']);"), None, None),
                                             'v24: periksaKiriman tanpa penjaga janji pemasok': (None, None, AK24.replace("if (x.koleksi === 'pesananPemasok' && (P !== 'ben' || String(lama.status || '') !== 'menunggu' || !janjiPemasokSah(d)))", "if (false)"), None),
                                             'v24: karyawan ikut memasang pendengar pesanan pemasok (BACA_STAF)': (None, None, AK24.replace("'cekGudang', 'ambilBarang', 'bonPublik'];", "'cekGudang', 'ambilBarang', 'bonPublik', 'pesananPemasok'];"), None),
                                             'v24: penjaga kiriman membolehkan kolom lain': (None, None, AK24.replace("export const KOLOM_JANJI_PEMASOK = ['janjiTanggal', 'janjiRiwayat'];", "export const KOLOM_JANJI_PEMASOK = ['janjiTanggal', 'janjiRiwayat', 'karung'];"), None),
-                                            'v24: tablet tidak memasang pendengar pesanan pemasok': (None, None, AK24.replace(".concat(akun.peran === 'ben' ? BACA_BEN_JANJI : [])", ""), None),
+                                            'v24: tablet tidak memasang pendengar pesanan pemasok': (None, None, AK24.replace(".concat(pj ? BACA_BEN_JANJI : [])", ""), None),
                                             'v24: penyusun menulis kolom di luar rules': (None, None, None, JN24.replace("export const JN_KOLOM_JANJI = ['janjiTanggal', 'janjiRiwayat'];", "export const JN_KOLOM_JANJI = ['janjiTanggal', 'janjiRiwayat', 'status'];"))}.items():
             if (dkx is not None and dkx == DOK24) or (v23x is not None and v23x == V23S) or (akx is not None and akx == AK24) or (jnx is not None and jnx == JN24): print('KONTROL BASI  ' + nama); kode = 3; continue
             DOK_V24_TEKS, V23_TEKS, AKSES_V24_TEKS, JANJI_V24_TEKS = dkx, v23x, akx, jnx; c = periksa(R, K, akx if akx is not None else A); DOK_V24_TEKS = V23_TEKS = AKSES_V24_TEKS = JANJI_V24_TEKS = None
@@ -4648,7 +4648,7 @@ if __name__ == '__main__':
             print(('BERBUNYI ' if c else 'DIAM!!   ') + 'v24: hasOnly janji diberi capServer (★I20) → ' + (c[0][:110] if c else '-'))
             if not c: kode = 3
         # v23: berkas uji server, salinan v22, penjaga kiriman & bacaan staf, penyusun ambil — catatan ★C berkurang / pembanding berubah / bonPublik ikut dibaca wajib ketahuan
-        DOK23 = baca('docs/uji-rules-v23.md'); V22S = baca('firestore.rules.v22'); AK23 = baca('baru/js/data/akses.js'); AB23 = baca('baru/js/layar/ambil-logika.js')
+        DOK23 = baca('docs/uji-rules-v23.md'); V22S = baca('firestore.rules.v22'); AK23 = akses_lama(baca('baru/js/data/akses.js')); AB23 = baca('baru/js/layar/ambil-logika.js')
         for nama, (dkx, v22x, akx, abx) in {'v23: catatan uji server kehilangan kasus ★C9': (re.sub(r'\n\| ★C9 \|[^\n]*', '', DOK23), None, None, None),
                                             'v23: Wajib owner tanpa ★C2': (re.sub(r'\n\| 2 \| ★C2 \|[^\n]*', '', DOK23), None, None, None),
                                             'v23: salinan firestore.rules.v22 sudah memuat ambil barang (pembanding ikut berubah)': (None, V22S.replace("    match /ringkasanKasir/{id} {", "    match /ambilBarang/{id} {\n      allow read: if owner();\n    }\n\n    match /ringkasanKasir/{id} {"), None, None),
@@ -4660,7 +4660,7 @@ if __name__ == '__main__':
             print(('BERBUNYI ' if c else 'DIAM!!   ') + nama + ' → ' + (c[0][:110] if c else '-'))
             if not c: kode = 3
         # v22: berkas uji server, salinan v21, penjaga kiriman & bacaan ben — catatan ★Q berkurang / pembanding berubah / karyawan ikut membaca wajib ketahuan
-        DOK22 = baca('docs/uji-rules-v22.md'); V21S = baca('firestore.rules.v21'); AK22 = baca('baru/js/data/akses.js'); PL22 = baca('baru/js/layar/patuh-logika.js')
+        DOK22 = baca('docs/uji-rules-v22.md'); V21S = baca('firestore.rules.v21'); AK22 = akses_lama(baca('baru/js/data/akses.js')); PL22 = baca('baru/js/layar/patuh-logika.js')
         for nama, (dkx, v21x, akx, plx) in {'v22: catatan uji server kehilangan kasus ★Q9': (re.sub(r'\n\| ★Q9 \|[^\n]*', '', DOK22), None, None, None),
                                             'v22: Wajib owner tanpa ★Q2': (re.sub(r'\n\| 2 \| ★Q2 \|[^\n]*', '', DOK22), None, None, None),
                                             'v22: salinan firestore.rules.v21 sudah memuat kalender (pembanding ikut berubah)': (None, V21S.replace("(id == 'tutupHari' && staf(['ben']))", "(id in ['tutupHari', 'kepatuhan'] && staf(['ben']))"), None, None),

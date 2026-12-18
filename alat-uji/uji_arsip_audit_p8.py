@@ -379,7 +379,7 @@ RUSAK = [
     ('SL-5 susulan: kartu kedatangan baru mewarisi bacaan server kartu sebelumnya (foto yang tadi tersimpan tidak terhitung)', FNP, "{ id: String(id), muat: 'belum', daftar: [], pesan: '' }; set({ fn:", "{ id: String(id), muat: 'belum', daftar: [], pesan: '', idServer: (st().fn || {}).idServer }; set({ fn:"),
     ('SL-5: foto yang tersimpan di putaran tidak dicatat (kabar tanpa jumlah tersimpan)', FNP, "      tersimpan.add(String((x && x.data ? x.data : r.data).id));\n", ""),
     ('SL-5: id tanda foto kedatangan lain ikut', AF, "filter((t) => t && String(t.idBon) === String(idBon) && t.id !== undefined", "filter((t) => t && t.id !== undefined"),
-    ('akses: karyawan boleh memotret nota', AK, "export const FOTO_STAF = ['ben'];", "export const FOTO_STAF = ['ben', 'karyawan'];"),
+    ('akses: karyawan boleh memotret nota', AK, "export const FOTO_STAF = ['penjagaLaci'];", "export const FOTO_STAF = ['penjagaLaci', 'karyawan'];"),
     ('akses: foto nota kas kecil dari tablet diterima', AK, "return ID_KEDATANGAN_SAH.test(String(d.idBon || '')) && typeof d.idBon === 'string' && ", "return typeof d.idBon === 'string' && "),
 ]
 STATIS = [

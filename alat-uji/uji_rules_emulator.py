@@ -417,7 +417,7 @@ def kembar_v32(K):
     db2, data2, ubah = P.kembar_jabatan(db, data, kol)
     if not ubah: return None
     u2 = dict(ubah_db or {}); u2.update(dict((k, v) for k, v in db2.items() if k.startswith('aksesAkun/') and v is not db.get(k)))
-    return (no + '≈', nama + ' [kembaran penjagaLaci]', aud, op, kol, id_, data2, u2, boleh, maks)
+    return (no, nama + ' [kembaran penjagaLaci]', aud, op, kol, id_, data2, u2, boleh, maks)   # nomor SAMA: saringan daftar (SARING_V28) & kolom Wajib dicari per nomor
 
 
 # ---- V31 (bayar bon yang rapi, owner 16 Des 2026): kasus ★CB docs/uji-rules-v31.md (periksa_rules.KASUS_V31) atas firestore.rules (v31) dan atas
