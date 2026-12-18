@@ -14,6 +14,7 @@ import { pasok, setelSumber, setelPenulis, dokDiCache, jagaKunci, dengarkan, sum
 import { EMAIL_OWNER, keadaanAkun, bisaBekerja, aksesDicabut, pendengarPeran, pendengarUang, bacaUangAkun, BACA_UANG, DOK_UANG, periksaKiriman, beriAtribusiAkun, jejakKiriman, ringkasDok, susunPermintaan, kalimatPermintaanGagal, batasDokumenKirim } from './akses.js';
 import { buatAntre, cekDariCache, susunTulisUlang, jejakTulisUlang, nilaiKirimanDitolak, entriAkunLain, entriMenunggu, kalimatAkunLain, turunanSinkron, kalimatSambungan, hitungLokal } from './antre-lokal.js';
 import { KP_BATAS_GET, kpPecahBiaya } from './kunci-periode.js';
+import { JK_KOLEKSI, JK_ID, jkIsi, jkDokumen, jkTertinggal } from './jaga-kasir.js';
 import { KK_KOLEKSI, KK_ID, KK_JEDA_MS, kkSetelServer, kkLupakanServer, kkIsi, kkDokumen, kkTertinggal, kkBolehTerbit, kkMentah, kkCatatTerbit, kkPasangGerbang, kkKanon } from './katalog-kasir.js';
 import { HB_VERSI, HB_LIMIT_F, HB_KOLEKSI_NISAN, HB_ID_KLAIM, HB_MULAI_MS, hbHemat, hbKoleksiHemat, hbKupas, hbSaklar, hbSetelSaklar, hbNisanSah, hbTandaiNisanSah, hbBacaRekam, hbSimpanRekam,
   hbSesi, hbKunciTab, hbAyunanBaru, hbCatatTerbitKatalog, hbNilaiKatalogServer, hbBolehTerbitKatalog, hbSiapNyala, hbTanpaCapStatis } from './hemat-baca.js';
@@ -345,6 +346,20 @@ function pasangPendengarKatalog() {
     jadwalkanKatalog(); beriTahu();
   }, () => { kkLupakanServer(); beriTahu(); });   // ditolak / galat: keadaan katalog tidak diketahui → tidak terbit
   _pendengarKoleksi.push(lepas);
+  // 18 Des 2026: daftar orang + PIN untuk HP kasir darurat (jaga-kasir.js) — dokumen turunan kedua di koleksi yang sama, gerbang terbit yang sama
+  const lepasJaga = onSnapshot(doc(db, JK_KOLEKSI, JK_ID), { includeMetadataChanges: true }, (snap) => {
+    _jkServer = { ada: snap.exists(), dok: snap.exists() ? snap.data() : null, dariServer: !(snap.metadata && snap.metadata.fromCache) }; jadwalkanKatalog();
+  }, () => { _jkServer = { ada: null, dok: null, dariServer: false }; });
+  _pendengarKoleksi.push(lepasJaga);
+}
+let _jkServer = { ada: null, dok: null, dariServer: false };
+/** Terbitkan ringkasanKasir/jaga bila daftar orang (aturanToko/peran.operator) berbeda dengan di server. Gerbang = gerbang katalog kasir (owner, data
+ *  server lengkap, tersambung); dokumen server belum terbaca dari SERVER = tidak terbit. Gagal = diam (HP kasir tetap memakai salinan lamanya). */
+async function terbitkanJagaKasir() {
+  if (!db || !_jkServer.dariServer) return;
+  const isi = jkIsi(); if (jkTertinggal(isi, _jkServer.ada, _jkServer.dok) !== true) return;
+  try { await Promise.race([setDoc(doc(db, JK_KOLEKSI, JK_ID), jkDokumen(isi, new Date().toISOString())), new Promise((_, t) => setTimeout(() => t(new Error('8 detik')), 8000))]); }
+  catch (e) { /* diam — dicoba lagi pada perubahan data berikutnya */ }
 }
 let _kkTimer = null, _kkJalan = false, _kkDipasang = false;
 function jadwalkanKatalog() { clearTimeout(_kkTimer); _kkTimer = setTimeout(terbitkanKatalogOtomatis, KK_JEDA_MS); }
@@ -366,6 +381,7 @@ async function terbitkanKatalogOtomatis() {
   if (!db || _kkJalan) return;
   const g = gerbangKatalog();
   if (!g.boleh) return;
+  await terbitkanJagaKasir();
   const isi = kkIsi(); if (!isi || kkTertinggal(isi) !== true) return;
   _kkJalan = true; const kini = new Date().toISOString();
   try {
@@ -385,7 +401,7 @@ function cabutPendengar() {
   cabutUang(false);
   _pendengarKoleksi.forEach((f) => { try { f(); } catch (e) { /* abaikan */ } }); _pendengarKoleksi = [];
   Object.keys(_antrePerKoleksi).forEach((n) => { delete _antrePerKoleksi[n]; }); status.antre = [];
-  Object.keys(_dariCache).forEach((n) => { delete _dariCache[n]; }); kkLupakanServer(); clearTimeout(_kkTimer);
+  Object.keys(_dariCache).forEach((n) => { delete _dariCache[n]; }); kkLupakanServer(); _jkServer = { ada: null, dok: null, dariServer: false }; clearTimeout(_kkTimer);
   status.koleksiSiap = 0; status.ditolak = []; status.galat = '';
   KOLEKSI.forEach((k) => { pasok(k.nama, []); setelTertunda(k.nama, []); });
 }

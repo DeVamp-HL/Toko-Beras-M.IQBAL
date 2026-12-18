@@ -248,6 +248,9 @@ KB_PEMAKAI = ('wadah-bernama-logika.js', 'stok-adukan-logika.js', 'wadah-jual-lo
 
 def lengkapi(daftar):
     d = list(daftar)
+    # 18 Des 2026: firebase.js menerbitkan ringkasanKasir/jaga lewat jaga-kasir.js (modul daun: toko.js saja) — ikut otomatis di belakang.
+    if any(x.endswith('data/firebase.js') for x in d) and not any(x.endswith('jaga-kasir.js') for x in d):
+        d.append('baru/js/data/jaga-kasir.js')
     if any(os.path.basename(x) in KB_PEMAKAI for x in d) and not any(x.endswith('karung-bekas-logika.js') for x in d):
         d.append(KB_MODUL)
     if any(os.path.basename(x) in UG_PEMAKAI for x in d) and not any(x.endswith('uang-logika.js') for x in d):

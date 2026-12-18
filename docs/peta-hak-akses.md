@@ -96,7 +96,7 @@ tidak menyaring, jadi pendengar koleksi akan ditolak utuh.
 | aturanToko/{8 dok §3} | O · B W | O | O | O |
 | pengaturan/tempatSimpan, pengaturan/jenisBeras (v29) | O · B W | O | O | O |
 | pengaturan/aksesKasir | O · K | O | O | O |
-| ringkasanKasir | O · K | O | O | O |
+| ringkasanKasir (`aktif` = katalog kasir; `jaga` = daftar orang + turunan PIN untuk HP kasir darurat, 18 Des 2026) | O · K | O | O | O |
 | tagihPelanggan, pelangganTitip, batchMasuk, penyesuaianStok, penyesuaianKemasan, retur, karantina, wadahLiteran, pindahTempat, katalog ×3, hargaWadah | O · B W | O | O | O |
 | 28 koleksi lain di `koleksi.js` (termasuk `pajakOmzetLuar`, `pajakSetoran` — putaran 24) + `arsipTahun` | O | O | O | O |
 

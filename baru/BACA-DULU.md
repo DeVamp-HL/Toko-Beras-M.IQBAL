@@ -5568,3 +5568,24 @@ Penjaga barunya: `alat-uji/uji_penjaga_pensiun.py` (+ `--kontrol`, CI bagian 3).
 - **Dua arah — fiturnya tidak ada di `/baru/`.** Kartu "ke mana uang / vonis kas" sistem lama tidak dipindah. Penjaga = kawat sandung: kaki
   `jadiStok/jadiPiutang/jadiKasbon` yang muncul lagi tidak boleh dijepit dan wajib membawa kalimat arah sebaliknya.
 
+
+## Kasir per orang: siapa yang jaga di HP kasir darurat + selisih laci per penjaga (18 Des 2026; cabang `claude/project-thread-t7nwbs`; rules TIDAK berubah)
+Owner 18 Des: nota & tutup hari selama ini tercatat "Owner" / "(darurat tanpa nama)", jadi kas lebih/kurang tidak bisa dilacak per kasir. Yang jaga: Owner &
+Ben Mohsein, bergantian waktu salat; Mac Owner dipakai merinci karcis kasir darurat. Pilihan owner: **PIN per orang yang sudah ada** (bukan akun Firebase per
+kasir) + **nama di nota, hitung laci saat tutup** (gantian waktu salat tanpa hitung laci).
+- **HP kasir darurat (kasir-v36)**: chip "Jaga: <nama>" / "Siapa jaga?" di bilah atas. SIMPAN tanpa orang yang jaga → lapisan "Siapa yang jaga?" (nama + PIN),
+  karcis yang tertahan tersimpan sesudah PIN benar. PIN diperiksa di HP (PBKDF2-SHA256, garam & putaran = tablet). Diam 5 menit → ditanya lagi; salah 5× →
+  nama itu terkunci 5 menit; **Lewati** = karcis "(darurat tanpa nama)" (katup darurat tidak pernah dihalangi). Karcis bernama: `oleh` = `operator` = nama
+  (kolom yang sudah diizinkan `kasirBuatJual`, rules v29). Tanpa daftar orang = halaman persis seperti kasir-v35.
+- **Daftar orang ke HP** (`data/jaga-kasir.js`): perangkat owner menerbitkan `ringkasanKasir/jaga` {id, diperbaruiPada, orang: [{id, nama, garam, acak,
+  iterasi}]} dari `aturanToko/peran.operator` (aktif & ber-PIN saja) — dokumen turunan kedua di blok `ringkasanKasir/{id}` (owner tulis, kasir@ baca), lewat
+  gerbang terbit katalog kasir, hanya bila isinya berbeda. Orang diatur seperti biasa di Menu › Toko ini › Peran & persetujuan › Orang di tablet.
+- **Rincian di Mac** membawa `operator` karcisnya (sudah sejak dulu) → penjual tetap terbaca walau yang merinci owner.
+- **Tutup hari** (Uang › Tutup hari, perangkat owner): "Yang menghitung laci" (orang aktif + Owner) wajib dipilih bila daftar orang ada → `tutupHari.dihitungOleh`.
+  Hitungan dari tablet sudah bernama (`dariTablet.oleh`), tidak ditanya.
+- **Kartu Selisih laci › Per penjaga** (`laci-logika.js` `lhPenjaga`, `lhPerPenjaga`): penjaga = operator → oleh (rincian/sisa karcis lama tanpa operator =
+  "(tanpa nama)", bukan Owner). Malam yang hanya dicatat satu orang = selisihnya miliknya; malam bergantian disebut bersama + nota tiap orang (laci dihitung
+  sekali — petunjuk, bukan bukti). Catatan sebelum 18 Des tidak bernama.
+- Belum: hitung serah terima di HP kasir darurat untuk ganti giliran panjang (kasir@ tidak boleh menulis `persetujuan` — perlu rules baru). Serah terima di
+  tablet (28 Nov) tetap wajib tiap ganti orang di tablet.
+- Uji: `alat-uji/uji_jaga_kasir.py` (node + statis, kontrol 15/15) di CI.
