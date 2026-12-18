@@ -43,7 +43,7 @@ import { KABAR_MENYIMPAN, sumberData, dengarkan, tulisDokumen, dokDiCache, berta
 import { kpAlasanDitolak, kpKeHariIni } from './kunci-periode-logika.js';
 // owner 26 Nov 2026 (kalender kepatuhan, rules v22): butir kalender di Pengingat → kartu "sudah dikerjakan" (owner & Penjaga laci)
 import * as PT from './patuh-logika.js';
-import { kartuOmzetPerangkat, kartuCariLog, gambarArsipFoto, gambarTautanDasbor, aaSertakanLog, aksiPanelArsipAudit } from './arsip-audit-panel.js';   // paket P8 (owner 27 Nov 2026): arsip foto, log, omzet per perangkat, tautan Dasbor
+import { kartuOmzetPerangkat, kartuCariLog, gambarArsipFoto, gambarTautanDasbor, aaIsiCadangan, aksiPanelArsipAudit } from './arsip-audit-panel.js';   // paket P8 (owner 27 Nov 2026): arsip foto, log, omzet per perangkat, tautan Dasbor
 import { kartuCentang, aksiPanelPatuh } from './patuh-panel.js';
 // owner 19 Nov 2026 (lag di Android): kelancaran PERANGKAT INI — dicatat perangkat sendiri, dibaca di Sistem › Perangkat
 import { ukurMulusRingkas, ukurMulusSalin, ukurMulusKosongkan } from '../inti/ukur-mulus.js';
@@ -202,10 +202,18 @@ export function pasangLayarMenu(akar, opsi) {
     hematSemua: async () => { if (st().yakinHemat !== 'semua') return set({ yakinHemat: 'semua', kabar: 'Ketuk sekali lagi: SEMUA perangkat owner yang hemat baca membaca penuh sekali (±3 × 9 rb baca)', kabarAwas: true });
       const r = opsi.hematMintaSemua ? await opsi.hematMintaSemua() : { gagal: true, pesan: 'tidak tersedia' }; set({ yakinHemat: null, kabar: r && r.gagal ? 'Gagal: ' + r.pesan : 'Semua perangkat owner diminta membaca penuh', kabarAwas: !!(r && r.gagal) }); },
     // paket P8 (owner 27 Nov 2026, B81): berkas cadangan membawa log aktivitas 30 hari terakhir (dibaca sekali dari server saat diunduh — arsip-audit-panel aaSertakanLog)
-    unduhCadangan: async () => { set({ kabar: 'Menyiapkan cadangan (log 30 hari dibaca dari server)…', kabarAwas: false }); const b = await aaSertakanLog(S.ssBerkasCadangan(kini(), opsi.hemat ? opsi.hemat() : null), kini(), opsi, opsi.akun ? opsi.akun() : null); const teks = JSON.stringify(b.isi, null, 2); let bytes = teks.length;
+    // owner 18 Des 2026: isi berkas disusun aaIsiCadangan — jalur yang SAMA dengan cadangan otomatis (perilaku tombol ini tidak berubah)
+    unduhCadangan: async () => { set({ kabar: 'Menyiapkan cadangan (log 30 hari dibaca dari server)…', kabarAwas: false }); const { b, teks } = await aaIsiCadangan(kini(), opsi, opsi.akun ? opsi.akun() : null); let bytes = teks.length;
       try { const blob = new Blob([teks], { type: 'application/json' }); bytes = blob.size; const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = b.nama; document.body.appendChild(a); a.click(); document.body.removeChild(a); setTimeout(() => URL.revokeObjectURL(url), 2000); }
       catch (e) { set({ kabar: 'Peramban ini tidak bisa mengunduh berkas: ' + (e && e.message ? e.message : e), kabarAwas: true }); return; }
       await tulis(S.susunCatatCadangan(b, bytes, waktu(), (opsi.lokal ? opsi.lokal() : {}).namaPerangkat || '')); ukurSimpanan(); },
+    // owner 18 Des 2026: cadangan otomatis — folder & izin dari KETUKAN owner (requestPermission butuh ketukan), saklar / jam / simpan = aturanToko/cadangan
+    coPilih: async () => { const R = opsi.cadOto && opsi.cadOto(); if (!R) return; const x = await R.pilihFolder(); if (x.batal) return; set(x.tolak ? { kabar: x.tolak, kabarAwas: true } : { kabar: 'Folder ' + x.nama + ' dipilih untuk cadangan otomatis' + (x.izin === 'granted' ? '' : ' — izin menulis belum diberikan, ketuk "Perbarui izin"'), kabarAwas: x.izin !== 'granted' }); },
+    coIzin: async () => { const R = opsi.cadOto && opsi.cadOto(); if (!R) return; const x = await R.mintaIzin(); set(x.tolak ? { kabar: x.tolak, kabarAwas: true } : { kabar: x.ok ? 'Izin folder cadangan diperbarui' : 'Izin folder belum diberikan (' + x.izin + ')', kabarAwas: !x.ok }); },
+    coSekarang: async () => { const R = opsi.cadOto && opsi.cadOto(); if (!R) return; await R.periksa('ketukan owner', true); },
+    coSaklar: async ({ n }) => { if (await tulis(S.susunAturSistem('cadangan', { otomatis: String(n) === '1' }, waktu()))) { set({ kabar: String(n) === '1' ? 'Cadangan otomatis MENYALA — berkas pertama ditulis sebentar lagi bila folder sudah dipilih' : 'Cadangan otomatis dimatikan', kabarAwas: false }); const R = opsi.cadOto && opsi.cadOto(); if (R && String(n) === '1') R.periksa('saklar dinyalakan'); } },
+    coJam: async ({ n }) => { if (await tulis(S.susunAturSistem('cadangan', { jamOtomatis: String(n) }, waktu()))) set({ kabar: 'Cadangan otomatis tiap hari jam ' + n, kabarAwas: false }); },
+    coSimpan: async ({ n }) => { if (await tulis(S.susunAturSistem('cadangan', { simpanOtomatis: Number(n) }, waktu()))) set({ kabar: 'Disimpan ' + n + ' berkas otomatis terakhir — yang lebih tua dihapus saat cadangan berikutnya', kabarAwas: false }); },
     // owner 7 Okt (sisa pensiun #103): sisa simpanan sistem lama di perangkat ini — unduh salinannya (apa adanya, TANPA salinan PIN owner), lalu bersihkan
     // dengan DUA ketukan. Antrean lama yang masih berisi (catatan yang tidak pernah sampai server) ikut dibersihkan HANYA sesudah owner MENYATAKAN berkas
     // salinannya tersimpan (tinjauan: a.click() tidak memberi tahu apa pun — iOS bisa membatalkan lembar unduhan — jadi unduhan sendiri tidak memasang
@@ -763,10 +771,32 @@ export function pasangLayarMenu(akar, opsi) {
       <div class="ket" data-k="ringkas-c" style="font-size: 11.5px;">${C.ringkas}</div>
       <div class="utama" data-k="unduh" data-aksi="unduhCadangan">UNDUH CADANGAN SEKARANG</div>
       <div class="ket" data-k="ket-unduh" style="font-size: 11px;">Berkas JSON yang sama bentuknya dengan cadangan sistem lama (versi 5) + koleksi sistem baru, bercap era tutup buku${C.era ? ' (tahun ' + C.era + ')' : ' (belum pernah tutup buku)'}. Yang diunduh adalah salinan di perangkat ini — kalau ada catatan yang belum sampai server, isinya tetap ikut.</div>
+      ${kartuCadOto(s, d)}
       <div class="kartu" data-k="kal" style="gap: 6px; padding: 10px 12px;"><div class="cd-kal">${C.kalender.map((k) => h`<div class="cd-hari ${k.aktif ? 'aktif' : ''} ${k.ini ? 'ini' : ''}" data-k="k-${k.iso}" data-aksi="hariC" data-iso="${k.iso}"><span class="nm">${k.nm}</span><b>${k.tgl}</b><span class="t ${k.keadaan}"></span></div>`)}</div><div class="k2">● emas = ada cadangan hari itu · kosong = tidak ada</div></div>
-      <div class="kartu" data-k="hari-c" style="gap: 2px;"><div class="label">${C.hariJudul}</div>${C.hariDaftar.map((c) => h`<div class="cd-baris" data-k="c-${c.id}"><div><div style="font-weight: 600;">${c.jam ? c.jam + ' · ' : ''}${c.nama}</div><div class="k2">${c.sumber}${c.perangkat ? ' · ' + c.perangkat : ''}${c.kb ? ' · ' + ANGKA(c.kb) + ' KB · ' + ANGKA(c.dokumen) + ' catatan' : ''}</div></div><span class="cd-cap ${c.ok ? 'ok' : 'awas'}">${c.jenis}</span></div>`)}</div>
+      <div class="kartu" data-k="hari-c" style="gap: 2px;"><div class="label">${C.hariJudul}</div>${C.hariDaftar.map((c) => h`<div class="cd-baris" data-k="c-${c.id}"><div><div style="font-weight: 600;">${c.jam ? c.jam + ' · ' : ''}${c.nama}</div><div class="k2">${c.sumber}${c.perangkat ? ' · ' + c.perangkat : ''}${c.kb ? ' · ' + ANGKA(c.kb) + ' KB · ' + ANGKA(c.dokumen) + ' catatan' : ''}</div></div><span class="cd-cap ${c.ok ? 'ok' : 'awas'}">${c.jenis}${c.ok ? '' : ' gagal'}</span></div>${!c.ok && c.alasan ? h`<div class="k2 awas-teks" data-k="c-alasan-${c.id}">${c.alasan}</div>` : ''}`)}</div>
       <div class="ket" data-k="ket-c" style="font-size: 11px;">Sistem baru tidak memakai cadangan localStorage; jalan tanpa internet ditanggung simpanan Firestore.${lamaAda() && lamaAda().ada.length ? ' Angka kuota di atas sebagian masih dipakai salinan lama dari sistem yang sudah pensiun (3 Okt 2026) — bersihkan di kartu "Sisa sistem lama".' : ''} Memulihkan data dari berkas cadangan dikerjakan di komputer, bukan di situs ini — langkahnya tertulis di catatan "Prosedur pulih darurat" yang disimpan bersama kode aplikasi toko di GitHub; unduh cadangan dua kali.</div>
       ${pintuAtur('Atur jadwal cadangan, masa simpan & ambang kuota', 'tiap ' + C.atur.cadanganTiap + ' hari · simpan ' + C.atur.simpanHari + ' hari · ambang ' + C.atur.ambangKuota + '%')}`;
+  }
+  // owner 18 Des 2026: kartu CADANGAN OTOMATIS — folder (perangkat ini), saklar / jam / simpan (aturanToko/cadangan, owner), izin, terakhir berhasil, kabar penjalan.
+  // Penjalan & aturannya: cadangan-otomatis.js + sistem-logika (ssPerluCadanganOtomatis, ssNamaCadanganOtomatis, ssBuangOtomatis). Tombol Unduh di atas tidak berubah.
+  function kartuCadOto(s, d) {
+    const R = opsi.cadOto ? opsi.cadOto() : null; const K = R ? R.keadaan() : { api: false }; const A = S.ssAtur('cadangan'); const ak = opsi.akun ? opsi.akun() : null; const owner = !!ak && ak.jenis === 'owner';
+    const P = S.ssPerluCadanganOtomatis(d, null, Object.assign({}, A, { otomatis: true }), (opsi.lokal ? opsi.lokal() : {}).namaPerangkat || ''); const T = P.terakhirOk;
+    const izinTeks = !K.folder ? '' : K.izin === 'granted' ? 'boleh menulis' : K.izin === 'prompt' ? 'PERLU DIPERBARUI — ketuk "Perbarui izin"' : K.izin === 'denied' ? 'DITOLAK — ketuk "Perbarui izin"' : K.izin ? 'tidak terbaca (' + K.izin + ')' : 'belum diperiksa';
+    const seg = (aksi, nilai, teks, aktif) => h`<div class="seg ${aktif ? 'aktif' : ''}" data-aksi="${aksi}" data-n="${nilai}">${teks}</div>`;
+    return h`<div class="kartu" data-k="cad-oto" style="gap: 6px;"><div class="label">Cadangan otomatis · ${A.otomatis ? 'MENYALA tiap hari ' + A.jamOtomatis : 'mati'}</div>
+      <div class="k2">Berkas yang sama dengan tombol Unduh ditulis sendiri ke folder pilihan lu di perangkat ini (Chrome di Mac), tiap hari jam ${A.jamOtomatis}. Tab yang tertutup saat jadwal menyusul begitu /baru/ dibuka lagi. Nama: backup-batch-miqbal-TANGGAL-JAM-otomatis.json; yang lebih tua dari ${A.simpanOtomatis} berkas otomatis terakhir dihapus — berkas manual & berkas lain di folder tidak pernah disentuh.</div>
+      ${K.halang ? h`<div class="pita-info ${/MATI|Menunggu/.test(K.halang) ? '' : 'awas'}" data-k="co-halang">${K.halang}</div>` : ''}
+      ${K.api ? h`<div class="cd-baris" data-k="co-folder"><div><div style="font-weight: 600;">Folder: ${K.folder ? K.folderNama || '(tanpa nama)' : 'belum dipilih di perangkat ini'}</div>${K.folder ? h`<div class="k2 ${K.izin === 'granted' ? '' : 'awas-teks'}">izin: ${izinTeks}</div>` : ''}</div>
+        <div style="display: flex; gap: 4px;">${owner ? h`<div class="kaca-btn kecil aktif" data-aksi="coPilih">${K.folder ? 'ganti folder' : 'Pilih folder'}</div>` : ''}${owner && K.folder && K.izin !== 'granted' ? h`<div class="kaca-btn kecil awas" data-aksi="coIzin">Perbarui izin</div>` : ''}</div></div>`
+        : h`<div class="pita-info" data-k="co-tanpa-api">Peramban ini tidak bisa menulis ke folder — cadangan otomatis hanya jalan di Chrome di Mac. Di sini pakai tombol Unduh.</div>`}
+      ${owner ? h`<div class="hg-pil" data-k="co-saklar">${seg('coSaklar', '1', 'nyala', A.otomatis)}${seg('coSaklar', '0', 'mati', !A.otomatis)}</div>
+        <div class="k2" style="font-weight: 600;">Jam tiap hari</div><div class="hg-pil" data-k="co-jam">${['21:00', '22:00', '23:00'].map((j) => seg('coJam', j, j, A.jamOtomatis === j))}</div>
+        <div class="k2" style="font-weight: 600;">Simpan berkas otomatis terakhir (±20 MB per berkas)</div><div class="hg-pil" data-k="co-simpan">${[7, 14, 30].map((n) => seg('coSimpan', String(n), n + ' berkas', Number(A.simpanOtomatis) === n))}</div>`
+        : h`<div class="k2" data-k="co-bukan-owner">Saklar, jam & folder diatur owner.</div>`}
+      <div class="k2" data-k="co-terakhir">Terakhir berhasil di perangkat ini: <b>${T ? tanggalPendek(T.tanggal) + ' ' + (T.jam || '') + ' · ' + T.nama : 'belum pernah'}</b></div>
+      ${K.pesan ? h`<div class="k2 ${K.pesanAwas ? 'awas-teks' : ''}" data-k="co-pesan">${K.jalan ? '⏳ ' : ''}${K.pesan}</div>` : ''}
+      ${owner && K.api && K.folder ? h`<div class="kaca-btn kecil" data-aksi="coSekarang" data-k="co-sekarang" style="align-self: flex-start;">${K.jalan ? 'sedang menulis…' : 'tulis cadangan otomatis sekarang'}</div>` : ''}</div>`;
   }
   function gambarLokasi(s, d, tab) {
     const LK = S.ssLokasi(); const L = lokal(); const lapor = S.ssLaporLokasi(d);

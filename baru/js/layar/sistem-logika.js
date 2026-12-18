@@ -80,7 +80,8 @@ export const SS_ATUR_BAWAAN = {
   // owner 7 Okt (JS2-C): jatah nego per peran (% margin) + per akun (uid → %, kosong = ikut peran), siapa boleh di bawah modal ('owner' | peran | 'uid:…'), langkah batas
   peran: { serahLaci: false, hak: SS_HAK_BAWAAN, batasSekaligus: 300000, jatahBen: NG_BAWAAN.ben, jatahKaryawan: NG_BAWAAN.karyawan, jatahAkun: {}, bawahModal: NG_BAWAAN.bawahModal.slice(), langkahNego: NG_BAWAAN.langkah, naikCepat1: NG_BAWAAN.naikCepat[0], naikCepat2: NG_BAWAAN.naikCepat[1], karungGratisHarian: NG_BAWAAN.karungGratis, sisaSetengahKg: NG_BAWAAN.sisaSetengah, jejak: [],
     operator: {}, ringkasOrang: '', intipDetik: 60, hakTablet: { ben: {}, karyawan: {} }, kabarTablet: { habis: true, menipis: true, bawahModal: true } },   // owner 28 Nov 2026: hak tablet per peran (SS_HAK_TABLET), bawaan semua mati   // owner 22 Nov 2026 (sidik jari Tahap A): intip uang tertutup sendiri sesudah intipDetik tidak disentuh · putaran T1 langkah 3 (owner 16 Nov): orang di tablet — tablet-logika.js · owner 21 Nov: orang yang membuka Ringkas hari ini (kode orang, '' = mati)
-  cadangan: { simpanHari: 30, ambangKuota: 80, cadanganTiap: 7 },
+  // owner 18 Des 2026 (cadangan otomatis): saklar bawaan MATI, jam tulis tiap hari (sesudah tutup hari), berapa berkas -otomatis yang disimpan di folder
+  cadangan: { simpanHari: 30, ambangKuota: 80, cadanganTiap: 7, otomatis: false, jamOtomatis: '23:00', simpanOtomatis: 14 },
   // owner 28 Nov 2026 (rules v27, tablet saat owner pergi): kabar ke HP owner dari fungsi server (functions/jaga.js ATUR_BAWAAN — bentuk & bawaan SAMA). Tiga kabar
   // dari tablet sesudah nota (habis / perlu dipesan / di bawah modal) disimpan di aturanToko/peran.kabarTablet karena dokumen itu yang dibaca tablet.
   kabarToko: { nyala: { buka: true, gantiJaga: true, telatBuka: true, belumTutup: true, putus: true, nyangkut: true }, jamBuka: '07:00', telatMenit: 30, jamTutup: '21:00', menitPutus: 30 },
@@ -201,7 +202,10 @@ export function susunAturSistem(id, isi, w) {
     tolak = jam('jamBuka') || jam('jamTutup') || angka('telatMenit', 0, 240, 'menit') || angka('menitPutus', 10, 240, 'menit');
     if (!tolak && o.jamTutup <= o.jamBuka) tolak = 'Jam tutup harus sesudah jam buka';
     o.nyala = {}; Object.keys(SS_ATUR_BAWAAN.kabarToko.nyala).forEach((k) => { const v = isi.nyala && isi.nyala[k] !== undefined ? isi.nyala[k] : A.nyala[k]; o.nyala[k] = v !== false; }); }
-  else if (id === 'cadangan') tolak = angka('simpanHari', 1, 365, 'hari') || angka('ambangKuota', 10, 100, '%') || angka('cadanganTiap', 1, 30, 'hari');
+  else if (id === 'cadangan') { tolak = angka('simpanHari', 1, 365, 'hari') || angka('ambangKuota', 10, 100, '%') || angka('cadanganTiap', 1, 30, 'hari') || angka('simpanOtomatis', 1, 60, 'berkas');
+    // owner 18 Des 2026 (cadangan otomatis): dokumen ini DITIMPA utuh — saklar & jam ikut selalu (dari kiriman, selain itu setelan yang terbaca)
+    o.otomatis = (isi.otomatis !== undefined ? isi.otomatis : A.otomatis) === true;
+    const jo = String(isi.jamOtomatis !== undefined ? isi.jamOtomatis : A.jamOtomatis).trim(); if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(jo)) tolak = tolak || 'Jam cadangan otomatis harus berbentuk JJ:MM (mis. 23:00)'; else o.jamOtomatis = jo; }
   else if (id === 'lokasi') { const daftar = (Array.isArray(isi.daftar) ? isi.daftar : A.daftar).map((l, i) => ({ id: String(l.id || ('lk' + (i + 1))).trim(), nama: String(l.nama || '').trim(), alamat: String(l.alamat || '').trim().slice(0, 80), utama: !!l.utama }));
     if (!daftar.length) tolak = 'Minimal satu lokasi'; else if (daftar.some((l) => !l.nama)) tolak = 'Ada lokasi yang belum bernama — beri nama atau hapus dulu'; else if (new Set(daftar.map((l) => l.id)).size !== daftar.length) tolak = 'Dua lokasi memakai kode yang sama';
     else if (daftar.filter((l) => l.utama).length !== 1) tolak = 'Harus ada tepat satu lokasi utama';
@@ -471,11 +475,56 @@ export function ssBerkasCadangan(kini, hemat) {
   if (belum.length) isi.keadaanData = { belum: belum.slice(), kalimat: belum.length + ' koleksi belum terperiksa dengan server saat diunduh (hemat baca)' };
   return { isi, dokumen, koleksi, nama: 'backup-batch-miqbal-' + hariIniIso(kini) + (belum.length ? '-BELUM-TERPERIKSA' : '') + '.json' };
 }
-export function susunCatatCadangan(b, ukuranBytes, w, perangkat) {
+/** Catatan satu cadangan berkas. jenis 'manual' (bawaan, tombol Unduh) | 'otomatis' (owner 18 Des 2026: ditulis sendiri ke folder pilihan owner).
+ *  gagal = alasan (teks) → catatan ok: false TANPA berkas (izin folder hilang, tulis ditolak peramban) — kegagalan tidak pernah diam. */
+export function susunCatatCadangan(b, ukuranBytes, w, perangkat, jenis, gagal) {
+  const J = jenis === 'otomatis' ? 'otomatis' : 'manual';
+  if (gagal) { const alasan = String(gagal).slice(0, 160);
+    return { dokumen: [{ koleksi: 'cadanganCatatan', data: { id: w.idUnik(), tanggal: w.tanggal, jam: w.jam, perangkat: perangkat || '', nama: (b && b.nama) || '', ukuranKb: 0, dokumen: 0, koleksi: 0, jenis: J, ok: false, alasan, versi: 5, era: b && b.isi && b.isi.eraTutupBuku !== undefined ? b.isi.eraTutupBuku : ssEraTutupBuku() } }],
+      patch: { kabar: 'Cadangan ' + J + ' GAGAL: ' + alasan, kabarAwas: true } }; }
   // LL-1: cadangan berkas owner membawa log 30 hari (jcSertakanLog) — kalau lognya gagal terbaca atau terpotong, kabar menyebutnya (dulu selalu "diunduh" hijau)
   const LR = (b.isi && b.isi.logRentang) || null; const logGagal = b.log === null && !!(LR && LR.gagal); const logPotong = !!(LR && LR.terpotong);
-  return { dokumen: [{ koleksi: 'cadanganCatatan', data: { id: w.idUnik(), tanggal: w.tanggal, jam: w.jam, perangkat: perangkat || '', nama: b.nama, ukuranKb: Math.round((ukuranBytes || 0) / 1024), dokumen: b.dokumen, koleksi: b.koleksi, jenis: 'manual', ok: true, versi: 5, era: b.isi.eraTutupBuku } }],
-    patch: { kabar: 'Berkas ' + b.nama + ' diunduh (' + ANGKA(Math.round((ukuranBytes || 0) / 1024)) + ' KB · ' + ANGKA(b.dokumen) + ' catatan) — simpan juga di tempat lain (Drive / komputer)' + (logGagal ? ' — log 30 hari TIDAK ikut (' + LR.gagal + ')' : logPotong ? ' — log 30 hari TERPOTONG di ' + ANGKA(LR.n) + ' tulisan' : ''), kabarAwas: logGagal || logPotong } };
+  return { dokumen: [{ koleksi: 'cadanganCatatan', data: { id: w.idUnik(), tanggal: w.tanggal, jam: w.jam, perangkat: perangkat || '', nama: b.nama, ukuranKb: Math.round((ukuranBytes || 0) / 1024), dokumen: b.dokumen, koleksi: b.koleksi, jenis: J, ok: true, versi: 5, era: b.isi.eraTutupBuku } }],
+    patch: { kabar: 'Berkas ' + b.nama + (J === 'otomatis' ? ' ditulis ke folder cadangan (' : ' diunduh (') + ANGKA(Math.round((ukuranBytes || 0) / 1024)) + ' KB · ' + ANGKA(b.dokumen) + ' catatan)' + (J === 'otomatis' ? '' : ' — simpan juga di tempat lain (Drive / komputer)') + (logGagal ? ' — log 30 hari TIDAK ikut (' + LR.gagal + ')' : logPotong ? ' — log 30 hari TERPOTONG di ' + ANGKA(LR.n) + ' tulisan' : ''), kabarAwas: logGagal || logPotong } };
+}
+// ---------- CADANGAN OTOMATIS (owner 18 Des 2026) ----------
+// Aplikasi owner di Chrome Mac menulis berkas cadangan SENDIRI ke folder yang dipilih owner sekali (File System Access API, izin "setiap kunjungan").
+// Isi berkas = jalur yang SAMA dengan tombol Unduh (arsip-audit-panel aaIsiCadangan). Pemakai: tugas terjadwal "Laporan Senin" membaca
+// _privat/backup-batch-miqbal-*.json terbaru → awalan nama berkas WAJIB tetap. Penjalan peramban: cadangan-otomatis.js (tanpa logika di sana).
+export const SS_AWALAN_CADANGAN = 'backup-batch-miqbal-';
+export const SS_POLA_OTOMATIS = /^backup-batch-miqbal-(\d{4}-\d{2}-\d{2})-(\d{4})-otomatis(?:-BELUM-TERPERIKSA)?\.json$/;
+/** Catatan cadangan OTOMATIS di cache (cadanganCatatan, jenis 'otomatis'), terbaru dulu; perangkat diisi = perangkat itu saja (folder milik perangkat). */
+export function ssCatatanOtomatis(catatan, perangkat) {
+  return (Array.isArray(catatan) ? catatan : cacheMentah('cadangan')).filter((c) => c && c.jenis === 'otomatis' && /^\d{4}-\d{2}-\d{2}$/.test(String(c.tanggal || '')) && (!perangkat || String(c.perangkat || '') === String(perangkat)))
+    .slice().sort((a, b) => (String(b.tanggal) + ' ' + String(b.jam || '')).localeCompare(String(a.tanggal) + ' ' + String(a.jam || '')));
+}
+/** Perlu menulis cadangan otomatis SEKARANG? Jadwal = tiap hari pukul atur.jamOtomatis (WIB perangkat). Patokan = jadwal TERAKHIR yang sudah lewat (sebelum
+ *  jamnya hari ini = jadwal kemarin): tab yang ditutup saat jadwal menyusul begitu dibuka lagi. Sudah ada cadangan otomatis BERHASIL sejak patokan itu → tidak.
+ *  catatan = cadanganCatatan (bawaan cache), atur = ssAtur('cadangan') (bawaan), perangkat = nama perangkat ini (catatan perangkat lain tidak dihitung: foldernya beda).
+ *  → { perlu, alasan, patokan: 'YYYY-MM-DD HH:MM', sudahGagal (kegagalan sejak patokan sudah tercatat — jangan dicatat lagi), terakhirOk } */
+export function ssPerluCadanganOtomatis(kini, catatan, atur, perangkat) {
+  const A = atur || ssAtur('cadangan'); const jam = /^([01]\d|2[0-3]):[0-5]\d$/.test(String(A.jamOtomatis || '')) ? A.jamOtomatis : '23:00';
+  const iso = hariIniIso(kini); const sekarang = jamKini(kini); const patokan = (sekarang >= jam ? iso : ssTambahHari(iso, -1)) + ' ' + jam;
+  const C = ssCatatanOtomatis(catatan, perangkat); const kunci = (c) => String(c.tanggal) + ' ' + String(c.jam || '');
+  const terakhirOk = C.find((c) => c.ok !== false) || null; const sejak = C.filter((c) => kunci(c) >= patokan);
+  const hasil = (perlu, alasan) => ({ perlu, alasan, patokan, sudahGagal: sejak.some((c) => c.ok === false), terakhirOk });
+  if (A.otomatis !== true) return hasil(false, 'Saklar cadangan otomatis MATI');
+  if (sejak.some((c) => c.ok !== false)) return hasil(false, 'Sudah ada cadangan otomatis sejak jadwal ' + tanggalPendek(patokan.slice(0, 10)) + ' ' + jam);
+  return hasil(true, terakhirOk ? 'Jadwal ' + tanggalPendek(patokan.slice(0, 10)) + ' ' + jam + ' belum dicadangkan (terakhir ' + tanggalPendek(terakhirOk.tanggal) + ' ' + (terakhirOk.jam || '') + ')' : 'Belum pernah ada cadangan otomatis di perangkat ini');
+}
+/** Nama berkas otomatis: backup-batch-miqbal-YYYY-MM-DD-HHMM-otomatis.json (+ -BELUM-TERPERIKSA seperti berkas manual bila hemat baca belum lengkap).
+ *  belum = true / daftar koleksi yang belum terperiksa (kosong = tidak). Urut nama = urut waktu; awalan sama dengan berkas manual (Laporan Senin & audit.py). */
+export function ssNamaCadanganOtomatis(kini, belum) {
+  const ada = Array.isArray(belum) ? belum.length > 0 : !!belum;
+  return SS_AWALAN_CADANGAN + hariIniIso(kini) + '-' + jamKini(kini).replace(':', '') + '-otomatis' + (ada ? '-BELUM-TERPERIKSA' : '') + '.json';
+}
+/** Berkas yang BOLEH dihapus pembersihan: HANYA nama berpola -otomatis (SS_POLA_OTOMATIS), urut tanggal-jam di namanya, sisakan `simpan` terbaru.
+ *  Berkas manual, berkas sebelum/sesudah tutup buku, dan berkas lain di folder TIDAK PERNAH ikut. simpan < 1 / tidak sah → tidak menghapus apa pun. */
+export function ssBuangOtomatis(daftarNama, simpan) {
+  const n = Math.floor(Number(simpan)); if (!(n >= 1)) return [];
+  const oto = (Array.isArray(daftarNama) ? daftarNama : []).map(String).filter((x) => SS_POLA_OTOMATIS.test(x)).map((x) => { const m = SS_POLA_OTOMATIS.exec(x); return { nama: x, kunci: m[1] + m[2] }; })
+    .sort((a, b) => b.kunci.localeCompare(a.kunci) || b.nama.localeCompare(a.nama));
+  return oto.slice(n).map((x) => x.nama);
 }
 export const SS_LS_BATAS_KB = 5120;   // localStorage peramban ±5 MB (perkiraan umum, bukan angka pasti)
 export const SS_LAJU_LS_KB = 62;      // ±62 KB/hari pertumbuhan cadangan lokal SISTEM LAMA (pengukuran 15 Sep 2026) — PERKIRAAN
@@ -483,7 +532,7 @@ export const SS_LAJU_LS_KB = 62;      // ±62 KB/hari pertumbuhan cadangan lokal
  *  lamaKb & lamaN (ukuran & JUMLAH sisa simpanan sistem lama, dihitung layar saat lembar dibuka; null = belum/tidak terbaca) } — dari peramban. */
 export function ssCadangan(kini, lokal, hariPilih) {
   const A = ssAtur('cadangan'); const iso = hariIniIso(kini); const L = lokal || {};
-  const catatan = cacheMentah('cadangan').map((c) => ({ id: String(c.id), tanggal: c.tanggal || '', jam: c.jam || '', perangkat: c.perangkat || '', nama: c.nama || '', kb: Number(c.ukuranKb) || 0, dokumen: Number(c.dokumen) || 0, ok: c.ok !== false, jenis: c.jenis || 'manual', sumber: 'sistem baru' }));
+  const catatan = cacheMentah('cadangan').map((c) => ({ id: String(c.id), tanggal: c.tanggal || '', jam: c.jam || '', perangkat: c.perangkat || '', nama: c.nama || '', kb: Number(c.ukuranKb) || 0, dokumen: Number(c.dokumen) || 0, ok: c.ok !== false, jenis: c.jenis || 'manual', alasan: c.alasan || '', sumber: 'sistem baru' }));
   if (L.autoTanggal) catatan.push({ id: 'lama-auto-' + L.autoTanggal, tanggal: L.autoTanggal, jam: '', perangkat: 'HP ini', nama: 'backup otomatis sistem lama', kb: 0, dokumen: 0, ok: true, jenis: 'otomatis', sumber: 'sistem lama' });
   catatan.sort((a, b) => (b.tanggal + b.jam).localeCompare(a.tanggal + a.jam));
   const terakhir = catatan.find((c) => c.ok) || null; const umurHari = terakhir ? ssHariKe(iso) - ssHariKe(terakhir.tanggal) : null;
@@ -608,6 +657,11 @@ export function ssSumberPengingat(kini, lokal) {
   out.push({ id: 'opname|' + (opnameAkhir ? ssTambahHari(opnameAkhir, A.opnameTiap) : iso), jenis: 'opname', kunci: 'stok', teks: opnameAkhir ? 'Opname penuh rutin (terakhir ' + tanggalPendek(opnameAkhir) + ')' : 'Opname penuh — belum pernah semua barang dihitung', siapa: 'stok', jatuh: opnameAkhir ? ssTambahHari(opnameAkhir, A.opnameTiap) : iso, n: 0, ket: 'tiap ' + A.opnameTiap + ' hari (Atur)' });
   const C = ssAtur('cadangan'); let cadAkhir = (lokal && lokal.autoTanggal) || ''; cacheMentah('cadangan').forEach((c) => { if (c.ok !== false && (c.tanggal || '') > cadAkhir) cadAkhir = c.tanggal; });
   out.push({ id: 'cadangan|' + (cadAkhir ? ssTambahHari(cadAkhir, C.cadanganTiap) : iso), jenis: 'cadangan', kunci: 'cadangan', teks: cadAkhir ? 'Cadangan berkas (terakhir ' + tanggalPendek(cadAkhir) + ')' : 'Belum pernah ada cadangan berkas', siapa: 'cadangan', jatuh: cadAkhir ? ssTambahHari(cadAkhir, C.cadanganTiap) : iso, n: 0, ket: 'tiap ' + C.cadanganTiap + ' hari (Atur cadangan)' });
+  // owner 18 Des 2026: cadangan otomatis yang GAGAL (izin folder hilang, tulis ditolak) dan belum disusul yang berhasil → pengingat hari itu (lonceng owner) —
+  // kegagalan tidak diam. Id per tanggal gagal: diselesaikan / ditunda seperti pengingat lain; berhasil lagi = hilang sendiri.
+  const CO = ssCatatanOtomatis(cacheMentah('cadangan')); const coGagal = CO.length && CO[0].ok === false ? CO[0] : null;
+  if (C.otomatis === true && coGagal) out.push({ id: 'cadOto|' + coGagal.tanggal, jenis: 'cadangan', kunci: 'cadOto', teks: /izin/i.test(String(coGagal.alasan || '')) ? 'Izin folder cadangan perlu diperbarui — ketuk' : 'Cadangan otomatis gagal — ketuk',
+    siapa: 'cadangan', jatuh: coGagal.tanggal, n: 0, ket: (coGagal.alasan || 'sebab tidak tercatat') + (coGagal.perangkat ? ' · ' + coGagal.perangkat : '') + ' — Menu › Toko ini › Cadangan & simpanan' });
   // putaran 24: pajak — sumbernya dihitung modul pajak (owner saja) dan diteruskan lewat lokal.pajak: tanggal setor bulan lalu, hanya kalau bulan itu terutang & belum disetor
   (lokal && Array.isArray(lokal.pajak) ? lokal.pajak : []).forEach((p) => { if (p && p.jenis === 'pajak' && /^\d{4}-\d{2}-\d{2}$/.test(String(p.jatuh || ''))) out.push(p); });
   // B2 (owner 17 Nov 2026): faktur pelanggan usaha yang masih terbuka — jatuh = tanggal jatuh tempo faktur (tempo pelanggan), nominal = sisa faktur itu

@@ -5,6 +5,8 @@ import { pasangLayarRingkasan } from './layar/ringkasan.js';
 import { pasangLayarStok } from './layar/stok.js';
 import { pasangLayarPelanggan } from './layar/pelanggan.js';
 import { pasangLayarMenu } from './layar/menu.js';
+import { pasangCadanganOtomatis } from './layar/cadangan-otomatis.js';   // owner 18 Des 2026: cadangan otomatis ke folder pilihan owner (Chrome Mac)
+import { hariIniIso as _coHari, jamKini as _coJam } from './inti/format.js';
 import { pasangLayarHarga } from './layar/harga.js';
 import { pasangLayarUang } from './layar/uang.js';
 import { pasangLayarLaporan } from './layar/laporan.js';
@@ -73,7 +75,8 @@ let _nhSegar = '';   // ARS-4: token push HP / Mac owner disegarkan sekali per s
 import { pasangLonceng, loncengSegarkan, pintuLonceng, loncengPengingat } from './layar/lonceng.js';   // layar menerima ikonnya lewat opsi.lonceng (tanpa impor sendiri)
 pasangLonceng({ pindah: (t) => pindah(t), sekarang: () => sekarangCadangan });
 // owner 26 Nov 2026 ("pasang notifikasi"): pengingat yang jatuh (kalender kepatuhan · kemasan · buku minus) ikut lonceng; "Buka" → Menu › Toko ini › Pengingat
-loncengPengingat({ ambil: (a) => pengingatLonceng(a), buka: () => { pindah('menu'); menu.buka('pengingat'); } });
+// owner 18 Des 2026: yang berbunyi HANYA cadangan otomatis gagal → Buka langsung ke Cadangan & simpanan (tempat memperbarui izin folder)
+loncengPengingat({ ambil: (a) => pengingatLonceng(a), buka: () => { pindah('menu'); const P = pengingatLonceng(akunKini()); menu.buka(P.length && P.every((p) => String(p.id).indexOf('cadOto|') === 0) ? 'cadangan' : 'pengingat'); } });
 // owner 19 Nov 2026 ("masih berat di Android, terutama tablet"): pencatat tersendat DI PERANGKAT ini — dibaca di Menu › Sistem › Perangkat
 import { pasangUkurMulus } from './inti/ukur-mulus.js';
 import * as AF from './layar/arsip-foto-logika.js';   // paket P8 (owner 27 Nov 2026, A94): tanda ringan tiap foto nota / bon (hitungan belum berfoto Dasbor)
@@ -333,9 +336,10 @@ LC_JENIS.push('laci', 'jelaskan');   // paket P6 (owner 27 Nov 2026, A119 + A82)
 function pengingatLonceng(a) {
   if (!a || !(a.jenis === 'owner' || a.jenis === 'aktif')) return []; const k = sekarangCadangan || new Date(); const nama = String(a.nama || '').trim().split(/\s+/)[0].toLowerCase();
   try { return ingatPerVersi('lcPengingat|' + k.toISOString().slice(0, 10) + '|' + (a.uid || ''), () => ssPengingat(k, { peringatan: sumberPeringatan(), patuh: sumberPatuh(), gudang: sumberGudang() }).aktif
-    .filter((p) => LC_JENIS.indexOf(p.jenis) >= 0 && p.sisa <= 0 && (a.jenis === 'owner' || (p.ke || []).some((n) => String(n || '').trim().split(/\s+/)[0].toLowerCase() === nama)))
+    .filter((p) => (LC_JENIS.indexOf(p.jenis) >= 0 || (a.jenis === 'owner' && String(p.id).indexOf('cadOto|') === 0)) && p.sisa <= 0 && (a.jenis === 'owner' || (p.ke || []).some((n) => String(n || '').trim().split(/\s+/)[0].toLowerCase() === nama)))
     .map((p) => ({ id: p.id, jenis: p.jenis, teks: p.teks, ket: p.ket || '', sisaTeks: p.sisaTeks, jatuh: p.jatuhEfektif || p.jatuh }))); } catch (e) { console.error('lonceng pengingat', e); return []; }
 }
+let _cadOto = null;   // owner 18 Des 2026: penjalan cadangan otomatis — dipasang sesudah Menu (Menu menggambar keadaannya lewat opsi.cadOto)
 // Menu (putaran 14): laci N1 + pita jam + Sistem (SS1–SS5). Tujuan baris = layar lain lewat pintu yang sama dengan ketukan di layar itu.
 const menu = pasangLayarMenu(document.getElementById('layarMenu'), { lonceng: pintuLonceng,
   buktiFoto: { ada: () => sumberData().jenis === 'firestore', simpan: (d) => fb.simpanFotoBukti(d), baca: (t) => fb.bacaFotoBukti(t) },   // owner 28 Nov 2026 (rules v27): foto bukti tugas owner
@@ -352,7 +356,13 @@ const menu = pasangLayarMenu(document.getElementById('layarMenu'), { lonceng: pi
   hemat: () => fb.hematKeadaan(), hematSiap: () => fb.hematSiapNyala(), setelSaklarHemat: (v) => fb.setelSaklarHemat(v), hematBacaPenuh: (sebab) => fb.hematBacaPenuh(sebab),
   hematMintaSemua: () => fb.hematMintaSemua(), muatUlang: () => location.reload(), sidik: sidikMenu, ownerTablet,
   // paket P8 (owner 27 Nov 2026): log hari lain / riwayat satu catatan (B81) & arsip foto per bulan (A94) — dibaca sekali saat diketuk (owner saja); tautan Dasbor (B103) menyebut proyek uji
-  bacaLog: (saring, batas) => fb.bacaLog(saring, batas), bacaFotoBulan: (key) => fb.bacaFotoBulan(key), proyekId: () => ((fb.proyekUji && fb.proyekUji()) || {}).projectId || '' });
+  bacaLog: (saring, batas) => fb.bacaLog(saring, batas), bacaFotoBulan: (key) => fb.bacaFotoBulan(key), proyekId: () => ((fb.proyekUji && fb.proyekUji()) || {}).projectId || '',
+  cadOto: () => _cadOto });
+// owner 18 Des 2026: cadangan otomatis — isi berkas lewat jalur tombol Unduh (opsi yang sama: bacaLog & hemat), hanya owner + Chrome + folder dipilih + saklar nyala
+_cadOto = pasangCadanganOtomatis({ akun: () => akunKini(), lengkap: () => dataLengkap(), kini: () => new Date(), perangkat: () => fb.perangkatRingkas(),
+  waktu: () => { const d = new Date(); return { tanggal: _coHari(d), jam: _coJam(d), kini: d.toISOString(), idUnik: () => Date.now() + Math.random() }; },
+  opsi: { bacaLog: (saring, batas) => fb.bacaLog(saring, batas), hemat: () => fb.hematKeadaan() }, tulis: (r) => tulisDokumen(r.dokumen || []),
+  segarkan: () => { try { menu.gambar(); } catch (e) { /* Menu belum siap */ } } });
 // Harga & Pemasok (putaran 17): layar keenam, dibuka dari Menu (baris Pemasok & utang · Katalog harga · cari) dan Stok → Gudang → "Apa yang harus dibeli"; di Mac ada di menu samping.
 const harga = pasangLayarHarga(document.getElementById('layarHarga'), { lonceng: pintuLonceng, akun: () => akunKini(), gantiMode, mode: () => mode, sekarang: () => sekarangCadangan, statusRingkas, pindah: (t) => pindah(t),
   bukaStok: (lembar, tab, isi) => { pindah('stok'); stok.buka(lembar, tab, isi); },   // putaran 27: Isi barang habis dari katalog

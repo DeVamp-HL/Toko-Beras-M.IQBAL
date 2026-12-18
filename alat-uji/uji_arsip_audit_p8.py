@@ -412,7 +412,7 @@ STATIS = [
       "Object.assign(AKSI, aksiPanelFotoNota({ set, st, akun: opsi.akun, waktu, foto: opsi.foto || null, akar }));", "if (isi && isi.koreksi) AKSI.mKoreksi({ id: String(isi.koreksi) });"]),
     ('Menu: tab Arsip foto & Tautan Dasbor, omzet per perangkat, cari log, cadangan + log 30 hari', 'menu',
      ["cadangan: [['berkas', 'Cadangan'], ['foto', 'Arsip foto'], ['tautan', 'Tautan Dasbor']]", "if (tab === 'foto') return gambarArsipFoto(", "if (tab === 'tautan') return gambarTautanDasbor(",
-      "${kartuOmzetPerangkat(s, d)}", "${kartuCariLog(s, d, opsi.akun ? opsi.akun() : null, S.ssNamaKoleksi)}", "const b = await aaSertakanLog(S.ssBerkasCadangan(", "Object.assign(AKSI, aksiPanelArsipAudit({"]),
+      "${kartuOmzetPerangkat(s, d)}", "${kartuCariLog(s, d, opsi.akun ? opsi.akun() : null, S.ssNamaKoleksi)}", "const { b, teks } = await aaIsiCadangan(kini(), opsi, opsi.akun ? opsi.akun() : null);", "Object.assign(AKSI, aksiPanelArsipAudit({"]),
     ('Dasbor: baris belum berfoto di Mutu, tombol Bagikan → Tautan Dasbor', 'dasbor', ["const FT = Q.foto;", "'Nota & bon belum berfoto'"]),
     ('Dasbor: tombol Bagikan', 'kisi', ['data-da-aksi="bagikan"', "if (x === 'bagikan') { if (opsi.keTujuan) opsi.keTujuan({ ke: 'sistem', sistem: 'cadangan', tab: 'tautan' });"]),
     ('dasbor-logika: Mutu memuat afBelum apa adanya', 'dl', ["foto: aman(() => afBelum(kini)),"]),
