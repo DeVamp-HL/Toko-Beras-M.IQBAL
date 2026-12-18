@@ -5621,3 +5621,29 @@ owner (`/baru/`) di **Chrome di Mac mini** menulis berkas yang sama sendiri ke f
   Calendar "Unduh cadangan toko (manual)" boleh tetap sebagai jalan kedua atau dihapus — keputusan owner.
 - Uji: `alat-uji/uji_cadangan_otomatis.py` (kotak pasir jsc + folder palsu + audit.py manual vs otomatis + statis; asap data toko bila ada `_privat/backup-batch-*`;
   `--kontrol` 24 kerusakan). Peramban: tidak ada uji Chrome baru (izin folder tidak bisa diberikan headless).
+
+## Peran bernama jabatan: `ben` → `penjagaLaci` (keputusan owner 18 Des 2026; cabang `perbaikan/peran-jabatan`; RULES v32, fase 1 dari 3)
+
+Menuntaskan UTANG 24 Sep (kepala `firestore.rules` & `akses.js`): id peran Penjaga laci memakai nama orang. Id baru `penjagaLaci`; nama tampil "Penjaga laci"
+tetap; `karyawan` TIDAK diganti (nama golongan). Tidak ada hak yang bertambah atau berkurang.
+
+- **Rules v32** (`docs/uji-rules-v32.md`): satu fungsi `peranTermasuk(p, daftar)` = `p in daftar || (p == 'penjagaLaci' && 'ben' in daftar)`, dipakai di
+  `aktifDengan`, `hakDari`, `bacaUangDari`, absen jaga, jual Kredit, `aksesAkun`. Daftar peran di rules TETAP ber-`'ben'` sampai v33 — alias di SATU tempat.
+  Bukti: `periksa_rules.py` menilai ulang 582 kasus model v7–v31 dengan akun ber-id `penjagaLaci` (kembaran) → hasil sama persis dengan `ben`; emulator mengulang
+  kembaran yang sama di runner. Owner menerbitkan v32 SEBELUM PR digabung.
+- **Satu penerjemah** `akses.js` `peranKanon(p)` (`PERAN_LAMA = { ben: 'penjagaLaci' }`) di setiap titik baca peran: `keadaanAkun`, `periksaKiriman`,
+  `pendengarPeran`, `tombolTindakan`, kisi SS2 (`ssPeran`, `ssHakServer`, `susunPutarHak`), hak tablet, operator tablet (`tbDaftar`, `tbEfektif`), jatah nego,
+  buku pegangan, papan persetujuan (riwayat `persetujuan.peran`), absen jaga. `peranDokKanon(d)` membaca `aturanToko/peran` lama (`hak.ben`, `hakTablet.ben`,
+  `jatahBen` → `jatahPenjagaLaci`, `bawahModal`, `operator.*.peran`); simpan Peran berikutnya menulis bentuk baru. Semua daftar & bawaan memakai id jabatan;
+  `periksa_rules.py` menolak `'ben'` di kode `baru/js` (di luar komentar & penerjemah). Nama konstanta lama (`BACA_BEN`, `DOK_BEN*`) sengaja tidak diganti.
+- **Pemeriksa cermin lama** (v7–v31) membaca `akses.js` lewat `akses_lama()` (`'penjagaLaci'` → `'ben'`) — kosakata rules ≤ v31; di v32 daftar ber-`'ben'` = jabatan.
+- **Fungsi server** `kabarPatuh`: `where('peran', 'in', ['ben', 'penjagaLaci'])` — owner memasang lewat `functions/pasang.sh` di Cloud Shell.
+- **Fase 2 (owner, malam sesudah tutup — BUKAN 18 Des 2026):** unduh cadangan manual → Menu › Toko ini › Peran & persetujuan › kartu **Rapikan nama peran**
+  (tampil selama data hidup masih ber-id lama; dua ketukan; `susunRapikanPeran`). Menulis ulang `aksesAkun.peran` + `aturanToko/peran` (bentuk kanon, satu
+  baris jejak, riwayat setelan otomatis). Riwayat `jagaLog` / `persetujuan` & cadangan TIDAK ditulis ulang. Idempoten. Lalu masuk ulang di tablet dan cek
+  jual tunai, jual bon, hitung laci, foto nota, pengingat tablet, buku pegangan, absen jaga.
+- **Nama akun tablet** (owner 18 Des: bukan "Tablet toko"): kartu Akun terdaftar › **ganti nama** (dua ketukan, `susunNamaAkun`; usulan bawaan untuk akun
+  Penjaga laci = `SS_NAMA_AKUN_TABLET` **"POS + Kasir"** → layar masuk "AKUN TABLET · POS + KASIR"; POS di depan supaya tidak tertukar dengan akun kasir@).
+  Rules tidak berubah (kolom `nama` tidak dibatasi). Nama orang "Ben Mohsein" di gaji & pengaturan operator tidak disentuh (itu orang, bukan jabatan).
+- **Fase 3 (rules v33, beberapa hari sesudah fase 2 stabil):** daftar peran rules jadi ber-`'penjagaLaci'`, `peranTermasuk` dicabut, baris UTANG dihapus.
+  Penerjemah tetap (riwayat & cadangan lama).
