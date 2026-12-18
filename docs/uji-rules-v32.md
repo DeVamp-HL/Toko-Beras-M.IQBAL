@@ -93,5 +93,23 @@ menilai atas `firestore.rules` (v32) dan atas `firestore.rules.v31`; yang berbed
 
 ## Hasil Playground & terbit
 
-Belum dijalankan. Diisi sesudah owner menjalankan Wajib owner dan Publish (isi editor = `firestore.rules` cabang `perbaikan/peran-jabatan`, baris 2
-`ATURAN FIRESTORE v32 FINAL`).
+**TERBIT 19 Des 2026 ± 02.49 WIB** (riwayat versi Console: "Today • 2:49 AM"), atas perintah owner ("terbitkan rulesnya"). Urutannya meleset dari
+rencana: kode peran bernama jabatan (#269) sudah digabung lebih dulu, owner 19 Des. Selama jeda itu yang ditolak server hanya absen jaga ber-id baru dan
+tombol owner yang menulis peran `penjagaLaci` (lihat "Yang berubah"); jualan tetap jalan.
+
+- Isi yang diterbitkan: sidik SHA-256 `fcc83a64…`, 120.926 byte = `firestore.rules` di main `5ebd19d0` (diunduh dari GitHub ke editor Console, dicocokkan
+  sidiknya sebelum Playground, sebelum Publish, dan sesudah halaman dimuat ulang). Baris 2 editor: `ATURAN FIRESTORE v32 FINAL`. Versi sebelumnya di Console
+  = v31 (`a152930d…`, 118.216 byte — dibaca dari editor sebelum v32 ditempel).
+- Akun Penjaga laci: satu-satunya dokumen `aksesAkun` (aktif, peran `ben`) — UID-nya tidak dicatat di sini.
+- Playground **Wajib owner** — dijalankan SEBELUM Publish atas isi editor v32 (belum terbit). Penyedia `password`; `aktif` bertipe boolean, `hargaTotal`
+  int64; `tanggal` 2026-12-19. Dokumen akun contoh berisi `uid`, `peran`, `aktif` (kolom yang dinilai rules).
+
+| # | Kasus | Wajib | Hasil Playground |
+|---|---|---|---|
+| 1 | ★PJ1 owner@ create `aksesAkun/uid-contoh-pj`, `peran: "penjagaLaci"` | LOLOS | Simulated write allowed (pembeda v32) |
+| 2 | ★PJ2 owner@ create `aksesAkun/uid-contoh-pj`, `peran: "ben"` | LOLOS | Simulated write allowed |
+| 3 | ★PJ3 owner@ create `aksesAkun/uid-contoh-pj`, `peran: "owner"` | DITOLAK | Simulated write denied |
+| 4 | ★PJ4 Penjaga laci (UID tablet asli) create `penjualan/uji-v32-jual`, nota tunai | LOLOS | Simulated write allowed (membaca `aksesAkun` asli berperan `ben`) |
+| 5 | ★PJ5 kasir@ create `aksesAkun/uid-contoh-pj`, `peran: "penjagaLaci"` | DITOLAK | Simulated write denied |
+
+Playground tidak menulis apa pun; tidak ada dokumen uji yang perlu dihapus.
