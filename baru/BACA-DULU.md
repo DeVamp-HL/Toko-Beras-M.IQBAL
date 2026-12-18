@@ -5589,3 +5589,35 @@ kasir) + **nama di nota, hitung laci saat tutup** (gantian waktu salat tanpa hit
 - Belum: hitung serah terima di HP kasir darurat untuk ganti giliran panjang (kasir@ tidak boleh menulis `persetujuan` — perlu rules baru). Serah terima di
   tablet (28 Nov) tetap wajib tiap ganti orang di tablet.
 - Uji: `alat-uji/uji_jaga_kasir.py` (node + statis, kontrol 15/15) di CI.
+
+## Cadangan otomatis ke folder owner (keputusan owner 18 Des 2026; cabang `fitur/cadangan-otomatis`; mesin beku, rules, `kasir*.html` & `functions/` tidak disentuh)
+Owner 18 Des: cadangan punya DUA jalan. **Manual** = tombol Unduh (Menu › Toko ini › Cadangan & simpanan) — perilakunya tidak berubah. **Otomatis** = aplikasi
+owner (`/baru/`) di **Chrome di Mac mini** menulis berkas yang sama sendiri ke folder pilihan owner (`_privat/`), tanpa ketukan. Pemakainya tugas terjadwal
+"Laporan Senin M.IQBAL" (Senin 06.11 WIB): membaca `_privat/backup-batch-miqbal-*.json` terbaru lalu `alat-audit/audit.py`; berkas > 2 hari = laporan berhenti.
+- **Keputusan rancangan:** DITOLAK fungsi server → Google Drive (akun layanan tanpa kuota My Drive akun Gmail; OAuth = token rahasia, melanggar pola
+  `functions/pasang.sh`). DITUNDA fungsi server yang menyusun berkas sendiri ke Cloud Storage (bentuk bisa melenceng dari unduhan manual). DIPILIH: File System
+  Access API (`showDirectoryPicker({ mode: 'readwrite' })`, handle di IndexedDB perangkat itu, izin **"Izinkan setiap kunjungan"** Chrome 122+). Safari / iPhone /
+  tablet tidak punya API itu → otomatis tidak jalan di sana, dan layar mengatakannya.
+- **Jawaban owner 18 Des:** Chrome di Mac mini, tab **kadang ditutup** (jadwal yang terlewat MENYUSUL saat `/baru/` dibuka lagi) · **tiap hari 23.00** ·
+  **simpan 14** berkas otomatis terakhir (±20 MB per berkas).
+- **Satu jalur isi berkas:** `arsip-audit-panel.js` `aaIsiCadangan(kini, opsi, akun, jenis)` = `ssBerkasCadangan` + log 30 hari (`aaSertakanLog`) →
+  `JSON.stringify(isi, null, 2)`. Tombol Unduh dan penjalan otomatis sama-sama memakainya → isi berkas otomatis == manual (teks persis); beda hanya nama.
+- **Logika** (`sistem-logika.js`, tanpa DOM): setelan `aturanToko/cadangan` {`otomatis` (bawaan MATI), `jamOtomatis` '23:00', `simpanOtomatis` 14} ·
+  `ssPerluCadanganOtomatis` (patokan = jadwal terakhir yang lewat; sudah ada cadangan otomatis BERHASIL dari perangkat ini sejak itu → tidak; catatan perangkat
+  lain & manual tidak menutup jadwal — foldernya beda) · `ssNamaCadanganOtomatis` → `backup-batch-miqbal-YYYY-MM-DD-HHMM-otomatis.json` (+`-BELUM-TERPERIKSA`
+  seperti manual; awalan WAJIB tetap) · `ssBuangOtomatis` (HANYA pola `-otomatis.json`, urut tanggal-jam, sisakan N; berkas manual / tutup buku / lain tidak
+  pernah) · `susunCatatCadangan(…, jenis, gagal)` (catatan `cadanganCatatan` jenis `'otomatis'`; gagal = `ok: false` + `alasan`).
+- **Penjalan** `baru/js/layar/cadangan-otomatis.js` (dipasang `app.js`): hanya owner + peramban ber-API + data `firestore` lengkap + saklar nyala + folder
+  dipilih di perangkat ini. Periksa 30 dtk / 2 / 5 menit sesudah buka, tiap ±15 menit, dan saat tab terlihat lagi. Tulis lewat `createWritable`, hapus
+  yang lama, catat. **Izin hilang** = catatan `ok: false` (sekali per jadwal) + pengingat lonceng owner "Izin folder cadangan perlu diperbarui — ketuk"
+  (`ssSumberPengingat` id `cadOto|tanggal`, jenis cadangan; Buka → Cadangan & simpanan). `requestPermission` HANYA dari ketukan owner (Pilih folder /
+  Perbarui izin). Tulis ditolak peramban = catatan gagal + pengingat "Cadangan otomatis gagal".
+- **Layar** Cadangan & simpanan: kartu "Cadangan otomatis" (folder & izin perangkat ini, saklar, jam 21/22/23.00, simpan 7/14/30, terakhir berhasil, kabar
+  penjalan, "tulis cadangan otomatis sekarang"). Kalender 14 hari & pengingat cadangan (SS5) menghitung cadangan otomatis (gagal = titik gagal + alasan).
+- **Biaya baca:** sama dengan sekali ketuk Unduh per hari (log 30 hari dibaca dari server, ± 5.700 dokumen; Blaze — di bawah Rp100/hari).
+- **Langkah owner sesudah digabung:** (1) Mac mini, Chrome, `/baru/` → Cadangan & simpanan → **Pilih folder** → `_privat/` → izinkan menulis (bila Chrome
+  menawarkan **"Izinkan setiap kunjungan"**, pilih itu; kalau sesudah buka-ulang izinnya hilang, lonceng berbunyi → **Perbarui izin**). (2) Saklar **nyala** →
+  satu berkas `-otomatis.json` muncul di `_privat/` dan titik emas di kalender 14 hari. (3) "Laporan Senin" tidak diubah (pola nama sama). (4) Pengingat Google
+  Calendar "Unduh cadangan toko (manual)" boleh tetap sebagai jalan kedua atau dihapus — keputusan owner.
+- Uji: `alat-uji/uji_cadangan_otomatis.py` (kotak pasir jsc + folder palsu + audit.py manual vs otomatis + statis; asap data toko bila ada `_privat/backup-batch-*`;
+  `--kontrol` 24 kerusakan). Peramban: tidak ada uji Chrome baru (izin folder tidak bisa diberikan headless).

@@ -12,6 +12,8 @@ import * as AF from './arsip-foto-logika.js';
 import * as ORP from './omzet-perangkat-logika.js';
 import * as JC from './jejak-cari-logika.js';
 import * as DPB from './dasbor-publik-logika.js';
+// owner 18 Des 2026: satu jalur isi berkas cadangan (manual & otomatis)
+import { ssBerkasCadangan, ssNamaCadanganOtomatis } from './sistem-logika.js';
 
 export const AA_DRAF_KOSONG = () => ({ orp: 'bulan', jcTanggal: '', jcSaring: { oleh: '', koleksi: '', kata: '' }, jcHasil: null, jcMuat: '', jcPesan: '', jcCatatan: null,
   afMuat: '', dpbBagian: DPB.dpbBagianBawaan(), dpbHari: DPB.DPB_HARI_BAWAAN, dpbUntuk: '', dpbBaru: null, dpbYakin: null });
@@ -89,6 +91,14 @@ export async function aaSertakanLog(b, kini, opsi, akun) {
   const R = JC.jcRentangCadangan(kini, JC.JC_HARI_CADANGAN);
   if (aaServer() && aaOwner(akun) && opsi && opsi.bacaLog) { try { const L = await opsi.bacaLog({ dari: R.dari, sampai: R.sampai }, JC.JC_MAKS_CADANGAN); return JC.jcSertakanLog(b, L, R); } catch (e) { return JC.jcSertakanLog(b, null, R, String((e && e.message) || e)); } }
   const L = (cacheMentah('log') || []).filter((l) => l && String(l.pada || '') >= R.dari && String(l.pada || '') < R.sampai); return JC.jcSertakanLog(b, L, R);
+}
+/** Isi berkas cadangan — SATU jalur untuk tombol Unduh (menu.js unduhCadangan) dan cadangan otomatis (cadangan-otomatis.js), owner 18 Des 2026:
+ *  ssBerkasCadangan (keadaan hemat baca dari opsi.hemat) + log 30 hari (aaSertakanLog) → teks JSON berindentasi 2. Bentuknya sama dengan sendirinya; yang beda
+ *  hanya nama berkas (jenis 'otomatis' → ssNamaCadanganOtomatis, bertanda -BELUM-TERPERIKSA bila berkas manualnya juga begitu) dan diunduhPada. → { b, teks } */
+export async function aaIsiCadangan(kini, opsi, akun, jenis) {
+  const b = await aaSertakanLog(ssBerkasCadangan(kini, opsi && opsi.hemat ? opsi.hemat() : null), kini, opsi, akun);
+  if (jenis === 'otomatis') b.nama = ssNamaCadanganOtomatis(kini, (b.isi.keadaanData && b.isi.keadaanData.belum) || []);
+  return { b, teks: JSON.stringify(b.isi, null, 2) };
 }
 /** Aksi panel (digabung ke AKSI Menu). o = { set, st, tulis, waktu, kini, opsi, akun, dasar, proyek, keTujuan }. */
 export function aksiPanelArsipAudit(o) {

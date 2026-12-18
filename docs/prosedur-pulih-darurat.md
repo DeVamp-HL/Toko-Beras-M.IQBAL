@@ -3,6 +3,11 @@
 **Kapan dipakai:** data di server hilang atau rusak, dan harus dikembalikan dari berkas cadangan (`backup-batch-miqbal-….json`). Ini jalan
 **darurat**, bukan pekerjaan rutin.
 
+> **18 Des 2026 — sumber berkas: manual ATAU otomatis.** Selain tombol Unduh (`backup-batch-miqbal-YYYY-MM-DD.json`, di Unduhan), Mac mini menulis cadangan
+> otomatis tiap hari 23.00 ke `_privat/` (`backup-batch-miqbal-YYYY-MM-DD-HHMM-otomatis.json`, 14 terakhir). Isinya **sama persis** dengan berkas manual
+> (jalur yang sama, `aaIsiCadangan`), jadi keduanya boleh dipakai di langkah di bawah — ambil yang **terbaru sebelum kerusakan**, dan periksa kalender 14 hari
+> di Cadangan & simpanan (titik merah = otomatis gagal hari itu). Berkas ber-`-BELUM-TERPERIKSA` = sama artinya dengan berkas manual bertanda itu.
+
 > **3 Okt 2026 — sistem lama & `kasir.html` pensiun** (owner: "bumi hanguskan"). `index.html` dan `kasir.html` di situs kini hanya halaman pengalih
 > ke `/baru/`. Satu-satunya pemulih dari berkas (`muatDariFile`, Setelan › Muat cadangan, mode PULIHKAN) ada di sistem lama — jadi sistem lama
 > **dijalankan di komputer dari tag git**, tidak lagi dibuka dari situs. Versi terakhirnya utuh di tag **`sistem-lama-terakhir`** (commit `48a694d`).
