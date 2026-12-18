@@ -128,7 +128,10 @@
 // denyut sesudah kiriman antrean langsung melapor angka antrean/ditolak yang baru (KD-3); activate hanya menghapus simpanan kasir lama (awalan 'kasir-'),
 // salinan aplikasi /baru/ di perangkat yang sama tidak ikut terhapus (KD-6).
 // LABEL 'versi 8 Des'. FILES tidak berubah. WAJIB naik: tanpa itu HP penjaga terus menyajikan berkas v34 dari cache.
-const VERSI = 'kasir-v35';
+// v36 (18 Desember 2026, owner: pisahkan kasir per orang): "Siapa yang jaga?" — nama + PIN yang sama dengan tablet (ringkasanKasir/jaga diterbitkan
+// perangkat owner); karcis ditulis oleh/operator = orang yang jaga, tanpa orang tetap "(darurat tanpa nama)". LABEL 'versi 18 Des'. FILES tidak berubah.
+// WAJIB naik: tanpa itu HP penjaga terus menyajikan berkas v35 dari cache.
+const VERSI = 'kasir-v36';
 const FILES = ['kasir-darurat-nominal.html', 'icon-kasir-180.png', 'icon-kasir-32.png'];
 const HTML_SWR = ['kasir-darurat-nominal.html'];
 

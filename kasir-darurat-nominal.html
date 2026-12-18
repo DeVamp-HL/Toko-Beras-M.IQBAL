@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <!-- CSP (3 Okt 2026, kasir-v32): script HANYA yang hash-nya tercantum (tanpa 'unsafe-inline' — tombol memakai data-aksi), koneksi HANYA Firestore &
      Auth Firebase (REST), service worker dari situs sendiri. Ubah isi script sebaris → python3 alat-uji/uji_csp.py --pasang (hash baru). -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-aEixl648haKzZf9nw5sgwr5y0K3j9+LsmyQNYCBKdFY='; style-src 'self' 'unsafe-inline'; img-src 'self'; connect-src 'self' https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-SWoaguKhoiEboreHShmP4dkXEiAqh0E1lRALSYu0IAM='; style-src 'self' 'unsafe-inline'; img-src 'self'; connect-src 'self' https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Kasir Darurat — Toko Beras M.IQBAL</title>
 <meta name="description" content="Catat nominal uang masuk saat darurat. Cuma omzet — tanpa produk, tanpa stok.">
@@ -48,6 +48,12 @@
   #bilahAtas b { color: #cfd6dc; font-weight: 700; letter-spacing: .5px; }
   #chipStatus { padding: 2px 8px; border-radius: 999px; background: #2e3438; }
   #chipStatus.offline { background: var(--merah); color: #fff; }
+  /* Siapa yang jaga (18 Des 2026): nama penjaga di bilah atas — ketuk untuk ganti orang. Kosong = merah (karcis tertulis tanpa nama). */
+  #chipJaga { padding: 2px 10px; border-radius: 999px; background: #2e3438; color: #e9ecf1; font-weight: 700; cursor: pointer; margin-left: 6px; }
+  #chipJaga.kosong { background: var(--merah); color: #fff; }
+  #chipJaga:empty { display: none; }
+  #daftarJaga button { margin-bottom: 8px; }
+  #salahJaga { color: #ff8a75; font-size: .85rem; display: none; margin: 0 0 10px; }
   #judulDarurat {
     text-align: center; color: #e4b93c; font-weight: 800; letter-spacing: 1px;
     font-size: .85rem; padding: 0 12px 6px; text-transform: uppercase;
@@ -246,7 +252,7 @@
 </head>
 <body>
 
-<div id="bilahAtas"><span><b>M.IQBAL</b> <small id="versiApp"></small></span><span id="chipStatus">Menyambungkan…</span></div>
+<div id="bilahAtas"><span><b>M.IQBAL</b> <small id="versiApp"></small></span><span><span id="chipStatus">Menyambungkan…</span><span id="chipJaga" data-aksi="bukaJaga"></span></span></div>
 <!-- Pita DITOLAK (25b): karcis yang ditolak server tidak lagi menahan karcis lain, tapi juga
      tidak boleh diam — penjaga harus bisa menunjukkannya ke owner untuk dicatat ulang. -->
 <div id="pitaDitolak" data-aksi="bukaDitolak"></div>
@@ -316,6 +322,19 @@
   <p style="font-size:.78rem;">Catatan tetap tersimpan di HP walau dilewati, dikirim otomatis setelah masuk.</p>
 </div>
 
+<!-- Siapa yang jaga (18 Des 2026): nama + PIN yang SAMA dengan tablet (owner mengaturnya di Menu › Toko ini › Peran & persetujuan › Orang di
+     tablet). Ganti orang tiap gantian jaga (mis. waktu salat) — tanpa hitung laci. Mencatat tetap tidak pernah dihalangi: "Lewati" menulis karcis
+     tanpa nama, dan itu kelihatan di laporan owner. -->
+<div id="layarJaga" class="lapisan">
+  <h2>SIAPA YANG JAGA?</h2>
+  <p id="pesanJaga">Ketuk nama, lalu masukkan PIN.</p>
+  <div id="daftarJaga" style="width:100%;max-width:340px;"></div>
+  <input type="password" id="inputPinJaga" inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="PIN" autocomplete="off" style="display:none">
+  <p id="salahJaga"></p>
+  <button type="button" id="btnPinJaga" data-aksi="periksaPinJaga" style="display:none">Masuk</button>
+  <button type="button" class="redup" data-aksi="lewatiJaga">Lewati — catat tanpa nama</button>
+</div>
+
 <div id="layarDitolak" class="lapisan">
   <h2>KARCIS DITOLAK SERVER</h2>
   <p>Karcis di bawah ini <b>tidak masuk</b> ke catatan toko — biasanya karena bulannya sudah dikunci owner. Karcisnya
@@ -357,11 +376,16 @@ var K_DITOLAK_ARSIP = 'darurat_ditolak_arsip_v1';   // ditolak yang sudah dicata
 // VERSI yang BENAR-BENAR berjalan: SAMA dengan VERSI di sw-kasir.js (uji_antrean_kasir.py
 // memeriksanya). Dikirim di denyut dan tampil di bilah atas. Sampai 25b denyut berkata
 // 'kasir-v24' padahal cache sudah v25 — owner membaca versi yang salah tanpa tahu.
-var VERSI_APLIKASI = 'kasir-v35';
-var LABEL_VERSI = 'versi 8 Des';
+var VERSI_APLIKASI = 'kasir-v36';
+var LABEL_VERSI = 'versi 18 Des';
 var K_LOG = 'darurat_log_v1';           // catatan lokal per HP untuk daftar "hari ini"
 var K_RINGKASAN = 'kasir_ringkasan_v1';  // BERSAMA kasir.html — katalog beku untuk tuts bernama barang
 var K_SEGAR = 'kasir_ringkasan_disegarkan';
+var K_JAGA_DAFTAR = 'darurat_jaga_daftar_v1';   // salinan ringkasanKasir/jaga: [{ id, nama, garam, acak, iterasi }] — orang & PIN yang diatur owner
+var K_JAGA = 'darurat_jaga_v1';                 // orang yang jaga sekarang di HP ini: { id, nama, sentuh } (sentuh = ketukan terakhir, ms)
+var K_JAGA_SALAH = 'darurat_jaga_salah_v1';     // salah PIN per orang: { <id>: { n, sampai } } — tahan muat ulang
+var JAGA_DIAM_MS = 5 * 60000;                   // sama dengan tablet (owner 16 Nov): tidak disentuh 5 menit → ditanya lagi siapa yang jaga
+var JAGA_BATAS_SALAH = 5, JAGA_KUNCI_MS = 5 * 60000;   // sama dengan tablet: salah 5 kali → nama itu terkunci 5 menit
 
 function $(id) { return document.getElementById(id); }
 function idUnik() { return Date.now() + Math.random(); }
@@ -516,7 +540,7 @@ function kirimDenyutD() {
   denyutTerakhirD = sekarang;
   var isi = {
     id: idPerangkatD(),
-    nama: '',   // KD-8: nama penjaga tidak dipilih di halaman ini (kasir.html yang dulu menulisnya sudah pensiun)
+    nama: (jagaSekarang() || {}).nama || '',   // 18 Des 2026: orang yang jaga (PIN); '' = belum ada
     akun: EMAIL_TOKO,
     aplikasi: 'darurat',
     pada: new Date().toISOString(),
@@ -886,6 +910,99 @@ function segarkanRingkasanD() {
 function katalogDipegangD() {
   try { var r = JSON.parse(localStorage.getItem(K_RINGKASAN) || 'null'); return (r && r.diperbaruiPada) ? String(r.diperbaruiPada) : ''; } catch (e) { return ''; }
 }
+// ============ SIAPA YANG JAGA (18 Des 2026) ============
+// Daftar orang & turunan PIN-nya = ringkasanKasir/jaga, diterbitkan perangkat owner dari aturanToko/peran.operator (baru/js/data/jaga-kasir.js).
+// PIN diperiksa DI HP ini (PBKDF2-SHA256, garam per orang — persis tablet-logika.js tbTurunkan). PIN = siapa yang mencatat, bukan pengaman data.
+var lewatiJagaSekali = false, simpanSesudahJaga = false, jagaDipilih = null;
+function daftarJaga() {
+  try { var d = JSON.parse(localStorage.getItem(K_JAGA_DAFTAR) || '[]'); return Array.isArray(d) ? d.filter(function (o) { return o && o.id && o.nama; }) : []; } catch (e) { return []; }
+}
+function segarkanJagaD() {
+  if (!navigator.onLine || !sudahLogin()) return;
+  denganAuth({}).then(function (opsi) {
+    return fetch(DASAR + 'ringkasanKasir/jaga?key=' + KUNCI_API, opsi).then(function (r) {
+      if (r.status === 404) { localStorage.setItem(K_JAGA_DAFTAR, '[]'); gambarJaga(); return; }   // owner belum menerbitkan daftar orang
+      if (!r.ok) return;
+      return r.json().then(function (j) {
+        var o = dariFs((j.fields || {}).orang ? j.fields.orang : { arrayValue: {} }) || [];
+        localStorage.setItem(K_JAGA_DAFTAR, JSON.stringify(o));
+        var kini = jagaSekarang(); if (kini && !o.some(function (x) { return x.id === kini.id; })) localStorage.removeItem(K_JAGA);   // diliburkan / dihapus owner
+        gambarJaga();
+      });
+    }).catch(function () {});
+  });
+}
+// Orang yang jaga sekarang, atau null (belum ada / 5 menit tidak disentuh / sudah tidak ada di daftar).
+function jagaSekarang() {
+  var j = null; try { j = JSON.parse(localStorage.getItem(K_JAGA) || 'null'); } catch (e) { j = null; }
+  if (!j || !j.nama) return null;
+  if (Date.now() - (Number(j.sentuh) || 0) >= JAGA_DIAM_MS) { localStorage.removeItem(K_JAGA); return null; }
+  return j;
+}
+function sentuhJaga() { var j = jagaSekarang(); if (j) { j.sentuh = Date.now(); localStorage.setItem(K_JAGA, JSON.stringify(j)); } }
+function gambarJaga() {
+  var el = $('chipJaga'); if (!el) return;
+  if (!daftarJaga().length) { el.textContent = ''; el.className = ''; return; }   // owner belum mengatur orang = halaman seperti dulu
+  var j = jagaSekarang();
+  el.textContent = j ? 'Jaga: ' + j.nama : 'Siapa jaga?'; el.className = j ? '' : 'kosong';
+}
+function bukaJaga(lanjutSimpan) {
+  simpanSesudahJaga = !!lanjutSimpan; jagaDipilih = null;
+  var d = daftarJaga();
+  $('daftarJaga').innerHTML = d.map(function (o) {
+    return '<button type="button" data-aksi="pilihJaga" data-nilai="' + esk(o.id) + '">' + esk(o.nama) + '</button>';
+  }).join('') || '<p>Owner belum mengatur daftar orang.</p>';
+  $('pesanJaga').textContent = lanjutSimpan ? 'Karcis belum disimpan. Siapa yang jaga? Ketuk nama, lalu masukkan PIN.' : 'Ketuk nama, lalu masukkan PIN.';
+  $('inputPinJaga').style.display = 'none'; $('btnPinJaga').style.display = 'none'; $('inputPinJaga').value = '';
+  $('salahJaga').style.display = 'none';
+  $('layarJaga').classList.add('tampil');
+}
+function tutupJaga() { $('layarJaga').classList.remove('tampil'); $('inputPinJaga').value = ''; jagaDipilih = null; }
+function pilihJaga(id) {
+  var o = daftarJaga().filter(function (x) { return x.id === id; })[0]; if (!o) return;
+  jagaDipilih = o;
+  $('pesanJaga').textContent = 'PIN ' + o.nama + ':';
+  $('inputPinJaga').style.display = ''; $('btnPinJaga').style.display = ''; $('salahJaga').style.display = 'none';
+  $('inputPinJaga').value = ''; $('inputPinJaga').focus();
+}
+function petaSalahJaga() { try { return JSON.parse(localStorage.getItem(K_JAGA_SALAH) || '{}') || {}; } catch (e) { return {}; } }
+function salahJaga(teks) { $('salahJaga').textContent = teks; $('salahJaga').style.display = 'block'; }
+function baitAscii(t) { t = String(t); var u = new Uint8Array(t.length); for (var i = 0; i < t.length; i++) u[i] = t.charCodeAt(i) & 0xff; return u; }
+function turunkanPin(pin, garam, iterasi) {
+  var S = window.crypto && window.crypto.subtle; if (!S) return Promise.reject(new Error('HP ini tidak bisa memeriksa PIN'));
+  return S.importKey('raw', baitAscii(pin), { name: 'PBKDF2' }, false, ['deriveBits']).then(function (k) {
+    return S.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: baitAscii(garam), iterations: Number(iterasi) || 100000 }, k, 256);
+  }).then(function (b) { return Array.prototype.map.call(new Uint8Array(b), function (x) { return ('0' + x.toString(16)).slice(-2); }).join(''); });
+}
+function periksaPinJaga() {
+  var o = jagaDipilih; if (!o) return;
+  var pin = String($('inputPinJaga').value || '');
+  var peta = petaSalahJaga(), r = peta[o.id] || {}, kini = Date.now();
+  if (Number(r.sampai) > kini) { salahJaga(o.nama + ' terkunci karena salah PIN ' + JAGA_BATAS_SALAH + ' kali — coba lagi ' + Math.ceil((r.sampai - kini) / 60000) + ' menit lagi'); return; }
+  if (!/^[0-9]{4,6}$/.test(pin)) { salahJaga('PIN 4–6 angka'); return; }
+  var btn = $('btnPinJaga'); btn.disabled = true; btn.textContent = 'Memeriksa…';
+  turunkanPin(pin, o.garam, o.iterasi).then(function (h) {
+    peta = petaSalahJaga();
+    if (h === String(o.acak)) {
+      delete peta[o.id]; localStorage.setItem(K_JAGA_SALAH, JSON.stringify(peta));
+      localStorage.setItem(K_JAGA, JSON.stringify({ id: o.id, nama: o.nama, sentuh: Date.now() }));
+      var lanjut = simpanSesudahJaga; tutupJaga(); gambarJaga(); denyutTerakhirD = 0; kirimDenyutD();
+      if (lanjut) simpanNominal();
+      return;
+    }
+    var s = peta[o.id] || {}; var n = (Number(s.sampai) ? 0 : Number(s.n) || 0) + 1;
+    peta[o.id] = n >= JAGA_BATAS_SALAH ? { n: 0, sampai: Date.now() + JAGA_KUNCI_MS } : { n: n, sampai: 0 };
+    localStorage.setItem(K_JAGA_SALAH, JSON.stringify(peta)); $('inputPinJaga').value = '';
+    salahJaga(n >= JAGA_BATAS_SALAH ? 'PIN salah ' + JAGA_BATAS_SALAH + ' kali — ' + o.nama + ' terkunci 5 menit. Orang lain tetap bisa masuk.'
+      : 'PIN salah — sisa ' + (JAGA_BATAS_SALAH - n) + ' kali sebelum ' + o.nama + ' terkunci 5 menit');
+  }).catch(function () { salahJaga('HP ini tidak bisa memeriksa PIN — pakai "Lewati", lalu beri tahu owner'); })
+    .then(function () { btn.disabled = false; btn.textContent = 'Masuk'; });
+}
+function lewatiJaga() {
+  var lanjut = simpanSesudahJaga; tutupJaga();
+  if (lanjut) { lewatiJagaSekali = true; simpanNominal(); }
+}
+
 // Umur salinan harga — versi ringkas dari bilah umur harga di kasir (ambang sama:
 // 6 jam kuning, 24 jam merah). Selagi masih segar tidak ada tulisan apa pun.
 function gambarUmurHargaD() {
@@ -1063,6 +1180,12 @@ function gambarTombolSimpanD() {
 }
 function lupakanYakinD() { if (yakinBesarD) { yakinBesarD = 0; gambarTombolSimpanD(); } }
 function simpanNominal() {
+  // 18 Des 2026: belum ada orang yang jaga (dan owner sudah mengatur daftar orang) → tanya dulu; sesudah PIN benar / "Lewati", simpan diteruskan.
+  if (!jagaSekarang() && daftarJaga().length && !lewatiJagaSekali) { bukaJaga(true); return; }
+  var jagaNama = (jagaSekarang() || {}).nama || ''; lewatiJagaSekali = false;
+  return simpanNominalSebagai(jagaNama);
+}
+function simpanNominalSebagai(jagaNama) {
   // Angka yang masih diketik ikut disimpan tanpa perlu menekan + dulu — kalau tidak,
   // barang terakhir tiap transaksi akan sering hilang karena lupa ditambahkan.
   // SALINAN tiap baris, bukan baris yang sama: pembulatan di bawah menambah harga baris terakhir, dan simpan yang berhenti di tengah (nama Kredit
@@ -1134,7 +1257,9 @@ function simpanNominal() {
     if (it.bulat) trx.pembulatan = it.bulat;
     // Fase 1: tiap catatan bernama pelaku & perangkat — kalau nama operator tidak
     // pernah dipilih, jujur ditulis begitu, bukan dibiarkan kosong.
-    trx.oleh = '(darurat tanpa nama)';   // KD-8: nama penjaga tidak dipilih di halaman ini
+    // 18 Des 2026: nama orang yang jaga (PIN) — oleh & operator (keduanya diizinkan kasirBuatJual rules v29; rincian di Mac membawa operator).
+    // Tanpa orang (daftar belum diatur owner / "Lewati") tetap jujur "(darurat tanpa nama)".
+    if (jagaNama) { trx.oleh = jagaNama; trx.operator = jagaNama; } else trx.oleh = '(darurat tanpa nama)';
     trx.perangkat = idPerangkatD();
     a.push({ koleksi: 'penjualan', docId: String(trx.id), data: trx });
   });
@@ -1208,7 +1333,11 @@ var AKSI = {
   lewatiLogin: function () { lewatiLogin(); },
   bukaDitolak: function () { bukaDaftarDitolak(); },
   tutupDitolak: function () { tutupDaftarDitolak(); },
-  arsipDitolak: function () { arsipkanDitolak(); }
+  arsipDitolak: function () { arsipkanDitolak(); },
+  bukaJaga: function () { bukaJaga(false); },
+  pilihJaga: function (el) { pilihJaga(el.getAttribute('data-nilai')); },
+  periksaPinJaga: function () { periksaPinJaga(); },
+  lewatiJaga: function () { lewatiJaga(); }
 };
 // Naik dari elemen yang diketuk (bisa <small> di dalam tuts) ke elemen pertama yang membawa atributnya. Ditulis dengan parentNode, bukan
 // closest(), supaya WebView Android lama tetap jalan.
@@ -1222,7 +1351,7 @@ function jalankanAksi(e) {
   var el = pemegangAksi(e.target, e.type === 'input' ? 'data-aksi-ketik' : 'data-aksi');
   if (!el || el.disabled) return;   // tombol nonaktif (mis. Masuk saat memeriksa sandi) tidak bereaksi — sama seperti handler sebaris dulu
   var nama = el.getAttribute(e.type === 'input' ? 'data-aksi-ketik' : 'data-aksi');
-  if (Object.prototype.hasOwnProperty.call(AKSI, nama)) AKSI[nama](el);
+  if (Object.prototype.hasOwnProperty.call(AKSI, nama)) { sentuhJaga(); AKSI[nama](el); }
 }
 document.addEventListener('click', jalankanAksi);
 document.addEventListener('input', jalankanAksi);
@@ -1237,7 +1366,8 @@ var adaPengendaliAwal = !!(navigator.serviceWorker && navigator.serviceWorker.co
 var versiBaruMenunggu = false;
 function senggang() {
   return barisItems.length === 0 && nominalDiketik === '' &&
-    !($('inputSandiLogin').value || '') && !($('namaPembeliD').value || '') && !($('ketNegoD') && $('ketNegoD').value);
+    !($('inputSandiLogin').value || '') && !($('namaPembeliD').value || '') && !($('ketNegoD') && $('ketNegoD').value) &&
+    !$('layarJaga').classList.contains('tampil');
 }
 function muatUlangKalauSenggang() {
   if (versiBaruMenunggu && senggang()) { versiBaruMenunggu = false; location.reload(); }
@@ -1262,7 +1392,7 @@ segarkanRingkasanD();
 setStatus(navigator.onLine);
 if (!sudahLogin()) tampilkanLayarLogin(false);
 perbaruiBarAntrean();
-window.addEventListener('online', function () { kirimAntrean(false); setStatus(true); segarkanRingkasanD(); });
+window.addEventListener('online', function () { kirimAntrean(false); setStatus(true); segarkanRingkasanD(); segarkanJagaD(); });
 window.addEventListener('offline', function () { setStatus(false); });
 setInterval(function () { kirimAntrean(false); }, 25000);
 // Denyut: saat dibuka, saat HP dibangunkan, saat sinyal balik, lalu tiap 5 menit selagi
@@ -1276,6 +1406,9 @@ setInterval(function () { if (!document.hidden) kirimDenyutD(); }, 300000);
 // Sampai 25b HP ini mengambil katalog hanya saat dibuka / sinyal kembali: aplikasi yang terus terbuka memegang harga lama berjam-jam.
 // Membaca SATU dokumen (ringkasanKasir/aktif) per kali; gagal = diam, salinan lama tetap dipakai. Bentuk nota tidak berubah.
 document.addEventListener('visibilitychange', function () { if (!document.hidden) segarkanRingkasanD(); });
+document.addEventListener('visibilitychange', function () { if (!document.hidden) { segarkanJagaD(); gambarJaga(); } });   // 18 Des 2026: siapa yang jaga
+setInterval(function () { gambarJaga(); }, 30000);   // 5 menit tanpa sentuhan → chip kembali "Siapa jaga?"
+segarkanJagaD(); gambarJaga();
 setInterval(function () { if (!document.hidden) segarkanRingkasanD(); }, 300000);
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('sw-kasir.js').then(function (reg) {
