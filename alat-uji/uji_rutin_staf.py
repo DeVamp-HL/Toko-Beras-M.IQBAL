@@ -74,6 +74,16 @@ var rc = function (b, p, oleh, jam, tgl) { return { id: 'rc-' + (tgl || iso) + '
 var A0 = rnAtur(); var ids = A0.butir.map(function (b) { return b.id; });
 ok('1: bawaan ±30 butir, semuanya sah (id unik, ulang dikenal, otomatis dikenal) & tidak dariOwner', A0.butir.length === RN_BAWAAN.length && RN_BAWAAN.length >= 28 && RN_BAWAAN.length <= RN_BATAS.butir && new Set(ids).size === ids.length && !A0.dariOwner
   && RN_BAWAAN.every(function (b) { return !b.otomatis || RN_OTOMATIS[b.otomatis]; }), J([A0.butir.length, RN_BAWAAN.length]));
+// owner 18 Des 2026: butir opname = opname PENUH akhir bulan; tuntas hanya bila opname penuh (gdOpname) jatuh di bulan putaran itu
+(function () { var bo = RN_BAWAAN.find(function (b) { return b.id === 'opname'; }); var PS = JSON.parse(J(cacheMentah('penyesuaianStok') || [])), PK = JSON.parse(J(cacheMentah('penyesuaianKemasan') || []));
+  ok('1 (opname akhir bulan): butir bawaan opname = bulanan, akhir bulan (hari 0), otomatis opname', bo && bo.ulang === 'bulanan' && bo.hari === 0 && bo.otomatis === 'opname' && rnJatuh(bo, '2026-12-02') === '2026-12-31', J(bo));
+  // (kotak pasir ini tanpa stok beras: syarat "semua buku berisi" kosong — isi penuh-tidaknya diuji di uji_gudang_label_patuh; di sini bulan putarannya)
+  var R = function (t) { return [{ id: 'rop-' + t, tanggal: t, jam: '21:00', merk: 'Merek Contoh', kgSistem: 10, kgFisik: 10, selisihKg: 0, nilaiRp: 0, bagian: 'tumpukan', cocokPersis: true }]; };
+  pasok('penyesuaianKemasan', []); pasok('penyesuaianStok', []); var O1 = rnOtomatis('opname', bo, '2026-12-02', '2026-12', KINI, 'owner');
+  pasok('penyesuaianStok', R('2026-11-30')); var O2 = rnOtomatis('opname', bo, '2026-12-02', '2026-12', KINI, 'owner');
+  pasok('penyesuaianStok', R('2026-12-01')); var O3 = rnOtomatis('opname', bo, '2026-12-02', '2026-12', KINI, 'owner'); var O4 = rnOtomatis('opname', bo, '2027-01-02', '2027-01', KINI, 'owner');
+  ok('1 (opname akhir bulan): belum pernah = belum · opname penuh 30 Nov tidak menuntaskan Desember · 1 Des = tuntas Desember · putaran Januari belum', !O1.sudah && !O2.sudah && O3.sudah && !O4.sudah && /opname penuh/.test(O2.teks), J([O1, O2, O3, O4]));
+  pasok('penyesuaianStok', PS); pasok('penyesuaianKemasan', PK); })();
 ok('1: tiga kelompok ada: harian, mingguan, bulanan', ['harian', 'mingguan', 'bulanan'].every(function (u) { return A0.butir.some(function (b) { return b.ulang === u; }); }));
 ok('1: putaran — harian = tanggal · mingguan = Senin · bulanan = bulan', rnPeriode('harian', iso) === iso && rnPeriode('mingguan', iso) === '2026-11-30' && rnPeriode('mingguan', '2026-12-06') === '2026-11-30' && rnPeriode('mingguan', '2026-12-07') === '2026-12-07' && rnPeriode('bulanan', iso) === '2026-12', J([rnPeriode('mingguan', iso)]));
 ok('1: jatuh — mingguan hari 5 = Jumat minggu itu · bulanan 15 = tgl 15 · bulanan 0 = akhir bulan (28 Feb)', rnJatuh({ ulang: 'mingguan', hari: 5 }, iso) === '2026-12-04' && rnJatuh({ ulang: 'bulanan', hari: 15 }, iso) === '2026-12-15' && rnJatuh({ ulang: 'bulanan', hari: 0 }, '2027-02-10') === '2027-02-28');
@@ -281,6 +291,8 @@ print(JSON.stringify({ lulus: lulus, gagal: gagal }));
 """
 
 RUSAK = [
+    ('opname bulanan kembali ke jadwal tiap N hari (timbang cepat menuntaskan butir)', RN, "const sudah = b && b.ulang === 'bulanan' ? !!O.akhir && O.akhir >= periode : !O.perlu;", "const sudah = !O.perlu || !!O.sebagian;"),
+    ('opname bawaan kembali ke tanggal 15', RN, "ulang: 'bulanan', hari: 0, untuk: 'owner', otomatis: 'opname'", "ulang: 'bulanan', hari: 15, untuk: 'owner', otomatis: 'opname'"),
     ('rutin memakai tanggal kalender, bukan hari dagang', RN, "  const iso = rnHariDagang(kini); const peran = rnPeran(akun);", "  const iso = hariIniIso(kini); const peran = rnPeran(akun);"),
     ('hari dagang mengabaikan Tutup hari kemarin (rutin pagi jatuh ke kemarin)', RN, "return isoT === iso || ambilTutupHari().some((t) => t && t.tanggal === isoT) ? iso : isoT;", "return isoT;"),
     ('karyawan melihat butir penjaga', RN, "export const rnTerlihat = (b, peran) => peran === 'owner' || b.untuk === 'semua' || (peran === 'penjaga' && b.untuk === 'penjaga');", "export const rnTerlihat = (b, peran) => true;"),

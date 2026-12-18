@@ -10,7 +10,7 @@
 import { hitungUtangPemasok, hitungStokBahanKemasan } from '../mesin/beku.js';
 import { LABEL_BAHAN_KEMASAN, uangKembaliRetur } from '../mesin/pembantu.js';
 import { KOLEKSI } from '../data/koleksi.js';
-import { ambilPenjualan, ambilRetur, ambilPenyesuaianStok, ambilPenyesuaianKemasan, ambilBahanKemasan, ambilBahanLiteran, ambilPetaJenisBeras, cacheMentah, eraBuku, ingatStokKarung, susunBerantai } from '../data/toko.js';
+import { ambilPenjualan, ambilRetur, ambilPenyesuaianStok, ambilPenyesuaianKemasan, ambilBahanKemasan, ambilBahanLiteran, ambilPetaJenisBeras, cacheMentah, eraBuku, ingatStokKarung, susunBerantai, opnamePenuh } from '../data/toko.js';
 import { tempoPemasok, petaGulir, gulirBon } from './bon-pemasok-logika.js';
 import { kantongLama } from './wadah-jual-logika.js';
 import { RP, ANGKA, hariIniIso, jamKini, tanggalPendek, geserBulan } from '../inti/format.js';
@@ -603,8 +603,9 @@ export function ssSumberPengingat(kini, lokal) {
   // owner 11 Okt: pindahan ke buku per merek bukan pemakaian; gabungan lama yang sudah dipecah (sisa 0) tidak diingatkan lagi
   Object.keys(bahan).forEach((j) => { const laju = (pakai[j] || 0) / 14; if (!(laju > 0)) return; if (kantongLama(j) && !((bahan[j].sisaPcs || 0) > 0)) return; const sisa = Math.max(0, bahan[j].sisaPcs || 0); const hari = Math.floor(sisa / laju); const jatuh = ssTambahHari(iso, hari);
     out.push({ id: 'kantong|' + j + '|' + jatuh.slice(0, 7), jenis: 'kantong', kunci: j, teks: (LABEL_BAHAN_KEMASAN[j] || j) + ' cukup ' + hari + ' hari', siapa: 'kantong', jatuh, n: 0, ket: ANGKA(sisa) + ' pcs · terpakai ±' + ANGKA(Math.round(laju * 7)) + ' pcs/minggu' }); });
-  let opnameAkhir = ''; ambilPenyesuaianStok().concat(ambilPenyesuaianKemasan()).forEach((x) => { if (x.dariRework) return; if ((x.tanggal || '') > opnameAkhir) opnameAkhir = x.tanggal; }); ambilBahanKemasan().concat(ambilBahanLiteran()).forEach((x) => { if (x.tipe === 'opname' && !x.lahirKarungBekas && !x.nilaiKarungBekas && (x.tanggal || '') > opnameAkhir) opnameAkhir = x.tanggal; });
-  out.push({ id: 'opname|' + (opnameAkhir ? ssTambahHari(opnameAkhir, A.opnameTiap) : iso), jenis: 'opname', kunci: 'stok', teks: opnameAkhir ? 'Opname rutin (terakhir ' + tanggalPendek(opnameAkhir) + ')' : 'Opname pertama — belum pernah dicocokkan', siapa: 'stok', jatuh: opnameAkhir ? ssTambahHari(opnameAkhir, A.opnameTiap) : iso, n: 0, ket: 'tiap ' + A.opnameTiap + ' hari (Atur)' });
+  // owner 18 Des 2026: hanya OPNAME PENUH (semua buku berisi dihitung di satu tanggal) yang menggeser jadwal — satu sumber dengan Stok › Tugas gudang (gdOpname)
+  const opnameAkhir = opnamePenuh().akhir;
+  out.push({ id: 'opname|' + (opnameAkhir ? ssTambahHari(opnameAkhir, A.opnameTiap) : iso), jenis: 'opname', kunci: 'stok', teks: opnameAkhir ? 'Opname penuh rutin (terakhir ' + tanggalPendek(opnameAkhir) + ')' : 'Opname penuh — belum pernah semua barang dihitung', siapa: 'stok', jatuh: opnameAkhir ? ssTambahHari(opnameAkhir, A.opnameTiap) : iso, n: 0, ket: 'tiap ' + A.opnameTiap + ' hari (Atur)' });
   const C = ssAtur('cadangan'); let cadAkhir = (lokal && lokal.autoTanggal) || ''; cacheMentah('cadangan').forEach((c) => { if (c.ok !== false && (c.tanggal || '') > cadAkhir) cadAkhir = c.tanggal; });
   out.push({ id: 'cadangan|' + (cadAkhir ? ssTambahHari(cadAkhir, C.cadanganTiap) : iso), jenis: 'cadangan', kunci: 'cadangan', teks: cadAkhir ? 'Cadangan berkas (terakhir ' + tanggalPendek(cadAkhir) + ')' : 'Belum pernah ada cadangan berkas', siapa: 'cadangan', jatuh: cadAkhir ? ssTambahHari(cadAkhir, C.cadanganTiap) : iso, n: 0, ket: 'tiap ' + C.cadanganTiap + ' hari (Atur cadangan)' });
   // putaran 24: pajak — sumbernya dihitung modul pajak (owner saja) dan diteruskan lewat lokal.pajak: tanggal setor bulan lalu, hanya kalau bulan itu terutang & belum disetor

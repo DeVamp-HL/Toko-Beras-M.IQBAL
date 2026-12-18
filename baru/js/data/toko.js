@@ -253,6 +253,42 @@ export function bukuMinusStok(sampai) { return ingatPerVersi('bukuMinusStok|' + 
   const beras = Object.keys(K).sort().filter((m) => K[m].sisaKg <= MINUS_BERAS_KG); const kemasan = Object.keys(KM).sort().filter((k) => KM[k].sisaUnit < MINUS_KEMASAN_UNIT);
   return { beras, kemasan, nama: beras.concat(kemasan.map((k) => KM[k].namaProduk + ' ' + String(KM[k].ukuranKemasan).replace('.', ',') + ' kg')), ada: beras.length + kemasan.length > 0 }; }); }
 /** semuaMerkDikenal (pembantu: nama di buku karung, kemasan, katalog karung — hanya cache) diingat; Harga & jenis beras membacanya tiap gambar. */
+/**
+ * Opname PENUH terakhir (owner 18 Des 2026, rutin opname akhir bulan). Dulu pengingat opname di-reset oleh penyesuaian APA PUN — timbang cepat SATU merek pun
+ * dianggap opname, sehingga Oktober 2026 lewat tanpa hitungan penuh. Sekarang satu tanggal D = opname penuh bila SEMUA buku yang berisi pada akhir hari
+ * sebelumnya (buku MEREK beras > 0,05 kg = daftar Cocokkan › Tumpukan gudang, kemasan jadi > 0 unit) punya hitungan fisik di tanggal D:
+ *   · beras: penyesuaianStok hitungan fisik (tumpukan / wadah / satu angka lama, bukan rework) merek itu, ATAU titik samakan wadah dari Cocokkan (wadahLiteran
+ *     dariCocok) yang memuat merek itu (merek / stokWadah / komposisi) — wadah yang cocok persis tidak menulis baris per merek;
+ *   · buku wadah & karung terbuka (petaBukuWadah: "Wadah …", "Karung belakang …") TIDAK ikut syarat — isinya kecil & dicek lewat cek wadah harian; kalau ikut,
+ *     opname penuh 30 Nov 2026 (semua merek & kemasan dihitung) tidak akan pernah terbaca penuh;
+ *   · kemasan: penyesuaianKemasan barang itu (yang cocok persis ikut dicatat sejak paket Susut 26 Nov 2026).
+ * Kantong & bahan tidak ikut syarat (bukan beras). Dibaca Stok › Tugas gudang & Rutin (gudang-logika gdOpname) dan lonceng (sistem-logika) — SATU sumber. Hanya MEMBACA; mesin, stok, laba tidak berubah.
+ * Sebelum 26 Nov 2026 merek yang cocok persis tidak ditulis, jadi opname penuh lama (mis. 30 Sep) tidak terbaca penuh — yang pertama terbaca = 30 Nov 2026.
+ * Hasil: { akhir: tanggal opname penuh terakhir ('' = belum pernah), sebagian: tanggal hitungan apa pun terakhir, belum: yang belum dihitung pada percobaan
+ * terakhir sesudah `akhir` (nama, paling banyak 6), nBelum }.
+ */
+const OPNAME_CARI = 40;   // tanggal hitungan yang diperiksa mundur (cukup untuk ±1 tahun hitungan sebagian)
+const opKemarin = (iso) => { const d = new Date(String(iso) + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() - 1); return d.toISOString().slice(0, 10); };
+export function opnamePenuh() { return ingatPerVersi('opnamePenuh', opnamePenuhHitung); }
+function opnamePenuhHitung() {
+  const beras = {}, kemasan = {}; let sebagian = '';
+  const tandai = (peta, t, k) => { if (!t || !k) return; (peta[t] = peta[t] || {})[k] = true; if (t > sebagian) sebagian = t; };
+  ambilPenyesuaianStok().forEach((x) => { if (x && !x.dariRework && x.kgFisik !== null && x.kgFisik !== undefined) tandai(beras, String(x.tanggal || ''), String(x.merk || '')); });
+  ambilWadahLiteran().forEach((x) => { if (!(x && x.dariCocok)) return; const t = String(x.tanggal || ''); if (!t) return;
+    [x.merk, x.stokWadah].concat(Object.keys(x.komposisi || {})).forEach((m) => { if (m) tandai(beras, t, String(m)); }); });
+  ambilPenyesuaianKemasan().forEach((x) => { if (x && !x.dariRework) tandai(kemasan, String(x.tanggal || ''), kunciKemasan(x.namaProduk, x.ukuranKemasan)); });
+  const tgl = Object.keys(Object.assign({}, beras, kemasan)).sort().reverse().slice(0, OPNAME_CARI);
+  let belum = null;
+  for (let i = 0; i < tgl.length; i++) {
+    const D = tgl[i]; const kmr = opKemarin(D); const K = stokMerekSaja(ingatStokKarung(kmr)); const KM = ingatStokKemasan(kmr); const B = beras[D] || {}, M = kemasan[D] || {};
+    const kurang = Object.keys(K).filter((m) => (Number(K[m] && K[m].sisaKg) || 0) > 0.05 && !B[m]).sort()
+      .concat(Object.keys(KM).filter((k) => (Number(KM[k] && KM[k].sisaUnit) || 0) > 0.0005 && !M[k]).sort().map((k) => k.replace('|', ' ') + ' kg'));
+    if (!kurang.length) return { akhir: D, sebagian, belum: belum ? belum.slice(0, 6) : [], nBelum: belum ? belum.length : 0 };
+    if (!belum) belum = kurang;
+  }
+  return { akhir: '', sebagian, belum: belum ? belum.slice(0, 6) : [], nBelum: belum ? belum.length : 0 };
+}
+
 export function ingatMerkDikenal() { return ingatPerVersi('merkDikenal', semuaMerkDikenal); }
 // KAS & NERACA MESIN, DIINGAT: daftarGerakanKas (seluruh riwayat gerakan kas; Uang dulu menyusunnya ±6× + kasPada ±4× per gambar) hanya membaca cache.
 // kasPada & hitungNeraca juga membaca TITIK KAS (ambilTitikKas: salinan localStorage perangkat atau dokumen pengaturan/titikKas) — salinan perangkat bisa berubah

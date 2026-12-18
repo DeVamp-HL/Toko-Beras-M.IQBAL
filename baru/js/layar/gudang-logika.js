@@ -12,7 +12,7 @@
 //                   buku minus, kemasan yang lewat / dekat "baik dipakai sebelum". Pindah stok antar lokasi: toko satu lokasi → tidak berlaku (disebut, bukan 0).
 import { hitungStokBahanKemasan, hitungStokBahanLiteran } from '../mesin/beku.js';
 import { labelBahan, jenisUntukMerk, hppTaksiranRetur } from '../mesin/pembantu.js';
-import { ingatStokKarung, ingatStokKemasan, ambilRetur, ambilKarantina, cacheMentah, petaBukuWadah, ambilPenyesuaianStok, ambilPenyesuaianKemasan, ambilBahanKemasan, ambilBahanLiteran, bukuMinusStok } from '../data/toko.js';
+import { ingatStokKarung, ingatStokKemasan, ambilRetur, ambilKarantina, cacheMentah, petaBukuWadah, ambilPenyesuaianStok, ambilPenyesuaianKemasan, ambilBahanKemasan, ambilBahanLiteran, bukuMinusStok, opnamePenuh } from '../data/toko.js';
 import { RP, ANGKA, KG, hariIniIso, tanggalPendek } from '../inti/format.js';
 import { merekBulan } from './laporan-logika.js';
 import { JB_BELUM } from './jenis-beras-logika.js';
@@ -115,12 +115,13 @@ export function gdBuang(key, kini, o) {
   return Object.assign(dasar, { diarsip: false, jenis, bahan, total, nasib, laporan, rpSusut, menutup, kalimat });
 }
 
-/** Opname terakhir & jatuh berikutnya — sumber yang SAMA dengan pengingat 'opname' (sistem-logika ssSumberPengingat): penyesuaian beras/kemasan (bukan rework) + opname kantong. */
+/** Opname terakhir & jatuh berikutnya — sumber yang SAMA dengan pengingat 'opname' (sistem-logika ssSumberPengingat). Sejak 18 Des 2026 hanya OPNAME PENUH
+ *  (opnamePenuh, data/toko.js) yang menggeser jadwal; hitungan sebagian / timbang cepat satu merek tidak lagi. */
 export function gdOpname(kini) {
-  const iso = hariIniIso(kini); const A = gdAturPengingat(); let akhir = '';
-  ambilPenyesuaianStok().concat(ambilPenyesuaianKemasan()).forEach((x) => { if (x.dariRework) return; if ((x.tanggal || '') > akhir) akhir = x.tanggal; });
-  ambilBahanKemasan().concat(ambilBahanLiteran()).forEach((x) => { if (x.tipe === 'opname' && (x.tanggal || '') > akhir) akhir = x.tanggal; });
-  const jatuh = akhir ? gdTambahHari(akhir, Number(A.opnameTiap) || 14) : iso; return { akhir, jatuh, perlu: jatuh <= iso, tiap: Number(A.opnameTiap) || 14 };
+  const iso = hariIniIso(kini); const A = gdAturPengingat(); const P = opnamePenuh(); const akhir = P.akhir; const tiap = Number(A.opnameTiap) || 14;
+  const jatuh = akhir ? gdTambahHari(akhir, tiap) : iso;
+  return { akhir, jatuh, perlu: jatuh <= iso, tiap, sebagian: P.sebagian, belum: P.belum, nBelum: P.nBelum,
+    sisaTeks: P.nBelum ? 'hitungan terakhir belum penuh — belum dihitung: ' + P.belum.join(', ') + (P.nBelum > P.belum.length ? ' +' + (P.nBelum - P.belum.length) + ' lagi' : '') : '' };
 }
 
 /**
@@ -149,7 +150,7 @@ export function gdTugas(kini, w, o) {
   baris('karantina', 'Karantina menunggu keputusan', () => { const K = daftarKarantina(W);
     return { n: K.antre.length, ket: K.antre.length ? KG(K.totalKg) + ' · ' + K.antre.slice(0, 3).map((x) => x.nama).join(', ') : 'kosong', awas: K.antre.length > 0, tujuan: { ke: 'stok', tab: 'karantina' } }; });
   baris('opname', 'Opname rutin', () => { const O = gdOpname(kini);
-    return { n: O.perlu ? 1 : 0, ket: O.akhir ? 'terakhir ' + tanggalPendek(O.akhir) + ' · ' + (O.perlu ? 'sudah waktunya (tiap ' + O.tiap + ' hari)' : 'berikutnya ' + tanggalPendek(O.jatuh)) : 'belum pernah dicocokkan', awas: O.perlu, tujuan: { ke: 'stok', lembar: 'cocok' } }; });
+    return { n: O.perlu ? 1 : 0, ket: (O.akhir ? 'opname penuh terakhir ' + tanggalPendek(O.akhir) + ' · ' + (O.perlu ? 'sudah waktunya (tiap ' + O.tiap + ' hari)' : 'berikutnya ' + tanggalPendek(O.jatuh)) : 'belum pernah opname penuh') + (O.perlu && O.sisaTeks ? ' · ' + O.sisaTeks : ''), awas: O.perlu, tujuan: { ke: 'stok', lembar: 'cocok' } }; });
   baris('cekGudang', 'Cek mingguan timbangan & gudang', () => { const G = gdCekGudang(kini); const perlu = G.sisa <= 0;
     return { n: perlu ? 1 : 0, ket: G.teks, awas: G.sisa < 0, tujuan: { ke: 'sistem', sistem: 'pengingat' } }; });
   // paket P5 (A43): tanda KEDUA umur stok & hama per tumpukan (Cocokkan › Tumpukan gudang)
