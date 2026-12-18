@@ -10,7 +10,7 @@
 //   · alasan selisih BEBAS: owner mengetik sendiri di lembar Tutup hari (selain pilihan daftar), Penjaga laci menitip catatan bebas bersama hitungan laci tablet
 //     (tutup-tablet-logika, tablet tetap hitung buta). "Belum ketemu — cari besok" (tutupHari.cariBesok, atau alasan bawaan "Belum tahu — dicari besok") menagih
 //     owner TIAP HARI lewat pengingat sampai penjelasan susulannya ditulis (tutupHari.penjelasan { teks, tanggal, jam } — owner, satu dokumen yang sama).
-import { ambilTutupHari, cacheMentah } from '../data/toko.js';
+import { ambilTutupHari, cacheMentah, ambilPenjualanSemua } from '../data/toko.js';
 import { RP, hariIniIso, tanggalPendek } from '../inti/format.js';
 import { wtSelisihMalam } from './waktu-tutup-logika.js';
 
@@ -44,7 +44,7 @@ export function lhBaca(d, A) {
   const tablet = d.dariTablet && typeof d.dariTablet === 'object' ? d.dariTablet : null;
   return { tanggal: String(d.tanggal || ''), jam: String(d.jam || ''), selisih, lewat, arah: selisih === null ? '' : selisih > 0 ? 'lebih' : selisih < 0 ? 'kurang' : 'pas', alasan, cari,
     penjelasan: P ? { teks: lhTeks(P.teks), tanggal: String(P.tanggal || ''), jam: String(P.jam || '') } : null, perluJelas: cari && !P, sistemBaru: !!d.sistemBaru,
-    penghitung: tablet ? String(tablet.oleh || 'tablet') : 'owner', catatanTablet: tablet ? lhTeks(tablet.catatan) : '' };
+    penghitung: tablet ? String(tablet.oleh || 'tablet') : (lhTeks(d.dihitungOleh) || 'owner'), catatanTablet: tablet ? lhTeks(tablet.catatan) : '' };
 }
 /** Semua malam yang ditutup, TERBARU dulu (≤ hari `iso`). */
 export function lhMalam(kini) {
@@ -80,6 +80,41 @@ export function lhTren(kini, n) {
 export function lhPerOrang(kini, n) {
   const per = {}; lhMalam(kini).slice(0, n || LH_TREN).forEach((m) => { const k = m.penghitung; const x = per[k] || (per[k] = { nama: k, n: 0, nLewat: 0, jumlah: 0, lebih: 0, kurang: 0 }); x.n++; if (m.lewat) { x.nLewat++; x.jumlah += m.selisih; if (m.selisih > 0) x.lebih += m.selisih; else x.kurang += m.selisih; } });
   return Object.keys(per).map((k) => per[k]).sort((a, b) => b.n - a.n || a.nama.localeCompare(b.nama));
+}
+// ---- SELISIH PER PENJAGA (owner 18 Des 2026, "pisahkan kasir per orang" — pilihan "nama di nota + hitung saat tutup") ----
+// Penjaga = orang yang mencatat jualnya: karcis HP kasir darurat bernama (PIN, kasir-v36: oleh = operator = nama; rinciannya di Mac membawa operator), nota
+// tablet (oleh = orang yang jaga lewat PIN), nota perangkat owner (oleh = Owner). Laci dihitung SEKALI per malam, jadi selisih malam hanya bisa diletakkan
+// pada satu orang bila malam itu hanya dia yang mencatat; malam bergantian (mis. waktu salat) disebut "bersama" berikut nota & omzet tiap orang — petunjuk,
+// bukan bukti. Karcis tanpa nama ("(darurat tanpa nama)", "Lewati", rincian karcis lama) = penjaga LH_TANPA_NAMA, ikut membuat malam itu "bersama".
+export const LH_TANPA_NAMA = '(tanpa nama)';
+/** Nama penjaga satu baris penjualan: operator didahulukan (rincian karcis oleh Owner membawa operator karcisnya), lalu oleh. Rincian / sisa karcis
+ *  darurat tanpa operator = karcis lama tanpa nama → '' (BUKAN Owner yang merinci). '' = tanpa nama. */
+export function lhPenjaga(p) {
+  if (!p) return '';
+  const op = lhTeks(p.operator); if (op) return op;
+  if (p.asalDarurat) return '';
+  const n = lhTeks(p.oleh); return /^\(darurat tanpa nama\)$/.test(n) ? '' : n;
+}
+/** n malam tutup terakhir per penjaga. → { orang: [{ nama, malam, sendiri, selisihSendiri, lewatSendiri, bersama, nota, omzet }], bersama: [{ tanggal, selisih,
+ *  lewat, penjaga: [{ nama, nota, omzet }] }] (terbaru dulu), malamTanpaNota }. Penjualan berlaku saja (tidak dibatalkan, tidak dikoreksi). */
+export function lhPerPenjaga(kini, n) {
+  const M = lhMalam(kini).slice(0, n || LH_TREN); const tgl = {}; M.forEach((m) => { tgl[m.tanggal] = {}; });
+  ambilPenjualanSemua().forEach((p) => {
+    if (!p || p.dibatalkan || p.dikoreksiOleh) return; const per = tgl[String(p.tanggal || '')]; if (!per) return;
+    const nama = lhPenjaga(p) || LH_TANPA_NAMA; const x = per[nama] || (per[nama] = { nama, nota: {}, omzet: 0 });
+    x.nota[String(p.grupNota || p.trxId || p.id)] = 1; x.omzet += Number(p.hargaTotal) || 0;
+  });
+  const orang = {}; const bersama = []; let malamTanpaNota = 0;
+  const o = (nama) => orang[nama] || (orang[nama] = { nama, malam: 0, sendiri: 0, selisihSendiri: 0, lewatSendiri: 0, bersama: 0, nota: 0, omzet: 0 });
+  M.forEach((m) => {
+    const P = Object.keys(tgl[m.tanggal]).map((k) => { const x = tgl[m.tanggal][k]; return { nama: x.nama, nota: Object.keys(x.nota).length, omzet: Math.round(x.omzet) }; })
+      .sort((a, b) => b.omzet - a.omzet || a.nama.localeCompare(b.nama));
+    if (!P.length) { malamTanpaNota++; return; }
+    P.forEach((x) => { const r = o(x.nama); r.malam++; r.nota += x.nota; r.omzet += x.omzet; });
+    if (P.length === 1) { const r = o(P[0].nama); r.sendiri++; if (m.selisih !== null) r.selisihSendiri += m.selisih; if (m.lewat) r.lewatSendiri++; }
+    else { P.forEach((x) => { o(x.nama).bersama++; }); bersama.push({ tanggal: m.tanggal, selisih: m.selisih, lewat: m.lewat, penjaga: P }); }
+  });
+  return { orang: Object.keys(orang).map((k) => orang[k]).sort((a, b) => (a.nama === LH_TANPA_NAMA) - (b.nama === LH_TANPA_NAMA) || b.malam - a.malam || a.nama.localeCompare(b.nama)), bersama, malamTanpaNota, n: M.length };
 }
 /** Malam berselisih yang masih "dicari besok" dan belum dijelaskan (TERLAMA dulu). */
 export function lhPerluJelas(kini) { return lhMalam(kini).filter((m) => m.perluJelas).reverse(); }

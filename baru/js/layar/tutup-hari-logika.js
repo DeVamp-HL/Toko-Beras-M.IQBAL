@@ -499,6 +499,8 @@ export function susunTutup(D, w, yakinUlang) {
     B.ulang ? { otomatis: 'ulang' } : {}, !B.terapkan && B.n ? { diabaikan: { net: B.net, n: B.n } } : {}, B.kg.length ? { kg: B.kg.map((x) => ({ merk: x.merk, kg: x.kg, dipakai: x.dipakai })) } : {},
     // tinjauan K31–K34 (temuan 1): beras yang ditimbang owner di atas hitungan tablet — pilihan owner (atau otomatis tutup ulang) & jam timbangnya
     B.kgOwner ? { kgPilih: B.kgPilih, kgOwner: B.kgOwner.map((x) => ({ merk: x.merk, kg: x.kg, saat: x.saat })) } : {}, B.kgOwner && B.kgUlang ? { kgOtomatis: 'ulang' } : {}); }
+  // owner 18 Des 2026 (pisahkan kasir per orang): siapa yang menghitung laci di perangkat owner (hitungan tablet sudah membawa namanya di dariTablet.oleh)
+  const penghitung = String(D.dihitungOleh || '').replace(/\s+/g, ' ').trim().slice(0, 40); if (penghitung && !H.tablet) dokTutup.dihitungOleh = penghitung;
   // paket A (TH-5): baris timbang tutup sebelumnya yang dibawa (merek yang tidak ditimbang ulang — penyesuaiannya tetap berlaku), bertanda jam tutup asalnya
   H.timbangDibawa.forEach((x) => dokTutup.timbang.push({ merk: x.merk, sistem: x.sistem, fisik: x.fisik, dibawa: x.dibawa }));
   // owner 22 Nov 2026: laci dihitung di tablet — siapa, jam, hitungan asli, uang laci sesudahnya, yang sudah dipindah ke brankas (kasFisikLaci = laci saat ditutup)

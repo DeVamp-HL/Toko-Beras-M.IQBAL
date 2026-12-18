@@ -1372,8 +1372,8 @@ if (__MODE === 'mati') {
   pasangPendengar(status.akun);
   var D = __rek.dengar.filter(function (L) { return L.aktif; });
   var kol = D.filter(function (L) { return L.ref.jenis !== 'dok'; });
-  ok('C1 mati: SATU pendengar server per koleksi (' + KOLEKSI.length + ') + dokumen katalog kasir — tanpa source "cache", tanpa where capServer, tanpa limit 1.000.000',
-    kol.length === KOLEKSI.length && D.length === KOLEKSI.length + 1 && D.every(function (L) { return !(L.opsi && L.opsi.source === 'cache'); })
+  ok('C1 mati: SATU pendengar server per koleksi (' + KOLEKSI.length + ') + dokumen katalog kasir & daftar jaga — tanpa source "cache", tanpa where capServer, tanpa limit 1.000.000',
+    kol.length === KOLEKSI.length && D.length === KOLEKSI.length + 2 && D.every(function (L) { return !(L.opsi && L.opsi.source === 'cache'); })
     && kol.every(function (L) { var s = L.ref.syarat || []; return L.ref.jenis === 'koleksi' || (L.ref.nama === 'logAktivitas' && J(s) === J([{ orderBy: ['pada', 'desc'] }, { limit: 150 }])); }), J(D.map(function (L) { return [L.ref.nama, L.ref.jenis, L.opsi]; }).slice(0, 8)));
   // snapshot server berisi capServer → memori TANPA capServer, cap di peta samping
   var Lp = kol.find(function (L) { return L.ref.nama === 'penjualan'; });
@@ -1691,6 +1691,7 @@ TANPA_CAP = [
     (r"b\.set\(F\.doc\(d2, KOLEKSI_LOG, ", 'jejak logAktivitas putusan owner di tablet (sidik jari Tahap B, 23 Nov 2026): kelas jejak, sama dengan baris jejak penulis utama'),
     (r"setDoc\(doc\(db, 'permintaanAkses', ", 'permintaanAkses: kelas tetap; rules keys().hasOnly menolak kolom lain'),
     (r"setDoc\(doc\(db, KK_KOLEKSI, KK_ID\), kkDokumen\(isi, kini\)\)", 'katalog kasir: bentuk dokumen beku (uji_katalog_kasir)'),
+    (r"setDoc\(doc\(db, JK_KOLEKSI, JK_ID\), jkDokumen\(", 'daftar penjaga HP kasir darurat (ringkasanKasir/jaga, 18 Des 2026): dokumen turunan seperti katalog kasir, tanpa cap (uji_jaga_kasir)'),
     (r"setDoc\(doc\(db, KOLEKSI_PERANGKAT, id\), isi\)", 'denyut perangkatStatus: kelas tetap; staf dibatasi keys().hasOnly — owner menambah capServer (gema jam server)'),
     (r"b\.set\(doc\(db, KOLEKSI_ARSIP, ", 'arsipTahun: tidak didengar (dibaca sekali saat batal tutup buku)'),
     (r"b\.set\(doc\(db, KOLEKSI_FOTO_BON, String\(d\.id\)\), d\)", 'fotoBon (paket E-2): tidak didengar & bukan koleksi.js (dibaca sekali saat bon dibuka); rules v7 blok fotoBon membatasi bentuk & ukuran, tanpa ubah'),
@@ -1701,7 +1702,7 @@ TANPA_CAP = [
     (r"b\.set\(doc\(db, KOLEKSI_BUKTI, String\(d\.id\)\), d\)", 'buktiTerima (B3, owner 18 Nov 2026): tidak didengar & bukan koleksi.js (dibaca sekali saat surat jalan dibuka); rules v10 buktiSah membatasi bentuk & ukuran, tanpa ubah'),
 ]
 DENGAN_CAP = ['pasangCap(', 'capServer: serverTimestamp()', 'nisanDok(']
-KOLEKSI_KONSTAN = {'KOLEKSI_LOG': 'logAktivitas', 'KOLEKSI_PERANGKAT': 'perangkatStatus', 'KOLEKSI_ARSIP': 'arsipTahun', 'KK_KOLEKSI': 'ringkasanKasir'}
+KOLEKSI_KONSTAN = {'KOLEKSI_LOG': 'logAktivitas', 'KOLEKSI_PERANGKAT': 'perangkatStatus', 'KOLEKSI_ARSIP': 'arsipTahun', 'KK_KOLEKSI': 'ringkasanKasir', 'JK_KOLEKSI': 'ringkasanKasir'}
 
 
 def statis(t):

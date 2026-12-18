@@ -14,7 +14,8 @@ import * as TP from './titipan-logika.js';   // owner 21 Nov 2026: titipan uang 
 import * as OT from './owner-toko-logika.js';
 import * as TD from './tutup-hari-logika.js';
 import * as HL from './tutup-tablet-logika.js';   // owner 22 Nov 2026 (paket ④): hitungan laci dari tablet
-import * as LH from './laci-logika.js';   // paket P6 (owner 27 Nov 2026, A119 + A82): alarm & tren selisih laci, penjelasan susulan
+import * as LH from './laci-logika.js';
+import { tbDaftar } from './tablet-logika.js';   // owner 18 Des 2026: siapa yang menghitung laci = orang di Peran & persetujuan › Orang di tablet   // paket P6 (owner 27 Nov 2026, A119 + A82): alarm & tren selisih laci, penjelasan susulan
 import * as BK from './tutup-buku-logika.js';
 import * as KP from './kunci-periode-logika.js';
 import * as PST from './periksa-sesudah-logika.js';   // Paket C (7 Okt): pemeriksaan sesudah tutup buku — aplikasi memeriksa sendiri
@@ -47,6 +48,12 @@ const bacaLokal = (k, json) => { try { const v = localStorage.getItem(k); return
 const TEMPAT3 = [['laci', 'Laci'], ['brankas', 'Brankas'], ['rekening', 'Rekening']];
 const TEMPAT4 = TEMPAT3.concat([['amplop', 'Amplop laba']]);   // owner 17 Nov (butir 4): amplop laba bisa diambil & dipindah owner
 // K33 (owner 2 Des 2026): tinggal = isian "tinggal di laci malam ini" (null = setelan kembalian) — draf malam ini saja, tidak pernah ditulis ke setelan
+// owner 18 Des 2026: nama pilihan "yang menghitung laci" (kosong = owner belum mengatur orang di tablet → tidak ditanya) & penjaga tutup hari tanpa penghitung
+function namaPenghitung() { const n = tbDaftar().filter((o) => o.aktif).map((o) => o.nama); if (n.length && n.indexOf('Owner') < 0) n.unshift('Owner'); return n; }
+function tdPerluPenghitung(d, H) {
+  const N = namaPenghitung(); if (!N.length || (H && H.tablet)) return '';
+  return N.indexOf(String(d.dihitungOleh || '')) >= 0 ? '' : 'Pilih dulu siapa yang menghitung laci malam ini (di bawah hitungan pecahan) — supaya selisihnya bisa dilacak per orang';
+}
 const DRAF_TUTUP_KOSONG = () => ({ lembar: {}, receh: 0, alasan: '', rekPilih: '', rekNyata: '', sisih: null, tinggal: null, timbang: {}, status: {} });
 const LANGKAH_KOSONG = () => ({ periksa: '', cadangan1: '', arsip: '', saldo: '', paraf: '', kunci: '', cadangan2: '' });
 
@@ -362,7 +369,8 @@ export function pasangLayarUang(akar, opsi) {
     // sanggahan K31: timbangCocok[merk] = diisi tombol Cocok ("sama dengan catatan") — mengetik angka menghapus tandanya
     tdTimbang: (v, el) => { const t = Object.assign({}, draf().timbang); t[el.dataset.merk] = String(v).slice(0, 10); const j = Object.assign({}, draf().timbangSaat); j[el.dataset.merk] = TD.tdSaat(kini()); const c = Object.assign({}, draf().timbangCocok); delete c[el.dataset.merk]; ubahDraf({ timbang: t, timbangSaat: j, timbangCocok: c }); },
     tdTimbangCocok: ({ merk, sistem }) => { const t = Object.assign({}, draf().timbang); t[merk] = String(sistem).replace('.', ','); const j = Object.assign({}, draf().timbangSaat); j[merk] = TD.tdSaat(kini()); const c = Object.assign({}, draf().timbangCocok); c[merk] = true; ubahDraf({ timbang: t, timbangSaat: j, timbangCocok: c }); },
-    tdTutup: async () => { const d = draf(); const r = TD.susunTutup(d, waktu(), st().yakinUlang); if (r.perluYakin === 'ulang') { set({ yakinUlang: true, kabar: r.tolak, kabarAwas: true }); return; } if (await tulis(r)) { setelTitik(r.titik); simpanLokal(KUNCI_DRAF_TUTUP, null); set({ draf: null, koreksi: false, yakinUlang: false, rekapTeks: r.teks }); sekali(akar.querySelector('.th-kertas'), 'pegas', 520); keAtas(); } },
+    tdPenghitung: ({ a }) => ubahDraf({ dihitungOleh: draf().dihitungOleh === a ? '' : a }),
+    tdTutup: async () => { const d = draf(); const pg = tdPerluPenghitung(d, TD.hitungTutup(d, kini())); if (pg) { set({ kabar: pg, kabarAwas: true }); return; } const r = TD.susunTutup(d, waktu(), st().yakinUlang); if (r.perluYakin === 'ulang') { set({ yakinUlang: true, kabar: r.tolak, kabarAwas: true }); return; } if (await tulis(r)) { setelTitik(r.titik); simpanLokal(KUNCI_DRAF_TUTUP, null); set({ draf: null, koreksi: false, yakinUlang: false, rekapTeks: r.teks }); sekali(akar.querySelector('.th-kertas'), 'pegas', 520); keAtas(); } },
     tdKoreksi: () => { set({ koreksi: !st().koreksi, yakinUlang: false, kabar: st().koreksi ? '' : 'Tutup ulang: hitung lagi isi laci SEKARANG (uang yang sudah dipindah ke brankas/amplop tidak ikut). Catatan lama turun ke riwayat.', kabarAwas: false }); },
     tdWa: () => { const teks = rekapTutupTeks(); if (!teks) return set({ kabar: 'Belum ada rekap — hari ini belum ditutup', kabarAwas: true }); const w = bukaWa(teks); set({ kabar: w ? 'WhatsApp dibuka dengan rekapnya' : 'Peramban menahan jendela WhatsApp', kabarAwas: !w }); },
     tdCetak: () => { const teks = rekapTutupTeks(); if (!teks) return set({ kabar: 'Belum ada rekap — hari ini belum ditutup', kabarAwas: true }); return cetak(teks, 'Rekap tutup hari'); },
@@ -957,7 +965,7 @@ export function pasangLayarUang(akar, opsi) {
   // paket P6 (A119 + A82): kartu SELISIH LACI — alarm berulang, batang 7 / 30 malam (lebih ke atas, kurang ke bawah), per orang yang menghitung, dan malam yang masih
   // "dicari" dengan isian penjelasan susulan. Angka = dokumen tutupHari apa adanya (laci-logika); tidak ada rumus uang baru.
   function kartuSelisih(s) {
-    let L, T, J, O, D; try { const k = kini(); L = LH.lhAlarm(k); T = LH.lhTren(k, s.lhTren ? LH.LH_TREN : 7); J = LH.lhPerluJelas(k); O = LH.lhPerOrang(k, LH.LH_TREN); D = LH.lhMalam(k).filter((m) => m.penjelasan).slice(0, 3); }
+    let L, T, J, O, P, D; try { const k = kini(); L = LH.lhAlarm(k); T = LH.lhTren(k, s.lhTren ? LH.LH_TREN : 7); J = LH.lhPerluJelas(k); O = LH.lhPerOrang(k, LH.LH_TREN); P = LH.lhPerPenjaga(k, LH.LH_TREN); D = LH.lhMalam(k).filter((m) => m.penjelasan).slice(0, 3); }
     catch (e) { return h`<div class="kartu" data-k="lh-galat"><div class="ket awas-teks">Selisih laci gagal dihitung: ${String((e && e.message) || e)}</div></div>`; }
     if (!T.n) return '';
     const maks = Math.max(1, ...T.malam.map((m) => Math.abs(m.selisih || 0))); const lebar = 100 / T.n;
@@ -972,11 +980,26 @@ export function pasangLayarUang(akar, opsi) {
       <div class="ket" style="font-size: 11px;" data-k="lh-ringkas">${T.nLewat} dari ${T.n} malam lewat batas ${RP(T.maaf)}${T.lebih ? ' · lebih ' + RP(T.lebih) : ''}${T.kurang ? ' · kurang ' + RP(-T.kurang) : ''}${T.rataAbs !== null ? ' · rata-rata ±' + RP(T.rataAbs) : ''}${T.nTanpa ? ' · ' + T.nTanpa + ' malam tanpa selisih (patokan belum ada)' : ''}</div>
       <div class="kaca-btn kecil" data-aksi="lhTrenGanti" data-k="lh-tren-ganti" style="align-self: flex-start;">${s.lhTren ? 'Tampilkan 7 malam' : 'Tampilkan ' + LH.LH_TREN + ' malam'}</div>
       ${O.length ? h`<div class="label" style="font-size: 9.5px;">Per orang yang menghitung · ${LH.LH_TREN} malam</div>${O.map((x, i) => h`<div class="th-baris" data-k="lh-orang-${i}"><span>${x.nama} · ${x.n} malam · ${x.nLewat} berselisih</span><span class="ket ${x.nLewat ? 'awas-teks' : ''}" style="font-size: 11px; text-align: right;">${x.nLewat ? [x.lebih ? 'lebih ' + RP(x.lebih) : '', x.kurang ? 'kurang ' + RP(-x.kurang) : ''].filter(Boolean).join(' · ') : 'pas'}</span></div>`)}` : ''}
+      ${blokPerPenjaga(P)}
       ${J.length ? h`<div class="label" style="font-size: 9.5px;" data-k="lh-jelas-l">Belum dijelaskan · ${J.length} malam</div>${J.map((m) => h`<div class="ug-baris dua tunggu" data-k="lh-jelas-${m.tanggal}"><div style="min-width: 0;"><div>${tanggalPendek(m.tanggal)} · <b>${m.selisih > 0 ? 'lebih ' : 'kurang '}${RP(Math.abs(m.selisih))}</b></div><div class="k2">${m.alasan || 'dicari'}${m.catatanTablet ? ' · catatan ' + m.penghitung + ': ' + m.catatanTablet : ''}</div>
           ${J0 && J0.tanggal === m.tanggal ? h`<div style="display: flex; gap: 6px; margin-top: 4px;"><input class="ketik-nama" type="text" placeholder="sebabnya ketemu: …" value="${J0.teks}" data-ketik="lhJelasKetik"><div class="kaca-btn kecil aktif emas" data-aksi="lhJelasSimpan">simpan</div></div>` : ''}</div>
         <div class="kaca-btn kecil" data-aksi="lhJelasBuka" data-t="${m.tanggal}">${J0 && J0.tanggal === m.tanggal ? 'batal' : 'Tulis penjelasan'}</div></div>`)}` : ''}
       ${D.length ? h`<div class="label" style="font-size: 9.5px;">Sudah dijelaskan</div>${D.map((m) => h`<div class="ket" style="font-size: 11px;" data-k="lh-sudah-${m.tanggal}">${tanggalPendek(m.tanggal)} · ${m.selisih > 0 ? 'lebih ' : 'kurang '}${RP(Math.abs(m.selisih || 0))} — ${m.penjelasan.teks} <span class="ket">(${tanggalPendek(m.penjelasan.tanggal)} ${m.penjelasan.jam})</span></div>`)}` : ''}
       <div class="ket" style="font-size: 10.5px;">Malam = hari yang ditutup. Angka alarm diatur di Atur sisihan laba, uang kembalian & selisih.</div></div>`;
+  }
+  // owner 18 Des 2026 (pisahkan kasir per orang, "hitung saat tutup"): siapa yang menghitung laci malam ini — pilihan = orang di tablet (aktif) + Owner. Wajib
+  // bila owner sudah mengatur daftar orang; hitungan dari tablet sudah bernama (dariTablet.oleh), jadi tidak ditanya. Tanpa daftar orang = seperti dulu.
+  function blokPenghitung(d, H) {
+    const N = namaPenghitung(); if (!N.length || H.tablet) return '';
+    return h`<div class="label" style="font-size: 9.5px;" data-k="td-penghitung-l">Yang menghitung laci</div><div class="ug-deret">${N.map((n) => h`<div class="seg ${d.dihitungOleh === n ? 'aktif' : ''}" data-aksi="tdPenghitung" data-a="${n}" data-k="td-penghitung-${n}">${n}</div>`)}</div>`;
+  }
+  // owner 18 Des 2026 (pisahkan kasir per orang): selisih per PENJAGA = orang yang mencatat jualnya (PIN di HP kasir darurat / tablet, Owner di perangkat owner).
+  // Malam yang hanya dicatat satu orang = selisihnya miliknya; malam bergantian (waktu salat) disebut bersama + nota & omzet tiap orang — petunjuk, bukan bukti.
+  function blokPerPenjaga(P) {
+    if (!P || !P.orang.length) return '';
+    const sel = (v) => (v > 0 ? 'lebih ' + RP(v) : v < 0 ? 'kurang ' + RP(-v) : 'pas');
+    return h`<div class="label" style="font-size: 9.5px;" data-k="lh-penjaga-l">Per penjaga (yang mencatat jual) · ${P.n} malam</div>${P.orang.map((x, i) => h`<div class="th-baris" data-k="lh-penjaga-${i}"><span>${x.nama} · ${x.nota} nota · ${x.malam} malam${x.bersama ? ' (' + x.bersama + ' bergantian)' : ''}</span><span class="ket ${x.lewatSendiri ? 'awas-teks' : ''}" style="font-size: 11px; text-align: right;">${x.sendiri ? x.sendiri + ' malam sendiri: ' + sel(x.selisihSendiri) : 'tidak pernah sendiri'}</span></div>`)}
+      ${P.bersama.length ? h`<div class="ket" style="font-size: 10.5px;" data-k="lh-penjaga-bersama">Malam bergantian (laci dihitung sekali, selisih tidak bisa dibagi): ${P.bersama.slice(0, 5).map((m) => tanggalPendek(m.tanggal) + ' ' + (m.selisih === null ? 'tanpa patokan' : sel(m.selisih)) + ' — ' + m.penjaga.map((x) => x.nama + ' ' + x.nota + ' nota').join(', ')).join(' · ')}${P.bersama.length > 5 ? ' · +' + (P.bersama.length - 5) + ' malam lagi' : ''}</div>` : ''}`;
   }
   // K31: lembar yang sudah tertutup dengan uang hari baru dipisah — laci dihitung (fisik) = laci hari itu + uang hari baru; barisnya disebut
   function tdBarisTertutup(sudah, rows) {
@@ -997,6 +1020,7 @@ export function pasangLayarUang(akar, opsi) {
       <div class="pita-info ${H.perluAlasan ? 'awas' : 'emas'}">${H.selisihTeks}</div>
       ${H.perluAlasan || (H.hitung > 0 && H.selisih === null) ? h`<div class="ug-deret">${H.A.alasan.map((a) => h`<div class="seg ${d.alasan === a ? 'aktif' : ''}" data-aksi="tdAlasan" data-a="${a}">${a}</div>`)}</div>` : ''}
       ${H.perluAlasan ? alasanBebas(d, H) : ''}
+      ${blokPenghitung(d, H)}
       ${tandai('laci', H.tolakLaci || 'LACI SUDAH DIHITUNG · ' + RP(H.hitung))}`;
     const rek = h`<div>${R.qrisNota.map((q) => h`<div class="th-baris" data-k="q-${q.id}"><span>${q.jam} · ${RP(q.n)}${q.ket ? ' · ' + q.ket : ''}</span><span class="ket" style="font-size: 11px;">${q.mdr ? '−' + RP(q.mdr) : 'bebas potongan'}</span></div>`)}${R.qrisNota.length ? '' : h`<div class="ket">Tidak ada pembayaran QRIS hari ini.</div>`}</div>
       <div class="th-baris"><span>Dibayar pembeli lewat QRIS</span><span class="n">${RP(R.qris)}</span></div><div class="th-baris"><span>Potongan QRIS (MDR) · perkiraan</span><span class="n">−${RP(R.mdrKira)}</span></div><div class="th-baris jumlah"><span>Seharusnya masuk rekening</span><span class="n" style="font-size: 18px;">${RP(R.qris - R.mdrKira)}</span></div>

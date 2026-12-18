@@ -8,7 +8,9 @@ KOTAK PASIR (nama contoh, PIN contoh). Node (runner & Mac owner memakainya juga 
 MODUL (bundel_baru):
   · jkIsi: hanya orang AKTIF yang PIN-nya sudah diatur, urut nama; libur / tanpa PIN tidak terkirim ke HP kasir
   · jkTertinggal: dokumen server belum terbaca = tidak tahu (tidak terbit); belum ada + tanpa orang = tidak perlu; isi sama = tidak terbit; PIN berganti = terbit
-  · jkDokumen: kunci tetap {id, diperbaruiPada, orang}; jkPenjaga: operator didahulukan, "(darurat tanpa nama)" = tanpa nama
+  · jkDokumen: kunci tetap {id, diperbaruiPada, orang}
+  · laci-logika lhPenjaga / lhPerPenjaga: operator didahulukan, rincian karcis lama ≠ Owner; malam satu penjaga = selisihnya miliknya, malam bergantian
+    = bersama (nota & omzet tiap orang), malam tanpa nota terpisah; penghitung laci = tablet / dihitungOleh / owner
 HALAMAN (skrip ASLI kasir darurat, DOM tiruan, crypto.subtle node = WebCrypto):
   · daftar orang kosong = karcis langsung tersimpan "(darurat tanpa nama)" seperti kasir-v35 (katup darurat tidak berubah)
   · daftar ada, belum ada yang jaga: SIMPAN menanyakan dulu (antrean tetap kosong); PIN salah tidak menyimpan & dihitung; PIN benar (turunan PBKDF2 =
@@ -27,9 +29,9 @@ SINI = os.path.dirname(os.path.abspath(__file__)); AKAR = os.path.abspath(os.pat
 sys.path.insert(0, SINI)
 import bundel_baru, peta_akses  # noqa: E402
 
-MODUL = list(dict.fromkeys(peta_akses.MODUL_KIRIM + ['baru/js/layar/bon-pemasok-logika.js', 'baru/js/layar/sistem-logika.js', 'baru/js/layar/tablet-logika.js', 'baru/js/data/jaga-kasir.js']))   # = uji_tablet_pin + jaga-kasir
+MODUL = list(dict.fromkeys(peta_akses.MODUL_KIRIM + ['baru/js/layar/bon-pemasok-logika.js', 'baru/js/layar/sistem-logika.js', 'baru/js/layar/tablet-logika.js', 'baru/js/data/jaga-kasir.js', 'baru/js/layar/waktu-tutup-logika.js', 'baru/js/layar/laci-logika.js']))   # = uji_tablet_pin + jaga-kasir + laci
 HALAMAN = 'kasir-darurat-nominal.html'
-STATIS = ['firestore.rules', 'baru/js/data/firebase.js', 'baru/js/layar/karcis-logika.js', HALAMAN, 'sw-kasir.js', 'baru/js/data/katalog-kasir.js']
+STATIS = ['firestore.rules', 'baru/js/data/firebase.js', 'baru/js/layar/karcis-logika.js', HALAMAN, 'sw-kasir.js', 'baru/js/data/katalog-kasir.js', 'baru/js/layar/tutup-hari-logika.js', 'baru/js/layar/uang.js', 'baru/js/layar/laci-logika.js']
 GARAM = 'g' + bytes(range(1, 17)).hex()
 ITER = 2000   # contoh: putaran kecil supaya cepat; halaman memakai iterasi dari dokumen
 def pbkdf2(pin, garam=GARAM, n=ITER): return hashlib.pbkdf2_hmac('sha256', pin.encode(), garam.encode(), n).hex()
@@ -54,7 +56,21 @@ out.tSama = jkTertinggal(I, true, jkDokumen(I, '2026-12-18T01:00:00.000Z'));
 var I2 = jkIsi(JSON.parse(JSON.stringify(peta))); I2.orang[0].acak = (I2.orang[0].acak[0] === '0' ? '1' : '0') + I2.orang[0].acak.slice(1);
 out.tBeda = jkTertinggal(I2, true, jkDokumen(I, 'x'));
 out.kunciDok = Object.keys(jkDokumen(I, 'x'));
-out.p1 = jkPenjaga({ oleh: 'Owner', operator: 'Budi Contoh' }); out.p2 = jkPenjaga({ oleh: '(darurat tanpa nama)' }); out.p3 = jkPenjaga({ oleh: 'Ani Contoh' });
+out.p = [lhPenjaga({ oleh: 'Owner', operator: 'Budi Contoh', asalDarurat: true }), lhPenjaga({ oleh: '(darurat tanpa nama)' }), lhPenjaga({ oleh: 'Ani Contoh' }),
+  lhPenjaga({ oleh: 'Owner', asalDarurat: true }), lhPenjaga({ oleh: 'Owner' })];
+// selisih per penjaga — tiga malam contoh (angka contoh)
+var j = function (id, t, oleh, rp, x) { return Object.assign({ id: id, tanggal: t, jam: '10:00', caraBayar: 'Tunai', hargaTotal: rp, oleh: oleh, grupNota: 'g' + id }, x || {}); };
+pasok('tutupHari', [{ id: '2026-12-10', tanggal: '2026-12-10', jam: '21:00', selisihLaci: 5000 }, { id: '2026-12-11', tanggal: '2026-12-11', jam: '21:00', selisihLaci: -3000, dihitungOleh: 'Budi Contoh' },
+  { id: '2026-12-12', tanggal: '2026-12-12', jam: '21:00', selisihLaci: 0 }, { id: '2026-12-13', tanggal: '2026-12-13', jam: '21:00', selisihLaci: 1000, dariTablet: { oleh: 'Ani Contoh' } }]);
+pasok('penjualan', [j(1, '2026-12-10', 'Budi Contoh', 20000, { operator: 'Budi Contoh' }), j(2, '2026-12-10', 'Budi Contoh', 15000, { operator: 'Budi Contoh' }),
+  j(3, '2026-12-10', 'Owner', 99000, { dibatalkan: true }), j(4, '2026-12-10', '(darurat tanpa nama)', 30000, { dikoreksiOleh: 5 }), j(5, '2026-12-10', 'Owner', 30000, { operator: 'Budi Contoh', asalDarurat: true, grupNota: 'g2' }),
+  j(6, '2026-12-11', 'Owner', 50000), j(7, '2026-12-11', 'Owner', 25000, { operator: 'Budi Contoh', asalDarurat: true }),
+  j(8, '2026-12-12', 'Owner', 10000, { asalDarurat: true }), j(9, '2026-12-12', 'Owner', 12000)]);
+var PP = lhPerPenjaga(new Date('2026-12-13T22:00:00+07:00'), 30);
+out.orang = PP.orang.map(function (x) { return [x.nama, x.malam, x.sendiri, x.selisihSendiri, x.lewatSendiri, x.bersama, x.nota, x.omzet].join('|'); });
+out.bersama = PP.bersama.map(function (m) { return m.tanggal + ' ' + m.selisih + ' ' + m.penjaga.map(function (x) { return x.nama + ':' + x.nota + ':' + x.omzet; }).join(','); });
+out.tanpaNota = PP.malamTanpaNota;
+out.penghitung = lhMalam(new Date('2026-12-13T22:00:00+07:00')).map(function (m) { return m.tanggal + ':' + m.penghitung; });
 print(JSON.stringify(out));
 """
 
@@ -155,7 +171,14 @@ def periksa(t):
             c.append(('jkTertinggal: belum pernah terbit & ada orang = terbit', o['tBelumAda'] is True, o['tBelumAda']))
             c.append(('jkTertinggal: isi sama (umur beda) = tidak terbit; PIN berganti = terbit', o['tSama'] is False and o['tBeda'] is True, [o['tSama'], o['tBeda']]))
             c.append(('jkDokumen: kunci tetap id, diperbaruiPada, orang', o['kunciDok'] == ['id', 'diperbaruiPada', 'orang'], o['kunciDok']))
-            c.append(('jkPenjaga: operator didahulukan (rincian Mac oleh Owner), "(darurat tanpa nama)" = tanpa nama, nota tablet = oleh', [o['p1'], o['p2'], o['p3']] == ['Budi Contoh', '', 'Ani Contoh'], [o['p1'], o['p2'], o['p3']]))
+            c.append(('lhPenjaga: operator didahulukan (rincian Mac oleh Owner), "(darurat tanpa nama)" = tanpa nama, nota tablet = oleh, rincian karcis lama tanpa operator ≠ Owner, nota owner = Owner',
+                      o['p'] == ['Budi Contoh', '', 'Ani Contoh', '', 'Owner'], o['p']))
+            c.append(('lhPerPenjaga: malam satu penjaga = selisihnya miliknya (nota dibatalkan & karcis yang sudah dirinci tidak dihitung; rincian ber-operator = penjualnya)',
+                      'Budi Contoh|2|1|5000|1|1|3|90000' in o['orang'] and 'Ani Contoh' not in ' '.join(o['orang']), o['orang']))
+            c.append(('lhPerPenjaga: malam bergantian disebut bersama + nota & omzet tiap orang (terbaru dulu); karcis tanpa nama ikut sebagai "(tanpa nama)", diurut terakhir',
+                      o['bersama'] == ['2026-12-12 0 Owner:1:12000,(tanpa nama):1:10000', '2026-12-11 -3000 Owner:1:50000,Budi Contoh:1:25000'] and o['orang'][-1].startswith('(tanpa nama)|1|0|0|0|1|1|10000'), [o['bersama'], o['orang']]))
+            c.append(('lhPerPenjaga: malam tanpa nota dihitung terpisah (tidak dibebankan ke siapa pun)', o['tanpaNota'] == 1, o['tanpaNota']))
+            c.append(('lhBaca: penghitung = nama tablet, lalu dihitungOleh (tutup hari di perangkat owner), lalu owner', o['penghitung'] == ['2026-12-13:Ani Contoh', '2026-12-12:owner', '2026-12-11:Budi Contoh', '2026-12-10:owner'], o['penghitung']))
     # ---- HALAMAN
     html = t[HALAMAN]
     if NODE:
@@ -192,6 +215,10 @@ def periksa(t):
     f = t['baru/js/data/firebase.js']
     c.append(('firebase.js: penerbit ringkasanKasir/jaga dipanggil di balik gerbang katalog kasir', re.search(r"if \(!g\.boleh\) return;\s*await terbitkanJagaKasir\(\);", f) is not None, ''))
     c.append(('firebase.js: dokumen jaga didengar (dokumen server belum terbaca = tidak terbit)', 'onSnapshot(doc(db, JK_KOLEKSI, JK_ID)' in f and "if (!db || !_jkServer.dariServer) return;" in f, ''))
+    c.append(('tutup-hari-logika: susunTutup menulis dihitungOleh (perangkat owner; hitungan tablet sudah bernama)', 'if (penghitung && !H.tablet) dokTutup.dihitungOleh = penghitung;' in t['baru/js/layar/tutup-hari-logika.js'], ''))
+    u = t['baru/js/layar/uang.js']
+    c.append(('Uang › Tutup hari: "Yang menghitung laci" wajib dipilih bila owner sudah mengatur orang; kartu Selisih laci menampilkan per penjaga',
+              'const pg = tdPerluPenghitung(d, TD.hitungTutup(d, kini())); if (pg) { set({ kabar: pg, kabarAwas: true }); return; }' in u and '${blokPenghitung(d, H)}' in u and '${blokPerPenjaga(P)}' in u and 'P = LH.lhPerPenjaga(k, LH.LH_TREN);' in u, ''))
     c.append(('karcis-logika: rincian membawa operator karcisnya (penjual tetap terbaca walau yang merinci owner)', 'if (p.operator) d.operator = p.operator;' in t['baru/js/layar/karcis-logika.js'], ''))
     c.append(('halaman: karcis bernama menulis oleh & operator; tanpa nama tetap "(darurat tanpa nama)"',
               "if (jagaNama) { trx.oleh = jagaNama; trx.operator = jagaNama; } else trx.oleh = '(darurat tanpa nama)';" in html, ''))
@@ -209,7 +236,11 @@ KONTROL = [
     ('Lewati meneruskan nama orang sebelumnya', {HALAMAN: [("var jagaNama = (jagaSekarang() || {}).nama || ''; lewatiJagaSekali = false;", "var jagaNama = (jagaSekarang() || {}).nama || 'Ani Contoh'; lewatiJagaSekali = false;")]}),
     ('jkIsi mengirim orang libur', {'baru/js/data/jaga-kasir.js': [(".filter((o) => o.aktif && o.garam", ".filter((o) => o.garam")]}),
     ('jkTertinggal terbit walau server belum terbaca', {'baru/js/data/jaga-kasir.js': [("if (!isi || serverAda === null || serverAda === undefined) return null;", "if (!isi) return null;")]}),
-    ('jkPenjaga memakai oleh dulu', {'baru/js/data/jaga-kasir.js': [("(p.operator || p.oleh)", "(p.oleh || p.operator)")]}),
+    ('lhPenjaga: rincian karcis lama tanpa operator dianggap Owner', {'baru/js/layar/laci-logika.js': [("  if (p.asalDarurat) return '';\n", "")]}),
+    ('lhPerPenjaga menghitung nota yang dikoreksi', {'baru/js/layar/laci-logika.js': [("if (!p || p.dibatalkan || p.dikoreksiOleh) return;", "if (!p || p.dibatalkan) return;")]}),
+    ('lhPerPenjaga membebankan malam bergantian ke semua', {'baru/js/layar/laci-logika.js': [("if (P.length === 1) {", "if (P.length >= 1) {")]}),
+    ('tutup hari tidak menulis dihitungOleh', {'baru/js/layar/tutup-hari-logika.js': [("if (penghitung && !H.tablet) dokTutup.dihitungOleh = penghitung;", "")]}),
+    ('Uang › Tutup hari tidak menanyakan penghitung', {'baru/js/layar/uang.js': [("const pg = tdPerluPenghitung(d, TD.hitungTutup(d, kini())); if (pg) { set({ kabar: pg, kabarAwas: true }); return; } ", "")]}),
     ('penerbit jaga tidak dipanggil', {'baru/js/data/firebase.js': [("  await terbitkanJagaKasir();\n", "")]}),
     ('rincian tidak membawa operator', {'baru/js/layar/karcis-logika.js': [("    if (p.operator) d.operator = p.operator;\n", "")]}),
 ]
@@ -223,8 +254,11 @@ def berkas():
 
 def jalankan(t):
     js = bundel_baru.bundel(MODUL)
-    asli = baca('baru/js/data/jaga-kasir.js')
-    if t['baru/js/data/jaga-kasir.js'] != asli: js = js.replace(bundel_baru.polos(asli), bundel_baru.polos(t['baru/js/data/jaga-kasir.js']))
+    for m in ('baru/js/data/jaga-kasir.js', 'baru/js/layar/laci-logika.js'):
+        asli = baca(m)
+        if t[m] != asli:
+            assert bundel_baru.polos(asli) in js, 'bundel tidak memuat ' + m
+            js = js.replace(bundel_baru.polos(asli), bundel_baru.polos(t[m]))
     t = dict(t); t['__bundel'] = js
     return periksa(t)
 

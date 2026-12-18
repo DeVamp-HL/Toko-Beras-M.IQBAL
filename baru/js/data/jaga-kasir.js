@@ -32,9 +32,4 @@ export function jkTertinggal(isi, serverAda, serverDok) {
   if (!serverAda) return isi.orang.length > 0;   // belum pernah terbit & tidak ada orang = tidak perlu menulis dokumen kosong
   return jkKanon(isi) !== jkKanon(serverDok);
 }
-
-/** Nama penjaga sebuah nota / karcis: operator (orang yang jaga HP kasir / dibawa rinciannya) didahulukan, lalu oleh. '' = tidak bernama. */
-export function jkPenjaga(p) {
-  const n = String((p && (p.operator || p.oleh)) || '').trim();
-  return /^\(darurat tanpa nama\)$/.test(n) ? '' : n;
-}
+// Nama penjaga sebuah nota dibaca laci-logika.js lhPenjaga (selisih laci per penjaga).
