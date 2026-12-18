@@ -550,6 +550,11 @@ function pasangDenyut() {
   setInterval(() => { if (_hemat && !document.hidden) _hemat.tik(); }, 60000);
 }
 const idUnik = () => Date.now() + Math.random();   // bentuk id yang sama dengan index.html
+// id SALINAN ANTRE (19 Des 2026, CI merah di main 424742cf): Date.now() + Math.random() di sekitar 1,8e12 cuma punya ±4.096 pecahan per milidetik (ketelitian
+// double ±0,00024) — dua kiriman di milidetik yang sama bisa ber-id KEMBAR, lalu tandaiDitolak/konfirmasi menandai entri LAMA dan kiriman baru tertinggal
+// 'antre' selamanya. Nomor urut per sesi membuatnya unik di tab ini; SESI membedakan tab/muat ulang. Bentuknya tetap 'k-…' (tidak ada yang membaca isinya).
+let _urutKiriman = 0;
+const idKirimanBaru = () => 'k-' + idUnik() + '-' + SESI + '-' + (++_urutKiriman);
 const konteksTulis = () => ({ perangkat: perangkatRingkas(), lokasi: lokasiPerangkat(), kini: new Date().toISOString() });
 const pemilikSaja = () => (status.akun && status.akun.jenis === 'owner' ? '' : 'Hanya owner yang boleh melakukan ini');
 
@@ -612,7 +617,7 @@ export async function tulisBerkas(daftar, hapus, opsi) {
   if (!owner) { const log = jejakKiriman(akun, ditulis, Object.assign({ idJejak: idUnik() }, k)); b.set(doc(db, KOLEKSI_LOG, String(log.id)), log); }   // SATU baris per kiriman, memuat daftar dokumennya
   // salinan antre SEBELUM dikirim; penuh = tidak dikirim (tidak ada salinan lama yang dibuang) · DL-3: daftar hapus ikut disalin (tulis ulang owner mengirimnya lagi)
   // DL-2: akunTablet = nama AKUN tablet saat orang jaga ber-PIN (akunNama = orangnya) — kartu Antrean kirim menyebut akun yang harus masuk lagi
-  const idKiriman = 'k-' + idUnik(); const s0 = antre.tambah({ id: idKiriman, pada: k.kini, akunUid: akun.uid, akunNama: akun.nama, akunTablet: akun.operatorId ? String(akun.akunNama || '') : '', peran: akun.peran, dokumen: ditulis, hapus: H.map((x) => ({ koleksi: x.koleksi, id: String(x.id) })) });
+  const idKiriman = idKirimanBaru(); const s0 = antre.tambah({ id: idKiriman, pada: k.kini, akunUid: akun.uid, akunNama: akun.nama, akunTablet: akun.operatorId ? String(akun.akunNama || '') : '', peran: akun.peran, dokumen: ditulis, hapus: H.map((x) => ({ koleksi: x.koleksi, id: String(x.id) })) });
   if (s0.tolak) return { gagal: true, pesan: s0.tolak };
   // putaran 3 AAL5: hapus di kiriman ini dicatat menunggu server sampai commit selesai (dokumennya sudah hilang dari cache — tutup buku menghitungnya 'tunggu')
   setelHapusTertunda(idKiriman, H); segarkanLokal(); status.menunggu += 1; beriTahu();

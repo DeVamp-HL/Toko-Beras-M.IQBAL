@@ -1593,6 +1593,17 @@ ok('ARS-3 b · server berisi ubahan owner yang lebih baru / dokumen tidak ada / 
   [K2, K3, K4].every(function (k) { return !!k.hasil && k.hasil.gagal === true && k.ditolakBaru === 1 && k.dibaca === 1 && /tulis ditolak: permission-denied/.test(k.galat); }), J([K2, K3, K4]));
 var K5 = kirimDitolak('invalid-argument');
 ok('ARS-3 c · penolakan dengan kode lain → langsung "ditolak", server tidak dibaca', !!K5.hasil && K5.hasil.gagal === true && K5.ditolakBaru === 1 && K5.dibaca === 0, J(K5));
+// id salinan antre (19 Des 2026, CI merah main 424742cf — 'ARS-3 batas' gagal sekali-sekali): id dulu 'k-' + Date.now() + Math.random(); dua kiriman
+// di milidetik yang sama bisa kembar (±4.096 pecahan per milidetik), tandaiDitolak menandai entri LAMA dan kiriman baru tertinggal 'antre'. Jam & acak dibekukan:
+// dua kiriman ditolak berturut-turut tetap DUA entri ditolak dengan id berbeda.
+(function () {
+  var dn = Date.now, mr = Math.random; Date.now = function () { return 1797629284213; }; Math.random = function () { return 0.5; };
+  var idLama = antre.semua().map(function (x) { return x.id; }); var K6 = kirimDitolak('invalid-argument'), K7 = kirimDitolak('invalid-argument');
+  Date.now = dn; Math.random = mr;
+  var baru = antre.semua().filter(function (x) { return idLama.indexOf(x.id) < 0; });
+  ok('id salinan antre unik · dua kiriman ditolak di milidetik yang sama (jam & acak kembar) → dua entri DITOLAK ber-id beda, tidak ada yang tertinggal "antre"',
+    K6.ditolakBaru === 1 && K7.ditolakBaru === 1 && K6.belumBaru === 0 && K7.belumBaru === 0 && baru.length === 2 && baru[0].id !== baru[1].id && baru.every(function (x) { return x.keadaan === 'ditolak' && /^k-/.test(x.id); }), J({ K6: K6, K7: K7, baru: baru.map(function (x) { return x.id + ':' + x.keadaan; }) }));
+})();
 // ARS-3 susulan (tinjauan): penolakan datang CEPAT (sebelum jendela 1,5 detik habis) tetapi baca ulang server LAMBAT. Dulu layar menerima { gagal } begitu
 // penolakan datang; kini nasib akhirnya (sesudah baca ulang) tetap sampai ke layar, bukan { antre } — Jual mempertahankan keranjang untuk penolakan sungguhan.
 function kirimTolakLambat(isiServer, bacaLewatBatas, commitDiam) {
