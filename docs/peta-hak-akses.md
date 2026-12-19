@@ -101,10 +101,13 @@ tidak menyaring, jadi pendengar koleksi akan ditolak utuh.
 | pengaturan/tempatSimpan, pengaturan/jenisBeras (v29) | O · B W | O | O | O |
 | pengaturan/aksesKasir | O · K | O | O | O |
 | ringkasanKasir (`aktif` = katalog kasir; `jaga` = daftar orang + turunan PIN untuk HP kasir darurat, 18 Des 2026) | O · K | O | O | O |
-| tagihPelanggan, pelangganTitip, batchMasuk, penyesuaianStok, penyesuaianKemasan, retur, karantina, wadahLiteran, pindahTempat, katalog ×3, hargaWadah | O · B W | O | O | O |
+| retur (rules v33, owner 19 Des 2026) | O · B W | O · B (retur yang MENUNJUK NOTA: `refund` / `potongBon` / `tukar`; tanpa nota & tanda pengganti = O) | O | O |
+| karantina (rules v33) | O · B W | O · B (asal retur, `statusTindakan` belum diputuskan) | O | O |
+| tagihPelanggan, pelangganTitip, batchMasuk, penyesuaianStok, penyesuaianKemasan, wadahLiteran, pindahTempat, katalog ×3, hargaWadah | O · B W | O | O | O |
 | 28 koleksi lain di `koleksi.js` (termasuk `pajakOmzetLuar`, `pajakSetoran` — putaran 24) + `arsipTahun` | O | O | O | O |
 
-Hak bawaan ben & karyawan SAMA di tingkat koleksi, kecuali penjualan Kredit (jualBon: ben `sendiri`, karyawan `owner`).
+Hak bawaan ben & karyawan SAMA di tingkat koleksi, kecuali penjualan Kredit (jualBon: ben `sendiri`, karyawan `owner`) dan retur v33 (retur, karantina,
+`piutangMutasi` tipe `retur`: Penjaga laci saja — kisi SS2 `retur`, bawaan ben `sendiri`, karyawan `tidak`).
 Menambah peran nanti (mis. `kasir`) = menambah satu nama di daftar peran tiap koleksi yang boleh — tidak menulis ulang rules.
 
 ## 5 · Pengecualian UPDATE bukan-owner (2 baris)

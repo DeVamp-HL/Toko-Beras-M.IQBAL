@@ -78,7 +78,7 @@ import rules_mini  # noqa: E402
 SINI = os.path.dirname(os.path.abspath(__file__)); AKAR = os.path.abspath(os.path.join(SINI, '..'))
 EMAIL_OWNER = 'owner@tokoberasmiqbal.web.app'; EMAIL_KASIR = 'kasir@tokoberasmiqbal.web.app'
 PERAN = ['ben', 'karyawan']
-FUNGSI_JUJUR = {'stafCekGudang', 'stafBuat', 'stafBuatTipe', 'stafBuatJual', 'stafJejak', 'stafUbahPesanan', 'stafDenyut', 'stafBuatWadah', 'stafBuatLahir', 'stafMintaNego', 'stafUsulHarga', 'stafMintaKredit', 'stafBuatSJ', 'stafTandaiSJ',
+FUNGSI_JUJUR = {'stafBuatRetur', 'stafKarantinaRetur', 'stafReturBon', 'stafCekGudang', 'stafBuat', 'stafBuatTipe', 'stafBuatJual', 'stafJejak', 'stafUbahPesanan', 'stafDenyut', 'stafBuatWadah', 'stafBuatLahir', 'stafMintaNego', 'stafUsulHarga', 'stafMintaKredit', 'stafBuatSJ', 'stafTandaiSJ',
                 'stafBuatPesanan', 'stafAturPesanan', 'stafUbahRutin', 'stafMintaKeluar', 'stafKirimPesan', 'stafCatatMasuk', 'stafKabarMasuk', 'stafHitungLaci', 'stafTokenPush', 'stafUsulBanding', 'stafCekPatuh', 'stafAmbilBarang', 'stafJanjiPemasok', 'stafCekRutin', 'stafFotoNota', 'stafTandaFoto', 'stafKembali', 'stafKembaliKB', 'stafUsulTablet', 'stafJaga', 'stafFotoBukti'}   # v27: usul tablet, absen jaga, foto bukti (lewat stafBuat)   # v25: centang rutin (lewat stafBuat)   # v24: janji datang pemasok (diubahOlehUid = penulis)   # v21: usul harga banding tablet (lewat stafBuat)   # v16: hitungan laci tablet (lewat stafBuat)   # v15: barang masuk tablet (lewat stafBuat)   # v5 (putaran 39) & v7 (permintaan nego): lewat stafBuat() → jujur()
 LUAR_KOLEKSI = ['aksesAkun', 'permintaanAkses', 'arsipTahun', 'ringkasanKasir', 'batuNisan', 'fotoBon', 'buktiTerima', 'notifOwner', 'notifPerangkat', 'fotoBukti', 'titipanHarian']   # blok rules di luar baru/js/data/koleksi.js (v7: fotoBon · v27: fotoBukti dibaca owner saat dibuka)
 
@@ -3870,13 +3870,179 @@ def periksa_v32(rules, r31, c32, akses_js_tidak_dipakai=None, rules_mentah=None)
     return cacat
 N_KEMBAR_V32 = 0
 
+# ---- v33 RETUR DARI TABLET PENJAGA LACI (owner 19 Des 2026): v32 + PERSIS tiga fungsi baru (stafBuatRetur, stafKarantinaRetur, stafReturBon — tepat sesudah
+#      stafBuatJual) dan tiga sambungan create (retur, karantina — allow write dipecah —, piutangMutasi). Sisanya sama huruf demi huruf dengan firestore.rules.v32.
+#      Keputusan owner: retur yang MENUNJUK NOTA (uang kembali, potong bon, tukar) + karantina asal retur = Penjaga laci; retur TANPA NOTA tetap owner; karyawan tidak.
+FUNGSI_V33 = {
+    'stafBuatRetur': "let d = request.resource.data; return stafBuat(peranBoleh) && d.get('notaAsalId', '') is string && d.get('notaAsalId', '') != '' && d.get('tanpaNota', false) == false && d.get('penyelesaian', '') in ['refund', 'potongBon', 'tukar'] && !d.keys().hasAny(['penggantiDikonfirmasi']);",
+    'stafKarantinaRetur': "let d = request.resource.data; return stafBuat(peranBoleh) && d.get('asalRetur', false) == true && d.get('statusTindakan', '') == 'belum_diputuskan';",
+    'stafReturBon': "let d = request.resource.data; return stafBuat(peranBoleh) && d.get('tipe', '') == 'retur' && ((d.get('returId', '') is number && d.get('returId', 0) > 0) || (d.get('returId', '') is string && d.get('returId', '') != '')) && d.get('nominal', 0) is number && d.get('nominal', 0) > 0;",
+}
+GANTI_V33 = [   # (v32, v33) — tiap baris v33 tepat 1× di rules tanpa komentar
+    ("allow create: if (owner() && tglBaru('tanggal')) || (owner() && pintuTulis('retur', id, bulanDok(request.resource.data, 'tanggal')));",
+     "allow create: if (owner() && tglBaru('tanggal')) || (owner() && pintuTulis('retur', id, bulanDok(request.resource.data, 'tanggal'))) || (stafBuatRetur(['ben']) && tglStaf('tanggal'));"),
+    ("    match /karantina/{id} {\n      allow read: if owner() || staf(['ben', 'karyawan']);\n      allow write: if owner();\n",
+     "    match /karantina/{id} {\n      allow read: if owner() || staf(['ben', 'karyawan']);\n      allow create: if owner() || stafKarantinaRetur(['ben']);   \n      allow update, delete: if owner();\n"),   # 3 spasi = sisa komentar baris itu
+    ("|| (stafBuatTipe(['ben', 'karyawan'], 'bayar') && tglStaf('tanggal'));",
+     "|| (stafBuatTipe(['ben', 'karyawan'], 'bayar') && tglStaf('tanggal')) || (stafReturBon(['ben']) && tglStaf('tanggal'));"),
+]
+V32_TEKS = None   # kontrol: pengganti isi firestore.rules.v32
+BANDING_V32 = True   # kontrol: pembanding "sama dengan v32" (mati untuk kontrol lama yang wajib tertangkap pemeriksa KHUSUSNYA)
+DOK_V33_TEKS = None   # kontrol: pengganti isi docs/uji-rules-v33.md
+AKSES_V33_TEKS = None   # kontrol: pengganti isi baru/js/data/akses.js
+SL_V33_TEKS = None   # kontrol: pengganti isi baru/js/layar/sistem-logika.js
+JUAL_V33_TEKS = None   # kontrol: pengganti isi baru/js/layar/jual.js
+AKSES_V33 = [
+    "'karyawan'], retur: ['penjagaLaci'], karantina: ['penjagaLaci'], strukKeluar: [",
+    "'karyawan'], retur: ['penjagaLaci'], adukan: ['penjagaLaci', 'karyawan'], pelangganBaru",
+    "penawaran: 'penawaran', retur: 'retur', karantina: 'retur' };",
+    "export const returStafSah = (d) => !!d && typeof d.notaAsalId === 'string' && d.notaAsalId !== '' && (d.tanpaNota === undefined || d.tanpaNota === false) && ['refund', 'potongBon', 'tukar'].indexOf(d.penyelesaian) >= 0 && !('penggantiDikonfirmasi' in d);",
+    "export const returBonSah = (d) => !!d && d.tipe === 'retur' && ((typeof d.returId === 'number' && d.returId > 0) || (typeof d.returId === 'string' && d.returId !== '')) && typeof d.nominal === 'number' && d.nominal > 0;",
+    "if (x.koleksi === 'piutangMutasi' && d.tipe !== 'bayar' && !(d.tipe === 'retur' && BUAT_STAF.retur.indexOf(P) >= 0 && returBonSah(d))) return { tolak: tolakTindakan('koreksi') };",
+    "if (x.koleksi === 'retur' && !returStafSah(d)) return {",
+    "if (x.koleksi === 'karantina' && !(d.asalRetur === true && d.statusTindakan === 'belum_diputuskan')) return { tolak: tolakTindakan('retur') };",
+    "if (ada('retur') || ada('karantina') || baru.some((x) => x.koleksi === 'piutangMutasi' && (x.data || {}).tipe === 'retur')) t.retur = 1;",
+    "if (!jual.length && baru.some((x) => x.koleksi === 'piutangMutasi' && (x.data || {}).tipe !== 'retur')) t.terimaBon = 1;",
+]
+SL_V33 = ["['retur', 'Retur barang dari nota (uang kembali, potong bon, tukar) & karantina', 'Jual']", "hargaPelanggan: 'owner', retur: 'sendiri', antar: 'sendiri'", "hargaPelanggan: 'tidak', retur: 'tidak', antar: 'tidak'"]
+JUAL_V33 = ["rtTanpaBuka: () => { if (!tombolLuarKisi(opsi.akun ? opsi.akun() : null).boleh) return set(", "tunjukNota: ({ id }) => { const tb = tombolAkun(opsi.akun ? opsi.akun() : null, 'retur'); if (!tb.boleh) return set("]
+
+
+def ke_v32(R):
+    """v33 → v32: cabut PERSIS ubahan v33 — tiga fungsi (tepat satu masing-masing) + tiga sambungan create dikembalikan ke bentuk v32. Kembali (teks, cacat)."""
+    cacat = []
+    for nama, isi in FUNGSI_V33.items():   # tiap fungsi didahului satu baris komentar (sisa: 4 spasi) — dibuang bersama, teks kembali persis v32
+        pola = r'\n    \n    function ' + nama + r'\(peranBoleh\) \{\n(.*?)\n    \}(?=\n)'
+        m = re.findall(pola, R, re.S)
+        if len(m) != 1 or re.sub(r'\s+', ' ', m[0]).strip() != isi: cacat.append('v33 ≠ v32 + ubahan yang tercatat: fungsi %s bukan bentuk yang tercatat (ditemukan %d×)' % (nama, len(m)))
+        else: R = re.sub(pola, '', R, count=1, flags=re.S)
+    for lama, baru in GANTI_V33:
+        k = R.count(baru)
+        if k != 1: cacat.append('v33 ≠ v32 + ubahan yang tercatat: "%s" ditemukan %d× (wajib 1×)' % (baru[:90].replace('\n', ' '), k))
+        else: R = R.replace(baru, lama, 1)
+    for nama in FUNGSI_V33:
+        if nama in R: cacat.append('v33: %s dipakai di luar sambungan yang tercatat' % nama)
+    return R, cacat
+
+
+# ---- MODEL v33: kasus ★RT docs/uji-rules-v33.md — staf = U11 (uid-uji-b) berperan 'ben' (DB_UJI_V7), 'penjagaLaci' (U11_PJ) atau 'karyawan'. Isi = CONTOH.
+RETUR_RT = {'id': 'uji-v33-retur', 'tanggal': HARI_INI, 'notaAsalId': 'uji-v33-nota', 'penyelesaian': 'refund', 'jenisAsal': 'kemasan', 'jumlahDikembalikan': 1,
+            'nominalRefund': 73000, 'kondisi': 'utuh', 'catatan': 'salah beli', 'olehUid': 'uid-uji-b'}
+KARANTINA_RT = {'id': 'uji-v33-retur', 'tanggal': HARI_INI, 'asalRetur': True, 'jenisAsal': 'kemasan', 'totalKg': 5, 'catatan': 'kemasan rusak',
+                'statusTindakan': 'belum_diputuskan', 'olehUid': 'uid-uji-b'}
+MUTASI_RT = {'id': 'uji-v33-pm', 'tipe': 'retur', 'namaPelanggan': 'UJI', 'nominal': 73000, 'tanggal': HARI_INI, 'returId': 1765000000000.25, 'olehUid': 'uid-uji-b'}
+def _tanpa(d, *k): return dict((a, b) for a, b in d.items() if a not in k)
+WAJIB_V33 = ['★RT1', '★RT4', '★RT13', '★RT19', '★RT23']   # semuanya memakai UID akun tablet asli (Playground membaca aksesAkun sungguhan)
+KASUS_V33 = [
+    ('★RT1', "Penjaga laci mencatat retur dari nota, uang kembali", 'staf', 'create', 'retur', 'uji-v33-retur', RETUR_RT, None, True, None),
+    ('★RT2', "akun penjagaLaci mencatat retur nota bon (potong bon)", 'staf', 'create', 'retur', 'uji-v33-retur', dict(RETUR_RT, penyelesaian='potongBon', nominalRefund=0, potongBon=73000), U11_PJ, True, None),
+    ('★RT3', "akun penjagaLaci mencatat retur tukar barang", 'staf', 'create', 'retur', 'uji-v33-retur', dict(RETUR_RT, penyelesaian='tukar'), U11_PJ, True, None),
+    ('★RT4', "Penjaga laci mencatat retur TANPA NOTA (nominal diketik)", 'staf', 'create', 'retur', 'uji-v33-retur', dict(_tanpa(RETUR_RT, 'notaAsalId'), tanpaNota=True), None, False, None),
+    ('★RT5', "retur tanpa notaAsalId", 'staf', 'create', 'retur', 'uji-v33-retur', _tanpa(RETUR_RT, 'notaAsalId'), None, False, None),
+    ('★RT6', "retur dengan notaAsalId kosong", 'staf', 'create', 'retur', 'uji-v33-retur', dict(RETUR_RT, notaAsalId=''), None, False, None),
+    ('★RT7', "retur bertanda tanpaNota walau menunjuk nota", 'staf', 'create', 'retur', 'uji-v33-retur', dict(RETUR_RT, tanpaNota=True), None, False, None),
+    ('★RT8', "retur dengan penyelesaian di luar daftar", 'staf', 'create', 'retur', 'uji-v33-retur', dict(RETUR_RT, penyelesaian='hapus'), None, False, None),
+    ('★RT9', "karyawan mencatat retur dari nota", 'staf', 'create', 'retur', 'uji-v33-retur', RETUR_RT, U11_KARYAWAN, False, None),
+    ('★RT10', "retur atas nama orang lain (olehUid bukan penulis)", 'staf', 'create', 'retur', 'uji-v33-retur', dict(RETUR_RT, olehUid='uid-lain'), None, False, None),
+    ('★RT11', "retur bertanggal bulan yang lewat masa tenggang", 'staf', 'create', 'retur', 'uji-v33-retur', dict(RETUR_RT, tanggal='2026-08-15'), None, False, None),
+    ('★RT12', "Penjaga laci menandai pengganti tukar (update retur)", 'staf', 'update', 'retur', 'uji-v33-retur', dict(RETUR_RT, penyelesaian='tukar', penggantiDikonfirmasi={'penjualanId': 'uji-v33-jual'}), {'retur/uji-v33-retur': dict(RETUR_RT, penyelesaian='tukar')}, False, None),
+    ('★RT13', "Penjaga laci memasukkan barang retur rusak ke karantina", 'staf', 'create', 'karantina', 'uji-v33-retur', KARANTINA_RT, None, True, None),
+    ('★RT14', "karantina dari tablet yang sudah diputuskan", 'staf', 'create', 'karantina', 'uji-v33-retur', dict(KARANTINA_RT, statusTindakan='dijual_lagi'), None, False, None),
+    ('★RT15', "karantina dari tablet tanpa tanda asal retur", 'staf', 'create', 'karantina', 'uji-v33-retur', _tanpa(KARANTINA_RT, 'asalRetur'), None, False, None),
+    ('★RT16', "karyawan memasukkan barang ke karantina", 'staf', 'create', 'karantina', 'uji-v33-retur', KARANTINA_RT, U11_KARYAWAN, False, None),
+    ('★RT17', "Penjaga laci memutus karantina (update)", 'staf', 'update', 'karantina', 'uji-v33-retur', dict(KARANTINA_RT, statusTindakan='dijual_lagi'), {'karantina/uji-v33-retur': KARANTINA_RT}, False, None),
+    ('★RT18', "owner memasukkan barang ke karantina — tidak berubah", 'owner', 'create', 'karantina', 'uji-v33-retur', KARANTINA_RT, None, True, None),
+    ('★RT19', "Penjaga laci memotong bon lewat retur nota bon", 'staf', 'create', 'piutangMutasi', 'uji-v33-pm', MUTASI_RT, None, True, None),
+    ('★RT20', "mutasi retur bon bernominal 0", 'staf', 'create', 'piutangMutasi', 'uji-v33-pm', dict(MUTASI_RT, nominal=0), None, False, None),
+    ('★RT26', "mutasi retur bon dengan returId teks (bentuk lama)", 'staf', 'create', 'piutangMutasi', 'uji-v33-pm', dict(MUTASI_RT, returId='uji-v33-retur'), None, True, None),
+    ('★RT27', "mutasi retur bon dengan returId 0", 'staf', 'create', 'piutangMutasi', 'uji-v33-pm', dict(MUTASI_RT, returId=0), None, False, None),
+    ('★RT21', "mutasi retur bon tanpa returId", 'staf', 'create', 'piutangMutasi', 'uji-v33-pm', _tanpa(MUTASI_RT, 'returId'), None, False, None),
+    ('★RT22', "karyawan memotong bon lewat retur", 'staf', 'create', 'piutangMutasi', 'uji-v33-pm', MUTASI_RT, U11_KARYAWAN, False, None),
+    ('★RT23', "Penjaga laci menghapus buku bon (tidak berubah)", 'staf', 'create', 'piutangMutasi', 'uji-v33-pm', dict(MUTASI_RT, tipe='hapusBuku'), None, False, None),
+    ('★RT24', "karyawan mencatat bayar bon (tidak berubah)", 'staf', 'create', 'piutangMutasi', 'uji-v33-pm', dict(MUTASI_RT, tipe='bayar'), U11_KARYAWAN, True, None),
+    ('★RT25', "owner mencatat retur tanpa nota (tidak berubah)", 'owner', 'create', 'retur', 'uji-v33-retur', dict(_tanpa(RETUR_RT, 'notaAsalId'), tanpaNota=True), None, True, None),
+]
+# yang BERUBAH v32 → v33: retur menunjuk nota, karantina asal retur & mutasi retur bon dari Penjaga laci diterima. Lain wajib sama.
+BEDA_V32 = {'★RT1', '★RT2', '★RT3', '★RT13', '★RT19', '★RT26'}
+PITA_V33 = 'Perlu persetujuan owner'
+
+
+def periksa_v33(rules, r32, c33, akses_js_tidak_dipakai=None, rules_mentah=None):
+    """37 · v33 RETUR DARI TABLET: bentuk persis tiga fungsi & tiga sambungan + sisanya = firestore.rules.v32 + akses.js / sistem-logika / jual.js (bentuk retur,
+    kisi 'retur', pintu tanpa nota tetap owner) + kepala & berkas uji + model kasus ★RT (v33 & v32, beda = BEDA_V32) + SEMUA kasus model lama (v7–v32) wajib
+    sama hasilnya atas v33 dan v32 (hak lain tidak bertambah / berkurang)."""
+    cacat = list(c33); rata = lambda t: re.sub(r'\s+', ' ', t).strip(); F = fungsi_rules(rules)
+    for nama, isi in FUNGSI_V33.items():
+        if rata(F.get(nama, '')) != rata(isi): cacat.append('fungsi v33 %s bukan bentuk yang tercatat: %s' % (nama, rata(F.get(nama, '(tidak ada)'))))
+        if 'stafBuat(' not in F.get(nama, ''): cacat.append('fungsi v33 %s tidak lewat stafBuat() (uid penulis & akun aktif)' % nama)
+    ak = AKSES_V33_TEKS if AKSES_V33_TEKS is not None else baca('baru/js/data/akses.js')
+    for x in AKSES_V33:
+        if x not in ak: cacat.append('akses.js v33 tanpa: %s' % x[:110])
+    sl = SL_V33_TEKS if SL_V33_TEKS is not None else baca('baru/js/layar/sistem-logika.js')
+    for x in SL_V33:
+        if x not in sl: cacat.append('sistem-logika.js v33 (kisi SS2 retur) tanpa: %s' % x[:110])
+    ju = JUAL_V33_TEKS if JUAL_V33_TEKS is not None else baca('baru/js/layar/jual.js')
+    for x in JUAL_V33:
+        if x not in ju: cacat.append('jual.js v33 tanpa: %s' % x[:110])
+    if rules_mentah is not None:
+        bagi = rules_mentah.split('// Kepala v32 di bawah ini apa adanya.'); kepala = bagi[0]
+        if 'ATURAN FIRESTORE v33 FINAL' not in kepala.split('\n')[1] or len(bagi) != 2: cacat.append('kepala firestore.rules bukan v33 (baris 2 "ATURAN FIRESTORE v33 FINAL", lalu "Kepala v32 di bawah ini apa adanya." sekali)')
+        for x in ('(v33-1)', '(v33-2)', '(v33-3)', 'TANPA NOTA', 'Karyawan TIDAK', 'v34', 'Bukan kerusakan'.lower()):
+            if x not in kepala and x not in kepala.lower(): cacat.append('kepala firestore.rules v33 tidak menyebut %s' % x)
+    v32 = V32_TEKS if V32_TEKS is not None else baca('firestore.rules.v32')
+    a, b = rata(r32), rata(tanpa_komentar(v32))
+    if BANDING_V32 and a != b:
+        i = next((j for j in range(min(len(a), len(b))) if a[j] != b[j]), min(len(a), len(b)))
+        cacat.append('v33 mengubah lebih dari ubahan yang tercatat atas firestore.rules.v32 — dekat "…%s…" (v32: "…%s…")' % (a[max(0, i - 60):i + 60], b[max(0, i - 60):i + 60]))
+    dok = DOK_V33_TEKS if DOK_V33_TEKS is not None else (baca('docs/uji-rules-v33.md') if os.path.exists(os.path.join(AKAR, 'docs/uji-rules-v33.md')) else '')
+    lama = set(k[0] for k in kasus_semua_v32()) | set(k[0] for k in KASUS_V32)
+    bentrok = sorted(set(k[0] for k in KASUS_V33) & lama)
+    if bentrok: cacat.append('nomor kasus v33 bertabrakan dengan v7–v32: ' + ', '.join(bentrok))
+    di_dok = set(re.findall(r'^\|(?: \d+ \|)? (★RT\d+) \|', dok, re.M)); di_model = set(k[0] for k in KASUS_V33)
+    if di_dok != di_model: cacat.append('docs/uji-rules-v33.md tidak sama dengan kasus model v33 — hanya di berkas: %s · hanya di model: %s' % (sorted(di_dok - di_model), sorted(di_model - di_dok)))
+    mw = re.search(r'\n## Wajib owner[^\n]*\n(.*?)\n## ', dok, re.S)
+    wajib = re.findall(r'^\| \d+ \| (★RT\d+) \|', mw.group(1), re.M) if mw else []
+    if wajib != WAJIB_V33: cacat.append('docs/uji-rules-v33.md bagian "Wajib owner" bukan WAJIB_V33 — berkas: %s · model: %s' % (wajib, WAJIB_V33))
+    if not set(wajib) & BEDA_V32: cacat.append('docs/uji-rules-v33.md "Wajib owner" tanpa kasus pembeda v32 — Playground tidak bisa membedakan v33 dari v32')
+    mu = re.search(r'\n## Urutan[^\n]*\n(.*?)\n## ', dok, re.S)
+    if not mu or 'ATURAN FIRESTORE v33 FINAL' not in mu.group(1): cacat.append('docs/uji-rules-v33.md "Urutan" tidak menyuruh memeriksa baris 2 editor = ATURAN FIRESTORE v33 FINAL sebelum Publish')
+    if re.search(r'(?<![A-Za-z0-9_-])[A-Za-z0-9]{28}(?![A-Za-z0-9_-])', dok): cacat.append('docs/uji-rules-v33.md memuat teks berbentuk UID Firebase (28 huruf/angka) — UID asli jangan ditulis di repo')
+    for baris in re.findall(r'^\|(?: \d+ \|)? ★RT\d+ \|[^\n]*', dok, re.M):
+        no = re.search(r'(★RT\d+)', baris).group(1); K = next((k for k in KASUS_V33 if k[0] == no), None)
+        if K and ('| ' + ('LOLOS' if K[8] else 'DITOLAK') + ' |') not in baris: cacat.append('docs/uji-rules-v33.md %s: kolom Wajib bukan %s (model)' % (no, 'LOLOS' if K[8] else 'DITOLAK'))
+    m = re.search(r'\*\*Terbitkan v33 SEBELUM[^\n]*\n(?:[^\n]+\n)*', dok)
+    if not m or PITA_V33 not in m.group(0) or 'Bukan kerusakan penjualan' not in m.group(0): cacat.append('docs/uji-rules-v33.md bagian "Terbitkan v33 SEBELUM" tidak menyebut kabar "%s" dan "Bukan kerusakan penjualan"' % PITA_V33)
+    if not re.search(r'\n## Hasil Playground & terbit\n', dok): cacat.append('docs/uji-rules-v33.md tanpa bagian "Hasil Playground & terbit"')
+    try: M33 = rules_mini.Rules(rules); M32 = rules_mini.Rules(tanpa_komentar(v32))
+    except Exception as e: return cacat + ['model v33: rules tidak bisa diurai penafsir mini — %s' % e]
+    def nilai(M, aud, op, kol_, id_, data, db): return M.nilai(op, kol_, id_, auth=AKUN_UJI[aud], data=data, sebelum=db, jam=JAM_UJI_V7)
+    def db_dari(ubah_db): db = dict(DB_UJI_V7); db.update(ubah_db or {}); return dict((k, v) for k, v in db.items() if v is not None)
+    for no, nama, aud, op, kol_, id_, data, ubah_db, boleh, maks in KASUS_V33:
+        db = db_dari(ubah_db); h = nilai(M33, aud, op, kol_, id_, data, db)
+        if h.boleh != boleh: cacat.append('model v33 %s %s → %s, wajib %s%s' % (no, nama, 'LOLOS' if h.boleh else 'DITOLAK', 'LOLOS' if boleh else 'DITOLAK', (' (' + h.galat + ')') if h.galat else ''))
+        elif maks is not None and h.akses > maks: cacat.append('model v33 %s %s: %d access call (batas jalur ini %d)' % (no, nama, h.akses, maks))
+        h32 = nilai(M32, aud, op, kol_, id_, data, db); harap32 = (not boleh) if no in BEDA_V32 else boleh
+        if h32.boleh != harap32: cacat.append('model v33 %s atas firestore.rules.v32 → %s, harap %s (%s)' % (no, 'LOLOS' if h32.boleh else 'DITOLAK', 'LOLOS' if harap32 else 'DITOLAK', 'ubahan v33' if no in BEDA_V32 else 'wajib sama'))
+    n_lama = 0   # pembanding kasus lama atas v32 = pembanding "sama dengan v32" — ikut dimatikan untuk kontrol lama (BANDING_V32), seperti pembanding teks
+    for no, nama, aud, op, kol_, id_, data, ubah_db, boleh, maks in (kasus_semua_v32() + [k for k in KASUS_V32 if len(k) == 10] if BANDING_V32 else []):
+        db = db_dari(ubah_db); h = nilai(M33, aud, op, kol_, id_, data, db); h32 = nilai(M32, aud, op, kol_, id_, data, db); n_lama += 1
+        if h.boleh != h32.boleh: cacat.append('model v33 kasus lama %s (%s) berubah hasil dari v32 (%s → %s) — v33 hanya membuka retur menunjuk nota' % (no, nama, 'LOLOS' if h32.boleh else 'DITOLAK', 'LOLOS' if h.boleh else 'DITOLAK'))
+        # jalur yang LOLOS wajib sama jumlah get()-nya (sambungan v33 ditaruh di ujung ||, jadi jalur lama berhenti sebelum sampai); jalur yang ditolak memang
+        # menilai semua cabang — satu get() akun lagi di sana tidak memengaruhi tulisan yang sah
+        elif h.boleh and h.akses != h32.akses: cacat.append('model v33 kasus lama %s access call %d ≠ %d (v33 tidak boleh menambah get() di jalur yang lolos)' % (no, h.akses, h32.akses))
+    if BANDING_V32 and n_lama < 300: cacat.append('model v33 hanya menilai ulang %d kasus lama (harap ≥ 300 — kasus v7–v32 hilang?)' % n_lama)
+    return cacat
+
 
 def periksa(rules, koleksi_js, akses_js):
     cacat = periksa_v28_pita(rules)
     mentah = rules
     rules = tanpa_komentar(rules)
-    r31, c32 = ke_v31(rules)       # 36 · v32 → v31 (cabut balik fungsi peranTermasuk & enam pemakaiannya — peran bernama jabatan)
-    cacat += periksa_v32(rules, r31, c32, akses_js, mentah)
+    r32, c33 = ke_v32(rules)       # 37 · v33 → v32 (cabut balik tiga fungsi & tiga sambungan create — retur dari tablet Penjaga laci)
+    cacat += periksa_v33(rules, r32, c33, akses_js, mentah)
+    umum, _ = ke_v31(rules)   # pemeriksa umum (§1–§6, cermin akses.js) menilai rules TERKINI (v33) tanpa alias peranTermasuk
+    r31, c32 = ke_v31(r32)         # 36 · v32 → v31 (cabut balik fungsi peranTermasuk & enam pemakaiannya — peran bernama jabatan)
+    cacat += periksa_v32(r32, r31, c32, akses_js, mentah)
     rules = r31; akses_js = akses_lama(akses_js)   # pemeriksa v7–v31 atas hasil cabut-balik, akses.js dalam kosakata rules ≤ v31
     r30, c31 = ke_v30(rules)       # 35 · v31 → v30 (cabut balik fungsi stafCekBon & blok bonPublik yang diperluas — bayar bon yang rapi)
     cacat += periksa_v31(rules, r30, c31, akses_js, mentah)
@@ -3927,6 +4093,7 @@ def periksa(rules, koleksi_js, akses_js):
     r7, c8 = ke_v7(r8)             # 12 · v8 → v7 (cabut balik tiga ubahan v8)
     cacat += periksa_v8(r8, r7, c8)
     cacat += periksa_v7(r7)        # 10 · semua pemeriksa v7 atas hasil cabut-balik (v8 tidak mengubah apa pun selain tiga ubahannya)
+    rules = umum                   # v33: pemeriksa umum di bawah atas rules TERKINI (v33 tanpa alias peranTermasuk), akses.js dalam kosakata 'ben'
     KOL = re.findall(r"\{ nama: '(\w+)',", koleksi_js); B = blok_rules(rules); F = fungsi_rules(rules)
     BACA = daftar_js(akses_js, 'BACA_STAF') or []; DOK = peta_js(akses_js, 'DOK_STAF') or {}; BUAT = peta_js(akses_js, 'BUAT_STAF') or {}
     # v25 (paket P6): daftar rutin dibaca ben & karyawan lewat konstanta sendiri (BACA_RUTIN, DOK_STAF_RUTIN) — pendengarPeran menyambungnya ke BACA_STAF / DOK_STAF
@@ -4258,6 +4425,13 @@ if __name__ == '__main__':
             'v32: aksesAkun boleh berperan owner': R.replace("peranTermasuk(request.resource.data.peran, ['ben', 'karyawan'])", "peranTermasuk(request.resource.data.peran, ['ben', 'karyawan', 'owner'])", 1),
             'v32: satu daftar diberi id penjagaLaci langsung (alias di dua tempat)': R.replace("    match /strukKeluar/{id} {\n      allow read: if owner() || staf(['ben', 'karyawan']);", "    match /strukKeluar/{id} {\n      allow read: if owner() || staf(['ben', 'penjagaLaci', 'karyawan']);", 1),
             'v32: kepala tanpa (v32-1)': R.replace('//   (v32-1) peranTermasuk(p, daftar)', '//   peranTermasuk(p, daftar)', 1),
+            # v33 (retur dari tablet Penjaga laci): pintu yang dibuka lebih lebar / ke peran lain wajib ketahuan
+            'v33: retur tanpa nota dibuka untuk tablet': R.replace(" && d.get('tanpaNota', false) == false", "", 1),
+            'v33: karyawan boleh retur': R.replace("(stafBuatRetur(['ben']) && tglStaf('tanggal'))", "(stafBuatRetur(['ben', 'karyawan']) && tglStaf('tanggal'))", 1),
+            'v33: retur tablet tanpa penilaian tanggal': R.replace("(stafBuatRetur(['ben']) && tglStaf('tanggal'))", "stafBuatRetur(['ben'])", 1),
+            'v33: tablet memutus karantina (update dibuka)': R.replace("      allow update, delete: if owner();\n    }\n\n    match /pengeluaranHarian/{id} {", "      allow update: if owner() || stafKarantinaRetur(['ben']);\n      allow delete: if owner();\n    }\n\n    match /pengeluaranHarian/{id} {", 1),
+            'v33: mutasi retur bon tanpa batas nominal': R.replace(" && d.get('nominal', 0) is number && d.get('nominal', 0) > 0", "", 1),
+            'v33: kepala tanpa (v33-2)': R.replace('//   (v33-2) karantina', '//   karantina', 1),
             'v32: baris lain ikut berubah dari v31 (tetap wajib ketahuan)': R.replace("    match /strukKeluar/{id} {\n      allow read: if owner() || staf(['ben', 'karyawan']);", "    match /strukKeluar/{id} {\n      allow read: if owner() || staf(['ben', 'karyawan']) || kasir();", 1),
             # v31 (bayar bon yang rapi, owner 16 Des 2026): blok bonPublik & fungsi stafCekBon — tiap suku dirusak wajib ketahuan
             'v31: staf boleh menghapus ringkasan cek bon (cabut tautan)': R.replace("&& request.resource.data.kunci == resource.data.kunci);\n      allow delete: if owner();", "&& request.resource.data.kunci == resource.data.kunci);\n      allow delete: if owner() || staf(['ben', 'karyawan']);", 1),
@@ -4440,12 +4614,12 @@ if __name__ == '__main__':
             if isi == R: print('KONTROL BASI  ' + nama); kode = 3; continue
             # kontrol lama (sebelum v7) WAJIB tertangkap pemeriksa KHUSUSNYA — pembanding "sama dengan v6" (yang menangkap perubahan apa pun) dimatikan untuknya;
             # 'model:' — bentuk v7 (persetujuan, fotoBon, pintu) juga dimatikan: yang wajib berbunyi = penafsir rules mini pada kasus Playground ★/M
-            BANDING_V6 = nama.startswith('v7:') or nama.startswith('pintu:'); BENTUK_V7 = not nama.startswith('model:'); BANDING_V7 = BANDING_V6 or nama.startswith('v8:'); BANDING_V8 = BANDING_V7 or nama.startswith('v9:'); BANDING_V9 = BANDING_V8 or nama.startswith('v10:'); BANDING_V10 = BANDING_V9 or nama.startswith('v11:'); BANDING_V11 = BANDING_V10 or nama.startswith('v12:'); BANDING_V12 = BANDING_V11 or nama.startswith('v13:'); BANDING_V13 = BANDING_V12 or nama.startswith('v14:'); BANDING_V14 = BANDING_V13 or nama.startswith('v15:'); BANDING_V15 = BANDING_V14 or nama.startswith('v16:'); BANDING_V16 = BANDING_V15 or nama.startswith('v17:'); BANDING_V17 = BANDING_V16 or nama.startswith('v18:'); BANDING_V18 = BANDING_V17 or nama.startswith('v19:'); BANDING_V19 = BANDING_V18 or nama.startswith('v20:'); BANDING_V20 = BANDING_V19 or nama.startswith('v21:'); BANDING_V21 = BANDING_V20 or nama.startswith('v22:'); BANDING_V22 = BANDING_V21 or nama.startswith('v23:'); BANDING_V23 = BANDING_V22 or nama.startswith('v24:'); BANDING_V24 = BANDING_V23 or nama.startswith('v25:'); BANDING_V25 = BANDING_V24 or nama.startswith('v26:'); BANDING_V26 = BANDING_V25 or nama.startswith('v27:'); BANDING_V27 = BANDING_V26 or nama.startswith('v28:'); BANDING_V28 = BANDING_V27 or nama.startswith('v29:'); BANDING_V29 = BANDING_V28 or nama.startswith('v30:'); BANDING_V30 = BANDING_V29 or nama.startswith('v31:'); BANDING_V31 = BANDING_V30 or nama.startswith('v32:')
+            BANDING_V6 = nama.startswith('v7:') or nama.startswith('pintu:'); BENTUK_V7 = not nama.startswith('model:'); BANDING_V7 = BANDING_V6 or nama.startswith('v8:'); BANDING_V8 = BANDING_V7 or nama.startswith('v9:'); BANDING_V9 = BANDING_V8 or nama.startswith('v10:'); BANDING_V10 = BANDING_V9 or nama.startswith('v11:'); BANDING_V11 = BANDING_V10 or nama.startswith('v12:'); BANDING_V12 = BANDING_V11 or nama.startswith('v13:'); BANDING_V13 = BANDING_V12 or nama.startswith('v14:'); BANDING_V14 = BANDING_V13 or nama.startswith('v15:'); BANDING_V15 = BANDING_V14 or nama.startswith('v16:'); BANDING_V16 = BANDING_V15 or nama.startswith('v17:'); BANDING_V17 = BANDING_V16 or nama.startswith('v18:'); BANDING_V18 = BANDING_V17 or nama.startswith('v19:'); BANDING_V19 = BANDING_V18 or nama.startswith('v20:'); BANDING_V20 = BANDING_V19 or nama.startswith('v21:'); BANDING_V21 = BANDING_V20 or nama.startswith('v22:'); BANDING_V22 = BANDING_V21 or nama.startswith('v23:'); BANDING_V23 = BANDING_V22 or nama.startswith('v24:'); BANDING_V24 = BANDING_V23 or nama.startswith('v25:'); BANDING_V25 = BANDING_V24 or nama.startswith('v26:'); BANDING_V26 = BANDING_V25 or nama.startswith('v27:'); BANDING_V27 = BANDING_V26 or nama.startswith('v28:'); BANDING_V28 = BANDING_V27 or nama.startswith('v29:'); BANDING_V29 = BANDING_V28 or nama.startswith('v30:'); BANDING_V30 = BANDING_V29 or nama.startswith('v31:'); BANDING_V31 = BANDING_V30 or nama.startswith('v32:'); BANDING_V32 = BANDING_V31 or nama.startswith('v33:')
             c = periksa(isi, K, A)
             if nama.startswith('model:') and c and not all(x.startswith(('model v7 ', 'model v8 ', 'model v9 ', 'model v10 ', 'model v11 ', 'model v12 ', 'model v13 ', 'model v14 ', 'model v15 ', 'model v16 ', 'model v17 ', 'model v18 ', 'model v19 ', 'model v20 ', 'model v21 ', 'model v22 ', 'model v23 ', 'model v24 ', 'model v25 ', 'model v26 ', 'model v27 ', 'model v28 ', 'model v29 ', 'model v30 ', 'model v31 ', 'model v32 ')) for x in c): c = ['BUKAN MODEL YANG BERBUNYI: ' + c[0]]; print('DIAM!!   ' + nama + ' → ' + c[0][:110]); kode = 3; continue
             print(('BERBUNYI ' if c else 'DIAM!!   ') + nama + ' → ' + (c[0][:110] if c else '-'))
             if not c: kode = 3
-        BANDING_V6 = True; BENTUK_V7 = True; BANDING_V7 = True; BANDING_V8 = True; BANDING_V9 = True; BANDING_V10 = True; BANDING_V11 = True; BANDING_V12 = True; BANDING_V13 = True; BANDING_V14 = True; BANDING_V15 = True; BANDING_V16 = True; BANDING_V17 = True; BANDING_V18 = True; BANDING_V19 = True; BANDING_V20 = True; BANDING_V21 = True; BANDING_V22 = True; BANDING_V23 = True; BANDING_V24 = True; BANDING_V25 = True; BANDING_V26 = True; BANDING_V27 = True; BANDING_V28 = True; BANDING_V29 = True; BANDING_V30 = True; BANDING_V31 = True; KP_TEKS = None   # kontrol tenggang terakhir mengganti kunci-periode.js — dikembalikan sebelum kontrol berkas
+        BANDING_V6 = True; BENTUK_V7 = True; BANDING_V7 = True; BANDING_V8 = True; BANDING_V9 = True; BANDING_V10 = True; BANDING_V11 = True; BANDING_V12 = True; BANDING_V13 = True; BANDING_V14 = True; BANDING_V15 = True; BANDING_V16 = True; BANDING_V17 = True; BANDING_V18 = True; BANDING_V19 = True; BANDING_V20 = True; BANDING_V21 = True; BANDING_V22 = True; BANDING_V23 = True; BANDING_V24 = True; BANDING_V25 = True; BANDING_V26 = True; BANDING_V27 = True; BANDING_V28 = True; BANDING_V29 = True; BANDING_V30 = True; BANDING_V31 = True; BANDING_V32 = True; KP_TEKS = None   # kontrol tenggang terakhir mengganti kunci-periode.js — dikembalikan sebelum kontrol berkas
         for nama, isi in rusak_dok.items():
             DOK_V7_TEKS = isi; c = periksa(R, K, A); DOK_V7_TEKS = None
             c = [x for x in c if 'docs/uji-rules-v7.md' in x]   # berbunyi karena SEBABNYA (berkas Playground), bukan kegagalan lain
@@ -4544,6 +4718,21 @@ if __name__ == '__main__':
                                                  'v32: sistem-logika masih memakai kolom jatahBen': (None, None, None, None, {'baru/js/layar/sistem-logika.js': SL32.replace("angka('jatahPenjagaLaci', 0, 100, '%')", "angka('jatahBen', 0, 100, '%')", 1)})}.items():
             if (dkx is not None and dkx == DOK32) or (v31x is not None and v31x == V31S) or (akx is not None and akx == AK32) or (fnx is not None and fnx == FN32) or (jsx is not None and list(jsx.values())[0] == SL32): print('KONTROL BASI  ' + nama); kode = 3; continue
             DOK_V32_TEKS, V31_TEKS, AKSES_V32_TEKS, FN_V32_TEKS, JS_V32_TEKS = dkx, v31x, akx, fnx, jsx; c = periksa(R, K, A); DOK_V32_TEKS = V31_TEKS = AKSES_V32_TEKS = FN_V32_TEKS = JS_V32_TEKS = None
+            print(('BERBUNYI ' if c else 'DIAM!!   ') + nama + ' → ' + (c[0][:110] if c else '-'))
+            if not c: kode = 3
+        # v33 (retur dari tablet): berkas uji server, salinan v32, akses.js, kisi SS2, pintu tanpa nota di Jual — catatan ★RT berkurang / pembanding / penjaga longgar wajib ketahuan
+        DOK33 = baca('docs/uji-rules-v33.md'); V32S = baca('firestore.rules.v32'); AK33 = baca('baru/js/data/akses.js'); SL33 = baca('baru/js/layar/sistem-logika.js'); JU33 = baca('baru/js/layar/jual.js')
+        for nama, (dkx, v32x, akx, slx, jux) in {'v33: catatan uji server kehilangan kasus ★RT7': (re.sub(r'\n\| ★RT7 \|[^\n]*', '', DOK33), None, None, None, None),
+                                                 'v33: Wajib owner tanpa kasus pembeda ★RT1': (re.sub(r'\n\| 1 \| ★RT1 \|[^\n]*', '', DOK33), None, None, None, None),
+                                                 'v33: kolom Wajib ★RT4 di docs dibalik (DITOLAK → LOLOS)': (re.sub(r'(\n\| 2 \| ★RT4 \|[^\n]*?\| )DITOLAK( \|)', r'\1LOLOS\2', DOK33), None, None, None, None),
+                                                 'v33: UID tablet asli tertulis di docs': (DOK33.replace('| retur contoh | LOLOS |', '| retur contoh, uid "aB3dE5gH7jK9mN1pQ3rS5tU7vW9x" | LOLOS |', 1), None, None, None, None),
+                                                 'v33: salinan firestore.rules.v32 sudah membuka retur (pembanding ikut berubah)': (None, V32S.replace("    match /karantina/{id} {\n      allow read: if owner() || staf(['ben', 'karyawan']);\n      allow write: if owner();", "    match /karantina/{id} {\n      allow read: if owner() || staf(['ben', 'karyawan']);\n      allow write: if owner() || staf(['ben']);", 1), None, None, None),
+                                                 'v33: akses.js retur tablet menerima tanpa nota': (None, None, AK33.replace("(d.tanpaNota === undefined || d.tanpaNota === false) && ", "", 1), None, None),
+                                                 'v33: akses.js retur bon tidak lewat returBonSah': (None, None, AK33.replace("BUAT_STAF.retur.indexOf(P) >= 0 && returBonSah(d))", "BUAT_STAF.retur.indexOf(P) >= 0)", 1), None, None),
+                                                 'v33: kisi SS2 karyawan boleh retur': (None, None, None, SL33.replace("hargaPelanggan: 'tidak', retur: 'tidak', antar: 'tidak'", "hargaPelanggan: 'tidak', retur: 'sendiri', antar: 'tidak'", 1), None),
+                                                 'v33: tombol retur ketik tangan terbuka untuk tablet': (None, None, None, None, JU33.replace("rtTanpaBuka: () => { if (!tombolLuarKisi(opsi.akun ? opsi.akun() : null).boleh) return set(", "rtTanpaBuka: () => { if (false) return set(", 1))}.items():
+            if (dkx is not None and dkx == DOK33) or (v32x is not None and v32x == V32S) or (akx is not None and akx == AK33) or (slx is not None and slx == SL33) or (jux is not None and jux == JU33): print('KONTROL BASI  ' + nama); kode = 3; continue
+            DOK_V33_TEKS, V32_TEKS, AKSES_V33_TEKS, SL_V33_TEKS, JUAL_V33_TEKS = dkx, v32x, akx, slx, jux; c = periksa(R, K, A); DOK_V33_TEKS = V32_TEKS = AKSES_V33_TEKS = SL_V33_TEKS = JUAL_V33_TEKS = None
             print(('BERBUNYI ' if c else 'DIAM!!   ') + nama + ' → ' + (c[0][:110] if c else '-'))
             if not c: kode = 3
         # v31 (bayar bon yang rapi): berkas uji server, salinan v30, cermin akses.js, penulis tanpa atribusi, batas penyusun — catatan ★CB berkurang / pembanding berubah / penjaga longgar wajib ketahuan
@@ -4687,6 +4876,7 @@ if __name__ == '__main__':
     if c: print('RULES CACAT (%d):' % len(c)); [print('   ✗ ' + x) for x in c]; sys.exit(2)
     KOL, TMIN = kp_js()
     nS = sum(1 for k in KASUS_BUKU if k[4]); nT = len(KASUS_BUKU) - nS
+    print('RULES v33 LULUS: v33 = firestore.rules.v32 + (v33-1) retur yang menunjuk nota dari Penjaga laci (stafBuatRetur: refund / potongBon / tukar, tanpa nota & tanda pengganti tetap owner) + (v33-2) karantina asal retur dari Penjaga laci (stafKarantinaRetur; allow write dipecah, update & delete owner) + (v33-3) mutasi retur nota bon (stafReturBon: tipe retur, returId, nominal > 0); karyawan tidak; akses.js returStafSah / returBonSah / tindakan retur, kisi SS2 retur, pintu tanpa nota tetap owner (model %d kasus ★RT, beda v32 = %d kasus; semua kasus lama sama hasilnya atas v33 & v32)' % (len(KASUS_V33), len(BEDA_V32)))
     print('RULES v32 LULUS: v32 = firestore.rules.v31 + (v32-1) peran bernama jabatan — satu fungsi peranTermasuk: id \'penjagaLaci\' = \'ben\' di setiap daftar peran (aktifDengan, hakDari, bacaUangDari, absen jaga, jual Kredit, aksesAkun); karyawan & peran lain tidak berubah; akses.js peranKanon + daftar ber-id jabatan; kabarPatuh mencari keduanya (model %d kasus ★PJ, beda v31 = %d kasus; %d kasus kembaran v7–v31 dengan akun penjagaLaci = hasil akun ben, sama persis).' % (len(KASUS_V32), len(BEDA_V31), N_KEMBAR_V32))
     print('RULES v31 LULUS: v31 = firestore.rules.v30 + (v31-1) daftar cek bon dibaca Penjaga laci & karyawan (bonPublik list: owner() || staf — tablet tahu kode halaman tiap pelanggan; get per kode ≥ 20 huruf tanpa login tidak berubah) + (v31-2) ringkasan cek bon dibuat / diperbarui tablet yang mencatat pembayaran (stafCekBon: kode 20–64 = id, kunci 1–80, nama ≤ 60, sisa ≥ 0, nota ≤ 30, riwayat ≤ 12, kolom dibatasi tanpa atribusi; update: kunci tetap; hapus owner; = akses.js cekBonSah) (model %d kasus ★CB, beda v30 = %d kasus).' % (len(KASUS_V31), len(BEDA_V30)))
     print('RULES v30 LULUS: v30 = firestore.rules.v29 + (v30-1) kantong lama kembali dari adukan bongkar kemasan dibuat Penjaga laci & karyawan (stokBahanKemasan: stafKembali — tipe kembali atas nama penulisnya, jenis kantong kemasan <ukuran>kg_<merek>, jumlah bulat 1..100, hargaTotal ≥ 0, tglStaf; = akses.js kembaliSah) + (v30-2) karung bekas lahir dari adukan / kembali dari kemasan yang dibongkar (stokBahanLiteran: stafKembaliKB — jenis karungbekas / karungbekas_<ukuran>kg_<merek>, sama batasnya; = akses.js kembaliSahKB; kelahiran opname tetap dititip); beli & tipe lain tetap owner; ubah & hapus owner (model %d kasus ★BK, beda v29 = %d kasus).' % (len(KASUS_V30), len(BEDA_V29)))
