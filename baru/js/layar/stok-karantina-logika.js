@@ -11,7 +11,7 @@
 // Penjaga yang sama dipakai untuk MENAMPILKAN pilihan dan untuk MENULIS (kqPeriksa) supaya keduanya tidak berselisih (memori: dijaga di satu tempat).
 // Beda dari sistem lama: koreksi layak jual ditulis lewat writeBatch dari salinan perangkat ini (bukan transaksi yang membaca ulang server) — putuskan dari
 // SATU perangkat; penolakan "sudah dikoreksi" tetap berlaku dari salinan itu.
-import { hitungStokKarungPerMerk, hitungStokKemasan } from '../mesin/beku.js';
+import { hitungStokKarungPerMerk, hitungStokKemasan, hitungStokBahanKemasan } from '../mesin/beku.js';
 import { kunciKemasan } from '../mesin/pembantu.js';
 import { ambilKarantina, ambilRetur, ambilProduksi, ambilPenyesuaianStok, ambilPenyesuaianKemasan, tolakKunci, ingatStokKarung, ingatStokKemasan } from '../data/toko.js';
 import { RP } from '../inti/format.js';
@@ -20,6 +20,7 @@ import { hppKeluarPerKg } from '../mesin/modal-fifo.js';
 import { capModalKembali } from './retur-logika.js';
 // owner 19 Des 2026: kemasan yang SUDAH DIBUKA masuk Adukan lewat buku karung yang dipilih — calon tujuannya = calon bahan Adukan (isi kotak wadah bukan bahan)
 import { calonBahan, kantongHasilTerakhir, penyesuaianPerbaiki } from './stok-adukan-logika.js';
+import { kantongLama } from './wadah-jual-logika.js';
 
 export const TINDAKAN_KARANTINA = [['layak_jual', 'Ternyata layak jual → kembali ke stok'], ['dirework', 'Rework → masuk stok lagi'], ['dikembalikan_pemasok', 'Balik ke pemasok'], ['dibuang', 'Buang']];
 export const LABEL_TINDAKAN = { layak_jual: 'ternyata layak jual → stok', dirework: 'rework ke stok', dikembalikan_pemasok: 'balik ke pemasok', dibuang: 'dibuang', belum_diputuskan: 'menunggu' };
@@ -108,7 +109,10 @@ export function drafPerbaikiKarantina(id, tujuan, w) {
   if (!merk) return { tolak: 'Pilih dulu karung untuk tambahannya — ' + kqNama(k) + ' ' + String(k.totalKg || 0).replace('.', ',') + ' kg dilengkapi dari sana' };
   if (!C) return { tolak: merk + ' tidak ada di buku karung yang bisa jadi bahan Adukan' };
   const u = Number(k.ukuranKemasan) || 0; const kg = Number(k.totalKg) || 0; const n = Math.max(1, Math.ceil(kg / u - 1e-9)); const butuh = Math.round(n * u * 1000) / 1000;
-  const kt = kantongHasilTerakhir(k.namaProduk, u); const jenis = kt.ada ? kt.jenis : '';
+  // kantong hasil = aturan draf belah: gabungan lama yang sudah habis tidak diisikan (layar Adukan tidak menawarkannya)
+  const kt = kantongHasilTerakhir(k.namaProduk, u);
+  const ktHabis = kt.ada && kantongLama(kt.jenis) && !(((hitungStokBahanKemasan()[kt.jenis] || {}).sisaPcs || 0) > 0);
+  const jenis = kt.ada && !ktHabis ? kt.jenis : '';
   const draf = { tanggal: w.tanggal, bahan: [{ merk, kg: String(butuh).replace('.', ',') }], bahanKemasan: [], hasil: [{ nama: k.namaProduk, ukuran: String(u), unit: String(n), kantongJenis: jenis, kantongJumlah: jenis ? String(n) : '' }], upah: '',
     perbaiki: { karantinaId: String(k.id), merk, kg, nama: kqNama(k) } };
   const tambah = Math.round((butuh - kg) * 1000) / 1000;

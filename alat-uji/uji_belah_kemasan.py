@@ -257,8 +257,17 @@ muatKotak();
 pasok('produksiKemasan', cacheMentah('produksi').concat([prod(1051, 'Campur Contoh', 10, 1, 120000)]));
 var dCL = drafBelah('Campur Contoh|5', '', W);
 ok('K16: kantong terakhir hasil = gabungan lama yang SUDAH HABIS (tidak ditawarkan layar) → draf tanpa kantong, sebabnya disebut "gabungan lama sudah habis"', !dCL.tolak && dCL.draf.hasil[0].kantongJenis === '' && /gabungan lama\) sudah habis/.test(dCL.kabar), J(dCL));
+// owner 19 Des 2026: perbaiki kemasan dibuka di Adukan memakai aturan kantong hasil yang SAMA dengan draf belah (gabungan lama habis tidak diisikan)
+var perbaikiCampur = function () { pasok('retur', [{ id: 'qC', tanggal: '2026-09-18', jam: '14:00', jenisAsal: 'kemasan', namaProduk: 'Campur Contoh', ukuranKemasan: 5, jumlahUnit: 0.9, jumlahDikembalikan: 0.9, totalKg: 4.5, kemasanDibuka: true, kgDikembalikan: 4.5, kondisi: 'tidak_utuh', catatan: 'dibuka' }]);
+  pasok('karantina', [{ id: 'qC', tanggal: '2026-09-18', asalRetur: true, jenisAsal: 'kemasan', namaProduk: 'Campur Contoh', ukuranKemasan: 5, totalKg: 4.5, catatan: 'dibuka', statusTindakan: 'belum_diputuskan' }]);
+  pasok('batchMasuk', [{ id: 'bC', tanggal: '2026-09-01', pemasok: 'PEMASOK CONTOH', caraBayar: 'utang', biayaBongkar: 0, merkList: [{ merk: 'Karung Contoh', satuan: 'karung', beratKarung: 50, jumlahKarung: 2, totalKg: 100, subtotalHarga: 1300000, hargaPerKg: 13000 }] }]);
+  return drafPerbaikiKarantina('qC', 'Karung Contoh', W); };
+var dPC = perbaikiCampur();
+ok('K16 perbaiki: kemasan dibuka dari karantina, kantong terakhirnya gabungan lama yang SUDAH HABIS → draf Adukan perbaikan tanpa kantong (sama dengan draf belah)', !dPC.tolak && !!dPC.draf && dPC.draf.hasil[0].kantongJenis === '' && dPC.draf.hasil[0].kantongJumlah === '', J(dPC));
 pasok('stokBahanKemasan', cacheMentah('bahanKemasan').concat([{ id: 'k9', tanggal: '2026-09-01', jenis: '5kg_kembangbmw', tipe: 'saldoAwal', jumlah: 10, hargaTotal: 11000 }]));
 ok('K16: gabungan lama yang masih bersisa → dipakai apa adanya (kantong 5kg_kembangbmw × 2)', drafBelah('Campur Contoh|5', '', W).draf.hasil[0].kantongJenis === '5kg_kembangbmw', J(drafBelah('Campur Contoh|5', '', W)));
+var dPC2 = perbaikiCampur();
+ok('K16 perbaiki: gabungan lama yang masih bersisa → draf perbaikan memakainya (5kg_kembangbmw × 1)', !dPC2.tolak && !!dPC2.draf && dPC2.draf.hasil[0].kantongJenis === '5kg_kembangbmw' && dPC2.draf.hasil[0].kantongJumlah === '1', J(dPC2));
 muatKotak();
 
 // ================= T · TABLET (Penjaga laci & karyawan) =================
@@ -490,7 +499,7 @@ PEMBACA = {
     'baru/js/layar/kendali-biaya-logika.js': "kantong dibeli per bulan: tipe 'beli' saja", 'baru/js/layar/kunci-periode-logika.js': 'kolom catatan',
     'baru/js/layar/laporan-logika.js': "susut: tipe 'opname' saja", 'baru/js/layar/menu-logika.js': "opname saja", 'baru/js/layar/periksa-sesudah-logika.js': 'nama koleksi',
     'baru/js/layar/riwayat-barang-logika.js': "opname / beli / saldoAwal / karung bekas; 'kembali' milik Adukan (seperti 'pakai')", 'baru/js/layar/sisa-buku-logika.js': 'karung bekas lahir',
-    'baru/js/layar/sistem-logika.js': "laju 'pakai' & opname", 'baru/js/layar/stok-adukan-logika.js': "penulis & pencabut 'kembali'", 'baru/js/layar/stok-catat-logika.js': "opname & sisa buku (mesin)",
+    'baru/js/layar/sistem-logika.js': "laju 'pakai' & opname", 'baru/js/layar/stok-adukan-logika.js': "penulis & pencabut 'kembali'", 'baru/js/layar/stok-karantina-logika.js': "owner 19 Des 2026: draf perbaiki kemasan dibuka — sisa kantong gabungan lama (mesin), aturan draf belah; tidak menulis 'kembali'", 'baru/js/layar/stok-catat-logika.js': "opname & sisa buku (mesin)",
     'baru/js/layar/stok-kantong-logika.js': "beli / riwayat harga / buku beli: tipe 'beli' saja; rak: sisa (mesin)", 'baru/js/layar/stok-pantau-logika.js': 'sisa buku (mesin)',
     'baru/js/layar/stok.js': "kabar kiriman berisi 'kembali'", 'baru/js/layar/susut-harga-logika.js': "belanja: tipe 'beli' · susut: opname",
     'baru/js/layar/tutup-buku-logika.js': 'saldo pembuka dari mesin (sisa × rata-rata)', 'baru/js/layar/uang-logika.js': "tempat uang per id (dari) — 'kembali' tanpa uang",
@@ -574,6 +583,7 @@ RUSAK = [
     ('belah: memilih ukuran TERBESAR', AD, ".sort((a, b) => Number(a.ukuran) - Number(b.ukuran));\n  if (!ok.length) return null;", ".sort((a, b) => Number(b.ukuran) - Number(a.ukuran));\n  if (!ok.length) return null;"),
     ('belah: sisa yang dipegang keranjang Jual diabaikan', AD, "sisa: (st[k].sisaUnit || 0) - wzDiKeranjangAktif('kemasan', k) - wzDiKeranjangParkir('kemasan', k) }));", "sisa: (st[k].sisaUnit || 0) }));"),
     ('belah: kemasan diarsipkan ikut jadi calon', AD, "st[k].namaProduk === nama && !arsip[arKunciKemasan(nama, st[k].ukuranKemasan)])", "st[k].namaProduk === nama)"),
+    ('perbaiki kemasan dibuka: kantong gabungan lama yang sudah habis tetap diisikan', 'baru/js/layar/stok-karantina-logika.js', "const jenis = kt.ada && !ktHabis ? kt.jenis : '';", "const jenis = kt.ada ? kt.jenis : '';"),
     ('draf belah: kantong hasil tidak diisi', AD, "const jenis = kt.ada ? kt.jenis : '';\n  const draf", "const jenis = '';\n  const draf"),
     ('draf belah: kantong gabungan lama yang sudah habis tetap dipilih (layar tidak menawarkannya)', AD, "const lamaHabis = kt.ada && kantongLama(kt.jenis) && ", "const lamaHabis = false && kantongLama(kt.jenis) && "),
     ('draf belah: kantong hasil dari catatan terakhir apa pun (beli jadi / ½ karung → draf tanpa kantong)', AD, "const S = Number(s.ukuranKemasan); const kt = kantongHasilTerakhir(s.namaProduk, S);", "const S = Number(s.ukuranKemasan); const kt = kantongTerakhir(s.namaProduk, S);"),
@@ -647,7 +657,7 @@ def utama(ganti=None, rules_ganti=None):
 
 if __name__ == '__main__':
     if '--kontrol' in sys.argv:
-        kode = 0; asli = dict((p, open(os.path.join(AKAR, p), encoding='utf-8').read()) for p in (AD, AK, JS, SJ))
+        kode = 0; asli = dict((p, open(os.path.join(AKAR, p), encoding='utf-8').read()) for p in (AD, AK, JS, SJ, 'baru/js/layar/stok-karantina-logika.js'))
         for nama, p, a, b in RUSAK:
             if asli[p].count(a) != 1: print('KONTROL BASI  %s (%d× di berkas)' % (nama, asli[p].count(a))); kode = 3; continue
             l, g = utama([(p, a, b)])
