@@ -324,8 +324,8 @@ terap({ rtKondisi: 'utuh', ketik: '101' }); ok('L: 101 kg dari nota 100 kg DITOL
 var kgSebelum = chip('repack', 'Angsa').sisa;
 terap({ ketik: '41,5' }); var RT = susunRetur(s, W); var rd = RT.dokumen && RT.dokumen[0].data;
 ok('L: refund layak-jual = SATU dokumen retur (tanpa karantina), bentuk simpanRetur: karung sebagian totalKg 41,5 & jumlahKarung 0,83', RT.dokumen.length === 1 && RT.dokumen[0].koleksi === 'retur' && rd.jenisAsal === 'karung' && rd.merkSumber === 'Angsa' && rd.totalKg === 41.5 && rd.jumlahKarung === 0.83 && rd.beratKarungAcuan === 50, JSON.stringify(RT.dokumen));
-ok('L: jejak nota lengkap: notaAsalId/Tanggal/Kunci, hargaPerSatuanNota 13.800, satuanNota kg, jumlahDikembalikan 41,5, nilaiDikembalikan = nominalRefund = 572.700, kondisi utuh, penyelesaian refund, catatan', rd.notaAsalId === 's5' && rd.notaAsalTanggal === '2026-09-18' && rd.notaAsalKunci === 'T5' && rd.hargaPerSatuanNota === 13800 && rd.satuanNota === 'kg' && rd.jumlahDikembalikan === 41.5 && rd.nilaiDikembalikan === 572700 && rd.nominalRefund === 572700 && rd.kondisi === 'utuh' && rd.penyelesaian === 'refund' && rd.catatan === 'kualitas kurang' && rd.tanggal === '2026-09-19' && /pembulatan tunai/.test(rd.dasarHargaNota) && !('tukarModel' in rd), JSON.stringify(rd));
-terapkanKeCache(RT.dokumen); terap(RT.patch);
+ok('L: jejak nota lengkap: notaAsalId/Tanggal/Kunci, hargaPerSatuanNota 13.800, satuanNota kg, jumlahDikembalikan 41,5, nilaiDikembalikan 572.700 → uang kembali dibulatkan ke BAWAH Rp500 (owner 19 Des 2026): nominalRefund 572.500, nominalSistem 572.700, pembulatanRefund 200; kondisi utuh, penyelesaian refund, catatan', rd.notaAsalId === 's5' && rd.notaAsalTanggal === '2026-09-18' && rd.notaAsalKunci === 'T5' && rd.hargaPerSatuanNota === 13800 && rd.satuanNota === 'kg' && rd.jumlahDikembalikan === 41.5 && rd.nilaiDikembalikan === 572700 && rd.nominalRefund === 572500 && rd.nominalSistem === 572700 && rd.pembulatanRefund === 200 && !('alasanTimpaNominal' in rd) && rd.kondisi === 'utuh' && rd.penyelesaian === 'refund' && rd.catatan === 'kualitas kurang' && rd.tanggal === '2026-09-19' && /pembulatan tunai/.test(rd.dasarHargaNota) && !('tukarModel' in rd), JSON.stringify(rd));
+var rdL = rd; terapkanKeCache(RT.dokumen); terap(RT.patch);
 ok('L: barang layak-jual KEMBALI ke stok: kolam Angsa +41,5 kg; isian retur bersih lagi', chip('repack', 'Angsa').sisa === kgSebelum + 41.5 && s.rtNotaId === null && s.rtAlasan === '', chip('repack', 'Angsa').sisa + ' vs ' + kgSebelum);
 ok('L: sisa nota turun jadi 58,5 kg', daftarNotaRetur(s).find(function (x) { return x.id === 's5'; }).sisa === 58.5);
 terap({ rtNotaId: 's5', ketik: '60', rtAlasan: 'kelebihan', rtKondisi: 'tidak_utuh' }); ok('L: retur kedua 60 kg > sisa 58,5 DITOLAK dan menyebut yang sudah diretur', /41,5 sudah diretur sebelumnya/.test(susunRetur(s, W).tolak || ''), susunRetur(s, W).tolak);
@@ -333,7 +333,15 @@ kgSebelum = chip('repack', 'Angsa').sisa; terap({ ketik: '8,5' }); RT = susunRet
 ok('L: rusak/diragukan → retur + dokumen KARANTINA ber-id sama, statusTindakan belum_diputuskan', RT.dokumen.length === 2 && RT.dokumen[1].koleksi === 'karantina' && RT.dokumen[1].data.id === RT.dokumen[0].data.id && RT.dokumen[1].data.statusTindakan === 'belum_diputuskan' && RT.dokumen[1].data.asalRetur === true && RT.dokumen[1].data.totalKg === 8.5 && RT.dokumen[1].data.merkSumber === 'Angsa', JSON.stringify(RT.dokumen[1]));
 terapkanKeCache(RT.dokumen); terap(RT.patch);
 ok('L: barang karantina TIDAK kembali ke stok jual', chip('repack', 'Angsa').sisa === kgSebelum, chip('repack', 'Angsa').sisa + ' vs ' + kgSebelum);
-terap({ rtNotaId: 's1', ketik: '1,5', rtAlasan: 'salah beli', rtKondisi: 'utuh' }); ok('L: kemasan 1,5 unit DITOLAK (unit utuh)', /UNIT utuh/.test(susunRetur(s, W).tolak || ''));
+terap({ rtNotaId: 's1', ketik: '1,5', rtAlasan: 'salah beli', rtKondisi: 'utuh' }); ok('L: kemasan 1,5 unit DITOLAK (unit utuh) dan menunjuk jalan "Sudah dibuka · per kg"', /UNIT utuh/.test(susunRetur(s, W).tolak || '') && /Sudah dibuka/.test(susunRetur(s, W).tolak || ''));
+// owner 19 Des 2026: kemasan yang SUDAH DIBUKA (5 kg tinggal 4,5) diretur PER KG — nilai = kg × harga per unit ÷ ukuran, otomatis karantina (walau "Layak" terpilih)
+terap({ rtPerKg: true, ketik: '4,5', rtAlasan: 'kemasan rusak', rtKondisi: 'utuh' }); var ndK = notaDitunjuk(s);
+ok('L: kemasan dibuka 4,5 kg dari Kembang 5 kg (72.000/unit) = 0,9 unit = 64.800', ndK.perKg === true && ndK.kg === 4.5 && ndK.jml === 0.9 && ndK.nilai === 64800, JSON.stringify([ndK.perKg, ndK.kg, ndK.jml, ndK.nilai]));
+RT = susunRetur(s, W); rd = (RT.dokumen || [{ data: {} }])[0].data; var krK = (RT.dokumen || [])[1] || { data: {} };
+ok('L: retur kemasan dibuka = retur + KARANTINA (otomatis tidak_utuh); jumlahUnit & jumlahDikembalikan 0,9 unit (sisa nota tetap satu satuan), totalKg & kgDikembalikan 4,5, kemasanDibuka; uang kembali 64.800 → 64.500 (pembulatan 300)', !RT.tolak && RT.dokumen.length === 2 && krK.koleksi === 'karantina' && krK.data.totalKg === 4.5 && rd.kondisi === 'tidak_utuh' && rd.kemasanDibuka === true && rd.kgDikembalikan === 4.5 && rd.jumlahUnit === 0.9 && rd.jumlahDikembalikan === 0.9 && rd.totalKg === 4.5 && rd.nilaiDikembalikan === 64800 && rd.nominalRefund === 64500 && rd.pembulatanRefund === 300 && /4,5 kg dari kemasan 5 kg yang sudah dibuka/.test(RT.patch.kabar) && /dibulatkan ke bawah dari Rp64\.800/.test(RT.patch.kabar), JSON.stringify([RT.tolak, rd, RT.patch && RT.patch.kabar]));
+var rdKg = rd; terap({ ketik: '10,5' }); ok('L: kemasan dibuka 10,5 kg > sisa nota 2 unit × 5 kg DITOLAK, kalimat menyebut paling banyak 10 kg', /paling banyak 10 kg/.test(susunRetur(s, W).tolak || ''), susunRetur(s, W).tolak);
+ok('L: uang kembali di bawah Rp500 tidak dibulatkan jadi Rp0; 774.200 → 774.000; 500 tetap 500', uangKembaliBulat(300) === 300 && uangKembaliBulat(774200) === 774000 && uangKembaliBulat(500) === 500 && uangKembaliBulat(999) === 500);
+terap({ rtPerKg: false, ketik: '1,5', rtAlasan: 'salah beli', rtKondisi: 'utuh' });   // kembali ke keadaan kasus 1,5 unit (kasus timpa di bawah memakainya)
 terap({ ketik: '1', rtTimpa: true, rtNominal: '80.000', rtAlasanTimpa: 'sepakat' }); ok('L: menimpa ke ATAS nilai nota (72.000) DITOLAK', /hanya boleh MENURUNKAN/.test(susunRetur(s, W).tolak || ''), susunRetur(s, W).tolak);
 terap({ rtNominal: '70.000', rtAlasanTimpa: 'ok' }); ok('L: menimpa tanpa alasan cukup DITOLAK', /Alasan menimpa wajib/.test(susunRetur(s, W).tolak || ''));
 terap({ rtAlasanTimpa: 'kantong sobek, disepakati 70 rb' }); RT = susunRetur(s, W); rd = RT.dokumen[0].data;
@@ -372,7 +380,7 @@ terap({ pesananId: 'x' }); terap(ikatTukar(s, RT.ikat)); terap(RT.patch);
 ok('M: ikatan terpasang; ikatan pesanan dilepas (saling meniadakan); retur BELUM tercatat', s.tukar && s.tukar.kredit === 572700 && s.pesananId === null && !cacheAda('retur', RT.ikat.returDraf.id));
 ok('M: mengikat tukar kedua ke keranjang yang sama DITOLAK', /MASIH terikat tukar/.test(ikatTukar(s, RT.ikat).kabar || ''));
 terap(ketukChip(s, chip('kemasan', 'Kembang|5'))); terap({ ketik: '1' }); terap(masukkan(s)); t = hitungTagihan(s);
-ok('M: pengganti 72.000 < retur 572.700 → DITOLAK (toko mengembalikan uang belum bisa di alur ini)', t.bersih < 0 && /lebih besar dari keranjang pengganti/.test(alasanTolak(s)), alasanTolak(s));
+ok('M: pengganti 72.000 < retur 572.700 → SAH tunai (owner 19 Des 2026): toko kembalikan 500.700 dibulatkan ke BAWAH 500.500 (pembulatan +200 tetap di laci); PAS = 0 (dulu "diterima −Rp…"); QRIS DITOLAK (pengembalian tunai dari laci)', t.bersih === -500700 && t.bulat === 200 && t.total === -500500 && t.dikembalikanToko === 500500 && alasanTolak(s) === '' && uangPas(s).uang === 0 && /pilih Tunai/.test(alasanTolak(Object.assign({}, s, { cara: 'QRIS' }))), JSON.stringify([t, alasanTolak(s), alasanTolak(Object.assign({}, s, { cara: 'QRIS' }))]));
 terap(ketukChip(s, chip('karung', 'Angsa', 50))); terap({ ketik: '1' }); terap(masukkan(s)); t = hitungTagihan(s);
 ok('M: tagihan = 762.000 − 572.700 = 189.300 → pembulatan atas SELISIH +200 → pembeli bayar 189.500', t.kredit === 572700 && t.bersih === 189300 && t.bulat === 200 && t.total === 189500, JSON.stringify(t));
 terap(pilihCara(s, 'Kredit')); ok('M: tukar dicatat BON DITOLAK', /Tukar tidak bisa dicatat BON/.test(alasanTolak(s)), alasanTolak(s)); terap(pilihCara(s, 'Tunai'));
@@ -397,6 +405,27 @@ terap(ketukChip(s, chip('karung', 'Angsa', 50))); terap({ ketik: '1' }); terap(m
 terapkanKeCache([{ koleksi: 'retur', data: { id: 'rLain', tanggal: '2026-09-19', jenisAsal: 'karung', merkSumber: 'Angsa', totalKg: 30, notaAsalId: 's5', jumlahDikembalikan: 30, kondisi: 'utuh', penyelesaian: 'refund', nominalRefund: 414000 } }]);
 ok('M: perangkat lain meretur 30 kg dari nota yang sama → mencatat tukar 50 kg DITAHAN (sisa tinggal 20)', /melebihi sisa nota/.test(alasanTolak(s)), alasanTolak(s));
 terapkanKeCache([{ koleksi: 'retur', hapus: 'rLain' }]); terap(batalTukar(s)); ok('M: batal tukar → ikatan lepas, keranjang tetap, retur tidak pernah tercatat', s.tukar === null && s.keranjang.length === 1);
+// owner 19 Des 2026 (cara A): tukar yang penggantinya LEBIH MURAH dicatat SATU nota — retur 10,3 kg × 13.800 = 142.140 ditukar Kembang 5 kg 72.000:
+// toko kembalikan 70.140 → dibulatkan ke BAWAH 70.000, pembulatan +140 menempel di baris penjualan (tetap di laci), kas = 72.140 − 142.140 = −70.000
+mulaiNota(); terap(Object.assign(returAwal(), { rtNotaId: 's5', ketik: '10,3', rtAlasan: 'salah beli', rtKondisi: 'utuh', rtPenyelesaian: 'tukar', tukar: null })); RT = susunRetur(s, W); terap(ikatTukar(s, RT.ikat)); terap(RT.patch);
+ok('M-murah: sesudah IKAT keranjang masih KOSONG → belum ada "toko kembalikan" (pengganti belum dipilih; dulu langsung Rp seluruh nilai retur)', s.keranjang.length === 0 && hitungTagihan(s).dikembalikanToko === 0, JSON.stringify(hitungTagihan(s)));
+terap(ketukChip(s, chip('kemasan', 'Kembang|5'))); terap({ ketik: '1' }); terap(masukkan(s)); t = hitungTagihan(s);
+ok('M-murah: tagihan 72.000 − 142.140 = −70.140 → toko kembalikan 70.000 (bulat +140), sah', t.kredit === 142140 && t.bersih === -70140 && t.bulat === 140 && t.dikembalikanToko === 70000 && alasanTolak(s) === '', JSON.stringify([t, alasanTolak(s)]));
+R = simpanNota(s, W); N = R.nota || { dokumen: [], ringkas: '' }; pj = N.dokumen.filter(function (x) { return x.koleksi === 'penjualan'; }).map(function (x) { return x.data; }); rdT = N.dokumen.filter(function (x) { return x.koleksi === 'retur'; }).map(function (x) { return x.data; });
+var hTm = (rdT[0] || {}).hitunganTukarSistem || {};
+ok('M-murah: SATU tulisan 1 penjualan 72.140 (pembulatan 140) + 1 retur 142.140; jejak dibayarPembeli 0 & dikembalikanToko 70.000; kas bersih −70.000; tanpa uang diterima', !R.tolak && pj.length === 1 && rdT.length === 1 && pj[0].hargaTotal === 72140 && pj[0].pembulatan === 140 && !(pj[0].uangDiterima > 0) && rdT[0].nominalRefund === 142140 && hTm.dibayarPembeli === 0 && hTm.dikembalikanToko === 70000 && pj[0].hargaTotal - rdT[0].nominalRefund === -70000, JSON.stringify([R.tolak, pj, rdT]));
+ok('M-murah: ringkasan menyebut toko kembalikan, TANPA "kembalian" (tidak ada uang yang diterima)', /TUKAR: barang kembali Rp142\.140 · toko kembalikan Rp70\.000/.test(N.ringkas) && !/kembalian/.test(N.ringkas), N.ringkas);
+terapkanKeCache(N.dokumen); var stM = susunStruk(notaDari({ trxId: N.trxId }), null, null);
+ok('M-murah: struk nota pengganti mencetak "Tukar: barang kembali −Rp142.140" dan "DIKEMBALIKAN TOKO Rp70.000", bukan "DIBAYAR PEMBELI Rp0"', !!stM && /Tukar: barang kembali/.test(stM.teks) && /DIKEMBALIKAN TOKO/.test(stM.teks) && /70\.000/.test(stM.teks) && !/DIBAYAR PEMBELI/.test(stM.teks), stM && stM.teks);
+// owner 19 Des 2026: STRUK BUKTI RETUR (cetak & WA) — menyusun retur yang sudah tersimpan; dibuka ulang dari Riwayat lewat returUntukBaris
+var rS5 = returUntukBaris(['s5']); var rUang = rS5.filter(function (r) { return r.nominalRefund === 572500; })[0];
+ok('RS: Riwayat nota s5 menawarkan struk retur (uang kembali & karantina; tukar TIDAK — tercetak di struk nota penggantinya), terbaru dulu', rS5.length >= 2 && !!rUang && rS5.every(function (r) { return r.penyelesaian !== 'tukar'; }), JSON.stringify(rS5.map(function (r) { return [r.id, r.penyelesaian, r.nominalRefund]; })));
+var nR = notaDari({ returId: rUang ? rUang.id : 'x' }); var stR = susunStruk(nR, null, null);
+ok('RS: struk retur uang kembali: BUKTI RETUR, nota asal, 41,5 kg × 13.800 = 572.700, kembali ke stok, alasan, Pembulatan ke bawah −200, UANG KEMBALI 572.500; WA tebal; total 572.500', !!nR && nR.jenisStruk === 'retur' && nR.total === 572500 && !!stR && /BUKTI RETUR/.test(stR.teks) && /Retur No\./.test(stR.teks) && /Nota asal No\./.test(stR.teks) && /41,5 kg × 13\.800/.test(stR.teks) && /572\.700/.test(stR.teks) && /kembali ke stok/.test(stR.teks) && /alasan: kualitas kurang/.test(stR.teks) && /Pembulatan ke bawah Rp500/.test(stR.teks) && /UANG KEMBALI\s+Rp572\.500/.test(stR.teks) && /\*BUKTI RETUR\*/.test(stR.wa) && stR.total === 572500, stR && stR.teks);
+ok('RS: struk retur dicatat di strukKeluar sebagai "struk retur" (trxId R + id retur)', /^struk retur · cetak uji$/.test(susunStrukKeluar(nR, 'cetak', W, 'cetak uji').data.ket) && susunStrukKeluar(nR, 'cetak', W, '').data.trxId === 'R' + String(rUang ? rUang.id : ''));
+denganCacheSementara(RB37.dokumen || [], function () { var nB = notaDari({ returId: (RB37.dokumen || [{ data: {} }])[0].data.id }); var stB = susunStruk(nB, null, null);
+  ok('RS: struk retur nota BON: BON DIPOTONG 138.000, tidak ada uang keluar, sisa bon pembeli per tanggal; tanpa UANG KEMBALI', !!nB && nB.cara === 'Potong bon' && !!stB && /BON DIPOTONG\s+Rp138\.000/.test(stB.teks) && /Tidak ada uang keluar/.test(stB.teks) && /Sisa bon/.test(stB.teks) && !/UANG KEMBALI/.test(stB.teks), stB && stB.teks); });
+ok('RS: retur yang tidak ada di data → struk tidak disusun (lembar menyebut tidak ditemukan)', notaDari({ returId: 'tidak-ada' }) === null && susunStruk(null) === null);
 
 // ================= PUTARAN 6: tata letak per ukuran (termurah dulu) & WADAH LITERAN bergunung =================
 mulaiNota(); terap(Object.assign(returAwal(), { tukar: null }));
@@ -903,7 +932,7 @@ ok('S8: nota TUNAI tidak pernah mencari pelunasan (bayarSaatBeli hanya untuk not
 
 // kunci dokumen yang dihasilkan — dibandingkan python dengan kunci yang DITULIS sistem lama (KUNCI_DOK_LAMA; cadangan toko belum punya retur bernota)
 var KUNCI = { retur: {}, karantina: {} };
-[rd, r0].forEach(function (d) { Object.keys(d || {}).forEach(function (k) { KUNCI.retur[k] = 1; }); });
+[rd, r0, rdL, rdKg].forEach(function (d) { Object.keys(d || {}).forEach(function (k) { KUNCI.retur[k] = 1; }); });   // + uang kembali dibulatkan & kemasan dibuka (owner 19 Des 2026)
 Object.keys(k0.data || {}).forEach(function (k) { KUNCI.karantina[k] = 1; });
 // ---- 39b no. 4: kelebihan bayar pelanggan terlihat di Jual (daftar nama, info Kredit) & struk — dulu dijepit 0 ("Sisa bon Rp0")
 (function () {
@@ -1480,7 +1509,9 @@ KUNCI_DOK_LAMA = {
               'penjualanPenggantiTrxId', 'hitunganTukarSistem',
               # SENGAJA (SBW-7, owner 8 Des 2026): retur kemasan UTUH menyimpan modal kembalinya (unit × modal buku sampai hari retur) — laba bulan retur
               # tidak bergeser oleh adukan sesudahnya; kolom yang sama sudah ditulis retur karung FIFO sejak 9 Okt (saklar mati di kotak pasir ini)
-              'hppKembali'],
+              'hppKembali',
+              # SENGAJA (owner 19 Des 2026): uang kembali dibulatkan ke BAWAH Rp500 (selisihnya tercatat) & kemasan yang sudah dibuka diretur per kg
+              'pembulatanRefund', 'kemasanDibuka', 'kgDikembalikan'],
     'karantina': ['id', 'tanggal', 'asalRetur', 'jenisAsal', 'namaProduk', 'ukuranKemasan', 'merkSumber', 'totalKg', 'catatan', 'statusTindakan'],
 }
 
@@ -1729,7 +1760,7 @@ if __name__ == '__main__':
             'nota atas pesanan yang sudah batal tetap lolos': js.replace("if (s.pesananId) { const ps = ambilPesananDoc(s.pesananId); if (!ps || !pesananBelumTuntas(ps)) return", "if (false) { return"),
             # ---- putaran 4: retur & tukar ----
             'nilai retur ikut memuat pembulatan tunai nota': js.replace("const bersih = (p.hargaTotal || 0) - (p.pembulatan || 0);", "const bersih = (p.hargaTotal || 0);"),
-            'retur melebihi sisa nota lolos': js.replace("if (jml > d.sisa) return { tolak: rtKalimatLebih(d, jml) };", ""),
+            'retur melebihi sisa nota lolos': js.replace("if (!n.perKg && jml > d.sisa) return { tolak: rtKalimatLebih(d, jml) };", ""),
             'retur yang sudah terjadi tidak mengurangi sisa nota': js.replace(".reduce((a, r) => a + (r.jumlahDikembalikan || 0), 0);\n    const sisa", ".reduce((a, r) => a + 0, 0);\n    const sisa"),
             'SBW-7: retur kemasan utuh tidak menyimpan modal kembali': js.replace("return sk ? Object.assign(d, { hppKembali: Math.round((Number(d.jumlahUnit) || 0) * (sk.hppRataRataPerUnit || 0)) }) : d;", "return d;"),
             'SBW-7: retur bernota (refund) ditulis tanpa cap modal kembali': js.replace("  const dokumen = [{ koleksi: 'retur', data: capModalKembali(draf) }];\n", "  const dokumen = [{ koleksi: 'retur', data: draf }];\n", 1),
@@ -1744,13 +1775,24 @@ if __name__ == '__main__':
             'kondisi barang tidak wajib dijawab': js.replace("if (s.rtKondisi !== 'utuh' && s.rtKondisi !== 'tidak_utuh') return", "if (false) return"),
             'barang rusak tidak masuk karantina': js.replace("if (draf.kondisi === 'tidak_utuh') dokumen.push(dokumenKarantina(draf));", ""),
             'menimpa nominal boleh MENAIKKAN': js.replace("if (nominal > nilai) return { tolak:", "if (false) return { tolak:"),
-            'kemasan boleh diretur pecahan unit': js.replace("if (d.satuan === 'unit' && Math.round(jml) !== jml) return", "if (false) return"),
+            'kemasan boleh diretur pecahan unit': js.replace("if (d.satuan === 'unit' && !n.perKg && Math.round(jml) !== jml) return", "if (false) return"),
             'tukar menulis retur SEKARANG (tanpa pengganti → kas kurang)': js.replace("if (draf.penyelesaian === 'tukar') {", "if (false) {"),
             'kredit tukar tidak dipotong dari tagihan': js.replace("const kredit = s.tukar ? Math.round(s.tukar.kredit || 0) : 0;", "const kredit = 0;"),
             'pembulatan tukar atas keranjang penuh, bukan selisih': js.replace("const bulatNota = bulatKeranjang(Object.assign({}, s, { cara }), totalSetelahPot - kreditTukar + ongkir);", "const bulatNota = bulatKeranjang(Object.assign({}, s, { cara }), totalSetelahPot + ongkir);"),
             'tukar boleh dicatat BON': js.replace("if (s.cara === 'Kredit') return 'Tukar tidak bisa dicatat BON", "if (false) return 'Tukar tidak bisa dicatat BON"),
             'tukar boleh dibayar sebagian': js.replace("if (t.uang > 0 && t.uang < t.total) return 'Tukar tidak bisa dibayar sebagian", "if (false) return 'Tukar tidak bisa dibayar sebagian"),
-            'pengganti lebih murah dari retur lolos': js.replace("if (t.bersih < 0) return 'Nilai retur '", "if (false) return 'Nilai retur '"),
+            # owner 19 Des 2026: pengganti lebih murah kini SAH (satu nota, toko kembalikan selisihnya) — yang dijaga: hanya TUNAI dari laci, dibulatkan ke bawah
+            'tukar lebih murah lewat QRIS lolos': js.replace("if (t.bersih < 0 && bakuCaraBayar(s.cara) !== 'Tunai') return", "if (false) return"),
+            'tukar lebih murah dibulatkan ke atas (toko kembalikan lebih)': js.replace("return -bersih - uangKembaliBulat(-bersih);", "return Math.floor(bersih / 500) * 500 - bersih;"),
+            'keranjang kosong sesudah ikat tukar sudah menyebut toko kembalikan': js.replace("dikembalikanToko: s.tukar && s.keranjang.length && total < 0 ? -total : 0", "dikembalikanToko: s.tukar && total < 0 ? -total : 0"),
+            'ringkasan tukar lebih murah menyebut kembalian tanpa uang diterima': js.replace("else if (uang > 0 && uang > totalBayar - kreditTukar) ket.push('kembalian '", "else if (uang > totalBayar - kreditTukar) ket.push('kembalian '"),
+            'PAS tukar lebih murah jadi uang diterima minus': js.replace("return { uang: Math.max(0, hitungTagihan(s).perlu) };", "return { uang: hitungTagihan(s).perlu };"),
+            'struk tukar lebih murah tanpa DIKEMBALIKAN TOKO': js.replace("if (Number(hT.dikembalikanToko) > 0) baris('DIKEMBALIKAN TOKO'", "if (false) baris('DIKEMBALIKAN TOKO'"),
+            'uang kembali retur tidak dibulatkan': js.replace("nominal = uangKembaliBulat(nilai);", "nominal = nilai;"),
+            'kemasan dibuka tidak otomatis karantina': js.replace("const kondisi = n.perKg ? 'tidak_utuh' : s.rtKondisi;", "const kondisi = s.rtKondisi;"),
+            'kemasan dibuka dihitung per unit, bukan per kg': js.replace("const jml = perKg ? Math.round(ketik / uk * 10000) / 10000 : ketik;", "const jml = ketik;"),
+            'struk retur tanpa UANG KEMBALI': js.replace("baris('UANG KEMBALI', RP(uang)", "baris('UANG', RP(uang)"),
+            'Riwayat menawarkan struk retur untuk tukar': js.replace("k.indexOf(String(r.notaAsalId)) >= 0 && r.penyelesaian !== 'tukar')", "k.indexOf(String(r.notaAsalId)) >= 0)"),
             'penjualan pengganti tanpa tukarReturId': js.replace("if (tk) d.tukarReturId = String(tk.susulanReturId || tk.returDraf.id);", ""),
             'retur tukar tidak ikut ditulis bersama notanya': js.replace("    dokumen.push({ koleksi: 'retur', data: capModalKembali(rd) });\n", ""),
             'kembalian tukar dihitung dari nilai keranjang': js.replace("d.kembalian = Math.max(0, uang - (totalBayar - kreditTukar));", "d.kembalian = Math.max(0, uang - totalBayar);"),
@@ -1817,7 +1859,7 @@ if __name__ == '__main__':
             'hitungan tumpukan memakai angka terjepit nol (lupa catat isi ulang menggeser tumpukan diam-diam)': js.replace("const diWadah = wdB2(bagian[merk] || 0);", "const diWadah = wdB2(Math.max(0, bagian[merk] || 0));"),   # putaran 27: bagian di wadah dari komposisi (mentah)
             'campuran bawaan tidak mengikuti karung di belakang wadah': js.replace(": [{ merk: karungUntukWadah(merk).merk, takar: 1 }]; }", ": [{ merk, takar: 1 }]; }"),
             'calon karung memuat nama yang tumpukannya sudah habis': js.replace(".filter((t) => t.adaBuku && t.kg > 0);\n}", ".filter((t) => t.adaBuku);\n}"),
-            'dokumen retur membawa kunci yang tidak dikenal sistem lama': js.replace("kondisi: s.rtKondisi, penyelesaian:", "kunciAsingUji: 1, kondisi: s.rtKondisi, penyelesaian:"),
+            'dokumen retur membawa kunci yang tidak dikenal sistem lama': js.replace("kondisi, penyelesaian: s.rtPenyelesaian === 'tukar'", "kunciAsingUji: 1, kondisi, penyelesaian: s.rtPenyelesaian === 'tukar'"),
             'dokumen karantina membawa kunci yang tidak dikenal sistem lama': js.replace("statusTindakan: 'belum_diputuskan' } };", "statusTindakan: 'belum_diputuskan', kunciAsingUji: 1 } };"),
             'dua tukar diikat ke satu keranjang': js.replace("if (s.tukar) return { kabar: 'Keranjang ini MASIH terikat tukar: '", "if (false) return { kabar: 'Keranjang ini MASIH terikat tukar: '"),
             # ---- 39b no. 9: buka kredit sekali milik struk ----

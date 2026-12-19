@@ -329,8 +329,8 @@ var MM5 = denganCacheSementara([], function () { var a = susunRetur(RS37({ rtNot
   return denganCacheSementara((a.dokumen || []).concat(b.dokumen || []), function () { var K = hitungArusKasInti(function (t) { return t === '2026-09-19'; }, bayaranBiayaBulanan()); var R = rekapHari('2026-09-19');
     var baris = function (xs) { return xs.find(function (x) { return x.label === 'Refund retur'; }) || {}; };
     return { tolak: (a.tolak || '') + (b.tolak || ''), nRetur: ambilRetur().length, K: baris(K.keluar), R: baris(R.keluar) }; }); });
-ok('39b-37 MM5: hari dengan 1 retur uang kembali + 1 retur nota bon — baris arus kas "Refund retur" = Rp70.225 dari 1 retur (bukan 2); kartu arus kas Harian sama',
-  !MM5.tolak && MM5.nRetur === 2 && MM5.K.nominal === 70225 && MM5.K.n === 1 && MM5.R.n === 1, J(MM5));
+ok('39b-37 MM5: hari dengan 1 retur uang kembali + 1 retur nota bon — baris arus kas "Refund retur" = Rp70.000 dari 1 retur (bukan 2; nilai barang 70.225 dibulatkan ke BAWAH Rp500, owner 19 Des 2026); kartu arus kas Harian sama',
+  !MM5.tolak && MM5.nRetur === 2 && MM5.K.nominal === 70000 && MM5.K.n === 1 && MM5.R.n === 1, J(MM5));
 var HT = hariTerakhir(KINI, 14); ok('14 hari terakhir, hari ini dulu; 19 Sep 4 nota, 18 Sep 1, 15 Sep 0 (sepi tetap ada)', HT.length === 14 && HT[0].iso === '2026-09-19' && HT[0].hariIni && HT[0].n === 4 && HT[1].n === 1 && HT[4].n === 0);
 ok('39b-19 pemilih 14 hari: omzet tiap hari = omzet rekap harinya (penjualan − uang retur), bukan penjualan kotor', hariTerakhir(KINI, 14).every(function (x) { return x.omzet === rekapHari(x.iso).omzet; })
   && denganCacheSementara([{ koleksi: 'retur', data: { id: 'rtL19', tanggal: '2026-09-18', jam: '09:00', nominalRefund: 12000, kondisi: 'utuh' } }], function () { var h = hariTerakhir(KINI, 14)[1]; return h.iso === '2026-09-18' && h.omzet === rekapHari('2026-09-18').omzet && h.omzet === HT[1].omzet - 12000; }),

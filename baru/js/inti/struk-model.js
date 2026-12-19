@@ -5,7 +5,7 @@
 // ganda · pembayaran · tanda tangan yang melayani. Struk teks, WhatsApp & Pusat Dokumen tetap memakai baris yang sama apa adanya.
 /** Model gambar Sertifikat dari garis susunStruk(). Baris tanpa `jenis` (garis pemisah) diabaikan. */
 export function stModelSertifikat(garis) {
-  const M = { kop: '', kopBesar: '', kopKecil: '', alamat: '', telp: '', no: '', faktur: '', tanggal: '', pembeli: '', alamatPembeli: '', jatuhTempo: '', pelayan: '', barang: [], ringkas: [], total: '', bayar: [], bon: [], catatan: [], kaki: '' };
+  const M = { kop: '', kopBesar: '', kopKecil: '', alamat: '', telp: '', judul: '', totalLabel: '', no: '', faktur: '', tanggal: '', pembeli: '', alamatPembeli: '', jatuhTempo: '', pelayan: '', barang: [], ringkas: [], total: '', bayar: [], bon: [], catatan: [], kaki: '' };
   let kini = null;
   (garis || []).forEach((g) => {
     if (!g || g.garis) return; const kiri = String(g.kiri || ''); const kanan = String(g.kanan || '');
@@ -17,7 +17,8 @@ export function stModelSertifikat(garis) {
     else if (g.jenis === 'barang') { kini = { nama: kiri, n: kanan, rinci: [] }; M.barang.push(kini); }
     else if (g.jenis === 'rinci') { if (!kini) return; if (g.jumlah && !kini.n) { kini.n = kanan; kini.rinci.push({ teks: kiri.trim(), n: '' }); } else kini.rinci.push({ teks: kiri.trim(), n: kanan }); }
     else if (g.jenis === 'ringkas') M.ringkas.push({ label: kiri, n: kanan });
-    else if (g.jenis === 'total') M.total = kanan;
+    else if (g.jenis === 'total') { M.total = kanan; M.totalLabel = kiri; }
+    else if (g.jenis === 'judul') M.judul = kiri;   // owner 19 Des 2026: struk BUKTI RETUR — judul selain NOTA PEMBELIAN
     else if (g.jenis === 'bon') M.bon.push({ teks: kiri, tebal: !!g.tebal });
     else if (g.jenis === 'bayar') M.bayar.push({ label: kiri, n: kanan, tebal: !!g.tebal });
     else if (g.jenis === 'catatan') M.catatan.push({ teks: kiri.trim(), tebal: !!g.tebal });
