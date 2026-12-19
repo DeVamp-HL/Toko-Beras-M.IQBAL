@@ -409,6 +409,21 @@ KONTROL_V32 = [
     ('aksesAkun boleh berperan owner', [("peranTermasuk(request.resource.data.peran, ['ben', 'karyawan'])", "peranTermasuk(request.resource.data.peran, ['ben', 'karyawan', 'owner'])")], ['★PJ3']),
 ]
 
+# ---- V33 (retur dari tablet Penjaga laci, owner 19 Des 2026): kasus ★RT docs/uji-rules-v33.md (periksa_rules.KASUS_V33) atas firestore.rules (v33) dan atas
+# firestore.rules.v32 — yang berbeda WAJIB persis periksa_rules.BEDA_V32. Kontrol: tiap suku v33 dirusak. Jangkar = sambungan create & isi tiga fungsi v33.
+_RT_RETUR = "(stafBuatRetur(['ben']) && tglStaf('tanggal'))"
+_RT_KAR = "      allow create: if owner() || stafKarantinaRetur(['ben']);"
+_RT_PM = "|| (stafReturBon(['ben']) && tglStaf('tanggal'))"
+KONTROL_V33 = [
+    ('retur tablet dicabut (create retur owner saja)', [(" || " + _RT_RETUR, "")], ['★RT1', '★RT2', '★RT3']),
+    ('retur tanpa nota dibuka untuk tablet', [(" && d.get('tanpaNota', false) == false", "")], ['★RT7']),
+    ('karyawan boleh retur', [(_RT_RETUR, _RT_RETUR.replace("['ben']", "['ben', 'karyawan']"))], ['★RT9']),
+    ('karantina tablet dicabut', [(_RT_KAR, "      allow create: if owner();")], ['★RT13']),
+    ('karantina tablet tanpa syarat belum diputuskan', [(" && d.get('statusTindakan', '') == 'belum_diputuskan'", "")], ['★RT14']),
+    ('mutasi retur bon dicabut', [(" " + _RT_PM, "")], ['★RT19']),
+    ('mutasi retur bon tanpa batas nominal', [(" && d.get('nominal', 0) is number && d.get('nominal', 0) > 0", "")], ['★RT20']),
+]
+
 
 def kembar_v32(K):
     """kasus K → kembarannya ber-id jabatan (aksesAkun & absen ber-'ben' jadi 'penjagaLaci'), atau None bila tidak ada yang berubah."""
@@ -1275,6 +1290,28 @@ def jalankan_emulator():
         print('  %s %s → %s' % ('BERBUNYI' if k['berbunyi'] else 'DIAM!!  ', nama, k.get('galat') or ', '.join('%s %s (wajib %s)' % x for x in k['hasil'])), flush=True)
     # ---- V29 (B16, owner 4 Des 2026): kasus ★PW atas firestore.rules cabang ini (v29) dan atas firestore.rules.v28; kontrol blok v29. Jam bagian ini dibuat
     # TEPAT sebelum bagian ini & dijaga terhadap tengah malam WIB (jalan_v29_berjaga) — J awal jalan basi sesudah bagian V8–V28.
+    # ---- V33 (retur dari tablet Penjaga laci, owner 19 Des 2026): kasus ★RT atas firestore.rules (v33) & firestore.rules.v32; kontrol suku v33
+    v32lama_t = baca('firestore.rules.v32')
+    print('— V33 · %d kasus ★RT atas firestore.rules (v33)' % len(P.KASUS_V33), flush=True)
+    H33 = jalankan_semua(J, v7, P.KASUS_V33); lap['v33'] = H33
+    for x in H33: print('  %s %-6s %-26s %-48s → %-13s wajib %-7s %s' % ('✓' if x['ok'] else '✗', x['no'], x['akun'] + ' ' + x['op'], x['jalur'][:48], x['hasil'], x['wajib'], x['ket'][:90]), flush=True)
+    print('— V33 · kasus yang sama atas firestore.rules.v32 (yang berbeda wajib persis BEDA_V32 = %s)' % ', '.join(sorted(P.BEDA_V32)), flush=True)
+    H33l = jalankan_semua(J, v32lama_t, P.KASUS_V33); lap['v33lama'] = []
+    for a, b in zip(H33, H33l):
+        harap = ('DITOLAK' if a['wajib'] == 'LOLOS' else 'LOLOS') if a['no'] in P.BEDA_V32 else a['wajib']
+        r33 = {'no': b['no'], 'jalur': b['jalur'], 'hasilV32': b['hasil'], 'hasilV33': a['hasil'], 'harapV32': harap, 'ok': b['hasil'] == harap and b['hasil'] != 'TIDAK TERUKUR'}
+        lap['v33lama'].append(r33)
+        if not r33['ok'] or a['no'] in P.BEDA_V32: print('  %s %-6s v32 %-13s v33 %-13s harap v32 %s' % ('✓' if r33['ok'] else '✗', r33['no'], r33['hasilV32'], r33['hasilV33'], harap), flush=True)
+    print('— V33 · KONTROL: suku v33 (retur dari tablet) dirusak → kasus sasaran wajib berbalik', flush=True)
+    lap['kontrolV33'] = []; per33 = {K[0]: K for K in P.KASUS_V33}; utuh33 = {x['no']: x for x in H33}
+    for nama, ganti, sasaran in KONTROL_V33:
+        try:
+            R = rusak(v7, ganti); hs = jalankan_semua(J, R, [per33[s] for s in sasaran])
+            balik = [h for h in hs if h['hasil'] in ('LOLOS', 'DITOLAK') and h['hasil'] != h['wajib'] and utuh33.get(h['no'], {}).get('ok')]
+            k = {'nama': nama, 'sasaran': sasaran, 'hasil': [(h['no'], h['hasil'], h['wajib']) for h in hs], 'berbunyi': len(balik) == len(sasaran)}
+        except Exception as e: k = {'nama': nama, 'sasaran': sasaran, 'hasil': [], 'berbunyi': False, 'galat': str(e)[:300]}
+        lap['kontrolV33'].append(k)
+        print('  %s %s → %s' % ('BERBUNYI' if k['berbunyi'] else 'DIAM!!  ', nama, k.get('galat') or ', '.join('%s %s (wajib %s)' % x for x in k['hasil'])), flush=True)
     # ---- V32 (peran bernama jabatan, owner 18 Des 2026): kasus ★PJ atas firestore.rules (v32) & firestore.rules.v31; kembaran v7–v31; kontrol suku v32
     v31lama_t = baca('firestore.rules.v31')
     print('— V32 · %d kasus ★PJ atas firestore.rules (v32)' % len(P.KASUS_V32), flush=True)
@@ -1585,7 +1622,9 @@ def jalankan_emulator():
                       'kontrolV31': {'jumlah': len(lap['kontrolV31']), 'berbunyi': sum(1 for x in lap['kontrolV31'] if x['berbunyi'])},
                       'v32': ringkas(lap['v32']), 'v32lama': {'kasus': len(lap['v32lama']), 'sesuai': sum(1 for x in lap['v32lama'] if x['ok'])},
                       'v32kembar': {'kasus': len(lap['v32kembar']), 'sama': sum(1 for x in lap['v32kembar'] if x['ok'])},
-                      'kontrolV32': {'jumlah': len(lap['kontrolV32']), 'berbunyi': sum(1 for x in lap['kontrolV32'] if x['berbunyi'])}}
+                      'kontrolV32': {'jumlah': len(lap['kontrolV32']), 'berbunyi': sum(1 for x in lap['kontrolV32'] if x['berbunyi'])},
+                      'v33': ringkas(lap['v33']), 'v33lama': {'kasus': len(lap['v33lama']), 'sesuai': sum(1 for x in lap['v33lama'] if x['ok'])},
+                      'kontrolV33': {'jumlah': len(lap['kontrolV33']), 'berbunyi': sum(1 for x in lap['kontrolV33'] if x['berbunyi'])}}
     lap['lulus'] = (all(x['ok'] for x in A) and all(x['ok'] for x in lap['v6']) and all(x['berbunyi'] for x in lap['kontrol']) and lap['kontrolKasir']['berbunyi']
                     and all(x['ok'] for v in lap['kasir'].values() for x in v['cek'])
                     and all(x['ok'] for x in lap['v8']) and all(x['ok'] for x in lap['v8lama']) and all(x['berbunyi'] for x in lap['kontrolV8'])
@@ -1613,7 +1652,8 @@ def jalankan_emulator():
                     and all(x['ok'] for x in lap['v30']) and all(x['ok'] for x in lap['v30lama']) and all(x['berbunyi'] for x in lap['kontrolV30'])
                     and all(x['ok'] for x in lap['v31']) and all(x['ok'] for x in lap['v31lama']) and all(x['berbunyi'] for x in lap['kontrolV31'])
                     and all(x['ok'] for x in lap['v32']) and all(x['ok'] for x in lap['v32lama']) and all(x['berbunyi'] for x in lap['kontrolV32'])
-                    and len(lap['v32kembar']) >= 150 and all(x['ok'] for x in lap['v32kembar']))
+                    and len(lap['v32kembar']) >= 150 and all(x['ok'] for x in lap['v32kembar'])
+                    and all(x['ok'] for x in lap['v33']) and all(x['ok'] for x in lap['v33lama']) and all(x['berbunyi'] for x in lap['kontrolV33']))
     return lap
 
 

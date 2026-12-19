@@ -1,4 +1,20 @@
 // ============================================================================
+// ATURAN FIRESTORE v33 FINAL — Toko Beras M.IQBAL (DRAF 19 Des 2026, RETUR DARI TABLET PENJAGA LACI) = v32 FINAL + PERSIS tiga fungsi baru (stafBuatRetur,
+// stafKarantinaRetur, stafReturBon — tepat sesudah stafBuatJual) dan tiga sambungan create: retur, karantina (allow write dipecah: update & delete tetap
+// owner), piutangMutasi — tanpa baris lain yang berubah (alat-uji/periksa_rules.py membandingkannya dengan firestore.rules.v32; uji server:
+// docs/uji-rules-v33.md). Owner menerbitkan v33 SEKALI lewat Console SEBELUM kode retur tablet tayang (tanpa v33: retur dari tablet tetap ditolak server
+// "Perlu persetujuan owner" seperti sekarang — bukan kerusakan penjualan, nota & bayar bon tetap tercatat):
+//   (v33-1) retur create: + stafBuatRetur(['ben']) — keputusan owner 19 Des 2026 (hak retur dibuka untuk Penjaga laci): Penjaga laci mencatat retur yang MENUNJUK NOTA
+//           (notaAsalId terisi): uang kembali (refund), nota bon memotong bon (potongBon), atau tukar barang (tukar, lahir bersama nota penggantinya).
+//           Retur TANPA NOTA (tanpaNota, nominal diketik tangan) tetap owner; tanda pengganti tukar yatim (penggantiDikonfirmasi, update) tetap owner.
+//   (v33-2) karantina: allow write: if owner() → create owner() || stafKarantinaRetur(['ben']); update & delete owner — barang retur yang rusak / diragukan
+//           masuk karantina dari tablet dengan bentuk asal retur (asalRetur true, statusTindakan belum_diputuskan); keputusannya tetap owner.
+//   (v33-3) piutangMutasi create: + stafReturBon(['ben']) — retur nota bon memotong bon pembeli: tipe 'retur' yang menunjuk returnya (returId angka > 0 atau
+//           teks terisi — id retur dari aplikasi berupa angka), nominal > 0.
+//           Tipe lain (hapus buku, saldo awal, koreksi) tetap owner; tipe 'bayar' tetap ben & karyawan.
+//   Karyawan TIDAK mendapat hak retur. Fase 3 peran bernama jabatan (membuang 'ben' dari rules) pindah ke v34.
+// Kepala v32 di bawah ini apa adanya.
+// ----------------------------------------------------------------------------
 // ATURAN FIRESTORE v32 FINAL — Toko Beras M.IQBAL (DRAF 18 Des 2026, PERAN BERNAMA JABATAN — fase 1 dari 3) = v31 FINAL + PERSIS satu fungsi baru
 // `peranTermasuk` (tepat sesudah aktifDengan) yang dipakai di enam tempat yang dulu membandingkan peran langsung — tanpa baris lain yang berubah
 // (alat-uji/periksa_rules.py membandingkannya dengan firestore.rules.v31; uji server: docs/uji-rules-v32.md). Owner menerbitkan v32 SEKALI lewat Console
@@ -525,6 +541,23 @@ service cloud.firestore {
         && !d.keys().hasAny(['dibatalkan', 'dikoreksiOleh', 'dikoreksiPada', 'dibatalkanPada', 'namaDihapus'])
         && (string(d.get('caraBayar', '')).lower() != 'kredit' || peranTermasuk(a.peran, peranKredit));
     }
+    // v33 (owner 19 Des 2026): retur dari tablet Penjaga laci — hanya yang MENUNJUK NOTA (uang kembali / potong bon / tukar); tanpa nota & tanda pengganti = owner
+    function stafBuatRetur(peranBoleh) {
+      let d = request.resource.data;
+      return stafBuat(peranBoleh) && d.get('notaAsalId', '') is string && d.get('notaAsalId', '') != '' && d.get('tanpaNota', false) == false
+        && d.get('penyelesaian', '') in ['refund', 'potongBon', 'tukar'] && !d.keys().hasAny(['penggantiDikonfirmasi']);
+    }
+    // v33: barang retur yang rusak / diragukan masuk karantina — bentuk asal retur, belum diputuskan (keputusannya owner)
+    function stafKarantinaRetur(peranBoleh) {
+      let d = request.resource.data;
+      return stafBuat(peranBoleh) && d.get('asalRetur', false) == true && d.get('statusTindakan', '') == 'belum_diputuskan';
+    }
+    // v33: retur nota BON memotong bon pembeli — mutasi piutang tipe 'retur' yang menunjuk returnya, nominal > 0
+    function stafReturBon(peranBoleh) {
+      let d = request.resource.data;
+      return stafBuat(peranBoleh) && d.get('tipe', '') == 'retur' && ((d.get('returId', '') is number && d.get('returId', 0) > 0) || (d.get('returId', '') is string && d.get('returId', '') != ''))
+        && d.get('nominal', 0) is number && d.get('nominal', 0) > 0;
+    }
     // v29 (KD-2, keputusan owner 4 Des 2026): karcis kasir@ = HANYA bentuk yang dibuat HP penjaga (kasir-darurat-nominal.html). Sampai v28 kasir@ boleh
     // membuat nota bentuk apa saja lewat REST: potongan minus (kas tercatat turun), nota bertanda dibatalkan/dikoreksi, HPP minus, tanggal bulan depan.
     // Tanggal: paling lambat BESOK menurut WIB — HP yang jamnya sedikit lebih cepat di pergantian hari tetap masuk (karcis 403 pindah permanen ke daftar
@@ -861,14 +894,15 @@ service cloud.firestore {
 
     match /retur/{id} {
       allow read: if owner() || staf(['ben', 'karyawan']);
-      allow create: if (owner() && tglBaru('tanggal')) || (owner() && pintuTulis('retur', id, bulanDok(request.resource.data, 'tanggal')));
+      allow create: if (owner() && tglBaru('tanggal')) || (owner() && pintuTulis('retur', id, bulanDok(request.resource.data, 'tanggal'))) || (stafBuatRetur(['ben']) && tglStaf('tanggal'));   // v33: retur menunjuk nota
       allow update: if owner() && tglUbah('tanggal');
       allow delete: if owner() && (tglLama('tanggal') || pintuHapus('retur', id, bulanDok(resource.data, 'tanggal')));
     }
 
     match /karantina/{id} {
       allow read: if owner() || staf(['ben', 'karyawan']);
-      allow write: if owner();
+      allow create: if owner() || stafKarantinaRetur(['ben']);   // v33: barang retur rusak / diragukan
+      allow update, delete: if owner();
     }
 
     match /pengeluaranHarian/{id} {
@@ -909,7 +943,7 @@ service cloud.firestore {
 
     match /piutangMutasi/{id} {
       allow read: if owner() || staf(['ben', 'karyawan']);
-      allow create: if (owner() && tglBaru('tanggal')) || (owner() && pintuTulis('piutangMutasi', id, bulanDok(request.resource.data, 'tanggal'))) || (stafBuatTipe(['ben', 'karyawan'], 'bayar') && tglStaf('tanggal'));   // bukan hapusBuku / saldoAwal
+      allow create: if (owner() && tglBaru('tanggal')) || (owner() && pintuTulis('piutangMutasi', id, bulanDok(request.resource.data, 'tanggal'))) || (stafBuatTipe(['ben', 'karyawan'], 'bayar') && tglStaf('tanggal')) || (stafReturBon(['ben']) && tglStaf('tanggal'));   // bukan hapusBuku / saldoAwal · v33: retur nota bon
       allow update: if owner() && tglUbah('tanggal');
       allow delete: if owner() && (tglLama('tanggal') || pintuHapus('piutangMutasi', id, bulanDok(resource.data, 'tanggal')));
     }

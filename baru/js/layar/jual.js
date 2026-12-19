@@ -333,7 +333,9 @@ export function pasangLayarJual(akar, opsi) {
       } catch (e) { set({ kabar: 'GAGAL menyimpan rincian: ' + (e && e.message ? e.message : e), kabarAwas: true }); }
     },
     // ---- PUTARAN 20: retur TANPA nota & tukar yatim (retur-logika.js) ----
-    rtTanpaBuka: () => set(Object.assign(RT.returAwal(), { rtCari: S().rtCari, lembar: 'returTanpa', ketik: '' })),
+    // rules v33 (owner 19 Des 2026): retur TANPA NOTA (nominal diketik tangan) tetap owner — Penjaga laci mengabari owner
+    rtTanpaBuka: () => { if (!tombolLuarKisi(opsi.akun ? opsi.akun() : null).boleh) return set({ kabar: 'Retur tanpa nota dicatat owner — kirim pesan ke owner: nama pembeli, barang apa, berapa, alasannya', kabarAwas: true });
+      set(Object.assign(RT.returAwal(), { rtCari: S().rtCari, lembar: 'returTanpa', ketik: '' })); },
     rtJenis: ({ v }) => set({ rtJenis: v, rtBarang: '', rtYakin: false, ketik: '' }),
     rtBarang: ({ k }) => set({ rtBarang: k, rtYakin: false }),
     // owner 3 Okt (iPhone): kolom #rtSelisih TANPA inputmode angka — papan angka iPhone tidak punya tanda minus, padahal minus = pembeli menambah
@@ -416,7 +418,9 @@ export function pasangLayarJual(akar, opsi) {
     rwLagi: () => set({ rwN: (S().rwN || RW.RW_LANGKAH) + RW.RW_LANGKAH }),
     rwBuka: ({ k }) => set({ rwBuka: S().rwBuka === k ? null : k }),
     rwBersih: () => set({ rwCari: '', rwPeriode: 'semua', rwJenis: '', rwCara: '', rwBatal: false, rwN: RW.RW_LANGKAH, rwBuka: null }),
-    tunjukNota: ({ id }) => set(Object.assign(RT.returAwal(), { rtCari: S().rtCari, rtNotaId: id, lembar: 'retur', ketik: '' })),
+    // rules v33: retur yang menunjuk nota — kisi SS2 'retur' (Penjaga laci boleh sendiri bawaannya; owner bisa memutarnya di Peran & persetujuan)
+    tunjukNota: ({ id }) => { const tb = tombolAkun(opsi.akun ? opsi.akun() : null, 'retur'); if (!tb.boleh) return set({ kabar: tb.kalimat, kabarAwas: true });
+      set(Object.assign(RT.returAwal(), { rtCari: S().rtCari, rtNotaId: id, lembar: 'retur', ketik: '' })); },
     rtKondisi: ({ v }) => set({ rtKondisi: v }),
     rtPenyelesaian: ({ v }) => set({ rtPenyelesaian: v, rtTimpa: false }),
     rtAlasanChip: ({ v }) => set({ rtAlasan: v }),

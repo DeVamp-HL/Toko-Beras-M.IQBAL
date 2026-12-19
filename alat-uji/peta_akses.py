@@ -474,8 +474,35 @@ else {
 }
 pasok('batchMasuk', []);
 
+// ---- 15 · rules v33 (owner 19 Des 2026, stafBuatRetur · stafKarantinaRetur · stafReturBon): RETUR YANG MENUNJUK NOTA dari tablet Penjaga laci — uang kembali
+//        (retur + karantina bila rusak), nota bon (retur + mutasi piutang tipe retur + karantina), tukar (retur + karantina ikut nota penggantinya, nota
+//        terburuk di batas baris). Karyawan ditolak perangkat & server; retur tanpa nota tetap owner.
+var NT15 = [{ koleksi: 'penjualan', data: { id: 12, trxId: 12, tanggal: '2026-09-23', jam: '09:00', caraBayar: 'Tunai', jenis: 'kemasan', namaProduk: 'Kembang', ukuranKemasan: 5, jumlahUnit: 2, totalKg: 10, hargaTotal: 146000, hppTotalSaatJual: 120000 } }];
+denganCacheSementara(NT15, function () {
+  var RU = susunRetur(Object.assign(returAwal(), { rtNotaId: 12, ketik: '1', rtAlasan: 'kemasan rusak', rtKondisi: 'tidak_utuh', rtPenyelesaian: 'refund' }), W);
+  var RB = susunRetur(Object.assign(returAwal(), { rtNotaId: 11, ketik: '10', rtAlasan: 'kualitas kurang', rtKondisi: 'tidak_utuh' }), W);
+  var RK = susunRetur(Object.assign(returAwal(), { rtNotaId: 12, ketik: '1', rtAlasan: 'salah beli', rtKondisi: 'tidak_utuh', rtPenyelesaian: 'tukar' }), W);
+  if (RU.tolak || RB.tolak || RK.tolak || !RK.ikat) { salah('retur contoh ditolak: ' + (RU.tolak || RB.tolak || RK.tolak || 'tukar tanpa ikatan')); return; }
+  var kol = function (d) { return d.map(function (x) { return x.koleksi; }).join(' + '); };
+  ['ben', 'karyawan'].forEach(function (p) {
+    var kU = kirim(p, RU.dokumen), kB = kirim(p, RB.dokumen);
+    catat('retur', p, 'uang kembali, barang rusak (' + kol(RU.dokumen) + ')', kU);
+    catat('retur', p, 'nota bon memotong bon, barang rusak (' + kol(RB.dokumen) + ')', kB);
+    Object.keys(BARIS).forEach(function (j) {
+      var s = { keranjang: keranjang(j, NB), pelanggan: 'Pembeli Contoh', cara: 'Tunai', uang: 1e9, potongan: 0, tukar: RK.ikat, batasBaris: NB };
+      // baris yang sudah ditolak TANPA tukar di keadaan cache bagian ini (½ karung butuh stok kemasan 50 kg dari bagian 1) bukan urusan retur — dilewati
+      if (susunNotaDokumen(Object.assign({}, s, { tukar: null }), W).tolak) return;
+      var N = susunNotaDokumen(s, W); if (N.tolak) { salah('nota pengganti tukar ' + NB + ' baris ' + j + ' ditolak: ' + N.tolak); return; }
+      if (!N.dokumen.some(function (x) { return x.koleksi === 'retur'; })) { salah('nota pengganti tukar ' + j + ' tanpa dokumen retur'); return; }
+      catat('retur', p, 'tukar: nota pengganti ' + NB + ' baris ' + j + ' + retur + karantina', kirim(p, N.dokumen));
+    });
+    if (p === 'karyawan' && (!kU.dilewati || !kB.dilewati)) salah('perangkat karyawan meloloskan retur — rules v33 hanya Penjaga laci');
+    if (p === 'ben' && (kU.dilewati || kB.dilewati)) salah('perangkat Penjaga laci menolak retur dari nota yang sah: ' + (kU.dilewati || kB.dilewati));
+  });
+});
+
 // ---- 4 · tiap tindakan yang DIBUKA server untuk bukan-owner wajib punya hitungan di atas
-var DIHITUNG = { jualTunai: 'nota', jualBon: 'nota', terimaBon: 'terima bon', adukan: 'adukan', pelangganBaru: 'pelanggan baru', isiUlang: 'isi ulang wadah', antar: 'antar', terimaAntar: 'terima antar', pesanan: 'pesanan', kedatangan: 'barang masuk' };
+var DIHITUNG = { jualTunai: 'nota', jualBon: 'nota', terimaBon: 'terima bon', retur: 'retur', adukan: 'adukan', pelangganBaru: 'pelanggan baru', isiUlang: 'isi ulang wadah', antar: 'antar', terimaAntar: 'terima antar', pesanan: 'pesanan', kedatangan: 'barang masuk' };
 Object.keys(SERVER_BUKA).forEach(function (t) { if (!DIHITUNG[t] || !hasil.baris.some(function (b) { return b.jenis === DIHITUNG[t]; })) salah('tindakan "' + t + '" dibuka server untuk bukan-owner, tapi kirimannya tidak dihitung di sini'); });
 hasil.batas = { kirim: BATAS_KIRIM_STAF, firebase: BATAS_ACCESS_CALL, baris: NB, hasil: NH };
 print(JSON.stringify(hasil));

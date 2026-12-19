@@ -152,7 +152,7 @@ if __name__ == '__main__':
             'nego dalam jatah tidak membandingkan jatah akun (owner 7 Okt)': (A, " && jatah <= (Number(jatahNego) || 0);", ";"),
             'nego dalam jatah tidak membandingkan batas (owner 7 Okt)': (A, "return batas > 0 && harga >= batas && jatah > 0", "return jatah > 0"),
             'disetujui tanpa id persetujuan diterima (owner 7 Okt)': (A, "if (d.negoStatus === 'disetujui') return !!d.negoSetujuId;", "if (d.negoStatus === 'disetujui') return true;"),
-            'pelunasan di nota dihitung terima bon': (A, "if (!jual.length && baru.some((x) => x.koleksi === 'piutangMutasi')) t.terimaBon = 1;", "if (baru.some((x) => x.koleksi === 'piutangMutasi')) t.terimaBon = 1;"),
+            'pelunasan di nota dihitung terima bon': (A, "if (!jual.length && baru.some((x) => x.koleksi === 'piutangMutasi' && (x.data || {}).tipe !== 'retur')) t.terimaBon = 1;", "if (baru.some((x) => x.koleksi === 'piutangMutasi' && (x.data || {}).tipe !== 'retur')) t.terimaBon = 1;"),
             'isi ulang dihitung adukan': (A, "if (adaWadah) t.isiUlang = 1; else if", "if (false) t.isiUlang = 1; else if"),
             'tombol nego tanpa jatah & kisi': ('jual.js', "const tb = NG.ngBolehNego(a, hakAkun(a, 'nego'), undefined, !!(bolehMintaOwner(a) || {}).boleh); if (!tb.boleh) return set({ kabar: tb.kalimat, kabarAwas: true });", ""),
             'nego diputus tanpa akun (owner 7 Okt)': ('jual.js', "terapkanNego: () => set(L.terapkanNego(SBN(), S().negoId", "terapkanNego: () => set(L.terapkanNego(S(), S().negoId"),

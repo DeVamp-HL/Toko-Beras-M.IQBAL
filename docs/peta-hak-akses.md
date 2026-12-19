@@ -101,10 +101,13 @@ tidak menyaring, jadi pendengar koleksi akan ditolak utuh.
 | pengaturan/tempatSimpan, pengaturan/jenisBeras (v29) | O · B W | O | O | O |
 | pengaturan/aksesKasir | O · K | O | O | O |
 | ringkasanKasir (`aktif` = katalog kasir; `jaga` = daftar orang + turunan PIN untuk HP kasir darurat, 18 Des 2026) | O · K | O | O | O |
-| tagihPelanggan, pelangganTitip, batchMasuk, penyesuaianStok, penyesuaianKemasan, retur, karantina, wadahLiteran, pindahTempat, katalog ×3, hargaWadah | O · B W | O | O | O |
+| retur (rules v33, owner 19 Des 2026) | O · B W | O · B (retur yang MENUNJUK NOTA: `refund` / `potongBon` / `tukar`; tanpa nota & tanda pengganti = O) | O | O |
+| karantina (rules v33) | O · B W | O · B (asal retur, `statusTindakan` belum diputuskan) | O | O |
+| tagihPelanggan, pelangganTitip, batchMasuk, penyesuaianStok, penyesuaianKemasan, wadahLiteran, pindahTempat, katalog ×3, hargaWadah | O · B W | O | O | O |
 | 28 koleksi lain di `koleksi.js` (termasuk `pajakOmzetLuar`, `pajakSetoran` — putaran 24) + `arsipTahun` | O | O | O | O |
 
-Hak bawaan ben & karyawan SAMA di tingkat koleksi, kecuali penjualan Kredit (jualBon: ben `sendiri`, karyawan `owner`).
+Hak bawaan ben & karyawan SAMA di tingkat koleksi, kecuali penjualan Kredit (jualBon: ben `sendiri`, karyawan `owner`) dan retur v33 (retur, karantina,
+`piutangMutasi` tipe `retur`: Penjaga laci saja — kisi SS2 `retur`, bawaan ben `sendiri`, karyawan `tidak`).
 Menambah peran nanti (mis. `kasir`) = menambah satu nama di daftar peran tiap koleksi yang boleh — tidak menulis ulang rules.
 
 ## 5 · Pengecualian UPDATE bukan-owner (2 baris)
@@ -132,6 +135,7 @@ batasnya, tiap kiriman lewat `periksaKiriman` asli; gagal bila ada yang > 18.
 |---|---|---|---|---|
 | Nota | Ben | 16 | **17 / 20** | 7 baris literan berkantong · bayar sebagian (sisa jadi bon) · dari pesanan |
 | Nota | karyawan | 15 | **16 / 20** | 7 baris literan berkantong · tunai/QRIS · dari pesanan (karyawan tidak bisa bon) |
+| Retur dari nota (rules v33) | Ben | 16 | **17 / 20** | tukar: nota pengganti 7 baris literan berkantong + retur + karantina; uang kembali = retur + karantina (3), nota bon = retur + mutasi retur + karantina (4); karyawan ditolak |
 | Adukan | Ben, karyawan | 16 | **17 / 20** | 8 baris hasil, semua berkantong |
 | Isi ulang wadah (− / + takar) | Ben, karyawan | 17 | **18 / 20** | 5 merek, karung belakang baru semua (lahir + pindah + karung per merek, + takar + pindah); 6 merek = 20 → ditolak layar (39b no. 21) |
 | Terima bon · pelanggan baru · struk | Ben, karyawan | 1 | 2 / 20 | satu dokumen |

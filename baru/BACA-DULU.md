@@ -5647,3 +5647,22 @@ tetap; `karyawan` TIDAK diganti (nama golongan). Tidak ada hak yang bertambah at
   Rules tidak berubah (kolom `nama` tidak dibatasi). Nama orang "Ben Mohsein" di gaji & pengaturan operator tidak disentuh (itu orang, bukan jabatan).
 - **Fase 3 (rules v33, beberapa hari sesudah fase 2 stabil):** daftar peran rules jadi ber-`'penjagaLaci'`, `peranTermasuk` dicabut, baris UTANG dihapus.
   Penerjemah tetap (riwayat & cadangan lama).
+
+## Retur dari tablet Penjaga laci (keputusan owner 19 Des 2026: hak retur dibuka untuk Penjaga laci; cabang `fitur/retur-penjaga-laci`; RULES v33)
+- **Cakupan yang diputus owner:** Penjaga laci boleh mencatat retur yang **menunjuk nota** — uang kembali (`refund`), nota bon memotong bonnya (`potongBon`,
+  mutasi `piutangMutasi` tipe `retur`), dan tukar barang (`tukar`, retur lahir bersama nota penggantinya) — serta memasukkan barang retur yang rusak / diragukan ke
+  **karantina** (bentuk asal retur, `statusTindakan: 'belum_diputuskan'`). Retur **tanpa nota** (nominal uang kembali diketik tangan), tanda "pengganti sudah tercatat"
+  (tukar yatim, update retur) dan keputusan karantina tetap owner. Karyawan tidak mendapat hak retur.
+- **Rules v33** (`firestore.rules`, pembanding `firestore.rules.v32`): tiga fungsi baru `stafBuatRetur`, `stafKarantinaRetur`, `stafReturBon` (tepat sesudah
+  `stafBuatJual`) dan tiga sambungan create (retur, karantina — `allow write` dipecah, update & delete owner —, piutangMutasi). `returId` diterima angka > 0
+  (id retur aplikasi = `Date.now() + Math.random()`) atau teks terisi. Uji server: `docs/uji-rules-v33.md` (5 kasus Wajib owner memakai UID tablet asli).
+  Fase 3 peran bernama jabatan (membuang `'ben'`) pindah ke v34.
+- **Aplikasi:** `akses.js` — `BUAT_STAF.retur/karantina = ['penjagaLaci']`, `SERVER_BUKA.retur`, `returStafSah` / `returBonSah` (cermin rules), tindakan `retur`
+  di `tindakanKiriman` (mutasi tipe `retur` bukan terima bon). `sistem-logika.js` — kisi SS2 baris **Retur barang dari nota** (bawaan Penjaga laci `sendiri`,
+  karyawan `tidak`; owner bisa memutarnya di Menu › Toko ini › Peran & persetujuan). `jual.js` — ketuk nota di jalur Retur / Riwayat lewat `tombolAkun(akun,
+  'retur')`; "Tidak ada notanya? Retur ketik tangan" di perangkat bukan-owner hanya mengabari "Retur tanpa nota dicatat owner".
+- **Urutan terbit:** Playground & Publish v33 DULU, baru kode digabung. Kode tayang lebih dulu = retur dari tablet ditolak server "Perlu persetujuan owner"
+  seperti sebelumnya dan kirimannya tertahan di Antrean kirim — bukan kerusakan penjualan.
+- **Uji:** `periksa_rules.py` (model 27 kasus ★RT, beda v32 = 6 kasus, semua kasus lama v7–v32 sama hasilnya; kontrol sabotase v33), `uji_akses_baru.py` (retur
+  nota bon, retur tunai + karantina, kisi diputar owner, tanpa nota, karyawan), `uji_rules_emulator.py` bagian V33 (runner), `uji_dokumen_sisa.py` (sidik v33 di
+  prosedur pulih darurat). Tutorial tablet Penjaga laci (kartu 13 di `_privat/`) diganti sesudah v33 terbit.
