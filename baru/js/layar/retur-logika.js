@@ -44,6 +44,7 @@ export function capModalKembali(d) {
 
 export const ALASAN_RETUR = ['salah beli', 'kualitas kurang', 'kelebihan', 'kemasan rusak'];
 export const returAwal = () => ({ rtCari: '', rtNotaId: null, rtKondisi: null, rtPenyelesaian: 'refund', rtAlasan: '', rtTimpa: false, rtNominal: '', rtAlasanTimpa: '',
+  rtPerKg: false,   // owner 19 Des 2026: kemasan yang SUDAH DIBUKA diretur per kg (otomatis karantina)
   // PUTARAN 20: retur TANPA nota (ketik tangan) & tukar yatim
   rtJenis: 'karung', rtBarang: '', rtBerat: 50, rtSelisih: '', rtYakin: false, rtPengganti: null });
 
@@ -84,6 +85,12 @@ export function rtDasarRetur(t) {
 function nilaiRetur(t, d, jml) {
   return Math.round(jml * d.perSatuan) + (d.bon && Math.abs(jml - d.sisa) < 0.0005 ? Math.max(0, Math.round(Number(t.pembulatan) || 0)) : 0);
 }
+/**
+ * Owner 19 Des 2026 (Claude memilih atas permintaan owner): uang yang TOKO kembalikan tunai dibulatkan ke BAWAH ke Rp500 — rumus pembayaran tunai
+ * ceil(bersih ÷ 500) × 500 pada jumlah bertanda: yang dibayar pembeli naik, yang dikembalikan toko turun. Tidak pernah melebihi nilai barang menurut nota
+ * (penjaga "menimpa hanya boleh MENURUNKAN"); selisihnya (≤ Rp499) tercatat di retur. Nilai di bawah Rp500 tidak dibulatkan (tidak jadi Rp0).
+ */
+export const uangKembaliBulat = (nilai) => { const n = Math.round(Number(nilai) || 0); return n >= 500 ? Math.floor(n / 500) * 500 : n; };
 /** Sisa bon pembeli nota bon menurut mesin beku hitungPiutang (+ ejaan nama yang dipakai buku bon). */
 function bonPembeli(d, piutang) { const P = (piutang || hitungPiutang()).find((x) => x.kunci === kunciPelanggan(d.nama)); return { sisa: P ? P.sisa : 0, nama: P ? P.nama : d.nama, bayar: P ? P.bayar || 0 : 0, dihapus: P ? P.dihapus || 0 : 0 }; }
 /** Audit 39b no. 37 tinjauan U37-U2: yang menutup bon pembeli — pembayaran (uang sungguhan) atau HAPUS BUKU (bukan uang). Bon yang ditutup hapus buku tidak
@@ -124,10 +131,13 @@ export function notaDitunjuk(s) {
   const t = ambilPenjualan().find((x) => String(x.id) === String(s.rtNotaId));
   if (!t) return { hilang: true };
   const d = bonMasihAda(rtDasarRetur(t));
-  const jml = angka(s.ketik);
+  // owner 19 Des 2026: kemasan yang SUDAH DIBUKA (5 kg tinggal 4,5) diretur per kg — yang diketik kg, yang dihitung tetap UNIT (pecahan) supaya sisa nota
+  // (mesin beku rtDasarNota menjumlah jumlahDikembalikan dalam satuan nota) dan nilainya (kg × harga per unit ÷ ukuran) satu rumus dengan unit utuh
+  const uk = t.jenis === 'kemasan' ? parseFloat(t.ukuranKemasan) || 0 : 0; const perKg = !!(s.rtPerKg && uk > 0 && d.ok && d.satuan === 'unit');
+  const ketik = angka(s.ketik); const jml = perKg ? Math.round(ketik / uk * 10000) / 10000 : ketik;
   const bon = d.ok && d.bon ? bonPembeli(d) : null;
   const nilai = d.ok && jml > 0 ? (bon ? potongBulat(t, d, jml, nilaiRetur(t, d, jml), bon.sisa) : nilaiRetur(t, d, jml)) : 0;
-  return { t, d, jml, nilai, teks: teksBarang(t), bon };
+  return { t, d, jml, nilai, teks: teksBarang(t), bon, perKg, kg: perKg ? ketik : null, uk };
 }
 
 /** Susun draf retur dari isian; {tolak} atau {draf, nilai, d, t}. Bentuk = simpanRetur() index.html cabang _rtNota (15856). */
@@ -139,15 +149,18 @@ function susunDraf(s, w) {
   if (!d.ok) return { tolak: d.sebab };
   const catatan = String(s.rtAlasan || '').trim();
   if (!catatan) return { tolak: 'Pilih / isi alasan retur dulu (salah beli, kualitas, kelebihan, dll)' };
-  if (s.rtKondisi !== 'utuh' && s.rtKondisi !== 'tidak_utuh') return { tolak: 'Jawab dulu: barang yang kembali BOLEH DIJUAL LAGI? Layak → kembali ke stok; rusak/diragukan → Karantina' };
-  if (!(jml > 0)) return { tolak: 'Isi berapa ' + d.satuan + ' yang dikembalikan' };
-  if (d.satuan === 'unit' && Math.round(jml) !== jml) return { tolak: 'Retur kemasan dihitung per UNIT utuh' };
-  if (jml > d.sisa) return { tolak: rtKalimatLebih(d, jml) };
+  const kondisi = n.perKg ? 'tidak_utuh' : s.rtKondisi;   // kemasan yang sudah dibuka tidak dijual lagi sebagai kemasan → Karantina, tanpa pilihan
+  if (kondisi !== 'utuh' && kondisi !== 'tidak_utuh') return { tolak: 'Jawab dulu: barang yang kembali BOLEH DIJUAL LAGI? Layak → kembali ke stok; rusak/diragukan → Karantina' };
+  if (!(jml > 0)) return { tolak: 'Isi berapa ' + (n.perKg ? 'kg' : d.satuan) + ' yang dikembalikan' };
+  if (d.satuan === 'unit' && !n.perKg && Math.round(jml) !== jml) return { tolak: 'Retur kemasan dihitung per UNIT utuh — kemasannya sudah dibuka? Ketuk "Sudah dibuka · per kg"' };
+  if (n.perKg && jml > d.sisa + 0.00005) return { tolak: 'Yang dikembalikan ' + DESIMAL(n.kg) + ' kg melebihi sisa nota: paling banyak ' + DESIMAL(Math.round(d.sisa * n.uk * 1000) / 1000) + ' kg (' + DESIMAL(d.sisa) + ' unit × ' + DESIMAL(n.uk) + ' kg)' };
+  if (!n.perKg && jml > d.sisa) return { tolak: rtKalimatLebih(d, jml) };
   const nilai = nilaiRetur(t, d, jml);
   let draf;
   if (t.jenis === 'kemasan') {
     const uk = parseFloat(t.ukuranKemasan);
-    draf = { jenisAsal: 'kemasan', namaProduk: t.namaProduk, ukuranKemasan: uk, jumlahUnit: jml, totalKg: uk * jml };
+    draf = { jenisAsal: 'kemasan', namaProduk: t.namaProduk, ukuranKemasan: uk, jumlahUnit: jml, totalKg: n.perKg ? n.kg : uk * jml };
+    if (n.perKg) Object.assign(draf, { kemasanDibuka: true, kgDikembalikan: n.kg });
   } else {
     // karung sebagian (41,5 kg dari sack 50): totalKg = kg sungguhan, jumlahKarung = pecahannya — mesin stok membaca totalKg
     // Tahap 6: nota yang memotong berat ASLI karung (49,8 kg per "50 kg") — pecahan karung dihitung dari berat asli nota itu, bukan dari label
@@ -156,10 +169,11 @@ function susunDraf(s, w) {
   }
   Object.assign(draf, { notaAsalId: String(t.id), notaAsalTanggal: t.tanggal || '', notaAsalKunci: rtKunciNota(t), hargaPerSatuanNota: d.perSatuan,
     satuanNota: d.satuan, jumlahDikembalikan: jml, nilaiDikembalikan: nilai, dasarHargaNota: d.dasar,
-    kondisi: s.rtKondisi, penyelesaian: s.rtPenyelesaian === 'tukar' ? 'tukar' : 'refund', catatan, id: w.idUnik(), tanggal: w.tanggal, jam: w.jam });
+    kondisi, penyelesaian: s.rtPenyelesaian === 'tukar' ? 'tukar' : 'refund', catatan, id: w.idUnik(), tanggal: w.tanggal, jam: w.jam });
   return { draf, nilai, d, t };
 }
-const ringkasDraf = (draf) => (draf.merkSumber || draf.namaProduk || 'barang') + ' ' + String(draf.jumlahDikembalikan).replace('.', ',') + ' ' + (draf.satuanNota || '') + ' (nota ' + formatTanggal(draf.notaAsalTanggal || '') + ')';
+const ringkasDraf = (draf) => (draf.merkSumber || draf.namaProduk || 'barang') + ' ' + (draf.kemasanDibuka ? DESIMAL(draf.kgDikembalikan) + ' kg dari kemasan ' + DESIMAL(draf.ukuranKemasan) + ' kg yang sudah dibuka'
+  : String(draf.jumlahDikembalikan).replace('.', ',') + ' ' + (draf.satuanNota || '')) + ' (nota ' + formatTanggal(draf.notaAsalTanggal || '') + ')';
 
 /** Dokumen karantina untuk retur yang tidak layak dijual lagi — bentuk tulisReturDanKarantina() 16866. */
 export function dokumenKarantina(doc) {
@@ -252,12 +266,15 @@ export function susunRetur(s, w) {
     const alasanTimpa = String(s.rtAlasanTimpa || '').trim();
     if (alasanTimpa.length < 4) return { tolak: 'Alasan menimpa wajib diisi — hitungan sistem ' + RP(nilai) + ' sedang ditimpa, jejaknya permanen' };
     if (nominal !== nilai) { draf.nominalSistem = nilai; draf.alasanTimpaNominal = alasanTimpa; }
+  } else {
+    nominal = uangKembaliBulat(nilai);
+    if (nominal !== nilai) { draf.nominalSistem = nilai; draf.pembulatanRefund = nilai - nominal; }
   }
   draf.nominalRefund = nominal;
   const dokumen = [{ koleksi: 'retur', data: capModalKembali(draf) }];
   if (draf.kondisi === 'tidak_utuh') dokumen.push(dokumenKarantina(draf));
   return { dokumen, patch: Object.assign(returAwal(), { lembar: null, ketik: '',
-    kabar: 'Retur dicatat — ' + ringkasDraf(draf) + ' · uang keluar ' + RP(nominal) + (draf.kondisi === 'utuh' ? ' · barang kembali ke stok jual' : ' · barang masuk Gudang Karantina'), kabarAwas: false }) };
+    kabar: 'Retur dicatat — ' + ringkasDraf(draf) + ' · uang keluar ' + RP(nominal) + (draf.pembulatanRefund ? ' (dibulatkan ke bawah dari ' + RP(nilai) + ')' : '') + (draf.kondisi === 'utuh' ? ' · barang kembali ke stok jual' : ' · barang masuk Gudang Karantina'), kabarAwas: false }) };
 }
 
 /** Saat nota tukar dicatat: draf dibaca ULANG terhadap notanya (tkCekDraf 16891). null = masih sah. */

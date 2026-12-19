@@ -28,7 +28,7 @@ import { kunciKemasan, kunciPelanggan, bulatKeAtas500, bakuCaraBayar, merkPunyaK
 import { ambilHargaKemasan, ambilHargaLiteran, ambilPenjualan, ambilPenjualanSemua, ambilPelangganCatatan, ambilPesanan, ambilRetur, ambilWadahLiteran, ambilPenyesuaianStok, ambilProduksiBerlaku, setelKeranjang,
   wzDiKeranjangParkir, cacheMentah, versiIsi, ingatPerVersi, ambilSemuaBatch, stokMerekSaja, petaBukuWadah, kunciBukuAdukan, petaUkuran, indukTerpisah, ambilPenyesuaianKemasan, returUangPerHari, kreditLintas, ingatStokKarung, ingatStokKemasan, denganCacheSementara } from '../data/toko.js';
 import { hariIniIso, RP, tanggalPendek, pecahLebih, kantongLewatOtomatis } from '../inti/format.js';
-import { returAwal, cekDrafTukar, dokumenKarantina, cekSusulan, tolakBatalReturBon, capModalKembali } from './retur-logika.js';
+import { returAwal, cekDrafTukar, dokumenKarantina, cekSusulan, tolakBatalReturBon, capModalKembali, uangKembaliBulat } from './retur-logika.js';
 import { tkSetTertaut, caraBayarKunci } from '../mesin/pembantu.js';
 // B1 (owner 16 Nov 2026): harga pelanggan usaha
 import { htKolomBaris, htTandaiRak, htTingkatOrang, htPapanKhusus, HT_KOLOM_BARIS, htGrosir } from './harga-tingkat-logika.js';
@@ -641,6 +641,10 @@ export function pembulatanTagihan(total, cara) {
 export function bulatKeranjang(s, bersih) {
   const tk = s.tukar;
   if (tk && tk.susulanReturId && tk.model === 'kreditBarangGabung') { const a = tkSetTertaut().get(String(tk.susulanReturId)) || { rp: 0, bulat: 0 }; return Math.max(0, pembulatanTunai(a.rp - a.bulat + bersih - (tk.nilaiRetur || 0), s.cara) - a.bulat); }
+  // owner 19 Des 2026 (tukar yang penggantinya LEBIH MURAH = satu nota): toko mengembalikan selisihnya TUNAI, dibulatkan ke BAWAH ke Rp500 — rumus yang
+  // sama dengan pembayaran tunai, ceil(bersih ÷ 500) × 500, pada jumlah bertanda (pembulatannya positif = tetap di laci, seperti pembulatan bayar)
+  // (selisih di bawah Rp500 tidak dibulatkan jadi Rp0 — uangKembaliBulat, satu aturan dengan retur uang kembali)
+  if (tk && !tk.susulanReturId && bersih < 0 && bakuCaraBayar(s.cara) === 'Tunai') return -bersih - uangKembaliBulat(-bersih);
   return pembulatanTagihan(bersih, s.cara);
 }
 export function hitungTagihan(s) {
@@ -658,7 +662,8 @@ export function hitungTagihan(s) {
   const uang = s.cara === 'Tunai' ? Math.round(s.uang || 0) : 0;
   const kembalian = s.cara === 'Tunai' ? Math.max(0, uang - perlu) : 0;
   const kurang = s.cara === 'Tunai' && uang > 0 ? Math.max(0, perlu - uang) : 0;
-  return { subtotal, potongan, kredit, ongkir, bersih, bulat, total, uang, kembalian, kurang, sisaJadiBon: kurang > 0, muka, perlu, dpSisa: dp - muka };
+  return { subtotal, potongan, kredit, ongkir, bersih, bulat, total, uang, kembalian, kurang, sisaJadiBon: kurang > 0, muka, perlu, dpSisa: dp - muka,
+    dikembalikanToko: s.tukar && s.keranjang.length && total < 0 ? -total : 0 };   // owner 19 Des 2026: tukar yang penggantinya lebih murah — uang yang toko kembalikan (keranjang kosong: belum ada pengganti, belum ada angka)
 }
 
 // ---------- pelanggan ----------
@@ -1556,7 +1561,7 @@ export function pilihCara(s, cara) {
   return p;
 }
 export function tambahUang(s, pecahan) { return { uang: (s.uang || 0) + pecahan }; }
-export function uangPas(s) { return { uang: hitungTagihan(s).perlu }; }
+export function uangPas(s) { return { uang: Math.max(0, hitungTagihan(s).perlu) }; }   // tukar lebih murah: tagihan minus → PAS = 0 (dulu "diterima −Rp58.000")
 export function uangKetik(s) { const n = angkaKetik(s.ketik); return n > 0 ? { uang: n, ketik: '' } : {}; }
 
 /** KR1 murni (tanpa pintu owner / persetujuan) — sama dengan wzKreditTerkunci() index.html; B2: batas = angka owner di kartu, kosong = rumus. null = boleh. */
@@ -1689,7 +1694,8 @@ export function alasanTolak(s) {
     const cek = cekSusulan(s.tukar.susulanReturId, t.subtotal - t.potongan, !!s.tukar.yakinLebih); if (cek) return cek;
   } else if (s.tukar) {   // simpanKeranjangJual 19103–19123
     if (s.cara === 'Kredit') return 'Tukar tidak bisa dicatat BON — barangnya dibayar dengan barang yang kembali, bukan dengan utang. Pilih Tunai atau QRIS.';
-    if (t.bersih < 0) return 'Nilai retur ' + RP(t.kredit) + ' lebih besar dari keranjang pengganti ' + RP(t.subtotal - t.potongan) + ' — tambah barang, atau batal tukar lalu catat sebagai uang kembali';
+    // owner 19 Des 2026: pengganti lebih murah = SATU nota, toko mengembalikan selisihnya tunai dari laci (dulu ditolak → dua langkah: uang kembali + jual biasa)
+    if (t.bersih < 0 && bakuCaraBayar(s.cara) !== 'Tunai') return 'Pengganti lebih murah: toko mengembalikan ' + RP(uangKembaliBulat(-t.bersih)) + ' TUNAI dari laci — pilih Tunai';
     if (t.uang > 0 && t.uang < t.total) return 'Tukar tidak bisa dibayar sebagian: diterima ' + RP(t.uang) + ', yang harus dibayar ' + RP(t.total);
     const cek = cekDrafTukar(s.tukar.returDraf); if (cek) return cek;
   }
@@ -1860,7 +1866,7 @@ export function susunNotaDokumen(s, w) {
   let retur = null;
   if (tk && !tk.susulanReturId) {
     const rd = Object.assign({}, tk.returDraf, { tanggal: w.tanggal, jam: w.jam, penjualanPenggantiTrxId: String(trxId),
-      hitunganTukarSistem: { pengganti: totalSetelahPot, kredit: kreditTukar, bersih: totalSetelahPot - kreditTukar, pembulatan: bulatNota, caraBayar: cara, dibayarPembeli: tagihan, dikembalikanToko: 0 } });
+      hitunganTukarSistem: { pengganti: totalSetelahPot, kredit: kreditTukar, bersih: totalSetelahPot - kreditTukar, pembulatan: bulatNota, caraBayar: cara, dibayarPembeli: Math.max(0, tagihan), dikembalikanToko: Math.max(0, -tagihan) } });
     dokumen.push({ koleksi: 'retur', data: capModalKembali(rd) });
     if (rd.kondisi === 'tidak_utuh') dokumen.push(dokumenKarantina(rd));
     retur = { id: rd.id, karantina: rd.kondisi === 'tidak_utuh' };
@@ -1892,8 +1898,8 @@ export function susunNotaDokumen(s, w) {
     + (totalBayar - muka - bayarSebagian > 0 ? ' · BON ' + RP(totalBayar - muka - bayarSebagian) + ' atas nama ' + nama : ' · LUNAS') + (UM.dp > muka ? ' · sisa uang muka ' + RP(UM.dp - muka) + ' jadi saldo ' + nama : ''));
   else if (bayarSebagian > 0) ket.push('dibayar ' + RP(bayarSebagian) + ' · BON ' + RP(totalBayar - bayarSebagian) + ' atas nama ' + nama);
   else if (cara === 'Kredit') ket.push('BON atas nama ' + nama);
-  else if (uang > totalBayar - kreditTukar) ket.push('kembalian ' + RP(uang - (totalBayar - kreditTukar)));
-  if (tk && tk.susulanReturId) ket.push(tk.ringkas + ' — dicatat penuh, retur tidak ditulis lagi'); else if (tk) ket.push('TUKAR: barang kembali ' + RP(kreditTukar) + ' · pembeli bayar ' + RP(tagihan));
+  else if (uang > 0 && uang > totalBayar - kreditTukar) ket.push('kembalian ' + RP(uang - (totalBayar - kreditTukar)));   // tanpa uang diterima (tukar lebih murah) bukan kembalian — 'toko kembalikan' di bawah
+  if (tk && tk.susulanReturId) ket.push(tk.ringkas + ' — dicatat penuh, retur tidak ditulis lagi'); else if (tk) ket.push('TUKAR: barang kembali ' + RP(kreditTukar) + (tagihan < 0 ? ' · toko kembalikan ' + RP(-tagihan) : ' · pembeli bayar ' + RP(tagihan)));
   if (pesanan) ket.push('pesanan ' + pesanan.nama + ' JADI NOTA · ' + (s.antar && s.antar.cod ? 'bayar di tempat — lunas setelah uangnya pulang' : muka > 0 && totalBayar - muka - bayarSebagian <= 0 ? 'LUNAS (uang muka + bayar sekarang)' : cara === 'Kredit' ? (bayarSebagian > 0 ? 'sisanya bon' : 'bon') + ' — lunas setelah dibayar' : 'LUNAS'));
   const nSetengah = items.filter((t) => t.setengahDari).length; if (nSetengah) ket.push(nSetengah + ' × ½ karung (dipecah dari 50 kg)');
   if (isiTitip.length) ket.push('DITITIP di toko · ' + isiTitip.length + ' barang diambil nanti dengan struk ini');

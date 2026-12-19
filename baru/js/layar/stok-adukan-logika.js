@@ -20,7 +20,7 @@
 // Staf (tablet) menulis 'kembali' = rules v30 (stafKembali); sebelum v30 terbit kiriman itu ditolak server seluruhnya (layar menyebut sebabnya).
 import { hitungStokKarungPerMerk, hitungStokKemasan, hitungStokBahanKemasan, hitungStokBahanLiteran, bagiBiayaAdukan } from '../mesin/beku.js';
 import { LABEL_BAHAN_KEMASAN, JENIS_BAHAN_KEMASAN, kunciKemasan, labelBahan } from '../mesin/pembantu.js';
-import { ambilProduksi, ambilHargaKemasan, ambilBahanKemasan, ambilBahanLiteran, petaBukuWadah, petaUkuran, tolakKunci, tolakKunciTanggal, butuhGet, petaStokWadah, ingatStokKarung, ingatStokKemasan, wzDiKeranjangAktif, wzDiKeranjangParkir } from '../data/toko.js';
+import { ambilProduksi, ambilHargaKemasan, ambilBahanKemasan, ambilBahanLiteran, petaBukuWadah, petaUkuran, tolakKunci, tolakKunciTanggal, butuhGet, petaStokWadah, ingatStokKarung, ingatStokKemasan, wzDiKeranjangAktif, wzDiKeranjangParkir, denganCacheSementara } from '../data/toko.js';
 import { KP_BATAS_GET } from '../data/kunci-periode.js';
 import { RP, waktuSetempat, angkaTokoKetik } from '../inti/format.js';
 import { hppKeluar, hppKeluarPerKg } from '../mesin/modal-fifo.js';
@@ -216,7 +216,20 @@ export const jenisProduksi = (p) => adJenisProduksi(p);   // paket P5: dipakai S
 const adJenisProduksi = (p) => (p.beliJadi || p.stokAwal || p.dariBatch ? 'beliJadi' : p.dariTakar || p.bukaKemasan ? 'pindahBuku' : p.jadiKarungUtuh ? 'gabungKarung' : /rework dari karantina/i.test(String(p.catatan || '')) ? 'rework' : 'adukan');
 
 /** Hitung draf: tiap baris + masalahnya, kg masuk/jadi, nilai bahan, kantong, upah, total, modal per unit tiap hasil (rumus sistem berjalan), susut. */
-export function hitungAdukan(draf) {
+// ---------- owner 19 Des 2026: PERBAIKI kemasan yang sudah dibuka (karantina) di Adukan — "semudah mungkin" ----------
+// Kartu karantina menyusun draf ini (stok-karantina-logika drafPerbaikiKarantina): bahan = karung pilihan owner sebanyak kemasan utuh, hasil = kemasan itu lagi.
+// Kg kemasan yang dibuka ikut LEWAT buku karung tujuan: penyesuaian +kg (dariRework, seragam dengan rework karung) yang tertulis BERSAMA adukannya & status kartu
+// karantina saat SIMPAN ADUKAN — sebelum itu tidak ada yang tercatat (buku karung tidak pernah lebih besar dari isi karungnya). Hitungan & simpan dilihat seolah
+// penyesuaian itu sudah ada (denganCacheSementara), supaya modal FIFO & cukup-tidaknya bahan = keadaan sesudah tertulis.
+/** Dokumen penyesuaian buku karung untuk perbaikan (jejak "retur id X)" = penanda sudah-di-rework kartu karantina). */
+export function penyesuaianPerbaiki(p, id, w) {
+  return { id, tanggal: w.tanggal, jam: w.jam || '', merk: p.merk, kgSistem: null, kgFisik: null, selisihKg: Number(p.kg) || 0,
+    alasan: 'Perbaikan di Adukan dari karantina: ' + (p.nama || '') + ' kemasan dibuka (retur id ' + p.karantinaId + ')', nilaiRp: 0, hppPerKgSaatOpname: 0, dariRework: true, dariKemasanDibuka: true };
+}
+const denganPerbaiki = (draf, fn) => (draf && draf.perbaiki && draf.perbaiki.merk
+  ? denganCacheSementara([{ koleksi: 'penyesuaianStok', data: penyesuaianPerbaiki(draf.perbaiki, 'perbaiki-' + draf.perbaiki.karantinaId, { tanggal: draf.tanggal || '', jam: '' }) }], fn) : fn());
+export function hitungAdukan(draf) { return denganPerbaiki(draf, () => hitungAdukanInti(draf)); }
+function hitungAdukanInti(draf) {
   const stokK = ingatStokKarung(); const stokM = ingatStokKemasan(); const stokB = hitungStokBahanKemasan(); const stokL = hitungStokBahanLiteran();
   // owner 15 Des 2026: buku kantong satu jenis — karung bekas di stokBahanLiteran (harga buku; belum berharga = setelan owner), selain itu buku kantong kemasan
   const bukuK = (j) => (kbAdalah(j) ? { sisaPcs: Math.round(Number((stokL[j] || {}).sisaPcs) || 0), hppPerPcs: adHargaKB(j, stokL) } : (stokB[j] || {}));
@@ -289,6 +302,13 @@ export function hitungAdukan(draf) {
 }
 /** Susun dokumen adukan. yakin = {bahan, kemasan, kantongKosong, kantong, susut} — pertanyaan yang sudah dijawab "ya" (dua ketukan), urutan sama dengan simpanProduksi. */
 export function susunSimpanAdukan(draf, w, yakin) {
+  if (draf && draf.perbaiki) {   // perbaikan: karung tujuan WAJIB dipakai minimal sebanyak kg kemasan yang dibuka (kalau tidak, buku karungnya bertambah tanpa dipakai)
+    const P = draf.perbaiki; const pakai = (draf.bahan || []).filter((b) => String(b.merk || '').trim() === P.merk).reduce((a, b) => a + adAngka(b.kg), 0);
+    if (pakai + 1e-9 < (Number(P.kg) || 0)) return { tolak: 'Perbaikan ' + (P.nama || '') + ': bahan harus memakai ' + P.merk + ' paling sedikit ' + String(P.kg).replace('.', ',') + ' kg (kemasan yang dibuka ikut di sana) — kembalikan barisnya, atau batal perbaikan' };
+  }
+  return denganPerbaiki(draf, () => susunSimpanAdukanInti(draf, w, yakin));
+}
+function susunSimpanAdukanInti(draf, w, yakin) {
   const Y = yakin || {}; const h = hitungAdukan(draf);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(draf.tanggal || ''))) return { tolak: 'Tanggal adukannya belum benar' };
   const kunciTgl = tolakKunciTanggal(draf.tanggal, 'adukan tidak bisa dicatat di bulan itu; catat bertanggal hari ini'); if (kunciTgl) return { tolak: kunciTgl };   // putaran 25

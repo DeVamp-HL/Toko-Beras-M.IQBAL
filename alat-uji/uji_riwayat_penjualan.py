@@ -228,7 +228,9 @@ def periksa_statis(t):
     ok('tindakan per nota lewat jalur yang ADA: Struk = bukaStruk (trx/grup/id), Retur = tunjukNota hanya untuk baris bisaRetur', 'data-aksi="bukaStruk" data-trx="${o.trxId || \'\'}" data-grup="${o.grupNota || \'\'}" data-id="${o.id}"' in jl and '${b.bisaRetur ? h`<span class="kaca-btn kecil" data-aksi="tunjukNota" data-id="${b.id}">retur</span>` : \'\'}' in jl)
     ok('lag 19 Nov: Jual menghitung dasar retur HANYA untuk nota yang dibuka (RW.rwNotaLengkap di dalam cabang s.rwBuka === o.kunci), bukan dari daftar rwSusun',
        "${s.rwBuka === o.kunci ? h`<div class=\"rw-rinci\" data-k=\"rwr-${o.kunci}\" style=\"display: flex; flex-direction: column; gap: 4px; padding-top: 6px;\">${RW.rwNotaLengkap(o.kunci).baris.map((b) =>" in jl
-       and "${RW.rwNotaLengkap(o.kunci).bisaRetur ? '' : h`<span class=\"ket\"" in jl and jl.count('RW.rwNotaLengkap(') == 2 and 'o.bisaRetur' not in jl and 'RW.rwSemuaNota' not in jl)
+       and "${RW.rwNotaLengkap(o.kunci).bisaRetur ? '' : h`<span class=\"ket\"" in jl and jl.count('RW.rwNotaLengkap(') == 3 and 'o.bisaRetur' not in jl and 'RW.rwSemuaNota' not in jl
+       # owner 19 Des 2026: panggilan ketiga = tombol "Struk retur" di baris tombol nota yang SEDANG DIBUKA (masih di cabang s.rwBuka === o.kunci, diingat per versi)
+       and '>Struk ›</div>${ST.returUntukBaris(RW.rwNotaLengkap(o.kunci).baris.map((b) => b.id))' in jl)
     ok('lag 19 Nov: riwayat-logika memakai ingatan per versi data (toko.js ingatPerVersi) untuk dasar, nota lengkap, dan susunan; rwSusun tidak memanggil rwSemuaNota',
        "import { ambilPenjualanSemua, ambilRetur, ingatPerVersi } from '../data/toko.js';" in rw and "ingatPerVersi('rwDasar', () => {" in rw and "ingatPerVersi('rwLengkap|' + k, () => {" in rw and "ingatPerVersi('rwSusun|' + tanda, () => rwSusunHitung(S, kini))" in rw
        and rw.count('rwSemuaNota()') == 1 and rw.count('rtDasarRetur(') == 1)

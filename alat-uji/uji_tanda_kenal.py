@@ -208,7 +208,7 @@ def periksa_statis(logika, jual, app):
     h = []; ok = lambda nama, benar, ket='': h.append({'nama': nama, 'ok': bool(benar), 'ket': str(ket)})
     ok('modul tanpa impor (dijalankan apa adanya di jsc)', not re.search(r'^\s*import\s', logika, re.M))
     ok('jual.js: QR dicetak hanya bila setelan printer perangkat menyertakan QR, isinya dari tkQrStruk (nomor WA toko setelan struk + nomor nota & tanggal struk)',
-       "const qr = PR.prAtur().qr ? qrStruk(nota) : '';" in jual and "PR.cetakGaris(st.garis, { logoToko: st.logo, qr })" in jual and jual.count('PR.cetakGaris(') == 1
+       "const qr = PR.prAtur().qr && nota.jenisStruk !== 'retur' ? qrStruk(nota) : '';" in jual and "PR.cetakGaris(st.garis, { logoToko: st.logo, qr })" in jual and jual.count('PR.cetakGaris(') == 1
        and "const qrStruk = (nota) => { const wa = TK.tkQrStruk(nota, { wa: ST.stAtur().kop.wa, no: ST.stNoNota(nota), tgl: nota && nota.tanggal });" in jual
        # owner 16 Des 2026 (bayar bon yang rapi): struk BON bernama yang orangnya punya halaman cek bon → QR = tautan halaman itu + kunci nota; selain itu
        # tetap QR WhatsApp. tkQrNota hanya dipakai SEKALI, untuk mengambil kunci nota di ekor tautan — QR nota polos tidak dicetak lagi
@@ -328,7 +328,7 @@ MUTASI = [
     ('kunci grup dibaca sebagai nomor transaksi', 'logika', "const KUNCI_DARI = { t: 'trxId', g: 'grupNota', i: 'id' };", "const KUNCI_DARI = { t: 'trxId', g: 'trxId', i: 'id' };"),
     ('hasil scan tidak dirapikan', 'logika', "teks).trim();", "teks);"),
     ('lembar bayar ditimpa lembar struk', 'logika', "!lembar || lembar === 'struk' || lembar === 'keranjang'", "true"),
-    ('QR dicetak walau setelan perangkat tidak menyertakannya', 'jual', "const qr = PR.prAtur().qr ? qrStruk(nota) : '';", "const qr = qrStruk(nota);"),
+    ('QR dicetak walau setelan perangkat tidak menyertakannya', 'jual', "const qr = PR.prAtur().qr && nota.jenisStruk !== 'retur' ? qrStruk(nota) : '';", "const qr = qrStruk(nota);"),
     ('QR1: nomor WA berawalan 0 tidak dibakukan', 'logika', "const n = d.charAt(0) === '0' ? '62' + d.slice(1) : d.charAt(0) === '8' ? '62' + d : d;", "const n = d.charAt(0) === '8' ? '62' + d : d;"),
     ('QR1: nomor WA asal angka diterima', 'logika', "return /^62[1-9]\\d{7,12}$/.test(n) ? n : '';", "return n;"),
     ('QR1: QR ber-WA tidak memeriksa panjang', 'logika', "const t = tkTautanWa(wa, pesan[i], ekor); if (t.length <= TK_QR_WA_MAKS) return t; }\n  return kunci;", "return tkTautanWa(wa, pesan[0], ekor); }\n  return kunci;"),

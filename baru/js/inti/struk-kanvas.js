@@ -201,7 +201,7 @@ function gambarSertifikat(garis, opsi) {
   y += P(14); garisH(L, R, y, Math.max(2, P(3))); garisH(L, R, y + P(7), Math.max(1.5, P(1.5))); y += P(30);
   // B2 (owner 17 Nov 2026): nota bon pelanggan usaha = FAKTUR — judul & nomornya nomor faktur (nomor nota tetap di isian, untuk dicari di Riwayat)
   if (M.faktur) { tulis('FAKTUR', F_CIN(600, P(20)), L, y + P(18), 'left', P(4)); tulis('Nº ' + M.faktur, F_BOD(700, P(26)), R, y + P(22), 'right', P(1)); y += P(40); }
-  else { tulis('NOTA PEMBELIAN', F_CIN(600, P(20)), L, y + P(18), 'left', P(4)); if (M.no) tulis('Nº ' + M.no, F_BOD(700, P(30)), R, y + P(22), 'right', P(1)); y += P(40); }
+  else { tulis(M.judul || 'NOTA PEMBELIAN', F_CIN(600, P(20)), L, y + P(18), 'left', P(4)); if (M.no) tulis('Nº ' + M.no, F_BOD(700, P(30)), R, y + P(22), 'right', P(1)); y += P(40); }
   // owner 18 Nov (cetak CPad): label Jost 400 (Tanggal, Pembeli, Uraian/Jumlah, Dilayani oleh) tercetak pudar & tidak berkesan premium →
   // label jadi huruf pahat Cinzel 700 berhuruf besar renggang, sekeluarga dengan NOTA PEMBELIAN & TOTAL (digores tepi lewat stTebalHuruf)
   const F_LABEL = F_CIN(700, P(15));
@@ -234,7 +234,7 @@ function gambarSertifikat(garis, opsi) {
   };
   M.ringkas.forEach((r) => kolom(r.label, r.n, F_SANS(500, P(20)), F_BOD(500, P(22))));
   if (M.total) {
-    y += P(8); tulis('TOTAL', F_CIN(700, P(22)), L + P(10), y + P(36), 'left', P(5));
+    y += P(8); tulis(M.totalLabel && M.totalLabel !== 'TOTAL' ? M.totalLabel : 'TOTAL', F_CIN(700, P(22)), L + P(10), y + P(36), 'left', P(5));   // struk retur: UANG KEMBALI / BON DIPOTONG
     const pxT = muatLebar(M.total, (px) => F_BOD(700, px), P(44), R - L - P(150)); tulis(M.total, F_BOD(700, pxT), R - P(10), y + P(40), 'right');
     y += P(54); const xg = Math.min(P(260), R - P(220)); garisH(xg, R, y, Math.max(2, P(2))); garisH(xg, R, y + P(6), Math.max(2, P(2))); y += P(30);
   }

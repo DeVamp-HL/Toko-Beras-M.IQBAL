@@ -74,7 +74,7 @@ export function pasangLayarStok(akar, opsi) {
   const rincianLainAwal = () => { try { return localStorage.getItem(KUNCI_RINCIAN_LAIN) === '1'; } catch (e) { return false; } };
   const awal = () => ({ tab: S.TAB_STOK.some((t) => t[0] === tabAwal) ? tabAwal : 'gudang', tanya: 'beli', kabar: '', kabarAwas: false, janjiP: null, wadahAktif: null, isiW: null, rincianLain: rincianLainAwal(), krKetik: '', krKg: '', kbNilai25: '', kbNilaiYakin25: false, krNama: '', krAsal: null, krPilih: false, lainPilih: false, gnKetik: '', akYakin: '', tandai: null, shKetik: '', bgKetik: '', bgAlasan: '', bgYakin: false, atur: null, drPilih: null, drYakin: false, tpTab: 'tiga',
     lembar: null, masuk: null, cocok: null, aturC: null, aturHpp: null, cpDraf: null, aturMutu: null, ptYakin: null, btYakin: null, rtDraf: null, yakinM: false, yakinHapus: false, yakinC: {}, puKetik: {}, puYakin: '', guYakin: '', ttgYakin: false, kbsYakin: false, kbNilai: '', kbNilaiYakin: false, kpTeks: '', kpYakin: false,
-    adukan: null, yakinA: {}, yakinHapusA: false, bukaA: null, koreksiA: { total: '', alasan: '' }, qBuka: null, qAlasan: '', qYakin: '', belahTunda: null,
+    adukan: null, yakinA: {}, yakinHapusA: false, bukaA: null, koreksiA: { total: '', alasan: '' }, qBuka: null, qAlasan: '', qYakin: '', qTujuan: '', belahTunda: null,
     // putaran 16: Kantong (ST4), Tempat simpan (ST5), HPP (ST6)
     kt: { jenis: '', jumlah: '', harga: '', toko: '' }, ktTab: 'rak', ktYakin: {}, ktHapus: null, ktAlasan: '', ktYakinHapus: false, aturKt: null,
     pkIsi: {}, pkYakin: null,   // owner 11 Okt: pecah kantong gabungan lama per merek — pkIsi[gabungan][merek] = teks lembar hasil hitung fisik; pkYakin = gabungan yang sudah diketuk sekali
@@ -369,8 +369,12 @@ export function pasangLayarStok(akar, opsi) {
       simpanLokal(KUNCI_DRAF_ADUKAN, r.draf); set(Object.assign(dasar, { adukan: r.draf, belahTunda: null, kabar: r.kabar, kabarAwas: false })); },
     aBelahPakai: () => { const t = st().belahTunda; if (!t) return; simpanLokal(KUNCI_DRAF_ADUKAN, t.draf); set({ adukan: t.draf, belahTunda: null, yakinA: {}, kabar: t.kabar + ' Draf adukan sebelumnya dibuang.', kabarAwas: false }); },
     aBelahBatal: () => set({ belahTunda: null, kabar: 'Draf belah tidak dipasang — draf adukan yang ada tetap.', kabarAwas: false }),
+    aPerbaikiBatal: () => { simpanLokal(KUNCI_DRAF_ADUKAN, null); set({ adukan: A.drafAdukanKosong(waktu()), yakinA: {}, kabar: 'Perbaikan dibatalkan — tidak ada yang tercatat; kartu karantinanya tetap menunggu.', kabarAwas: false }); },
     aSimpan: async () => { const d = st().adukan; if (!d) return; const r = A.susunSimpanAdukan(Object.assign({}, d, { batasHasil: batasHasilAdukan(opsi.akun ? opsi.akun() : null), batasDok: batasDokumenKirim(opsi.akun ? opsi.akun() : null) }), waktu(), st().yakinA);
       if (r.tolak) { const y = Object.assign({}, st().yakinA); if (r.perluYakin) y[r.perluYakin] = true; set({ kabar: r.tolak, kabarAwas: true, yakinA: y }); return; }
+      // perbaikan kemasan dibuka (karantina): penyesuaian buku karung + status kartu ikut SATU kiriman dengan adukannya (kartu dibaca ulang dulu)
+      if (d.perbaiki) { const P = Q.dokumenPerbaiki(d.perbaiki, d.tanggal, waktu()); if (P.tolak) return set({ kabar: P.tolak, kabarAwas: true }); r.dokumen = P.dokumen.concat(r.dokumen || []);
+        if (r.patch && r.patch.kabar) r.patch.kabar += ' · Kartu karantina ' + d.perbaiki.nama + ' ditutup (diperbaiki di Adukan).'; }
       if (bukanOwner(opsi.akun ? opsi.akun() : null) && (r.dokumen || []).some((x) => /^stokBahan/.test(x.koleksi) && x.data && x.data.tipe === A.KEMBALI_TIPE)) r.kabarIzin = KABAR_PERMISI_V30;
       if (await tulis(r)) { simpanLokal(KUNCI_DRAF_ADUKAN, null); set({ adukan: A.drafAdukanKosong(waktu()), yakinA: {}, bukaA: String(r.batchId), koreksiA: { total: '', alasan: '' } }); sekali(akar.querySelector('.stok-adukan'), 'pegas', 520);
         const hs = r.hitung; adeganAdukan({ bahanTeks: hs.teksBahan, hasilTeks: hs.teksHasil, ukuran: hs.sahH[0].ukuran, banyak: hs.sahH.reduce((a, x) => a + x.unit, 0) }); } },
@@ -381,11 +385,19 @@ export function pasangLayarStok(akar, opsi) {
       if (!st().yakinHapusA) return set({ yakinHapusA: true, kabar: 'Ketuk sekali lagi untuk menghapus SELURUH adukan ini — bahan kembali ke stok asal, hasil dicabut dari stok kemasan', kabarAwas: true });
       if (await tulis(Object.assign({ judulBertahap: 'Hapus adukan' }, r))) set({ bukaA: null, yakinHapusA: false, koreksiA: { total: '', alasan: '' } }); },
     // ---- KARANTINA: satu keputusan per barang (layak jual / rework / balik ke pemasok / buang)
-    qBuka: ({ id }) => set({ qBuka: st().qBuka === id ? null : id, qAlasan: '', qYakin: '', kabar: '' }),
+    qBuka: ({ id }) => set({ qBuka: st().qBuka === id ? null : id, qAlasan: '', qYakin: '', qTujuan: '', kabar: '' }),
+    qTujuan: ({ merk }) => set({ qTujuan: st().qTujuan === merk ? '' : String(merk || ''), qYakin: '' }),   // owner 19 Des 2026: kemasan dibuka → buku karung tujuan (bahan Adukan)
     qAlasan: (v) => set({ qAlasan: String(v).slice(0, 80), qYakin: '' }),
-    qPutus: async ({ id, tindakan }) => { const r = Q.susunPutusKarantina(id, tindakan, st().qAlasan, waktu(), st().qYakin);
+    qPutus: async ({ id, tindakan }) => {
+      // owner 19 Des 2026 ("semudah mungkin"): kemasan yang SUDAH DIBUKA → Adukan langsung terbuka sudah terisi; kartu, buku karung & adukan tertulis bersama saat SIMPAN
+      const it = tindakan === 'dirework' ? Q.daftarKarantina(waktu()).antre.find((x) => x.id === String(id)) : null;
+      if (it && it.dibuka) { const D = Q.drafPerbaikiKarantina(id, st().qTujuan, waktu()); if (D.tolak) return set({ kabar: D.tolak, kabarAwas: true });
+        const lama = bacaLokal(KUNCI_DRAF_ADUKAN); const dasar = { lembar: 'adukan', yakinA: {}, yakinHapusA: false, bukaA: null, koreksiA: { total: '', alasan: '' }, aturC: null, qBuka: null, qTujuan: '', qAlasan: '', qYakin: '' };
+        if (lama && A.adukanBerisi(lama) && !A.drafSama(lama, D.draf)) return set(Object.assign(dasar, { adukan: lama, belahTunda: { draf: D.draf, kabar: D.kabar }, kabar: 'Ada draf adukan lain yang belum disimpan — pilih di atas: pakai draf perbaikan atau tetap draf ini.', kabarAwas: true }));
+        simpanLokal(KUNCI_DRAF_ADUKAN, D.draf); return set(Object.assign(dasar, { adukan: D.draf, belahTunda: null, kabar: D.kabar, kabarAwas: false })); }
+      const r = Q.susunPutusKarantina(id, tindakan, st().qAlasan, waktu(), st().qYakin, st().qTujuan);
       if (r.tolak) { set({ kabar: r.tolak, kabarAwas: true, qYakin: r.perluYakin || '' }); return; }
-      if (await tulis(r)) set({ qBuka: null, qAlasan: '', qYakin: '' }); },
+      if (await tulis(r)) set({ qBuka: null, qAlasan: '', qYakin: '', qTujuan: '' }); },
     // ---- COCOKKAN (ST3): hitungan keliling gudang di keadaan layar + localStorage; ditulis saat SIMPAN
     bukaCocok: () => set({ lembar: 'cocok', cocok: drafCocok(), yakinC: {}, kabar: '', aturC: null }),
     // putaran 25: tombol pembalik "Bulan X terkunci — cocokkan stok HARI INI": buka Cocokkan langsung di barang catatan asalnya
@@ -1598,9 +1610,11 @@ export function pasangLayarStok(akar, opsi) {
     return h`<section class="stok-adukan" data-k="adukan">
       <div class="kepala-lembar"><div><div class="serif" style="font-size: 20px;">Adukan</div><div class="ket">karung dibongkar jadi kemasan · satu adukan = satu kesatuan biaya, dibagi ke tiap hasil menurut kg</div></div>
         <div class="kaca-btn" data-aksi="tutupLembar">tutup</div></div>
+      ${d.perbaiki ? h`<div class="pita-info emas" data-k="ad-perbaiki">Perbaiki ${d.perbaiki.nama} yang sudah dibuka: ${DESIMAL(d.perbaiki.kg)} kg dari karantina ikut lewat buku <b>${d.perbaiki.merk}</b> — bahan ${d.perbaiki.merk} di bawah = ${DESIMAL(d.perbaiki.kg)} kg itu + tambahan dari karungnya. Kartu karantina ditutup & buku karungnya bertambah HANYA saat SIMPAN ADUKAN.
+        <div class="tombol-baris rapat"><div class="kaca-btn putus" data-k="ad-perbaiki-batal" data-aksi="aPerbaikiBatal">batal perbaikan</div></div></div>` : ''}
       ${d.belah ? h`<div class="pita-info emas" data-k="ad-belah">Belah kemasan dari tombol cepat — draf sudah terisi: ${ha.teksBahan || '—'} → ${ha.teksHasil || '—'}. Belum tersimpan; periksa kantong & tanggalnya, lalu SIMPAN ADUKAN.</div>` : ''}
-      ${s.belahTunda ? h`<div class="pita-info awas" data-k="ad-belah-tunda">Draf belah menunggu: ${A.teksDraf(s.belahTunda.draf)}. Draf yang tampil di bawah belum disimpan — simpan atau kosongkan dulu, atau pakai draf belah (draf ini dibuang).
-        <div class="tombol-baris rapat"><div class="kaca-btn aktif emas" data-k="ad-belah-pakai" data-aksi="aBelahPakai">Pakai draf belah</div><div class="kaca-btn putus" data-k="ad-belah-batal" data-aksi="aBelahBatal">Tetap draf ini</div></div></div>` : ''}
+      ${s.belahTunda ? h`<div class="pita-info awas" data-k="ad-belah-tunda">Draf ${s.belahTunda.draf.perbaiki ? 'perbaikan' : 'belah'} menunggu: ${A.teksDraf(s.belahTunda.draf)}. Draf yang tampil di bawah belum disimpan — simpan atau kosongkan dulu, atau pakai draf ${s.belahTunda.draf.perbaiki ? 'perbaikan' : 'belah'} (draf ini dibuang).
+        <div class="tombol-baris rapat"><div class="kaca-btn aktif emas" data-k="ad-belah-pakai" data-aksi="aBelahPakai">Pakai draf ${s.belahTunda.draf.perbaiki ? 'perbaikan' : 'belah'}</div><div class="kaca-btn putus" data-k="ad-belah-batal" data-aksi="aBelahBatal">Tetap draf ini</div></div></div>` : ''}
       <div class="kartu" data-k="timbang-draf" style="gap: 6px;"><div class="label">Bahan masuk ⇄ hasil jadi</div>${timbang(ha.kgMasuk, ha.nilaiBahan - ha.nilaiKembali, ha.kgJadi, ha.total, 'draf')}
         <div class="ket ${ha.kgMasuk > 0 && Math.abs(ha.susutPersen) > A.BATAS_SUSUT_ADUKAN * 100 ? 'awas-teks' : ''}">${susutTeks(ha.kgMasuk, ha.kgJadi, ha.susutKg)}</div></div>
       <div class="kartu" data-k="bahan" style="gap: 6px;"><div class="label">Bahan · karung dari tumpukan gudang</div>
@@ -1680,6 +1694,8 @@ export function pasangLayarStok(akar, opsi) {
     ${buka ? h`<div class="kartu rincian-wadah" data-k="q-panel-${buka.id}" style="gap: 8px;"><div class="label">${buka.nama} · ${DESIMAL(buka.kg)} kg · kembali ${tanggalPendek(buka.tanggal)}</div>
       ${buka.opnameSesudah.length ? h`<div class="ket awas-teks">Sesudah retur ini ada cocokkan ${buka.nama} (${buka.opnameSesudah.join(', ')}) — kalau barang ini ikut ditimbang waktu itu, stoknya sudah naik lewat cocokkan.</div>` : ''}
       <input class="ketik-nama" id="qAlasan" type="text" placeholder="alasan / catatan keputusan (wajib untuk layak jual)" value="${s.qAlasan}" data-ketik="qAlasan">
+      ${buka.dibuka ? h`<div class="label" data-k="q-tujuan-label">Kemasan sudah dibuka · tambahannya diambil dari karung mana?</div>
+        <div class="bendera" data-k="q-tujuan">${buka.tujuan.map((c) => h`<span class="pil ${s.qTujuan === c.merk ? 'nyala' : ''}" data-aksi="qTujuan" data-merk="${c.merk}" data-k="qt-${c.merk}">${c.merk} · ${DESIMAL(c.sisaKg)} kg</span>`)}</div>` : ''}
       ${buka.pilihan.map((p) => h`<div data-k="qp-${p.tindakan}" style="display: flex; flex-direction: column; gap: 3px;"><div class="kaca-btn ${!p.bisa ? 'mati' : s.qYakin === p.tindakan ? 'awas' : p.tindakan === 'layak_jual' ? 'aktif emas' : p.tindakan === 'dirework' ? 'aktif' : p.tindakan === 'dibuang' ? 'putus' : ''}" data-aksi="qPutus" data-id="${buka.id}" data-tindakan="${p.tindakan}">${s.qYakin === p.tindakan ? 'YAKIN — ' + p.label : p.label}</div>
         <div class="ket ${p.bisa ? '' : 'awas-teks'}">${p.bisa ? p.akibat : p.sebab}</div></div>`)}
     </div>` : ''}
