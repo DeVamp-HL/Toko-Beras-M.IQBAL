@@ -135,6 +135,7 @@ batasnya, tiap kiriman lewat `periksaKiriman` asli; gagal bila ada yang > 18.
 |---|---|---|---|---|
 | Nota | Ben | 16 | **17 / 20** | 7 baris literan berkantong · bayar sebagian (sisa jadi bon) · dari pesanan |
 | Nota | karyawan | 15 | **16 / 20** | 7 baris literan berkantong · tunai/QRIS · dari pesanan (karyawan tidak bisa bon) |
+| Retur dari nota (rules v33) | Ben | 16 | **17 / 20** | tukar: nota pengganti 7 baris literan berkantong + retur + karantina; uang kembali = retur + karantina (3), nota bon = retur + mutasi retur + karantina (4); karyawan ditolak |
 | Adukan | Ben, karyawan | 16 | **17 / 20** | 8 baris hasil, semua berkantong |
 | Isi ulang wadah (− / + takar) | Ben, karyawan | 17 | **18 / 20** | 5 merek, karung belakang baru semua (lahir + pindah + karung per merek, + takar + pindah); 6 merek = 20 → ditolak layar (39b no. 21) |
 | Terima bon · pelanggan baru · struk | Ben, karyawan | 1 | 2 / 20 | satu dokumen |
