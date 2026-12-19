@@ -87,4 +87,23 @@ yang berbeda tepat ★RT1, ★RT2, ★RT3, ★RT13, ★RT19, ★RT26. "Akun penj
 
 ## Hasil Playground & terbit
 
-Belum diterbitkan. Isi bagian ini sesudah Playground **Wajib owner** dan Publish: sidik SHA-256 & ukuran berkas yang ditempel, hasil tiap kasus, dan jam terbit.
+**TERBIT 19 Des 2026 ± 14.18 WIB** lewat Console, atas perintah owner ("terbitkan rules melalui chrome"). Urutannya sesuai rencana: rules lebih dulu,
+kode retur tablet (cabang `fitur/retur-penjaga-laci`) belum digabung saat terbit.
+
+- Isi yang diterbitkan: sidik SHA-256 `40b27a6a…`, 124.584 byte = `firestore.rules` commit `f6bef218` (diunggah dari berkas lokal ke editor Console,
+  dicocokkan sidiknya sebelum Playground, sebelum Publish, dan sesudah halaman dimuat ulang). Baris 2 editor: `ATURAN FIRESTORE v33 FINAL`. Versi sebelumnya
+  di Console = v32 (`fcc83a64…`, 120.926 byte — dibaca dari editor sebelum v33 ditempel, sama dengan `firestore.rules.v32`).
+- Akun Penjaga laci: dokumen `aksesAkun` yang aktif berperan `penjagaLaci` — UID-nya tidak dicatat di sini.
+- Playground **Wajib owner** — dijalankan SEBELUM Publish atas isi editor v33 (belum terbit). Penyedia `password`, Firebase UID = UID tablet asli,
+  `olehUid` = UID yang sama, `tanggal` 2026-12-19. Dokumen memuat kolom yang dinilai rules saja (kolom lain contoh tidak diperiksa rules):
+  - ★RT1 create `retur/uji-v33-retur` {`id`, `tanggal`, `notaAsalId: "uji-v33-nota"`, `penyelesaian: "refund"`, `olehUid`} — wajib LOLOS →
+    **Simulated write allowed** (pembeda v33).
+  - ★RT4 create `retur/uji-v33-retur` {`id`, `tanggal`, `penyelesaian: "refund"`, `tanpaNota: true` (boolean), `olehUid`}, tanpa `notaAsalId` — wajib
+    DITOLAK → **Simulated write denied**.
+  - ★RT13 create `karantina/uji-v33-retur` {`id`, `tanggal`, `asalRetur: true` (boolean), `statusTindakan: "belum_diputuskan"`, `olehUid`} — wajib LOLOS →
+    **Simulated write allowed** (lewat `stafKarantinaRetur`).
+  - ★RT19 create `piutangMutasi/uji-v33-pm` {`id`, `tanggal`, `tipe: "retur"`, `nominal: 73000` (int64), `returId: 1765000000000.25` (double), `olehUid`} —
+    wajib LOLOS → **Simulated write allowed**.
+  - ★RT23 dokumen ★RT19 dengan `tipe: "hapusBuku"` — wajib DITOLAK → **Simulated write denied**.
+
+Playground tidak menulis apa pun; tidak ada dokumen uji yang perlu dihapus.
