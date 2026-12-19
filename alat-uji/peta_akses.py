@@ -539,7 +539,8 @@ def periksa_kiriman(src):
     while i >= 0 and not loop:
         b = blok_loop(i); loop = b if "koleksi: 'penjualan'" in b else ''; i = nd.find('items.forEach((t) => {', i + 1)
     push_baris = loop.count('dokumen.push(')
-    sa = src['baru/js/layar/stok-adukan-logika.js']; ad = badan(sa, sa.index('export function susunSimpanAdukan('))
+    # owner 19 Des 2026 (perbaiki kemasan dibuka di Adukan): susunSimpanAdukan = pembungkus (penanda perbaiki); penulis dokumennya susunSimpanAdukanInti
+    sa = src['baru/js/layar/stok-adukan-logika.js']; ad = badan(sa, sa.index('function susunSimpanAdukanInti(') if 'function susunSimpanAdukanInti(' in sa else sa.index('export function susunSimpanAdukan('))
     push_hasil = ad[ad.index('h.sahH.forEach((x, i) => {'):].split('\n  });')[0].count('dokumen.push(')
     # (b) statis: layar menyerahkan batasnya ke logika (kalau tidak, batasnya mati dan yang tersisa cuma pagar umum "pecah jadi dua nota")
     J = src['baru/js/layar/jual.js']; S = src['baru/js/layar/stok.js']
@@ -579,7 +580,7 @@ def periksa_kiriman(src):
 OWNER_JALUR = {
     # diukur langsung (jsc, dua keadaan) — termasuk SEMUA jalur yang jumlah dokumennya bisa membesar karena perulangan (owner 25 Sep)
     'susunRinciDokumen': 'diukur', 'susunUrungRinci': 'diukur', 'susunPerbaikanKarcis': 'diukur', 'susunGabung': 'diukur', 'susunHapusNama': 'diukur',
-    'susunKoreksiAdukan': 'diukur', 'susunHapusAdukan': 'diukur', 'susunSimpanAdukan': 'diukur', 'susunSimpanMasuk': 'diukur', 'susunHapusKedatangan': 'diukur', 'susunCatatanPemasok': 'diukur', 'susunPotong': 'diukur',
+    'susunKoreksiAdukan': 'diukur', 'susunHapusAdukan': 'diukur', 'susunSimpanAdukan': 'diukur', 'susunSimpanAdukanInti': 'penulis di balik susunSimpanAdukan (pembungkus penanda perbaiki kemasan dibuka, owner 19 Des 2026) — diukur lewat susunSimpanAdukan', 'susunSimpanMasuk': 'diukur', 'susunHapusKedatangan': 'diukur', 'susunCatatanPemasok': 'diukur', 'susunPotong': 'diukur',
     'susunKoreksiHpp': 'diukur', 'susunKoreksiMassal': 'diukur', 'susunHapusBeli': 'diukur', 'susunBayarUpah': 'diukur', 'susunPutusKarantina': 'diukur', 'susunBonLama': 'diukur', 'susunRetur': 'diukur',
     'simpanNota': 'diukur', 'susunNotaDokumen': 'diukur', 'susunPembatalan': 'diukur', 'susunIniDia': 'diukur', 'susunSimpanCocok': 'diukur', 'susunTutup': 'diukur',
     'susunKunci': 'diukur', 'susunBatal': 'diukur',
