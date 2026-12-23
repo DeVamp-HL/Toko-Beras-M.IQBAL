@@ -1,4 +1,4 @@
-# Uji rules v34 di server — batas penjaga (DRAF 23 Des 2026)
+# Uji rules v34 di server — batas penjaga (disusun 23 Des 2026, TERBIT 24 Des 2026)
 
 v34 = v33 FINAL + **enam fungsi baru, satu tindakan baru, dan sambungannya** (berkas kanonik `firestore.rules`; pembanding `firestore.rules.v33`).
 `alat-uji/periksa_rules.py` mencabut balik semuanya lalu membandingkan sisanya huruf demi huruf dengan v33.
@@ -109,4 +109,9 @@ kasus wajib sesuai kolomnya:
 - BT4 persetujuan tanpa tanda `dalamBatas`: Simulated write denied (DITOLAK)
 - BT5 kasbon Rp6.000.000: Simulated write denied (DITOLAK)
 
-Sesudah uji, draf di editor dibuang; yang terbit masih v33 (sidik berawalan `40b27a6a`). **v34 belum diterbitkan — menunggu perintah owner.**
+**TERBIT 24 Des 2026 ± 00.57 WIB** lewat Console, atas perintah owner ("Terbitkan"). Urutannya sesuai rencana: rules lebih dulu, kode batas penjaga
+(cabang `fitur/batas-ben`) belum digabung saat terbit.
+
+- Sebelum terbit, yang tayang = v33 (sidik berawalan `40b27a6a`). Sesudah Publish halaman dimuat ulang: yang tayang = `4c37820f…`, sama persis dengan
+  `firestore.rules` cabang ini.
+- Kalau harus mundur: tempel `firestore.rules.v33`, lalu Publish. Selama batas penjaga masih kosong, v33 dan v34 terasa sama di tablet.
