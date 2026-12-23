@@ -100,4 +100,13 @@ batal 5 menit), bukan setelan toko. Model menilai atas `firestore.rules` (v34) d
 
 ## Hasil Playground & terbit
 
-Belum diterbitkan. Menunggu perintah owner.
+Playground 24 Des 2026 dini hari (isi editor = `firestore.rules` cabang ini, sidik SHA-256 berawalan `4c37820f`; akun = tablet Penjaga laci yang aktif). Kelima
+kasus wajib sesuai kolomnya:
+
+- BT1 uang laci dalam batas: Simulated write allowed (LOLOS)
+- BT2 minta batalkan nota: Simulated write allowed (LOLOS)
+- BT3 uang laci Rp6.000.000: Simulated write denied (DITOLAK)
+- BT4 persetujuan tanpa tanda `dalamBatas`: Simulated write denied (DITOLAK)
+- BT5 kasbon Rp6.000.000: Simulated write denied (DITOLAK)
+
+Sesudah uji, draf di editor dibuang; yang terbit masih v33 (sidik berawalan `40b27a6a`). **v34 belum diterbitkan — menunggu perintah owner.**
