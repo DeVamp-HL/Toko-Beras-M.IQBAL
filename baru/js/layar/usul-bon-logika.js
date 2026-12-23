@@ -85,7 +85,7 @@ function ulDaftarHitung(kini) {
       o.usul = 'naik'; o.ke = ulBulat(batas * (1 + A.naikPersen / 100), A.langkah, true);
       o.alasan = '3 bon terakhir lunas tepat waktu · sisa bon pernah ' + RP(Math.round(puncak)) + ' = ' + Math.round(pakai) + ' % batas (aturan ≥ ' + A.ambangPakaiPersen + ' %)'; }
     else { o.alasan = !batas ? 'batas belum terbentuk (belum ada belanja 90 hari terakhir)' : o.kurangRiwayat ? 'riwayat bayar belum cukup (' + (kb.n || 0) + ' bon lunas, perlu 3)' : (kb.nTelat ? telatTeks + ' — belum sampai ' + PN_TELAT_MIN + ' dari 3' : 'bayar tepat waktu') + (pakai !== null ? ' · pemakaian batas paling tinggi ' + Math.round(pakai) + ' %' : ''); }
-    if ((o.usul === 'naik' || o.usul === 'turun') && sumber === 'rumus') o.catatan.push('batas sekarang dari rumus (2× rata belanja bulanan) — memakai usul menuliskan angka owner di kartu, dan batas owner juga meloloskan syarat bon baru');
+    if ((o.usul === 'naik' || o.usul === 'turun') && sumber === 'rumus') o.catatan.push('batas sekarang dari ' + (info.sumber === 'baru' ? 'batas orang baru' : 'rumus (2× rata belanja bulanan)') + ' — memakai usul menuliskan angka owner di kartu, dan batas owner juga meloloskan syarat bon baru');
     const U = dok && dok.usulBon; o.sudah = !!(U && U.bulan === bulan && U.jenis === o.usul);
     daftar.push(o); sudahAda[kunci] = 1;
   };

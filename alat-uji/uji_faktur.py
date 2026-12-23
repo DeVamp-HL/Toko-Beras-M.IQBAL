@@ -330,7 +330,7 @@ STATIS = [
     ('modul faktur dipramuat', 'index', ['<link rel="modulepreload" href="js/layar/faktur-logika.js">']),
     ('CI menjalankan uji ini (+ kontrol)', 'pages', ['python3 alat-uji/uji_faktur.py && python3 alat-uji/uji_faktur.py --kontrol']),
     ('PBP-8: pratinjau kartu & lembar bon memakai gerbang kasir (batas owner = kasir BOLEH)', 'pelanggan',
-     ["const terdaftar = dikenali || P.plBatasDraf(d.batasKredit) !== null;", "<div class=\"pita-info ${terdaftar ? '' : 'awas'}\" data-k=\"kartu-gerbang-bon\">${P.plBonTeks(dikenali, terdaftar)}</div>", "${O.terdaftar ? '' : ' · belum dikenali (kasir menolak bon baru)'}"]),
+     ["const terdaftar = dikenali || P.plBatasDraf(d.batasKredit) !== null;", "<div class=\"pita-info ${terdaftar ? '' : 'awas'}\" data-k=\"kartu-gerbang-bon\">${P.plBonTeks(dikenali, terdaftar)}</div>", "${O.terdaftar ? '' : P.plTandaBonBaru()}"]),
     ('rules v9: permintaan bon lewat stafMintaKredit (ben)', 'rules', ["|| stafMintaKredit(['ben'])", "d.get('tindakan', '') == 'kredit'", "d.get('mintaUid', '') == request.auth.uid"]),
 ]
 

@@ -221,6 +221,9 @@ jobs:
       - name: "Titipan uang keluar & pesan dari tablet + notifikasi: tablet hanya menitip (bentuk rules v13), owner menyetujui satu pintu (uang bertanggal titipan, betulan tercatat, tanpa dobel), kabar dalam aplikasi, isi push server, service worker (jsc + kontrol)"
         if: matrix.bagian == 3
         run: python3 alat-uji/uji_titipan.py && python3 alat-uji/uji_titipan.py --kontrol
+      - name: "Batas penjaga (owner 23 Des 2026, rules v34): uang laci & kasbon dalam angka owner langsung tercatat berpasangan, lewat batas bertanya dulu; batal nota sendiri dalam menitnya; tiap kiriman aplikasi dinilai model firestore.rules (jsc + kontrol)"
+        if: matrix.bagian == 3
+        run: python3 alat-uji/uji_batas_penjaga.py && python3 alat-uji/uji_batas_penjaga.py --kontrol
       - name: "Tampilan tablet (owner 23 Nov 2026): push aplikasi tablet (izin, token atas nama akun, segarkan, matikan, diketuk), lonceng kabar & pesan (owner / tablet, angka belum dibuka), isi push jawaban owner, pemasang APK (Firebase, izin notifikasi), dock lipat + layar penuh (jsc + kontrol)"
         if: matrix.bagian == 1
         run: python3 alat-uji/uji_tablet_tampilan.py && python3 alat-uji/uji_tablet_tampilan.py --kontrol

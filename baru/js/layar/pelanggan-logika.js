@@ -15,7 +15,7 @@ import { ambilPenjualanSemua, ambilPenjualan, ambilPiutangMutasi, ambilPelanggan
 import { KP_BATAS_GET } from '../data/kunci-periode.js';
 import { RP, hariIniIso, LEBIH_AMBANG, pecahLebih, ringkasLebih } from '../inti/format.js';
 // B2 (owner 17 Nov 2026): tempo faktur bawaan (Atur) & tempo / batas kredit per pelanggan (kartu) — penentu & penjaganya di faktur-logika
-import { fkHariSah, fkRupiahSah, fkTempoBawaan, fkStopBonHari, fkSyaratAtur, FK_SYARAT_BATAS, fkTerdaftar, fkPetaTerdaftar } from './faktur-logika.js';
+import { fkHariSah, fkRupiahSah, fkTempoBawaan, fkStopBonHari, fkSyaratAtur, FK_SYARAT_BATAS, fkTerdaftar, fkPetaTerdaftar, fkBatasBaru, FK_BARU_MAKS } from './faktur-logika.js';
 // B3 (owner 18 Nov 2026): tarif ongkir bawaan, yang bisa mengantar, kendaraan — diatur owner di Pelanggan › Atur (dokumen yang juga dibaca tablet Ben)
 import { ajAtur, ajBacaAtur } from './antar-logika.js';
 // B4 (owner 18 Nov 2026): berapa hari sebelum tanggal kirim pengingat order rutin muncul — diatur owner di Pelanggan › Atur (dokumen yang dibaca tablet)
@@ -73,7 +73,18 @@ export const plBatasDraf = (teks) => fkRupiahSah(plAngka(teks));
 /** PBP-8: kalimat gerbang bon di kartu — sama dengan gerbang kasir (fkTerdaftar): dikenali = kartu berisi ciri / catatan / arah; terdaftar = dikenali ATAU batas bon
  *  diisi owner (kasir tetap boleh mencatat bon). Pratinjau kartu (pelanggan.js) & kartuOrang memakai kalimat yang sama. */
 export const plBonTeks = (dikenali, terdaftar) => (dikenali ? 'Dikenali → kasir BOLEH mencatat bon baru atas namanya.'
-  : terdaftar ? 'Batas bon diisi owner → kasir BOLEH mencatat bon (isi ciri supaya dikenali di tebakan).' : 'Belum dikenali → kasir MENOLAK bon baru (aturan KR1). Isi salah satu: ciri, catatan, atau arah datangnya.');
+  : terdaftar ? 'Batas bon diisi owner → kasir BOLEH mencatat bon (isi ciri supaya dikenali di tebakan).' : fkBatasBaru() > 0 ? 'Orang baru → kasir boleh mencatat bon sampai ' + RP(fkBatasBaru()) + '; lewat itu minta izin owner.' : 'Belum dikenali → kasir MENOLAK bon baru (aturan KR1). Isi salah satu: ciri, catatan, atau arah datangnya.');
+/** Tanda di lembar bon & halaman pelanggan untuk yang belum terdaftar: batas orang baru menyala → angkanya, mati → kalimat lama. */
+export const plTandaBonBaru = () => (fkBatasBaru() > 0 ? ' · orang baru (bon sampai ' + RP(fkBatasBaru()) + ')' : ' · belum dikenali (kasir menolak bon baru)');
+/** Rupiah bulat yang diketik: "100000" · "100.000" · "Rp 100.000". Lainnya = NaN (plAngka membacanya 0, dan 0 di sini berarti MATI — jangan sampai salah ketik mematikan batas). */
+const plRupiahBulat = (v) => { const t = String(v).replace(/rp\.?/i, '').replace(/\s/g, ''); return /^\d+$/.test(t) || /^\d{1,3}(\.\d{3})+$/.test(t) ? Number(t.replace(/\./g, '')) : NaN; };
+/** Owner 23 Des 2026: arti angka "batas bon orang baru" yang sedang diketik di Atur — pengurai sama dengan simpan (plRupiahBulat). Kosong = angka yang tersimpan. */
+export function plArtiBatasBaru(teks) {
+  const n = plKosong(teks) ? fkBatasBaru() : plRupiahBulat(teks);
+  if (!(n >= 0 && n <= FK_BARU_MAKS)) return 'Isi rupiah tanpa pecahan, paling besar ' + RP(FK_BARU_MAKS) + '.';
+  return n === 0 ? '0 = tidak dipakai: orang baru tidak bisa bon sebelum lu izinkan.'
+    : 'Orang baru boleh bon sampai ' + RP(n) + ' (bon lama + nota baru), namanya wajib diisi. Lewat dari itu kasir minta izin, kabarnya masuk ke HP lu. Orang yang batasnya lu isi di kartu ikut angka di kartunya.';
+}
 /** Batas kelompok umur bon yang sah: tiga bilangan bulat 1–3650 hari yang NAIK (batas 1 < batas 2 < batas 3). */
 export const umurBatasSah = (x) => Array.isArray(x) && x.length === 3 && x.every((n) => Number.isInteger(n) && n >= 1 && n <= 3650) && x[0] < x[1] && x[1] < x[2];
 /** Tinjauan no. 12 (9 Okt): baca tiga batas umur dari ketikan — SATU pengurai untuk pratinjau Atur (pelanggan.js) dan SIMPAN (susunAturPelanggan): titik ribuan,
@@ -99,7 +110,7 @@ export function aturPelanggan() {
   const angka = (k, syarat) => (a && isFinite(Number(a[k])) && syarat(Number(a[k])) ? Number(a[k]) : B[k]);
   const daftar = (k, bersih) => (a && Array.isArray(a[k]) ? a[k].map(bersih).filter(Boolean) : B[k].slice());
   const AJ = ajAtur(); const SY = fkSyaratAtur();
-  return { hariIngatRutin: poHariIngat(), berlakuPenawaranHari: poBerlakuPenawaran(), tarifOngkir: AJ.tarif, pengantarAntar: AJ.pengantar, kendaraanAntar: AJ.kendaraan, tempoBawaan: fkTempoBawaan(), stopBonHari: fkStopBonHari(), hariTagih: angka('hariTagih', (n) => Number.isInteger(n) && n >= -1 && n <= 6), syaratBulan: SY.syaratBulan, syaratNota: SY.syaratNota, syaratHari: SY.syaratHari, kosongKali: angka('kosongKali', (n) => n >= 10 && n <= 100), notaBesar: angka('notaBesar', (n) => n >= 0), tagihHari: angka('tagihHari', (n) => n >= 0 && n <= 365), macetHari: angka('macetHari', (n) => n >= 0 && n <= 3650), anggaranThr: angka('anggaranThr', (n) => n >= 0),
+  return { hariIngatRutin: poHariIngat(), berlakuPenawaranHari: poBerlakuPenawaran(), tarifOngkir: AJ.tarif, pengantarAntar: AJ.pengantar, kendaraanAntar: AJ.kendaraan, tempoBawaan: fkTempoBawaan(), stopBonHari: fkStopBonHari(), hariTagih: angka('hariTagih', (n) => Number.isInteger(n) && n >= -1 && n <= 6), syaratBulan: SY.syaratBulan, syaratNota: SY.syaratNota, syaratHari: SY.syaratHari, batasOrangBaru: fkBatasBaru(), kosongKali: angka('kosongKali', (n) => n >= 10 && n <= 100), notaBesar: angka('notaBesar', (n) => n >= 0), tagihHari: angka('tagihHari', (n) => n >= 0 && n <= 365), macetHari: angka('macetHari', (n) => n >= 0 && n <= 3650), anggaranThr: angka('anggaranThr', (n) => n >= 0),
     umurBatas: a && umurBatasSah(Array.isArray(a.umurBatas) ? a.umurBatas.map(Number) : null) ? a.umurBatas.map(Number) : B.umurBatas.slice(), tertagihHari: angka('tertagihHari', (n) => Number.isInteger(n) && n >= 1 && n <= 3650), bonMundurStaf: angka('bonMundurStaf', (n) => PL_MUNDUR_SAH.indexOf(n) >= 0), bonRecehBatas: angka('bonRecehBatas', (n) => Number.isInteger(n) && n >= 0 && n <= PL_RECEH_MAKS),
     ciriDaftar: daftar('ciriDaftar', (x) => (x && x.nama && !ciriDicabut(x.nama, x.grup) ? { nama: String(x.nama).trim(), grup: String(x.grup || 'lain') } : null)), arahDaftar: daftar('arahDaftar', (x) => (plKosong(x) ? null : String(x).trim())), titipDaftar: daftar('titipDaftar', (x) => (plKosong(x) ? null : String(x).trim())),
     alasanHapus: daftar('alasanHapus', (x) => (plKosong(x) ? null : String(x).trim())), salamTagih: a && !plKosong(a.salamTagih) ? String(a.salamTagih) : B.salamTagih, bentukThr: daftar('bentukThr', (x) => (x && x.nama ? { nama: String(x.nama).trim(), n: Math.max(0, Number(x.n) || 0) } : null)), dariOwner: !!a };
@@ -125,6 +136,9 @@ export function susunAturPelanggan(isi, w) {
   const ht = baca('hariTagih', (n) => Number.isInteger(n) && n >= -1 && n <= 6, 'Hari tagih: pilih satu hari, atau matikan'); if (ht.tolak) return { tolak: ht.tolak };
   const sy = {}; for (const [k, nama, satuan] of [['syaratBulan', 'Syarat langganan', 'bulan'], ['syaratNota', 'Syarat jumlah nota', 'nota'], ['syaratHari', 'Jendela hitung nota', 'hari']]) {
     const [lo, hi] = FK_SYARAT_BATAS[k]; const r = baca(k, (n) => Number.isInteger(n) && n >= lo && n <= hi, nama + ': ' + lo + '–' + hi + ' ' + satuan + ' (bilangan bulat' + (lo === 0 ? '; 0 = tidak dipakai' : '') + ')'); if (r.tolak) return { tolak: r.tolak }; sy[k] = r.nilai; }
+  // owner 23 Des 2026: batas bon orang baru — 0 = mati (orang baru ditolak sampai ada izin owner)
+  const bo = { nilai: plKosong(isi.batasOrangBaru) ? kini.batasOrangBaru : plRupiahBulat(isi.batasOrangBaru) };
+  if (!(bo.nilai >= 0 && bo.nilai <= FK_BARU_MAKS)) return { tolak: 'Batas bon orang baru: Rp0 (tidak dipakai) sampai ' + RP(FK_BARU_MAKS) + ', tanpa pecahan' };
   // B3: antar — tarif ongkir bawaan, yang bisa mengantar (minimal satu), kendaraan
   const ab = ajBacaAtur({ tarifOngkir: isi.tarifOngkir, pengantarAntar: isi.pengantarAntar, kendaraanAntar: isi.kendaraanAntar }); if (ab.tolak) return { tolak: ab.tolak };
   // B4: pengingat order rutin (hari sebelum tanggal kirim) · B16 (owner 4 Des 2026): masa berlaku penawaran harga (hari)
@@ -147,13 +161,13 @@ export function susunAturPelanggan(isi, w) {
   const hilangArah = kini.arahDaftar.filter((a) => arah.indexOf(a) < 0).filter((a) => orang.some((o) => o.arah === a)); if (hilangArah.length) return { tolak: 'Arah "' + hilangArah[0] + '" masih dipakai kartu orang — lepas dulu' };
   const hilangTitip = kini.titipDaftar.filter((a) => titip.indexOf(a) < 0).filter((a) => cacheMentah('titip').some((t) => t.apa === a)); if (hilangTitip.length) return { tolak: 'Urusan "' + hilangTitip[0] + '" masih dipakai benang — buang dulu benangnya' };
   const salam = plKosong(isi.salamTagih) ? kini.salamTagih : String(isi.salamTagih).trim().slice(0, 200);
-  return { dokumen: [{ koleksi: 'aturanToko', data: Object.assign({ id: 'pelanggan', tanggal: w.tanggal, jam: w.jam, tempoBawaan: tb.nilai, stopBonHari: sb.nilai, hariTagih: ht.nilai, syaratBulan: sy.syaratBulan, syaratNota: sy.syaratNota, syaratHari: sy.syaratHari, kosongKali: kk.nilai, notaBesar: nb.nilai, tagihHari: th.nilai, macetHari: mh.nilai, anggaranThr: ag.nilai, umurBatas: umur, tertagihHari: tg.nilai, bonMundurStaf: bm.nilai, bonRecehBatas: br.nilai, ciriDaftar: ciri.concat(bawa), arahDaftar: arah, titipDaftar: titip, alasanHapus: alasan, salamTagih: salam, bentukThr: bentuk,
+  return { dokumen: [{ koleksi: 'aturanToko', data: Object.assign({ id: 'pelanggan', tanggal: w.tanggal, jam: w.jam, tempoBawaan: tb.nilai, stopBonHari: sb.nilai, hariTagih: ht.nilai, syaratBulan: sy.syaratBulan, syaratNota: sy.syaratNota, syaratHari: sy.syaratHari, batasOrangBaru: bo.nilai, kosongKali: kk.nilai, notaBesar: nb.nilai, tagihHari: th.nilai, macetHari: mh.nilai, anggaranThr: ag.nilai, umurBatas: umur, tertagihHari: tg.nilai, bonMundurStaf: bm.nilai, bonRecehBatas: br.nilai, ciriDaftar: ciri.concat(bawa), arahDaftar: arah, titipDaftar: titip, alasanHapus: alasan, salamTagih: salam, bentukThr: bentuk,
       tarifOngkir: ab.tarifOngkir, pengantarAntar: ab.pengantarAntar, kendaraanAntar: ab.kendaraanAntar, berlakuPenawaranHari: pi.berlakuPenawaranHari, hariIngatRutin: pi.hariIngatRutin },
       // owner 26 Nov 2026 (cap langganan): setelan cap ditulis lewat susunAturCap — simpan Atur yang lain tidak boleh menghapusnya
       am && am.cap && typeof am.cap === 'object' ? { cap: am.cap } : {},
       // owner 16 Des 2026 (PBP-10): alias nama lintas tutup buku (ditulis SATUKAN) — simpan Atur tidak boleh menghapusnya
       am && am.aliasArsip && typeof am.aliasArsip === 'object' ? { aliasArsip: am.aliasArsip } : {}) }],
-    patch: { kabar: 'Aturan pelanggan disimpan — tempo faktur ' + tb.nilai + ' hari · stop bon ' + (sb.nilai > 0 ? sb.nilai + ' hari' : 'mati') + ' · hari tagih ' + (ht.nilai >= 0 ? HARI_PANJANG[ht.nilai] : 'mati') + ' · syarat bon ' + (sy.syaratBulan || sy.syaratNota ? (sy.syaratBulan ? '≥ ' + sy.syaratBulan + ' bulan langganan' : '') + (sy.syaratBulan && sy.syaratNota ? ' & ' : '') + (sy.syaratNota ? '≥ ' + sy.syaratNota + ' nota/' + sy.syaratHari + ' hari' : '') : 'mati') + ' · ongkir bawaan ' + RP(ab.tarifOngkir) + ' · pengantar ' + ab.pengantarAntar.join(', ') + ' · pengingat order rutin ' + pi.hariIngatRutin + ' hari' + ' · penawaran berlaku ' + pi.berlakuPenawaranHari + ' hari' + ' · ' + ciri.length + ' cip ciri · bangku kosong ' + (kk.nilai / 10).toFixed(1).replace('.', ',') + '× selang · nota ≥ ' + RP(nb.nilai) + ' perlu nama · tagih sesudah ' + th.nilai + ' hari · macet sesudah ' + mh.nilai + ' hari · anggaran THR ' + RP(ag.nilai) + ' · umur bon dibagi di ' + umur.join(' / ') + ' hari · tertagih dihitung dari ' + tg.nilai + ' hari terakhir' + ' · karyawan mencatat uang bon mundur ' + (bm.nilai > 0 ? 'paling lama ' + bm.nilai + ' hari' : 'tidak boleh (hari ini saja)') + ' · kurang bayar receh ' + (br.nilai > 0 ? 's.d. ' + RP(br.nilai) + ' ditagih di nota berikutnya' : 'mati'), kabarAwas: false } };
+    patch: { kabar: 'Aturan pelanggan disimpan — tempo faktur ' + tb.nilai + ' hari · stop bon ' + (sb.nilai > 0 ? sb.nilai + ' hari' : 'mati') + ' · hari tagih ' + (ht.nilai >= 0 ? HARI_PANJANG[ht.nilai] : 'mati') + ' · syarat bon ' + (sy.syaratBulan || sy.syaratNota ? (sy.syaratBulan ? '≥ ' + sy.syaratBulan + ' bulan langganan' : '') + (sy.syaratBulan && sy.syaratNota ? ' & ' : '') + (sy.syaratNota ? '≥ ' + sy.syaratNota + ' nota/' + sy.syaratHari + ' hari' : '') : 'mati') + ' · bon orang baru ' + (bo.nilai > 0 ? 'boleh s.d. ' + RP(bo.nilai) : 'selalu minta izin owner') + ' · ongkir bawaan ' + RP(ab.tarifOngkir) + ' · pengantar ' + ab.pengantarAntar.join(', ') + ' · pengingat order rutin ' + pi.hariIngatRutin + ' hari' + ' · penawaran berlaku ' + pi.berlakuPenawaranHari + ' hari' + ' · ' + ciri.length + ' cip ciri · bangku kosong ' + (kk.nilai / 10).toFixed(1).replace('.', ',') + '× selang · nota ≥ ' + RP(nb.nilai) + ' perlu nama · tagih sesudah ' + th.nilai + ' hari · macet sesudah ' + mh.nilai + ' hari · anggaran THR ' + RP(ag.nilai) + ' · umur bon dibagi di ' + umur.join(' / ') + ' hari · tertagih dihitung dari ' + tg.nilai + ' hari terakhir' + ' · karyawan mencatat uang bon mundur ' + (bm.nilai > 0 ? 'paling lama ' + bm.nilai + ' hari' : 'tidak boleh (hari ini saja)') + ' · kurang bayar receh ' + (br.nilai > 0 ? 's.d. ' + RP(br.nilai) + ' ditagih di nota berikutnya' : 'mati'), kabarAwas: false } };
 }
 const plBukanKembar = () => { const d = cacheMentah('aturan').find((x) => String(x.id) === 'pelangganKembar'); return d && Array.isArray(d.bukan) ? d.bukan.map(String) : []; };
 
@@ -250,7 +264,7 @@ export function pasanganKembar(semua) {
 /** PBP-8 (tinjauan 9 Des): kalimat kaki tab Kenali — "belum punya ciri" (tebakan) dipisah dari "kasir menolak bon baru" (gerbang kasir: ciri / catatan / arah ATAU
  *  batas bon owner, fkPetaTerdaftar). `ditolak` = yang tanpa ciri DAN tidak terdaftar; semua ditolak = kalimat lama apa adanya. */
 const plKakiKenali = (tanpaCiri, semua, ditolak) => tanpaCiri + ' dari ' + semua + ' orang belum punya ciri — di tebakan mereka cuma bisa cocok lewat jam datangnya'
-  + (ditolak >= tanpaCiri ? ', dan kasir menolak bon barunya.' : ditolak === 0 ? '; batas bon mereka diisi owner, jadi kasir tetap boleh mencatat bon.'
+  + (ditolak > 0 && fkBatasBaru() > 0 ? '; bon mereka dibatasi ' + RP(fkBatasBaru()) + ' (batas orang baru).' : ditolak >= tanpaCiri ? ', dan kasir menolak bon barunya.' : ditolak === 0 ? '; batas bon mereka diisi owner, jadi kasir tetap boleh mencatat bon.'
     : '. Kasir menolak bon baru ' + ditolak + ' orang di antaranya; ' + (tanpaCiri - ditolak) + ' lainnya tetap boleh berbon karena batas bonnya diisi owner.');
 /** Tab WAJAH (Sketsa dari Ciri): yang paling mungkin berdiri di depan meja sekarang di atas. */
 export function susunWajah(kini, teksCari) {
@@ -380,7 +394,7 @@ export function susunSimpanKartu(kini, kunci, isi, w) {
   // PBP-8 (sisa bug 4 Des): batas bon owner di kartu meloloskan gerbang kasir walau tanpa ciri (fkInfoKredit) — kabarnya tidak lagi bilang "kasir menolak"
   const dikenali = catatanPelangganBerisi(data); const terdaftar = dikenali || fkRupiahSah(data.batasKredit) !== null;
   return { dokumen: [{ koleksi: 'pelangganCatatan', data }], dikenali, terdaftar, patch: { kabar: 'Kartu ' + nama + ' tersimpan' + (dikenali ? ' — dikenali, kasir boleh mencatat bon atas namanya.'
-    : terdaftar ? ' — belum ada ciri, catatan, maupun arah, tapi batas bon diisi owner: kasir BOLEH mencatat bon atas namanya (isi ciri supaya dikenali di tebakan).' : ' TANPA ciri, catatan, maupun arah — selama kosong, kasir menolak bon baru untuk ' + nama + '.'), kabarAwas: !terdaftar } };
+    : terdaftar ? ' — belum ada ciri, catatan, maupun arah, tapi batas bon diisi owner: kasir BOLEH mencatat bon atas namanya (isi ciri supaya dikenali di tebakan).' : fkBatasBaru() > 0 ? ' TANPA ciri, catatan, maupun arah — selama kosong, bon ' + nama + ' dibatasi ' + RP(fkBatasBaru()) + ' (batas orang baru).' : ' TANPA ciri, catatan, maupun arah — selama kosong, kasir menolak bon baru untuk ' + nama + '.'), kabarAwas: !terdaftar } };
 }
 /**
  * B2 (owner 8 Des 2026): GANTI NAMA = nama TAMPIL saja. Kartu orang itu (id = kunci lama) menyimpan namaTampil; nota, bon, pesanan, dan catatan lama TIDAK
@@ -554,11 +568,11 @@ export function rincianBersihkanCiri(kini) {
     kartu.push({ id: String(c.id), kunci: kunciPelanggan(nama), nama, buang: buang.length, kolom, tanpaCip: sisa.length === 0, belumDikenal: !catatanPelangganBerisi(Object.assign({}, c, kolom)) });
   });
   // PBP-8 (tinjauan 9 Des): "bon barunya ditolak" hanya bila gerbang kasir menolak SESUDAH dibersihkan — batas bon owner tetap meloloskan walau tanpa ciri
-  const T = fkPetaTerdaftar(sesudah); kartu.forEach((k) => { k.ditolakBon = k.belumDikenal && !T[k.kunci]; });
+  const T = fkPetaTerdaftar(sesudah); kartu.forEach((k) => { k.ditolakBon = k.belumDikenal && !T[k.kunci] && !(fkBatasBaru() > 0); });
   const nmB = (xs) => xs.map((k) => k.nama).join(', '); const belum = kartu.filter((k) => k.belumDikenal), tolakB = belum.filter((k) => k.ditolakBon), bolehB = belum.filter((k) => !k.ditolakBon);
   const belumTeks = !belum.length ? ' Semuanya masih punya catatan atau arah, jadi tetap dikenali di Jual.'
     : ' Yang juga tanpa catatan & arah — di Jual jadi "belum dikenali"' + (bolehB.length ? '' : ' (bon barunya ditolak)') + ' sampai kartunya diisi lagi: ' + nmB(belum) + '.'
-      + (!bolehB.length ? '' : (tolakB.length ? ' Bon baru ' + nmB(tolakB) + ' ditolak kasir; ' : ' ') + nmB(bolehB) + ' tetap boleh berbon karena batas bonnya diisi owner.');
+      + (!bolehB.length ? '' : (tolakB.length ? ' Bon baru ' + nmB(tolakB) + ' ditolak kasir; ' : ' ') + nmB(bolehB) + ' tetap boleh berbon ' + (fkBatasBaru() > 0 ? 'sampai batas yang owner setel.' : 'karena batas bonnya diisi owner.'));
   const a = plAturMentah(); const daftarA = a && Array.isArray(a.ciriDaftar) ? a.ciriDaftar : [];
   const aturBaru = daftarA.filter((x) => !(x && ciriDicabut(x.nama, x.grup))); const aturBuang = daftarA.length - aturBaru.length;
   const bebas = []; ambilPelangganCatatan().forEach((c) => { const kolom = ['catatan', 'biasa', 'arah'].concat(c.rute && c.rute !== c.arah ? ['rute'] : []).filter((k) => KATA_BEBAS_DICABUT.test(String(c[k] || '')));

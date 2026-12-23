@@ -912,7 +912,7 @@ if __name__ == '__main__':
                 'alasanTolak tanpa penjaga dokumen': rusak(JL, "alasanBatasBaris(s, s.keranjang.length) || alasanBatasDokumen(s, s.keranjang)", "alasanBatasBaris(s, s.keranjang.length)"),
                 'isian takar wadah aktif tanpa penjaga dokumen': rusak(JL, "const lewatA = alasanBatasTakar(s, dokumen, h); if (lewatA) return { tolak: lewatA };", ""),
                 'batas dokumen akun dinaikkan ke 18': rusak(AK, "BATAS_KIRIM_STAF - 1 : 0);", "BATAS_KIRIM_STAF : 0);"),
-                'pagar umum berkata "nota" untuk kiriman bukan nota': rusak(AK, "(D.some((x) => x.koleksi === 'penjualan') ? 'pecah jadi dua nota' : 'catat dalam dua kali')", "'pecah jadi dua nota'"),
+                'pagar umum berkata "nota" untuk kiriman bukan nota': rusak(AK, "D.some((x) => x.koleksi === 'penjualan') ? 'pecah jadi dua nota' : 'catat dalam dua kali')", "'pecah jadi dua nota')"),
                 'jual.js mencatat nota tanpa batas dokumen': rusak('baru/js/layar/jual.js', 'batasDok: batasDokumenKirim(opsi.akun ? opsi.akun() : null), ', ''),
                 'jual.js: panel isi ulang tanpa batas dokumen': rusak('baru/js/layar/jual.js', 'keranjang: SB, waktu:', 'keranjang: S, waktu:'),
                 'tinjauan 30 Sep (c): pertanyaan tandai ditanya walau isian toh ditolak batas': rusak(JL, "    if (coba && coba.tolak && !coba.perluTandai) return { tolak: coba.tolak };\n", ""),

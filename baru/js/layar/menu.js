@@ -13,6 +13,8 @@ import * as M from './menu-logika.js';
 import * as S from './sistem-logika.js';
 // paket C (HG-5, 2 Des 2026): usul harga jual tablet yang disetujui = terbit — katalog HP kasir ikut di kiriman yang sama (kabar jujur bila belum bisa)
 import { kkSertakanBilaTerbit } from '../data/katalog-kasir.js';
+import { susunAturPelanggan, plArtiBatasBaru } from './pelanggan-logika.js';   // owner 23 Des 2026: batas utang orang baru ikut di kartu Batas penjaga
+import { fkBatasBaru } from './faktur-logika.js';
 import { kartuTitipan, aksiTitipan, TP_DRAF_KOSONG } from './titipan-panel.js';
 import { kartuUsulBanding, aksiUsulBanding, UB_DRAF_KOSONG } from './banding-panel.js';
 import { kartuTugasOwner, aksiTugasOwner, TO_DRAF_KOSONG } from './tugas-owner-panel.js';
@@ -87,7 +89,7 @@ export function pasangLayarMenu(akar, opsi) {
     sistem: null, tabS: {}, pilihP: null, saring: '', peran: 'penjagaLaci', akunPilih: {}, yakinAkun: null, namaAkun: {}, yakinNama: null, yakinRapi: false, alasanAkses: '', yakinBuang: null, mintaKe: null, alasan: '', hariC: null, hariP: 0, pilihG: null, catatanG: '', yakinWa: false, atur: null, aturKpi: null, bpgDraf: null, yakinBpg: null, bpgBuka: {}, cekG: null, pindah: { merk: '', dari: '', ke: '', kg: '', pengantar: '' }, lokasiPilih: null, sambungTeks: '', lsKb: null, usageKb: null, quotaKb: null, autoTanggal: null, lamaInfo: null, lamaBerkas: '', lamaDiunduh: false, yakinHemat: null,
     tb: { nama: '', peran: 'karyawan', pin: '', pin2: '' }, tbGanti: null, tbPinBaru: { pin: '', pin2: '' }, yakinTb: null, tbSibuk: false, tp: TP_DRAF_KOSONG(), ub: UB_DRAF_KOSONG(), to: TO_DRAF_KOSONG(), toSibuk: false, fotoBukti: null, sl: SL_DRAF_KOSONG(), slSibuk: false, hl: HL_DRAF_KOSONG(), hlCekYakin: null, rnAtur: null, rnCatat: null, sjSibuk: false, owBukaNyala: false, owSandi: '', owSibuk: false, owTolak: null, owAlasan: '', yakinOw: false, ruHari: '', ruSaring: '', ruBuka: null, ruAlasan: '', yakinRu: null, rsSaring: '', rsN: 40, nhVapid: '', nhSibuk: false, ntSibuk: false, ntInfo: null, lpSibuk: false, rtRinci: false, yakinRt: null, cuacaCari: '', cuacaHasil: [], cuacaSibuk: false, cuacaKabar: '' });   // T1-3: orang di tablet
   const K = buatKeadaan(awal());
-  const ISIAN = pasangIsian(K, awal, ['pindah', 'alasan', 'alasanAkses', 'atur', 'aturKpi', 'bpgDraf', 'tgsDraf', 'rnAtur', 'rnCatat', ['ptCatatan', (v) => !!String(v || '').trim()], ['cekG', (v) => !!(v && (Object.keys(v.cek || {}).length || String(v.catatan || '').trim()))], 'catatanG', 'akunPilih', 'namaAkun', ['namaBaru', (v) => !!String(v || '').trim()], 'tb', 'tbPinBaru', 'nhVapid', ['tp', (v) => !!(v && (String(v.nominal || '').trim() || String(v.teks || '').trim() || String(v.pesan || '').trim()))], ['ub', (v) => !!(v && (String(v.hargaPerKg || '').trim() || String(v.pemasok || '').trim()))], ['ruAlasan', (v) => !!String(v || '').trim() && !RU.RU_ALASAN.some((x) => x[1] === v)], 'kt', ['to', (v) => !!(v && String(v.catatan || '').trim())], ['sl', (v) => !!(v && (String(v.receh || '').trim() || Object.keys(v.lembar || {}).some((k) => Number(v.lembar[k]) > 0)))]], []);   // ruAlasan: hanya alasan yang DIKETIK (pil bawaan bukan isian)
+  const ISIAN = pasangIsian(K, awal, ['pindah', 'bs', 'alasan', 'alasanAkses', 'atur', 'aturKpi', 'bpgDraf', 'tgsDraf', 'rnAtur', 'rnCatat', ['ptCatatan', (v) => !!String(v || '').trim()], ['cekG', (v) => !!(v && (Object.keys(v.cek || {}).length || String(v.catatan || '').trim()))], 'catatanG', 'akunPilih', 'namaAkun', ['namaBaru', (v) => !!String(v || '').trim()], 'tb', 'tbPinBaru', 'nhVapid', ['tp', (v) => !!(v && (String(v.nominal || '').trim() || String(v.teks || '').trim() || String(v.pesan || '').trim()))], ['ub', (v) => !!(v && (String(v.hargaPerKg || '').trim() || String(v.pemasok || '').trim()))], ['ruAlasan', (v) => !!String(v || '').trim() && !RU.RU_ALASAN.some((x) => x[1] === v)], 'kt', ['to', (v) => !!(v && String(v.catatan || '').trim())], ['sl', (v) => !!(v && (String(v.receh || '').trim() || Object.keys(v.lembar || {}).some((k) => Number(v.lembar[k]) > 0)))]], []);   // ruAlasan: hanya alasan yang DIKETIK (pil bawaan bukan isian)
   const set = (p) => K.setel(p); const st = () => K.baca(); let tampil = false; let _kotor = true;   /* owner 29 Sep (lag): permintaan gambar saat tersembunyi cukup MENANDAI; saat dibuka digambar hanya kalau kotor */
   const kini = () => opsi.sekarang() || new Date();
   const waktu = () => { const d = kini(); return { tanggal: hariIniIso(d), jam: jamKini(d), kini: new Date().toISOString(), idUnik: () => Date.now() + Math.random() }; };
@@ -297,6 +299,14 @@ export function pasangLayarMenu(akar, opsi) {
     tbAktif: async ({ id, aktif }) => { await tulis(TB.tbSusunAktif(id, aktif === '1', waktu())); },
     ktPutar: async ({ id }) => { await tulis(S.susunPutarKabarToko(id, waktu())); },
     ktKetik: (v, el) => set({ kt: Object.assign({}, st().kt || {}, { [el.dataset.kolom]: String(v).slice(0, 5) }) }),
+    // owner 23 Des 2026 ("biar gua yang setel"): batas penjaga — uang laci, kasbon, batal nota (aturanToko/peran) + utang orang baru (aturanToko/pelanggan) di satu kiriman
+    bsKetik: (v, el) => set({ bs: Object.assign({}, st().bs || {}, { [el.dataset.kolom]: String(v).slice(0, 14) }) }),
+    bsSimpan: async () => { const d = st().bs || {}; const w = waktu(); const kini = S.ssBatasStaf(); const isi = {}; let berubah = false;
+      S.SS_BATAS_STAF.forEach((x) => { if (d[x.id] === undefined) return; isi[x.id] = d[x.id]; if (S.ssAngkaBatas(d[x.id]) !== kini[x.id]) berubah = true; });
+      const orang = d.orangBaru !== undefined && S.ssAngkaBatas(d.orangBaru) !== fkBatasBaru(); if (!berubah && !orang) return set({ bs: null, kabar: 'Tidak ada batas yang berubah', kabarAwas: false });
+      const A = berubah ? S.susunBatasStaf(isi, w) : null; if (A && A.tolak) return set({ kabar: A.tolak, kabarAwas: true });
+      const B = orang ? susunAturPelanggan({ batasOrangBaru: String(d.orangBaru).trim() || '0' }, w) : null; if (B && B.tolak) return set({ kabar: B.tolak, kabarAwas: true });
+      if (await tulis({ dokumen: (A ? A.dokumen : []).concat(B ? B.dokumen : []), patch: { kabar: 'Batas tersimpan — tablet memakainya sekarang juga', kabarAwas: false } })) set({ bs: null }); },
     ktSimpan: async () => { const k = st().kt || {}; if (await tulis(S.susunAturSistem('kabarToko', { jamBuka: k.jamBuka, jamTutup: k.jamTutup, telatMenit: k.telatMenit, menitPutus: k.menitPutus }, waktu()))) set({ kt: null }); },
     serahLaciPutar: async () => { await tulis(S.susunSerahLaci(!S.ssSerahLaci(), waktu())); },   // owner 3 Des 2026: serah terima laci bisa dimatikan (bawaan mati)
     hakTabletPutar: async ({ peran, hak }) => { await tulis(S.susunHakTablet(peran, hak, !S.ssHakTablet(peran, hak), waktu())); },   // owner 28 Nov 2026
@@ -672,7 +682,8 @@ export function pasangLayarMenu(akar, opsi) {
       <div style="display: flex; flex-direction: column; gap: 6px;" data-k="minta">${Q.menunggu.map((x) => h`<div class="pn-minta ${m && m.id === x.id ? 'aktif' : ''}" data-k="m-${x.id}" data-aksi="mintaKe" data-id="${x.id}"><div style="display: flex; justify-content: space-between; gap: 8px;"><b style="font-size: 12.5px;">${x.dari} · ${x.jam}</b><span class="n">${x.n ? RP(x.n) : ''}</span></div><div style="font-size: 12px;">${x.teks}</div><div class="k2">${x.modul} · ${x.namaTindakan}</div></div>`)}</div>
       ${m ? h`<div class="kartu" data-k="putus" style="gap: 6px;"><div class="k2">${m.saran}</div>${m.fotoId && m.tugasId ? gambarFotoBukti(s, m.tugasId) : ''}${m.jenis === 'serahLaci' ? gambarSerahSelisih(m) : ''}<input class="ketik-nama" type="text" placeholder="Alasan kalau menolak (wajib)" value="${s.alasan}" data-ketik="alasan"><div class="pn-dua"><div class="kaca-btn aktif emas" data-aksi="setujui">SETUJUI</div><div class="kaca-btn awas" data-aksi="tolak">tolak</div></div></div>` : ''}
       ${Q.menunggu.length ? h`<div class="kaca-btn" data-k="kecil" data-aksi="setujuiKecil">setujui semua yang kecil (≤ ${RP(Q.batas)}) · ${Q.kecil}</div>` : ''}
-      ${Q.riwayat.length ? h`<div class="kartu" data-k="riwayat" style="gap: 2px;"><div class="label">Keputusan sebelumnya</div>${Q.riwayat.map((x) => h`<div class="k2" data-k="r-${x.id}">${tanggalPendek(x.diputusTanggal)} · ${x.status.toUpperCase()}: ${x.teks} (${x.dari})${x.alasanTolak ? ' · ' + x.alasanTolak : ''}</div>`)}</div>` : ''}
+      ${gambarBatasStaf(s)}
+      ${Q.riwayat.length ? h`<div class="kartu" data-k="riwayat" style="gap: 2px;"><div class="label">Keputusan sebelumnya</div>${Q.riwayat.map((x) => h`<div class="k2" data-k="r-${x.id}">${tanggalPendek(x.diputusTanggal)} · ${x.dalamBatas ? 'DALAM BATAS' : x.status.toUpperCase()}: ${x.teks} (${x.dari})${x.alasanTolak ? ' · ' + x.alasanTolak : ''}</div>`)}</div>` : ''}
       ${pintuAtur('Atur batas setujui sekaligus, jatah nego & karung bekas gratis', 'sekaligus ≤ ' + RP(P.batasSekaligus) + ' · jatah nego Penjaga laci ' + P.jatahPenjagaLaci + '% · karyawan ' + P.jatahKaryawan + '% margin · karung bekas gratis ' + (P.karungGratisHarian > 0 ? P.karungGratisHarian + ' lembar/hari' : 'staf tidak boleh') + ' · sisa karung ≥ ' + String(P.sisaSetengahKg).replace('.', ',') + ' kg dijual ½ karung')}`; }
     const PR = S.SS_PERAN.find((p) => p.id === s.peran) || S.SS_PERAN[1];
     const A = S.ssAkun(); const ownerKini = !opsi.akun || !opsi.akun() || opsi.akun().jenis === 'owner';
@@ -730,6 +741,17 @@ export function pasangLayarMenu(akar, opsi) {
   // owner 28 Nov 2026 (tablet saat owner pergi): HAK TABLET PER PERAN — owner mengizinkan apa saja yang boleh dikerjakan tiap peran di tablet. Semua yang mengubah
   // sesuatu tetap USUL yang berlaku sesudah owner setujui. Angka & kalimat dari sistem-logika (SS_HAK_TABLET, ssHakTablet, susunHakTablet).
   // owner 28 Nov 2026 (rules v27): KABAR KE HP OWNER saat owner pergi — saklar per kabar + jam toko (dipakai fungsi server periksaToko)
+  // owner 23 Des 2026: kartu BATAS PENJAGA — satu kotak per batas, kosong = selalu tanya owner; artinya ditulis di bawah kotaknya sambil diketik
+  function gambarBatasStaf(s) {
+    const B = S.ssBatasStaf(); const d = s.bs || {}; const kotak = (id, nama, satuan, kini, arti) => { const v = d[id] !== undefined ? d[id] : kini > 0 ? ANGKA(kini) : ''; const n = S.ssAngkaBatas(v);
+      return h`<div data-k="bs-${id}"><div class="ket" style="font-weight: 600;">${nama}${satuan === 'menit' ? ' (menit)' : ' (Rp)'}</div><input class="ketik-nama" type="text" inputmode="numeric" value="${v}" placeholder="kosong = selalu tanya lu" data-ketik="bsKetik" data-kolom="${id}" autocomplete="off">
+        <div class="k2 ${n === null ? 'awas-teks' : ''}" data-k="bsa-${id}">${n === null ? 'Tulis angkanya saja, mis. ' + (satuan === 'menit' ? '5' : '50.000') : arti(n, v)}</div></div>`; };
+    return h`<div class="kartu" data-k="batas-staf" style="gap: 10px;"><div class="label">Batas penjaga · lu yang setel</div>
+      ${S.SS_BATAS_STAF.map((x) => kotak(x.id, x.nama, x.satuan, B[x.id], (n) => S.ssArtiBatas(x.id, n)))}
+      ${kotak('orangBaru', 'Utang orang baru', 'rupiah', fkBatasBaru(), (n) => plArtiBatasBaru(String(n)))}
+      ${s.bs ? h`<div class="kaca-btn aktif emas" data-aksi="bsSimpan" data-k="bs-simpan">SIMPAN BATAS</div>` : ''}
+      <div class="k2">Lewat batas = penjaga menunggu jawaban lu, dan HP lu berbunyi. Upah bongkar & bayar pemasok tidak ikut batas ini, tetap lu yang menyetujui.</div></div>`;
+  }
   function gambarKabarToko(s) {
     const K = S.ssKabarToko(); const d = Object.assign({ jamBuka: K.jamBuka, telatMenit: String(K.telatMenit), jamTutup: K.jamTutup, menitPutus: String(K.menitPutus) }, s.kt || {});
     const isian = (kolom, judul, ph) => h`<div><div class="ket">${judul}</div><input class="ketik-nama" type="text" inputmode="numeric" maxlength="5" value="${d[kolom]}" placeholder="${ph}" data-ketik="ktKetik" data-kolom="${kolom}" data-k="kt-${kolom}"></div>`;

@@ -43,9 +43,9 @@ BLOK_WAJIB = {  # koleksi → baris create (dan update bila dinilai) yang dimode
     'utangPemasokMutasi': ["allow create: if (owner() && upBaru()) || (owner() && pintuTulis('utangPemasokMutasi', id, bulanUP(request.resource.data)));", "allow update: if owner() && upUbah();"],
     # v33 (owner 19 Des 2026): + mutasi retur nota bon dari Penjaga laci (stafReturBon) — tetap lewat tglStaf
     'piutangMutasi': ["allow create: if (owner() && tglBaru('tanggal')) || " + PINTU % 'piutangMutasi' + " || (stafBuatTipe(['ben', 'karyawan'], 'bayar') && tglStaf('tanggal')) || (stafReturBon(['ben']) && tglStaf('tanggal'));"],
-    'kasbonMutasi': ["allow create: if (owner() && tglBaru('tanggal')) || " + PINTU % 'kasbonMutasi' + ";"],
+    'kasbonMutasi': ["allow create: if (owner() && tglBaru('tanggal')) || " + PINTU % 'kasbonMutasi' + " || (stafKasbonBatas(['ben', 'karyawan']) && tglStaf('tanggal'));"],
     'utangOwnerMutasi': ["allow create: if (owner() && tglBaru('tanggal')) || " + PINTU % 'utangOwnerMutasi' + ";"],
-    'pengeluaranHarian': ["allow create: if (owner() && tglBaru('tanggal')) || " + PINTU % 'pengeluaranHarian' + ";"],
+    'pengeluaranHarian': ["allow create: if (owner() && tglBaru('tanggal')) || " + PINTU % 'pengeluaranHarian' + " || (stafUangBatas(['ben', 'karyawan']) && tglStaf('tanggal'));"],
 }
 
 

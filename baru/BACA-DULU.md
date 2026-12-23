@@ -5656,7 +5656,7 @@ tetap; `karyawan` TIDAK diganti (nama golongan). Tidak ada hak yang bertambah at
 - **Rules v33** (`firestore.rules`, pembanding `firestore.rules.v32`): tiga fungsi baru `stafBuatRetur`, `stafKarantinaRetur`, `stafReturBon` (tepat sesudah
   `stafBuatJual`) dan tiga sambungan create (retur, karantina — `allow write` dipecah, update & delete owner —, piutangMutasi). `returId` diterima angka > 0
   (id retur aplikasi = `Date.now() + Math.random()`) atau teks terisi. Uji server: `docs/uji-rules-v33.md` (5 kasus Wajib owner memakai UID tablet asli).
-  Fase 3 peran bernama jabatan (membuang `'ben'`) pindah ke v34.
+  Fase 3 peran bernama jabatan (membuang `'ben'`) pindah ke v34, lalu ke v35 (v34 dipakai batas penjaga).
 - **Aplikasi:** `akses.js` — `BUAT_STAF.retur/karantina = ['penjagaLaci']`, `SERVER_BUKA.retur`, `returStafSah` / `returBonSah` (cermin rules), tindakan `retur`
   di `tindakanKiriman` (mutasi tipe `retur` bukan terima bon). `sistem-logika.js` — kisi SS2 baris **Retur barang dari nota** (bawaan Penjaga laci `sendiri`,
   karyawan `tidak`; owner bisa memutarnya di Menu › Toko ini › Peran & persetujuan). `jual.js` — ketuk nota di jalur Retur / Riwayat lewat `tombolAkun(akun,
@@ -5666,3 +5666,22 @@ tetap; `karyawan` TIDAK diganti (nama golongan). Tidak ada hak yang bertambah at
 - **Uji:** `periksa_rules.py` (model 27 kasus ★RT, beda v32 = 6 kasus, semua kasus lama v7–v32 sama hasilnya; kontrol sabotase v33), `uji_akses_baru.py` (retur
   nota bon, retur tunai + karantina, kisi diputar owner, tanpa nota, karyawan), `uji_rules_emulator.py` bagian V33 (runner), `uji_dokumen_sisa.py` (sidik v33 di
   prosedur pulih darurat). Tutorial tablet Penjaga laci (kartu 13 di `_privat/`) diganti sesudah v33 terbit.
+
+## Batas penjaga & batas utang orang baru (keputusan owner 23 Des 2026; cabang `fitur/batas-ben`; RULES v34)
+- **Keputusan owner:** "Ya, pakai batas … orang baru harus diisi namanya, dan ada batasan. Biar gua yang setel. dan gua diberi tahu kalo melewati batas." Semua angka
+  milik owner; kosong / 0 = **selalu tanya owner** (cara lama). Aplikasi tidak pernah mengisi angkanya.
+- **Setelan** (Menu › Toko ini › Peran & persetujuan › tab Persetujuan › kartu **Batas penjaga**): `aturanToko/peran.batasStaf = { sekali, sehari, kasbon, batalMenit }`
+  (`sistem-logika.js` `SS_BATAS_STAF`, `ssBatasStaf`, `susunBatasStaf`) dan batas utang orang baru di setelan pelanggan `batasOrangBaru` (`faktur-logika.js` `fkBatasBaru`).
+- **Uang laci & kasbon** (`titipan-logika.js` `tpSusunLangsung`): dalam batas → persetujuan `disetujui` + `dalamBatas: true` dan dokumen uangnya di SATU kiriman, nominal
+  sama; tidak masuk daftar tunggu. Uang laci (belanja toko + untuk karyawan) dibatasi sekali ambil dan sehari; kasbon dibatasi per orang sehari. Lewat batas → tablet
+  memilih "ambil sisanya" atau "tanya owner" (`tungguIzin: true`): uangnya BELUM diambil, bertanggal saat owner menyetujui, dan notifikasi HP owner berjudul LEWAT BATAS.
+  Bayar bon pemasok dan upah bongkar selalu lewat owner.
+- **Batal nota** (`batal-nota-logika.js` `bnStaf`, `bnStafSusun`, `bnSusunMinta`): Penjaga laci membatalkan sendiri hanya nota tunai / QRIS buatan tablet itu, dalam
+  `batalMenit`, laci belum dihitung / diserahkan sesudahnya, dan muat satu kiriman; owner dikabari di kiriman yang sama (`kabarToko` jenis `batalNota`). Selain itu
+  persetujuan `batalNota`; owner menyetujui = nota batal di kiriman yang sama (`ssPasangBatalNota`).
+- **Siapa menagih apa:** server (rules v34) menagih batas sekali ambil, batas kasbon sekali catat, pemilik nota, cara bayar, dan umur nota ≤ 24 jam. Jumlah **sehari**, jumlah
+  kasbon per orang, dan menit batal ditagih penjaga kiriman aplikasi (`akses.js`), karena rules tidak bisa menjumlah dokumen.
+- **Urutan terbit:** Playground & Publish v34 DULU, baru kode digabung. Fungsi notifikasi (`functions/pesan.js`) dipasang owner lewat `functions/pasang.sh`; sebelum
+  dipasang, yang lewat batas tetap berbunyi dengan judul lama "Titipan uang keluar".
+- **Uji:** `uji_batas_penjaga.py` (jalur kirim asli + model rules; `--kontrol`), `periksa_rules.py` ★BT1–41, `uji_rules_emulator.py` bagian V34 (runner),
+  `uji_faktur.py` & `uji_bon_eceran.py` (batas orang baru).

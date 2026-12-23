@@ -214,4 +214,4 @@ main.layar-menu.masuk > header, main.layar-menu.masuk > .mn-gulir > .jalur, main
 .layar-menu [data-k="hl-kartu"] > [data-k^="hl-timbang"], .layar-menu [data-k="hl-kartu"] > [data-k^="hl-cek"], .layar-menu [data-k="hl-kartu"] > [data-k^="hl-aman"],
 .layar-menu [data-k="hl-kartu"] > [data-k="hl-catatan"] { display: flex; flex-direction: column; gap: 6px; border-top: 1px solid var(--garis); padding-top: 10px; margin-top: 2px; }
 .layar-menu [data-k="hl-pecahan"], .layar-menu [data-k="sl-pecahan"] { display: flex; flex-direction: column; }
-
+.layar-menu .awas-teks { color: var(--awas); }   /* owner 23 Des 2026: isian batas penjaga yang tidak jelas */

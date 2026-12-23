@@ -115,6 +115,7 @@ export function fkBatasOwner(nama) { const c = fkKartu(nama); return c ? fkRupia
 export function fkInfoKredit(nama) {
   const info = kreditLintas(infoKreditPelanggan(nama), nama); if (!info || !info.ada) return info;
   const B = fkBatasOwner(nama);
+  if (B === null) { const BR = fkBatasBaru(); if (BR > 0 && fkOrangBaru(nama, info)) return Object.assign({}, info, { batas: BR, sumber: 'baru' }); }
   return B === null ? Object.assign({}, info, { sumber: 'rumus' }) : Object.assign({}, info, { batas: B, sumber: 'owner', terdaftar: true });
 }
 /** PBP-8 (sisa bug 4 Des): gerbang kasir (kunciKr1 → fkInfoKredit) menganggap orang ini TERDAFTAR? = kartunya berisi ciri / catatan / arah (mesin
@@ -133,7 +134,21 @@ export function fkPetaTerdaftar(daftar) {
     if (!T[k] && catatanPelangganBerisi(c)) T[k] = true; });
   return T;
 }
-export const fkSumberBatas = (i) => (i && i.sumber === 'owner' ? 'angka owner' : '2× rata belanja bulanan');
+export const fkSumberBatas = (i) => (i && i.sumber === 'owner' ? 'angka owner' : i && i.sumber === 'baru' ? 'batas orang baru' : '2× rata belanja bulanan');
+// ---------- BATAS ORANG BARU (owner 23 Des 2026): "orang baru harus diisi namanya, dan ada batasan. Biar gua yang setel, dan gua diberi tahu kalau melewati batas" ----------
+// Angka = aturanToko/pelanggan.batasOrangBaru (Pelanggan › Atur); belum diatur / 0 = mati → gerbang lama apa adanya (orang baru ditolak sampai ada izin owner).
+// Orang baru = batas di kartunya belum diisi owner DAN (kartunya kosong, ATAU belum lolos syarat bon, ATAU batas rumusnya belum terbentuk). Sampai angka itu kasir
+// boleh mencatat bonnya; lewat = pintu izin owner yang sama (permintaan 'kredit' → kabar di HP owner). Bon dihentikan & stop bon tetap menahan lebih dulu.
+export const FK_BARU_MAKS = 50000000;       // penjaga salah ketik, bukan kebijakan
+export function fkBatasBaru() { const a = fkAturMentah(); const v = a ? a.batasOrangBaru : null; const n = v === undefined || v === null || String(v).trim() === '' ? 0 : Number(v); return Number.isInteger(n) && n >= 0 && n <= FK_BARU_MAKS ? n : 0; }
+export function fkOrangBaru(nama, info) { return !info.terdaftar || !(info.batas > 0) || !!fkSyaratBon(nama, hariIniIso(new Date(Date.now()))); }
+/** Nama orang baru harus nama sungguhan: sesudah sapaan / sebutan umum dibuang masih ada ≥ 2 huruf ("Bu Sri" sah; "Ibu", "pak", "orang baru", "Bu A", "0812" tidak) — kalau
+ *  tidak, bonnya tidak bisa ditagih. null = sah. */
+const FK_BUKAN_NAMA = ['ibu', 'bapak', 'pak', 'bu', 'mas', 'mbak', 'bang', 'orang', 'pembeli', 'pelanggan', 'baru', 'tanpa', 'nama', 'warung', 'toko', 'test', 'tes'];
+export function fkTolakNamaBaru(nama) {
+  const inti = String(nama || '').trim().toLowerCase().split(/\s+/).filter((k) => FK_BUKAN_NAMA.indexOf(k) < 0).join(''); const huruf = (inti.match(/\p{L}/gu) || []).length;
+  return huruf < 2 ? 'Isi nama orangnya yang jelas dulu (mis. "Bu Sari warung") — "' + String(nama || '').trim() + '" tidak bisa ditagih nanti' : null;
+}
 /** Pelanggan usaha = punya tingkat harga (B1, aturanToko/hargaTingkat.orang). */
 export function fkUsaha(nama) { return !!htTingkatOrang(nama); }
 

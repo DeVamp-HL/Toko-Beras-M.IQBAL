@@ -9,7 +9,7 @@ import { RP, tanggalPendek } from '../inti/format.js';
 import { tpTeks, TP_TINDAKAN, TP_PESAN, TP_KABAR, TP_BATAS } from './titipan-logika.js';
 
 export const KB_JUDUL = { uangKeluar: 'Titipan uang keluar', pesan: 'Pesan dari tablet', barangMasuk: 'Barang masuk dari tablet', hitungLaci: 'Hitungan laci dari tablet', nego: 'Minta nego harga', hargaPelanggan: 'Usul harga pelanggan', kredit: 'Minta bon lewat batas kredit', pesanOwner: 'Pesan dari owner',
-  hargaJual: 'Usul harga jual dari tablet', belanja: 'Daftar belanja dari tablet', kabarToko: 'Kabar toko', tugasSelesai: 'Tugas selesai', tugasOwner: 'Tugas dari owner' };   // owner 28 Nov 2026 (rules v27)
+  hargaJual: 'Usul harga jual dari tablet', belanja: 'Daftar belanja dari tablet', kabarToko: 'Kabar toko', tugasSelesai: 'Tugas selesai', tugasOwner: 'Tugas dari owner', batalNota: 'Minta batalkan nota' };   // owner 28 Nov 2026 (rules v27)
 // owner 23 Nov 2026 ("gimana gua kirim pesan lewat mac/HP ke tablet?"): PESAN OWNER KE TABLET — dokumen persetujuan bertindakan 'pesanOwner', status
 // 'terkirim' (BUKAN 'menunggu': tidak masuk daftar menunggu owner, tidak memicu push ke HP owner, tidak ikut papan Persetujuan). Rules tetap v17: owner
 // menulis persetujuan, akun tablet (ben/karyawan) membacanya. Tablet tidak bisa menandai dibaca di server (update = owner) — "sudah dibuka" dicatat
@@ -80,7 +80,7 @@ const uidPeminta = (m) => String(m.mintaUid || m.negoUid || m.usulUid || '');
 /** Isi satu permintaan untuk kabar (tanpa kolom yang tidak ada). */
 export function kbIsi(m) {
   const dari = m.dari ? m.dari + ': ' : '';
-  if (m.tindakan === TP_TINDAKAN) return dari + tpTeks(m);
+  if (m.tindakan === TP_TINDAKAN) return dari + (m.tungguIzin === true ? 'LEWAT BATAS, tunggu izin lu · ' : '') + tpTeks(m);   // owner 23 Des 2026: "gua diberi tahu kalo melewati batas"
   if (m.tindakan === TP_PESAN || m.tindakan === TP_KABAR || m.tindakan === KB_PESAN_OWNER) return dari + String(m.teks || '').replace(/\s+/g, ' ').slice(0, 120);
   // owner 22 Nov 2026 (paket ④): hitungan laci — jumlah dihitung & yang dipindah ke brankas (tanpa selisih: tablet hitung buta, owner melihatnya di Tutup hari)
   if (m.tindakan === 'hitungLaci') return dari + 'laci ' + tanggalPendek(m.tanggal || '') + ' dihitung ' + RP(Math.round(Number(m.hitung) || 0)) + (Number(m.amankan) ? ' · ' + RP(Math.round(Number(m.amankan))) + ' ke brankas' : '');

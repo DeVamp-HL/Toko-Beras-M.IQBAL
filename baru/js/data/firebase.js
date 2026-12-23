@@ -579,7 +579,7 @@ export async function tulisBerkas(daftar, hapus, opsi) {
   // create atau update ditentukan dari cache (dokumen sudah ada?) — sama dengan cara server menilai set()
   const isi = daftar.map(({ koleksi, data }) => { const lama = dokDiCache(koleksi, data.id); return { koleksi, data, ada: !!lama, lama }; });
   const H = hapus || [];
-  if (!owner) { const p = periksaKiriman(akun, isi, H, _sumberHak(), new Date()); if (p.tolak) return { gagal: true, pesan: p.tolak }; }   // pasti ditolak rules → tidak dikirim
+  if (!owner) { const p = periksaKiriman(akun, isi, H.map((x) => ({ koleksi: x.koleksi, id: x.id, lama: dokDiCache(x.koleksi, x.id) })), _sumberHak(), new Date()); if (p.tolak) return { gagal: true, pesan: p.tolak }; }   // pasti ditolak rules → tidak dikirim
   const b = writeBatch(db); const ditulis = [];
   isi.forEach((x) => {
     // 25c: katalog kasir apa adanya — tanpa atribusi & jejak · rules v23 (owner 26 Nov 2026): ringkasan cek bon (bonPublik) DIBACA TANPA LOGIN — nama, uid,
@@ -606,15 +606,16 @@ export async function tulisBerkas(daftar, hapus, opsi) {
   // owner 7 Okt: tiap hapus koleksi hemat + BATU NISAN di batch yang SAMA (kabar hapus untuk perangkat yang hemat baca) — hanya sesudah aturan v7 terbukti,
   // dan hanya kalau batch tetap muat (≤ 490 tulisan; batas Firestore 500): tidak muat = hapus seperti dulu, nisannya ditulis pendeteksi harian
   const pakaiNisan = _hematNyala && _nisanSah && isi.length * 2 + H.length * 2 + 1 + H.filter((x) => hbHemat(x.koleksi)).length <= 490;
-  H.forEach((x) => {   // hanya owner sampai di sini (periksaKiriman menolak hapus bukan-owner)
+  H.forEach((x) => {   // bukan-owner sampai di sini hanya kantong nota yang dibatalkan dalam batas (periksaKiriman, rules v34)
     b.delete(doc(db, x.koleksi, String(x.id)));
+    if (!owner) return;   // staf: kantong yang dicabut disebut di SATU baris jejak kirimannya; batu nisan & jejak per hapus = owner
     if (pakaiNisan && hbHemat(x.koleksi)) b.set(doc(db, HB_KOLEKSI_NISAN, nisanId(x.koleksi, x.id)), nisanDok(x.koleksi, x.id, akun.uid));
     if (_hemat) _hemat.catatHapus(x.koleksi, x.id);
     const log = { id: idUnik(), pada: k.kini, aksi: 'hapus', koleksi: x.koleksi, idDok: String(x.id), oleh: akun.nama, olehUid: akun.uid, perangkat: k.perangkat, ringkas: String((opsi && opsi.jejakHapus) || 'dihapus').slice(0, 200) };
     const lamaH = dokDiCache(x.koleksi, x.id); if (lamaH && JEJAK_NILAI_LAMA[jejakKunci(x.koleksi, x.id)]) log.lama = lamaH;   // K6: yang dihapus tetap terbaca di jejak
     b.set(doc(db, KOLEKSI_LOG, String(log.id)), log);
   });
-  if (!owner) { const log = jejakKiriman(akun, ditulis, Object.assign({ idJejak: idUnik() }, k)); b.set(doc(db, KOLEKSI_LOG, String(log.id)), log); }   // SATU baris per kiriman, memuat daftar dokumennya
+  if (!owner) { const log = jejakKiriman(akun, ditulis, Object.assign({ idJejak: idUnik() }, k), H); b.set(doc(db, KOLEKSI_LOG, String(log.id)), log); }   // SATU baris per kiriman, memuat daftar dokumennya
   // salinan antre SEBELUM dikirim; penuh = tidak dikirim (tidak ada salinan lama yang dibuang) · DL-3: daftar hapus ikut disalin (tulis ulang owner mengirimnya lagi)
   // DL-2: akunTablet = nama AKUN tablet saat orang jaga ber-PIN (akunNama = orangnya) — kartu Antrean kirim menyebut akun yang harus masuk lagi
   const idKiriman = idKirimanBaru(); const s0 = antre.tambah({ id: idKiriman, pada: k.kini, akunUid: akun.uid, akunNama: akun.nama, akunTablet: akun.operatorId ? String(akun.akunNama || '') : '', peran: akun.peran, dokumen: ditulis, hapus: H.map((x) => ({ koleksi: x.koleksi, id: String(x.id) })) });
