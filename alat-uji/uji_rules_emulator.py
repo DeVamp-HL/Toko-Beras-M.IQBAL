@@ -274,9 +274,9 @@ KONTROL_V28 = [
 KONTROL_V27 = [
     ('foto nota dibaca Penjaga laci tanpa tanda hak', [("function hakDari(a, k) { return a.aktif == true && peranTermasuk(a.peran, ['ben']) && a.get(k, false) == true; }", "function hakDari(a, k) { return a.aktif == true && peranTermasuk(a.peran, ['ben']); }")], ['★TP28']),
     ('karyawan bertanda ikut membaca foto nota', [("function hakDari(a, k) { return a.aktif == true && peranTermasuk(a.peran, ['ben']) && a.get(k, false) == true; }", "function hakDari(a, k) { return a.aktif == true && a.get(k, false) == true; }")], ['★TP29']),
-    ('usul tablet langsung "disetujui"', [("in ['hargaJual', 'belanja', 'kabarToko', 'tugasSelesai'] && d.get('status', '') == 'menunggu'", "in ['hargaJual', 'belanja', 'kabarToko', 'tugasSelesai']")], ['★TP8']),
-    ('usul tablet bertindakan bebas', [("d.get('tindakan', '') in ['hargaJual', 'belanja', 'kabarToko', 'tugasSelesai']", "d.get('tindakan', '') is string")], ['★TP11']),
-    ('usul tablet tidak dibuka', [(" || stafUsulTablet(['ben', 'karyawan']);", ";")], ['★TP4']),
+    ('usul tablet langsung "disetujui"', [("in ['hargaJual', 'belanja', 'kabarToko', 'tugasSelesai', 'batalNota'] && d.get('status', '') == 'menunggu'", "in ['hargaJual', 'belanja', 'kabarToko', 'tugasSelesai', 'batalNota']")], ['★TP8']),
+    ('usul tablet bertindakan bebas', [("d.get('tindakan', '') in ['hargaJual', 'belanja', 'kabarToko', 'tugasSelesai', 'batalNota']", "d.get('tindakan', '') is string")], ['★TP11']),
+    ('usul tablet tidak dibuka', [(" || stafUsulTablet(['ben', 'karyawan']) ||", " ||")], ['★TP4']),
     ('absen jaga tanpa batas kolom', [("        && d.keys().hasOnly(['id', 'tanggal', 'jam', 'pada', 'nama', 'peran', 'orangId',", "        && true || d.keys().hasOnly(['id', 'tanggal', 'jam', 'pada', 'nama', 'peran', 'orangId',")], ['★TP17']),
     ('absen jaga dibaca staf', [("    match /jagaLog/{id} {\n      allow read: if owner();", "    match /jagaLog/{id} {\n      allow read: if owner() || staf(['ben', 'karyawan']);")], ['★TP20']),
     ('foto bukti dibaca staf', [("    match /fotoBukti/{id} {\n      allow read: if owner();", "    match /fotoBukti/{id} {\n      allow read: if owner() || staf(['ben', 'karyawan']);")], ['★TP25']),
@@ -315,7 +315,7 @@ KONTROL_V24 = [
     ('janji tanpa batas kolom', [(" && d.diff(resource.data).affectedKeys().hasOnly(['janjiTanggal', 'janjiRiwayat', 'diubahOleh', 'diubahOlehUid', 'diubahPerangkat', 'diubahPada']);", ";")], ['★I9']),
     ('janji untuk pesanan yang sudah batal', [(" && resource.data.get('status', '') == 'menunggu'\n", "\n")], ['★I11']),
     ('janji berbentuk bebas', [(" && d.janjiTanggal.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')", "")], ['★I12']),
-    ('janji atas nama siapa saja', [(" && d.get('diubahOlehUid', '') == request.auth.uid", "")], ['★I13']),
+    ('janji atas nama siapa saja', [(" && d.get('diubahOlehUid', '') == request.auth.uid && resource.data.get('status', '') == 'menunggu'", " && resource.data.get('status', '') == 'menunggu'")], ['★I13']),
     ('riwayat janji tanpa batas', [(" && d.janjiRiwayat.size() <= 30", "")], ['★I15']),
     ('janji boleh membawa cap jam server (capServer)', [("hasOnly(['janjiTanggal', 'janjiRiwayat', 'diubahOleh', 'diubahOlehUid', 'diubahPerangkat', 'diubahPada'])", "hasOnly(['janjiTanggal', 'janjiRiwayat', 'diubahOleh', 'diubahOlehUid', 'diubahPerangkat', 'diubahPada', 'capServer'])")], ['★I20']),
 ]
@@ -2024,6 +2024,16 @@ def periksa(rules=None, dok=None, html=None):
             Mx = RM.Rules(rusak(R, ganti)); diam = [s for s in sasaran if nilai_model(Mx, per34[s]).boleh == per34[s][8]]
             c.append(('kontrol v34 "%s": jangkar tepat 1× & model membalik %s' % (nama, ', '.join(sasaran)), not diam, {'diam': diam}))
     except Exception as e: c.append(('model v34 (KASUS_V34)', False, str(e)[:300]))
+    # Kontrol v18–v27 & v33 dulu cuma dijalankan runner: jangkar yang basi karena rules berubah baru ketahuan sesudah push (PR #274, 24 Des 2026). Di sini tanpa emulator.
+    Mkini = RM.Rules(R)
+    for v in (18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 33):
+        perv = {K[0]: K for K in getattr(P, 'KASUS_V%d' % v)}; masalah = {}
+        for nama, ganti, sasaran in globals()['KONTROL_V%d' % v]:
+            try:
+                Mx = RM.Rules(rusak(R, ganti)); diam = [s for s in sasaran if nilai_model(Mx, perv[s]).boleh == nilai_model(Mkini, perv[s]).boleh]
+                if diam: masalah[nama] = diam
+            except Exception as e: masalah[nama] = str(e)[:160]
+        c.append(('kontrol v%d: %d jangkar tepat 1× & model membalik sasarannya' % (v, len(globals()['KONTROL_V%d' % v])), not masalah, masalah))
     # V28 (K34, owner 2 Des 2026): model atas v28 = kolom wajib KASUS_V28; atas firestore.rules.v27 berbeda tepat BEDA_V27; kontrol V28 (jangkar tepat 1×) membalik sasarannya
     try:
         M28, M27lama = RM.Rules(R), RM.Rules(baca('firestore.rules.v27'))
