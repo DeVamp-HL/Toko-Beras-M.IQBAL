@@ -1135,6 +1135,8 @@ baru/
                         2026 atas izin owner ("boleh mesin"); sidik tetap 26/26 & 91/91
   js/layar/jual-logika.js   logika Jual tanpa DOM (diuji di jsc); wadah-jual-logika.js (wadah dijual, harga jual wadah), struk-logika.js (struk kertas/WA + aturan otomatis)
   js/layar/jual.js          gambar & ketukan
+  js/layar/toko-jualan.js, toko-jualan-logika.js, toko-gambar.js, css/toko-jualan.css   layar Jualan tablet bergambar ("layar = toko", owner 24 Des 2026): pembungkus
+                        layar Jual — halaman & ketukan, hitungan tanpa DOM, gambar SVG; mesin nota tetap jual.js + jual-logika.js. Saklar owner, bawaan mati
   js/layar/wadah-panel.js   panel isi ulang wadah bersama Jual & Stok (takar demi takar sejak putaran 8; 39: tiga ketukan, kepala buku, pita tandai; 3c: blok sisa buku)
   js/layar/sisa-buku-logika.js   sisa buku karung (< 1 karung) → taruh di belakang wadah / tuang ke wadah literan, lalu bisa diarsipkan (owner 8 Des 2026, 3c), tanpa DOM
   js/layar/stok-logika.js, stok-catat-logika.js (ST1/ST3), stok-adukan-logika.js (ST2), stok-karantina-logika.js, stok-kantong-logika.js (ST4), stok-tempat-logika.js (ST5), stok-hpp-logika.js (ST6)   logika Stok tanpa DOM
@@ -5685,3 +5687,25 @@ tetap; `karyawan` TIDAK diganti (nama golongan). Tidak ada hak yang bertambah at
   dipasang, yang lewat batas tetap berbunyi dengan judul lama "Titipan uang keluar".
 - **Uji:** `uji_batas_penjaga.py` (jalur kirim asli + model rules; `--kontrol`), `periksa_rules.py` ★BT1–41, `uji_rules_emulator.py` bagian V34 (runner),
   `uji_faktur.py` & `uji_bon_eceran.py` (batas orang baru).
+
+## Layar Jualan tablet bergambar (owner 23–24 Des 2026: "layar = toko"; cabang `fitur/layar-jualan-tablet`)
+- **Kenapa:** tampilan tablet lama terlalu rumit untuk orang yang jaga. Layar ini satu pertanyaan per halaman, tombol besar bergambar, dan harus bisa diselesaikan
+  sendiri waktu owner tidak di toko: setiap halaman punya jalan yang bisa ditempuh yang jaga; "tanya owner" = kabar, bukan panggilan.
+- **Menyalakan:** Menu › Toko ini › Peran & persetujuan › tab Orang di tablet › **Layar Jualan bergambar** (`aturanToko/peran.layarToko`, bawaan **mati**). Hanya untuk akun aktif
+  bukan-owner di layar mendatar (lebar ≥ 900, tinggi PERANGKAT ≥ 540 supaya papan ketik Android tidak mengganti layar); layar lain dan akun owner tetap memakai tampilan Jual lama.
+- **Pembungkus, bukan mesin kedua:** `toko-jualan.js` memanggil `masukkan`, `hitungTagihan`, `terapkanNego`, `gantiPelanggan`, `parkir`, `catatNota`, `mintaKredit`, `bnYa`
+  milik layar Jual. Keadaannya satu kunci `tj` di keadaan Jual, jadi belanjaan sama di dua tampilan. Pekerjaan yang belum punya halaman (Nota tadi, Balikin beras) membuka
+  tampilan lama. Ambil uang laci & Tutup toko langsung ke kartunya di Menu, Kabari owner membuka obrolan lonceng. Di semua layar lain ada tombol besar
+  "← Kembali jualan" (`#pulangToko`), tampil hanya saat saklarnya nyala.
+- **Nama pembeli** (tombol di halaman uang): untuk nota tunai / QRIS, supaya harga pelanggan, cap, dan riwayat belanjanya ikut. Boleh dilewati.
+- **Isi toko** (`tjSusun`): delapan kotak depan = urutan Atur wadah owner; tiga karung terbuka = literan tanpa wadah yang paling laku; karung & bungkusan = yang ada stoknya,
+  urut laku 14 hari. Kotak habis tetap tampil bertulisan HABIS dan mengarah ke Isi wadah.
+- **Minta murah** (`tjMurah`, `tjBagiPotongan`): pilihan potongan hanya yang muat di jatah nego yang jaga; dicatat sebagai nego `jatah` dengan harga baris pas. Modal dan batas
+  tidak pernah ditulis di layar. Menambah barang mengembalikan harga ke katalog.
+- **Ngutang** (`putusBon`): satu pertanyaan dengan mesin nota. Dalam batas → langsung tercatat; lewat batas → sebut uang yang harus ditambah, atau tanya owner (belanjaan
+  diparkir, pembeli lain dilayani, tanda "Owner sudah jawab" muncul di atas).
+- **Salah, batalkan:** aturan Batas penjaga (menit dari owner). Yang dilaporkan = keadaan notanya sesudah ketukan, bukan tombol yang ditekan.
+- **Mencoba di komputer:** `?cadangan=…&toko=1&sebagai=penjagaLaci` (dua parameter terakhir hanya berlaku bersama `?cadangan=`, tulisannya simulasi).
+- **Ukuran CPad = 1097 × 602 titik CSS** (aturan `max-height: 680px`): SELESAI & "Jumlah lain" harus utuh; yang menyusut lalu digulir hanya daftar barang di struk.
+- **Uji:** `uji_toko_jualan.py` (layar asli diketuk di jsc tanpa peramban; `--kontrol`). Blok P membandingkan nota yang sama dari layar ini dan layar lama:
+  dokumen yang dikirim harus sama persis selain nomor & jam.

@@ -109,6 +109,8 @@ html.tanpa-gerak .layar-stok .iso-toko .lantai-zona { transition: none; }
 html.tanpa-gerak .layar-stok .ak-baris, html.tanpa-gerak .layar-stok .pita-tandai { animation: none; }
 html.tanpa-gerak .layar-stok .lbp-baris { animation: none; }
 html.tanpa-gerak .layar-stok .sm-baris { animation: none; }
+/* toko-jualan.css */
+html.tanpa-gerak .tj, html.tanpa-gerak .tj *, html.tanpa-gerak .tj *::before { animation: none !important; transition: none !important; }
 /* uang.css */
 html.tanpa-gerak .layar-uang .cw-baris.pegas { animation: none; }
 html.tanpa-gerak .layar-uang section, html.tanpa-gerak .layar-uang .kartu, html.tanpa-gerak .layar-uang .ug-baris.baru { animation: none; }

@@ -58,6 +58,7 @@ import { buatPanelPesanan } from './pesanan-panel.js';
 import * as RW from './riwayat-logika.js';   // riwayat penjualan (owner 28 Sep): Jual › tab Riwayat   // 25c: saring rak per jenis beras (owner 27 Sep)
 // B2 (owner 8 Des 2026): nama pembeli digambar dengan nama TAMPIL-nya; nilai yang dikirim ke logika tetap nama tercatat
 import { ntTampil } from './nama-tampil-logika.js';
+import { buatTokoJualan } from './toko-jualan.js';   // owner 23–24 Des 2026: layar Jualan tablet "layar = toko" — pembungkus bergambar di atas mesin nota yang sama
 
 const IKON = {
   gelap: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>',
@@ -267,7 +268,7 @@ export function pasangLayarJual(akar, opsi) {
         // diserahkan, lalu koin emas terbang dari panggung ke angka omzet dan angkanya bergulir naik. Tanpa adegan (kurangi gerakan) → seperti dulu.
         if (lamaAdegan && tambahOmzet > 0 && !document.hidden && _tahanHari && _tahanHari.token === token) { _tahanHari.sampai = Date.now() + lamaAdegan + 2600; setTimeout(() => penutupOmzet(token), Math.max(0, lamaAdegan - 320)); }
         // tanpa adegan: rayakan KENAIKAN SUNGGUHAN angka Hari ini (39b no. 19: nota tukar membawa retur, omzet cuma naik sebesar selisihnya) — sesudah layar digambar ulang
-        else { lepasBila(); setTimeout(() => rayakanOmzet(L.hariIni(S()).omzet - hariTadi.omzet), 80); }
+        else { lepasBila(); if (!TJ.aktif()) setTimeout(() => rayakanOmzet(L.hariIni(S()).omzet - hariTadi.omzet), 80); }
         set(Object.assign({}, r.patch, { kabar: (h && h.simulasi ? 'SIMULASI (cadangan, tidak ke Firestore) — ' + r.ringkas : kabarKiriman(h, 'Tersimpan — ' + r.ringkas)) + (r.tembus && r.tembus.some((t) => t.selisihKg > 0.004) ? ' · TEMBUS STOK, tandai dicocokkan: ' + r.tembus.filter((t) => t.selisihKg > 0.004).map((t) => t.nama + ' ' + String(Math.round(t.selisihKg * 10) / 10).replace('.', ',') + ' kg').join(', ') : '') + strukOtomatis(r) }));   // 39b no. 14 tinjauan T5
       } catch (e) { lepasBila(); lepasRak(0); set({ kabar: 'GAGAL mencatat: ' + (e && e.message ? e.message : e), kabarAwas: true }); }
       finally { lepasSimpanan(); }
@@ -750,6 +751,7 @@ export function pasangLayarJual(akar, opsi) {
   // nota dicatat (owner 23 Sep) → SELALU dimulai adegan TERIMA UANG (BON = kertas bon), lalu disusul adegan barang menurut barang TERBESAR nilainya:
   // diangkut motor/mobil bila muatannya besar, selain itu serah terima (kantong kertas / kemasan)
   function adeganNota(nota, keranjang, uangDiterima) {
+    if (TJ.aktif()) return 0;   // layar toko: halaman "Kasih kembalian" langsung tampil, tidak ditutup panggung adegan
     const utama = keranjang.slice().sort((a, b) => (b.trx.nilaiBarangPengganti || b.trx.hargaTotal || 0) - (a.trx.nilaiBarangPengganti || a.trx.hargaTotal || 0))[0]; if (!utama) return;
     const t = utama.trx; const cara = nota.cara; const kembali = cara === 'Tunai' && uangDiterima > nota.tagihan ? 'kembali ' + RP(uangDiterima - nota.tagihan) : nota.bayarSebagian ? 'sisa jadi bon' : '';
     // SL-7: bayar sebagian lewat QRIS / Transfer (sisa pesanan ber-uang muka) digambar dengan alat bayar aslinya, bukan uang tunai
@@ -895,6 +897,9 @@ export function pasangLayarJual(akar, opsi) {
       }
     };
   }
+  // owner 23–24 Des 2026: LAYAR JUALAN TABLET. Saklar & akunnya diputus app.js (opsi.layarToko); mati / layar sempit / HP owner = tampilan di bawah ini, tidak berubah.
+  const TJ = buatTokoJualan({ S, set, SBN, akun: () => (opsi.akun ? opsi.akun() : null), aksi, opsi, nyala: () => !!(opsi.layarToko && opsi.layarToko()), rak: (tunda) => rakKini(tunda), lampu: (n) => lampu(n), cetak: (kunci) => cetak(ST.notaDari(kunci), ST.stAtur()) });
+  Object.assign(aksi, TJ.aksi);
   delegasi(akar, aksi);
 
   let _rak = null, _rakUntuk = '', _rakDasar = '', _lembarSebelum = null, _ingatRak = {};
@@ -945,7 +950,8 @@ export function pasangLayarJual(akar, opsi) {
   function gambar() {
     if (terkunci()) return;   // putaran 23c: belum masuk / belum disetujui → tidak ada yang digambar
     if (!_tampil) { _kotor = true; return; }
-    const s = S();
+    const s = S(); const toko = TJ.aktif(); document.body.classList.toggle('toko-nyala', toko);
+    if (toko) { document.body.classList.remove('ada-lembar', 'keranjang-terbuka'); _lembarSebelum = null; pasang(akar, TJ.gambar()); return; }
     const rak = rakKini(true);
     const t = L.hitungTagihan(s);
     const hari = _tahanHari && Date.now() < _tahanHari.sampai ? _tahanHari.hari : L.hariIni(s);   // penutup omzet: angka lama sampai koin mendarat
@@ -972,7 +978,7 @@ export function pasangLayarJual(akar, opsi) {
       <header class="kepala-jual">
         <div><div class="serif" style="font-size: 26px;">Jual</div><div class="ket">${tanggalPendek(hari.iso)} · ${opsi.statusTeks()}</div></div>
         <div style="display: flex; gap: 8px; align-items: center;">
-          ${opsi.lonceng ? mentah(opsi.lonceng()) : ''}<div class="pil pil-akun ${sumber.jenis === 'firestore' ? '' : 'kedip'}" data-pil-akun title="Akun yang masuk · ketuk untuk Keluar">${sumber.jenis === 'firestore' ? opsi.statusRingkas() : sumber.jenis === 'cadangan' ? 'CADANGAN' : 'belum ada data'}</div>
+          ${s.tjLama && TJ.bisa() ? h`<button type="button" class="tj-pulang tj-diam" data-aksi="tjKembali" data-k="tj-kembali">← Kembali jualan</button>` : ''}${opsi.lonceng ? mentah(opsi.lonceng()) : ''}<div class="pil pil-akun ${sumber.jenis === 'firestore' ? '' : 'kedip'}" data-pil-akun title="Akun yang masuk · ketuk untuk Keluar">${sumber.jenis === 'firestore' ? opsi.statusRingkas() : sumber.jenis === 'cadangan' ? 'CADANGAN' : 'belum ada data'}</div>
           <div class="tombol-mode" data-aksi="mode" title="${opsi.mode() === 'gelap' ? 'Mode terang' : 'Mode gelap'}">${mentah(IKON[opsi.mode() === 'gelap' ? 'terang' : 'gelap'])}</div>
         </div>
       </header>
@@ -1872,8 +1878,10 @@ export function pasangLayarJual(akar, opsi) {
     if (!kode) return set({ kabar: 'Kode yang ter-scan tidak bisa dipakai sebagai barcode barang', kabarAwas: true });
     if (!TK.tkLembarBolehDiganti(S().lembar)) return set({ kabar: 'Barcode ter-scan, tapi lembar ini masih terbuka — tutup dulu, lalu scan lagi', kabarAwas: true });
     const d = TK.tkCari(ambilTandaKenal(), 'barcode', kode);
+    if (!d && TJ.aktif()) return TJ.asing();
     if (!d) { lampu('lampuAsing'); return set({ tk: { jenis: 'barcode', kode, mode: 'daftar', pada: Date.now() }, lembar: null, pilih: null, kabar: '' }); }
     lampu('lampuKenal');
+    if (TJ.aktif()) { const cT = TK.tkChipDari(rakKini(), d.sasaran); if (cT) return TJ.ambil(cT); return set({ kabar: String(d.sasaran.nama || d.sasaran.kunci) + ' sedang tidak ada di stok', kabarAwas: true }); }
     const c = TK.tkChipDari(rakKini(), d.sasaran); const kenal = { jenis: 'barcode', kode, mode: 'kenal', nama: String(d.sasaran.nama || d.sasaran.kunci) };
     if (!c) return set({ tk: kenal, kabar: 'Barcode ini = ' + kenal.nama + ', tapi barangnya sedang tidak ada di rak (habis, belum berharga, atau diarsipkan)', kabarAwas: true });
     set(Object.assign({ isiW: null, tk: kenal }, L.ketukChip(S(), c)));
@@ -1891,7 +1899,8 @@ export function pasangLayarJual(akar, opsi) {
     set(Object.assign(s.lembar === 'pelanggan' ? { lembar: null, cariPelanggan: '' } : {}, { tk: null }, g, g.kabar ? {} : { kabar: 'Kartu pelanggan: ' + nama, kabarAwas: false }));
   }
   // putaran 23c: keranjang tidak terbawa ke akun berikutnya — app.js menanyakannya saat Keluar lalu melupakannya
-  const tampilkan = (ya) => { const tadi = _tampil; _tampil = !!ya; if (_tampil && !tadi && (_kotor || !akar.firstElementChild)) { _kotor = false; segera(gambarGulir); } };
-  return { keadaan: K, gambar, gambarGulir, tampilkan, belumDisimpan: () => L.barisBelumDisimpan(K.baca()), adaIsianLain: () => L.adaIsianLain(K.baca()), pulihkanKeranjang, pindai, tempel,
+  // layar toko: datang lagi ke Jual = tampilan toko (sesudah riwayat / retur di tampilan lama); pergi = dock & bilah samping kembali
+  const tampilkan = (ya) => { const tadi = _tampil; _tampil = !!ya; if (!_tampil) document.body.classList.remove('toko-nyala'); else if (!tadi && TJ.bisa()) { if (S().tjLama) set({ tjLama: false, jalur: 'sering' }); _kotor = true; } if (_tampil && !tadi && (_kotor || !akar.firstElementChild)) { _kotor = false; segera(gambarGulir); } };
+  return { keadaan: K, gambar, gambarGulir, layarToko: () => TJ.bisa(), tampilkan, belumDisimpan: () => L.barisBelumDisimpan(K.baca()), adaIsianLain: () => L.adaIsianLain(K.baca()), pulihkanKeranjang, pindai, tempel,
     lupakanOrang: () => { lupakanSimpanan(); K.setel((s) => L.keadaanOrangBerikutnya(s)); } };   // owner 7 Okt: simpanan keranjang ikut dilupakan saat ganti orang
 }

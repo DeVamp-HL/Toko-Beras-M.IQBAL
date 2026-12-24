@@ -14,7 +14,7 @@ import * as fb from './data/firebase.js';
 import { muatCadangan } from './data/cadangan.js';
 import { dengarkan, sumberData, tulisDokumen, dokDiCache, ingatPerVersi, cacheMentah, ingatStokKarung } from './data/toko.js';
 import { bolehLayar, bisaBekerja, teksMasukSebagai, peranKanon } from './data/akses.js';
-import { ssAtur, ssHakTablet, ssSerahLaci, ssBatasStaf, ssPasangBatalNota } from './layar/sistem-logika.js';
+import { ssAtur, ssHakTablet, ssSerahLaci, ssLayarToko, ssBatasStaf, ssPasangBatalNota } from './layar/sistem-logika.js';
 import { tpSudahDalamBatas } from './layar/titipan-logika.js';   // owner 23 Des 2026: batas penjaga (rules v34)
 import { bnSusun } from './layar/batal-nota-logika.js';
 ssPasangBatalNota(bnSusun);   // papan Persetujuan: menyetujui "minta batalkan nota" = notanya dibatalkan di kiriman yang sama
@@ -92,7 +92,9 @@ let mode = (() => { try { return localStorage.getItem(KUNCI_MODE) || 'terang'; }
 let versi = 0;
 let statusFb = { masuk: false, akun: null, koleksiSiap: 0, koleksiTotal: 0, offline: false, galat: '', ditolak: [], lokal: { belum: 0, ditolak: 0 } };
 // akun yang masuk (putaran 23). Mode cadangan tidak masuk ke Firebase: dianggap owner (tulisan cuma simulasi di memori).
-const akunAsli = () => (sumberData().jenis === 'cadangan' ? { jenis: 'owner', peran: 'owner', nama: 'Owner', uid: '' } : fb.akunSekarang() || statusFb.akun);
+// ?sebagai=penjagaLaci / karyawan (HANYA bersama ?cadangan=, tulisannya simulasi): melihat layar seperti orang di tablet
+const sebagaiSimulasi = () => { const p = q.get('cadangan') ? String(q.get('sebagai') || '') : ''; return p === 'penjagaLaci' || p === 'karyawan' ? { jenis: 'aktif', peran: p, nama: 'Penjaga (simulasi)', uid: 'simulasi-tablet', email: '' } : null; };
+const akunAsli = () => (sumberData().jenis === 'cadangan' ? sebagaiSimulasi() || { jenis: 'owner', peran: 'owner', nama: 'Owner', uid: '' } : fb.akunSekarang() || statusFb.akun);
 // ---- TABLET: SATU AKUN + PIN PER ORANG (putaran T1 langkah 3, owner 16 Nov 2026) ----
 // Akun staf yang punya daftar orang (Menu › Toko ini › Peran & persetujuan › Orang di tablet) = akun tablet: layar tertutup "Siapa yang jaga?" sampai seseorang
 // memasukkan PIN-nya. Orang itu menggantikan NAMA & PERAN LAYAR akun tablet (catatan, struk, denyut, kisi SS2); uid tetap akun tablet. Orang yang jaga
@@ -182,6 +184,9 @@ const layar = pasangLayarJual(akar, { proyekId: () => ((fb.proyekUji && fb.proye
   ditolak: () => (sumberData().jenis === 'firestore' && statusFb.ditolak) || [],   // B1 (owner 8 Des 2026): pendengar yang ditolak server (rak jenis beras tablet menyebut sebabnya)
   // tinjauan B16: pendengar koleksi yang DITOLAK server (mis. penawaran sebelum rules v29 terbit) — layar menyebutnya, bukan menggambar daftar kosong
   koleksiDitolak: (nama) => (statusFb.ditolak || []).indexOf(String(nama)) >= 0,
+  // owner 23–24 Des 2026: layar Jualan bergambar — tablet kasir (akun bukan-owner) bila saklar owner nyala; ?toko=1 hanya di mode cadangan (simulasi)
+  layarToko: () => { if (q.get('cadangan')) return q.get('toko') === '1'; const a = akunKini(); return !!a && a.jenis !== 'owner' && bisaBekerja(a) && ssLayarToko(); },
+  simulasi: () => sumberData().jenis === 'cadangan', bukaMenu: (kartu) => { pindah('menu'); if (kartu) setTimeout(() => { const el = document.querySelector('main:not([hidden]) [data-k="' + kartu + '"]'); if (el) { el.style.scrollMarginTop = '78px'; el.scrollIntoView({ block: 'start' }); } }, 80); },   // 78px = di bawah tombol "Kembali jualan"
   bukaStok: (lembar, tab, isi) => { pindah('stok'); stok.buka(lembar, tab, isi); },   // putaran 25: pembalik karcis bulan terkunci → Stok › Cocokkan · 27: Isi barang habis
   // B3 (owner 18 Nov 2026): bukti terima antar (tanda tangan & foto) — koleksi buktiTerima dibaca sekali saat dibuka (tidak didengar); mode cadangan = simulasi di panel
   bukti: { ada: () => sumberData().jenis === 'firestore', baca: (idSJ) => fb.bacaBuktiTerima(idSJ), simpan: (d) => fb.simpanBuktiTerima(d) },
@@ -445,6 +450,10 @@ document.addEventListener('click', (ev) => { const b = ev.target && ev.target.cl
 const bolehLayarIni = (a, t) => bolehLayar(a, t) || (t === 'harga' && !!a && bisaBekerja(a) && a.jenis !== 'owner' && ssHakTablet(a.peran, 'harga'));
 // owner 28 Nov 2026: di tablet ber-hak, Harga & Pemasok punya petak sendiri di nav bawah — petak Menu tidak ikut menyala
 const navHargaTampil = () => { const el = document.querySelector('nav [data-tujuan="harga"]'); return !!el && !el.hidden; };
+// layar Jualan tablet nyala → tiap layar lain punya satu tombol besar untuk pulang (menu samping ikonnya kecil & tanpa tulisan)
+const pulangToko = document.getElementById('pulangToko');
+function segarkanPulang() { if (pulangToko) pulangToko.hidden = !tabKini || tabKini === 'jual' || !layar.layarToko(); }
+if (pulangToko) pulangToko.addEventListener('click', () => pindah('jual'));
 function pindah(tujuan) {
   if (!LAYAR_ADA[tujuan]) return false;
   // owner 28 Nov 2026: serah terima laci WAJIB sebelum mulai jaga — layar lain tertahan di Menu (kartu serah terima paling atas) sampai hitungannya terkirim
@@ -456,7 +465,7 @@ function pindah(tujuan) {
   document.body.classList.toggle('di-jual', tujuan === 'jual');
   layar.tampilkan(tujuan === 'jual'); ringkasan.tampilkan(tujuan === 'ringkasan'); stok.tampilkan(tujuan === 'stok'); pelanggan.tampilkan(tujuan === 'pelanggan'); menu.tampilkan(tujuan === 'menu'); harga.tampilkan(tujuan === 'harga'); uang.tampilkan(tujuan === 'uang'); laporan.tampilkan(tujuan === 'laporan');
   try { localStorage.setItem(KUNCI_TAB, tujuan); } catch (e) { /* abaikan */ }
-  window.scrollTo(0, 0);
+  window.scrollTo(0, 0); segarkanPulang();
   datangkan(LAYAR_ADA[tujuan], dari, tujuan); requestAnimationFrame(geserPenanda);
   return true;
 }
@@ -656,7 +665,7 @@ document.addEventListener('click', (ev) => {
 document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') tutupLembarAkun(); });
 /** Menu/nav menyembunyikan layar yang bukan hak peran itu (nama & peran tampil di pil kepala tiap layar). */
 function gambarChipDanNav() {
-  const a = akunKini();
+  const a = akunKini(); segarkanPulang();
   if (lembarAkun.classList.contains('buka')) isiLembarAkun();
   // owner 28 Nov 2026: petak nav bertanda data-staf (Harga & Pemasok di tablet) hanya untuk akun staf yang diizinkan — owner tetap lewat Menu / menu samping
   document.querySelectorAll('[data-tujuan]').forEach((el) => { el.hidden = !!a && !bolehLayarIni(a, el.dataset.tujuan) || (el.dataset.staf === '1' && (!a || a.jenis === 'owner')); });

@@ -36,6 +36,7 @@
 <link rel="stylesheet" href="css/gerak.css">
 <link rel="stylesheet" href="css/gerbang.css">
 <link rel="stylesheet" href="css/langit.css">
+<link rel="stylesheet" href="css/toko-jualan.css">
 <link rel="stylesheet" href="css/tanpa-gerak.css">
 <!-- MUAT PARALEL (owner 29 Sep: "freeze waktu refresh & pertama buka", terutama dari layar utama HP): tanpa daftar ini peramban baru tahu
      modul berikutnya SESUDAH modul sebelumnya tiba — 66 modul dalam ±8 lapis impor = ±8 kali bolak-balik jaringan berurutan.
@@ -231,6 +232,10 @@
 <link rel="modulepreload" href="js/layar/cadangan-otomatis.js">
 <!-- paket P4 (owner 27 Nov 2026): pembelian, pemasok & utang — buku pembelian, per pemasok, umur utang, beban gudang, tarif bongkar, piutang di garis jatuh tempo -->
 <link rel="modulepreload" href="js/layar/pembelian-logika.js">
+<!-- layar Jualan bergambar di tablet kasir (owner 23–24 Des 2026, "layar = toko") -->
+<link rel="modulepreload" href="js/layar/toko-jualan.js">
+<link rel="modulepreload" href="js/layar/toko-jualan-logika.js">
+<link rel="modulepreload" href="js/layar/toko-gambar.js">
 <script>
   // Sesudah versi baru terbit, peramban bisa sesaat memegang campuran berkas lama & baru (cache 10 menit GitHub Pages):
   // modul baru meminta sesuatu yang belum ada di modul lama → seluruh aplikasi gagal dimuat. Obatnya muat ulang SEKALI
@@ -283,6 +288,8 @@
   <button type="button" class="nav-lipat" data-dock="lipat" aria-label="Lipat menu bawah" title="Lipat menu bawah"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5"/></svg></button>
 </nav>
 <button type="button" id="dockBuka" class="dock-buka" data-dock="buka" aria-label="Buka menu bawah" title="Buka menu bawah"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5v15" stroke-dasharray="0.1 3.2"/><path d="M9.5 6.5h9.5M9.5 17.5h9.5M19 12h-7.5"/><path d="M14 9.5 11.5 12l2.5 2.5"/></svg></button>
+<!-- layar Jualan tablet (toko-jualan.js): tombol pulang di layar lain, tampil hanya saat saklarnya nyala -->
+<button type="button" id="pulangToko" class="tj-pulang" hidden>← Kembali jualan</button>
 <div id="kabarNav" class="kabar-nav" hidden></div>
 <div id="kabarBaru" class="kabar-baru" role="status" aria-live="polite" hidden></div>
 <!-- owner 23 Nov 2026: lembar LONCENG (kabar & pesan) — dibuka dari ikon lonceng di kepala tiap layar; isinya digambar js/layar/lonceng.js -->
