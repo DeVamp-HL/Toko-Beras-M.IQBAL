@@ -309,6 +309,7 @@ export function pasangLayarMenu(akar, opsi) {
       if (await tulis({ dokumen: (A ? A.dokumen : []).concat(B ? B.dokumen : []), patch: { kabar: 'Batas tersimpan — tablet memakainya sekarang juga', kabarAwas: false } })) set({ bs: null }); },
     ktSimpan: async () => { const k = st().kt || {}; if (await tulis(S.susunAturSistem('kabarToko', { jamBuka: k.jamBuka, jamTutup: k.jamTutup, telatMenit: k.telatMenit, menitPutus: k.menitPutus }, waktu()))) set({ kt: null }); },
     serahLaciPutar: async () => { await tulis(S.susunSerahLaci(!S.ssSerahLaci(), waktu())); },   // owner 3 Des 2026: serah terima laci bisa dimatikan (bawaan mati)
+    layarTokoPutar: async () => { await tulis(S.susunLayarToko(!S.ssLayarToko(), waktu())); },   // owner 24 Des 2026: layar Jualan bergambar di tablet (bawaan mati)
     hakTabletPutar: async ({ peran, hak }) => { await tulis(S.susunHakTablet(peran, hak, !S.ssHakTablet(peran, hak), waktu())); },   // owner 28 Nov 2026
     tbPeranUbah: async ({ id, peran }) => { await tulis(TB.tbSusunPeran(id, peran, waktu())); },
     tbHapus: async ({ id }) => { if (st().yakinTb !== id) { const o = TB.tbDaftar().find((x) => x.id === id); return set({ yakinTb: id, kabar: 'Ketuk HAPUS sekali lagi: ' + (o ? o.nama : 'orang ini') + ' tidak bisa masuk di tablet lagi. Catatan lamanya tetap atas namanya.', kabarAwas: true }); }
@@ -765,6 +766,8 @@ export function pasangLayarMenu(akar, opsi) {
     return h`<div class="kartu" data-k="hak-tablet" style="gap: 6px;"><div class="label">Hak tablet per peran · ketuk untuk membuka / menutup</div>
       <div class="pn-orang" data-k="ht-serah-laci"><b>Serah terima laci saat ganti jaga</b> <span class="k2">penjaga yang datang menghitung laci bersama penjaga sebelumnya sebelum mulai jualan</span>
         <div class="hg-pil"><div class="seg ${S.ssSerahLaci() ? 'aktif' : ''}" data-aksi="serahLaciPutar" data-k="ht-serah-laci-putar">${S.ssSerahLaci() ? 'NYALA · ketuk untuk mematikan' : 'MATI · ketuk untuk menyalakan'}</div></div></div>
+      <div class="pn-orang" data-k="ht-layar-toko"><b>Layar Jualan bergambar</b> <span class="k2">tablet kasir memakai gambar kotak beras, karung & uang kertas · akun owner dan layar kecil tetap layar Jual biasa</span>
+        <div class="hg-pil"><div class="seg ${S.ssLayarToko() ? 'aktif' : ''}" data-aksi="layarTokoPutar" data-k="ht-layar-toko-putar">${S.ssLayarToko() ? 'NYALA · ketuk untuk mematikan' : 'MATI · ketuk untuk menyalakan'}</div></div></div>
       ${S.SS_HAK_TABLET.map((H) => h`<div class="pn-orang" data-k="ht-${H.id}"><b>${H.nama}</b> <span class="k2">${H.ket}</span>
         <div class="hg-pil">${S.SS_PERAN_TABLET.map((p) => { const nm = (S.SS_PERAN.find((x) => x.id === p) || {}).nama || p; const boleh = !H.hanya || H.hanya === p; const nyala = S.ssHakTablet(p, H.id);
           return boleh ? h`<div class="seg ${nyala ? 'aktif' : ''}" data-aksi="hakTabletPutar" data-peran="${p}" data-hak="${H.id}" data-k="htp-${H.id}-${p}">${nm} · ${nyala ? 'boleh' : 'tidak'}</div>` : h`<div class="seg redup" data-k="htp-${H.id}-${p}">${nm} · tidak berlaku</div>`; })}</div></div>`)}

@@ -80,6 +80,7 @@ export const SS_ATUR_BAWAAN = {
   // owner 7 Okt (JS2-C): jatah nego per peran (% margin) + per akun (uid → %, kosong = ikut peran), siapa boleh di bawah modal ('owner' | peran | 'uid:…'), langkah batas
   peran: { serahLaci: false, hak: SS_HAK_BAWAAN, batasSekaligus: 300000, jatahPenjagaLaci: NG_BAWAAN.penjagaLaci, jatahKaryawan: NG_BAWAAN.karyawan, jatahAkun: {}, bawahModal: NG_BAWAAN.bawahModal.slice(), langkahNego: NG_BAWAAN.langkah, naikCepat1: NG_BAWAAN.naikCepat[0], naikCepat2: NG_BAWAAN.naikCepat[1], karungGratisHarian: NG_BAWAAN.karungGratis, sisaSetengahKg: NG_BAWAAN.sisaSetengah, jejak: [],
     batasStaf: { sekali: 0, sehari: 0, kasbon: 0, batalMenit: 0 },   // owner 23 Des 2026 ("pakai batas … biar gua yang setel"): yang boleh dikerjakan penjaga tanpa tanya owner; 0 = selalu tanya owner
+    layarToko: false,   // owner 23–24 Des 2026: layar Jualan bergambar di tablet kasir (toko-jualan.js), bawaan MATI
     operator: {}, ringkasOrang: '', intipDetik: 60, hakTablet: { penjagaLaci: {}, karyawan: {} }, kabarTablet: { habis: true, menipis: true, bawahModal: true } },   // owner 28 Nov 2026: hak tablet per peran (SS_HAK_TABLET), bawaan semua mati   // owner 22 Nov 2026 (sidik jari Tahap A): intip uang tertutup sendiri sesudah intipDetik tidak disentuh · putaran T1 langkah 3 (owner 16 Nov): orang di tablet — tablet-logika.js · owner 21 Nov: orang yang membuka Ringkas hari ini (kode orang, '' = mati)
   // owner 18 Des 2026 (cadangan otomatis): saklar bawaan MATI, jam tulis tiap hari (sesudah tutup hari), berapa berkas -otomatis yang disimpan di folder
   cadangan: { simpanHari: 30, ambangKuota: 80, cadanganTiap: 7, otomatis: false, jamOtomatis: '23:00', simpanOtomatis: 14 },
@@ -154,6 +155,13 @@ export function ssHakTablet(peran0, id) {
 export function ssHakTabletAkun(akun, id) { return !akun || akun.jenis === 'owner' || ssHakTablet(akun.peran, id); }
 /** owner 3 Des 2026 ("serah terima penjaga laci bisa di-off-kan"): serah terima laci saat ganti jaga di tablet — bawaan MATI (setelan aturanToko/peran, dibaca tablet). */
 export const ssSerahLaci = () => ssAtur('peran').serahLaci === true;
+/** owner 23–24 Des 2026: layar Jualan bergambar di tablet kasir ("layar = toko") — bawaan MATI; mati = layar Jual biasa. */
+export const ssLayarToko = () => ssAtur('peran').layarToko === true;
+export function susunLayarToko(nyala, w) {
+  const r = susunAturSistem('peran', { layarToko: !!nyala }, w); if (r.tolak) return r;
+  r.patch = Object.assign({}, r.patch, { kabar: 'Layar Jualan bergambar di tablet — ' + (nyala ? 'DINYALAKAN: tablet kasir memakainya sekarang juga' : 'DIMATIKAN: tablet kembali ke layar Jual biasa'), kabarAwas: false });
+  return r;
+}
 /** Nyalakan / matikan serah terima laci (owner). */
 export function susunSerahLaci(nyala, w) {
   const r = susunAturSistem('peran', { serahLaci: !!nyala }, w); if (r.tolak) return r;
@@ -243,6 +251,7 @@ export function susunAturSistem(id, isi0, w) {
     // owner 21 Nov 2026: Ringkas hari ini di tablet hanya untuk SATU orang pilihan owner — kode orang yang ada di daftar tablet, atau '' (mati). Dibawa utuh.
     o.hakTablet = ssBersihHakTablet(isi.hakTablet !== undefined ? isi.hakTablet : A.hakTablet);   // owner 28 Nov 2026: dibawa utuh
     o.serahLaci = (isi.serahLaci !== undefined ? isi.serahLaci : A.serahLaci) === true;   // owner 3 Des 2026: serah terima laci saat ganti jaga — bawaan MATI, dibawa utuh
+    o.layarToko = (isi.layarToko !== undefined ? isi.layarToko : A.layarToko) === true;   // owner 24 Des 2026: layar Jualan bergambar — bawaan MATI, dibawa utuh
     // owner 23 Des 2026: batas penjaga — dibawa utuh (dokumen ini ditimpa); kiriman yang tidak jelas ditolak, bukan ditebak
     const bs = ssPeriksaBatasStaf(isi.batasStaf !== undefined ? isi.batasStaf : ssBatasStaf()); if (bs.tolak) tolak = tolak || bs.tolak; else o.batasStaf = bs.batas;
     const kt = isi.kabarTablet !== undefined ? isi.kabarTablet : A.kabarTablet; o.kabarTablet = {}; ['habis', 'menipis', 'bawahModal'].forEach((k) => { o.kabarTablet[k] = !kt || kt[k] !== false; });   // owner 28 Nov 2026: dibawa utuh

@@ -68,9 +68,10 @@ function lcTandaiDibuka() {
 const lcLembar = () => document.getElementById('lembarLonceng');
 const lcGulir = () => { const el = lcLembar(); return el ? el.querySelector('[data-lo-gulir]') : null; };
 const lcDiBawah = () => { const g = lcGulir(); return !g || g.scrollHeight - g.scrollTop - g.clientHeight < 90; };
-function lcBuka() {
+function lcBuka(tab) {
   const el = lcLembar(); if (!el || !_lcAkun) return; _lcBuka = true; _lcKabar = null; _lcMenandai.clear();
   if (_lcIsi) _lcTab = _lcIsi.nObrolan ? 'obrolan' : _lcIsi.nKabar ? 'kabar' : _lcTab;   // yang baru dibuka dulu; tidak ada yang baru = tab terakhir
+  if (tab === 'obrolan') _lcTab = tab;   // "Kabari owner" di layar Jualan tablet: langsung ke tempat menulis pesan
   _lcKeBawah = true; lcTandaiDibuka(); lcGambar(); el.hidden = false; el.classList.remove('masuk'); void el.offsetWidth; el.classList.add('masuk'); lcGulirBawah();
 }
 function lcTutup() { const el = lcLembar(); _lcBuka = false; if (el) el.hidden = true; }
@@ -166,7 +167,7 @@ export function pasangLonceng(opsi) {
   _lcOpsi = Object.assign({}, _lcOpsi, opsi || {});
   document.addEventListener('click', (ev) => {
     const t = ev.target; if (!t || !t.closest) return;
-    if (t.closest('[data-lonceng]')) { ev.preventDefault(); if (_lcBuka) lcTutup(); else lcBuka(); return; }
+    const lc = t.closest('[data-lonceng]'); if (lc) { ev.preventDefault(); if (_lcBuka) lcTutup(); else lcBuka(lc.dataset.lonceng); return; }
     const a = t.closest('[data-ll]');
     if (a) {
       const k = a.dataset.ll;
