@@ -1,4 +1,25 @@
 // ============================================================================
+// ATURAN FIRESTORE v34 FINAL — Toko Beras M.IQBAL (DRAF 23 Des 2026, BATAS PENJAGA) = v33 FINAL + PERSIS enam fungsi baru (batasStaf, stafCatatBatas,
+// stafUangBatas, stafKasbonBatas, stafBatalNota, stafCabutKantong — tepat sesudah stafReturBon), satu tindakan baru di stafUsulTablet ('batalNota'), dan
+// sambungan: persetujuan create, pengeluaranHarian & kasbonMutasi create + get dokumen sendiri, penjualan update, stokBahanKemasan & stokBahanLiteran
+// delete — tanpa baris lain yang berubah (alat-uji/periksa_rules.py membandingkannya dengan firestore.rules.v33; uji server: docs/uji-rules-v34.md).
+// Owner menerbitkan v34 SEKALI lewat Console SEBELUM kode batas penjaga tayang (tanpa v34: uang laci dalam batas & batal nota dari tablet ditolak server dan
+// tertahan di Antrean kirim — bukan kerusakan penjualan, nota & bayar bon tetap tercatat; selama owner belum mengisi batasnya, tablet tetap minta owner):
+//   (v34-1) UANG LACI DALAM BATAS — keputusan owner 23 Des 2026 ("pakai batas … biar gua yang setel, dan gua diberi tahu kalau melewati batas"): Penjaga laci &
+//           karyawan mencatat uang keluar laci (pengeluaranHarian: stafUangBatas) dan kasbon (kasbonMutasi: stafKasbonBatas) TANPA menunggu owner, sebesar-besarnya
+//           batas yang disetel owner di aturanToko/peran (batasStaf.sekali / batasStaf.kasbon; tidak diisi = 0 = selalu tanya owner). Bentuk dibatasi: dari laci,
+//           nominal bulat > 0, menunjuk persetujuannya (dariPersetujuan), bertanda dalamBatas, kolom terbatas, atas nama penulisnya. Persetujuan kembarannya
+//           berstatus 'disetujui' + dalamBatas (stafCatatBatas). Server menagih batas SEKALI ambil; jumlah SEHARI ditagih aplikasi (rules tidak bisa menjumlah
+//           dokumen). Ubah & hapus dokumen uang tetap owner. Penulis boleh membaca (get, bukan daftar) dokumen uang buatannya sendiri — supaya kiriman ulang
+//           yang sebenarnya sudah masuk tidak dicap "ditolak server".
+//   (v34-2) BATAL NOTA DALAM BATAS — Penjaga laci menandai batal nota BUATANNYA SENDIRI (stafBatalNota): tunai / QRIS, belum dibatalkan, umur nota ≤ 24 jam menurut
+//           jam server, hanya kolom tanda batal yang berubah, dan hanya selama owner menyalakan batasnya (batasStaf.batalMenit > 0). Batas MENIT-nya ditagih
+//           aplikasi (pembatalan yang dibuat saat internet mati baru sampai belakangan). Kantong pemakaian nota itu dicabut (stafCabutKantong: tipe 'pakai',
+//           buatannya sendiri, ≤ 24 jam). Karyawan TIDAK mendapat hak batal; hapus nota tetap tidak ada, nota bon tetap owner.
+//   (v34-3) persetujuan create: stafUsulTablet + 'batalNota' — di luar batas, penjaga MINTA owner membatalkan notanya ("menunggu", atas nama sendiri).
+//   Fase 3 peran bernama jabatan (membuang 'ben' dari rules) pindah ke v35.
+// Kepala v33 di bawah ini apa adanya.
+// ----------------------------------------------------------------------------
 // ATURAN FIRESTORE v33 FINAL — Toko Beras M.IQBAL (DRAF 19 Des 2026, RETUR DARI TABLET PENJAGA LACI) = v32 FINAL + PERSIS tiga fungsi baru (stafBuatRetur,
 // stafKarantinaRetur, stafReturBon — tepat sesudah stafBuatJual) dan tiga sambungan create: retur, karantina (allow write dipecah: update & delete tetap
 // owner), piutangMutasi — tanpa baris lain yang berubah (alat-uji/periksa_rules.py membandingkannya dengan firestore.rules.v32; uji server:
@@ -491,7 +512,7 @@ service cloud.firestore {
     // v27: USUL dari tablet — hargaJual · belanja · kabarToko · tugasSelesai; "menunggu", atas nama penulisnya (mintaUid), teks 1–500 huruf, tanpa kolom keputusan
     function stafUsulTablet(peranBoleh) {
       let d = request.resource.data;
-      return stafBuat(peranBoleh) && d.get('tindakan', '') in ['hargaJual', 'belanja', 'kabarToko', 'tugasSelesai'] && d.get('status', '') == 'menunggu'
+      return stafBuat(peranBoleh) && d.get('tindakan', '') in ['hargaJual', 'belanja', 'kabarToko', 'tugasSelesai', 'batalNota'] && d.get('status', '') == 'menunggu'
         && d.get('mintaUid', '') == request.auth.uid && d.get('teks', 0) is string && d.teks.size() > 0 && d.teks.size() < 501
         && !d.keys().hasAny(['diputusPada', 'diputusTanggal', 'diputusJam', 'alasanTolak', 'balasan', 'koreksiOwner', 'dipakai']);
     }
@@ -557,6 +578,47 @@ service cloud.firestore {
       let d = request.resource.data;
       return stafBuat(peranBoleh) && d.get('tipe', '') == 'retur' && ((d.get('returId', '') is number && d.get('returId', 0) > 0) || (d.get('returId', '') is string && d.get('returId', '') != ''))
         && d.get('nominal', 0) is number && d.get('nominal', 0) > 0;
+    }
+    // v34 (owner 23 Des 2026, batas penjaga): angka batas yang disetel owner di aturanToko/peran — tidak diisi = 0 = selalu tanya owner
+    function batasStaf(k) { return get(/databases/$(database)/documents/aturanToko/peran).data.get('batasStaf', {}).get(k, 0); }
+    // v34: persetujuan "dalam batas" — kembaran dokumen uangnya; kolom keputusan owner tidak boleh ikut
+    function stafCatatBatas(peranBoleh) {
+      let d = request.resource.data;
+      return stafBuat(peranBoleh) && d.get('tindakan', '') == 'uangKeluar' && d.get('status', '') == 'disetujui' && d.get('dalamBatas', false) == true
+        && d.get('mintaUid', '') == request.auth.uid && d.get('jenis', '') in ['toko', 'karyawan', 'kasbon'] && d.get('nominal', 0) is int && d.get('nominal', 0) > 0
+        && !d.keys().hasAny(['diputusPada', 'diputusTanggal', 'diputusJam', 'alasanTolak', 'koreksiOwner', 'balasan', 'tungguIzin']);
+    }
+    // v34: uang keluar laci dalam batas — toko / karyawan, tidak lebih dari batasStaf.sekali
+    function stafUangBatas(peranBoleh) {
+      let d = request.resource.data;
+      return stafBuat(peranBoleh) && d.get('dalamBatas', false) == true && d.get('dari', '') == 'laci' && d.get('kategori', '') == 'toko' && d.get('untuk', '') in ['toko', 'karyawan']
+        && d.get('dariPersetujuan', 0) is string && d.dariPersetujuan.size() > 0 && d.get('keterangan', 0) is string && d.keterangan.size() > 0 && d.keterangan.size() <= 140
+        && d.keys().hasOnly(['id', 'kategori', 'untuk', 'tanggal', 'jam', 'keterangan', 'nominal', 'dari', 'dariPersetujuan', 'dalamBatas', 'oleh', 'olehUid', 'operatorId', 'perangkat', 'lokasi', 'diubahOleh', 'diubahOlehUid', 'diubahPerangkat', 'diubahPada', 'capServer'])
+        && d.get('nominal', 0) is int && d.nominal > 0 && d.nominal <= batasStaf('sekali');
+    }
+    // v34: kasbon dalam batas — tipe 'ambil' atas nama pegawai, tidak lebih dari batasStaf.kasbon
+    function stafKasbonBatas(peranBoleh) {
+      let d = request.resource.data;
+      return stafBuat(peranBoleh) && d.get('dalamBatas', false) == true && d.get('dari', '') == 'laci' && d.get('tipe', '') == 'ambil'
+        && d.get('dariPersetujuan', 0) is string && d.dariPersetujuan.size() > 0 && d.get('namaPegawai', 0) is string && d.namaPegawai.size() > 0 && d.namaPegawai.size() <= 40
+        && d.keys().hasOnly(['id', 'tipe', 'namaPegawai', 'nominal', 'tanggal', 'jam', 'catatan', 'dari', 'dariPersetujuan', 'dalamBatas', 'oleh', 'olehUid', 'operatorId', 'perangkat', 'lokasi', 'diubahOleh', 'diubahOlehUid', 'diubahPerangkat', 'diubahPada', 'capServer'])
+        && d.get('nominal', 0) is int && d.nominal > 0 && d.nominal <= batasStaf('kasbon');
+    }
+    // v34: batal nota buatan sendiri — id nota = jam dibuat (milidetik); hanya tanda batal yang berubah; batas menitnya ditagih aplikasi
+    function stafBatalNota(peranBoleh) {
+      let d = request.resource.data;
+      let l = resource.data;
+      return staf(peranBoleh) && l.get('olehUid', '') == request.auth.uid && d.get('diubahOlehUid', '') == request.auth.uid
+        && l.get('dibatalkan', false) == false && d.get('dibatalkan', false) == true && !l.keys().hasAny(['dikoreksiOleh']) && string(l.get('caraBayar', '')).lower() in ['tunai', 'qris']
+        && d.get('alasanKoreksi', 0) is string && d.alasanKoreksi.size() > 0 && d.alasanKoreksi.size() <= 200
+        && d.diff(l).affectedKeys().hasOnly(['dibatalkan', 'alasanKoreksi', 'dikoreksiPada', 'dibatalkanPada', 'diubahOleh', 'diubahOlehUid', 'diubahPerangkat', 'diubahPada', 'capServer'])
+        && l.get('id', '') is number && request.time.toMillis() - l.id <= 86400000 && l.id - request.time.toMillis() <= 86400000 && batasStaf('batalMenit') > 0;
+    }
+    // v34: kantong pemakaian nota yang dibatalkan dicabut — tipe 'pakai' buatan sendiri, ≤ 24 jam, bulannya masih bebas
+    function stafCabutKantong(peranBoleh) {
+      let l = resource.data;
+      return staf(peranBoleh) && l.get('olehUid', '') == request.auth.uid && l.get('tipe', '') == 'pakai' && bebas(bulanDok(l, 'tanggal'))
+        && l.get('id', '') is number && request.time.toMillis() - l.id <= 86400000 && l.id - request.time.toMillis() <= 86400000 && batasStaf('batalMenit') > 0;
     }
     // v29 (KD-2, keputusan owner 4 Des 2026): karcis kasir@ = HANYA bentuk yang dibuat HP penjaga (kasir-darurat-nominal.html). Sampai v28 kasir@ boleh
     // membuat nota bentuk apa saja lewat REST: potongan minus (kas tercatat turun), nota bertanda dibatalkan/dikoreksi, HPP minus, tanggal bulan depan.
@@ -881,7 +943,7 @@ service cloud.firestore {
     match /penjualan/{id} {
       allow read: if owner() || staf(['ben', 'karyawan']);
       allow create: if (owner() && tglBaru('tanggal')) || (kasir() && kasirBuatJual() && tglBaru('tanggal')) || (owner() && pintuTulis('penjualan', id, bulanDok(request.resource.data, 'tanggal'))) || (stafBuatJual(['ben', 'karyawan'], ['ben']) && tglStaf('tanggal'));   // Kredit (jualBon): ben saja · v29 (KD-2): kasir@ hanya bentuk karcis HP penjaga (kasirBuatJual)
-      allow update: if (owner() && tglUbah('tanggal')) || (kasir() && tulisUlangSama()) || (kasir() && ulangKasirBercap());
+      allow update: if (owner() && tglUbah('tanggal')) || (kasir() && tulisUlangSama()) || (kasir() && ulangKasirBercap()) || (stafBatalNota(['ben']) && tglStaf('tanggal'));   // v34: batal nota buatan sendiri dalam batas owner
       allow delete: if owner() && (tglLama('tanggal') || pintuHapus('penjualan', id, bulanDok(resource.data, 'tanggal')));
     }
 
@@ -907,7 +969,8 @@ service cloud.firestore {
 
     match /pengeluaranHarian/{id} {
       allow read: if owner() || stafBacaUang();
-      allow create: if (owner() && tglBaru('tanggal')) || (owner() && pintuTulis('pengeluaranHarian', id, bulanDok(request.resource.data, 'tanggal')));
+      allow get: if stafMilikSendiri(['ben', 'karyawan']);
+      allow create: if (owner() && tglBaru('tanggal')) || (owner() && pintuTulis('pengeluaranHarian', id, bulanDok(request.resource.data, 'tanggal'))) || (stafUangBatas(['ben', 'karyawan']) && tglStaf('tanggal'));   // v34: dalam batas owner
       allow update: if owner() && tglUbah('tanggal');
       allow delete: if owner() && (tglLama('tanggal') || pintuHapus('pengeluaranHarian', id, bulanDok(resource.data, 'tanggal')));
     }
@@ -916,14 +979,14 @@ service cloud.firestore {
       allow read: if owner() || staf(['ben', 'karyawan']);
       allow create: if (owner() && tglBaru('tanggal')) || (owner() && pintuTulis('stokBahanKemasan', id, bulanDok(request.resource.data, 'tanggal'))) || (stafBuatTipe(['ben', 'karyawan'], 'pakai') && tglStaf('tanggal')) || (stafKembali(['ben', 'karyawan']) && tglStaf('tanggal'));   // bukan beli
       allow update: if owner() && tglUbah('tanggal');
-      allow delete: if owner() && (tglLama('tanggal') || pintuHapus('stokBahanKemasan', id, bulanDok(resource.data, 'tanggal')));
+      allow delete: if (owner() && (tglLama('tanggal') || pintuHapus('stokBahanKemasan', id, bulanDok(resource.data, 'tanggal')))) || stafCabutKantong(['ben']);   // v34: kantong nota yang dibatalkan
     }
 
     match /stokBahanLiteran/{id} {
       allow read: if owner() || staf(['ben', 'karyawan']);
       allow create: if (owner() && tglBaru('tanggal')) || (owner() && pintuTulis('stokBahanLiteran', id, bulanDok(request.resource.data, 'tanggal'))) || (stafBuatTipe(['ben', 'karyawan'], 'pakai') && tglStaf('tanggal')) || (stafKembaliKB(['ben', 'karyawan']) && tglStaf('tanggal'));   // bukan beli
       allow update: if owner() && tglUbah('tanggal');
-      allow delete: if owner() && (tglLama('tanggal') || pintuHapus('stokBahanLiteran', id, bulanDok(resource.data, 'tanggal')));
+      allow delete: if (owner() && (tglLama('tanggal') || pintuHapus('stokBahanLiteran', id, bulanDok(resource.data, 'tanggal')))) || stafCabutKantong(['ben']);   // v34: kantong nota yang dibatalkan
     }
 
     match /katalogHargaLiteran/{id} {
@@ -950,7 +1013,8 @@ service cloud.firestore {
 
     match /kasbonMutasi/{id} {
       allow read: if owner() || stafBacaUang();
-      allow create: if (owner() && tglBaru('tanggal')) || (owner() && pintuTulis('kasbonMutasi', id, bulanDok(request.resource.data, 'tanggal')));
+      allow get: if stafMilikSendiri(['ben', 'karyawan']);
+      allow create: if (owner() && tglBaru('tanggal')) || (owner() && pintuTulis('kasbonMutasi', id, bulanDok(request.resource.data, 'tanggal'))) || (stafKasbonBatas(['ben', 'karyawan']) && tglStaf('tanggal'));   // v34: dalam batas owner
       allow update: if owner() && tglUbah('tanggal');
       allow delete: if owner() && (tglLama('tanggal') || pintuHapus('kasbonMutasi', id, bulanDok(resource.data, 'tanggal')));
     }
@@ -1109,7 +1173,7 @@ service cloud.firestore {
 
     match /persetujuan/{id} {
       allow read: if owner() || staf(['ben', 'karyawan']);   // v7: yang meminta membaca keputusan owner (pendengar koleksi utuh — rules bukan saringan)
-      allow create: if owner() || stafMintaNego(['ben', 'karyawan']) || stafUsulHarga(['ben', 'karyawan']) || stafMintaKredit(['ben']) || stafMintaKeluar(['ben', 'karyawan']) || stafKirimPesan(['ben', 'karyawan']) || stafKabarMasuk(['ben']) || (stafHitungLaci(['ben']) && tglStaf('tanggal')) || stafUsulBanding(['ben']) || stafUsulTablet(['ben', 'karyawan']);   // v27: + usul tablet (harga jual, belanja, kabar toko, tugas selesai) · v21: + usul harga banding · v16: + hitungan laci tutup hari · v15: + kabar barang masuk · v7 (JS2-C): permintaan nego "menunggu" atas nama sendiri · v8 (B1): usul harga pelanggan · v9 (B2): minta persetujuan bon (ben)
+      allow create: if owner() || stafMintaNego(['ben', 'karyawan']) || stafUsulHarga(['ben', 'karyawan']) || stafMintaKredit(['ben']) || stafMintaKeluar(['ben', 'karyawan']) || stafKirimPesan(['ben', 'karyawan']) || stafKabarMasuk(['ben']) || (stafHitungLaci(['ben']) && tglStaf('tanggal')) || stafUsulBanding(['ben']) || stafUsulTablet(['ben', 'karyawan']) || stafCatatBatas(['ben', 'karyawan']);   // v34: + uang laci dalam batas owner · v27: + usul tablet (harga jual, belanja, kabar toko, tugas selesai) · v21: + usul harga banding · v16: + hitungan laci tutup hari · v15: + kabar barang masuk · v7 (JS2-C): permintaan nego "menunggu" atas nama sendiri · v8 (B1): usul harga pelanggan · v9 (B2): minta persetujuan bon (ben)
       allow update, delete: if owner();   // memutus (setuju / tolak) = owner
     }
 

@@ -3,8 +3,8 @@
 'use strict';
 
 const JUDUL = { uangKeluar: 'Titipan uang keluar', pesan: 'Pesan dari tablet', barangMasuk: 'Barang masuk', hitungLaci: 'Hitungan laci', nego: 'Minta nego harga', hargaPelanggan: 'Usul harga pelanggan', kredit: 'Minta bon lewat batas kredit', hargaBanding: 'Usul harga tawaran / acuan',
-  hargaJual: 'Usul harga jual', belanja: 'Daftar belanja dari tablet', kabarToko: 'Kabar toko', tugasSelesai: 'Tugas selesai' };   // + banding pemasok (owner 26 Nov 2026, rules v21) · + tablet saat owner pergi (owner 28 Nov 2026, rules v27)
-const KABAR_TOKO = { habis: 'Barang habis', menipis: 'Perlu dipesan', bawahModal: 'Jual di bawah modal', serahLaci: 'Serah terima laci' };   // + serah terima laci saat ganti jaga (owner 28 Nov 2026)   // persetujuan kabarToko.jenis (tablet, rules v27)
+  hargaJual: 'Usul harga jual', belanja: 'Daftar belanja dari tablet', kabarToko: 'Kabar toko', tugasSelesai: 'Tugas selesai', batalNota: 'Minta batalkan nota' };   // + banding pemasok (owner 26 Nov 2026, rules v21) · + tablet saat owner pergi (owner 28 Nov 2026, rules v27)
+const KABAR_TOKO = { habis: 'Barang habis', menipis: 'Perlu dipesan', bawahModal: 'Jual di bawah modal', serahLaci: 'Serah terima laci', batalNota: 'Nota dibatalkan' };   // + serah terima laci saat ganti jaga (owner 28 Nov 2026)   // persetujuan kabarToko.jenis (tablet, rules v27)
 const JENIS = { toko: 'Belanja toko', karyawan: 'Untuk karyawan', kasbon: 'Kasbon karyawan', bongkar: 'Upah bongkar', bayarBon: 'Bayar bon pemasok' };   // + barang masuk dari tablet (owner 22 Nov 2026, rules v15)
 const BATAS_ISI = 160;
 
@@ -40,12 +40,13 @@ function pesanNotif(d, id, tambah) {
     const n = Math.round(Number(d.nominal) || 0); const k = teks(d.teks);
     isi = (k || JUDUL[t] || 'Permintaan') + (n > 0 && !/Rp/.test(k) ? ' · ' + rp(n) : '');
   }
-  return { judul: (JUDUL[t] || 'Permintaan dari tablet') + ' · ' + dari, isi: pendek(isi), tag: 'persetujuan-' + String(id || ''), layar: t === 'uangKeluar' || t === 'pesan' || t === 'barangMasuk' || t === 'hitungLaci' ? 'uang' : 'menu' };
+  // owner 23 Des 2026 ("gua diberi tahu kalo melewati batas", rules v34): uang laci / kasbon di atas batas — uangnya belum diambil, penjaga menunggu jawaban
+  return { judul: (t === 'uangKeluar' && d.tungguIzin === true ? 'LEWAT BATAS, tunggu izin lu' : JUDUL[t] || 'Permintaan dari tablet') + ' · ' + dari, isi: pendek(isi), tag: 'persetujuan-' + String(id || ''), layar: t === 'uangKeluar' || t === 'pesan' || t === 'barangMasuk' || t === 'hitungLaci' ? 'uang' : 'menu' };
 }
 
 // ---- PUSH APLIKASI TABLET (owner 23 Nov 2026: "Push penuh lewat Google") — jawaban owner atas permintaan dari tablet, untuk akun yang memintanya ----
 const JUDUL_TABLET = { uangKeluar: 'Titipan uang keluar', pesan: 'Pesan', barangMasuk: 'Kabar barang masuk', hitungLaci: 'Hitungan laci', nego: 'Minta nego harga', hargaPelanggan: 'Usul harga pelanggan', kredit: 'Minta bon', hargaBanding: 'Usul harga tawaran / acuan',
-  hargaJual: 'Usul harga jual', belanja: 'Daftar belanja', kabarToko: 'Kabar toko', tugasSelesai: 'Jawaban tugas' };   // + owner 28 Nov 2026 (rules v27)
+  hargaJual: 'Usul harga jual', belanja: 'Daftar belanja', kabarToko: 'Kabar toko', tugasSelesai: 'Jawaban tugas', batalNota: 'Minta batalkan nota' };   // + owner 28 Nov 2026 (rules v27)
 const PUTUS_TABLET = { disetujui: 'disetujui owner', ditolak: 'DITOLAK owner', dibaca: 'dibaca owner' };
 const SALURAN_TABLET = 'kabar';   // saluran "Kabar toko" yang dibuat aplikasi tablet (MainActivity)
 

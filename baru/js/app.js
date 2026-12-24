@@ -14,7 +14,10 @@ import * as fb from './data/firebase.js';
 import { muatCadangan } from './data/cadangan.js';
 import { dengarkan, sumberData, tulisDokumen, dokDiCache, ingatPerVersi, cacheMentah, ingatStokKarung } from './data/toko.js';
 import { bolehLayar, bisaBekerja, teksMasukSebagai, peranKanon } from './data/akses.js';
-import { ssAtur, ssHakTablet, ssSerahLaci } from './layar/sistem-logika.js';
+import { ssAtur, ssHakTablet, ssSerahLaci, ssBatasStaf, ssPasangBatalNota } from './layar/sistem-logika.js';
+import { tpSudahDalamBatas } from './layar/titipan-logika.js';   // owner 23 Des 2026: batas penjaga (rules v34)
+import { bnSusun } from './layar/batal-nota-logika.js';
+ssPasangBatalNota(bnSusun);   // papan Persetujuan: menyetujui "minta batalkan nota" = notanya dibatalkan di kiriman yang sama
 // owner 7 Okt (JS2-C): jatah nego akun yang masuk ikut ke penjaga kiriman
 import { ngJatah, ngAtur } from './layar/nego-logika.js';
 import { lembarGratisTercatat } from './layar/wadah-jual-logika.js';   // owner 10 Des 2026: karung bekas gratis — batas harian seluruh toko untuk penjaga kiriman
@@ -127,7 +130,7 @@ function segarkanUang() { try { fb.setelDataUang(rtBukaUang(akunKini()) || intip
 // owner 22 Nov 2026: intip uang = jari owner membuka Ringkas sementara saat orang lain jaga (syaratnya dinilai ulang tiap kali: orang berganti / sidik jari mati = tertutup)
 function intipAktif() { return _intip && SJ.sjBolehIntip(akunKini(), sjLokal(), akunAsli()); }
 fb.setelAkunEfektif((a) => { const e = akunKini(); return e && e.uid === a.uid && e.operatorId ? e : null; });
-fb.setelSumberHak(() => { const a = akunKini(); if (!a || !a.peran || a.peran === 'owner') return {}; try { return Object.assign({}, (ssAtur('peran').hak || {})[peranKanon(a.peran)] || {}, { jatahNego: ngJatah(a) }, { karungGratis: { batas: ngAtur().karungGratis, sudah: lembarGratisTercatat } }); } catch (e) { return {}; } });
+fb.setelSumberHak(() => { const a = akunKini(); if (!a || !a.peran || a.peran === 'owner') return {}; try { return Object.assign({}, (ssAtur('peran').hak || {})[peranKanon(a.peran)] || {}, { jatahNego: ngJatah(a) }, { karungGratis: { batas: ngAtur().karungGratis, sudah: lembarGratisTercatat } }, { batasStaf: Object.assign({}, ssBatasStaf(), { sudah: tpSudahDalamBatas }) }); } catch (e) { return {}; } });
 
 // Kelas gelap juga di <html>: Safari iOS 26/27 mewarnai daerah poni/jam dari warna dasar & color-scheme elemen akar,
 // bukan dari theme-color — tanpa ini poninya putih di mode gelap. theme-color ikut diganti untuk peramban lain.

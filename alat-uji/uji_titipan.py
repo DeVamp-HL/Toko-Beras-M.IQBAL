@@ -337,7 +337,7 @@ def periksa_statis(t):
         "import { cacheMentah, ambilPengeluaranHarian, ambilKasbonMutasi, ambilSemuaBatch, ambilUtangPemasokMutasi, ambilProduksi, tolakKunci, tolakKunciTanggal } from '../data/toko.js';",
         "import { kunciPelanggan, kunciKemasan } from '../mesin/pembantu.js';", "import { RP, tanggalPendek } from '../inti/format.js';", "import { hitungBayar } from './bon-pemasok-logika.js';",
         "import { hitungHppMerkDalamBatch } from '../mesin/beku.js';"] and not re.search(r'tulisDokumen|firebase', t[TPL]))
-    ok('panel tablet tidak menulis dokumen uang (hanya lewat tpSusunMinta / tpSusunPesan)', not re.search(r"koleksi: '(pengeluaranHarian|kasbonMutasi)'", t[TPP]) and 'TP.tpSusunMinta(d, ak(), waktu())' in t[TPP] and 'TP.tpSusunPesan(d.pesan, ak(), waktu())' in t[TPP])
+    ok('panel tablet tidak menulis dokumen uang sendiri (hanya lewat tpSusunMinta / tpSusunPesan, atau tpSusunLangsung dalam batas owner — uji_batas_penjaga.py)', not re.search(r"koleksi: '(pengeluaranHarian|kasbonMutasi)'", t[TPP]) and 'const L = TP.tpSusunLangsung(d, ak(), w, ssBatasStaf());' in t[TPP] and 'L.lewat ? TP.tpSusunMinta(d, ak(), w) : L' in t[TPP] and 'TP.tpSusunPesan(d.pesan, ak(), waktu())' in t[TPP])
     ok('kisi uangKeluar "tidak boleh" → tombol mati di tablet', "const hak = hakAkun(a, 'uangKeluar');" in t[TPP] and "hak === 'tidak'" in t[TPP])
     ok('Uang memutus lewat titipan-logika (satu pintu)', "return tpSusunPutus(id, setuju ? 'setuju' : 'tolak', setuju ? (isi || {}) : { alasan }, w);" in t[UG])
     ok('papan Persetujuan memutus titipan & pesan lewat pintu yang SAMA', "if (m.tindakan === TP_TINDAKAN) return tpSusunPutus(id, setuju ? 'setuju' : 'tolak', setuju ? {} : { alasan }, w);" in t[SL] and "if (m.tindakan === TP_PESAN || m.tindakan === TP_KABAR) return tpSusunPutus(id, 'dibaca', { balasan: alasan }, w);" in t[SL])
@@ -402,8 +402,8 @@ def periksa(t, diam=False):
 
 
 MUTASI = [
-    ('uang ditanggali hari disetujui', TPL, "const tgl = String(m.tanggal || w.tanggal); const jam = String(m.jam || w.jam);", "const tgl = String(w.tanggal); const jam = String(w.jam);"),
-    ('kasbon ditulis sebagai biaya toko', TPL, "  } else if (jenis === 'kasbon') {\n    uang = {", "  } else if (false) {\n    uang = {"),   # v15: cabang kasbon sesudah bongkar & bayarBon
+    ('uang ditanggali hari disetujui', TPL, "const tgl = m.tungguIzin === true ? w.tanggal : String(m.tanggal || w.tanggal);", "const tgl = String(w.tanggal);"),
+    ('kasbon ditulis sebagai biaya toko', TPL, "  if (x.jenis === 'kasbon') return { koleksi: 'kasbonMutasi',", "  if (false) return { koleksi: 'kasbonMutasi',"),   # v15: cabang kasbon sesudah bongkar & bayarBon
     ('menyetujui tanpa menulis uangnya', TPL, "  return { dokumen: [{ koleksi: 'persetujuan', data: baru }, uang].concat(tambahan),", "  return { dokumen: [{ koleksi: 'persetujuan', data: baru }].concat(tambahan),"),
     ('penjaga dobel dicabut', TPL, "  if (sudahDitulis(m.id)) return", "  if (false) return"),
     ('bulan terkunci tidak diperiksa', TPL, "const kunci = tolakKunciTanggal(tgl, ''); if (kunci)", "const kunci = ''; if (kunci)"),

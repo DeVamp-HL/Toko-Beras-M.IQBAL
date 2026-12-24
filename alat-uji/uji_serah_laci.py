@@ -190,7 +190,7 @@ RUSAK = [
     ('UK-6: patokan dipilih per tanggal (bukan waktu pasang sebenarnya)', 'baru/js/layar/kas-rekening-logika.js', "const calon = khCalonPatokan().filter((x) => x.urut <= sMs)", "const calon = khCalonPatokan().filter((x) => x.P.tanggal < iso)"),
     ('UK-6: sisihan & amankan tutup lewat tengah malam ditempatkan pada tanggalnya', 'baru/js/layar/kas-rekening-logika.js', "return m ? wtSaatTutup(m[1], x.jam) : wtSaatCatatan(x.tanggal, x.jam);", "return wtSaatCatatan(x.tanggal, x.jam);"),
     ('papan menamai kabar toko biasa', SIS, "namaTindakan: m.jenis === 'serahLaci' ? 'Serah terima laci' : SS_USUL_TABLET[m.tindakan],", "namaTindakan: SS_USUL_TABLET[m.tindakan],"),
-    ('push tanpa judul serah terima', FP, ", serahLaci: 'Serah terima laci' };", " };"),
+    ('push tanpa judul serah terima', FP, ", serahLaci: 'Serah terima laci',", ","),
     ('layar tidak tertahan', APP, "if (tujuan !== 'menu' && serahWajib()) {", "if (false) {"),
     ('serah terima tidak dicek sesudah PIN', APP, "setTimeout(() => cekSerahLaci(op), 0);", ""),
     ('kartu serah terima tidak di atas', MN, "gap: 10px;\">\n      ${kartuSerahLaci(", "gap: 10px;\">\n      ${''}${kartuSerahLaci("),

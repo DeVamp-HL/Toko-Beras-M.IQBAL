@@ -12,7 +12,7 @@
 // bersama wtSusunKoreksi (waktu-tutup-logika) — tutup sebelum jam 12 siang menutup hari kemarin, tutup ulang berurutan menurut waktunya, nota yang dicatat
 // sesudah tutup / di hari yang tidak ditutup ikut tutup BERIKUTNYA, jendela hitungan tablet & patokan hasil hitungan dikenali. Dulu teks jam dibandingkan
 // dalam satu tanggal, jadi tutup '00:30' tidak pernah memuat nota 21:00. QRIS: rekening hitungan sistem tidak dihitung ulang — disebut.
-import { ambilRetur, ambilKarantina, ambilPesanan, ambilTutupHari, tolakKunci } from '../data/toko.js';
+import { ambilRetur, ambilKarantina, ambilPesanan, ambilTutupHari, tolakKunci, cacheMentah, dokDiCache } from '../data/toko.js';
 import { hitungPiutang } from '../mesin/beku.js';
 import { kunciPelanggan, penjualanMasihBerlaku } from '../mesin/pembantu.js';
 import { RP, tanggalPendek, LEBIH_AMBANG } from '../inti/format.js';
@@ -21,6 +21,8 @@ import { notaDari, bayarSaatBeli } from './struk-logika.js';
 import { kcDariDarurat, susunBatalKarcis, susunUrungRinci, kcPeriksaBatal, kcPeriksaUrung } from './karcis-logika.js';
 import { tolakBatalReturBon } from './retur-logika.js';
 import { wtSusunKoreksi } from './waktu-tutup-logika.js';
+import { ajUntukNota } from './antar-logika.js';
+import { STAF_HAPUS_KANTONG, umurNota, BATAS_KIRIM_STAF } from '../data/akses.js';
 
 export const BN_ALASAN = [['salah', 'Salah catat'], ['uji', 'Uji coba']];
 const BN_TERKUNCI = 'nota di bulan itu tidak bisa dibatalkan lagi — barang yang kembali dicatat sebagai retur hari ini';
@@ -101,4 +103,58 @@ export function bnSusun(kunci, alasan, w) {
   const dokumen = r.dokumen.slice();
   if (P.tunai > 0) { const K = bnKoreksi(P.nota, P.tunai, kini); if (K.tolak) return { tolak: K.tolak }; K.dokumen.forEach((x) => dokumen.push(x)); }
   return { jalur: 'nota', dokumen, hapus: r.hapus, patch: { kabar: 'Nota ' + label + ' dibatalkan — ' + P.akibat.slice(1).join(' · '), kabarAwas: false, bnBuka: null, rwBuka: null } };
+}
+
+// ---------- BATAL NOTA OLEH PENJAGA (owner 23 Des 2026: "Ya, pakai batas … Biar gua yang setel. dan gua diberi tahu kalo melewati batas", rules v34) ----------
+// Nota SEDERHANA (tunai / QRIS, buatan tablet itu sendiri, baru dibuat ≤ menit yang disetel owner, laci belum dihitung sesudahnya) dibatalkan penjaga sendiri;
+// owner dikabari (persetujuan 'kabarToko' di kiriman yang sama → bunyi di HP-nya). Selain itu penjaga MINTA owner: persetujuan 'batalNota' menunggu, dan
+// notanya baru batal sesudah owner menyetujui (sistem-logika susunPutusPersetujuan → bnSusun). Jalur pembatalannya susunPembatalan yang SAMA.
+export const BN_TINDAKAN = 'batalNota';
+export const BN_ALASAN_STAF = [['salah', 'Salah catat'], ['jadi', 'Tidak jadi beli'], ['tukar', 'Salah barang']];
+/** Permintaan batal untuk nota ini yang masih menunggu owner (null = tidak ada). */
+export function bnDiminta(nota) {
+  const k = String((nota && (nota.trxId || nota.grupNota || nota.id)) || '');
+  return cacheMentah('persetujuan').find((m) => m && m.tindakan === BN_TINDAKAN && (m.status || 'menunggu') === 'menunggu' && String((m.nota && (m.nota.trxId || m.nota.grupNota || m.nota.id)) || '') === k) || null;
+}
+/**
+ * Boleh dibatalkan penjaga sendiri? kunci = { trxId, grupNota, id }; menit = ssBatasStaf().batalMenit; kini = Date.
+ * → { tolak } (owner pun tidak bisa / sudah ditanyakan) | { sendiri: true|false, sebab (kenapa harus tanya owner), P (bnPeriksa), nota, kembali (rupiah tunai yang dikembalikan) }.
+ */
+export function bnStaf(kunci, akun, menit, kini) {
+  const P = bnPeriksa(kunci); if (P.tolak) return { tolak: P.tolak }; const n = P.nota; const rows = n.baris;
+  const M = bnDiminta(n); if (M) return { tolak: 'Sudah ditanyakan ke owner jam ' + (M.jam || '?') + '. Tunggu jawaban owner, uangnya jangan dikembalikan dulu.' };
+  const uid = String((akun && akun.uid) || ''); const T = P.tautan || {}; const trx = String(n.trxId || n.grupNota || n.id);
+  const mulai = Math.min.apply(null, rows.map((p) => Math.floor(Number(p.id) || 0)));
+  const lacikah = (m) => m && (m.tindakan === 'hitungLaci' || (m.tindakan === 'kabarToko' && m.jenis === 'serahLaci')) && String(m.tanggal || '') >= String(n.tanggal || '') && Math.floor(Number(m.id) || 0) > mulai;
+  const sebab = !(menit > 0) ? 'Batal nota harus tanya owner dulu.'
+    : P.jalur !== 'nota' ? 'Nota ini dari kasir darurat.'
+    : !uid || rows.some((p) => String(p.olehUid || '') !== uid) ? 'Nota ini bukan dibuat di tablet ini.'
+    : umurNota(mulai, kini) > menit * 60000 ? 'Nota ini sudah lewat ' + menit + ' menit.'
+    : n.cara !== 'Tunai' && n.cara !== 'QRIS' ? 'Ini nota utang.'
+    : T.piutangId || cacheMentah('piutang').some((m) => m && String(m.bersamaNota || '') === trx) ? 'Ada bayar utang bersama nota ini.'
+    : T.pesanan ? 'Ini nota pesanan.' : T.retur || n.tukarReturId ? 'Ini nota tukar barang.' : ajUntukNota(trx).some((x) => x.status !== 'batal') ? 'Barangnya diantar pakai surat jalan.'
+    : P.tutup || cacheMentah('persetujuan').some(lacikah) ? 'Laci sudah dihitung sesudah nota ini.' : '';
+  return { sendiri: !sebab, sebab, P, nota: n, kembali: P.tunai || 0 };
+}
+const bnBarang = (n) => { const b = (n.baris || []).filter((p) => p.jenis !== 'wadah').map((p) => String(p.namaProduk || '').trim()).filter(Boolean); return b.length ? b[0] + (b.length > 1 ? ' + ' + (b.length - 1) + ' barang' : '') : 'nota'; };
+const bnSebut = (n) => bnBarang(n) + ' ' + RP(n.total) + ' · ' + n.cara + ' · jam ' + (n.jam || '?') + (n.nama ? ' · ' + n.nama : '');
+/** Penjaga membatalkan sendiri (dalam batas). → { dokumen (baris bertanda batal + kabar owner), hapus (kantong), patch } | { tolak } | { tanya: sebab }. */
+export function bnStafSusun(kunci, alasan, akun, menit, w) {
+  const a = String(alasan || '').trim(); if (a.length < 3) return { tolak: 'Pilih dulu kenapa dibatalkan' };
+  const B = bnStaf(kunci, akun, menit, new Date(w.kini)); if (B.tolak) return { tolak: B.tolak }; if (!B.sendiri) return { tanya: B.sebab };
+  const r = susunPembatalan(B.P.tautan, 'Dibatalkan ' + (akun.nama || 'penjaga') + ' dari tablet: ' + a.slice(0, 100), w); if (!r) return { tolak: 'Tidak ada baris yang bisa dibatalkan' }; if (r.tolak) return r;
+  const hapus = r.hapus.filter((x) => dokDiCache(x.koleksi, x.id));   // server menolak hapus dokumen yang tidak ada
+  if (r.dokumen.some((x) => x.koleksi !== 'penjualan') || hapus.some((x) => STAF_HAPUS_KANTONG.indexOf(x.koleksi) < 0)) return { tanya: 'Nota ini ikut mengubah catatan lain.' };
+  if ((r.dokumen.length + hapus.length) * 2 + 2 > BATAS_KIRIM_STAF) return { tanya: 'Barang di nota ini terlalu banyak.' };   // hitungan yang sama dengan akses.js periksaKiriman
+  const kabar = { id: w.idUnik(), tindakan: 'kabarToko', jenis: 'batalNota', status: 'menunggu', mintaUid: String(akun.uid || ''), dari: String(akun.nama || ''), teks: ('Nota DIBATALKAN: ' + bnSebut(B.nota) + ' — ' + a).slice(0, 500), tanggal: w.tanggal, jam: w.jam };
+  return { dokumen: r.dokumen.concat([{ koleksi: 'persetujuan', data: kabar }]), hapus,
+    patch: { kabar: 'Nota dibatalkan.' + (B.kembali > 0 ? ' Kembalikan ' + RP(B.kembali) + ' ke pembeli.' : B.nota.cara === 'QRIS' ? ' Nota ini QRIS: kalau pembeli sudah bayar QRIS, jangan kasih uang dari laci, tanya owner.' : '') + ' Owner sudah dikabari.', kabarAwas: false, bnBuka: null, rwBuka: null, notaTerakhir: null } };
+}
+/** Penjaga minta owner membatalkan notanya. → { dokumen, patch } | { tolak }. */
+export function bnSusunMinta(kunci, alasan, akun, w) {
+  const a = String(alasan || '').trim(); if (a.length < 3) return { tolak: 'Pilih dulu kenapa dibatalkan' }; if (!akun || !akun.uid) return { tolak: 'Belum masuk' };
+  const B = bnStaf(kunci, akun, 0, new Date(w.kini)); if (B.tolak) return { tolak: B.tolak }; const n = B.nota;
+  const data = { id: w.idUnik(), tindakan: BN_TINDAKAN, status: 'menunggu', mintaUid: String(akun.uid), dari: String(akun.nama || ''), peran: String(akun.peran || ''), teks: ('Minta batalkan nota: ' + bnSebut(n) + ' — ' + a).slice(0, 500), alasan: a.slice(0, 120),
+    nota: { trxId: n.trxId || null, grupNota: n.grupNota || null, id: String(n.id) }, tanggal: w.tanggal, jam: w.jam };
+  return { dokumen: [{ koleksi: 'persetujuan', data }], patch: { kabar: 'Sudah ditanyakan ke owner. Uangnya jangan dikembalikan dulu, tunggu jawaban owner.', kabarAwas: false, bnBuka: null } };
 }

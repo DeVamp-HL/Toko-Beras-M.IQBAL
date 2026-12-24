@@ -147,6 +147,30 @@ ok('PBP-10 alias: masih punya nota hidup → nota pindah + alias ditulis; tanpa 
   !RG10b.tolak && RG10b.arsip === '2026' && /^Nota, bon, dan catatan "Tukang Arsip" yang belum diarsip pindah ke "Pak Arsip"/.test(RG10b.arti) && GB10b.dokumen.some(function (x) { return x.koleksi === 'aturanToko' && x.data.aliasArsip; })
   && !RG10c.tolak && !RG10c.arsip && /^Semua nota, bon, dan catatan "Tukang Arsip" pindah ke "Pak Arsip"/.test(RG10c.arti) && !/diarsip|alias/.test(RG10c.arti) && !GB10c.dokumen.some(function (x) { return x.koleksi === 'aturanToko'; }), J([RG10b.arti, RG10c.arti]));
 
+// ==================== OB · BATAS ORANG BARU (owner 23 Des 2026) ====================
+pasok('pelangganCatatan', JSON.parse(J(KOTAK.pelangganCatatan))); pasok('batchMasuk', []); atur();
+ok('OB: belum diatur = mati — orang baru tetap ditolak kalimat lama', fkBatasBaru() === 0 && /belum terdaftar di buku Pelanggan/.test(String(kunciKr1('Bu Tini warung', 10000))), kunciKr1('Bu Tini warung', 10000));
+var OB = [{ id: 'pelanggan', batasOrangBaru: 100000 }]; atur(OB);
+ok('OB: orang yang belum pernah tercatat: sampai batas BOLEH, tepat di batas boleh', kunciKr1('Bu Tini warung', 60000) === null && kunciKr1('Bu Tini warung', 100000) === null, kunciKr1('Bu Tini warung', 100000));
+var OBx = String(kunciKr1('Bu Tini warung', 100001)); ok('OB: lewat Rp1 → ditahan, menyebut batas & minta izin owner', /Bu Tini warung orang baru: batas bonnya Rp100\.000/.test(OBx) && /minta izin owner/.test(OBx), OBx);
+ok('OB: nama wajib jelas — kosong, angka, dan sebutan umum ditolak', ['', 'Ibu', ' pak ', '12', 'Bu', '08123', 'orang  baru', 'Bu A', 'pembeli baru', 'Warung'].every(function (n) { return !!kunciKr1(n, 10000); }) && ['Udi', 'Bu Sri', 'Pak RT 05'].every(function (n) { return kunciKr1(n, 10000) === null; }), J(['Udi', 'Bu Sri', 'Pak RT 05'].map(function (n) { return kunciKr1(n, 10000); })));
+ok('OB: baru datang (1 nota, belum lolos syarat) ikut batas orang baru, bukan ditolak syarat', kunciKr1('Baru Datang', 100000) === null && /orang baru/.test(String(kunciKr1('Baru Datang', 100001))) && fkInfoKredit('Baru Datang').sumber === 'baru', J(fkInfoKredit('Baru Datang')));
+ok('OB: bon lama ikut dihitung (Deka saldo awal 200.000 > 100.000 → ditahan)', /bon Rp200\.000 \+ nota ini Rp10\.000/.test(String(kunciKr1('Deka', 10000))), kunciKr1('Deka', 10000));
+ok('OB: langganan lama tetap memakai rumus / batasnya sendiri', fkInfoKredit('Bu Sari').sumber === 'rumus' && fkInfoKredit('Bu Sari').batas !== 100000, J(fkInfoKredit('Bu Sari')));
+pasok('pelangganCatatan', JSON.parse(J(KOTAK.pelangganCatatan)).map(function (c) { return c.id === 'baru datang' ? Object.assign({}, c, { batasKredit: 40000 }) : c; }));
+ok('OB: angka owner di kartu menang (40.000 < batas orang baru)', fkInfoKredit('Baru Datang').sumber === 'owner' && kunciKr1('Baru Datang', 40000) === null && /Melewati batas kredit Rp40\.000/.test(String(kunciKr1('Baru Datang', 50000))), kunciKr1('Baru Datang', 50000));
+pasok('pelangganCatatan', JSON.parse(J(KOTAK.pelangganCatatan)).map(function (c) { return c.id === 'baru datang' ? Object.assign({}, c, { bonDihentikan: { tanggal: '2026-11-25', jam: '10:00', alasan: 'uji' } }) : c; }));
+ok('OB: bon yang dihentikan owner tetap tertahan', /DIHENTIKAN/.test(String(kunciKr1('Baru Datang', 10000))), kunciKr1('Baru Datang', 10000)); pasok('pelangganCatatan', JSON.parse(J(KOTAK.pelangganCatatan)));
+atur([{ id: 'pelanggan', batasOrangBaru: 500000 }]); ok('OB: stop bon tetap menahan orang baru (Deka, bon sejak 20 Agu)', /^Stop bon/.test(String(kunciKr1('Deka', 10000))), kunciKr1('Deka', 10000));
+ok('OB: angka rusak = mati', [-1, 1.5, 'abc', 50000001, null, ''].every(function (v) { atur([{ id: 'pelanggan', batasOrangBaru: v }]); return fkBatasBaru() === 0; }));
+atur(OB); var OM = fkSusunMinta({ uid: 'u1', nama: 'Kasir', peran: 'penjagaLaci' }, 'Bu Tini warung', 150000, W);
+ok('OB: lewat batas → permintaan ke owner menyebut batas orang baru', OM.dokumen && OM.dokumen[0].data.tindakan === 'kredit' && OM.dokumen[0].data.status === 'menunggu' && /batas Rp100\.000 \(batas orang baru\)/.test(OM.dokumen[0].data.teks), J(OM));
+ok('OB: kalimat layar ikut (kartu, tanda, arti angka)', /sampai Rp100\.000/.test(plBonTeks(false, false)) && /orang baru \(bon sampai Rp100\.000\)/.test(plTandaBonBaru()) && /sampai Rp250\.000/.test(plArtiBatasBaru('250.000')) && /^0 = tidak dipakai/.test(plArtiBatasBaru('0')) && /tanpa pecahan/.test(plArtiBatasBaru('abc')), J([plBonTeks(false, false), plTandaBonBaru(), plArtiBatasBaru('250.000')]));
+var OS = susunAturPelanggan({ batasOrangBaru: '250.000' }, W); ok('OB: simpan Atur menyimpan 250.000 & kabar menyebutnya; -5 / 50.000.001 ditolak', OS.dokumen && OS.dokumen[0].data.batasOrangBaru === 250000 && /bon orang baru boleh s\.d\. Rp250\.000/.test(OS.patch.kabar) && !!susunAturPelanggan({ batasOrangBaru: '-5' }, W).tolak && !!susunAturPelanggan({ batasOrangBaru: '50000001' }, W).tolak, J(OS));
+ok('OB: "Rp 100.000" terbaca 100.000; ketikan tak jelas DITOLAK, tidak diam-diam jadi 0', susunAturPelanggan({ batasOrangBaru: 'Rp 100.000' }, W).dokumen[0].data.batasOrangBaru === 100000 && ['abc', '100.00', '1,5', '1.5'].every(function (v) { return !!susunAturPelanggan({ batasOrangBaru: v }, W).tolak && /tanpa pecahan/.test(plArtiBatasBaru(v)); }));
+ok('OB: simpan Atur yang lain tidak menghapus batas orang baru', susunAturPelanggan({ stopBonHari: '20' }, W).dokumen[0].data.batasOrangBaru === 100000); atur();
+ok('OB: dimatikan lagi → kalimat lama kembali', /MENOLAK bon baru/.test(plBonTeks(false, false)) && /kasir menolak bon baru/.test(plTandaBonBaru()));
+
 // ==================== AT · SETELAN ====================
 var AS = susunAturPelanggan({ hariTagih: '0', syaratBulan: '2', syaratNota: '3', syaratHari: '60' }, W); var da = AS.dokumen && AS.dokumen[0].data;
 ok('AT: simpan Atur menyimpan hari tagih & syarat; kabar menyebutnya', da && da.hariTagih === 0 && da.syaratBulan === 2 && da.syaratNota === 3 && da.syaratHari === 60 && /hari tagih Senin/.test(AS.patch.kabar) && /≥ 2 bulan langganan & ≥ 3 nota\/60 hari/.test(AS.patch.kabar), J(AS));
@@ -193,6 +217,13 @@ RUSAK = [
     ('syarat: nota di luar jendela ikut', FK, "if (t >= dari) nota[fkKunciNota(p)] = true;", "nota[fkKunciNota(p)] = true;"),
     ('syarat: langganan diukur dari hari ini, bukan belanja pertama', FK, "if (S.syaratBulan > 0 && (!pertama || pertama > fkMundurBulan(iso, S.syaratBulan)))", "if (false)"),
     ('syarat: batas owner tidak meloloskan', JL, "if (info.sumber !== 'owner') { const Y = fkSyaratBon(", "if (true) { const Y = fkSyaratBon("),
+    ('orang baru: batas tidak diperiksa', JL, "if (info.sisa + totalKredit > info.batas) return nama + ' orang baru:", "if (false) return nama + ' orang baru:"),
+    ('orang baru: nama tidak diperiksa', JL, "if (TN) return TN + '.';", "if (false) return TN + '.';"),
+    ('orang baru: stop bon dilewati', JL, "minta izin owner.';\n    return stopBon(nama);", "minta izin owner.';\n    return null;"),
+    ('orang baru: angka owner di kartu kalah', FK, "if (B === null) { const BR = fkBatasBaru();", "if (true) { const BR = fkBatasBaru();"),
+    ('orang baru: langganan ikut dibatasi', FK, "return !info.terdaftar || !(info.batas > 0) || !!fkSyaratBon(", "return true || !!fkSyaratBon("),
+    ('orang baru: salah ketik jadi 0', PL, "plKosong(isi.batasOrangBaru) ? kini.batasOrangBaru : plRupiahBulat(isi.batasOrangBaru)", "plKosong(isi.batasOrangBaru) ? kini.batasOrangBaru : plAngka(isi.batasOrangBaru)"),
+    ('orang baru: batas tidak disimpan', PL, "batasOrangBaru: bo.nilai, kosongKali: kk.nilai,", "kosongKali: kk.nilai,"),
     ('syarat: KR1 tidak memeriksa syarat', JL, "if (Y) return fkSyaratBonTeks(nama, Y) + '.'; }", "if (false) return fkSyaratBonTeks(nama, Y) + '.'; }"),
     ('setelan: hari tagih tidak disimpan', PL, "hariTagih: ht.nilai, syaratBulan: sy.syaratBulan,", "syaratBulan: sy.syaratBulan,"),
     ('setelan: syarat hari < 7 diterima', FK, "syaratHari: [7, 365] };", "syaratHari: [0, 365] };"),
@@ -211,6 +242,7 @@ STATIS = [
     ('Pelanggan › Bon: tab Jatuh tempo + kelompok + kalimat menutup', 'pelanggan', ["['tempo', 'Jatuh tempo']", "${s.tabB === 'tempo' ? gambarTempo(d, s) : ''}", 'data-k="pn-kelompok"', 'data-k="pn-tidak-menutup"', 'data-aksi="pnPilih"']),
     ('Pelanggan › Papan tagih: hari tagih di atas', 'pelanggan', ['${kartuHariTagih(d)}', 'data-k="hari-tagih"', 'B.pnHariTagih(d)']),
     ('Pelanggan › Atur: hari tagih & syarat bon', 'pelanggan', ['data-k="atur-tagih"', 'data-aksi="aturHariTagih"', 'data-k="atur-syarat"', 'data-kolom="syaratBulan"', 'data-kolom="syaratNota"', 'data-kolom="syaratHari"', 'hariTagih: String(a.hariTagih)']),
+    ('Pelanggan › Atur: batas bon orang baru', 'pelanggan', ['data-k="atur-orang-baru"', 'data-kolom="batasOrangBaru"', 'P.plArtiBatasBaru(a.batasOrangBaru)', 'batasOrangBaru: String(a.batasOrangBaru)']),
     ('Dasbor: piutang per nota & hari tagih', 'dasbor', ['data-k="db-per-nota"', 'data-k="db-hari-tagih"', "' · per nota: lewat jatuh tempo '"]),
     ('Dasbor logika: per nota & hari tagih apa adanya dari bon-logika', 'dasborL', ['const R = pnRingkas(kini, SB);', 'const T = pnHariTagih(kini, SB);']),
     ('Jual: KR1 memeriksa syarat bon', 'jual', ["fkSyaratBon(nama, hariIniIso(new Date(Date.now())))"]),

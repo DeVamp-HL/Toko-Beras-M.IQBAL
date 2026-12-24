@@ -34,7 +34,8 @@ import { tombolAkun, tombolLuarKisi, batasBarisNota, batasDokumenKirim, bukanOwn
 // owner 7 Okt (JS2-C): batas nego per orang + Buku Nego; keputusan owner atas permintaan nego = penyusun papan persetujuan yang sama (Menu › Sistem › Peran)
 import * as NG from './nego-logika.js';
 import * as FK from './faktur-logika.js';   // B2 (owner 17 Nov 2026): faktur bertempo, batas kredit, minta persetujuan bon
-import { susunPutusPersetujuan } from './sistem-logika.js';
+import { susunPutusPersetujuan, ssBatasStaf } from './sistem-logika.js';
+import { peranKanon } from '../data/akses.js';
 import { gulirkan, terbangkan, tengah, sekali } from '../inti/gerak.js';
 import { adeganSerok, adeganKemasanMasuk, adeganSerahTerima, adeganTerimaUang, adeganIsiUlang, adeganPanggul, adeganMuat, adeganTuangJahit, sejajarkanLagi } from './adegan.js';
 
@@ -105,6 +106,8 @@ export function pasangLayarJual(akar, opsi) {
     try { tbDaftar().filter((o) => o.aktif).forEach((o) => isi(o.nama)); } catch (e) { /* daftar orang tablet belum termuat */ }
     return Object.keys(peta).map((k) => peta[k]).sort((a, b) => a.localeCompare(b, 'id'));
   };
+  // owner 23 Des 2026 (rules v34): Penjaga laci yang kisi koreksinya bukan "tidak boleh" bisa membuka lembar batal nota
+  const bnBolehStaf = () => { const a = opsi.akun ? opsi.akun() : null; return !!a && bukanOwner(a) && peranKanon(a.peran) === 'penjagaLaci' && hakAkun(a, 'koreksi') !== 'tidak' && !!(bolehMintaOwner(a) || {}).boleh; };
   const dilayaniSah = () => { const d = String(S().dilayani || '').trim(); return akunOwner() && d && daftarPelayan().indexOf(d) >= 0 ? d : ''; };
   try { const v = localStorage.getItem(KUNCI_DILAYANI); if (v) set({ dilayani: String(v).slice(0, 40) }); } catch (e) { /* penyimpanan perangkat tertutup — pilihan tidak diingat */ }
   const aksi = {
@@ -292,7 +295,8 @@ export function pasangLayarJual(akar, opsi) {
     // putaran 25b: BATALKAN karcis kasir darurat yang salah ketik (padanan mulaiBatalkanTrx sistem lama) — dari daftar karcis, alasan wajib
     kcBatalBuka: ({ id }) => set({ kcBatal: { id: String(id), alasan: '' }, kabar: '' }),
     // owner 17 Nov 2026 (butir 2): batalkan nota apa pun dari Riwayat — owner saja, alasan wajib, ketukan kedua (batal-nota-logika.js)
-    bnBuka: ({ k, trx, grup, id }) => { if (!akunOwner()) return; set({ bnBuka: { k: String(k || ''), trxId: trx || null, grupNota: grup || null, id: id || null, alasan: '', yakin: false }, kabar: '' }); },
+    // owner 23 Des 2026 (batas penjaga, rules v34): penjaga juga — nota sederhana yang baru dibuat dibatalkan sendiri, selebihnya minta owner
+    bnBuka: ({ k, trx, grup, id }) => { if (!akunOwner() && !bnBolehStaf()) return; set({ bnBuka: { k: String(k || ''), trxId: trx || null, grupNota: grup || null, id: id || null, alasan: '', yakin: false }, kabar: '' }); },
     bnTutup: () => set({ bnBuka: null }),
     // owner 24 Nov 2026 ("gua ada salah catat"): ganti pembeli satu nota — owner saja, alasan wajib, ketukan kedua (ganti-pembeli-logika.js)
     gpBuka: ({ k, trx, grup, id }) => { if (!akunOwner()) return; set({ gpBuka: { k: String(k || ''), trxId: trx || null, grupNota: grup || null, id: id || null, nama: '', alasan: '', yakin: false }, bnBuka: null, kabar: '' }); },
@@ -312,7 +316,14 @@ export function pasangLayarJual(akar, opsi) {
     bnAlasan: (v) => set({ bnBuka: Object.assign({}, S().bnBuka || {}, { alasan: String(v || '').slice(0, 120), yakin: false }) }),
     bnAlasanPil: ({ v }) => set({ bnBuka: Object.assign({}, S().bnBuka || {}, { alasan: String(v || ''), yakin: false }) }),
     bnYa: async () => {
-      const b = S().bnBuka; if (!b || !akunOwner()) return;
+      const b = S().bnBuka; if (!b) return;
+      if (!akunOwner()) { if (!bnBolehStaf()) return; const ak = opsi.akun(); const w = L.waktuSekarang(S().sekarang || undefined); const B = BN.bnStaf(b, ak, ssBatasStaf().batalMenit, new Date(w.kini)); if (B.tolak) return set({ kabar: B.tolak, kabarAwas: true });
+        if (String(b.alasan || '').trim().length < 3) return set({ kabar: 'Pilih dulu kenapa dibatalkan', kabarAwas: true });
+        const sendiri = B.sendiri && !b.paksaTanya;   // paksaTanya: penyusun sudah bilang nota ini harus ditanyakan (mis. barangnya terlalu banyak)
+        if (sendiri && !b.yakin) return set({ bnBuka: Object.assign({}, b, { yakin: true }), kabar: '' });
+        const r = sendiri ? BN.bnStafSusun(b, b.alasan, ak, ssBatasStaf().batalMenit, w) : BN.bnSusunMinta(b, b.alasan, ak, w);
+        if (r.tanya) return set({ kabar: r.tanya + ' Tanya owner dulu.', kabarAwas: true, bnBuka: Object.assign({}, b, { yakin: false, paksaTanya: r.tanya }) });
+        return tulisUmum(r); }
       const P = BN.bnPeriksa(b); if (P.tolak) return set({ kabar: P.tolak, kabarAwas: true });
       if (String(b.alasan || '').trim().length < 3) return set({ kabar: 'Tulis alasannya dulu (mis. salah catat, uji coba)', kabarAwas: true });
       if (!b.yakin) return set({ bnBuka: Object.assign({}, b, { yakin: true }) });
@@ -354,6 +365,11 @@ export function pasangLayarJual(akar, opsi) {
     tkSudahPilih: ({ id }) => tulisUmum(RT.susunPenggantiTercatat(S().rtPengganti, id, L.waktuSekarang(S().sekarang || undefined))),
     batalkanNota: async () => {
       const nt = S().notaTerakhir;
+      // owner 23 Des 2026: penjaga → lembar batal nota di Riwayat (alasan, boleh sendiri / tanya owner); jalur 90 detik di bawah = owner
+      if (nt && !nt.rinci && !akunOwner() && bnBolehStaf()) { const n0 = ST.notaDari({ trxId: nt.trxId }); if (n0 && n0.baris.length) { const k = RW.rwKunci(n0.baris[0]);
+        set({ jalur: 'riwayat', lembar: null, rwCari: '', rwPeriode: 'semua', rwJenis: '', rwCara: '', rwBuka: k, bnBuka: { k, trxId: nt.trxId || null, grupNota: null, id: String(n0.id), alasan: '', yakin: false }, kabar: '' });
+        // lembarnya ada di baris Riwayat (di bawah saringan): dibawa ke tengah layar supaya pertanyaannya langsung kelihatan
+        setTimeout(() => { const el = document.querySelector('.layar-jual [data-k="bn-form"]') || document.querySelector('[data-k="bn-form"]'); if (el && el.scrollIntoView) el.scrollIntoView({ block: 'center' }); }, 60); return; } }
       if (nt && nt.rinci) { const r = KC.susunUrungRinci(nt.rinci, L.waktuSekarang(S().sekarang || undefined)); if (r.tolak) return set({ kabar: r.tolak, kabarAwas: true }); await kirimUrung(r); return; }
       const p = L.susunPembatalan(S().notaTerakhir, 'Diurungkan dari sistem baru');
       if (!p) return set({ notaTerakhir: null, kabar: 'Tidak ada nota yang bisa dibatalkan', kabarAwas: true });
@@ -1076,7 +1092,8 @@ export function pasangLayarJual(akar, opsi) {
   // ---- RIWAYAT PENJUALAN (owner 28 Sep): semua nota sejak awal, per hari; ketuk nota = rincian + Struk / Retur baris yang boleh kembali
   // owner 17 Nov 2026 (butir 2): lembar kecil batal nota di dalam baris Riwayat — akibatnya disebut dulu, alasan wajib, ketukan kedua
   function formBatalNota(s) {
-    const b = s.bnBuka; const P = BN.bnPeriksa(b);
+    const b = s.bnBuka; if (!akunOwner()) return formBatalStaf(s);
+    const P = BN.bnPeriksa(b);
     if (P.tolak) return h`<div class="kartu" data-k="bn-form" data-aksi="bnDiam" style="gap: 6px; margin-top: 6px;"><div class="pita-info awas" data-k="bn-tolak">${P.tolak}</div><div class="kaca-btn" data-aksi="bnTutup">tutup</div></div>`;
     return h`<div class="kartu" data-k="bn-form" data-aksi="bnDiam" style="gap: 6px; margin-top: 6px;">
       <div class="label">Batalkan nota ini${P.jalur === 'rinci' ? ' · tarik balik rincian' : P.jalur === 'karcis' ? ' · karcis kasir darurat' : ''}</div>
@@ -1085,6 +1102,20 @@ export function pasangLayarJual(akar, opsi) {
       <input class="ketik-nama" id="bnAlasan" type="text" value="${b.alasan || ''}" data-ketik="bnAlasan" placeholder="Alasan (wajib) — mis. salah catat, harusnya 2 karung">
       ${pitaTolak(s, 'bnbatal')}
       <div class="tombol-baris"><div class="kaca-btn putus ${b.yakin ? 'awas' : ''}" data-aksi="bnYa" data-k="bn-ya">${b.yakin ? 'KETUK SEKALI LAGI · batalkan' : P.jalur === 'rinci' ? 'Tarik balik rincian' : 'Batalkan nota'}</div><div class="kaca-btn" data-aksi="bnTutup">tidak jadi</div></div>
+    </div>`;
+  }
+  // owner 23 Des 2026 (batas penjaga): lembar batal nota untuk penjaga — kalimat pendek, satu tombol: batalkan sendiri ATAU tanya owner
+  function formBatalStaf(s) {
+    const b = s.bnBuka; const B = BN.bnStaf(b, opsi.akun ? opsi.akun() : null, ssBatasStaf().batalMenit, s.sekarang ? new Date(s.sekarang) : new Date()); const sendiri = B.sendiri && !b.paksaTanya;
+    if (B.tolak) return h`<div class="kartu" data-k="bn-form" data-aksi="bnDiam" style="gap: 6px; margin-top: 6px;"><div class="pita-info awas" data-k="bn-tolak">${B.tolak}</div><div class="kaca-btn" data-aksi="bnTutup">tutup</div></div>`;
+    return h`<div class="kartu" data-k="bn-form" data-aksi="bnDiam" style="gap: 6px; margin-top: 6px;">
+      <div class="label">Batalkan nota ini</div>
+      ${sendiri ? h`<div class="ket" data-k="bn-staf-a">${B.kembali > 0 ? 'Kembalikan ' + RP(B.kembali) + ' ke pembeli. ' : ''}Barangnya kembali ke stok. Owner dikabari.</div>`
+        : h`<div class="pita-info awas" data-k="bn-staf-tanya">${b.paksaTanya || B.sebab} Tanya owner dulu, uangnya jangan dikembalikan dulu.</div>`}
+      <div class="bendera" data-k="bn-alasan-pil" style="display: flex; flex-wrap: wrap; gap: 8px;">${BN.BN_ALASAN_STAF.map(([v, nm]) => h`<span class="pil ${String(b.alasan || '') === nm ? 'nyala' : ''}" data-aksi="bnAlasanPil" data-v="${nm}" data-k="bnp-${v}">${nm}</span>`)}</div>
+      <input class="ketik-nama" id="bnAlasan" type="text" value="${b.alasan || ''}" data-ketik="bnAlasan" placeholder="Kenapa dibatalkan? Pilih di atas atau ketik">
+      ${pitaTolak(s, 'bnbatal')}
+      <div class="tombol-baris">${sendiri ? h`<div class="kaca-btn ${b.yakin ? 'putus awas' : String(b.alasan || '').trim() ? 'aktif emas' : 'putus'}" data-aksi="bnYa" data-k="bn-ya">${b.yakin ? 'KETUK SEKALI LAGI · batalkan' : 'Batalkan nota'}</div>` : h`<div class="kaca-btn aktif emas" data-aksi="bnYa" data-k="bn-ya">TANYA OWNER</div>`}<div class="kaca-btn" data-aksi="bnTutup">tidak jadi</div></div>
     </div>`;
   }
   // owner 24 Nov 2026: lembar kecil ganti pembeli di dalam baris Riwayat — nama baru (ketik / pilih nama yang ada), akibat dulu, alasan wajib, ketukan kedua
@@ -1118,7 +1149,7 @@ export function pasangLayarJual(akar, opsi) {
           <div class="atas"><span><b>${o.baris.length ? o.baris[0].teks : '—'}</b>${o.nBaris > 1 ? ' + ' + (o.nBaris - 1) + ' barang' : ''}${o.nama ? ' · ' + ntTampil(o.nama) : ''}</span><span class="n">${RP(o.status === 'batal' || o.status === 'dirinci' ? o.totalAsli : o.total)}</span></div>
           <div class="ket">${o.jam} · ${o.cara === 'Kredit' ? 'Bon' : o.cara}${o.dilayani ? ' · dilayani ' + o.dilayani : o.oleh ? ' · ' + o.oleh : ''}${status[o.status] ? ' · ' + status[o.status] : ''}${o.tandai ? ' · jual dulu, tandai dicocokkan' : ''}</div>
           ${s.rwBuka === o.kunci ? h`<div class="rw-rinci" data-k="rwr-${o.kunci}" style="display: flex; flex-direction: column; gap: 4px; padding-top: 6px;">${RW.rwNotaLengkap(o.kunci).baris.map((b) => h`<div class="atas" data-k="rwb-${b.id}" style="font-size: 13px;"><span>${b.teks}${b.pengganti ? ' · pengganti retur' : ''}${b.tandai ? ' · tembus stok' : ''}</span><span style="display: flex; gap: 6px; align-items: center;"><span class="n">${RP(b.n)}</span>${b.bisaRetur ? h`<span class="kaca-btn kecil" data-aksi="tunjukNota" data-id="${b.id}">retur</span>` : ''}</span></div>${b.sebabRetur ? h`<div class="ket" style="font-size: 11px;">retur: ${b.sebabRetur}</div>` : ''}`)}
-            <div class="tombol-baris rapat"><div class="kaca-btn" data-aksi="bukaStruk" data-trx="${o.trxId || ''}" data-grup="${o.grupNota || ''}" data-id="${o.id}">Struk ›</div>${ST.returUntukBaris(RW.rwNotaLengkap(o.kunci).baris.map((b) => b.id)).map((r) => h`<div class="kaca-btn" data-aksi="bukaStrukRetur" data-id="${r.id}" data-k="rwsr-${r.id}">Struk retur ${tanggalPendek(r.tanggal)} ›</div>`)}${akunOwner() && o.status === 'berlaku' && !(s.bnBuka && s.bnBuka.k === o.kunci) ? h`<div class="kaca-btn putus" data-aksi="bnBuka" data-k="${o.kunci}" data-trx="${o.trxId || ''}" data-grup="${o.grupNota ? o.grupNota : ''}" data-id="${o.id}">Batalkan nota</div>` : ''}${akunOwner() && o.status === 'berlaku' && !(s.gpBuka && s.gpBuka.k === o.kunci) ? h`<div class="kaca-btn" data-aksi="gpBuka" data-k="${o.kunci}" data-trx="${o.trxId || ''}" data-grup="${o.grupNota ? o.grupNota : ''}" data-id="${o.id}">Ganti pembeli</div>` : ''}${RW.rwNotaLengkap(o.kunci).bisaRetur ? '' : h`<span class="ket" style="align-self: center;">${o.status === 'batal' || o.status === 'dirinci' ? 'nota ini tidak berlaku lagi' : 'tidak ada baris karung/kemasan yang bisa diretur dari sini'}</span>`}</div>${s.bnBuka && s.bnBuka.k === o.kunci ? formBatalNota(s) : ''}${s.gpBuka && s.gpBuka.k === o.kunci ? formGantiPembeli(s) : ''}</div>` : ''}
+            <div class="tombol-baris rapat"><div class="kaca-btn" data-aksi="bukaStruk" data-trx="${o.trxId || ''}" data-grup="${o.grupNota || ''}" data-id="${o.id}">Struk ›</div>${ST.returUntukBaris(RW.rwNotaLengkap(o.kunci).baris.map((b) => b.id)).map((r) => h`<div class="kaca-btn" data-aksi="bukaStrukRetur" data-id="${r.id}" data-k="rwsr-${r.id}">Struk retur ${tanggalPendek(r.tanggal)} ›</div>`)}${(akunOwner() || (bnBolehStaf() && o.tanggal === hariIniIso(s.sekarang))) && o.status === 'berlaku' && !(s.bnBuka && s.bnBuka.k === o.kunci) ? h`<div class="kaca-btn putus" data-aksi="bnBuka" data-k="${o.kunci}" data-trx="${o.trxId || ''}" data-grup="${o.grupNota ? o.grupNota : ''}" data-id="${o.id}">Batalkan nota</div>` : ''}${akunOwner() && o.status === 'berlaku' && !(s.gpBuka && s.gpBuka.k === o.kunci) ? h`<div class="kaca-btn" data-aksi="gpBuka" data-k="${o.kunci}" data-trx="${o.trxId || ''}" data-grup="${o.grupNota ? o.grupNota : ''}" data-id="${o.id}">Ganti pembeli</div>` : ''}${RW.rwNotaLengkap(o.kunci).bisaRetur ? '' : h`<span class="ket" style="align-self: center;">${o.status === 'batal' || o.status === 'dirinci' ? 'nota ini tidak berlaku lagi' : 'tidak ada baris karung/kemasan yang bisa diretur dari sini'}</span>`}</div>${s.bnBuka && s.bnBuka.k === o.kunci ? formBatalNota(s) : ''}${s.gpBuka && s.gpBuka.k === o.kunci ? formGantiPembeli(s) : ''}</div>` : ''}
         </div>`)}</div>`)}
       ${R.lebih ? h`<div class="kaca-btn putus" data-aksi="rwLagi" data-k="rw-lagi" style="margin-top: 8px;">tampilkan ${RW.RW_LANGKAH} nota lagi · ${R.nTampil} dari ${R.n}</div>` : R.n ? h`<div class="ket" data-k="rw-habis" style="padding: 8px 4px;">${R.n} nota tampil semua</div>` : ''}`;
   }

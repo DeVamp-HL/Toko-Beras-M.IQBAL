@@ -447,7 +447,31 @@ export function tandaFotoSah(d) {
 //  · USUL dari tablet yang berlaku sesudah owner setujui: empat tindakan, "menunggu", atas nama sendiri (mintaUid), teks 1–500, tanpa kolom keputusan / dipakai;
 //  · ABSEN JAGA (jagaLog) & FOTO BUKTI (fotoBukti): atas nama penulis, id = kolom id, kolom dibatasi;
 //  · hak baca foto nota per akun Penjaga laci = aksesAkun.<HAK_FOTO_NOTA> (ditulis owner bersama Hak tablet per peran).
-export const USUL_TABLET = ['hargaJual', 'belanja', 'kabarToko', 'tugasSelesai'];
+export const USUL_TABLET = ['hargaJual', 'belanja', 'kabarToko', 'tugasSelesai', 'batalNota'];   // rules v34: + minta owner membatalkan nota
+// rules v34 (owner 23 Des 2026, "pakai batas … biar gua yang setel"): dokumen uang & batal nota dari staf hanya DALAM BATAS owner (aturanToko/peran.batasStaf,
+// = sistem-logika ssBatasStaf; diteruskan app.js lewat hakPeran.batasStaf). Cermin stafCatatBatas / stafUangBatas / stafKasbonBatas / stafBatalNota / stafCabutKantong:
+//  · uang laci: persetujuan 'disetujui' + dalamBatas DAN satu dokumen uang yang menunjuknya, nominal sama, di kiriman yang sama. Server menagih batas SEKALI
+//    ambil; jumlah SEHARI ditagih di sini (rules tidak bisa menjumlah dokumen).
+//  · batal nota: baris penjualan buatan akun itu sendiri, tunai / QRIS, umur nota ≤ batalMenit (server: batas menyala & umur ≤ 24 jam, supaya pembatalan yang
+//    dibuat saat internet mati tidak ditolak ketika akhirnya sampai) + dokumen kantong pemakaian nota itu dicabut.
+export const STAF_UANG_BATAS = ['pengeluaranHarian', 'kasbonMutasi'];
+const ATRIBUSI_BATAS = ['oleh', 'olehUid', 'operatorId', 'perangkat', 'lokasi'].concat(KOLOM_ATRIBUSI_UBAH);
+export const KOLOM_UANG_BATAS = { pengeluaranHarian: ['id', 'kategori', 'untuk', 'tanggal', 'jam', 'keterangan', 'nominal', 'dari', 'dariPersetujuan', 'dalamBatas'].concat(ATRIBUSI_BATAS),
+  kasbonMutasi: ['id', 'tipe', 'namaPegawai', 'nominal', 'tanggal', 'jam', 'catatan', 'dari', 'dariPersetujuan', 'dalamBatas'].concat(ATRIBUSI_BATAS) };
+export const KOLOM_BATAL_NOTA = ['dibatalkan', 'alasanKoreksi', 'dikoreksiPada', 'dibatalkanPada'].concat(KOLOM_ATRIBUSI_UBAH);
+export const STAF_HAPUS_KANTONG = ['stokBahanLiteran', 'stokBahanKemasan'];
+export const BATAL_UMUR_SERVER_MS = 86400000;
+const bulatPositif = (n) => typeof n === 'number' && Number.isInteger(n) && n > 0;
+export function uangBatasSah(koleksi, d, batas) {
+  if (!d || typeof d !== 'object' || !KOLOM_UANG_BATAS[koleksi] || Object.keys(d).some((k) => KOLOM_UANG_BATAS[koleksi].indexOf(k) < 0)) return false; const B = batas || {};
+  if (d.dalamBatas !== true || d.dari !== 'laci' || !bulatPositif(d.nominal) || typeof d.dariPersetujuan !== 'string' || !d.dariPersetujuan) return false;
+  if (koleksi === 'kasbonMutasi') return d.tipe === 'ambil' && typeof d.namaPegawai === 'string' && d.namaPegawai.length > 0 && d.namaPegawai.length <= 40 && d.nominal <= (Number(B.kasbon) || 0);
+  return d.kategori === 'toko' && (d.untuk === 'toko' || d.untuk === 'karyawan') && typeof d.keterangan === 'string' && d.keterangan.length > 0 && d.keterangan.length <= 140 && d.nominal <= (Number(B.sekali) || 0);
+}
+const mintaBatasSah = (d, uid) => !!d && d.status === 'disetujui' && d.dalamBatas === true && ['toko', 'karyawan', 'kasbon'].indexOf(d.jenis) >= 0 && bulatPositif(d.nominal) && String(d.mintaUid || '') === String(uid || '')
+  && !['diputusPada', 'diputusTanggal', 'diputusJam', 'alasanTolak', 'koreksiOwner', 'balasan', 'tungguIzin'].some((k) => k in d);
+/** Umur nota (ms) dari id barisnya: id = jam saat nota dibuat (w.idUnik = Date.now() + pecahan). */
+export const umurNota = (id, kini) => (kini || new Date(Date.now())).getTime() - Math.floor(Number(id) || 0);
 export const HAK_FOTO_NOTA = 'hakFotoNota';
 export const JAGA_KOLOM = ['id', 'tanggal', 'jam', 'pada', 'nama', 'peran', 'orangId', 'oleh', 'olehUid', 'operatorId', 'perangkat', 'lokasi', 'diubahOleh', 'diubahOlehUid', 'diubahPerangkat', 'diubahPada'];
 export const BUKTI_KOLOM = ['id', 'tugasId', 'tanggal', 'jam', 'jenis', 'base64', 'byte', 'lebar', 'tinggi', 'oleh', 'olehUid', 'operatorId', 'perangkat', 'lokasi', 'diubahOleh', 'diubahOlehUid', 'diubahPerangkat', 'diubahPada'];
@@ -472,13 +496,27 @@ export function periksaKiriman(akun, dokumen, hapus, hakPeran, kini) {
   if (!bisaBekerja(akun)) return { tolak: akun.kalimat || 'Akun ini belum bisa mencatat' };
   const P = peranKanon(akun.peran); const hak = hakPeran || {};
   const tolakTindakan = (t) => { const h = hak[t] || 'tidak'; return h === 'tidak' ? 'Peran ' + namaPeran(P) + ' tidak boleh ' + (NAMA_TINDAKAN[t] || t) : KALIMAT_MINTA_OWNER; };
-  if (hapus && hapus.length) return { tolak: tolakTindakan('hapus') };
-  const D = dokumen || []; if (!D.length) return { tolak: 'Tidak ada yang dikirim' };
-  const accessCall = D.length + 1;   // tiap dokumen memeriksa aksesAkun sekali + satu baris jejak kiriman (peta §7)
-  if (accessCall > BATAS_KIRIM_STAF) return { tolak: 'Kiriman ini terlalu besar untuk satu kali kirim (' + D.length + ' catatan, batas ' + (BATAS_KIRIM_STAF - 1) + ') — ' + (D.some((x) => x.koleksi === 'penjualan') ? 'pecah jadi dua nota' : 'catat dalam dua kali') };
+  const D = dokumen || []; const H = hapus || []; const BT = hak.batasStaf || {};
+  // rules v34: batal nota dalam batas — penjualan yang SUDAH ada ditandai dibatalkan (bentuknya diperiksa di bawah); hapus hanya kantong pemakaian nota itu
+  const batal = D.filter((x) => x.ada && x.koleksi === 'penjualan');
+  if (H.length) { const milikNota = (x) => batal.some((p) => Number(x.id) === Number(p.data.id) + 1);
+    if (!batal.length || H.some((x) => STAF_HAPUS_KANTONG.indexOf(x.koleksi) < 0 || !milikNota(x) || !x.lama || x.lama.tipe !== 'pakai' || String(x.lama.olehUid || '') !== String(akun.uid || ''))) return { tolak: tolakTindakan('hapus') }; }
+  if (!D.length) return { tolak: 'Tidak ada yang dikirim' };
+  if (D.filter((x) => !x.ada && STAF_UANG_BATAS.indexOf(x.koleksi) >= 0).length > 1) return { tolak: 'Uang laci dicatat satu per satu' };   // jumlah sehari dinilai per kiriman
+  // tiap dokumen & tiap hapus memeriksa aksesAkun sekali + satu baris jejak kiriman (peta §7); rules v34: uang dalam batas, baris nota batal & kantongnya + setelan batasnya
+  const accessCall = D.length + H.length * 2 + 1 + batal.length + D.filter((x) => !x.ada && STAF_UANG_BATAS.indexOf(x.koleksi) >= 0).length;
+  if (accessCall > BATAS_KIRIM_STAF) return { tolak: 'Kiriman ini terlalu besar untuk satu kali kirim (' + D.length + ' catatan, batas ' + (BATAS_KIRIM_STAF - 1) + ') — ' + (batal.length ? 'minta owner yang membatalkannya' : D.some((x) => x.koleksi === 'penjualan') ? 'pecah jadi dua nota' : 'catat dalam dua kali') };
   for (const x of D) {
     const d = x.data || {};
     if (!x.ada) {
+      // rules v34: uang laci / kasbon DALAM BATAS owner — berpasangan dengan persetujuan 'disetujui' + dalamBatas di kiriman yang sama, nominal sama
+      if (STAF_UANG_BATAS.indexOf(x.koleksi) >= 0) {
+        const m = D.find((y) => !y.ada && y.koleksi === 'persetujuan' && y.data && String(y.data.id) === String(d.dariPersetujuan || '')); const kas = x.koleksi === 'kasbonMutasi';
+        if (PERAN_BUKAN_OWNER.indexOf(P) < 0 || (hak.uangKeluar || 'tidak') === 'tidak' || !uangBatasSah(x.koleksi, d, BT) || !m || m.data.dalamBatas !== true || m.data.nominal !== d.nominal || (m.data.jenis === 'kasbon') !== kas) return { tolak: tolakTindakan('uangKeluar') };
+        const sudah = typeof BT.sudah === 'function' ? Number(BT.sudah(m.data.jenis, d.namaPegawai || '', String(d.tanggal || ''))) || 0 : 0;
+        if (sudah + d.nominal > (Number(kas ? BT.kasbon : BT.sehari) || 0)) return { tolak: 'Lewat batas hari ini — tanya owner dulu, uangnya jangan diambil' };
+        continue;
+      }
       const boleh = BUAT_STAF[x.koleksi] || [];
       if (boleh.indexOf(P) < 0) return { tolak: tolakTindakan(TINDAKAN_DARI[x.koleksi] || 'koreksi') };
       if (x.koleksi === 'penjualan') {
@@ -539,6 +577,8 @@ export function periksaKiriman(akun, dokumen, hapus, hakPeran, kini) {
       // rules v13 (owner 21 Nov 2026): TITIPAN uang keluar dari tablet — bentuk "menunggu" bertindakan uangKeluar atas nama sendiri (mintaUid), jenis
       // toko/karyawan/kasbon, nominal bulat > 0, tanpa kolom keputusan / betulan owner, dari peran yang kisi uangKeluar-nya bukan "tidak boleh" (stafMintaKeluar).
       // Uangnya ditulis OWNER saat menyetujui (titipan-logika tpSusunPutus) — akun tablet tidak pernah menulis dokumen uang.
+      // rules v34: yang dalam batas = 'disetujui' + dalamBatas, WAJIB berpasangan dengan dokumen uangnya (diperiksa di atas)
+      if (x.koleksi === 'persetujuan' && d.tindakan === 'uangKeluar' && d.dalamBatas === true) { if (!mintaBatasSah(d, akun.uid) || D.filter((y) => !y.ada && STAF_UANG_BATAS.indexOf(y.koleksi) >= 0 && y.data && String(y.data.dariPersetujuan) === String(d.id)).length !== 1) return { tolak: tolakTindakan('uangKeluar') }; continue; }
       if (x.koleksi === 'persetujuan' && d.tindakan === 'uangKeluar') { const n = d.nominal; if (d.status !== 'menunggu' || ['diputusPada', 'diputusTanggal', 'diputusJam', 'alasanTolak', 'koreksiOwner', 'balasan'].some((k) => k in d) || JENIS_TITIPAN.indexOf(d.jenis) < 0 || !(typeof n === 'number' && Number.isInteger(n) && n > 0) || (hak.uangKeluar || 'tidak') === 'tidak' || String(d.mintaUid || '') !== String(akun.uid || '')
         || (d.jenis === 'bongkar' && !(typeof d.batchId === 'string' && d.batchId.length > 0)) || (d.jenis === 'bayarBon' && !(typeof d.pemasok === 'string' && d.pemasok.length > 0 && d.pemasok.length <= 60))) return { tolak: tolakTindakan('uangKeluar') }; continue; }
       // rules v15: KABAR barang masuk untuk owner — bentuk "menunggu" bertindakan barangMasuk atas nama sendiri, menunjuk kedatangannya, tanpa keputusan (stafKabarMasuk)
@@ -553,6 +593,15 @@ export function periksaKiriman(akun, dokumen, hapus, hakPeran, kini) {
       if (x.koleksi === 'persetujuan' && d.tindakan === 'pesan') { if (d.status !== 'menunggu' || ['diputusPada', 'diputusTanggal', 'diputusJam', 'alasanTolak', 'balasan'].some((k) => k in d) || typeof d.teks !== 'string' || !d.teks.length || d.teks.length > 500 || String(d.mintaUid || '') !== String(akun.uid || '')) return { tolak: 'Pesan untuk owner harus berisi 1–500 huruf, atas nama orang yang jaga' }; continue; }
       if (x.koleksi === 'persetujuan' && (d.tindakan !== 'nego' || d.status !== 'menunggu' || ['diputusPada', 'diputusTanggal', 'diputusJam', 'alasanTolak'].some((k) => k in d) || (hak.nego || 'tidak') === 'tidak' || String(d.negoUid || '') !== String(akun.uid || ''))) return { tolak: tolakTindakan('nego') };
     } else {
+      // rules v34: batal nota buatan akun ini sendiri, dalam menit yang disetel owner (stafBatalNota)
+      if (x.koleksi === 'penjualan') {
+        const l = x.lama || {}; const menit = Number(BT.batalMenit) || 0; const umur = umurNota(l.id, kini); const kolom = {}; Object.keys(l).concat(Object.keys(d)).forEach((kk) => { kolom[kk] = true; });
+        if (P !== 'penjagaLaci' || (hak.koreksi || 'tidak') === 'tidak') return { tolak: tolakTindakan('koreksi') };
+        if (!(menit > 0) || umur > menit * 60000) return { tolak: menit > 0 ? 'Nota ini sudah lewat ' + menit + ' menit — minta owner yang membatalkannya' : tolakTindakan('koreksi') };
+        if (String(l.olehUid || '') !== String(akun.uid || '') || l.dibatalkan || l.dikoreksiOleh || ['tunai', 'qris'].indexOf(String(l.caraBayar || '').toLowerCase()) < 0 || d.dibatalkan !== true || typeof d.alasanKoreksi !== 'string' || !d.alasanKoreksi || d.alasanKoreksi.length > 200
+          || Object.keys(kolom).some((kk) => JSON.stringify(l[kk]) !== JSON.stringify(d[kk]) && KOLOM_BATAL_NOTA.indexOf(kk) < 0)) return { tolak: tolakTindakan('koreksi') };
+        continue;
+      }
       const u = UBAH_STAF[x.koleksi]; if (!u || u.peran.indexOf(P) < 0) return { tolak: tolakTindakan(TINDAKAN_DARI[x.koleksi] || 'koreksi') };
       const lama = x.lama || {}; const kunci = {}; Object.keys(lama).concat(Object.keys(d)).forEach((kk) => { kunci[kk] = true; });
       const berubah = Object.keys(kunci).filter((kk) => JSON.stringify(lama[kk]) !== JSON.stringify(d[kk]));
@@ -582,8 +631,10 @@ export function periksaKiriman(akun, dokumen, hapus, hakPeran, kini) {
 }
 
 /** SATU baris jejak per kiriman bukan-owner (owner poin 1-B): memuat daftar SEMUA dokumen di kiriman itu. */
-export function jejakKiriman(akun, dokumen, konteks) {
-  const k = konteks || {}; const daftar = (dokumen || []).map((x) => ({ koleksi: x.koleksi, id: String(x.data.id), ringkas: ringkasDok(x.data) }));
+export function jejakKiriman(akun, dokumen, konteks, hapus) {
+  // rules v34: batal nota dari staf — baris nota bertanda batal dan kantong yang dicabut ikut disebut di jejak
+  const k = konteks || {}; const daftar = (dokumen || []).map((x) => ({ koleksi: x.koleksi, id: String(x.data.id), ringkas: (x.data.dibatalkan ? 'BATAL ' : '') + ringkasDok(x.data) }))
+    .concat((hapus || []).map((x) => ({ koleksi: x.koleksi, id: String(x.id), ringkas: 'dicabut bersama nota yang dibatalkan' })));
   return { id: k.idJejak, pada: k.kini, aksi: 'kirim', koleksi: daftar.length === 1 ? daftar[0].koleksi : '(kiriman)', idDok: daftar.length ? daftar[0].id : '', oleh: akun.nama, olehUid: akun.uid,
     perangkat: k.perangkat, ringkas: daftar.length + ' catatan: ' + daftar.map((d) => d.koleksi + (d.ringkas ? ' ' + d.ringkas : '')).join(' | ').slice(0, 300), dokumen: daftar,
     // owner 22 Nov 2026 (sidik jari Tahap A): kiriman selama orang itu masuk lewat jari bertanda — terlihat di Jejak pencatat (rules stafJejak tanpa daftar kolom)

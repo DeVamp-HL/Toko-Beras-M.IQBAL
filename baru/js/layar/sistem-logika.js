@@ -79,6 +79,7 @@ export const SS_ATUR_BAWAAN = {
   perangkat: { batasAntre: 30, batasDenyut: 15, pemegang: ['Owner', 'Ben'], cuaca: null },   // cuaca: lokasi langit gerbang { nama, lat, lon } (owner 26 Nov 2026)
   // owner 7 Okt (JS2-C): jatah nego per peran (% margin) + per akun (uid → %, kosong = ikut peran), siapa boleh di bawah modal ('owner' | peran | 'uid:…'), langkah batas
   peran: { serahLaci: false, hak: SS_HAK_BAWAAN, batasSekaligus: 300000, jatahPenjagaLaci: NG_BAWAAN.penjagaLaci, jatahKaryawan: NG_BAWAAN.karyawan, jatahAkun: {}, bawahModal: NG_BAWAAN.bawahModal.slice(), langkahNego: NG_BAWAAN.langkah, naikCepat1: NG_BAWAAN.naikCepat[0], naikCepat2: NG_BAWAAN.naikCepat[1], karungGratisHarian: NG_BAWAAN.karungGratis, sisaSetengahKg: NG_BAWAAN.sisaSetengah, jejak: [],
+    batasStaf: { sekali: 0, sehari: 0, kasbon: 0, batalMenit: 0 },   // owner 23 Des 2026 ("pakai batas … biar gua yang setel"): yang boleh dikerjakan penjaga tanpa tanya owner; 0 = selalu tanya owner
     operator: {}, ringkasOrang: '', intipDetik: 60, hakTablet: { penjagaLaci: {}, karyawan: {} }, kabarTablet: { habis: true, menipis: true, bawahModal: true } },   // owner 28 Nov 2026: hak tablet per peran (SS_HAK_TABLET), bawaan semua mati   // owner 22 Nov 2026 (sidik jari Tahap A): intip uang tertutup sendiri sesudah intipDetik tidak disentuh · putaran T1 langkah 3 (owner 16 Nov): orang di tablet — tablet-logika.js · owner 21 Nov: orang yang membuka Ringkas hari ini (kode orang, '' = mati)
   // owner 18 Des 2026 (cadangan otomatis): saklar bawaan MATI, jam tulis tiap hari (sesudah tutup hari), berapa berkas -otomatis yang disimpan di folder
   cadangan: { simpanHari: 30, ambangKuota: 80, cadanganTiap: 7, otomatis: false, jamOtomatis: '23:00', simpanOtomatis: 14 },
@@ -159,6 +160,54 @@ export function susunSerahLaci(nyala, w) {
   r.patch = Object.assign({}, r.patch, { kabar: 'Serah terima laci saat ganti jaga — ' + (nyala ? 'DINYALAKAN: penjaga yang datang menghitung laci dulu' : 'DIMATIKAN: ganti jaga langsung jualan'), kabarAwas: false });
   return r;
 }
+// ---------- BATAS PENJAGA (owner 23 Des 2026: "Ya, pakai batas … ada batasan. Biar gua yang setel. dan gua diberi tahu kalo melewati batas") ----------
+// Empat angka di aturanToko/peran.batasStaf (dokumen yang dibaca tablet DAN rules v34): ambil uang laci sekali & sehari (belanja toko + untuk karyawan), kasbon
+// tiap orang sehari, menit membatalkan nota buatannya sendiri. 0 / belum diisi = selalu tanya owner (cara lama). Angka tidak pernah diisi aplikasi.
+export const SS_BATAS_STAF = [['sekali', 'Ambil uang laci, sekali', 'rupiah'], ['sehari', 'Ambil uang laci, sehari', 'rupiah'], ['kasbon', 'Kasbon, tiap orang sehari', 'rupiah'], ['batalMenit', 'Batalkan nota sendiri', 'menit']].map((x) => ({ id: x[0], nama: x[1], satuan: x[2] }));
+export const SS_BATAS_RP_MAKS = 5000000;   // pagar salah ketik (nol kebanyakan), bukan kebijakan
+export const SS_BATAS_MENIT_MAKS = 60;
+/** Teks angka → bilangan bulat; '' = 0; "50.000" / "Rp 50 000" boleh; yang tidak jelas ("50rb", "5,5", "50.00") = null — ditolak, tidak ditebak. */
+export function ssAngkaBatas(v) {
+  const t = String(v === undefined || v === null ? '' : v).trim().replace(/^rp\.?\s*/i, ''); if (!t) return 0;
+  if (!/^\d+$/.test(t) && !/^\d{1,3}([. ]\d{3})+$/.test(t)) return null;
+  const n = Number(t.replace(/[. ]/g, '')); return Number.isSafeInteger(n) ? n : null;
+}
+/** Batas yang berlaku sekarang, selalu empat bilangan bulat ≥ 0 (isi rusak dibaca 0 = tanya owner). */
+export function ssBatasStaf() {
+  const b = ssAtur('peran').batasStaf || {}; const o = {};
+  SS_BATAS_STAF.forEach((x) => { const n = Number(b[x.id]); o[x.id] = Number.isInteger(n) && n > 0 && n <= (x.satuan === 'menit' ? SS_BATAS_MENIT_MAKS : SS_BATAS_RP_MAKS) ? n : 0; });
+  return o;
+}
+/** Kalimat arti satu batas untuk owner (di bawah kotak isiannya). */
+export function ssArtiBatas(id, n) {
+  const r = RP(n);
+  return id === 'sekali' ? (n ? 'Sampai ' + r + ' boleh diambil sendiri. Lewat itu tanya lu.' : 'Setiap ambil uang laci harus tanya lu.')
+    : id === 'sehari' ? (n ? 'Kalau sehari sudah ' + r + ', berikutnya tanya lu.' : 'Setiap ambil uang laci harus tanya lu.')
+    : id === 'kasbon' ? (n ? 'Tiap orang boleh kasbon ' + r + ' sehari. Lewat itu tanya lu.' : 'Setiap kasbon harus tanya lu.')
+    : (n ? 'Nota yang baru dibuat boleh dibatalkan penjaganya sampai ' + n + ' menit. Lu tetap dikabari.' : 'Setiap batal nota harus tanya lu.');
+}
+/** Periksa kiriman batas → { batas } atau { tolak }. isi = { sekali, sehari, kasbon, batalMenit } teks / angka. */
+function ssPeriksaBatasStaf(isi) {
+  const o = {};
+  for (const x of SS_BATAS_STAF) {
+    const n = ssAngkaBatas((isi || {})[x.id]); const maks = x.satuan === 'menit' ? SS_BATAS_MENIT_MAKS : SS_BATAS_RP_MAKS;
+    if (n === null) return { tolak: x.nama + ': tulis angkanya saja, mis. ' + (x.satuan === 'menit' ? '5' : '50.000') + ' (kosong = selalu tanya lu)' };
+    if (n > maks) return { tolak: x.nama + ' paling besar ' + (x.satuan === 'menit' ? maks + ' menit' : RP(maks)) + ' — cek lagi, mungkin kelebihan angka' };
+    o[x.id] = n;
+  }
+  if ((o.sekali > 0) !== (o.sehari > 0)) return { tolak: 'Ambil uang laci: isi dua-duanya, sekali ambil dan sehari. Kosongkan dua-duanya kalau harus selalu tanya lu.' };
+  if (o.sekali > o.sehari) return { tolak: 'Batas sekali ambil (' + RP(o.sekali) + ') lebih besar dari batas sehari (' + RP(o.sehari) + ')' };
+  return { batas: o };
+}
+/** Simpan batas penjaga (owner); perubahannya masuk jejak Peran. */
+export function susunBatasStaf(isi, w) {
+  const lama = ssBatasStaf(); const P = ssPeriksaBatasStaf(Object.assign({}, lama, isi || {})); if (P.tolak) return P;
+  const beda = SS_BATAS_STAF.filter((x) => P.batas[x.id] !== lama[x.id]); if (!beda.length) return { tolak: 'Belum ada batas yang diubah' };
+  const r = susunAturSistem('peran', { batasStaf: P.batas }, w); if (r.tolak) return r; const sebut = (x, n) => (n ? (x.satuan === 'menit' ? n + ' menit' : RP(n)) : 'selalu tanya owner');
+  r.dokumen[0].data.jejak = [{ tanggal: w.tanggal, jam: w.jam, teks: 'Batas penjaga · ' + beda.map((x) => x.nama + ': ' + sebut(x, lama[x.id]) + ' → ' + sebut(x, P.batas[x.id])).join(' · ') }].concat(ssAtur('peran').jejak || []).slice(0, 40);
+  r.patch = Object.assign({}, r.patch, { bs: null, kabar: 'Batas penjaga tersimpan — ' + beda.map((x) => x.nama.toLowerCase() + ' ' + sebut(x, P.batas[x.id])).join(', '), kabarAwas: false });
+  return r;
+}
 /** Nyalakan / matikan satu hak tablet untuk satu peran. fotoNota = juga tanda hakFotoNota di tiap akun tablet berperan Penjaga laci (rules v27). */
 export function susunHakTablet(peran0, id, nyala, w) {
   const peran = peranKanon(peran0);
@@ -194,6 +243,8 @@ export function susunAturSistem(id, isi0, w) {
     // owner 21 Nov 2026: Ringkas hari ini di tablet hanya untuk SATU orang pilihan owner — kode orang yang ada di daftar tablet, atau '' (mati). Dibawa utuh.
     o.hakTablet = ssBersihHakTablet(isi.hakTablet !== undefined ? isi.hakTablet : A.hakTablet);   // owner 28 Nov 2026: dibawa utuh
     o.serahLaci = (isi.serahLaci !== undefined ? isi.serahLaci : A.serahLaci) === true;   // owner 3 Des 2026: serah terima laci saat ganti jaga — bawaan MATI, dibawa utuh
+    // owner 23 Des 2026: batas penjaga — dibawa utuh (dokumen ini ditimpa); kiriman yang tidak jelas ditolak, bukan ditebak
+    const bs = ssPeriksaBatasStaf(isi.batasStaf !== undefined ? isi.batasStaf : ssBatasStaf()); if (bs.tolak) tolak = tolak || bs.tolak; else o.batasStaf = bs.batas;
     const kt = isi.kabarTablet !== undefined ? isi.kabarTablet : A.kabarTablet; o.kabarTablet = {}; ['habis', 'menipis', 'bawahModal'].forEach((k) => { o.kabarTablet[k] = !kt || kt[k] !== false; });   // owner 28 Nov 2026: dibawa utuh
     // sistem-lonceng-T1 (owner 4 Des 2026, "salinan kecil tanpa rules"): dokumen ini DITIMPA utuh, jadi salinan aturan pengingat untuk tablet selalu ikut —
     // dari kiriman Aturan pengingat (isi.pengingatTablet), selain itu disusun ulang dari aturan pengingat yang terbaca di perangkat owner ini
@@ -303,14 +354,14 @@ export function ssHemat(K, siap) {
 export const SS_HITUNG_LACI = 'hitungLaci';   // rules v16 — sama dengan tutup-hari-logika HL_TINDAKAN (dijaga uji_tutup_tablet)
 export const SS_TERTUTUP_SERVER = { hargaPelanggan: 'setelan harga hanya ditulis owner — "boleh sendiri" tetap jadi usul ke owner', hitungLaci: 'menutup hari menimpa titik kas (angka uang yang sudah tercatat) — Penjaga laci MENGIRIM hitungan laci dari kartu Tutup hari di tablet (rules v16), harinya ditutup owner dari Uang › Tutup hari',
   kedatangan: 'barang masuk dari tablet hanya untuk Penjaga laci (rules v15, keputusan owner 22 Nov 2026) — karyawan tidak mencatat kedatangan',
-  uangKeluar: 'uang keluar dari tablet selalu jadi TITIPAN ke owner (rules v13) — laci di buku berkurang sesudah owner menyetujui' };
+  uangKeluar: 'uang keluar dari tablet yang lewat batas selalu jadi TITIPAN ke owner (rules v13); yang masih dalam batas penjaga langsung tercatat (rules v34, batasnya di Persetujuan › Batas penjaga)' };
 export const SS_LABEL_TAMPIL = { sendiri: 'boleh sendiri', server: 'tertutup server', owner: 'minta owner', tidak: 'tidak boleh' };
 export function ssHakServer(peran0, tindakan, nilai) {
   const peran = peranKanon(peran0);
   if (peran === 'owner') return { nilai, label: SS_LABEL_TAMPIL[nilai], ket: '' };
   if (nilai === 'sendiri' && (SERVER_BUKA[tindakan] || []).indexOf(peran) < 0) return { nilai: 'server', label: SS_LABEL_TAMPIL.server, ket: SS_TERTUTUP_SERVER[tindakan] || 'server belum membuka tindakan ini untuk peran ini' };
   if (nilai === 'owner' && tindakan === HT_TINDAKAN) return { nilai, label: SS_LABEL_TAMPIL.owner, ket: 'usul ke owner lewat papan Persetujuan — berlaku sesudah owner setujui' };   // B1 (owner 16 Nov 2026), rules v8
-  if (nilai === 'owner' && tindakan === 'uangKeluar') return { nilai, label: SS_LABEL_TAMPIL.owner, ket: 'titipan dari tablet (kartu "Uang keluar & pesan" di Menu akun tablet) — owner menyetujui, membetulkan, atau menolak di Uang / papan Persetujuan' };   // owner 21 Nov 2026, rules v13
+  if (nilai === 'owner' && tindakan === 'uangKeluar') return { nilai, label: SS_LABEL_TAMPIL.owner, ket: 'dalam batas penjaga (Persetujuan › Batas penjaga) langsung tercatat; lewat batas = titipan dari tablet — owner menyetujui, membetulkan, atau menolak di Uang / papan Persetujuan' };   // owner 21 Nov 2026, rules v13
   if (nilai === 'owner') return { nilai, label: SS_LABEL_TAMPIL.owner, ket: 'alur persetujuannya belum ada — sampai itu dibangun, server menutupnya' };
   return { nilai, label: SS_LABEL_TAMPIL[nilai] || nilai, ket: '' };
 }
@@ -426,11 +477,13 @@ export function ssPersetujuan(kini) {
     // sanggahan rules 7 Okt: permintaan NEGO tidak pernah ikut "setujui semua yang kecil" — rules tidak mengikat nominal / batas / alasan kiriman staf ke harga
     // barang, jadi owner melihatnya satu per satu; teks & angkanya dihitung ulang di sini (ngPeriksaMinta: barang, hargaMinta, jumlah + harga katalog sekarang)
     sekaligus: m.tindakan !== 'nego' && m.tindakan !== HT_TINDAKAN && m.tindakan !== FK_TINDAKAN,   // B1: usul harga pelanggan · B2: permintaan bon — dilihat satu per satu (kalimatnya dihitung ulang)
-    teks: Q ? Q.teks : HU !== null ? HU : KR !== null ? KR : m.teks || '', n: Q ? Q.nominal || 0 : HU !== null ? 0 : Number(m.nominal) || 0, tanggal: m.tanggal || '', jam: m.jam || '', status: m.status || 'menunggu', alasanTolak: m.alasanTolak || '', diputusTanggal: m.diputusTanggal || '',
+    teks: Q ? Q.teks : HU !== null ? HU : KR !== null ? KR : m.teks || '', n: Q ? Q.nominal || 0 : HU !== null ? 0 : Number(m.nominal) || 0, tanggal: m.tanggal || '', jam: m.jam || '', status: m.status || 'menunggu', alasanTolak: m.alasanTolak || '', diputusTanggal: m.diputusTanggal || (m.dalamBatas === true ? m.tanggal || '' : ''), dalamBatas: m.dalamBatas === true,
     saran: m.tindakan === TP_PESAN ? 'Pesan dari tablet — tandai dibaca, boleh dengan balasan singkat' : m.tindakan && P.hak(peranKanon(m.peran) || 'karyawan', tKisi(m)) === 'tidak' ? 'Peran ' + (m.dari || 'ini') + ' sebenarnya TIDAK BOLEH untuk ini — kalau sering, ubah haknya' : 'Menurut kisi hak, ini memang minta owner' }; };
   // owner 21 Nov 2026: titipan uang keluar → kalimat titipan (jenis · keterangan · nama · rupiah); pesan → bukan uang (n 0), tidak pernah ikut "setujui sekaligus"
   // owner 22 Nov 2026: kabar barang masuk (tablet) = seperti pesan — bukan uang, ditandai diperiksa, tidak pernah ikut "setujui sekaligus"
-  const barisTP = (m) => { const b = baris(m); if (m.tindakan === TP_TINDAKAN) b.teks = tpTeks(m); if (m.tindakan === TP_PESAN || m.tindakan === TP_KABAR) Object.assign(b, { n: 0, sekaligus: false });
+  const barisTP = (m) => { const b = baris(m); if (m.tindakan === TP_TINDAKAN) b.teks = tpTeks(m);
+    // owner 23 Des 2026 (batas penjaga): lewat batas = uangnya belum diambil, penjaga menunggu jawaban → disebut, dilihat satu per satu
+    if (m.tindakan === TP_TINDAKAN && m.tungguIzin === true) Object.assign(b, { teks: 'LEWAT BATAS · ' + b.teks, sekaligus: false, saran: 'Lewat batas penjaga — uangnya belum diambil, ' + (m.dari || 'penjaga') + ' menunggu jawaban lu. Setujui = boleh diambil dari laci sekarang' }); if (m.tindakan === TP_PESAN || m.tindakan === TP_KABAR) Object.assign(b, { n: 0, sekaligus: false });
     // owner 22 Nov 2026 (paket ④): hitungan laci dari tablet — bukan uang keluar; diselesaikan di Uang › Tutup hari (Setujui di sini ditolak), tidak ikut sekaligus
     if (m.tindakan === SS_HITUNG_LACI) Object.assign(b, { n: 0, sekaligus: false, teks: 'Hitungan laci ' + tanggalPendek(m.tanggal || '') + ' · ' + RP(Number(m.hitung) || 0) + (Number(m.amankan) ? ' · ' + RP(Number(m.amankan)) + ' ke brankas' : ''), saran: 'Diselesaikan di Uang › Tutup hari (Pakai hitungan ini) — Tolak = minta hitung ulang' });
     if (m.tindakan === TP_KABAR) Object.assign(b, { teks: 'Barang masuk · ' + (m.teks || ''), saran: 'Kabar barang masuk dari tablet — tandai sudah diperiksa; harga & jumlah dibetulkan di Stok › Barang masuk' });
@@ -440,6 +493,7 @@ export function ssPersetujuan(kini) {
     // tugas selesai (seperti pesan: ditandai dibaca, boleh dibalas). Bukan uang keluar → tidak ikut "setujui sekaligus".
     if (SS_USUL_TABLET[m.tindakan]) Object.assign(b, { n: 0, sekaligus: false, namaTindakan: m.jenis === 'serahLaci' ? 'Serah terima laci' : SS_USUL_TABLET[m.tindakan], teks: m.teks || '', saran: m.tindakan === 'hargaJual' ? 'Setujui = harga jual ini langsung TERBIT (rak Jual, label, katalog HP kasir); di bawah modal ditolak — terbitkan sendiri di Harga › Katalog kalau disengaja'
       : m.tindakan === 'belanja' ? 'Setujui = daftar ini muncul di Harga & Pemasok › Belanja (kartu "Dari tablet") untuk lu kirim ke pemasok; belum ada yang dipesan sampai lu kirim'
+      : m.tindakan === 'batalNota' ? 'Setujui = nota itu langsung dibatalkan (stok kembali, omzet turun); ' + (m.dari || 'penjaga') + ' mengembalikan uangnya ke pembeli · Tolak = notanya tetap'
       : m.tindakan === 'tugasSelesai' ? 'Jawaban tugas dari tablet' + (m.fotoId ? ' — fotonya: ketuk "lihat foto"' : '') + '; tandai dibaca, boleh dibalas' : (m.jenis === 'serahLaci' ? 'Serah terima laci saat ganti jaga (hitung buta di tablet) — seharusnya & selisihnya di bawah; tandai dibaca, boleh dibalas' : 'Kabar otomatis dari tablet — tandai dibaca, boleh dibalas'), fotoId: m.fotoId || '', tugasId: m.tugasId || '', jenis: m.jenis || '' });
     return Object.assign(b, { pesan: m.tindakan === TP_PESAN || m.tindakan === TP_KABAR || m.tindakan === 'kabarToko' || m.tindakan === 'tugasSelesai', balasan: m.balasan || '' }); };
   const menunggu = semua.filter((m) => (m.status || 'menunggu') === 'menunggu').map(barisTP); const riwayat = semua.filter((m) => m.status && m.status !== 'menunggu').map(barisTP).slice(0, 20);
@@ -462,7 +516,10 @@ export function susunPutarKabarToko(id, w) {
   if (r.patch) r.patch = Object.assign({}, r.patch, { kabar: 'Kabar "' + x.nama + '" ' + (nyala ? 'DINYALAKAN' : 'dimatikan') + (x.dok === 'kabarToko' ? ' (dikirim fungsi server — pasang ulang fungsi sesudah rules v27 terbit)' : '') });
   return r;
 }
-export const SS_USUL_TABLET = { hargaJual: 'Usul harga jual dari tablet', belanja: 'Daftar belanja dari tablet', kabarToko: 'Kabar toko', tugasSelesai: 'Tugas selesai' };   // owner 28 Nov 2026 (rules v27)
+export const SS_USUL_TABLET = { hargaJual: 'Usul harga jual dari tablet', belanja: 'Daftar belanja dari tablet', kabarToko: 'Kabar toko', tugasSelesai: 'Tugas selesai', batalNota: 'Minta batalkan nota' };   // owner 28 Nov 2026 (rules v27) · batalNota: rules v34
+// Penyusun pembatalan nota (batal-nota-logika bnSusun) dipasang app.js saat mulai — modul ini dipakai banyak layar, penyusunnya menarik seluruh logika Jual.
+let _susunBatalNota = null;
+export function ssPasangBatalNota(fn) { _susunBatalNota = typeof fn === 'function' ? fn : null; }
 export function susunPutusPersetujuan(id, setuju, alasan, w) {
   const m = cacheMentah('persetujuan').find((x) => String(x.id) === String(id)); if (!m) return { tolak: 'Permintaannya tidak ditemukan' }; if (m.status && m.status !== 'menunggu') return { tolak: 'Sudah diputus ' + (m.diputusTanggal ? tanggalPendek(m.diputusTanggal) : '') };
   // owner 21 Nov 2026: titipan uang keluar → uangnya ditulis di kiriman yang sama; pesan → ditandai dibaca (alasan = balasan). Dulu titipan hanya ditandai disetujui.
@@ -475,6 +532,11 @@ export function susunPutusPersetujuan(id, setuju, alasan, w) {
   // paket C (HG-5, 2 Des 2026): + harga yang dilihat tablet saat usul dibuat (u.lama) — harga yang sudah berubah sejak itu ditolak (usul tanpa kolom lama: tidak dijaga)
   if (setuju && m.tindakan === 'hargaJual') { const u = m.usul || {}; const T = susunTerbitSatu(String(u.kunci || ''), u.baru, w, { lama: u.lama }); if (T.tolak) return { tolak: T.tolak };
     return { dokumen: [{ koleksi: 'persetujuan', data: Object.assign({}, m, { status: 'disetujui', alasanTolak: '', diputusTanggal: w.tanggal, diputusJam: w.jam, diputusPada: w.kini }) }].concat(T.dokumen), patch: { kabar: 'Disetujui & terbit — ' + T.patch.kabar, kabarAwas: false } }; }
+  // rules v34 (owner 23 Des 2026): minta batalkan nota — menyetujui = notanya dibatalkan di kiriman yang sama, dengan hak owner (diperiksa ulang dari data sekarang)
+  if (setuju && m.tindakan === 'batalNota') { if (!_susunBatalNota) return { tolak: 'Pembatalan nota belum siap di layar ini — muat ulang aplikasi' };
+    const B = _susunBatalNota(m.nota || {}, 'diminta ' + (m.dari || 'penjaga') + ': ' + String(m.alasan || '-'), w); if (!B || B.tolak) return { tolak: (B && B.tolak) || 'Nota itu tidak bisa dibatalkan' };
+    return { dokumen: [{ koleksi: 'persetujuan', data: Object.assign({}, m, { status: 'disetujui', alasanTolak: '', diputusTanggal: w.tanggal, diputusJam: w.jam, diputusPada: w.kini }) }].concat(B.dokumen || []), hapus: B.hapus || [], jejakHapus: 'dicabut bersama nota yang dibatalkan',
+      patch: { kabar: 'Disetujui — ' + String((B.patch && B.patch.kabar) || 'nota dibatalkan') + '. ' + (m.dari || 'Penjaga') + ' mengembalikan uangnya ke pembeli.', kabarAwas: false } }; }
   // owner 22 Nov 2026 (paket ④): menyetujui hitungan laci = menutup hari — hanya lewat lembar Tutup hari (dokumen uang ikut); menolak = minta hitung ulang (di bawah)
   if (m.tindakan === SS_HITUNG_LACI && setuju) return { tolak: 'Hitungan laci diselesaikan di Uang › Tutup hari — ketuk "Pakai hitungan ini", cek QRIS (atau lewati), lalu Tutup' };
   if (!setuju && ssKosong(alasan)) return { tolak: 'Menolak butuh alasan — supaya ' + (m.dari || 'peminta') + ' tahu sebabnya' };

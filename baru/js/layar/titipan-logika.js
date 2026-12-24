@@ -18,6 +18,10 @@
 //     masuk (tindakan 'barangMasuk'): bukan uang, owner menandainya "sudah diperiksa" — seperti pesan.
 //  7. KEMASAN JADI (paket C, SCM-1, 2 Des 2026): upah bongkar / ongkos kirim yang disetujui ikut masuk MODAL PER KEMASAN pasangan beli-jadi tiap baris kemasan
 //     jadi kedatangan itu (tpSelaraskanBeliJadi) — sama dengan owner mencatat bongkarnya sendiri (satu rumus tpModalPerKemasan, dipakai hitungMasuk juga).
+//  8. BATAS PENJAGA (owner 23 Des 2026: "Ya, pakai batas … Biar gua yang setel. dan gua diberi tahu kalo melewati batas", rules v34). Angkanya milik owner
+//     (sistem-logika ssBatasStaf: sekali, sehari, kasbon; 0 = selalu tanya). Belanja toko / untuk karyawan / kasbon yang masih DALAM batas langsung tercatat:
+//     persetujuan berstatus 'disetujui' + dalamBatas DAN dokumen uangnya di satu kiriman (tpSusunLangsung). Yang LEWAT batas = titipan "menunggu" biasa,
+//     bertanda tungguIzin: uangnya BELUM boleh diambil, jadi kalau disetujui tanggal uangnya = saat owner menyetujui (bukan saat ditanyakan).
 import { cacheMentah, ambilPengeluaranHarian, ambilKasbonMutasi, ambilSemuaBatch, ambilUtangPemasokMutasi, ambilProduksi, tolakKunci, tolakKunciTanggal } from '../data/toko.js';
 import { kunciPelanggan, kunciKemasan } from '../mesin/pembantu.js';
 import { RP, tanggalPendek } from '../inti/format.js';
@@ -79,13 +83,49 @@ export function tpSusunMinta(draf, akun, w) {
   if (ada) return { tolak: 'Titipan yang sama (' + tpTeks(ada) + ', jam ' + (ada.jam || '?') + ') masih menunggu owner — tidak dikirim dua kali' };
   const data = { id: w.idUnik(), tindakan: TP_TINDAKAN, status: 'menunggu', jenis, nominal: n, teks, dariTempat: 'laci', mintaUid: String(akun.uid),
     dari: String(akun.nama || ''), peran: String(akun.peran || ''), tanggal: w.tanggal, jam: w.jam, pada: w.kini };
+  if (d.tungguIzin) data.tungguIzin = true;   // butir 8: lewat batas penjaga — uangnya belum diambil
   if (nama && (jenis === 'kasbon' || jenis === 'karyawan')) data.namaPegawai = nama;
   if (pemasok && (jenis === 'bayarBon' || jenis === 'bongkar')) data.pemasok = pemasok;
   if (d.batchId && (jenis === 'bayarBon' || jenis === 'bongkar')) data.batchId = String(d.batchId);
   // Tahap 3 (owner 26 Nov 2026): ONGKOS KIRIM supir pemasok dari tablet = titipan berjenis 'bongkar' (bentuk rules v15, wajib kedatangannya) bertanda ongkir —
   // disetujui owner = masuk modal kedatangan itu sebagai ongkos kirim (biayaBongkar + ongkosKirim), bukan upah bongkar
   if (d.ongkir && jenis === 'bongkar') data.ongkir = true;
-  return { dokumen: [{ koleksi: 'persetujuan', data }], patch: { kabar: 'Titipan terkirim ke owner — ' + tpTeks(data) + '. Laci di buku belum berkurang sampai owner menyetujui.', kabarAwas: false } };
+  return { dokumen: [{ koleksi: 'persetujuan', data }], patch: { kabar: d.tungguIzin ? 'Sudah ditanyakan ke owner — ' + tpTeks(data) + '. Uangnya jangan diambil dulu, tunggu jawaban owner.' : 'Titipan terkirim ke owner — ' + tpTeks(data) + '. Laci di buku belum berkurang sampai owner menyetujui.', kabarAwas: false } };
+}
+// ---------- butir 8: dalam batas penjaga ----------
+/** Jenis yang bisa langsung tercatat dalam batas. Bayar bon pemasok & upah bongkar selalu lewat owner (owner memilih bonnya / masuk modal kedatangan). */
+export const TP_JENIS_BATAS = ['toko', 'karyawan', 'kasbon'];
+/** Rupiah yang sudah diambil DALAM BATAS pada tanggal itu: kasbon = orang itu saja; belanja toko & untuk karyawan = satu jatah laci bersama. */
+export function tpSudahDalamBatas(jenis, nama, iso) {
+  const kas = jenis === 'kasbon'; const k = kunciPelanggan(nama || '');
+  return cacheMentah('persetujuan').filter((m) => m && m.tindakan === TP_TINDAKAN && m.dalamBatas === true && m.status === 'disetujui' && String(m.tanggal || '') === String(iso)
+    && (tpJenis(m) === 'kasbon') === kas && (!kas || kunciPelanggan(m.namaPegawai || '') === k)).reduce((a, m) => a + Math.round(Number(m.nominal) || 0), 0);
+}
+/** Berapa yang masih boleh diambil tanpa tanya owner. → { pakai (batasnya disetel owner), boleh, sudah, sehari }. batas = ssBatasStaf(). */
+export function tpBolehSendiri(jenis, nama, iso, batas) {
+  const B = batas || {}; const kas = jenis === 'kasbon'; const sehari = Number(kas ? B.kasbon : B.sehari) || 0; const sekali = Number(kas ? B.kasbon : B.sekali) || 0;
+  if (TP_JENIS_BATAS.indexOf(jenis) < 0 || !(sehari > 0) || !(sekali > 0)) return { pakai: false, boleh: 0, sudah: 0, sehari: 0 };
+  const sudah = tpSudahDalamBatas(jenis, nama, iso);
+  return { pakai: true, boleh: Math.max(0, Math.min(sekali, sehari - sudah)), sudah, sehari };
+}
+/** Dokumen uang satu belanja / untuk karyawan / kasbon dari LACI — satu bentuk untuk yang disetujui owner dan yang dalam batas. x = { jenis, nominal, teks, nama, tanggal, jam, idMinta }. */
+function tpDokUang(x, w) {
+  if (x.jenis === 'kasbon') return { koleksi: 'kasbonMutasi', data: { id: w.idUnik(), tipe: 'ambil', namaPegawai: x.nama, nominal: x.nominal, tanggal: x.tanggal, jam: x.jam, catatan: x.teks || 'Kasbon dari tablet', dari: 'laci', dariPersetujuan: String(x.idMinta) } };
+  return { koleksi: 'pengeluaranHarian', data: { id: w.idUnik(), kategori: 'toko', untuk: x.jenis === 'karyawan' ? 'karyawan' : 'toko', tanggal: x.tanggal, jam: x.jam, keterangan: x.teks + (x.jenis === 'karyawan' && x.nama ? ' · ' + x.nama : ''), nominal: x.nominal, dari: 'laci', dariPersetujuan: String(x.idMinta) } };
+}
+/**
+ * Uang keluar yang masih dalam batas penjaga: langsung tercatat, owner tidak ditanya. draf sama dengan tpSusunMinta; batas = ssBatasStaf().
+ * → { dokumen (persetujuan 'disetujui' + dalamBatas, dokumen uang), patch } | { tolak } | { lewat: { boleh, sudah, sehari } } (tidak menulis apa pun).
+ */
+export function tpSusunLangsung(draf, akun, w, batas) {
+  const r = tpSusunMinta(draf, akun, w); if (r.tolak) return r; const m = r.dokumen[0].data;
+  const B = tpBolehSendiri(m.jenis, m.namaPegawai, w.tanggal, batas); if (!B.pakai || m.nominal > B.boleh) return { lewat: B };
+  const kembar = cacheMentah('persetujuan').find((x) => x && x.dalamBatas === true && milik(x, akun) && x.tanggal === w.tanggal && x.jam === w.jam && x.jenis === m.jenis && Number(x.nominal) === m.nominal
+    && String(x.teks || '') === m.teks && String(x.namaPegawai || '') === String(m.namaPegawai || ''));
+  if (kembar) return { tolak: 'Yang sama (' + tpTeks(kembar) + ') baru saja dicatat jam ' + kembar.jam + ' — tidak dicatat dua kali' };
+  const minta = Object.assign({}, m, { status: 'disetujui', dalamBatas: true }); delete minta.tungguIzin;
+  const uang = tpDokUang({ jenis: m.jenis, nominal: m.nominal, teks: m.teks, nama: m.namaPegawai || '', tanggal: w.tanggal, jam: w.jam, idMinta: m.id }, w); uang.data.dalamBatas = true;
+  return { dokumen: [{ koleksi: 'persetujuan', data: minta }, uang], patch: { kabar: 'Tercatat — ' + tpTeks(m) + '. Ambil uangnya dari laci. Sisa batas hari ini ' + RP(Math.max(0, B.sehari - B.sudah - m.nominal)) + '.', kabarAwas: false } };
 }
 /** Kabar barang masuk untuk owner (rules v15 stafKabarMasuk): bukan uang — owner menandainya "sudah diperiksa". isi = { batchId, teks, nominal, hargaBeda }. */
 export function tpDokKabarMasuk(isi, akun, w) {
@@ -127,7 +167,8 @@ export function tpBaris(m) {
   const kabar = m.tindakan === TP_KABAR; const pesan = m.tindakan === TP_PESAN || kabar; const st = m.status || 'menunggu';
   return { id: String(m.id), pesan, kabar, jenis: pesan ? '' : tpJenis(m), namaJenis: kabar ? 'Kabar barang masuk' : pesan ? 'Pesan' : tpNamaJenis(tpJenis(m)), nominal: pesan ? 0 : Math.round(Number(m.nominal) || 0),
     pemasok: tpPemasokTitip(m), batchId: String(m.batchId || ''), bonId: String(m.bonId || ''), hargaBeda: kabar && Array.isArray(m.hargaBeda) ? m.hargaBeda : [],
-    teks: String(m.teks || ''), nama: String(m.namaPegawai || ''), dari: String(m.dari || '?'), tanggal: String(m.tanggal || ''), jam: String(m.jam || ''), status: st, namaStatus: TP_STATUS[st] || st,
+    teks: String(m.teks || ''), nama: String(m.namaPegawai || ''), dari: String(m.dari || '?'), tanggal: String(m.tanggal || ''), jam: String(m.jam || ''), status: st, namaStatus: m.dalamBatas === true ? 'tercatat (dalam batas)' : TP_STATUS[st] || st,
+    dalamBatas: m.dalamBatas === true, tungguIzin: m.tungguIzin === true && st === 'menunggu',
     alasan: String(m.alasanTolak || ''), balasan: String(m.balasan || ''), diputus: m.diputusTanggal ? tanggalPendek(m.diputusTanggal) + (m.diputusJam ? ' ' + m.diputusJam : '') : '',
     dikoreksi: !!m.koreksiOwner, asli: m.koreksiOwner ? { nominal: Number(m.nominalAsli) || 0, teks: String(m.teksAsli || ''), jenis: String(m.jenisAsli || ''), nama: String(m.namaAsli || '') } : null,
     ringkas: pesan ? String(m.teks || '') : tpTeks(m) };
@@ -154,6 +195,7 @@ export function tpBonPilihan(id, kini) {
 /** Jumlah rupiah titipan uang yang menunggu, tanggal ≤ iso (tutup hari: laci fisik sudah berkurang, buku belum). */
 export function tpMenungguSampai(iso) {
   const x = cacheMentah('persetujuan').filter((m) => m.tindakan === TP_TINDAKAN && (m.status || 'menunggu') === 'menunggu' && (!iso || String(m.tanggal || '') <= iso));
+  const izin = x.filter((m) => m.tungguIzin === true); if (izin.length && izin.length === x.length) return { n: x.length, rp: x.reduce((a, m) => a + Math.round(Number(m.nominal) || 0), 0), kalimat: x.length + ' permintaan uang laci lewat batas masih menunggu jawaban lu (' + RP(x.reduce((a, m) => a + Math.round(Number(m.nominal) || 0), 0)) + ') — uangnya belum boleh diambil, jadi laci seharusnya tidak berkurang.' };
   return { n: x.length, rp: x.reduce((a, m) => a + Math.round(Number(m.nominal) || 0), 0), kalimat: x.length ? x.length + ' titipan uang keluar dari tablet masih menunggu persetujuan (' + RP(x.reduce((a, m) => a + Math.round(Number(m.nominal) || 0), 0)) + ') — uangnya sudah keluar dari laci, buku belum. Putus dulu di Uang › Uang keluar supaya laci tidak tampak kurang.' : '' };
 }
 /**
@@ -219,7 +261,7 @@ export function tpSusunPutus(id, keputusan, isi, w) {
   if (keputusan === 'tolak') {
     const alasan = tpPotong(o.alasan, TP_BATAS.alasan); if (!alasan) return { tolak: 'Menolak butuh alasan — supaya ' + siapa + ' tahu sebabnya' };
     return { dokumen: [{ koleksi: 'persetujuan', data: Object.assign({}, m, { status: 'ditolak', alasanTolak: alasan }, putus) }],
-      patch: { kabar: 'Titipan ' + siapa + ' ditolak (' + alasan + ') — uang toko tidak berubah; kalau uangnya memang sudah keluar dari laci, laci akan tampak kurang sebesar ' + RP(Number(m.nominal) || 0) + ' saat tutup hari', kabarAwas: false } };
+      patch: { kabar: 'Titipan ' + siapa + ' ditolak (' + alasan + ') — uang toko tidak berubah' + (m.tungguIzin === true ? '' : '; kalau uangnya memang sudah keluar dari laci, laci akan tampak kurang sebesar ' + RP(Number(m.nominal) || 0) + ' saat tutup hari'), kabarAwas: false } };
   }
   if (keputusan !== 'setuju') return { tolak: 'Keputusan tidak dikenal' };
   // betulan owner: yang diketik menimpa, yang kosong = apa adanya
@@ -230,7 +272,8 @@ export function tpSusunPutus(id, keputusan, isi, w) {
   if (jenis === 'kasbon' && !nama) return { tolak: 'Kasbon butuh nama orangnya' };
   if (jenis !== 'kasbon' && jenis !== 'bayarBon' && jenis !== 'bongkar' && !teks) return { tolak: 'Keterangan uang keluar tidak boleh kosong' };
   if (sudahDitulis(m.id)) return { tolak: 'Uang untuk titipan ini sudah pernah ditulis — tidak ditulis dua kali' };
-  const tgl = String(m.tanggal || w.tanggal); const jam = String(m.jam || w.jam);
+  // butir 8: yang menunggu izin (lewat batas) baru diambil sesudah owner menjawab → tanggal & jam uangnya = saat disetujui
+  const tgl = m.tungguIzin === true ? w.tanggal : String(m.tanggal || w.tanggal); const jam = m.tungguIzin === true ? w.jam : String(m.jam || w.jam);
   const kunci = tolakKunciTanggal(tgl, ''); if (kunci) return { tolak: 'Titipan bertanggal ' + tanggalPendek(tgl) + ': ' + kunci };
   const oleh = siapa + ' (disetujui owner)';
   let uang; let arti; let tambahan = [];
@@ -260,10 +303,10 @@ export function tpSusunPutus(id, keputusan, isi, w) {
     arti = 'bon ' + H.bon.pemasok + ' ' + tanggalPendek(H.bon.tanggal) + (H.lunas ? ' LUNAS' : ' sisa ' + RP(H.bon.sisa - n));
     o.bonDipilih = H.bon.id;
   } else if (jenis === 'kasbon') {
-    uang = { koleksi: 'kasbonMutasi', data: { id: w.idUnik(), tipe: 'ambil', namaPegawai: nama, nominal: n, tanggal: tgl, jam, catatan: teks || 'Kasbon dari tablet', dari: 'laci', oleh, dariPersetujuan: String(m.id) } };
+    uang = tpDokUang({ jenis, nominal: n, teks, nama, tanggal: tgl, jam, idMinta: m.id }, w); uang.data.oleh = oleh;
     arti = nama + ' berutang ' + RP(n) + ' ke toko, laba tidak berubah';
   } else {
-    uang = { koleksi: 'pengeluaranHarian', data: { id: w.idUnik(), kategori: 'toko', untuk: jenis === 'karyawan' ? 'karyawan' : 'toko', tanggal: tgl, jam, keterangan: (teks || tpNamaJenis(tpJenis(m))) + (jenis === 'karyawan' && nama ? ' · ' + nama : ''), nominal: n, dari: 'laci', oleh, dariPersetujuan: String(m.id) } };
+    uang = tpDokUang({ jenis, nominal: n, teks: teks || tpNamaJenis(tpJenis(m)), nama, tanggal: tgl, jam, idMinta: m.id }, w); uang.data.oleh = oleh;
     arti = 'biaya toko ' + RP(n) + (jenis === 'karyawan' ? ' (untuk karyawan)' : '');
   }
   const ubah = n !== Math.round(Number(m.nominal) || 0) || jenis !== tpJenis(m) || teks !== String(m.teks || '') || nama !== String(m.namaPegawai || '');
@@ -298,7 +341,7 @@ export function tpGarisCetak(b, kop, dicetak) {
   brs('Status', b.namaStatus + (b.diputus ? ' ' + b.diputus : ''), { tebal: true, jenis: 'ttBayar' });
   if (b.alasan) brs('Alasan owner: ' + b.alasan, '', { jenis: 'ttBayarKet' });
   if (b.balasan) brs('Balasan owner: ' + b.balasan, '', { jenis: 'ttBayarKet' });
-  if (b.status === 'menunggu') brs('Laci di buku belum berkurang sampai owner menyetujui.', '', { jenis: 'ttBayarKet' });
+  if (b.status === 'menunggu') brs(b.tungguIzin ? 'Lewat batas: uangnya jangan diambil dulu.' : 'Laci di buku belum berkurang sampai owner menyetujui.', '', { jenis: 'ttBayarKet' });
   if (C.tanggal) brs('Dicetak ' + tanggalPendek(C.tanggal) + (C.jam ? ' ' + C.jam : '') + (C.oleh ? ', ' + C.oleh : ''), '', { jenis: 'ttKeadaan' });
   g.push({ garis: true });
   brs('Yang jaga,', b.pemasok ? 'Penerima / supir,' : 'Penerima,', { jenis: 'ttTtd' }); brs('', '', { jenis: 'ttRuang' }); brs('', '', { jenis: 'ttRuang' }); brs('(............)', '(............)', { jenis: 'ttRuang' });
@@ -323,7 +366,7 @@ export function tpTeksCetak(b, kop, dicetak) {
   g.push('Status  ' + b.namaStatus + (b.diputus ? ' ' + b.diputus : ''));
   if (b.alasan) g.push('Alasan owner: ' + b.alasan);
   if (b.balasan) g.push('Balasan owner: ' + b.balasan);
-  if (!b.pesan && b.status === 'menunggu') g.push('Laci di buku belum berkurang sampai owner menyetujui.');
+  if (!b.pesan && b.status === 'menunggu') g.push(b.tungguIzin ? 'Lewat batas: uangnya jangan diambil dulu.' : 'Laci di buku belum berkurang sampai owner menyetujui.');
   if (C.tanggal) g.push('Dicetak ' + tanggalPendek(C.tanggal) + (C.jam ? ' ' + C.jam : '') + (C.oleh ? ', ' + C.oleh : ''));
   if (!b.pesan) { g.push(''); g.push('Paraf yang jaga:'); g.push(''); g.push('(.............)'); }
   return g.join('\n');

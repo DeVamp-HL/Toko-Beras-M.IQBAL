@@ -867,7 +867,7 @@ if __name__ == '__main__':
             # PBP-8 (tinjauan 9 Des): kaki Kenali & pratinjau Bersihkan membaca gerbang kasir (batas bon owner meloloskan walau tanpa ciri)
             'PBP-8 (tinjauan): kaki Kenali menghitung semua yang tanpa ciri sebagai ditolak kasir': js.replace("tanpaCiri.filter((b) => !terdaftar[b.kunci]).length", "tanpaCiri.length"),
             'PBP-8 (tinjauan): kaki Kenali di layar kembali ke kalimat lama': dengan_layar(inti, lj=LAYAR_JS.replace('${W.kakiTeks}', '${W.tanpaCiri} dari ${W.semua} orang belum punya ciri — di tebakan mereka cuma bisa cocok lewat jam datangnya, dan kasir menolak bon barunya.')),
-            'PBP-8 (tinjauan): pratinjau Bersihkan mengabaikan batas owner': js.replace("k.ditolakBon = k.belumDikenal && !T[k.kunci];", "k.ditolakBon = k.belumDikenal;"),
+            'PBP-8 (tinjauan): pratinjau Bersihkan mengabaikan batas owner': js.replace("k.ditolakBon = k.belumDikenal && !T[k.kunci] && ", "k.ditolakBon = k.belumDikenal && "),
             'PBP-8 (tinjauan): pratinjau Bersihkan membaca kartu SEBELUM dibersihkan': js.replace("const T = fkPetaTerdaftar(sesudah);", "const T = fkPetaTerdaftar(semuaKartu);"),
             'PBP-8 (tinjauan): pratinjau Bersihkan di layar kembali ke kalimat lama': dengan_layar(inti, lj=LAYAR_JS.replace('.${R.belumTeks}</div>', ".${R.belumDikenal.length ? ' Yang juga tanpa catatan & arah — di Jual jadi \"belum dikenali\" (bon barunya ditolak) sampai kartunya diisi lagi: ' + daftarNama(R.belumDikenal) + '.' : ' Semuanya masih punya catatan atau arah, jadi tetap dikenali di Jual.'}</div>")),
             # PBP-2 (tinjauan 9 Des): SATUKAN yang ditolak tidak mengunci panel "Orang yang sama?" (pilihan nama & "Bukan" tetap ada)
@@ -913,7 +913,7 @@ if __name__ == '__main__':
             'bon: nomor WhatsApp tidak diubah ke awalan 62': js.replace("const nomor = tkWaNomor(String(b.kontak || '').replace(/\\D/g, ''));", "const nomor = String(b.kontak || '').replace(/\\D/g, '');"),
             'bon: tagihan tidak mencatat janji bayar': js.replace("const janji = Number(janjiHari) > 0 ? tambahHari(w.tanggal, Number(janjiHari)) : null;", "const janji = null;"),
             'bon: pengantar yang sama dengan pemilik bon dicatat sebagai pengantar': js.replace("if (!bnKosong(pengantar) && kunciPelanggan(pengantar) !== kunci) data.dibawaOleh", "if (!bnKosong(pengantar)) data.dibawaOleh"),
-            'aturan owner diabaikan (bangku kosong tetap 2,0×)': js.replace("syaratHari: SY.syaratHari, kosongKali: angka('kosongKali', (n) => n >= 10 && n <= 100),", "syaratHari: SY.syaratHari, kosongKali: 20,"),   # B2: + tempoBawaan; 24 Nov: + stopBonHari di depan
+            'aturan owner diabaikan (bangku kosong tetap 2,0×)': js.replace("batasOrangBaru: fkBatasBaru(), kosongKali: angka('kosongKali', (n) => n >= 10 && n <= 100),", "batasOrangBaru: fkBatasBaru(), kosongKali: 20,"),   # B2: + tempoBawaan; 24 Nov: + stopBonHari di depan
             'status bon tidak memakai aturan owner (tagih tetap 14 hari)': js.replace("umur !== null && umur >= atur.tagihHari ? 'perluTagih' : 'baru'", "umur !== null && umur >= 14 ? 'perluTagih' : 'baru'").replace("tagihHari: angka('tagihHari', (n) => n >= 0 && n <= 365),", "tagihHari: 14,"),
         }
         kode = 0
