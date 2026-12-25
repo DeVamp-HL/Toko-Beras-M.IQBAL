@@ -136,9 +136,9 @@ if __name__ == '__main__':
     if '--kontrol' in sys.argv:
         kode = 0
         p = os.path.join(DIR, 'layar', 'jual-logika.js'); rusak = dict(T)
-        a = ", denganCacheSementara } from '../data/toko.js';"
+        a = ", denganCacheSementara, ingatStokBahanLiteran } from '../data/toko.js';"
         if a not in T[p]: print('KONTROL BASI  impor denganCacheSementara di jual-logika.js'); sys.exit(3)
-        rusak[p] = T[p].replace(a, " } from '../data/toko.js';")
+        rusak[p] = T[p].replace(a, ", ingatStokBahanLiteran } from '../data/toko.js';")
         h = periksa(rusak); kena = [x for x in h if x[0].endswith('jual-logika.js') and x[2] == 'denganCacheSementara']
         print(('BERBUNYI ' if kena else 'DIAM!!   ') + 'impor denganCacheSementara dicabut dari jual-logika.js → ' + (('%s:%d %s' % kena[0][:3]) if kena else '-'))
         if not kena: kode = 3

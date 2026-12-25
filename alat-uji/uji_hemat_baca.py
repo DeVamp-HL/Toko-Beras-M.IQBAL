@@ -69,7 +69,7 @@ JSC = '/System/Library/Frameworks/JavaScriptCore.framework/Versions/Current/Help
 MURNI = ['baru/js/data/koleksi.js', 'baru/js/data/kunci-periode.js', 'baru/js/data/hemat-baca.js']
 _M = ['baru/js/data/koleksi.js', 'baru/js/data/kunci-periode.js', 'baru/js/mesin/pembantu.js', 'baru/js/data/toko.js', 'baru/js/mesin/modal-fifo.js', 'baru/js/mesin/beku.js', 'baru/js/inti/format.js',
       'baru/js/layar/arsip-logika.js', 'baru/js/layar/wadah-bernama-logika.js', 'baru/js/data/akses.js', 'baru/js/data/antre-lokal.js', 'baru/js/data/katalog-kasir.js',
-      'baru/js/data/hemat-baca.js', 'baru/js/data/riwayat-setelan.js', 'baru/js/data/jaga-kasir.js', 'baru/js/data/firebase.js']   # riwayat-setelan (owner 22 Nov 2026): pencatat setelan dipanggil tulisBerkas
+      'baru/js/data/hemat-baca.js', 'baru/js/data/baca-koleksi.js', 'baru/js/data/riwayat-setelan.js', 'baru/js/data/jaga-kasir.js', 'baru/js/data/firebase.js']   # riwayat-setelan (owner 22 Nov 2026): pencatat setelan dipanggil tulisBerkas
 BERKAS = sorted(set(_M + MURNI + ['kasir-darurat-nominal.html', 'sw-kasir.js']))
 
 
@@ -1446,7 +1446,8 @@ if (__MODE === 'mati') {
     J([HKn.nyala, Object.keys(blN).length]));
   // gema jam server: denyut LAMA (dari sesi sebelumnya) TIDAK dipakai; denyut yang dikirim sesi ini dan diakui server → selisih jam server − jam perangkat
   var Lps = D5.find(function (L) { return L.ref.nama === 'perangkatStatus'; }); var idP = idPerangkat();
-  var snapP = function (pada, ms) { return { metadata: { fromCache: false }, forEach: function (f) { f({ id: idP, data: function () { return { id: idP, pada: pada, aplikasi: 'baru', versi: 'baru-c1', capServer: { toMillis: function () { return ms; } } }; }, metadata: { hasPendingWrites: false } }); } }; };
+  // paket 4 (25 Des 2026): pendengar membaca lewat docChanges & size, sama dengan QuerySnapshot SDK
+  var snapP = function (pada, ms) { var satu = function (f) { f({ id: idP, data: function () { return { id: idP, pada: pada, aplikasi: 'baru', versi: 'baru-c1', capServer: { toMillis: function () { return ms; } } }; }, metadata: { hasPendingWrites: false } }); }; return { metadata: { fromCache: false }, size: 1, forEach: satu, docChanges: function () { var c = []; satu(function (d) { c.push({ type: 'modified', doc: d }); }); return c; } }; };
   Lps.cb(snapP('2026-10-01T00:00:00.000Z', 1000)); var skew0 = _hemat._G.skew;
   kirimDenyut(true); Lps.cb(snapP(_denyutKirim.pada, _denyutKirim.ms + 777));
   ok('C7 gema jam server: denyut lama (sesi sebelumnya, cap berjam-jam lalu) TIDAK dipakai; denyut sesi ini yang diakui server → selisih jam = cap − jam kirim', skew0 === null && _hemat._G.skew === 777, J([skew0, _hemat._G.skew]));
@@ -1472,7 +1473,7 @@ if (__MODE === 'mati') {
   // ---- C14 · (audit P5) berita acara tutup buku dari SIMPANAN perangkat bukan jawaban server: sesi hemat menahan koleksinya (pil memuat, tanpa S, memori
   //      beku) sampai pendengar tutupBukuAcara dijawab SERVER — sekali dijawab, tetap (jawaban berikutnya dari simpanan karena putus tidak membatalkannya)
   var Lacara = D5.find(function (L) { return L.ref.nama === 'tutupBukuAcara'; }), Latur = D5.find(function (L) { return L.ref.nama === 'aturanToko'; });
-  var snapTetap = function (dariCache) { return { metadata: { fromCache: dariCache }, forEach: function () {} }; };
+  var snapTetap = function (dariCache) { return { metadata: { fromCache: dariCache }, size: 0, docChanges: function () { return []; }, forEach: function () {} }; };
   Latur.cb(snapTetap(false)); Lacara.cb(snapTetap(true)); var c14a = { ada: _hemat._G.tetap.ada, server: _hemat._G.bkServer };
   Lacara.cb(snapTetap(false)); var c14b = _hemat._G.bkServer; Lacara.cb(snapTetap(true)); var c14c = _hemat._G.bkServer;
   // sanggahan kedua P5 (M31): koleksi tetap LAIN (denyut, setelan) dijawab server selagi berita acara masih dari simpanan → BUKAN jawaban berita acara
@@ -1754,7 +1755,8 @@ def statis(t):
        and 'getCountFromServer(collection(db, k))' in ph, ph[:300])
     pp = fungsi(fb, 'pasangPendengar')
     ok('pasangPendengar: kupas SEBELUM pasok (pendengar penuh & per dokumen staf); jalur hemat hanya saklar nyala + owner + aturan v7 + kunci tab',
-       "snap.forEach((d) => { const x = d.data(); capK[d.id] = hbKupas(x); daftar.push(x);" in pp and "const x = snap.data(); hbKupas(x); perDok[p.nama][id] = x;" in pp
+       "const B = baca(snap);" in pp and "_cap[k.nama] = B.cap;" in pp and "if (B.berubah) pasok(k.nama, B.daftar);" in pp and "const id = d.id; const x = d.data(); cap[id] = hbKupas(x);" in open(os.path.join(AKAR, 'baru/js/data/baca-koleksi.js'), encoding='utf-8').read()   # paket 4: pembacanya pindah ke baca-koleksi.js
+       and "const x = snap.data(); hbKupas(x); sama = " in pp and "perDok[p.nama][id] = sama ? lama : x;" in pp
        and "const hemat = _hematNyala && akun.jenis === 'owner' && _nisanSah && !_berhenti && _kunciTab.milik();" in pp, pp[:200])
     ok('cabutPendengar: pendengar simpanan yang mati → muat ulang (bukan unlisten — SDK 10.13 TypeError)', 'if (_hemat && _hemat.adaMati() && typeof location !== \'undefined\' && location.reload) { location.reload(); return; }' in fungsi(fb, 'cabutPendengar'))
     ok('katalog kasir: gerbang tambahan hemat (gerbangHemat) ikut kkBolehTerbit — satu penilai untuk terbit otomatis & kkSertakan', 'hemat: gerbangHemat() });' in fungsi(fb, 'gerbangKatalog')
@@ -1994,7 +1996,7 @@ KONTROL = [
          "if (typeof c === 'number' && d && _gemaTerakhir !== c && !tunda.some((t) => t.id === id)) { _gemaTerakhir = c; _hemat.gemaServer(c, Date.now()); }")]}),
     ('(urai) komentar // menelan sisa baris objek (cacat 7 Okt di TAB_SISTEM menu.js — periksa_komentar tidak melihat lanjutan objek)', {'baru/js/layar/menu.js': [(
         "['hemat', 'Hemat baca']], peran:", "['hemat', 'Hemat baca']],   // hemat baca peran:")]}),
-    ('(urai) firebase.js mengimpor nama yang tidak diekspor hemat-baca.js', {FB: [("hbSiapNyala, hbTanpaCapStatis } from './hemat-baca.js';", "hbSiapNyala, hbTanpaCapStatis, hbTidakAda } from './hemat-baca.js';")]}),
+    ('(urai) firebase.js mengimpor nama yang tidak diekspor hemat-baca.js', {FB: [("hbSiapNyala, hbTanpaCapStatis, hbSidik } from './hemat-baca.js';", "hbSiapNyala, hbTanpaCapStatis, hbSidik, hbTidakAda } from './hemat-baca.js';")]}),
     ('(tab) kunci tab diambil SESUDAH Firestore dimulai (dua klien sempat hidup)', {'baru/js/app.js': [("const pakai = () => { kt.ambil(); jagaKunciTab(kt); fb.mulai(gambarAkun); };", "const pakai = () => { fb.mulai(gambarAkun); kt.ambil(); jagaKunciTab(kt); };")]}),
     ('(tab) tab yang kalah tidak menghentikan Firestore-nya', {'baru/js/app.js': [("    fb.berhenti('Aplikasi dipakai di tab lain peramban ini", "    void ('Aplikasi dipakai di tab lain peramban ini")]}),
     ('(tab) saklar mati tetap memakai kunci tab', {'baru/js/app.js': [("  if (!fb.hematNyala()) { fb.mulai(gambarAkun); return; }\n", "")]}),

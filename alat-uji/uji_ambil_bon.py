@@ -206,7 +206,7 @@ STATIS = [
     ('penulis pusat: bonPublik ditulis APA ADANYA (tanpa nama / uid / perangkat / lokasi penulis)', 'fb', ["if (kkMentah(x.koleksi) || x.koleksi === 'bonPublik') { b.set(doc(db, x.koleksi, String(x.data.id)), x.data);"]),
     # owner 16 Des 2026 (rules v31): karyawan ikut menyegarkan ringkasan yang ADA (cekBonBoleh: pendengarnya tidak ditolak server); tautan baru di sini = owner
     ('app.js: ringkasan cek bon ditulis perangkat yang BOLEH (owner; karyawan sesudah v31), sesudah semua data terbaca, bukan simulasi; tautan baru massal = owner', 'app',
-     ["!cekBonBoleh() || sumberData().jenis !== 'firestore' || statusFb.offline || !(statusFb.koleksiTotal > 0 && statusFb.koleksiSiap >= statusFb.koleksiTotal)) return;", 'dengarkan(sinkronCekBon);',
+     ["!cekBonBoleh() || sumberData().jenis !== 'firestore' || statusFb.offline || !(statusFb.koleksiTotal > 0 && statusFb.koleksiSiap >= statusFb.koleksiTotal)) return;", 'dengarkan((nama) => { if (!koleksiRingan(nama) || nama === BP.BP_KOLEKSI) sinkronCekBon(); });', "window.addEventListener('online', () => sinkronCekBon());", '{ jeda: 8000, diam: 2500, paling: 120000 }',
       "return sumberData().jenis === 'firestore' && bisaBekerja(a) && (statusFb.ditolak || []).indexOf('bonPublik') < 0;", "if (a.jenis === 'owner') d = d.concat(BP.bpPerluBuat(new Date(), w, BP_SEKALI));"]),
     ('Pelanggan: cek bon hanya untuk owner, cabut bertanya dulu', 'pelanggan', ["${!bukanOwner(opsi.akun ? opsi.akun() : null) && (O.sisa > 0 || BP.bpUntuk(O.nama)) ? gambarCekBon(s, O) : ''}", 'data-aksi="cekBonCabutTanya"', 'YA, CABUT']),
     ('Jual: saklar diambil nanti, daftar titipan, lembar serahkan, tombol serahkan di pita scan', 'jual',

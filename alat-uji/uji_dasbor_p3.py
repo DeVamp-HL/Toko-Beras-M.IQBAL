@@ -218,7 +218,7 @@ RUSAK = [
 
 STATIS = [
     ('lonceng & Pengingat: peringatan uang owner saja, lewat lokal.peringatan', 'app', ["import { pwSumberPengingat } from './layar/peringatan-logika.js';", "if (!a || a.jenis !== 'owner') return []; try { return pwSumberPengingat(",
-        "LC_JENIS.push('anggaran', 'susut', 'hpp', 'harga', 'untungKg', 'kas');", "ssPengingat(k, { peringatan: sumberPeringatan(), patuh: sumberPatuh(), gudang: sumberGudang() }).aktif", "    peringatan: sumberPeringatan(), patuh: sumberPatuh(), gudang: sumberGudang() }),   // putaran 24"]),
+        "LC_JENIS.push('anggaran', 'susut', 'hpp', 'harga', 'untungKg', 'kas');", "ssPengingat(k, bahan || { peringatan: sumberPeringatan(), patuh: sumberPatuh(), gudang: sumberGudang() }).aktif", "B.peringatan = sumberPeringatan();", "    peringatan: sumberPeringatan(), patuh: sumberPatuh(), gudang: sumberGudang() }),   // putaran 24"]),
     ('modul baru di-modulepreload & ikut bundel jsc otomatis', 'index', ['<link rel="modulepreload" href="js/layar/peringatan-logika.js">']),
     ('bundel jsc memuat peringatan-logika bila dasbor-logika ada', 'bundel', ["PW_MODUL = 'baru/js/layar/peringatan-logika.js'", "PW_PEMAKAI = ('dasbor-logika.js',)"]),
     ('B44 tombol aksi = tujuan lembar pencatat (tanpa tulis dari Dasbor)', 'dasbor', ["aksi('hari', [", "{ ke: 'uang', keluarga: 'tutup' }", "aksi('stok', [", "{ ke: 'stok', lembar: 'masuk' }", "aksi('tagihan', [", "{ ke: 'harga', keluarga: 'bon' }", "aksi('beli', [", "aksi('bulan', [", "aksi('wadah', ["]),

@@ -20,7 +20,7 @@
 // mesin beku apa adanya. Yang memisahkannya dari jualan beras = lapisan TAK beku: Laporan per merek (baris luar 'ongkir'), nilai retur (ajDasarRetur),
 // struk & riwayat. Baris pembawa = baris bermodal tercatat yang nilainya terbesar (laba ongkir ikut terhitung), selain itu baris terakhir yang bernilai.
 // MESIN UANG TIDAK DISENTUH.
-import { cacheMentah, ambilPenjualan, ambilPenjualanSemua, ambilPiutangMutasi, ambilSuratJalan, ambilRetur, ingatPerVersi } from '../data/toko.js';
+import { cacheMentah, ambilPenjualan, ambilPenjualanSemua, ambilPiutangMutasi, ambilSuratJalan, ambilRetur, ingatPerVersi, barisNota } from '../data/toko.js';
 import { hitungPiutang } from '../mesin/beku.js';
 import { kunciPelanggan, hppTercatat, twSatuanDibayar, rtKunciNota } from '../mesin/pembantu.js';
 import { RP, tanggalPendek, hariIniIso } from '../inti/format.js';
@@ -182,7 +182,7 @@ export function ajDokumenSJ(s, w, c) {
 export function ajPelunasan(noSJ) { const n = String(noSJ || ''); return n ? (ambilPiutangMutasi() || []).filter((m) => m && m.tipe === 'bayar' && String(m.untukSJ || '') === n) : []; }
 /** Nota surat jalan masih berlaku? (semua baris notanya belum dibatalkan / dikoreksi) — null = barisnya tidak ada di cache. */
 function ajNotaBerlaku(trxId) {
-  const b = (ambilPenjualanSemua() || []).filter((p) => String(p.trxId || '') === String(trxId || '')); if (!b.length) return null;
+  const b = barisNota(trxId); if (!b.length) return null;   // mulus Android paket 4: indeks per nota, bukan menyisir seluruh penjualan
   return !b.some((p) => p.dibatalkan || p.dikoreksiOleh);
 }
 /**
@@ -273,8 +273,9 @@ export function ajTanggalSelesai(x) {
  * Daftar Antar (Jual › Antar): { jalan (masih di jalan), selesaiHariIni (diterima / gagal / batal hari ini), codBelum (bayar di tempat yang uangnya belum
  * pulang, semua hari), gagal (gagal antar yang notanya belum dibatalkan / diretur) }. saring = nama pembeli / no. surat jalan / pengantar.
  */
-export function ajDaftar(hariIni, saring) {
-  const k = String(saring || '').trim().toLowerCase();
+// Mulus Android paket 4: diingat per versi data — tombol "Antar" di layar Jual membacanya di TIAP gambar. Hasilnya dipakai bersama: jangan diubah di tempat.
+export function ajDaftar(hariIni, saring) { const k = String(saring || '').trim().toLowerCase(); return ingatPerVersi('ajDaftar|' + String(hariIni) + '|' + k, () => ajDaftarHitung(hariIni, k)); }
+function ajDaftarHitung(hariIni, k) {
   const cocok = (x) => !k || [x.namaPelanggan, x.noSJ, x.pengantar, x.alamat].some((v) => String(v || '').toLowerCase().indexOf(k) >= 0);
   const semua = (ambilSuratJalan() || []).map((x) => ajKeadaan(x, hariIni)).filter(cocok).sort(ajUrut);
   // PRM-10: "selesai hari ini" = diterima / gagal / batal HARI INI (tanggal kejadiannya), bukan tanggal surat jalan dibuat — yang berangkat kemarin & diterima

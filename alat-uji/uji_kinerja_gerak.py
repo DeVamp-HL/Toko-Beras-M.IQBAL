@@ -160,8 +160,8 @@ def periksa(t, teks):
     ok('jual: +1/−1 keranjang tidak menyusun seluruh rak — rak chip diingat per versi cache; versi naik di SEMUA jalan pengubah cache', "const rak = rakUntukChip();" in jlg
        and "if (!_rakChip || _rakChipVersi !== v)" in jlg and "function rakUntukChip() { const v = versiIsi();" in jlg
        # mulus Android paket 3: semua pengubah cache lewat naikVersi() (satu-satunya `_versiCache += 1`); 7 jalan: pasok, setelSumber, cache sementara ×2,
-       # cache saring ×2 (saring sementara + kembalikan), terapkanKeCache
-       and tk.count('_versiCache += 1') == 1 and tk.count('naikVersi(') == 8
+       # cache saring ×2 (saring sementara + kembalikan), terapkanKeCache; paket 4: + tanda server ×3 (menunggu server, salinan perangkat, hapus tertunda)
+       and tk.count('_versiCache += 1') == 1 and tk.count('naikVersi(') == 11 and tk.count("naikVersi('__tanda')") == 3
        and "  naikVersi(null);\n  try { return fn(); } finally { Object.keys(simpan).forEach((c) => { _cache[c] = simpan[c]; }); naikVersi(null); }" in tk)
     ok('jual: isi keranjang berubah → digambar dulu dengan rak lama, rak menyusul di bingkai berikut; aksi tetap rak segar', "const rak = rakKini(true);" in jl
        and "if (bolehTunda && !_rakPaksa && _rak && !_rakBasi && _rakUntuk !== tanda && typeof requestAnimationFrame === 'function' && !document.hidden) {" in jl and "_rakPaksa = true; nanti(gambarGulir);" in jl and jl.count('rakKini(true)') == 1)

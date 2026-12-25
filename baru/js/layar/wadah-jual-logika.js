@@ -12,9 +12,8 @@
 //    literan (hargaBahanLiteranEfektif). Wadah yang belum pernah dibeli TIDAK punya modal Rp0 — ia tidak punya modal, jadi baris
 //    notanya ditulis TANPA hppTotalSaatJual dan mesin laba menaruhnya di "tanpa HPP" (bukan margin 100 %);
 //  - karung bekas = HASIL SAMPING (tidak pernah dibeli, lahir dari literan & adukan): tidak dibatasi buku, bukunya tetap dipotong.
-import { hitungStokBahanKemasan, hitungStokBahanLiteran } from '../mesin/beku.js';
 import { LABEL_BAHAN_KEMASAN, LABEL_BAHAN_LITERAN, JENIS_BAHAN_KEMASAN, HARGA_AWAL_BAHAN_LITERAN, hargaBahanLiteranEfektif } from '../mesin/pembantu.js';
-import { ambilHargaWadah } from '../data/toko.js';
+import { ambilHargaWadah, ingatStokBahanKemasan, ingatStokBahanLiteran } from '../data/toko.js';
 import { RP } from '../inti/format.js';
 // owner 10 Des 2026: karung bekas GRATIS dari tablet — hitungan lembar yang sudah tercatat hari itu (satu rumus format.js lembarKarungGratis)
 import { ambilPenjualan, ingatPerVersi } from '../data/toko.js';
@@ -68,11 +67,11 @@ export function hargaJualWadah() {
 export function stokWadah(jenis) {
   const d = jenisWadah(jenis); if (!d) return null;
   if (d.koleksi === 'stokBahanKemasan') {
-    const st = hitungStokBahanKemasan()[jenis] || {};
+    const st = ingatStokBahanKemasan()[jenis] || {};
     const ada = (st.totalBeli || 0) > 0 && (st.hppPerPcs || 0) > 0;
     return { jenis, sisaBuku: st.sisaPcs || 0, modal: ada ? st.hppPerPcs : null, adaModal: ada, modalAneh: ada && st.hppPerPcs < WJ_LANTAI_LEMBAR, nBeli: st.totalBeli || 0 };
   }
-  const semua = hitungStokBahanLiteran(); const st = semua[jenis] || {};
+  const semua = ingatStokBahanLiteran(); const st = semua[jenis] || {};
   const modal = hargaBahanLiteranEfektif(jenis, semua);   // sama dengan biaya kantong literan di nota literan
   const dariBuku = (st.hargaPerPcs || 0) > 0;
   return { jenis, sisaBuku: st.sisaPcs || 0, modal: modal > 0 ? modal : null, adaModal: modal > 0, modalAneh: dariBuku && st.hargaPerPcs < WJ_LANTAI_LEMBAR, dariBawaan: !dariBuku, nBeli: st.totalBeli || 0 };

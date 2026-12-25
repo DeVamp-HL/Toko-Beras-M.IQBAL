@@ -73,7 +73,7 @@ KOTAK = {
 }
 
 # fungsi yang dihitung pemanggilannya (bukti inkremental) — dibungkus SESUDAH bundel, panggilan di dalam bundel ikut terhitung
-HITUNG = ['stokMaksJalur', 'bebasLiterWadah', 'wbModalPerKg', 'tinggiWadah', 'susunRakWadah', 'urutSering']
+HITUNG = ['stokMaks', 'bebasLiterWadah', 'wbModalPerKg', 'tinggiWadah', 'susunRakWadah', 'urutSering']
 BUNGKUS = 'var __n = {};\n' + ''.join("%s = (function (f) { return function () { __n.%s = (__n.%s || 0) + 1; return f.apply(this, arguments); }; })(%s);\n" % (f, f, f, f) for f in HITUNG)
 
 # pembantu bersama logika & layar
@@ -146,8 +146,8 @@ function kasus(nama, patch, harap) {
 // ---- 1 · kasus tepi bernama (rantai lanjutan dari rak awal)
 kasus('keranjang kosong, tidak ada yang berubah', {}, []);
 var h = kasus('+1 karung NG (baris baru)', masuk(chip('karung', 'NG', 50), 1), ['karung:NG:50', 'literan:IR64 Apex', 'repack:NG']);
-ok('+1 karung NG: chip lain dipakai ulang (bukan disusun penuh) — ' + h.dihitung.length + ' dari ' + jumlahChip(h.lanjut) + ' chip, stokMaksJalur ' + (h.n.stokMaksJalur || 0) + '×, Sering tidak dihitung ulang',
-  h.dihitung.length === 3 && h.n.stokMaksJalur === 1 && !h.n.urutSering && !h.n.susunRakWadah, J(h.n));
+ok('+1 karung NG: chip lain dipakai ulang (bukan disusun penuh) — ' + h.dihitung.length + ' dari ' + jumlahChip(h.lanjut) + ' chip, stokMaks ' + (h.n.stokMaks || 0) + '×, Sering tidak dihitung ulang',
+  h.dihitung.length === 3 && h.n.stokMaks === 1 && !h.n.urutSering && !h.n.susunRakWadah, J(h.n));
 ok('+1 karung NG: sisa karung NG turun 1 & literan IR64 Apex (buku NG yang membatasi) ikut turun', chip('karung', 'NG', 50).sisa === h.sebelum.karung.find(function (c) { return c.kunci === 'NG'; }).sisa - 1
   && chip('literan', 'IR64 Apex').sisa < h.sebelum.literan.find(function (c) { return c.kunci === 'IR64 Apex'; }).sisa, J([chip('karung', 'NG', 50).sisa, chip('literan', 'IR64 Apex').sisa]));
 kasus('karung NG +½ (ubahJumlahBaris)', ubahJumlahBaris(s, baris(function (t) { return t.merkSumber === 'NG'; }).id, 0.5), ['karung:NG:50', 'literan:IR64 Apex', 'repack:NG']);
@@ -207,7 +207,7 @@ kasus('kembali selaras (rak lanjutan dari rak sebelum langkah tak selaras)', {},
   var cK = rakT.kemasan.find(function (c) { return c.kunci === 'Kembang|5'; });
   var r = masukkan(Object.assign({}, sT, { pilih: cK }), 1); var sT2 = Object.assign({}, sT, { keranjang: r.keranjang, urutBaris: r.urutBaris }); sinkronKeranjang(sT2);
   var lanjutT = susunRakLanjut(sT2, rakT); var penuhT = susunRak(sT2); var b = beda(penuhT, lanjutT, 'rak');
-  ok('rak yang disusun tanpa isian berat karung tidak diingat: lanjutan sesudahnya = susun penuh (karung 25 kg tidak memakai sisa hitungan 50 kg)', !!cK && !!r.keranjang && !b, b || J([!!cK, !!r.keranjang]));
+  ok('rak yang disusun tanpa isian berat karung: lanjutan sesudahnya = susun penuh (karung 25 kg tidak memakai sisa hitungan 50 kg)', !!cK && !!r.keranjang && !b, b || J([!!cK, !!r.keranjang]));
   sinkronKeranjang(s);
 })();
 
@@ -422,7 +422,7 @@ RUSAK = [
     ('hari tidak diperiksa (Sering hari lalu)', [("|| ig.hari !== hariIniIso(s.sekarang)) return susunRak(s);", ") return susunRak(s);")], None),
     ('keranjang belum disinkronkan tetap dilanjutkan', [("if (!ig || ig.versi !== versiIsi() || !rakSelaras(s) ||", "if (!ig || ig.versi !== versiIsi() ||")], None),
     ('isian #jualKarungBerat tidak dikembalikan ke berat terakhir susun penuh', [("  if (ig.beratAkhir !== null) setelBeratDom(ig.beratAkhir);\n", "")], None),
-    ('rak tanpa isian berat karung tetap diingat (chip 25 kg berhitung 50 kg)', [("  if (rak.karung.length && typeof document !== 'undefined' && !document.getElementById('jualKarungBerat')) return;\n", "")], None),
+    ('rak tanpa isian berat karung: chip 25 kg berhitung 50 kg (langit-langit kembali membaca isian layar)', [("ba !== null ? ba : stokMaks('karung', merk, berat); const m", "ba !== null ? ba : stokMaksJalur('karung', merk); const m")], None),
     ('lanjutan diam-diam selalu susun penuh (tidak inkremental)', [("function susunRakLanjut(s, rakLama) {\n", "function susunRakLanjut(s, rakLama) {\n  if (s) return susunRak(s);\n")], None),
     ('layar: rakKini selalu susun penuh', None, PENUH_LAYAR),
     ('layar: lanjutan walau pelanggan / tukar berubah', None, [("_rakDasar === dasar ? L.susunRakLanjut(s, _rak)", "true ? L.susunRakLanjut(s, _rak)")]),

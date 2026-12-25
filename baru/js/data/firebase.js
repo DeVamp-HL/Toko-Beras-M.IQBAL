@@ -17,7 +17,8 @@ import { KP_BATAS_GET, kpPecahBiaya } from './kunci-periode.js';
 import { JK_KOLEKSI, JK_ID, jkIsi, jkDokumen, jkTertinggal } from './jaga-kasir.js';
 import { KK_KOLEKSI, KK_ID, KK_JEDA_MS, kkSetelServer, kkLupakanServer, kkIsi, kkDokumen, kkTertinggal, kkBolehTerbit, kkMentah, kkCatatTerbit, kkPasangGerbang, kkKanon } from './katalog-kasir.js';
 import { HB_VERSI, HB_LIMIT_F, HB_KOLEKSI_NISAN, HB_ID_KLAIM, HB_MULAI_MS, hbHemat, hbKoleksiHemat, hbKupas, hbSaklar, hbSetelSaklar, hbNisanSah, hbTandaiNisanSah, hbBacaRekam, hbSimpanRekam,
-  hbSesi, hbKunciTab, hbAyunanBaru, hbCatatTerbitKatalog, hbNilaiKatalogServer, hbBolehTerbitKatalog, hbSiapNyala, hbTanpaCapStatis } from './hemat-baca.js';
+  hbSesi, hbKunciTab, hbAyunanBaru, hbCatatTerbitKatalog, hbNilaiKatalogServer, hbBolehTerbitKatalog, hbSiapNyala, hbTanpaCapStatis, hbSidik } from './hemat-baca.js';
+import { pembacaKoleksi } from './baca-koleksi.js';
 import { serverTiruan, configTiruan } from './server-tiruan.js';
 // owner 22 Nov 2026: riwayat setelan (tahap 3) — perubahan setelan owner dicatat dari → ke
 import { rsdSertakan } from './riwayat-setelan.js';
@@ -225,9 +226,13 @@ function pasangPendengar(akun) {
     if (p.dok) {   // setelan per dokumen (bukan-owner): tiap dokumen didengar sendiri, cache koleksinya = gabungan yang ada
       perDok[p.nama] = {};
       p.dok.forEach((id) => {
+        let pertama = true;
         const lepas = onSnapshot(doc(db, p.nama, id), (snap) => {
-          if (snap.exists()) { const x = snap.data(); hbKupas(x); perDok[p.nama][id] = x; } else delete perDok[p.nama][id];   // owner 7 Okt: cap jam server tidak masuk memori
-          pasok(p.nama, Object.keys(perDok[p.nama]).map((x) => perDok[p.nama][x])); tandaiSiap(p.nama); beriTahu();
+          const lama = perDok[p.nama][id]; let sama = false;
+          if (snap.exists()) { const x = snap.data(); hbKupas(x); sama = !pertama && !!lama && hbSidik(lama) === hbSidik(x); perDok[p.nama][id] = sama ? lama : x; }   // owner 7 Okt: cap jam server tidak masuk memori
+          else { sama = !pertama && !lama; delete perDok[p.nama][id]; }
+          pertama = false; if (!sama) pasok(p.nama, Object.keys(perDok[p.nama]).map((x) => perDok[p.nama][x]));   // mulus Android paket 4: isi sama → ingatan hitungan tidak dibuang
+          tandaiSiap(p.nama); beriTahu();
         }, (err) => tolak(p.nama + '/' + id, err, p.nama));
         _pendengarKoleksi.push(lepas);
       });
@@ -236,25 +241,28 @@ function pasangPendengar(akun) {
     // koleksi berbatas (jejak logAktivitas): hanya `batas` baris terbaru yang dibaca — bukan seluruh riwayat tulisan
     // v28 diperketat (owner 3 Des 2026): pendengar bersaring (pengingat Penjaga laci: tablet == true) — server hanya mengizinkan kueri yang menyaring kolom itu
     const sumber = p.saring ? query(collection(db, k.nama), where(p.saring.kolom, '==', p.saring.nilai)) : k.batas ? query(collection(db, k.nama), orderBy(k.urut, 'desc'), limit(k.batas)) : collection(db, k.nama);
-    const dengarK = () => onSnapshot(sumber, { includeMetadataChanges: true }, (snap) => {
-      const daftar = [], tunda = []; const capK = {};
+    const dengarK = () => { const baca = pembacaKoleksi((id, x) => ({ koleksi: k.nama, id, ringkas: ringkasDok(x), pada: x.diubahPada || x.pada || '', oleh: x.oleh || x.diubahOleh || '', perangkat: x.diubahPerangkat || x.perangkat || '' }));
+      return onSnapshot(sumber, { includeMetadataChanges: true }, (snap) => {
+      // mulus Android paket 4: hanya dokumen yang berubah yang dibaca; kabar yang isinya sama (pengakuan server) tidak membuang ingatan hitungan (baca-koleksi.js)
+      const B = baca(snap); const tunda = B.tunda;
       // owner 7 Okt (hemat baca): KUPAS — capServer/padaServer dibuang dari isi sebelum memori (mesin beku, cadangan, katalog, penjaga kiriman tidak melihatnya);
       // nilainya disimpan di peta samping _cap (pendeteksi catatan tanpa cap & gema jam server). Saklar mati: isi memori sama dengan sebelum 7 Okt.
-      snap.forEach((d) => { const x = d.data(); capK[d.id] = hbKupas(x); daftar.push(x); if (d.metadata && d.metadata.hasPendingWrites) tunda.push({ koleksi: k.nama, id: d.id, ringkas: ringkasDok(x), pada: x.diubahPada || x.pada || '', oleh: x.oleh || x.diubahOleh || '', perangkat: x.diubahPerangkat || x.perangkat || '' }); });
-      _cap[k.nama] = capK;
+      _cap[k.nama] = B.cap;
       _antrePerKoleksi[k.nama] = tunda; status.antre = Object.keys(_antrePerKoleksi).reduce((a, n) => a.concat(_antrePerKoleksi[n]), []);
       // §8 no. 4: tutup buku bertahap tidak menghitung dokumen yang masih menunggu server sebagai "masuk" (toko.js dokTertunda)
       setelTertunda(k.nama, tunda.map((t) => t.id));
       _dariCache[k.nama] = !!(snap.metadata && snap.metadata.fromCache);
       // putaran 3 AAL4: tutup buku membaca tanda ini (toko.js koleksiDariCache) — Lanjutkan & Batalkan tidak jalan dari salinan perangkat
       setelDariCache(k.nama, _dariCache[k.nama]);
-      pasok(k.nama, daftar); tandaiSiap(k.nama);
+      if (B.berubah) pasok(k.nama, B.daftar);
+      else if (_kkDipasang) jadwalkanKatalog();   // jawaban server yang isinya sama tetap membuka gerbang katalog kasir (salinan perangkat → server)
+      tandaiSiap(k.nama);
       // dariCache = angka dari simpanan perangkat (belum tentu terbaru) — layar diberi tahu supaya jujur
       status.offline = !!(snap.metadata && snap.metadata.fromCache && typeof navigator !== 'undefined' && navigator.onLine === false);
       if (_hemat) kabariTetap(k.nama, snap, tunda);
       if (status.koleksiSiap >= status.koleksiTotal && !status.offline && !status.antre.length && (!_hemat || !adaDariCache())) cocokkanAntre();
       beriTahu();
-    }, (err) => tolak(k.nama, err));
+    }, (err) => tolak(k.nama, err)); };
     if (k.nama === 'tutupBukuAcara') ulangAcara = () => _pendengarKoleksi.push(dengarK());
     _pendengarKoleksi.push(dengarK());
   });

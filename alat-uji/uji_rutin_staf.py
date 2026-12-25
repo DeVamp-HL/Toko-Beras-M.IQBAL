@@ -270,12 +270,12 @@ ok('4: v25 — BUAT_STAF rutinCek = Penjaga laci & karyawan (= rules stafCekRuti
   var abAsli = abDaftar, rnAsli = rnHari; var tgAsli = JSON.parse(J(GK.penjualan));
   abDaftar = function () { throw new Error('data titipan belum termuat'); };
   rnHari = function () { throw new Error('daftar rutin rusak'); };
-  var T1 = tsTugas(KINI, akK);
+  setelIngatan({}); var T1 = tsTugas(KINI, akK);   // paket 4: tugas staf diingat per versi data — sumbernya diganti tiruan TANPA kabar data
   // bagian lain sengaja dikosongkan: tanpa pesanan / janji / karcis → dulu kalimatnya "Semua tugas beres"
   pasok('pesanan', []); pasok('tagihPelanggan', []); pasok('ambilBarang', []); pasok('penjualan', tgAsli.filter(function (x) { return x.id !== 'kc1'; }));
-  var T2 = tsTugas(KINI, akK);
+  setelIngatan({}); var T2 = tsTugas(KINI, akK);
   abDaftar = abAsli; rnHari = rnAsli;
-  var T3 = tsTugas(KINI, akK);
+  setelIngatan({}); var T3 = tsTugas(KINI, akK);
   pasok('pesanan', JSON.parse(J(GK.pesanan))); pasok('penjualan', tgAsli);
   var g1 = T1.daftar.filter(function (x) { return x.galat; }), g2 = T2.daftar.filter(function (x) { return x.galat; });
   ok('4 (TS-1): sumber yang melempar = baris galat ber-awas (bukan beres), bagian lain tetap dihitung', J(g1.map(function (x) { return x.id; })) === J(['rutin', 'titip']) && g1.every(function (x) { return x.awas && x.n === null && /tidak terbaca/.test(x.ket); })

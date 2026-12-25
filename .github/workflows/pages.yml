@@ -572,6 +572,10 @@ jobs:
       - name: "Mulus Android 3 (owner 23 Nov): ingatan melewati denyut & jejak (yang membaca keduanya dihitung ulang, bersarang, galat), Ringkasan detak menit & denyut tanpa hitung ulang, Dasbor dipanaskan di latar = segar, tebakan karcis / rincian / ringkas tablet diingat, kartu Kelancaran di Menu staf, mode ringan Android tanpa kaca buram, animasi tanpa henti hanya transform/opacity (jsc + statis + 19 kontrol)"
         if: matrix.bagian == 2
         run: python3 alat-uji/uji_mulus_android_3.py && python3 alat-uji/uji_mulus_android_3.py --kontrol
+      # ---- kartu Kelancaran CPad 25 Des 2026 (995 "macet", skrip 96%) — mulus Android paket 4 ----
+      - name: "Mulus Android 4 (owner 25 Des): pengakuan server yang isinya sama tidak membuang ingatan & hanya dokumen berubah yang dibaca (300 langkah acak = baca penuh), ingatan per koleksi ringan & penjualan, rak tidak membaca koleksi ringan, langit-langit stok = mesin, daftar antar / titipan / tugas staf / cek bon = hitung ulang, pekerjaan latar menunggu jari diam (jsc + statis + 23 kontrol)"
+        if: matrix.bagian == 2
+        run: python3 alat-uji/uji_mulus_android_4.py && python3 alat-uji/uji_mulus_android_4.py --kontrol
       # ---- owner 3 Okt: /baru/ dipakai sebagai web app Safari (Mac) + Safari iPhone/iPad — cacat khas WebKit ----
       - name: "Safari/WebKit (owner 3 Okt): sandi tidak terkunci selagi fokus & dilepas di pointerdown, jarak poni tiap layar, :hover menu samping hanya untuk kursor, tanpa kolom bulan, touchstart pasif (:active iOS), penjaga muat-ulang modul kenal kalimat Safari, jarak aman kiri/kanan, minus di #rtSelisih, WA/cetak Laporan dibuka di ketukan lalu nomornya dicatat; owner 7 Okt: WA Uang & Harga tanpa noopener, paket bank dicetak di ketukan, :hover semua stylesheet hanya untuk kursor (statis + jsc + kontrol)"
         if: matrix.bagian == 3

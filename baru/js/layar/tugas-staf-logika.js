@@ -13,6 +13,7 @@ import { semuaBon } from './bon-logika.js';
 import { daftarKarcis } from './karcis-logika.js';
 import { abDaftar } from './ambil-logika.js';
 import { rnHari } from './rutin-logika.js';
+import { ingatPerVersi } from '../data/toko.js';
 // B2 (owner 8 Des 2026): nama pelanggan yang sudah diganti tampil dengan nama barunya (tujuan tetap per kunci nama tercatat)
 import { ntTampil } from './nama-tampil-logika.js';
 
@@ -23,7 +24,11 @@ export const tsMendarat = (akun) => !!akun && akun.jenis === 'aktif' && (peranKa
  * Tugas hari ini untuk satu akun staf. → { iso, daftar: [{ id, nama, n, ket, awas, tujuan, baris?, galat? }], terbuka, n, nGalat, awas, kalimat }.
  * tujuan = layar yang boleh dibuka staf (jual · pelanggan · stok · menu), bentuk keTujuan app.js.
  */
-export function tsTugas(kini, akun) {
+export function tsTugas(kini, akun) {   // mulus Android paket 4: diingat per versi data + menit + akun — kartu ini digambar ulang di tiap gambar Menu tablet
+  const d = kini instanceof Date ? kini : new Date(kini || Date.now()); const a = akun || {};
+  return ingatPerVersi(['tsTugas', Math.floor(d.getTime() / 60000), a.uid || '', a.jenis || '', a.peran || '', a.nama || '', a.operatorId || ''].join('|'), () => tsTugasHitung(kini, akun));
+}
+function tsTugasHitung(kini, akun) {
   const iso = hariIniIso(kini); const out = [];
   const baris = (id, nama, f) => { try { out.push(Object.assign({ id, nama }, f())); } catch (e) { out.push({ id, nama, n: null, ket: 'tidak terbaca: ' + String((e && e.message) || e), awas: true, galat: true }); } };
   baris('rutin', 'Centang rutin', () => { const R = rnHari(kini, akun); const belum = R.baris.filter((x) => x.keadaan === 'belum' || x.keadaan === 'lewat');
