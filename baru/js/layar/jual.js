@@ -1717,9 +1717,10 @@ export function pasangLayarJual(akar, opsi) {
       <div class="label">Disertakan (bawaan; bisa diubah per struk)</div><div class="bendera">${ST.ST_SERTAKAN.map(([k, nm]) => pil(!!a.sertakan[k], 'aturStrukSertakan', { nama: k }, nm))}</div>
       <div class="label">Cetak otomatis sesudah nota tersimpan</div><div class="bendera">${ST.ST_OTO_CETAK.map(([v, nm]) => pil(a.oto.cetak === v, 'aturStrukOto', { jalur: 'cetak', v }, nm))}</div>
       <div class="label">WhatsApp otomatis sesudah nota tersimpan</div><div class="bendera">${ST.ST_OTO_WA.map(([v, nm]) => pil(a.oto.wa === v, 'aturStrukOto', { jalur: 'wa', v }, nm))}</div>
+      <div class="label">Bukti bayar bon sesudah pembayaran dicatat</div><div class="bendera">${ST.ST_OTO_BUKTI.map(([v, nm]) => pil(a.oto.bukti === v, 'aturStrukOto', { jalur: 'bukti', v }, nm))}</div>
       ${kunci ? h`<div class="label">Pilihan ${n.nama} — mengalahkan aturan</div><div class="bendera">${ST.ST_PILIHAN_ORANG.map(([v, nm]) => pil((a.perOrang[kunci] || 'ikut') === v, 'aturStrukOrang', { kunci, v }, nm))}</div>` : h`<div class="ket">Pilihan per pelanggan diatur dari struk nota yang ada namanya.</div>`}
       ${Object.keys(a.perOrang).length ? h`<div class="ket">Pelanggan dengan pilihan sendiri: ${Object.keys(a.perOrang).map((k) => k + ' → ' + (ST.ST_PILIHAN_ORANG.find((x) => x[0] === a.perOrang[k]) || [])[1]).join(' · ')}</div>` : ''}
-      <div class="ket">Cetak otomatis membuka dialog cetak perangkat ini. WhatsApp otomatis bisa DITAHAN peramban HP (jendela baru tanpa ketukan) — kalau begitu dikatakan, dan tombol Kirim WhatsApp tetap ada di struk. Bawaan keduanya mati.</div>
+      <div class="ket">Cetak otomatis membuka dialog cetak perangkat ini. WhatsApp otomatis bisa DITAHAN peramban HP (jendela baru tanpa ketukan) — kalau begitu dikatakan, dan tombol Kirim WhatsApp tetap ada di struk. Bawaan keduanya mati. Bukti bayar bon hanya keluar sendiri di perangkat yang printernya menyala; tombol Cetak bukti selalu ada.</div>
       ${pitaTolak(s, 'aturStruk')}
       <div class="utama" data-aksi="simpanAturStruk">SIMPAN SETELAN STRUK</div>
     </div>`;

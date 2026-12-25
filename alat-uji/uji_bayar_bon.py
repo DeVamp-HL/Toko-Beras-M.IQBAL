@@ -176,6 +176,18 @@ ok('SK hak: kiriman nota + bon lama (bersamaNota) = jual tunai + TERIMA BON; pel
 var A0 = aturPelanggan();
 ok('PL: bawaan — karyawan mundur 1 hari (kemarin), kurang bayar receh Rp20.000', A0.bonMundurStaf === 1 && A0.bonRecehBatas === 20000 && J(PL_MUNDUR_SAH) === J([0, 1, 3, 7]) && J(BN_MUNDUR_PILIHAN.map(function (x) { return x[0]; })) === J(PL_MUNDUR_SAH), A0);
 ok('PL: angka di luar pilihan ditolak (mundur 2 hari, receh minus / pecahan / di atas batas)', !!susunAturPelanggan({ bonMundurStaf: '2' }, W).tolak && !!susunAturPelanggan({ bonRecehBatas: '-1' }, W).tolak && !!susunAturPelanggan({ bonRecehBatas: String(PL_RECEH_MAKS + 1) }, W).tolak);
+// owner 25 Des 2026: bukti bayar bon keluar sendiri / tidak
+(function () {
+  var S0 = stAtur(); ok('BO: tanpa setelan → bukti keluar sendiri (seperti dulu)', buktiOto() === true);
+  var isi = JSON.parse(JSON.stringify(S0)); isi.kop.nama = 'Toko Contoh'; isi.kertas = 80; isi.oto = { cetak: 'tunai', wa: 'bon' }; isi.perOrang = { 'bu suti': 'wa' };
+  terapkanKeCache(susunAturStruk(isi, W).dokumen); ok('BO: setelan lama tanpa pilihan ini tetap keluar sendiri', buktiOto() === true);
+  var M = susunBuktiOto('tidak', W); terapkanKeCache(M.dokumen); var A = stAtur();
+  ok('BO: dimatikan → tersimpan, setelan struk lain tidak berubah', buktiOto() === false && M.dokumen.length === 1 && A.kop.nama === 'Toko Contoh' && A.kertas === 80 && A.oto.cetak === 'tunai' && A.oto.wa === 'bon' && A.perOrang['bu suti'] === 'wa', A);
+  terapkanKeCache(susunAturStruk(isi, W).dokumen); ok('BO: simpan setelan struk tanpa menyebutnya tidak menyalakannya lagi', buktiOto() === false);
+  terapkanKeCache(susunBuktiOto('ya', W).dokumen); ok('BO: dinyalakan lagi', buktiOto() === true);
+  ok('BO: pilihan asing ditolak', !!susunBuktiOto('kadang', W).tolak);
+  terapkanKeCache([{ koleksi: 'aturanToko', hapus: 'struk' }]);
+})();
 var SA = susunAturPelanggan({ bonMundurStaf: '0', bonRecehBatas: '5000' }, W);
 ok('PL: disimpan owner → berlaku', !SA.tolak && (terapkanKeCache(SA.dokumen), aturPelanggan().bonMundurStaf === 0 && aturPelanggan().bonRecehBatas === 5000), SA.tolak);
 ok('PL: mundur 0 = karyawan hanya hari ini; owner tetap bebas', /hanya mencatat uang yang diterima hari ini/.test(susunBayarBon(KINI, 'bu sari', '1000', 'Tunai', '', '', W, [], { diterima: '2026-12-15', staf: true }).tolak || '') && !susunBayarBon(KINI, 'bu sari', '1000', 'Tunai', '', '', W, [], { diterima: '2026-12-15' }).tolak);
@@ -250,6 +262,8 @@ STATIS = [
       "if (qr.bit[b * qr.modul + kk]) ctx.fillRect(qrX + kk * qrT, y + b * qrT, qrT, qrT);", "const jadi = jadiBit(kanvas, ctx, titik, y); jadi.qrDiGambar = !!qrSisi; return jadi;"]),
     ('Obrolan owner: pilihan Pesan / Tugas / Tugas + wajib foto tidak boleh menciut di bawah daftar obrolan', 'kerangka', [".lo-wadah > .jalur { flex: none; flex-wrap: wrap; overflow: visible; }"]),
     ('Pelanggan: lembar bayar menunjuk nota + uang diterima kapan + dua ketukan kembar', 'pelanggan', ['data-aksi="bayarNota"', 'data-aksi="bayarTerima"', 'untukNota: fk.length ? [] : C.tuju', 'yakinKembar', 'CATAT PEMBAYARAN', 'YA, INI PEMBAYARAN LAIN']),
+    ('Pelanggan: bukti keluar sendiri mengikuti setelan owner, saklarnya di lembar bayar (owner saja)', 'pelanggan', ["if (j === 'dialog' || k.susulan || !ST.buktiOto()) {", '${!staf ? h`<div class="ket" data-k="by-bukti-ket">', 'data-aksi="buktiOto"', "buktiOto: ({ v }) => { if (bukanOwner(akunKini())"]),
+    ('Jual: Atur struk memuat saklar bukti bayar bon', 'jual', ["pil(a.oto.bukti === v, 'aturStrukOto', { jalur: 'bukti', v }, nm)"]),
     ('Pelanggan: bukti bayar & struk sisa bon bisa dicetak', 'pelanggan', ['data-k="bukti-bayar"', 'data-aksi="buktiCetak"', 'data-aksi="cetakSisaBon"', 'BKT.bktGaris(', 'BKT.bktGarisSisa(']),
     ('Pelanggan: "Terima bayar bon" — cari nama → lembar bayar', 'pelanggan', ['data-aksi="terimaBuka"', 'data-aksi="terimaPilih"', 'data-ketik="terimaKetik"', "if (isi && isi.terima && keluarga === 'bon' && !orang)"]),
     ('Pelanggan: pintu dari Jual tidak menutup lembar yang sudah terbuka', 'pelanggan', ["if (st().orangBon !== orang) AKSI.bukaOrangBon({ kunci: orang });", "if (st().lembarBon !== 'bayar') AKSI.lembarBon({ l: 'bayar' });"]),
@@ -300,6 +314,8 @@ RUSAK = [
     ('sekalian: penjaga kembar menghalangi nota', BN, "'Dibayar sekalian nota', '', w, [], { untukNota: S.pilih, yakinKembar: true });", "'Dibayar sekalian nota', '', w, [], { untukNota: S.pilih });"),
     ('struk: bon lama tidak tercetak di nota tunai', 'baru/js/layar/struk-logika.js', "    if (bonLama) { baris('Bayar bon lama' + (bonLama.cara !== nota.cara ? ' · ' + bonLama.cara : ''), RP(bonLama.nominal), { jenis: 'bayar' });", "    if (false) { baris('Bayar bon lama' + (bonLama.cara !== nota.cara ? ' · ' + bonLama.cara : ''), RP(bonLama.nominal), { jenis: 'bayar' });"),
     ('struk: uang diterima tidak memuat bon lama (struk tidak menutup)', 'baru/js/layar/struk-logika.js', "baris('Uang diterima', RP(nota.uangDiterima + (bonLama ? bonLama.nominal : 0)), { jenis: 'bayar' });", "baris('Uang diterima', RP(nota.uangDiterima), { jenis: 'bayar' });"),
+    ('saklar bukti bon tidak dibaca dari setelan tersimpan', 'baru/js/layar/struk-logika.js', "B.oto.bukti = d.oto.bukti; }", "B.oto.bukti = 'ya'; }"),
+    ('simpan setelan struk menyalakan lagi bukti bon', 'baru/js/layar/struk-logika.js', "oto.bukti === undefined ? stAtur().oto.bukti : oto.bukti;", "oto.bukti === undefined ? 'ya' : oto.bukti;"),
     ('struk: bon lama tidak tercetak di nota bon', 'baru/js/layar/struk-logika.js', "    if (bonLama) baris('Bayar bon lama' + (bonLama.cara !== 'Tunai' ? ' · ' + bonLama.cara : ''), RP(bonLama.nominal), { jenis: 'bayar' });", ""),
     ('struk: pembayaran bon mana pun dianggap bon lama nota ini', 'baru/js/layar/struk-logika.js', "m.bersamaNota !== undefined && m.bersamaNota !== null && String(m.bersamaNota) === String(nota.trxId));", "true);"),
     ('penjaga: bon lama lewat nota tidak dihitung terima bon', AK, "  if (jual.length && baru.some((x) => x.koleksi === 'piutangMutasi' && x.data && x.data.bersamaNota !== undefined", "  if (false && baru.some((x) => x.koleksi === 'piutangMutasi' && x.data && x.data.bersamaNota !== undefined"),
@@ -336,6 +352,7 @@ RUSAK_STATIS = [
     ('Jual: kotak bon lama juga untuk akun tanpa hak terima bon', 'jual', " || !tombolAkun(opsi.akun ? opsi.akun() : null, 'terimaBon').boleh) return null;", ") return null;"),
     ('scan bukti bayar tidak ditangani', 'jual', "if (u.jenis === 'bon') return pindaiBon(u.kode);", ""),
     ('tablet boleh mencabut tautan cek bon', 'rules', "&& request.resource.data.kunci == resource.data.kunci);\n      allow delete: if owner();", "&& request.resource.data.kunci == resource.data.kunci);\n      allow delete: if owner() || staf(['ben', 'karyawan']);"),
+    ('bukti bon tetap keluar sendiri walau saklarnya mati', 'pelanggan', "k.susulan || !ST.buktiOto()) {", "k.susulan) {"),
     ('CI tidak menjalankan kontrol alat uji ini', 'pages', 'python3 alat-uji/uji_bayar_bon.py && python3 alat-uji/uji_bayar_bon.py --kontrol', 'python3 alat-uji/uji_bayar_bon.py'),
 ]
 
