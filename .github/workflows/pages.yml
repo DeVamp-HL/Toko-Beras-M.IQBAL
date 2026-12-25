@@ -227,6 +227,9 @@ jobs:
       - name: "Layar Jualan tablet bergambar (owner 24 Des 2026): layar asli diketuk di jsc — satu nota per SELESAI, isi toko dari stok hidup, minta murah dalam jatah, ngutang dalam batas / tanya owner, salah catat, saklar bawaan mati; tiap kiriman lolos penjaga (kontrol sabotase wajib berbunyi)"
         if: matrix.bagian == 2
         run: python3 alat-uji/uji_toko_jualan.py && python3 alat-uji/uji_toko_jualan.py --kontrol
+      - name: "Meja uang & Gudang tablet bergambar (owner 25 Des 2026): isi wadah, barang datang, bongkar karung, bayar utang, uang laci, nota, balikin / tukar, tutup toko diketuk di jsc — catatannya dokumen mesin lama, sekali kirim, lolos penjaga (kontrol sabotase wajib berbunyi)"
+        if: matrix.bagian == 2
+        run: python3 alat-uji/uji_toko_kerja.py && python3 alat-uji/uji_toko_kerja.py --kontrol
       - name: "Tampilan tablet (owner 23 Nov 2026): push aplikasi tablet (izin, token atas nama akun, segarkan, matikan, diketuk), lonceng kabar & pesan (owner / tablet, angka belum dibuka), isi push jawaban owner, pemasang APK (Firebase, izin notifikasi), dock lipat + layar penuh (jsc + kontrol)"
         if: matrix.bagian == 1
         run: python3 alat-uji/uji_tablet_tampilan.py && python3 alat-uji/uji_tablet_tampilan.py --kontrol

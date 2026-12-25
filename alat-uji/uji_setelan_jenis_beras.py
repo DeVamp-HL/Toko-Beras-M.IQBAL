@@ -154,7 +154,7 @@ KONTROL = [
     ('jenis lain yang diketik tidak jadi pilihan', {'baru/js/layar/jenis-beras-logika.js': [("return PILIHAN_JENIS_BERAS.slice().concat(lain.sort((a, b) => a.localeCompare(b)));", "return PILIHAN_JENIS_BERAS.slice();")]}, ('jsc',)),
     ('saring rak Jual tidak menyaring', {'baru/js/layar/jenis-beras-logika.js': [("return !jenis ? (daftar || []) : (daftar || []).filter((c) => jbJenisChip(c) === jenis);", "return daftar || [];")]}, ('jsc',)),
     ('kemasan di Jual dibaca sebagai nama utuh "Kembang|5"', {'baru/js/layar/jenis-beras-logika.js': [("(c && c.jalur === 'kemasan' ? String(c.kunci || '').split('|')[0] : String((c && (c.indukUkuran || c.kunci)) || ''))", "String((c && c.kunci) || '')")]}, ('jsc',)),
-    ('Stok: yang belum diisi tidak paling bawah', {'baru/js/layar/jenis-beras-logika.js': [("return Object.keys(per).sort((a, b) => (a === JB_BELUM) - (b === JB_BELUM) || (b === 'IR64')", "return Object.keys(per).sort((a, b) => (b === JB_BELUM) - (a === JB_BELUM) || (b === 'IR64')")]}, ('jsc',)),
+    ('Stok: yang belum diisi tidak paling bawah', {'baru/js/layar/jenis-beras-logika.js': [("export const jbUrutJenis = (a, b) => (a === JB_BELUM) - (b === JB_BELUM) ||", "export const jbUrutJenis = (a, b) => (b === JB_BELUM) - (a === JB_BELUM) ||")]}, ('jsc',)),
     ('pilihan jenis beras /baru/ beda dari sistem lama (sidik konstanta)', {'baru/js/mesin/pembantu.js': [("const PILIHAN_JENIS_BERAS = ['IR64', 'Pandan Wangi',", "const PILIHAN_JENIS_BERAS = ['Pandan Wangi', 'IR64',")]}, ('statis',)),
     # (pensiun 3 Okt 2026) kontrol "index.html: jenis beras dibuka lagi" & "salinan HP diubah walau server menolak" dihapus bersama objeknya (index.html)
     ('B1: tablet tidak mendengar pengaturan/jenisBeras (DOK_STAF cuma tempatSimpan)', {'baru/js/data/akses.js': [("pengaturan: ['tempatSimpan', 'jenisBeras'] };", "pengaturan: ['tempatSimpan'] };")]}, ('jsc',)),
@@ -169,7 +169,7 @@ KONTROL = [
     ('B1 betulkan: teks kepala Jual menyebut "koleksi ditolak server: pengaturan/jenisBeras"', {'baru/js/app.js': [("  if (tolakLain.length) return 'koleksi ditolak server: ' + tolakLain.join(', ');", "  if (statusFb.ditolak && statusFb.ditolak.length) return 'koleksi ditolak server: ' + statusFb.ditolak.join(', ');")]}, ('statis',)),
     ('B1 betulkan: dokumen yang ditolak menambah hitungan siap dengan kuncinya sendiri', {'baru/js/data/firebase.js': [("status.galat = nama + ': ' + kode; tandaiSiap(kunciSiap || nama);", "status.galat = nama + ': ' + kode; tandaiSiap(nama);")]}, ('statis',)),
     ('B1 betulkan: dokumen yang ditolak tidak membawa nama koleksinya', {'baru/js/data/firebase.js': [("}, (err) => tolak(p.nama + '/' + id, err, p.nama));", "}, (err) => tolak(p.nama + '/' + id, err));")]}, ('statis',)),
-    ('Jual tanpa baris saring jenis', {'baru/js/layar/jual.js': [("const daftar = jbSaringRak(daftarRak, jenisAktif);", "const daftar = daftarRak;")]}, ('statis',)),
+    ('Jual tanpa baris saring jenis', {'baru/js/layar/jual.js': [("const daftarJ = jbSaringRak(daftarRak, jenisAktif);", "const daftarJ = daftarRak;")]}, ('statis',)),
 ]
 
 if __name__ == '__main__':

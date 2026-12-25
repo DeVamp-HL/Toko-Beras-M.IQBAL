@@ -245,6 +245,9 @@ export function kelompokKemasanNama(daftar) {
   g.forEach((x) => { x.daftar.sort((a, b) => (a.ukuranKg || 0) - (b.ukuranKg || 0)); x.perKg = Math.min(...x.daftar.map((c) => (Number(c.harga) || 0) / (Number(c.ukuranKg) || 1))); });
   return g.sort((a, b) => a.perKg - b.perKg || a.judul.localeCompare(b.judul));
 }
+/** Owner 25 Des 2026: yang HABIS dijajarkan paling belakang (rak Kemasan & Karung, Literan, Repack), urutan lainnya tetap. `ada(x)` = masih bisa dijual. */
+export function habisDiBelakang(daftar, ada) { return daftar.filter((x) => ada(x)).concat(daftar.filter((x) => !ada(x))); }
+export const chipAda = (c) => c.sisa > 0 || !!c.tanpaBatas;
 /**
  * Langit-langit stok karung & kemasan = rumus stokMaksJalur mesin beku, bukunya dari INGATAN (ingatStokKarung / ingatStokKemasan). Mulus Android paket 4: mesin
  * menghitung ulang seluruh buku stok di tiap panggilan (±10 ms Mac / ±0,1 dtk tablet per chip). Mesin tidak disentuh; hasilnya dijaga sama persis dengan
