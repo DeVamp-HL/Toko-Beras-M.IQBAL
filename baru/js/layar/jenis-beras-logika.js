@@ -11,6 +11,8 @@ import { arPemeriksaHapus } from './arsip-logika.js';
 
 export const JB_BELUM = 'Belum diisi jenisnya';   // sama dengan layar Stok sistem lama
 export const jbJenisMerk = (merk) => jenisUntukMerk(merk);
+/** Urutan jenis di semua layar: IR64 dulu, yang belum diisi paling belakang, sisanya abjad. */
+export const jbUrutJenis = (a, b) => (a === JB_BELUM) - (b === JB_BELUM) || (b === 'IR64') - (a === 'IR64') || a.localeCompare(b);
 // B1 (owner 8 Des 2026): tablet ikut mendengar pengaturan/jenisBeras (akses.js DOK_STAF, rules v29). Sebelum aturan server itu terbit pendengarnya DITOLAK
 // (firebase.js menamainya 'pengaturan/jenisBeras' di daftar ditolak) dan semua nama jatuh ke JB_BELUM — rak Jual tidak boleh diam-diam berkata owner belum
 // mengisi jenisnya. Kabar ini menyebut sebab yang sebenarnya; kosong bila dokumennya terbaca.
@@ -59,7 +61,7 @@ export function jbKelompokStok() {
   const stok = ingatStokKarung(); const per = {}; const bukuWadah = petaBukuWadah(); const ukuran = petaUkuran();
   // putaran 28: buku milik wadah ('Wadah <nama>' & 'Karung wadah <nama>') ikut jenis NAMA wadahnya (isinya beras jenis itu)
   Object.keys(stok).filter((m) => stok[m].sisaKg !== 0).forEach((m) => { const j = jenisUntukMerk(bukuWadah[m] ? bukuWadah[m].wadah : ukuran[m] ? ukuran[m].induk : m) || JB_BELUM; (per[j] = per[j] || []).push(m); });
-  return Object.keys(per).sort((a, b) => (a === JB_BELUM) - (b === JB_BELUM) || (b === 'IR64') - (a === 'IR64') || a.localeCompare(b))
+  return Object.keys(per).sort(jbUrutJenis)
     .map((j) => ({ jenis: j, kg: per[j].reduce((x, m) => x + (stok[m].sisaKg || 0), 0), merk: per[j].slice().sort((a, b) => a.localeCompare(b)) }));
 }
 /** Nama beras sebuah chip Jual: karung/literan/repack = kunci (nama beras); kemasan = namaProduk (kunci "nama|ukuran", seperti index.html). */
@@ -68,7 +70,7 @@ export const jbJenisChip = (c) => jenisUntukMerk(jbMerkChip(c)) || JB_BELUM;
 /** Jual: jenis yang ADA di satu jalur rak + banyaknya barang, urutan sama dengan Stok. */
 export function jbJenisRak(daftar) {
   const n = {}; (daftar || []).forEach((c) => { const j = jbJenisChip(c); n[j] = (n[j] || 0) + 1; });
-  return Object.keys(n).sort((a, b) => (a === JB_BELUM) - (b === JB_BELUM) || (b === 'IR64') - (a === 'IR64') || a.localeCompare(b)).map((j) => ({ jenis: j, n: n[j] }));
+  return Object.keys(n).sort(jbUrutJenis).map((j) => ({ jenis: j, n: n[j] }));
 }
 /** Jual: saring satu jalur rak ke satu jenis ('' = semua). Urutan rak (per ukuran, termurah dulu — desain Jual yang dikunci) TIDAK diubah. */
 export function jbSaringRak(daftar, jenis) { return !jenis ? (daftar || []) : (daftar || []).filter((c) => jbJenisChip(c) === jenis); }

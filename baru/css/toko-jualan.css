@@ -51,7 +51,7 @@ body.terkunci .tj-pulang { display: none; }
 .tj .tj-meja strong { font-size: 30px; font-weight: 800; line-height: 1.1; }
 .tj .tj-meja { grid-template-columns: repeat(3,minmax(0,1fr)); grid-template-rows: repeat(2,minmax(0,1fr)); background: repeating-linear-gradient(#c08a55 0 108px,#b27c48 108px 112px); }
 .tj .tj-minta svg { animation: tjGoyang 2.6s infinite; }
-.tj .tj-rak { grid-template-columns: repeat(4,minmax(0,1fr)); grid-auto-rows: minmax(0,1fr); background: repeating-linear-gradient(#d6b98f 0 154px,#c4a274 154px 162px); }
+.tj .tj-rak { grid-template-columns: repeat(4,minmax(0,1fr)); grid-template-rows: repeat(3,minmax(0,1fr)); grid-auto-rows: minmax(0,1fr); background: repeating-linear-gradient(#d6b98f 0 154px,#c4a274 154px 162px); }
 .tj .tj-rak button { display: grid; grid-template-columns: 104px minmax(0,1fr); align-items: center; gap: 10px; text-align: left; }
 .tj .tj-rak svg { width: 104px; height: 100%; max-height: 170px; }
 .tj .tj-rak b { display: block; font-size: 32px; font-weight: 800; letter-spacing: -.02em; line-height: 1.1; }
@@ -159,6 +159,20 @@ body.terkunci .tj-pulang { display: none; }
 .tj .tj-huruf div:last-child button { flex-basis: 640px; font-size: 30px; }
 .tj .tj-nunggu { background: #ffe08a; }
 .tj .tj-jawab { background: var(--hijau)!important; border-color: var(--hijau2); color: #fff!important; animation: tjGoyang 2.6s infinite; }
+/* empat ukuran bungkusan sebaris dari kecil ke besar, bukan 2 × 2 */
+.tj .tj-calon.tj-n4.tj-sebaris { grid-template-columns: repeat(4,minmax(0,1fr)); }
+/* pilihan jenis beras di atas daftar (owner 25 Des 2026): Karung, Bungkusan, daftar karung & bungkus di Gudang */
+.tj .tj-jenis { grid-column: 1/-1; display: flex; gap: 10px; overflow-x: auto; scrollbar-width: none; }
+.tj .tj-jenis button, .tj .tj-rak .tj-jenis button { display: block; flex: none; min-height: 58px; padding: 4px 22px; border-radius: 99px; border-bottom-width: 5px; font-size: 24px; font-weight: 700; white-space: nowrap; text-align: center; }
+.tj .tj-jenis [aria-pressed=true], .tj .tj-rak .tj-jenis [aria-pressed=true] { background: var(--papan); border-color: #000; color: var(--emas); }
+/* tujuh jenis ke atas: dirapatkan supaya semuanya kelihatan tanpa digeser */
+.tj .tj-jenis.tj-rapat { gap: 7px; }
+.tj .tj-jenis.tj-rapat button { padding: 4px 11px; font-size: 19px; }
+.tj .tj-rak.tj-berjenis { grid-template-rows: auto repeat(3,minmax(0,1fr)); }
+.tj .tj-tebak.tj-berjenis { grid-template-rows: auto minmax(0,1fr); }
+/* disaring jadi satu-dua barang: petaknya tetap seukuran semula, tidak melar */
+.tj .tj-berjenis .tj-calon.tj-n6, .tj .tj-berjenis .tj-calon.tj-n8 { grid-template-rows: repeat(2,minmax(0,1fr)); }
+.tj .tj-berjenis .tj-calon.tj-n9, .tj .tj-berjenis .tj-calon.tj-n12 { grid-template-rows: repeat(3,minmax(0,1fr)); }
 .tj .tj-rak .tj-lagi { background: var(--dinding); }
 .tj .tj-rak .tj-lagi b { font-size: 30px; }
 /* tambahan di luar rancangan: keadaan yang hanya ada di data sungguhan */
@@ -173,6 +187,50 @@ body.terkunci .tj-pulang { display: none; }
 .tj .tj-sibuk { pointer-events: none; opacity: .7; }
 .tj .tj-struk ul { flex: 0 1 auto; min-height: 0; max-height: 172px; overflow: auto; }
 .tj .tj-coret { text-decoration: line-through; opacity: .6; margin-right: 8px; font-size: 26px; }
+/* ---------- Meja uang & Gudang bergambar penuh (owner 25 Des 2026, js/layar/toko-kerja.js) */
+.tj .tj-tanpakaki { grid-template-rows: minmax(0,1fr); }
+.tj .tj-calon.tj-n4 { grid-template-columns: repeat(2,minmax(0,1fr)); }
+.tj .tj-calon.tj-n8 { grid-template-columns: repeat(4,minmax(0,1fr)); }
+.tj .tj-calon.tj-n8 b { font-size: 30px; }
+.tj .tj-calon.tj-n9 b { font-size: 28px; }
+.tj .tj-calon .tj-bergambar { grid-template-rows: minmax(0,1fr) auto; }
+.tj .tj-calon .tj-bergambar .tj-tengah { display: block; min-height: 0; }
+.tj .tj-calon .tj-bergambar .tj-tengah span { margin-top: 2px; font-size: 23px; line-height: 1.1; }
+.tj .tj-calon.tj-n9 .tj-bergambar .tj-tengah span, .tj .tj-calon.tj-n12 .tj-bergambar .tj-tengah span { font-size: 19px; }
+/* sembilan / dua belas petak: gambar di kiri, tulisan di kanan — gambarnya tetap besar */
+.tj .tj-calon.tj-n12 .tj-bergambar, .tj .tj-calon.tj-n9 .tj-bergambar { grid-template: minmax(0,1fr) / 76px minmax(0,1fr); align-items: center; gap: 10px; text-align: left; }
+.tj .tj-calon.tj-n9 .tj-bergambar { grid-template-columns: 96px minmax(0,1fr); }
+.tj .tj-calon .tj-nota { padding: 8px 14px; }
+.tj .tj-calon .tj-nota b { font-size: 25px; margin: 3px 0; }
+.tj .tj-calon .tj-nota span span { font-size: 21px; margin-top: 0; }
+.tj .tj-calon .tj-muka em { width: 74px; height: 74px; border-width: 4px; font-size: 30px; margin: 0 auto 6px; }
+.tj .tj-calon .tj-muka b { font-size: 25px; }
+.tj .tj-calon .tj-muka span span { font-size: 21px; margin-top: 2px; }
+.tj .tj-serok .tj-kiri { grid-template-rows: auto minmax(0,1fr) auto; }
+.tj .tj-karungan { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); grid-template-rows: repeat(2,minmax(0,1fr)); gap: 12px; min-height: 0; }
+.tj .tj-karungan button { position: relative; display: grid; grid-template-rows: minmax(0,1fr) auto; gap: 2px; background: var(--dinding); min-height: 0; padding: 6px 8px; }
+.tj .tj-karungan svg { width: 100%; height: 100%; }
+.tj .tj-karungan span { font-size: 21px; font-weight: 700; }
+.tj .tj-karungan i { position: absolute; right: 10px; top: 8px; font-style: normal; background: var(--hijau); color: #fff; font-size: 40px; font-weight: 800; border-radius: 99px; min-width: 66px; padding: 4px 12px; text-align: center; }
+.tj .tj-serok .tj-pilihan { min-height: 0; padding: 6px; }
+.tj .tj-serok .tj-pilihan>svg { max-height: 100%; height: 100%; }
+.tj .tj-serok .tj-dua button { min-height: 60px; }
+.tj .tj-daftar { background: #fff; border-radius: 18px; padding: 8px 26px; overflow: auto; min-height: 0; }
+.tj .tj-daftar p { display: flex; align-items: center; gap: 16px; margin: 0; padding: 9px 0; border-bottom: 3px dashed #d8ccb6; font-size: 28px; min-height: 66px; }
+.tj .tj-daftar p b { flex: 1; font-weight: 800; }
+.tj .tj-daftar p span { font-weight: 700; text-align: right; }
+.tj .tj-daftar .tj-jumlahkan { font-size: 32px; position: sticky; bottom: -8px; background: #fff; }
+.tj .tj-daftar .tj-buang { flex: none; min-height: 50px; font-size: 20px; font-weight: 800; padding: 2px 14px; border-bottom-width: 5px; }
+.tj .tj-lembaran { background: var(--w); color: #fff; border-radius: 12px; font-size: 54px; font-weight: 800; text-align: center; padding: 34px 10px; outline: 3px solid rgba(255,255,255,.55); outline-offset: -12px; }
+.tj .tj-langkah { font-size: 26px; font-weight: 700; white-space: nowrap; }
+.tj .tj-notaini { grid-template-columns: minmax(0,1.7fr) minmax(0,1fr); }
+.tj .tj-notaini .tj-calon { grid-template-columns: minmax(0,1fr); }
+.tj .tj-notaini .tj-calon .tj-bergambar { grid-template: minmax(0,1fr) / 190px minmax(0,1fr); align-items: center; text-align: left; gap: 22px; }
+.tj .tj-notaini .tj-calon b { font-size: 36px; }
+.tj .tj-strukpanjang ul { max-height: none; flex: 1 1 auto; }
+.tj .tj-bilang.tj-banyak { font-size: 22px; max-width: 40em; }
+.tj .tj-cek .tj-calon .tj-benda { background: none; padding: 0; display: block; }
+.tj .tj-cek .tj-calon .tj-benda svg { width: 100%; max-height: none; }
 @keyframes tjKedip { 50% { opacity: 0; } }
 @keyframes tjMasuk { from { transform: scale(.965); opacity: .2; } }
 @keyframes tjJatuh { from { transform: translateY(-46px) rotate(-9deg); opacity: 0; } }
@@ -185,6 +243,10 @@ body.terkunci .tj-pulang { display: none; }
   .tj .tj-rak svg { width: 64px; }
   .tj .tj-rak b { font-size: 25px; }
   .tj .tj-rak span span { font-size: 17px; margin-top: 1px; }
+  .tj .tj-jenis button, .tj .tj-rak .tj-jenis button { min-height: 46px; padding: 2px 17px; font-size: 20px; }
+  .tj .tj-jenis.tj-rapat { gap: 5px; }
+  .tj .tj-jenis.tj-rapat button { padding: 2px 7px; font-size: 16px; }
+  .tj .tj-berjenis { padding-block: 10px; gap: 10px 14px; }
   .tj .tj-orang em { width: 60px; height: 60px; border-width: 3px; font-size: 24px; }
   .tj .tj-orang b { font-size: 21px; }
   /* papan biru / merah di CPad: kembalian enam-tujuh macam lembaran (dua baris) tetap di dalam papan */
@@ -214,5 +276,22 @@ body.terkunci .tj-pulang { display: none; }
   .tj .tj-ya { min-height: 74px; font-size: 31px; }
   .tj .tj-lembar button { font-size: 36px; background: radial-gradient(circle at 15% 50%,rgba(255,255,255,.3) 0 24px,transparent 25px),repeating-linear-gradient(115deg,transparent 0 9px,rgba(255,255,255,.07) 9px 11px),var(--w); background-clip: border-box; background-repeat: no-repeat; }
   .tj .tj-lembar i { font-size: 23px; top: 7px; right: 12px; }
+  /* Meja uang & Gudang di CPad */
+  .tj .tj-calon { gap: 11px; }
+  .tj .tj-calon.tj-n3 b, .tj .tj-calon.tj-n6 b { font-size: 31px; }
+  .tj .tj-calon.tj-n8 b { font-size: 26px; }
+  .tj .tj-calon.tj-n12 .tj-bergambar b, .tj .tj-calon.tj-n9 b { font-size: 24px; }
+  .tj .tj-calon .tj-muka em { width: 58px; height: 58px; font-size: 24px; margin-bottom: 2px; }
+  .tj .tj-calon .tj-muka b { font-size: 22px; }
+  .tj .tj-calon .tj-muka span span { font-size: 19px; }
+  .tj .tj-karungan button { padding: 3px 6px; }
+  .tj .tj-karungan span { font-size: 18px; }
+  .tj .tj-karungan i { font-size: 32px; min-width: 54px; }
+  .tj .tj-kiri h2 { font-size: 23px; }
+  .tj .tj-daftar p { font-size: 25px; min-height: 56px; padding: 5px 0; }
+  .tj .tj-daftar .tj-jumlahkan { font-size: 28px; }
+  .tj .tj-lembaran { font-size: 44px; padding: 22px 10px; }
+  .tj .tj-layar { padding: 18px; gap: 12px; }
+  .tj .tj-layar strong { font-size: 54px; }
 }
 @media (prefers-reduced-motion: reduce) { .tj, .tj *, .tj *::before { animation: none !important; transition: none !important; } }

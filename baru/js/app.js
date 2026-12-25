@@ -191,6 +191,9 @@ const layar = pasangLayarJual(akar, { proyekId: () => ((fb.proyekUji && fb.proye
   // B3 (owner 18 Nov 2026): bukti terima antar (tanda tangan & foto) — koleksi buktiTerima dibaca sekali saat dibuka (tidak didengar); mode cadangan = simulasi di panel
   bukti: { ada: () => sumberData().jenis === 'firestore', baca: (idSJ) => fb.bacaBuktiTerima(idSJ), simpan: (d) => fb.simpanBuktiTerima(d) },
   // owner 26 Nov 2026 (QR satu pintu): struk bon / faktur di-scan → Pelanggan › Bon orang itu dengan lembar bayar terbuka (pindah ditolak hak akun = kabar, tidak dibuka)
+  // owner 25 Des 2026: Meja uang & Gudang bergambar — foto nota supir & bukti bayar bon lewat jalan layar Stok / Pelanggan yang sama
+  fotoNota: { ada: () => sumberData().jenis === 'firestore', baca: (idBon) => fb.bacaFotoBon(idBon), simpan: (d, t) => fb.simpanFotoBon(d, t), hapus: (id, idBon) => fb.hapusFotoBon(id, idBon) },
+  sesudahBayarBon: (bukti, lagi) => pelanggan.buktiDariToko(bukti, lagi),
   bukaBayarBon: (orang, isi) => { if (pindah('pelanggan') && tabKini === 'pelanggan') pelanggan.buka('bon', orang, null, orang ? { bayar: isi } : { terima: true }); } });   // owner 16 Des 2026: tanpa orang = "Terima bayar bon" (cari nama)
 // owner 26 Nov 2026 (cek bon dari HP, rules v23): ringkasan bonPublik ditulis ulang dari perangkat OWNER begitu bon berubah — hanya sesudah SEMUA data terbaca
 // dari server (data separuh = sisa bon salah di HP pelanggan), tidak saat offline / simulasi cadangan; satu kiriman berisi hanya ringkasan yang berbeda.

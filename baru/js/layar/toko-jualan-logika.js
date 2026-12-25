@@ -1,15 +1,17 @@
 // LAYAR JUALAN TABLET (owner 23–24 Des 2026: "layar = toko") — HITUNGAN murni, tanpa DOM. Gambarnya toko-jualan.js, mesin nota tetap jual-logika.js.
 // Yang dihitung di sini: barang apa berdiri di mana (dari STOK yang hidup, yang paling laku 14 hari di depan), menebak beras dari harga yang diketik,
 // lembaran uang, pilihan "minta murah" (batas nego orang yang jaga, tidak pernah lewat), dan ejaan nama pembeli baru.
-import { ambilPenjualan } from '../data/toko.js';
+import { ambilPenjualan, petaBukuWadah, petaUkuran } from '../data/toko.js';
 import { hariIniIso } from '../inti/format.js';
 import { ngKunciBarang, ngAtur, ngJatah, ngModalSatuan, ngBatas } from './nego-logika.js';
 import { gabungTakaran } from './struk-logika.js';
+import { JB_BELUM, jbJenisChip, jbJenisMerk, jbUrutJenis } from './jenis-beras-logika.js';
 import { kunciPelanggan } from '../mesin/pembantu.js';
 
 export const TJ_DEPAN = 11;        // halaman pertama Karung / Bungkusan: 11 barang + kotak "lain" = 12 petak
 export const TJ_KOTAK = 8;         // kotak kayu di depan = wadah literan toko (Stok › Atur wadah)
 export const TJ_KARUNG_BUKA = 3;   // karung terbuka di belakang = literan tanpa wadah yang paling laku
+export const TJ_SARING = 5;        // daftar sependek ini ke bawah tidak perlu disaring per jenis beras
 export const TJ_HARI_LAKU = 14;    // urutan "paling laku" = 14 hari terakhir
 export const TJ_HARI_TEBAK = 60;   // tebakan dari harga melihat 60 hari (jumlah yang biasa dibeli orang)
 /** Lembaran rupiah: [nominal, warna uangnya]. 500 = koin. */
@@ -57,7 +59,8 @@ export function tjSusun(rak, daftarWadah, laku) {
   const adaDiKotak = {}; kotak.forEach((x) => { adaDiKotak[x.id] = 1; });
   const lain = semua.filter((x) => !adaDiKotak[x.id] && !x.habis).sort(urutLaku);
   const utuh = (daftar) => (daftar || []).filter((c) => c.harga > 0 && !c.setengahDari).map((c) => tjBarang(c, laku)).filter((x) => !x.habis).sort(urutLaku);
-  return { kotak, buka: lain.slice(0, TJ_KARUNG_BUKA), liter: lain.slice(TJ_KARUNG_BUKA), karung: utuh(rak.karung), bungkus: utuh(rak.kemasan), perluIsi: kotak.filter((x) => x.perluIsi || x.habis).length };
+  const bungkusHabis = (rak.kemasan || []).filter((c) => c.harga > 0 && !c.setengahDari).map((c) => tjBarang(c, laku)).filter((x) => x.habis);
+  return { kotak, buka: lain.slice(0, TJ_KARUNG_BUKA), liter: lain.slice(TJ_KARUNG_BUKA), karung: utuh(rak.karung), bungkus: utuh(rak.kemasan), bungkusHabis, perluIsi: kotak.filter((x) => x.perluIsi || x.habis).length };
 }
 /** Halaman daftar: 11 + "lain", halaman berikutnya sisanya. Muat 12 → semua tampil, tanpa "lain". */
 export function tjHalaman(daftar, hal) {
@@ -65,8 +68,35 @@ export function tjHalaman(daftar, hal) {
   for (let h = 0; h < (Number(hal) || 0) && d.length - awal > TJ_DEPAN + 1; h += 1) awal += TJ_DEPAN;
   const sisa = d.slice(awal); return sisa.length > TJ_DEPAN + 1 ? { isi: sisa.slice(0, TJ_DEPAN), lain: sisa.length - TJ_DEPAN } : { isi: sisa, lain: 0 };
 }
+/**
+ * Owner 25 Des 2026 ("susunan kurang rapi"): barang di SATU halaman berjajar ukuran kecil → besar, lalu murah → mahal, supaya harganya naik urut dan gampang
+ * dicari. Yang paling laku tetap menentukan barang mana yang masuk halaman pertama (tjSusun + tjHalaman), bukan lagi urutan jajarannya.
+ */
+export const tjJajar = (daftar) => (daftar || []).slice().sort((a, b) => a.kg - b.kg || a.harga - b.harga || a.nama.localeCompare(b.nama));
+/**
+ * Owner 25 Des 2026: Bungkusan = SATU petak per merek (seperti Jual › Kemasan), ketuk → pilih 5 / 10 / 20 kg. Hanya merek yang masih ada stoknya; ukurannya yang
+ * habis ikut di `isi` supaya bisa dijawab "yang 25 habis". Urutan = termurah per kilo dulu, sama dengan layar Jual lama. → [{ nama, ada, isi }]
+ */
+export function tjMerek(T) {
+  const g = {}; T.bungkus.forEach((x) => { (g[x.nama] = g[x.nama] || { nama: x.nama, ada: [], isi: [] }).ada.push(x); });
+  T.bungkusHabis.forEach((x) => { if (g[x.nama]) g[x.nama].isi.push(x); });
+  return Object.keys(g).map((n) => { const m = g[n]; m.ada = tjJajar(m.ada); m.isi = tjJajar(m.ada.concat(m.isi)); m.perKg = Math.min(...m.isi.map((x) => x.harga / (x.kg || 1))); return m; })
+    .sort((a, b) => a.perKg - b.perKg || a.nama.localeCompare(b.nama));
+}
+export const tjJenisBarang = (x) => jbJenisChip(x.chip);
+/** Jenis dari nama beras saja (Gudang). "Angsa 25 kg" ikut jenis Angsa; buku karung terbuka di belakang wadah ikut merek karungnya, bongkaran wadah ikut wadahnya. */
+export function tjJenisNama(kunci) { const b = petaBukuWadah()[kunci]; const nama = b ? b.merk || b.wadah : kunci; const u = petaUkuran()[nama]; return jbJenisMerk(u ? u.induk : nama) || JB_BELUM; }
+export const tjTeksJenis = (j) => (!j ? 'Semua jenis' : j === JB_BELUM ? 'Lain-lain' : j);
+/** Saringan jenis beras (owner 25 Des 2026: "samakan dengan sistem yang tidak bergambar"). `pil` kosong = daftarnya pendek atau jenisnya cuma satu. */
+export function tjSaring(daftar, jenisDari, pilih) {
+  const n = {}; daftar.forEach((x) => { const j = jenisDari(x); n[j] = (n[j] || 0) + 1; }); const ada = Object.keys(n).sort(jbUrutJenis);
+  if (ada.length < 2 || daftar.length < TJ_SARING) return { pil: [], aktif: '', daftar };
+  const aktif = n[pilih] ? pilih : ''; return { pil: [['', daftar.length]].concat(ada.map((j) => [j, n[j]])), aktif, daftar: aktif ? daftar.filter((x) => jenisDari(x) === aktif) : daftar };
+}
+/** Banyak petak → susunan kisi (kelas tj-nN). */
+export const tjKisi = (n) => (n > 9 ? 12 : n > 6 ? (n > 8 ? 9 : 8) : n > 4 ? 6 : n === 4 ? 4 : n === 3 ? 3 : n || 1);
 /** Barang dengan kunci itu di toko sekarang (sesudah stok berubah kunci yang sama dicari lagi; null = sudah tidak ada). */
-export function tjCari(T, id) { return [].concat(T.kotak, T.buka, T.liter, T.karung, T.bungkus).find((x) => x.id === id) || null; }
+export function tjCari(T, id) { return [].concat(T.kotak, T.buka, T.liter, T.karung, T.bungkus, T.bungkusHabis).find((x) => x.id === id) || null; }
 
 /** Rp → lembaran [[nominal, warna, banyaknya], …], pecahan besar dulu. Sisa di bawah Rp500 tidak ada uangnya. */
 export function tjPecah(n) { let x = Math.max(0, Math.round(Number(n) || 0)); const h = []; TJ_LEMBAR.forEach(([u, w]) => { const k = Math.floor(x / u); if (k) { h.push([u, w, k]); x -= k * u; } }); return h; }
