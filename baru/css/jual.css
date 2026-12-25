@@ -48,7 +48,7 @@
 .keranjang .b .hapus { grid-area: x; }
 .keranjang .b .h { font-family: 'Bodoni Moda', Georgia, serif; font-size: 15px; cursor: pointer; white-space: nowrap; }
 .keranjang .b .hapus { display: inline-flex; opacity: 0.6; cursor: pointer; }
-.keranjang .kosong { padding: 14px 0; color: var(--redup); font-size: 13px; }
+.keranjang .kosong { padding: 14px 12px; color: var(--redup); font-size: 13px; }
 .step { display: inline-flex; align-items: center; gap: 2px; }
 .step > span { min-width: 30px; min-height: 30px; display: inline-flex; align-items: center; justify-content: center; border-radius: 9px; background: var(--seg); border: 1px solid var(--kaca-tepi); cursor: pointer; font-weight: 600; }
 .step > span.n { background: transparent; border-color: transparent; cursor: default; min-width: 34px; font-family: 'Bodoni Moda', Georgia, serif; }
@@ -244,7 +244,8 @@ body.gelap .gb.kemasan.tumpuk .plastik1 { stop-opacity: 0.55; } body.gelap .gb.k
 .pita-tandai .tombol-baris .kaca-btn { min-height: 40px; }
 main.layar-jual .kaca-btn.kecil { min-height: 30px; font-size: 11.5px; padding: 0 10px; }
 /* tombol cek wadah di rak Literan */
-.baris-cek-wadah { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 2px 0 6px; }
+.baris-cek-wadah { display: flex; align-items: center; gap: 4px 10px; flex-wrap: wrap; padding: 2px 0; }
+main.layar-jual .baris-cek-wadah .kaca-btn { min-height: 32px; border-radius: 999px; padding: 0 12px; font-size: 12px; letter-spacing: 0.04em; }
 /* lembar cek wadah: satu baris per wadah */
 .daftar-cek { display: flex; flex-direction: column; max-height: 56vh; overflow-y: auto; }
 .baris-cek { display: flex; flex-direction: column; gap: 6px; padding: 10px 2px; border-bottom: 1px solid var(--garis); }
@@ -301,3 +302,18 @@ main.layar-jual .kaca-btn.kecil { min-height: 30px; font-size: 11.5px; padding: 
 .lb-atur { animation: lbAturPegas 520ms cubic-bezier(.2,.8,.2,1) both; border-color: var(--emas-garis); }
 @keyframes lbAturPegas { 0% { opacity: 0; transform: translateY(6px) scale(0.98); } 100% { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .lb-atur { animation: none; } }
+/* owner 25 Des 2026 ("susunan kurang rapi"): isi kartu rak sebaris ke samping. Nama memakai lebar penuh kartu (dulu disela gambar → turun dua baris dan
+   harga tetangganya tidak sejajar), semua mulai dari atas, gambar duduk di pojok kanan bawah. */
+main.layar-jual .rak-chip .chip { align-items: stretch; }
+main.layar-jual .rak-chip .chip .gambar-chip { position: absolute; right: 10px; bottom: 9px; }
+main.layar-jual .rak-chip .chip .teks-chip > .stok { padding-right: 60px; }
+main.layar-jual .rak-chip .chip .harga { padding-right: 56px; }
+main.layar-jual .kelompok-rak[data-k^="kel-karung"] .chip .harga { padding-right: 0; flex-wrap: nowrap; }
+main.layar-jual .kelompok-rak[data-k^="kel-karung"] .chip .harga .satuan { display: none; }   /* judulnya sudah "Karung 50 kg" */
+/* Kemasan di kartu sempit (layar ±1000, HP): harga dulu keluar dari kotak ukurannya, dan ukuran keempat sendirian di bawah → 2 × 2 */
+.kartu-kemasan { container-type: inline-size; }
+.km-uk { padding-left: 8px; padding-right: 6px; }
+@container (max-width: 340px) {
+  .km-uk .harga { font-size: 13px; }
+  .km-ukuran:has(> .km-uk:nth-child(4):last-child) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

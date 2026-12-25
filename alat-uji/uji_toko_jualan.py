@@ -71,13 +71,48 @@ var blok = async function (nama, f) { try { await f(); } catch (e) { cek(nama + 
     cek('A5 karung & bungkusan: hanya yang ada stoknya', T.karung.length > 0 && T.bungkus.length > 0 && T.karung.concat(T.bungkus, T.buka, T.liter).every(function (x) { return !x.habis && x.sisa > 0 && x.harga > 0; }));
     var tiru = tjSusun({ literan: [], karung: [{ jalur: 'karung', kunci: 'X', nama: 'X', berat: 50, harga: 1000, sisa: 0 }, { jalur: 'karung', kunci: 'Y', nama: 'Y', berat: 50, harga: 1000, sisa: 2 }], kemasan: [] }, [], {}); cek('A5b karung yang stoknya nol tidak ditawarkan; tebakan tidak melebihi stok', tiru.karung.length === 1 && tiru.karung[0].chip.kunci === 'Y' && tjTebak(tiru, 2000).length === 1 && !tjTebak(tiru, 3000).length, tiru.karung);
     var urut = T.karung.map(function (x) { return x.laku.baru; }); cek('A6 paling laku 14 hari duluan', urut.every(function (n, i) { return !i || urut[i - 1] >= n; }) && T.karung[0].chip.kunci === 'NG', T.karung.map(function (x) { return [x.id, x.laku.baru]; }));
+    var naik = function (d) { return d.every(function (x, i) { var y = d[i - 1]; return !i || y.kg < x.kg || (y.kg === x.kg && y.harga <= x.harga); }); };
+    var sama = function (a, b) { return JSON.stringify(a.map(id).sort()) === JSON.stringify(b.map(id).sort()); };
+    var acak = [[50, 790], [25, 395], [50, 670], [5, 105], [25, 385], [5, 73]].map(function (p, i) { return { id: 'a' + i, nama: 'A' + i, kg: p[0], harga: p[1] }; }); var jj = tjJajar(acak);
+    cek('A9 satu halaman berjajar ukuran kecil → besar lalu murah → mahal; isinya tetap, daftar asal tidak diubah', JSON.stringify(jj.map(function (x) { return x.harga; })) === '[73,105,385,395,670,790]' && sama(jj, acak) && acak[0].harga === 790, jj);
+    ['karung'].forEach(function (j) { K('tjDekat', j); var P0 = tjHalaman(T[j], 0).isi; var L = P0.slice().sort(function (a, b) { return a.kg - b.kg || a.harga - b.harga || a.nama.localeCompare(b.nama); }).map(id);
+      var tampil = (html().match(/data-aksi="tjAmbil"[^>]*data-v="[^"]*"|data-v="[^"]*"[^>]*data-aksi="tjAmbil"/g) || []).map(function (s) { return /data-v="([^"]*)"/.exec(s)[1]; });
+      cek('A9b layar ' + j + ': yang paling laku tetap di halaman pertama, jajarannya urut', tampil.length > 1 && naik(L.map(function (v) { return tjCari(T, v); })) && JSON.stringify(tampil) === JSON.stringify(L), { tampil: tampil, L: L }); K('tjKe', 'beras'); });
+    cek('G1 karung terbuka & tertutup merek yang sama berlabel warna yang sama', ['Pamanukan · Royal', 'Kumala', 'Kembang Mekar · Grand', 'KM · Classic', 'Merek Baru'].every(function (n) { return karungBuka(n, '').indexOf('fill="' + warnaKarung(n) + '"') > 0; }));
+    // satu merek = satu petak, lalu ukurannya; saringan jenis beras
+    var bk = function (n, kg, harga, sisa) { return { jalur: 'kemasan', kunci: n + '|' + kg, nama: n, ukuranKg: kg, harga: harga, sisa: sisa }; };
+    var TM = tjSusun({ literan: [], karung: [], kemasan: [bk('Mahal', 10, 210000, 1), bk('Murah', 20, 290000, 4), bk('Murah', 5, 73000, 4), bk('Murah', 25, 360000, 0), bk('Kosong', 50, 700000, 0)] }, [], {}); var M = tjMerek(TM);
+    cek('E1 bungkusan satu petak per merek, termurah per kilo dulu; merek yang habis semua tidak tampil', JSON.stringify(M.map(function (m) { return m.nama; })) === '["Murah","Mahal"]', M);
+    cek('E2 ukuran kecil → besar; yang habis tetap disebut tapi bukan yang ada', JSON.stringify(M[0].isi.map(function (x) { return [x.kg, x.habis]; })) === '[[5,false],[20,false],[25,true]]' && M[0].ada.length === 2, M[0]);
+    var nm = ['IR64 A', 'IR64 B', 'IR64 C', 'Ketan Putih A', 'Pandan Wangi A', 'Entah']; var jd = function (n) { return tjJenisNama(n); }; var Z = tjSaring(nm, jd, 'IR64');
+    cek('E3 pilihan jenis: Semua dulu, IR64, sisanya abjad, yang belum diisi paling belakang; banyaknya cocok; disaring', JSON.stringify(Z.pil) === JSON.stringify([['', 6], ['IR64', 3], ['Ketan Putih', 1], ['Pandan Wangi', 1], [JB_BELUM, 1]]) && Z.daftar.length === 3 && tjTeksJenis(JB_BELUM) === 'Lain-lain', Z);
+    cek('E4 jenis yang tidak ada lagi = semua tampil; daftar pendek / satu jenis tidak disaring', tjSaring(nm, jd, 'IR42').daftar.length === 6 && !tjSaring(nm.slice(1, 5), jd, 'IR64').pil.length && !tjSaring(['IR64 1', 'IR64 2', 'IR64 3', 'IR64 4', 'IR64 5'], jd, '').pil.length);
+    K('tjDekat', 'bungkus'); cek('E5 layar Bungkusan: mereknya, bukan tiap ukuran', judul() === 'Bungkusan yang mana?' && tjMerek(T).every(function (m) { return adaTombol('tjMerek', m.nama); }) && html().indexOf('data-aksi="tjAmbil"') < 0, teks());
+    K('tjMerek', 'Hemat'); cek('E5b merek yang ukurannya cuma satu langsung ke jumlah; Mundur = daftar merek', judul() === 'Berapa bungkus?' && adaTombol('tjKe', 'dekat'), teks()); K('tjKe', 'dekat');
+    var tambahK = function (kg, unit, harga) { var p = JSON.parse(JSON.stringify(KOTAK.produksiKemasan)); p.push({ id: 'pE' + kg, tanggal: '2026-09-11', namaProduk: 'Kembang', ukuranKemasan: kg, jumlahUnit: unit, hppPerUnit: harga - 6000, merkSumber: 'Tawon', kgDipakai: 0 }); pasok('produksiKemasan', p);
+      pasok('katalogHargaKemasan', JSON.parse(JSON.stringify(KOTAK.katalogHargaKemasan)).filter(function (x) { return !(x.merk === 'Kembang' && Number(x.ukuran) === kg); }).concat([{ id: 'hmE' + kg, merk: 'Kembang', ukuran: kg, hargaPerUnit: harga }])); };
+    tambahK(10, 3, 144000); K('tjUlang'); K('tjDekat', 'bungkus');
+    K('tjMerek', 'Kembang'); cek('E6 ketuk Kembang → pilih ukuran', judul() === 'Kembang yang berapa kilo?' && adaTombol('tjAmbil', 'kemasan|Kembang|5') && adaTombol('tjAmbil', 'kemasan|Kembang|10'), teks());
+    K('tjAmbil', 'kemasan|Kembang|10'); cek('E7 ukuran → jumlah; Mundur kembali ke ukurannya', judul() === 'Berapa bungkus?' && adaTombol('tjMerek', 'Kembang'), teks()); K('tjMerek', 'Kembang'); K('tjKe', 'dekat'); cek('E8 Mundur dari ukuran = daftar merek', judul() === 'Bungkusan yang mana?', judul());
+    pasok('produksiKemasan', JSON.parse(JSON.stringify(KOTAK.produksiKemasan))); pasok('katalogHargaKemasan', JSON.parse(JSON.stringify(KOTAK.katalogHargaKemasan))); K('tjUlang');
+    // Mundur dari jumlah ke rak barang itu sendiri, walau yang terakhir dibuka rak lain
+    K('tjDekat', 'bungkus'); K('tjMerek', 'Hemat'); K('tjJumlah', 1); K('tjKe', 'beras'); K('tjDekat', 'karung'); K('tjAmbil', 'karung|NG|50'); K('tjJumlah', 1); K('tjMundurUang'); K('tjKe', 'uang'); K('tjMundurUang');
+    cek('E9 karung dibatalkan, bungkusan sebelumnya dibatalkan juga: Mundur ke Bungkusan, bukan ke Karung', judul() === 'Berapa bungkus?' && adaTombol('tjDekat', 'bungkus') && !adaTombol('tjKe', 'dekat'), teks()); bersih();
+    // Jual lama: yang habis di belakang, tapi TIDAK pindah waktu habisnya karena keranjang yang sedang diisi
+    var kmUrut = function () { return (html().match(/data-k="km-[^"]*"/g) || []).filter(function (k) { return !/km-belah/.test(k); }).map(function (k) { return k.slice(11, -1); }).join('|'); };
+    L_.keadaan.setel({ tjLama: true, jalur: 'kemasan' }); var u0 = kmUrut(); K('tjDekat', 'bungkus'); K('tjMerek', 'Hemat'); K('tjJumlah', 3); L_.keadaan.setel({ tjLama: true, jalur: 'kemasan' }); var u1 = kmUrut();
+    cek('A11 Jual lama: barang terakhir masuk keranjang → kartunya diam di tempat', u0 === 'Hemat|Kembang' && u1 === u0 && /km-Hemat[\s\S]*?habis/.test(html()), [u0, u1]);
+    bersih(); var pk = JSON.parse(JSON.stringify(KOTAK.produksiKemasan)); pk[1].jumlahUnit = 0; pasok('produksiKemasan', pk); L_.keadaan.setel({ tjLama: true, jalur: 'kemasan' }); var u2 = kmUrut();
+    cek('A12 benar-benar habis & keranjang kosong → pindah ke belakang', u2 === 'Kembang|Hemat' || u2 === 'Kembang', u2); pasok('produksiKemasan', JSON.parse(JSON.stringify(KOTAK.produksiKemasan))); L_.keadaan.setel({ tjLama: false, jalur: 'sering' }); K('tjUlang');
+    var hb = habisDiBelakang([{ n: 1, sisa: 0 }, { n: 2, sisa: 3 }, { n: 3, sisa: 0, tanpaBatas: true }, { n: 4, sisa: 0 }, { n: 5, sisa: 1 }], chipAda).map(function (x) { return x.n; }).join('');
+    cek('A10 layar Jual lama: yang habis paling belakang, urutan lainnya tetap', hb === '23514', hb);
     _awas = 'TANPA INTERNET — angka dari simpanan perangkat, catatan mengantre'; K('tjUlang'); cek('A8 internet mati: kalimat biasa, tetap bisa jualan', /Internet mati\. Tetap bisa jualan/.test(teks()) && !/mengantre/.test(teks()) && judul() === 'Pembeli beli apa?', teks().slice(0, 200));
     _awas = '1 DITOLAK server'; K('tjUlang'); cek('A8b sebab lain tetap tampil apa adanya', /1 DITOLAK server/.test(teks()), teks().slice(0, 200)); _awas = ''; K('tjUlang');
     var P = Array.from({ length: 25 }, function (_, i) { return i; }); cek('A7 halaman 11 + lain; barang ke-12 tidak disembunyikan; tidak ada yang hilang', tjHalaman(P, 0).isi.length === 11 && tjHalaman(P, 0).lain === 14 && tjHalaman(P, 2).isi.length === 3 && tjHalaman(P.slice(0, 12), 0).lain === 0
       && [0, 1, 2].reduce(function (a, i) { return a.concat(tjHalaman(P, i).isi); }, []).length === 25);
   });
   await blok('B jual tunai', async function () {
-    K('tjDekat', 'bungkus'); cek('B1 rak bungkusan', judul() === 'Bungkusan yang mana?' && adaTombol('tjAmbil', 'kemasan|Kembang|5'), teks()); K('tjAmbil', 'kemasan|Kembang|5'); cek('B2 halaman jumlah', judul() === 'Berapa bungkus?', judul());
+    K('tjDekat', 'bungkus'); cek('B1 rak bungkusan', judul() === 'Bungkusan yang mana?' && adaTombol('tjMerek', 'Kembang'), teks()); K('tjAmbil', 'kemasan|Kembang|5'); cek('B2 halaman jumlah', judul() === 'Berapa bungkus?', judul());
     var sisa = maksUntuk(tjCari(tjSusun(susunRak(S_()), aturWadah().daftar, {}), 'kemasan|Kembang|5').chip); K('tjLain'); String(sisa + 1).split('').forEach(function (k) { K('tjTuts', k); }); K('tjPakaiLain');
     cek('B3 lewat stok: ditolak dengan sisa yang benar, belanjaan tetap kosong', judul() === 'Berasnya kurang' && teks().indexOf('Tinggal ' + sisa + ' bungkus') >= 0 && !S_().keranjang.length, teks()); K('tjKe', 'jumlah');
     K('tjJumlah', 2); var b = S_().keranjang[0]; cek('B4 masuk belanjaan lewat mesin Jual, pindah ke halaman uang', b && b.trx.jenis === 'kemasan' && b.trx.jumlahUnit === 2 && b.trx.hargaTotal === 144000 && judul() === 'Pembeli kasih uang berapa?', b);
@@ -218,6 +253,8 @@ def periksa_statis(t):
     h = []
     def ok(nama, benar, ket=''): h.append({'nama': 'pasang: ' + nama, 'ok': bool(benar), 'ket': ket})
     ok('app.js: layar toko hanya untuk akun aktif bukan-owner saat saklar owner nyala; ?toko & ?sebagai hanya di mode cadangan', "layarToko: () => { if (q.get('cadangan')) return q.get('toko') === '1'; const a = akunKini(); return !!a && a.jenis !== 'owner' && bisaBekerja(a) && ssLayarToko(); }" in t[APP] and "const p = q.get('cadangan') ? String(q.get('sebagai') || '') : '';" in t[APP])
+    ok('Jual lama: habis di belakang di Kemasan, Karung & rak biasa (Sering tetap paling laku); saringan jenis di atas Cek wadah', 'L.habisDiBelakang(kelompok, (g) => g.daftar.some(ada1))' in t[JL] and "s.jalur === 'karung' ? Object.assign(g, { daftar: L.habisDiBelakang(g.daftar, ada1) })" in t[JL] and "s.jalur === 'sering' ? daftarJ : L.habisDiBelakang(daftarJ, ada1)" in t[JL] and '${barisJenis}${tombolCek}' in t[JL])
+    ok('kartu halaman "Yang lain" seukuran halaman pertama (3 baris tetap)', re.search(r'\.tj \.tj-rak \{[^}]*grid-template-rows: repeat\(3,', t[CSS]))
     ok('Menu owner punya saklarnya', 'data-aksi="layarTokoPutar"' in t[MN] and 'S.susunLayarToko(' in t[MN])
     ok('tombol pulang: ada di index.html, disegarkan tiap pindah layar, hilang saat saklar mati', 'id="pulangToko" class="tj-pulang" hidden' in t[HTML] and "pulangToko.hidden = !tabKini || tabKini === 'jual' || !layar.layarToko()" in t[APP] and 'window.scrollTo(0, 0); segarkanPulang();' in t[APP] and 'layarToko: () => TJ.bisa()' in t[JL])
     ok('papan ketik Android tidak mengganti layar (tinggi perangkat, bukan tinggi halaman)', '(min-device-height: 540px)' in t[TJ] and '(min-height:' not in t[TJ])
@@ -244,7 +281,7 @@ MUTASI = [
     ('jumlah lewat stok tidak ditahan', TJ, "if (q > sisa) return stokKurang(x, sisa);", ""),
     ('karung 1,3 boleh', TJ, "if (x.jenis === 'karung' && (q * 2) % 1 !== 0) return", "if (false) return"),
     ('kotak wadah tidak ikut urutan owner', TL, ".sort((a, b) => urutan.indexOf(a.chip.kunci) - urutan.indexOf(b.chip.kunci))", ".sort((a, b) => b.nama.localeCompare(a.nama))"),
-    ('barang habis ikut di rak', TL, ".filter((x) => !x.habis).sort(urutLaku);\n  return { kotak", ".sort(urutLaku);\n  return { kotak"),
+    ('barang habis ikut di rak', TL, ".filter((x) => !x.habis).sort(urutLaku);\n  const bungkusHabis", ".sort(urutLaku);\n  const bungkusHabis"),
     ('urutan laku terbalik', TL, "b.laku.baru - a.laku.baru ||", "a.laku.baru - b.laku.baru ||"),
     ('barang ke-12 hilang di halaman lain', TL, "awal += TJ_DEPAN;", "awal += TJ_DEPAN + 1;"),
     ('uang kurang tetap dicatat', TJ, "if (terima() < T.perlu) { ke('uangKurang'); return; }", ""),
@@ -276,6 +313,20 @@ MUTASI = [
     ('jumlah yang masuk nota beda dari yang diketuk', TJ, "pilih: x.chip, ketik: '' }), q);", "pilih: x.chip, ketik: '' }), Math.ceil(q));"),
     ('layar berganti saat papan ketik muncul', TJ, "min-device-height", "min-height"),
     ('pita internet mati kembali ke bahasa mesin', TJ, "/^TANPA INTERNET/.test(awas) ?", "/^TIDAK PERNAH/.test(awas) ?"),
+    ('halaman karung kembali tidak urut', TJ, " if (!M) P.isi = J.tjJajar(P.isi);", ""),
+    ('jajaran mahal dulu', TL, "a.kg - b.kg || a.harga - b.harga", "a.kg - b.kg || b.harga - a.harga"),
+    ('jajaran karung besar dulu', TL, "a.kg - b.kg || a.harga - b.harga", "b.kg - a.kg || a.harga - b.harga"),
+    ('Jual lama: karung habis kembali di tengah', JL, "(s.jalur === 'karung' ? Object.assign", "(s.jalur === 'x' ? Object.assign"),
+    ('Jual lama: Sering ikut diacak', JL, "s.jalur === 'sering' ? daftarJ : L.habis", "L.habis"),
+    ('kartu Yang lain melar lagi', CSS, "repeat(4,minmax(0,1fr)); grid-template-rows: repeat(3,minmax(0,1fr)); ", "repeat(4,minmax(0,1fr)); "),
+    ('Jual lama: kartu pindah di tengah transaksi', JL, "if (!s.keranjang.length || !_habisUrut) {", "if (true) {"),
+    ('Mundur dari jumlah ke rak yang salah', TJ, "dariToko || tj().jenis === x.jenis ? tb(", "true ? tb("),
+    ('warna karung terbuka beda dari yang tertutup', TG, "c = kenal(CAT, nama) || warnaKarung(nama),", "c = warnaCat(nama),"),
+    ('merek termahal di depan', TL, "a.perKg - b.perKg", "b.perKg - a.perKg"),
+    ('ukuran yang habis tidak disebut', TL, "tjJajar(m.ada.concat(m.isi))", "tjJajar(m.ada)"),
+    ('jenis dipilih tapi tidak menyaring', TL, "daftar: aktif ? daftar.filter((x) => jenisDari(x) === aktif) : daftar", "daftar"),
+    ('ukuran cuma satu tetap ditanya', TJ, "if (m.isi.length === 1) return aksi.tjAmbil({ v: m.isi[0].id }); ", ""),
+    ('Mundur dari jumlah melewati pilihan ukuran', TJ, "banyakUkuran(x) ? tb('← Mundur', 'tjMerek'", "false ? tb('← Mundur', 'tjMerek'"),
     ('CSS bocor ke layar lain', CSS, ".tj .tj-rak {", ".tj-rak {"),
 ]
 

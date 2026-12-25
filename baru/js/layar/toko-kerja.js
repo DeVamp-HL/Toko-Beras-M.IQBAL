@@ -33,7 +33,7 @@ const KOMA = { kKiloan: 1, kBalikKilo: 1, kTimbang: 1 };   // papan angka yang b
 
 /** p = potongan milik toko-jualan.js. → { LAYAR, aksi, butuh(nama) (halaman yang butuh draf), koma(nama), dariGudang(W) } */
 export function buatTokoKerja(p) {
-  const { S, SBN, set, tj, ke, kini, akun, opsi, d, beri, tb, kepala, mundur, utama, kotak, kata, dua, abu, ya, satu, papan, papanHuruf, pintu, lembarUang, isiToko } = p;
+  const { S, SBN, set, tj, ke, kini, akun, opsi, d, beri, tb, kepala, mundur, utama, kotak, kata, dua, abu, ya, satu, papan, papanHuruf, pintu, lembarUang, isiToko, pilJenis } = p;
   const k = () => tj().k || {};
   /** Ganti isi draf, boleh sekalian pindah halaman. */
   const uk = (isi, layar, lain) => ke(layar || tj().layar, Object.assign({ k: Object.assign({}, k(), isi) }, lain || {}));
@@ -54,12 +54,12 @@ export function buatTokoKerja(p) {
   const yakin = (tanya) => ke('yakin', { tanya });
   // petak bergambar; w = warna kertas
   const petak = (gambar, a, bawah, aksi, v, w) => tb(h`${mentah(gambar)}<span class="tj-tengah"><b>${a}</b>${bawah ? h`<span>${bawah}</span>` : ''}</span>`, aksi, v, 'tj-polos tj-bergambar', { gaya: w ? '--w: ' + w : '' });
-  const kisi = (n) => (n > 9 ? 12 : n > 6 ? (n > 8 ? 9 : 8) : n > 4 ? 6 : n === 4 ? 4 : n === 3 ? 3 : n || 1);
-  const petakan = (nama, isi, bawah) => utama(nama, 'tj-tebak' + (bawah ? '' : ' tj-tanpakaki'), h`<div class="tj-calon tj-n${kisi(isi.length)}">${isi}</div>${bawah || ''}`);
+  const petakan = (nama, isi, bawah, atas, banyak) => utama(nama, 'tj-tebak' + (bawah ? '' : ' tj-tanpakaki') + (atas ? ' tj-berjenis' : ''), h`${atas || ''}<div class="tj-calon tj-n${J.tjKisi(banyak || isi.length)}">${isi}</div>${bawah || ''}`);
   /** Daftar panjang: petak + "lagi" di petak terakhir; Mundur dari halaman lanjutan = halaman sebelumnya. */
-  const berhalaman = (nama, judul, balik, daftar, muat, tiap, tambahan, kanan) => { const hal = Number(k().hal) || 0; const P = KJ.tkjHalaman(daftar, hal, muat - (tambahan ? 1 : 0));
+  // jenisDari diisi → baris pilihan jenis beras di atasnya, diingat per halaman
+  const berhalaman = (nama, judul, balik, daftar, muat, tiap, tambahan, kanan, jenisDari) => { const hal = Number(k().hal) || 0; const Z = jenisDari ? J.tjSaring(daftar, jenisDari, (k().jb || {})[nama]) : { pil: [], daftar }; const P = KJ.tkjHalaman(Z.daftar, hal, muat - (tambahan ? 1 : 0));
     const isi = P.isi.map(tiap); if (P.lain) isi.push(petak(G.ikon.lagi, 'Yang lain', P.lain + ' lagi', 'tkHal', hal + 1)); if (tambahan) isi.push(tambahan);
-    return h`${kepala(judul, hal ? tb('← Mundur', 'tkHal', hal - 1, '', { k: 'mundur' }) : mundur(balik), kanan || '')}${petakan(nama + '-' + hal, isi)}`; };
+    return h`${kepala(judul, hal ? tb('← Mundur', 'tkHal', hal - 1, '', { k: 'mundur' }) : mundur(balik), kanan || '')}${petakan(nama + '-' + hal, isi, '', Z.pil.length ? pilJenis(Z, 'tkSaringJenis') : '', Z.pil.length ? Z.pil[0][1] + (tambahan ? 1 : 0) : 0)}`; };
   const daftarBaris = (baris) => h`<div class="tj-daftar">${baris}</div>`;
   const barisIsi = (kunci, a, b, buang) => h`<p data-k="db-${kunci}"><b>${a}</b><span>${b}</span>${buang ? tb('Hapus', buang[0], buang[1], 'tj-buang') : ''}</p>`;
   const lembaranBesar = (u, w) => h`<div class="tj-lembaran" style="--w: ${w}">${u}</div>`;
@@ -131,11 +131,11 @@ export function buatTokoKerja(p) {
     kKarung: () => { const W = k().W; const ada = {}; karungSerok().forEach((x) => { ada[x.kunci] = 1; });
       const D = KJ.tkjKarungTerbuka(W).filter((x) => !ada[x.kunci]).map((x) => ({ kunci: x.kunci, nama: x.nama, ket: 'terbuka, ' + kg(x.sisaKg), buka: 1 })).concat(KJ.tkjKarungGudangUntuk(W).filter((x) => !ada[x.kunci]).map((x) => ({ kunci: x.kunci, nama: x.nama, berat: x.berat, ket: 'gudang, ' + x.karung + ' karung' })));
       if (!D.length) return h`${kepala('Karung lain', mundur('kSerok'))}${utama('kKarung0', 'tj-beres', h`${kotak('merah', 'Tidak ada karung lain di gudang', '', kata('Kalau karungnya baru datang, catat dulu di Barang datang.'))}${satu(ya('KEMBALI', 'tjKe', 'kSerok'))}`)}`;
-      return berhalaman('kKarung', 'Ambil dari karung apa?', 'kSerok', D, 12, (x) => petak(x.buka ? G.karungBuka(x.nama, '') : G.satuKarung(x.nama, x.berat), x.nama, x.ket, 'tkPilihKarung', x.kunci)); },
+      return berhalaman('kKarung', 'Ambil dari karung apa?', 'kSerok', D, 12, (x) => petak(x.buka ? G.karungBuka(x.nama, '') : G.satuKarung(x.nama, x.berat), x.nama, x.ket, 'tkPilihKarung', x.kunci), null, '', (x) => J.tjJenisNama(x.nama)); },
 
     // ---------- barang datang
     kPemasok: () => berhalaman('kPemasok', 'Barang dari siapa?', 'gudang', KJ.tkjPemasok(), 6, (n) => petak(G.trukWarna(KJ.tkjPemasok().indexOf(n)), n, '', 'tkPemasok', n), petak(G.pilihan.lain, 'Orang lain', 'Tulis namanya', 'tkTulis', 'pemasok')),
-    kMerek: () => berhalaman('kMerek', 'Karung apa?', (k().baris || []).length ? 'kDatang' : 'kPemasok', KJ.tkjMerekPemasok(k().pemasok).slice(0, 32), 12,   /* tiga halaman; yang lebih lama ditulis lewat "Merek lain" (ejaan lama dikenali) */ (n) => petak(G.satuKarung(n, ''), n, '', 'tkMerek', n), petak(G.pilihan.lain, 'Merek lain', 'Tulis namanya', 'tkTulis', 'merek')),
+    kMerek: () => berhalaman('kMerek', 'Karung apa?', (k().baris || []).length ? 'kDatang' : 'kPemasok', KJ.tkjMerekPemasok(k().pemasok).slice(0, 32), 12,   /* tiga halaman; yang lebih lama ditulis lewat "Merek lain" (ejaan lama dikenali) */ (n) => petak(G.satuKarung(n, ''), n, '', 'tkMerek', n), petak(G.pilihan.lain, 'Merek lain', 'Tulis namanya', 'tkTulis', 'merek'), '', J.tjJenisNama),
     kBerat: () => h`${kepala(k().merk + ': sekarung berapa kilo?', mundur('kMerek'))}${petakan('kBerat', ukuranKarungPilihan().slice(0, 6).map((u) => petak(G.karungUkuran(k().merk, u), String(u).replace('.', ',') + ' kilo', '', 'tkBerat', u)))}`,
     kBanyak: () => h`${kepala('Berapa karung?', mundur('kBerat'))}${papan('kBanyak', k().merk + ' ' + String(k().berat).replace('.', ',') + ' kilo', (tj().ketik || '0') + ' karung', '', 'tkBanyak', J.tjNilai(tj().ketik) > 0)}`,
     kHarga: () => h`${kepala('Harga sekilo di nota berapa?', mundur('kBanyak'))}${papan('kHarga', k().banyak + ' karung ' + k().merk + '. Lihat nota supirnya.', RP(J.tjNilai(tj().ketik)), '00', 'tkHarga', J.tjNilai(tj().ketik) > 0)}`,
@@ -148,17 +148,19 @@ export function buatTokoKerja(p) {
 
     // ---------- bongkar karung
     kBahan: () => { const D = KJ.tkjBahan(); if (!D.length) return h`${kepala('Bongkar karung', mundur('gudang'))}${utama('kBahan0', 'tj-beres', h`${kotak('merah', 'Tidak ada karung di gudang', '', kata('Catat dulu barang yang datang.'))}${satu(ya('KEMBALI', 'tjKe', 'gudang'))}`)}`;
-      return berhalaman('kBahan', 'Bongkar karung apa?', (k().bahan || []).length ? 'kAduk' : 'gudang', D, 12, (x) => petak(G.satuKarung(x.merk, L.beratKarungBuka(x.merk)), x.merk, 'ada ' + kg(x.sisaKg), 'tkBahan', x.merk)); },
-    kPakai: () => { const b = KJ.tkjBahan().find((x) => x.merk === k().merk) || { sisaKg: 0 }; const berat = L.beratKarungBuka(k().merk); const P = [0.5, 1, 2, 3, 4].filter((n) => n * berat <= b.sisaKg + 0.004);
+      return berhalaman('kBahan', 'Bongkar karung apa?', (k().bahan || []).length ? 'kAduk' : 'gudang', D, 12, (x) => { const n = KJ.tkjNamaBuku(x.merk); return petak(n.buka ? G.karungBuka(n.nama, '') : G.satuKarung(x.merk, L.beratKarungBuka(x.merk)), n.nama, (n.buka ? 'terbuka, ' : 'ada ') + kg(x.sisaKg), 'tkBahan', x.merk); }, null, '', (x) => J.tjJenisNama(x.merk)); },
+    kPakai: () => { const b = KJ.tkjBahan().find((x) => x.merk === k().merk) || { sisaKg: 0 }; const berat = L.beratKarungBuka(k().merk); const n0 = KJ.tkjNamaBuku(k().merk);
+      if (n0.buka) return h`${kepala('Dibongkar berapa?', mundur('kBahan'))}${petakan('kPakai', [petak(G.karungBuka(n0.nama, ''), 'Semuanya', kg(b.sisaKg), 'tkPakai', b.sisaKg), petak(G.pilihan.timbangan, 'Ditimbang', 'Tulis kilonya', 'tkKe', 'kKiloan')])}`;   // karung terbuka: isinya tidak genap satu karung
+      const P = [0.5, 1, 2, 3, 4].filter((n) => n * berat <= b.sisaKg + 0.004);
       return h`${kepala('Dibongkar berapa karung?', mundur('kBahan'))}${petakan('kPakai', P.map((n) => petak(n === 0.5 ? G.karungBuka(k().merk, '½') : G.karungUkuran(k().merk, berat), J.tjTeksJumlah(n) + ' karung', kg(n * berat), 'tkPakai', n * berat)).concat([petak(G.pilihan.timbangan, 'Ditimbang', 'Tulis kilonya', 'tkKe', 'kKiloan')]))}`; },
-    kKiloan: () => h`${kepala('Dibongkar berapa kilo?', mundur('kPakai'))}${papan('kKiloan', k().merk, (tj().ketik || '0') + ' kilo', ',', 'tkPakai', J.tjNilai(tj().ketik) > 0)}`,
-    kNamaJadi: () => berhalaman('kNamaJadi', 'Mau jadi bungkus apa?', (k().hasil || []).length ? 'kAduk' : 'kBahan', KJ.tkjNamaHasil(), 12, (n) => petak(G.bungkusNama(n), n, '', 'tkNamaJadi', n), petak(G.pilihan.lain, 'Nama lain', 'Tulis namanya', 'tkTulis', 'hasil')),
+    kKiloan: () => h`${kepala('Dibongkar berapa kilo?', mundur('kPakai'))}${papan('kKiloan', KJ.tkjSebutBuku(k().merk), (tj().ketik || '0') + ' kilo', ',', 'tkPakai', J.tjNilai(tj().ketik) > 0)}`,
+    kNamaJadi: () => berhalaman('kNamaJadi', 'Mau jadi bungkus apa?', (k().hasil || []).length ? 'kAduk' : 'kBahan', KJ.tkjNamaHasil(), 12, (n) => petak(G.bungkusNama(n), n, '', 'tkNamaJadi', n), petak(G.pilihan.lain, 'Nama lain', 'Tulis namanya', 'tkTulis', 'hasil'), '', J.tjJenisNama),
     kUkuran: () => h`${kepala(k().nama + ': sebungkus berapa kilo?', mundur('kNamaJadi'))}${petakan('kUkuran', A.ukuranHasilPilihan('').slice(0, 6).map((u) => petak(G.bungkusUkuran(k().nama, u), String(u).replace('.', ',') + ' kilo', '', 'tkUkuran', u)))}`,
     kUnit: () => { const P = KJ.tkjJadi(kgLepas(), k().ukuran); return h`${kepala('Jadi berapa bungkus?', mundur('kUkuran'))}${petakan('kUnit', P.map((n) => petak(G.banyakBungkus(k().nama, n), n + ' bungkus', kg(n * k().ukuran), 'tkUnit', n)).concat([petak(G.pilihan.lain, 'Jumlah lain', 'Tulis jumlahnya', 'tkKe', 'kUnitLain')]))}`; },
     kUnitLain: () => h`${kepala('Jadi berapa bungkus?', mundur('kUnit'))}${papan('kUnitLain', k().nama + ' ' + String(k().ukuran).replace('.', ',') + ' kilo', (tj().ketik || '0') + ' bungkus', '', 'tkUnit', J.tjNilai(tj().ketik) > 0)}`,
     kKantong: () => berhalaman('kKantong', 'Pakai kantong apa?', 'kUnit', KJ.tkjKantong(k().nama, k().ukuran), 12, (x) => petak(G.kantongKosong(x.nama, k().ukuran), x.nama, (x.biasa ? 'biasanya ini · ' : '') + 'ada ' + ANGKA(Math.max(0, x.sisaPcs)), 'tkKantong', x.jenis), petak(G.pilihan.tanpaKantong, 'Tanpa kantong', '', 'tkKantong', '-')),
     kAduk: () => { const bh = k().bahan || []; const hs = k().hasil || []; const lepas = kgLepas();
-      return h`${kepala('Sudah benar?', tb('Batal', 'tkBuangKerja', 'gudang', '', { k: 'mundur' }), tb('+ Karung lain', 'tkKe', 'kBahan'))}${utama('kAduk', 'tj-beres', h`${daftarBaris(h`${bh.map((x, i) => barisIsi('b' + i, 'Karung ' + x.merk, kg(x.kg), ['tkBuangBahan', i]))}${hs.map((x, i) => barisIsi('h' + i, x.unit + ' bungkus ' + x.nama + ' ' + String(x.ukuran).replace('.', ',') + ' kilo', x.kantong ? 'kantong ' + x.kantongNama : 'tanpa kantong', ['tkBuangHasil', i]))}${Math.abs(lepas) > 0.004 ? h`<p class="tj-jumlahkan" data-k="db-lepas"><b>${lepas > 0 ? 'Belum dibungkus' : 'Kelebihan'}</b><span>${kg(Math.abs(lepas))}</span></p>` : ''}`)}${dua(abu('+ Bungkus lain', 'tkKe', 'kNamaJadi'), ya(tj().sibuk ? 'MENCATAT…' : 'SELESAI, CATAT', 'tkAdukSimpan', '', !bh.length || !hs.length))}`)}`; },
+      return h`${kepala('Sudah benar?', tb('Batal', 'tkBuangKerja', 'gudang', '', { k: 'mundur' }), tb('+ Karung lain', 'tkKe', 'kBahan'))}${utama('kAduk', 'tj-beres', h`${daftarBaris(h`${bh.map((x, i) => barisIsi('b' + i, 'Karung ' + KJ.tkjSebutBuku(x.merk), kg(x.kg), ['tkBuangBahan', i]))}${hs.map((x, i) => barisIsi('h' + i, x.unit + ' bungkus ' + x.nama + ' ' + String(x.ukuran).replace('.', ',') + ' kilo', x.kantong ? 'kantong ' + x.kantongNama : 'tanpa kantong', ['tkBuangHasil', i]))}${Math.abs(lepas) > 0.004 ? h`<p class="tj-jumlahkan" data-k="db-lepas"><b>${lepas > 0 ? 'Belum dibungkus' : 'Kelebihan'}</b><span>${kg(Math.abs(lepas))}</span></p>` : ''}`)}${dua(abu('+ Bungkus lain', 'tkKe', 'kNamaJadi'), ya(tj().sibuk ? 'MENCATAT…' : 'SELESAI, CATAT', 'tkAdukSimpan', '', !bh.length || !hs.length))}`)}`; },
 
     kSisa: () => { const n = kgLepas(); return h`${kepala('Masih ada beras sisa', mundur('kAduk'))}${utama('kSisa', 'tj-beres', h`${kotak('biru', 'Belum dibungkus', kg(n), kata('Sisanya dibungkus lagi, atau dimasukkan lagi ke karungnya?'))}${dua(abu('+ Bungkus lain', 'tkKe', 'kNamaJadi'), ya('MASUK KARUNG LAGI', 'tkSisaBalik'))}`)}`; },
 
@@ -264,6 +266,7 @@ export function buatTokoKerja(p) {
     tkMeja: ({ v }) => { const f = MULAI[v]; if (f) f(); },
     tkWadah: ({ v }) => { const jual = (tj().layar === 'kabar' && ['beras', 'dekat', 'jumlah', 'lain'].indexOf(tj().dari) >= 0) || S().keranjang.length > 0; const r = MULAI.wadah(v); if (jual && tj().layar === 'kSerok') uk({ dariJual: true }); return r; },
     tkKe: ({ v }) => ke(v, { ketik: '', k: Object.assign({}, k(), { hal: 0 }) }),
+    tkSaringJenis: ({ v }) => uk({ hal: 0, jb: Object.assign({}, k().jb, { [tj().layar]: v }) }),
     tkHal: ({ v }) => uk({ hal: Math.max(0, Number(v) || 0) }),
     tkSelesai: ({ v }) => set({ tj: { layar: v || 'beras' }, kabar: '', kabarAwas: false }),
     tkBuangKerja: ({ v }) => { if (!(k().baris || k().bahan || []).length && !(k().hasil || []).length) return ke(v); return yakin({ judul: 'Tidak jadi dicatat?', isi: 'Yang sudah diketuk dibuang', bawah: 'Belum ada yang tercatat.', ya: 'YA, BUANG', tidak: 'Kembali', aksi: 'tkSelesai', v, kembali: tj().layar }); },
@@ -299,7 +302,7 @@ export function buatTokoKerja(p) {
     // bongkar karung
     tkBahan: ({ v }) => uk({ merk: v, hal: 0 }, 'kPakai'),
     tkPakai: ({ v }) => { const n = v ? Number(v) : J.tjNilai(tj().ketik); const x = k(); if (!(n > 0)) return; const b = KJ.tkjBahan().find((y) => y.merk === x.merk); const sudah = (x.bahan || []).filter((y) => y.merk === x.merk).reduce((a, y) => a + y.kg, 0);
-      if (!b || n + sudah > b.sisaKg + 0.004) return beri({ judul: 'Berasnya kurang', isi: x.merk, angka: 'Tinggal ' + kg(Math.max(0, (b ? b.sisaKg : 0) - sudah)), bawah: 'Kurangi, atau pilih karung lain.', warna: 'merah', lanjut: 'KEMBALI', ke: 'kPakai' });
+      if (!b || n + sudah > b.sisaKg + 0.004) return beri({ judul: 'Berasnya kurang', isi: KJ.tkjSebutBuku(x.merk), angka: 'Tinggal ' + kg(Math.max(0, (b ? b.sisaKg : 0) - sudah)), bawah: 'Kurangi, atau pilih karung lain.', warna: 'merah', lanjut: 'KEMBALI', ke: 'kPakai' });
       const bahan = sudah ? x.bahan.map((y) => (y.merk === x.merk ? { merk: y.merk, kg: Math.round((y.kg + n) * 100) / 100 } : y)) : (x.bahan || []).concat([{ merk: x.merk, kg: n }]); return uk({ bahan, hal: 0, yakin: {} }, (x.hasil || []).length ? 'kAduk' : 'kNamaJadi', { ketik: '' }); },
     tkNamaJadi: ({ v }) => uk({ nama: v, hal: 0 }, 'kUkuran'),
     tkUkuran: ({ v }) => { const u = Number(v); if (!KJ.tkjJadi(kgLepas(), u).length) return beri({ judul: 'Berasnya kurang', isi: 'Yang belum dibungkus tinggal ' + kg(Math.max(0, kgLepas())), bawah: 'Pilih bungkus yang lebih kecil, atau tambah karung.', warna: 'merah', lanjut: 'KEMBALI', ke: 'kUkuran', kedua: ['+ Karung lain', 'tkKe', 'kBahan'] }); return uk({ ukuran: u }, 'kUnit', { ketik: '' }); },
@@ -311,8 +314,8 @@ export function buatTokoKerja(p) {
     tkAdukSimpan: async () => { if (tj().sibuk) return; const x = k(); if (!(x.bahan || []).length || !(x.hasil || []).length) return; const lepas = kgLepas();
       if (lepas < -0.004) return beri({ judul: 'Berasnya kurang', isi: 'Yang dibungkus lebih banyak ' + kg(-lepas), bawah: 'Tambah karung, atau hapus bungkus yang salah.', warna: 'merah', lanjut: 'KEMBALI', ke: 'kAduk' });
       if (lepas > kgBahan() * A.BATAS_SUSUT_ADUKAN) return ke('kSisa');   // sisa sebanyak ini bukan susut: dibungkus lagi atau kembali ke karungnya
-      const r = A.susunSimpanAdukan(drafAdukan(), waktu(), x.yakin || {}); if (r.perluYakin) return tanyaMesin(r, 'Bongkar ' + x.bahan.map((b) => b.merk).join(' + '), 'tkAdukSimpan', 'kAduk');
-      if (await kirim(r, 'kAduk')) beri({ judul: 'Sudah tercatat', isi: x.hasil.map((y) => y.unit + ' × ' + y.nama + ' ' + String(y.ukuran).replace('.', ',') + ' kilo').join(', '), bawah: 'Diambil dari ' + x.bahan.map((b) => kg(b.kg) + ' ' + b.merk).join(' + ') + '.', warna: 'hijau', lanjut: 'SELESAI', ke: 'gudang' }); },
+      const r = A.susunSimpanAdukan(drafAdukan(), waktu(), x.yakin || {}); if (r.tolak) r.tolak = x.bahan.reduce((t, b) => (KJ.tkjNamaBuku(b.merk).buka ? t.split(b.merk).join(KJ.tkjSebutBuku(b.merk)) : t), String(r.tolak)); if (r.perluYakin) return tanyaMesin(r, 'Bongkar ' + x.bahan.map((b) => KJ.tkjSebutBuku(b.merk)).join(' + '), 'tkAdukSimpan', 'kAduk');
+      if (await kirim(r, 'kAduk')) beri({ judul: 'Sudah tercatat', isi: x.hasil.map((y) => y.unit + ' × ' + y.nama + ' ' + String(y.ukuran).replace('.', ',') + ' kilo').join(', '), bawah: 'Diambil dari ' + x.bahan.map((b) => kg(b.kg) + ' ' + KJ.tkjSebutBuku(b.merk)).join(' + ') + '.', warna: 'hijau', lanjut: 'SELESAI', ke: 'gudang' }); },
 
     // bayar utang
     tkOrang: ({ v }) => uk({ orang: v, lb: {}, pas: false, yakinKembar: false }, 'kBayar'),

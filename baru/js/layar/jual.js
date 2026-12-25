@@ -1160,13 +1160,21 @@ export function pasangLayarJual(akar, opsi) {
       ${R.lebih ? h`<div class="kaca-btn putus" data-aksi="rwLagi" data-k="rw-lagi" style="margin-top: 8px;">tampilkan ${RW.RW_LANGKAH} nota lagi · ${R.nTampil} dari ${R.n}</div>` : R.n ? h`<div class="ket" data-k="rw-habis" style="padding: 8px 4px;">${R.n} nota tampil semua</div>` : ''}`;
   }
 
+  // yang habis dijajarkan di belakang (owner 25 Des 2026) — ditentukan waktu keranjang KOSONG dan dibekukan selama keranjang berisi: barang terakhir yang
+  // baru diketuk tidak boleh pindah tempat, ketukan berikutnya bisa mendarat di barang lain
+  let _habisUrut = null;
+  const kunciUrut = (c) => c.jalur + '|' + c.kunci + '|' + (c.berat || '');
+  function adaUrut(s, rak) {
+    if (!s.keranjang.length || !_habisUrut) { _habisUrut = {}; ['literan', 'kemasan', 'karung', 'repack', 'wadah'].forEach((j) => (rak[j] || []).forEach((c) => { if (!L.chipAda(c)) _habisUrut[kunciUrut(c)] = 1; })); }
+    return (c) => !_habisUrut[kunciUrut(c)];
+  }
   function gambarChip(s, rak) {
     if (s.jalur === 'retur') return gambarRetur(s);
     if (s.jalur === 'riwayat') return gambarRiwayat(s);
     const daftarRak = s.jalur === 'sering' ? rak.sering : (rak[s.jalur] || []);
     const JR = ['karung', 'kemasan', 'literan', 'repack'].indexOf(s.jalur) >= 0 ? jbJenisRak(daftarRak) : [];
     const jenisAktif = JR.some((x) => x.jenis === jenisRak) ? jenisRak : '';
-    const daftar = jbSaringRak(daftarRak, jenisAktif);
+    const daftarJ = jbSaringRak(daftarRak, jenisAktif); const ada1 = adaUrut(s, rak); const daftar = s.jalur === 'sering' ? daftarJ : L.habisDiBelakang(daftarJ, ada1);
     const saringJenis = JR.length > 1 ? h`<div class="jalur" data-k="jenis-rak-${s.jalur}" title="saring rak per jenis beras">${[{ jenis: '', n: daftarRak.length }].concat(JR).map((x) => h`<div class="seg ${jenisAktif === x.jenis ? 'aktif' : ''}" data-aksi="jenisRak" data-j="${x.jenis}" data-k="jr-${x.jenis || 'semua'}">${x.jenis || 'Semua jenis'} · ${x.n}</div>`)}</div>` : '';
     // B1 (owner 8 Des 2026): perangkat yang belum boleh membaca pengaturan/jenisBeras (rules v29 belum terbit) diberi tahu sebabnya di atas rak —
     // bukan diam-diam "Belum diisi jenisnya" seolah owner belum mengisi
@@ -1182,6 +1190,7 @@ export function pasangLayarJual(akar, opsi) {
       return h`<div class="baris-cek-wadah" data-k="cek-wadah-baris"><div class="kaca-btn kecil ${CW.nAktif && nA >= CW.nAktif ? 'aktif' : ''}" data-aksi="bukaCekWadah" data-k="cek-wadah-btn">Cek wadah · ${nA}/${CW.nAktif} hari ini</div><span class="ket">tutup toko: sesuai · lupa isi ulang · dikosongkan</span></div>`; })() : '';
     if (!daftar.length) return h`${kartuPT}${pitaWadah}${tombolCek}<div class="pita-info">${s.jalur === 'sering' ? (s.pelanggan ? ntTampil(s.pelanggan) + ' belum punya kebiasaan belanja 90 hari terakhir' : 'Belum ada yang laku 28 hari terakhir') : s.jalur === 'wadah' ? 'Belum ada wadah yang diberi harga jual — ketuk "Atur harga jual wadah" di atas.' : 'Belum ada barang berharga di jalur ini — isi harganya di Katalog'}</div>`;
     // isi gambar = sisa relatif terhadap yang paling banyak DI KELOMPOKNYA (wadah literan memakai isinya sendiri, bukan perbandingan)
+    const teksSisa = (c) => String(c.sisaTeks).replace(/^(\d+)\.(\d)/, '$1,$2');   // 13.5 karung → 13,5 karung (angka lain di chip sudah berkoma)
     const satuChip = (c, penuh, i) => h`<div class="chip ${s.pilih && s.pilih.kunci === c.kunci && s.pilih.jalur === c.jalur && (s.pilih.berat || 0) === (c.berat || 0) ? 'dipilih' : ''} ${c.sisa <= 0 && !c.tanpaBatas ? 'habis' : c.sisa <= 2 && !c.tanpaBatas ? 'kurang' : ''} ${c.wadah && c.wadah.diketahui && c.wadah.perluIsi ? 'isi-ulang' : ''}"
         data-k="chip-${s.jalur}-${c.jalur}-${c.kunci}-${c.berat || ''}" style="--urut: ${Math.min(i, 14)};"
         data-aksi="${s.jalur === 'sering' ? 'sering' : 'chip'}" data-id="${c.id || ''}" data-jalur="${c.jalur}" data-kunci="${c.kunci}" data-berat="${c.berat || ''}">
@@ -1190,7 +1199,7 @@ export function pasangLayarJual(akar, opsi) {
         <div class="rinci">${c.ukuran}${c.keterangan ? ' · ' + c.keterangan : ''}</div>
         <div class="harga">${RP(c.hargaTingkat || c.harga)}<span class="satuan">/${c.satuan}</span></div>
         ${c.tingkatNama ? h`<div class="stok tingkat-ket">${c.tingkatNama}${c.hargaTingkat !== c.harga ? ' · eceran ' + RP(c.harga) : ''}</div>` : ''}
-        <div class="stok">${c.sisa <= 0 && !c.tanpaBatas ? 'habis' : c.sisaTeks}${c.dipegang > 0 ? ' · ' + (c.jalur === 'kemasan' ? c.dipegang + ' unit' : c.jalur === 'wadah' ? c.dipegang + ' lembar' : DESIMAL(c.dipegang) + ' kg') + ' dipegang struk lain' : ''}</div>
+        <div class="stok">${c.sisa <= 0 && !c.tanpaBatas ? 'habis' : teksSisa(c)}${c.dipegang > 0 ? ' · ' + (c.jalur === 'kemasan' ? c.dipegang + ' unit' : c.jalur === 'wadah' ? c.dipegang + ' lembar' : DESIMAL(c.dipegang) + ' kg') + ' dipegang struk lain' : ''}</div>
         ${c.wadah ? h`<div class="stok wadah-ket">${!c.wadah.diketahui ? 'wadah belum ditandai isi ulang' : c.wadah.perluIsi ? 'WADAH ±' + DESIMAL(c.wadah.sisaKg) + ' kg — ISI ULANG' : 'wadah ±' + DESIMAL(c.wadah.sisaKg) + ' kg'}</div>` : ''}
         ${c.wadah ? (() => { const { KT } = ingatRak('w|' + c.kunci + '|' + c.sisa, () => ({ KT: WB.wbKomposisiTurunan(c.kunci, s) }));   // 39b no. 29: sekali per rak
           // owner 23 Nov 2026 ("hapus catatan takar % … biar lebih hemat tata ruang"): kartu hanya menyebut TAKAR TERAKHIR (jam · oleh); komposisi % &
@@ -1219,13 +1228,14 @@ export function pasangLayarJual(akar, opsi) {
             : h`<div class="kaca-btn kecil mati" data-k="belah-${b.kecil}" data-aksi="tombolMati" data-kal="${tb.kalimat}">${String(b.ukuranKecil).replace('.', ',')} kg habis · ${AD.belahJudul(b)}</div>`))}</div>`; })()}
       </div>`;
     };
-    const kelompok = s.jalur !== 'sering' && rak.kelompok && rak.kelompok[s.jalur] ? rak.kelompok[s.jalur].map((g) => Object.assign({}, g, { daftar: jbSaringRak(g.daftar, jenisAktif) })).filter((g) => g.daftar.length) : null;
+    const kelompok = s.jalur !== 'sering' && rak.kelompok && rak.kelompok[s.jalur] ? rak.kelompok[s.jalur].map((g) => Object.assign({}, g, { daftar: jbSaringRak(g.daftar, jenisAktif) })).filter((g) => g.daftar.length)
+      .map((g) => (s.jalur === 'karung' ? Object.assign(g, { daftar: L.habisDiBelakang(g.daftar, ada1) }) : g)) : null;
     // owner 23 Nov 2026: Kemasan = satu kartu per NAMA (mis. Kembang), pilihan ukuran di dalamnya — tiap tombol ukuran = ketukan chip yang sama (harga & sisa
     // per ukuran tetap terlihat, ukuran habis tetap tampak habis). Semua perangkat (HP, Mac, tablet).
-    if (kelompok && s.jalur === 'kemasan') return h`${barisJenis}<div class="rak-kemasan" data-k="rak-kemasan-nama">${kelompok.map((g, i) => satuKemasan(g, i))}</div>`;
+    if (kelompok && s.jalur === 'kemasan') return h`${barisJenis}<div class="rak-kemasan" data-k="rak-kemasan-nama">${L.habisDiBelakang(kelompok, (g) => g.daftar.some(ada1)).map((g, i) => satuKemasan(g, i))}</div>`;
     if (kelompok) return h`${barisJenis}${kelompok.map((g) => h`<div class="kelompok-rak" data-k="kel-${s.jalur}-${g.k}"><div class="judul-kelompok"><span>${g.judul}</span><span class="ket">${g.daftar.length} barang · termurah dulu</span></div>
       <div class="rak-chip">${g.daftar.map((c, i) => satuChip(c, maks(g.daftar), i))}</div></div>`)}`;
-    return h`${kartuPT}${pitaWadah}${tombolCek}${barisJenis}<div class="rak-chip" data-k="rak-${s.jalur}">${daftar.map((c, i) => satuChip(c, maks(daftar), i))}</div>`;
+    return h`${kartuPT}${pitaWadah}${barisJenis}${tombolCek}<div class="rak-chip" data-k="rak-${s.jalur}">${daftar.map((c, i) => satuChip(c, maks(daftar), i))}</div>`;
   }
 
   // 1 Okt (sapuan sesudah #84): ketukan di dalam lembar yang DITOLAK (kabarAwas) dulu cuma tergambar di kotak kabar atas layar — di HP tertutup lembar,

@@ -63,6 +63,12 @@ export function tkjPemasok() {
 // ---------- BONGKAR KARUNG
 /** Bahan adukan yang masih cukup berarti dibongkar (≥ 5 kg), sisa terbanyak dulu. */
 export const tkjBahan = () => calonBahan().filter((b) => b.sisaKg >= 5);
+/** Kunci buku karung → nama yang dibaca orang ("Karung belakang IR64 Elevate · Kembang Mekar" = karung Kembang Mekar yang sudah terbuka). buka = isinya tidak genap satu karung. */
+export function tkjNamaBuku(kunci) {
+  const b = petaBukuWadah()[kunci]; if (!b) return { nama: String(kunci || ''), buka: false };
+  return { nama: b.jenis === 'belakang' && b.merk ? b.merk : b.jenis === 'adukan' ? b.wadah + ', bungkus dibuka' : 'Bongkaran wadah ' + b.wadah, buka: true };
+}
+export const tkjSebutBuku = (kunci) => { const n = tkjNamaBuku(kunci); return n.nama + (n.buka ? ' (terbuka)' : ''); };
 export const tkjNamaHasil = () => calonNamaHasil();
 /** Jadi berapa bungkus: pilihan yang muat dari beras yang belum dibungkus; yang paling banyak = semuanya. */
 export function tkjJadi(kgSisa, ukuran) {

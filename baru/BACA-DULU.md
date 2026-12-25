@@ -5710,6 +5710,23 @@ tetap; `karyawan` TIDAK diganti (nama golongan). Tidak ada hak yang bertambah at
   isian setengah jalan ikut ditanya waktu ganti orang (`adaIsi`) dan tidak hilang karena barcode ter-scan; jawaban owner (uang laci, batal nota) punya tanda di kepala Jualan &
   Meja uang, sekali dibuka diingat perangkat; kuli / pemasok yang sudah dicatat hari itu ditanya sebelum dicatat lagi; permintaan hitung ulang owner terbaca di Tutup toko.
 
+## Susunan rapi di Jual & tablet (owner 25 Des 2026: "ada susunan yang kurang rapi dalam tata letak", 5 tangkapan layar)
+- **Tablet › Karung & Bungkusan yang mana:** satu halaman berjajar ukuran kecil → besar lalu murah → mahal (`tjJajar`). Yang paling laku tetap menentukan isi halaman pertama.
+  Tombolnya "Yang lain" di semua halaman; kartu halaman berikutnya seukuran halaman pertama.
+- **Tablet › Bungkusan = merek dulu, lalu ukuran** (owner: "ketika dia klik Putri Agri disitu ada pilihan 5/10/20 kg"): `tjMerek` satu petak per merek yang ada stoknya, termurah per kilo dulu
+  seperti Jual › Kemasan. Halaman `ukuran` menyebut juga ukuran yang habis; merek berukuran satu langsung ke jumlah.
+- **Tablet › pilihan jenis beras** (owner: "samakan dengan sistem yang tidak bergambar"): baris Semua jenis / IR64 / … di Karung, Bungkusan, dan daftar karung & bungkus di Gudang
+  (`tjSaring`, urutan `jbUrutJenis` sama dengan Jual & Stok). Tidak tampil kalau daftarnya di bawah lima atau jenisnya cuma satu. "Belum diisi jenisnya" tampil "Lain-lain".
+- **Bongkar karung › karung terbuka:** buku "Karung belakang <wadah> · <merek>" tampil sebagai karung terbuka bernama mereknya (`tkjNamaBuku`; dulu nama bukunya tampil mentah dan tumpah),
+  jenisnya ikut merek itu, pilihannya Semuanya / Ditimbang karena isinya tidak genap sekarung. Warna label karung terbuka = karung tertutup merek yang sama.
+- **Disaring jadi satu-dua barang:** petaknya tetap seukuran semula (kisi dihitung dari daftar sebelum disaring). Mundur dari "Berapa …?" selalu ke rak barang itu sendiri.
+- **Jual lama:** yang habis dijajarkan paling belakang (`habisDiBelakang`: Kemasan, Karung, Literan, Repack, Wadah; Sering tidak). Urutannya
+  dibekukan selama keranjang berisi (`adaUrut`): barang terakhir yang baru diketuk tidak pindah tempat, ketukan berikutnya tidak mendarat di barang lain. Termurah dulu tetap berlaku untuk yang ada.
+  Nama barang memakai lebar penuh kartu dan gambar di pojok kanan bawah, jadi harga satu baris sejajar. "/karung" dibuang di rak Karung (judulnya sudah "Karung 50 kg");
+  "13.5 karung" tampil "13,5 karung" (hanya tampilan, `sisaTeks` mesin tetap).
+- **Literan:** saringan jenis langsung di bawah tab seperti rak lain; Cek wadah di bawahnya, bentuknya sama dengan tombol saringan.
+- **Uji:** `uji_toko_jualan.py` A9–A12, E1–E9, G1 + dua pemeriksaan pasang + empat belas kerusakan; `uji_toko_kerja.py` M2b–M2e, BT1–BT6 + lima kerusakan.
+
 ## Layar Jualan tablet bergambar (owner 23–24 Des 2026: "layar = toko"; cabang `fitur/layar-jualan-tablet`)
 - **Kenapa:** tampilan tablet lama terlalu rumit untuk orang yang jaga. Layar ini satu pertanyaan per halaman, tombol besar bergambar, dan harus bisa diselesaikan
   sendiri waktu owner tidak di toko: setiap halaman punya jalan yang bisa ditempuh yang jaga; "tanya owner" = kabar, bukan panggilan.
