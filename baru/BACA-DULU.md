@@ -5520,6 +5520,8 @@ Asal: analisis cadangan 16 Des — bon dibayar di meja saat belanja lagi, PER NO
   yang berdiri sendiri; uang yang terikat notanya (`notaTrxId`), pesanan (`untukPesanan`) atau surat jalan (`untukSJ`) bukan kembaran.
 - **Bukti bayar & struk sisa bon** (`bukti-bayar-logika.js`): kertas ringkas — dibayar, SISA BON / LUNAS, nota yang belum lunas (maks 6 baris), dua tanggal bila
   susulan; teks polos dipatah di spasi. Dicetak dari tablet (pos terima bon); QR di bawahnya = halaman cek bon orang itu.
+- **Bukti bayar bon keluar sendiri / tidak (owner 25 Des 2026).** `aturanToko/struk` `oto.bukti` = `ya` (bawaan) | `tidak`, satu untuk semua perangkat;
+  saklarnya di lembar bayar bon (owner) dan Jual › Struk › Atur struk. Mati → tombol "Cetak bukti" di pita tetap ada; ringkasan cek bon tetap disegarkan.
 - **Tautan cek bon lahir sendiri.** `app.js sinkronCekBon`: perangkat owner membuat tautan untuk tiap orang yang masih berutang (`bpPerluBuat`, bertahap) dan
   menyegarkan ringkasan; tablet menyegarkan ringkasan yang sudah ada dan membuat tautan saat mencetak bukti (`bpSusunSegar`). Ringkasan + riwayat (maks 12) +
   nomor WA toko; halaman `bon.html` punya tombol WhatsApp. Struk BON bernama → QR halaman cek bon + kunci nota (`bpQr`, ≤ 106 huruf); selain itu QR WhatsApp.

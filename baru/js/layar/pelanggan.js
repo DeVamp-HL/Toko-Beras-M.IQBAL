@@ -145,11 +145,11 @@ export function pasangLayarPelanggan(akar, opsi) {
     await cetakKertas(BKT.bktGaris(k, ST.stAtur(), { penerima: k.penerima || namaPenerima(), qr: !!qr }), qr, 'Bukti bayar bon ' + ntTampil(k.nama));
   }
   /** Sesudah pembayaran tersimpan: halaman cek bon disegarkan; bukti dicetak SENDIRI hanya bila perangkat ini punya printer struk yang menyala dan uangnya
-   *  diterima hari ini (catatan susulan dari rumah tidak perlu kertas — tombol "Cetak bukti" tetap ada di pita). */
+   *  diterima hari ini dan setelan owner menyalakannya (ST.buktiOto, 25 Des 2026) (catatan susulan dari rumah tidak perlu kertas — tombol "Cetak bukti" tetap ada di pita). */
   const keAtas = () => { try { if (typeof window !== 'undefined' && window.scrollTo) window.scrollTo(0, 0); } catch (e) { /* tanpa jendela (uji) */ } };
   async function sesudahBayar(k, kabar) {
     let j = 'dialog'; try { j = await PR.jalurCetak(); } catch (e) { j = 'dialog'; }
-    if (j === 'dialog' || k.susulan) { await siapkanCekBon(k.nama); return; }
+    if (j === 'dialog' || k.susulan || !ST.buktiOto()) { await siapkanCekBon(k.nama); return; }
     await cetakBukti(Object.assign({}, k, { penerima: namaPenerima() }));
     if (kabar && !st().kabarAwas) set({ kabar: kabar + ' ' + st().kabar });
   }
@@ -253,6 +253,8 @@ export function pasangLayarPelanggan(akar, opsi) {
       const teks = BKT.bktPesanWa(k, kode ? BP.bpTautan(kode, dasarTautan(), opsi.proyekId ? opsi.proyekId() : '') : '');
       try { window.open('https://wa.me/' + (nomor || '') + '?text=' + encodeURIComponent(teks), '_blank'); } catch (e) { set({ kabar: 'WhatsApp tidak bisa dibuka: ' + (e && e.message ? e.message : e), kabarAwas: true }); } },
     buktiTutup: () => set({ bukti: null }),
+    // owner 25 Des 2026: bukti bayar bon keluar sendiri / tidak — setelan toko (aturanToko/struk), hanya owner; sama dengan Jual › Struk › Atur struk
+    buktiOto: ({ v }) => { if (bukanOwner(akunKini()) || (v !== 'tidak') === ST.buktiOto()) return; return tulis(ST.susunBuktiOto(v, waktu())); },
     // owner 16 Des 2026: "Terima bayar bon" — satu pintu dari Jual (tablet di meja) & dari Buku bon: cari nama → lembar bayarnya terbuka
     terimaBuka: () => set({ terimaBon: st().terimaBon ? null : { cari: '' }, orangBon: null, lembarBon: null, kabar: '' }),
     terimaKetik: (v) => set({ terimaBon: { cari: String(v).slice(0, 40) } }),
@@ -683,6 +685,8 @@ export function pasangLayarPelanggan(akar, opsi) {
         ${susulan ? h`<div class="pita-info awas" data-k="by-susulan">Catatan SUSULAN: uang ini masuk kas ${B.bnHariTgl(by.diterima, th)}, bukan hari ini. Di bukti bayar tertulis dua tanggal — kapan uang diterima dan kapan dicatat.</div>` : ''}
         <div class="ps-form dua"><input class="ketik-nama" id="byCatatan" type="text" placeholder="catatan (boleh kosong)" value="${by.catatan}" data-ketik="bayarKetik" data-kolom="catatan"><input class="ketik-nama" id="byPengantar" type="text" placeholder="dibawa siapa? (kalau bukan dia)" value="${by.pengantar}" data-ketik="bayarKetik" data-kolom="pengantar"></div>
         <div class="ket">${n >= O.sisa && O.sisa > 0 ? ntTampil(O.nama) + ' akan LUNAS' : 'Sisa bon sesudahnya ' + RP(Math.max(0, O.sisa - n)) + ' — belum lunas'} · ${by.cara === 'QRIS' || by.cara === 'Transfer' ? 'rekening' : 'laci'} bertambah, laba TIDAK berubah (sudah dihitung waktu berasnya dijual)${tutup ? ' — ' + tutup.replace('dicatat saat', 'dicatat sebagai biaya toko saat') : ''}.</div>
+        ${!staf ? h`<div class="ket" data-k="by-bukti-ket">Bukti bayar dari printer sesudah dicatat (berlaku di semua perangkat)</div>
+        <div class="jalur bungkus" data-k="by-bukti">${ST.ST_OTO_BUKTI.map(([v, nm]) => h`<div class="seg ${(v !== 'tidak') === ST.buktiOto() ? 'aktif' : ''}" data-aksi="buktiOto" data-v="${v}">${nm}</div>`)}</div>` : ''}
         ${s.kabar && s.kabarAwas ? h`<div class="pita-info awas" data-k="by-kabar">${s.kabar}</div>` : ''}
         <div class="kaca-btn aktif emas" data-aksi="bayarSimpan">${by.yakinKembar ? 'YA, INI PEMBAYARAN LAIN — CATAT' : 'CATAT PEMBAYARAN'}</div></div>`;
   }

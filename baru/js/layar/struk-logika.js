@@ -27,12 +27,13 @@ export const ST_HARI = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', '
 export const ST_KOLOM = { 58: 30, 80: 42 };
 export const ST_OTO_CETAK = [['tidak', 'tidak'], ['tunai', 'tunai saja'], ['semua', 'semua nota']];
 export const ST_OTO_WA = [['tidak', 'tidak'], ['bon', 'bon saja'], ['semua', 'semua nota']];
+export const ST_OTO_BUKTI = [['ya', 'cetak sendiri'], ['tidak', 'tidak']];   // owner 25 Des 2026: bukti bayar BON sesudah pembayaran dicatat (bawaan 'ya' = seperti sebelum ada setelannya)
 export const ST_PILIHAN_ORANG = [['ikut', 'ikut aturan'], ['wa', 'selalu WA'], ['cetak', 'selalu cetak'], ['tidak', 'tidak perlu']];
 export const ST_SERTAKAN = [['logo', 'logo toko'], ['rincian', 'rincian barang'], ['bon', 'sisa bon'], ['kaki', 'kalimat kaki'], ['pelayan', 'siapa yang melayani']];   // owner 17 Nov (butir 3): + logo
 // bawaan: aturan otomatis MATI dua-duanya (printer tertanam belum ada; WA yang dibuka sendiri sering ditahan peramban HP)
 // kop.wa (owner 26 Nov 2026, QR satu pintu): nomor WhatsApp toko untuk QR struk — kosong = QR berisi kunci nota saja (seperti dulu); tidak dicetak sebagai tulisan
 export const ST_ATUR_BAWAAN = { kop: { nama: 'Toko Beras M.IQBAL', alamat: '', telp: '', wa: '' }, kaki: 'Terima kasih 🙏', kertas: 58,
-  sertakan: { logo: true, rincian: true, bon: true, kaki: true, pelayan: true }, oto: { cetak: 'tidak', wa: 'tidak' }, perOrang: {} };
+  sertakan: { logo: true, rincian: true, bon: true, kaki: true, pelayan: true }, oto: { cetak: 'tidak', wa: 'tidak', bukti: 'ya' }, perOrang: {} };
 
 const salin = (o) => JSON.parse(JSON.stringify(o));
 /** Setelan struk: bawaan ditimpa yang tersimpan (aturanToko/struk). */
@@ -42,7 +43,7 @@ export function stAtur() {
   if (d.kaki !== undefined && d.kaki !== null) B.kaki = String(d.kaki);
   if (ST_KOLOM[d.kertas]) B.kertas = Number(d.kertas);
   if (d.sertakan) Object.keys(B.sertakan).forEach((k) => { if (typeof d.sertakan[k] === 'boolean') B.sertakan[k] = d.sertakan[k]; });
-  if (d.oto) { if (ST_OTO_CETAK.some((x) => x[0] === d.oto.cetak)) B.oto.cetak = d.oto.cetak; if (ST_OTO_WA.some((x) => x[0] === d.oto.wa)) B.oto.wa = d.oto.wa; }
+  if (d.oto) { if (ST_OTO_CETAK.some((x) => x[0] === d.oto.cetak)) B.oto.cetak = d.oto.cetak; if (ST_OTO_WA.some((x) => x[0] === d.oto.wa)) B.oto.wa = d.oto.wa; if (ST_OTO_BUKTI.some((x) => x[0] === d.oto.bukti)) B.oto.bukti = d.oto.bukti; }
   if (d.perOrang) Object.keys(d.perOrang).forEach((k) => { if (ST_PILIHAN_ORANG.some((x) => x[0] === d.perOrang[k]) && d.perOrang[k] !== 'ikut') B.perOrang[k] = d.perOrang[k]; });
   return B;
 }
@@ -54,14 +55,16 @@ export function susunAturStruk(isi, w) {
   const oto = a.oto || {};
   if (!ST_OTO_CETAK.some((x) => x[0] === oto.cetak)) return { tolak: 'Pilihan cetak otomatis tidak dikenal' };
   if (!ST_OTO_WA.some((x) => x[0] === oto.wa)) return { tolak: 'Pilihan WhatsApp otomatis tidak dikenal' };
+  const bukti = oto.bukti === undefined ? stAtur().oto.bukti : oto.bukti;   // pemanggil yang tidak menyebutnya tidak mengubah pilihan owner
+  if (!ST_OTO_BUKTI.some((x) => x[0] === bukti)) return { tolak: 'Pilihan bukti bayar bon otomatis tidak dikenal' };
   const perOrang = {}; Object.keys(a.perOrang || {}).forEach((k) => { const v = a.perOrang[k]; if (ST_PILIHAN_ORANG.some((x) => x[0] === v) && v !== 'ikut' && kunciPelanggan(k)) perOrang[kunciPelanggan(k)] = v; });
   const sertakan = {}; Object.keys(ST_ATUR_BAWAAN.sertakan).forEach((k) => { sertakan[k] = a.sertakan && typeof a.sertakan[k] === 'boolean' ? a.sertakan[k] : ST_ATUR_BAWAAN.sertakan[k]; });
   // nomor WA toko disimpan dalam bentuk wa.me (62…) supaya QR, tablet, dan layar membaca angka yang sama; salah ketik ditolak, bukan disimpan diam-diam
   const waKetik = String(kop.wa || '').trim(); const wa = waKetik ? tkWaNomor(waKetik) : '';
   if (waKetik && !wa) return { tolak: 'Nomor WhatsApp toko "' + waKetik.slice(0, 20) + '" tidak dikenali — tulis seperti 0858… atau 62858…, atau kosongkan' };
   const data = { id: 'struk', tanggal: w.tanggal, jam: w.jam, kop: { nama: nama.slice(0, 40), alamat: String(kop.alamat || '').trim().slice(0, 80), telp: String(kop.telp || '').trim().slice(0, 30), wa },
-    kaki: String(a.kaki || '').trim().slice(0, 80), kertas, sertakan, oto: { cetak: oto.cetak, wa: oto.wa }, perOrang };
-  return { dokumen: [{ koleksi: 'aturanToko', data }], patch: { lembar: 'struk', aturStruk: null, kabar: 'Setelan struk tersimpan — kop, kertas ' + kertas + ' mm, cetak otomatis: ' + oto.cetak + ', WhatsApp otomatis: ' + oto.wa, kabarAwas: false } };
+    kaki: String(a.kaki || '').trim().slice(0, 80), kertas, sertakan, oto: { cetak: oto.cetak, wa: oto.wa, bukti }, perOrang };
+  return { dokumen: [{ koleksi: 'aturanToko', data }], patch: { lembar: 'struk', aturStruk: null, kabar: 'Setelan struk tersimpan — kop, kertas ' + kertas + ' mm, cetak otomatis: ' + oto.cetak + ', WhatsApp otomatis: ' + oto.wa + ', bukti bayar bon otomatis: ' + bukti, kabarAwas: false } };
 }
 
 // ---------- nota ----------
@@ -472,6 +475,13 @@ export function putusOto(atur, nota) {
   const cetak = A.oto.cetak === 'semua' || (A.oto.cetak === 'tunai' && nota.cara === 'Tunai');
   const wa = A.oto.wa === 'semua' || (A.oto.wa === 'bon' && nota.cara === 'Kredit');
   return { cetak, wa, teks: cetak && wa ? 'cetak + WA' : cetak ? 'cetak' : wa ? 'WA' : 'tidak' };
+}
+/** Bukti bayar BON dicetak sendiri sesudah pembayaran dicatat? Setelan toko (owner 25 Des 2026); tombol "Cetak bukti" di pita tetap ada apa pun pilihannya. */
+export const buktiOto = () => stAtur().oto.bukti !== 'tidak';
+/** Ubah SATU setelan itu dari lembar bayar bon — setelan struk lain ikut apa adanya. */
+export function susunBuktiOto(v, w) {
+  const a = stAtur(); a.oto.bukti = v; const r = susunAturStruk(a, w); if (r.tolak) return r;
+  return { dokumen: r.dokumen, patch: { kabar: v === 'tidak' ? 'Bukti bayar bon TIDAK dicetak sendiri lagi — ketuk "Cetak bukti" kalau pelanggan minta' : 'Bukti bayar bon dicetak sendiri sesudah pembayaran dicatat', kabarAwas: false } };
 }
 /** Catatan satu struk yang keluar (koleksi baru strukKeluar). cara = 'wa' | 'cetak'. */
 export function susunStrukKeluar(nota, cara, w, ket) {
