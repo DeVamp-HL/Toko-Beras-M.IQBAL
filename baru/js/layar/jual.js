@@ -898,7 +898,7 @@ export function pasangLayarJual(akar, opsi) {
     };
   }
   // owner 23–24 Des 2026: LAYAR JUALAN TABLET. Saklar & akunnya diputus app.js (opsi.layarToko); mati / layar sempit / HP owner = tampilan di bawah ini, tidak berubah.
-  const TJ = buatTokoJualan({ S, set, SBN, akun: () => (opsi.akun ? opsi.akun() : null), aksi, opsi, nyala: () => !!(opsi.layarToko && opsi.layarToko()), rak: (tunda) => rakKini(tunda), lampu: (n) => lampu(n), cetak: (kunci) => cetak(ST.notaDari(kunci), ST.stAtur()) });
+  const TJ = buatTokoJualan({ akar, S, set, SBN, akun: () => (opsi.akun ? opsi.akun() : null), aksi, opsi, nyala: () => !!(opsi.layarToko && opsi.layarToko()), rak: (tunda) => rakKini(tunda), lampu: (n) => lampu(n), cetak: (kunci) => cetak(ST.notaDari(kunci), ST.stAtur()) });
   Object.assign(aksi, TJ.aksi);
   delegasi(akar, aksi);
 
@@ -1902,6 +1902,6 @@ export function pasangLayarJual(akar, opsi) {
   // putaran 23c: keranjang tidak terbawa ke akun berikutnya — app.js menanyakannya saat Keluar lalu melupakannya
   // layar toko: datang lagi ke Jual = tampilan toko (sesudah riwayat / retur di tampilan lama); pergi = dock & bilah samping kembali
   const tampilkan = (ya) => { const tadi = _tampil; _tampil = !!ya; if (!_tampil) document.body.classList.remove('toko-nyala'); else if (!tadi && TJ.bisa()) { if (S().tjLama) set({ tjLama: false, jalur: 'sering' }); _kotor = true; } if (_tampil && !tadi && (_kotor || !akar.firstElementChild)) { _kotor = false; segera(gambarGulir); } };
-  return { keadaan: K, gambar, gambarGulir, layarToko: () => TJ.bisa(), tampilkan, belumDisimpan: () => L.barisBelumDisimpan(K.baca()), adaIsianLain: () => L.adaIsianLain(K.baca()), pulihkanKeranjang, pindai, tempel,
+  return { keadaan: K, gambar, gambarGulir, layarToko: () => TJ.bisa(), tampilkan, belumDisimpan: () => L.barisBelumDisimpan(K.baca()), adaIsianLain: () => L.adaIsianLain(K.baca()) || !!(TJ.adaIsi && TJ.adaIsi()), pulihkanKeranjang, pindai, tempel,
     lupakanOrang: () => { lupakanSimpanan(); K.setel((s) => L.keadaanOrangBerikutnya(s)); } };   // owner 7 Okt: simpanan keranjang ikut dilupakan saat ganti orang
 }

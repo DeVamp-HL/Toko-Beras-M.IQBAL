@@ -27,7 +27,9 @@ import bundel_baru, uji_wadah_bernama, uji_cache_chip_literan as C, uji_rak_inkr
 
 TJ = 'baru/js/layar/toko-jualan.js'; TL = 'baru/js/layar/toko-jualan-logika.js'; TG = 'baru/js/layar/toko-gambar.js'; SL = 'baru/js/layar/sistem-logika.js'; BC = 'baru/js/layar/banding-catat-logika.js'
 JL = 'baru/js/layar/jual.js'; APP = 'baru/js/app.js'; MN = 'baru/js/layar/menu.js'; HTML = 'baru/index.html'; CSS = 'baru/css/toko-jualan.css'
-BERKAS = [TJ, TL, TG, SL, BC, JL, APP, MN, HTML, CSS]
+KJ = 'baru/js/layar/toko-kerja.js'; KL = 'baru/js/layar/toko-kerja-logika.js'   # owner 25 Des 2026: Meja uang & Gudang bergambar (isinya diuji uji_toko_kerja.py)
+BERKAS = [TJ, TL, TG, SL, BC, JL, APP, MN, HTML, CSS, KJ, KL]
+PENDUKUNG = ['baru/js/layar/tablet-logika.js', 'baru/js/layar/tutup-tablet-logika.js', 'baru/js/layar/masuk-tablet-logika.js']   # mesin yang dipanggil toko-kerja.js, belum ada di bundel dasar
 
 # new Date() tanpa isi di jsc = jam sungguhan → ikut jam yang dikunci (batas menit batal nota, jawaban owner hari ini)
 JAM_KUNCI = "Date = (function (D) { var K = class extends D { constructor() { if (arguments.length) super(...arguments); else super(D.now()); } }; K.now = function () { return __KINI; }; return K; })(Date);\n"
@@ -114,7 +116,7 @@ var blok = async function (nama, f) { try { await f(); } catch (e) { cek(nama + 
     K('tjAmbil', 'literan|IR64 Apex'); K('tjJumlah', 1); K('tjNama'); K('tjOrangLain'); tulis('IBU COBA'); K('tjPakaiNama'); cek('N6 nama baru untuk nota tunai: kembali ke uang, bukan ke halaman utang', judul() === 'Pembeli kasih uang berapa?' && !!S_().pelanggan, [judul(), S_().pelanggan]);
     K('tjNama'); K('tjKe', 'uang'); cek('N7 ganti nama lalu mundur = tanpa nama', !S_().pelanggan && judul() === 'Pembeli kasih uang berapa?'); K('tjNgutang'); cek('N8 ngutang tetap ke halaman ngutang', judul() === 'Siapa yang ngutang?', judul()); bersih();
     var T = tjSusun(susunRak(S_()), aturWadah().daftar, tjLaku(S_().sekarang)); var hs = tjBulat(0.5 * tjCari(T, 'karung|NG|50').harga); cek('N9 ketik harga setengah karung → ditebak', tjTebak(T, hs).some(function (c) { return c.x.id === 'karung|NG|50' && c.q === 0.5; }), [hs, tjTebak(T, hs).map(function (c) { return [c.x.id, c.q]; })]);
-    K('tjPergi', 'meja'); cek('N10 Kabari owner membuka obrolan, bukan Menu', /data-lonceng="obrolan"/.test(html())); K('tjPergi', 'jual'); pulih();
+    K('tjPergi', 'meja'); K('tkMeja', 'kabari'); cek('N10 Kabari owner: pesan cepat & pintu ke obrolan', adaTombol('tkKabar', 'Beras mau habis') && /data-lonceng="obrolan"/.test(html())); K('tjKe', 'meja'); K('tjPergi', 'jual'); pulih();
   });
   await blok('Y karyawan giliran', async function () {
     _akun = { jenis: 'aktif', peran: 'karyawan', nama: 'Jaga Pagi', uid: 'uid-uji-c', operatorId: 'o3' }; potretkan(); var n0 = jumlahNota(); K('tjAmbil', 'literan|IR64 Apex'); K('tjJumlah', 2); K('tjPas'); await K('tjSelesai');
@@ -124,6 +126,7 @@ var blok = async function (nama, f) { try { await f(); } catch (e) { cek(nama + 
   await blok('D ketik harga', async function () {
     var T = tjSusun(susunRak(S_()), aturWadah().daftar, tjLaku(S_().sekarang)); var a = tjTebak(T, 144000); cek('D1 144.000 → Kembang 5 kg × 2', a.length >= 1 && a[0].x.id === 'kemasan|Kembang|5' && a[0].q === 2, a.map(function (c) { return [c.x.id, c.q]; }));
     cek('D2 tiap tebakan harganya persis & stoknya cukup, tidak ada yang habis', [36000, 60000, 72000, 650000, 144000, 6000].every(function (n) { return tjTebak(T, n).every(function (c) { return tjBulat(c.x.harga * c.q) === n && c.q <= c.x.sisa && !c.x.habis; }); }));
+    K('tjKetik'); '100000'.split('').forEach(function (k) { K('tjTuts', k); }); K('tjPakaiHarga'); cek('D2b papan harga di tebakan = harga seliter seperti di depan toko, jumlahnya di tulisan', !/>[\d,½]+ L</.test(html()) && (!tjTebak(T, 60000).length || (function () { K('tjKetik'); '60000'.split('').forEach(function (k) { K('tjTuts', k); }); K('tjPakaiHarga'); return />12\.000</.test(html()) && /5 liter/.test(teks()); })()), teks()); K('tjKe', 'beras');
     K('tjKetik'); '7'.split('').forEach(function (k) { K('tjTuts', k); }); K('tjPakaiHarga'); cek('D3 harga yang tidak ada: dibilang tidak ada, ada jalan pilih dari toko', /Tidak ada beras yang pas Rp7/.test(judul()) && adaTombol('tjKe', 'beras'), judul());
     K('tjKetik'); ['1', '4', '4', '000'].forEach(function (k) { K('tjTuts', k); }); K('tjPakaiHarga'); K('tjCalon', 'kemasan|Kembang|5#2'); cek('D4 tebakan diketuk → langsung ke uang', judul() === 'Pembeli kasih uang berapa?' && S_().keranjang[0].trx.jumlahUnit === 2); bersih();
   });
@@ -165,7 +168,7 @@ var blok = async function (nama, f) { try { await f(); } catch (e) { cek(nama + 
     await jualSatu(); trx = S_().notaTerakhir.trxId; K('tjTanyaBatalNota'); await K('tjBatalNota', 'ya'); cek('H5 batasnya lewat tepat sebelum diketuk: yang dilaporkan keadaan notanya (cuma ditanyakan), uang tidak disuruh dikembalikan', !batal() && judul() === 'Sudah ditanyakan' && !/Kembalikan uangnya/.test(teks()), teks()); K('tjUlang');
   });
   await blok('I dua tampilan', async function () {
-    K('tjAmbil', 'literan|IR64 Apex'); K('tjJumlah', 2); K('tjPergi', 'meja'); cek('I1 Meja uang: enam pekerjaan', ['bayarUtang', 'laci', 'nota', 'balikin', 'tutup'].every(function (v) { return adaTombol('tjBuka', v); }) && /data-lonceng="obrolan"[^>]*>[\s\S]*?<strong>Kabari owner/.test(html())); K('tjBuka', 'nota'); cek('I2 Nota tadi → tampilan lama, belanjaan tetap', !/class="tj /.test(html()) && S_().keranjang.length === 1 && /data-aksi="tjKembali"/.test(html())); K('tjKembali');
+    K('tjAmbil', 'literan|IR64 Apex'); K('tjJumlah', 2); K('tjPergi', 'meja'); cek('I1 Meja uang: enam pekerjaan', ['bayarUtang', 'laci', 'nota', 'balikin', 'kabari', 'tutup'].every(function (v) { return adaTombol('tkMeja', v); })); K('tkMeja', 'lain'); K('tkLama', 'jual'); cek('I2 Kerjaan lain → tampilan lama, belanjaan tetap', !/class="tj /.test(html()) && S_().keranjang.length === 1 && /data-aksi="tjKembali"/.test(html())); K('tjKembali');
     cek('I3 kembali ke layar toko dengan belanjaan yang sama', /class="tj /.test(html()) && S_().keranjang.length === 1); bersih(); _nyala = false; L_.keadaan.setel({}); cek('I4 saklar mati: tampilan lama, tanpa tombol ke layar toko', !/class="tj /.test(html()) && !/tjKembali/.test(html())); _nyala = true; __lebar.matches = false; L_.keadaan.setel({}); cek('I5 layar sempit / berdiri: tampilan lama', !/class="tj /.test(html())); __lebar.matches = true; L_.keadaan.setel({});
     K('tjPergi', 'gudang'); cek('I6 Gudang: kotak yang habis bertanda ISI!', judul() === 'Isi wadah yang mana?' && /ISI!/.test(html()));
     cek('I7 saklar bawaan mati; nyala hanya sesudah owner menyetel', ssLayarToko() === false && (function () { var r = susunLayarToko(true, Wt()); terapkanKeCache(r.dokumen); return ssLayarToko() === true; })() && (function () { terapkanKeCache(susunLayarToko(false, Wt()).dokumen); return ssLayarToko() === false; })());
@@ -182,32 +185,33 @@ def baca_semua(): return {p: open(os.path.join(AKAR, p), encoding='utf-8').read(
 
 def sendiri(teks):
     """Modul dalam lingkupnya sendiri (nama pribadinya boleh sama dengan modul lain); yang diekspor jadi global."""
-    n = re.findall(r'^export\s+(?:const|let|function)\s+(\w+)', teks, flags=re.M)
+    n = re.findall(r'^export\s+(?:async\s+)?(?:const|let|function)\s+(\w+)', teks, flags=re.M)
     return '\nvar %s; (function () {\n%s\n%s\n})();\n' % (', '.join('__x_' + x for x in n), bundel_baru.polos(teks), ' '.join('__x_%s = %s;' % (x, x) for x in n)) + ' '.join('var %s = __x_%s;' % (x, x) for x in n) + '\n'
 
 
-def susun(t):
+def susun(t, skenario=None):
     """Bundel layar Jual tiruan (uji_cache_chip_literan) + layar toko ASLI. Isi berkas dari t (kontrol mengubahnya di sana, bukan di disk)."""
     js, lay, _ = C.bundel()
     for p in (SL, BC):   # belum ada di bundel dasar
         assert '// ===== ' + p + ' =====' not in js, p + ' sudah dibundel: kontrol tidak akan sampai'
         js += '\n// ===== ' + p + ' =====\n' + bundel_baru.polos(t[p])
-    js += ''.join(sendiri(t[p]) for p in (TG, TL))
-    asli = open(os.path.join(AKAR, TJ), encoding='utf-8').read(); badan = C.bungkus(TJ, 'buatTokoJualan', '')
-    if t[TJ] != asli:   # C.bungkus membaca disk → badan modulnya diganti salinan yang dirusak
-        polos = lambda x: bundel_baru.polos(re.sub(r"^import\s[^;]*;.*$", '', x, flags=re.M))
-        assert polos(asli) in badan; badan = badan.replace(polos(asli), polos(t[TJ]))
+    js += ''.join(sendiri(open(os.path.join(AKAR, p), encoding='utf-8').read()) for p in PENDUKUNG) + ''.join(sendiri(t[p]) for p in (TG, TL, KL))
+    polos = lambda x: bundel_baru.polos(re.sub(r"^import\s[^;]*;.*$", '', x, flags=re.M)); badan = ''
+    for p, nama in ((KJ, 'buatTokoKerja'), (TJ, 'buatTokoJualan')):
+        asli = open(os.path.join(AKAR, p), encoding='utf-8').read(); b = C.bungkus(p, nama, '')
+        if t[p] != asli:   # C.bungkus membaca disk → badan modulnya diganti salinan yang dirusak
+            assert polos(asli) in b; b = b.replace(polos(asli), polos(t[p]))
+        badan += b
     lay = re.sub(r"var buatTokoJualan = function \(\) \{.*\};\n", '', lay)   # tiruannya dilepas: yang asli dipakai
     asliJ = open(os.path.join(AKAR, JL), encoding='utf-8').read()
     if t[JL] != asliJ:
-        polos = lambda x: bundel_baru.polos(re.sub(r"^import\s[^;]*;.*$", '', x, flags=re.M))
         assert polos(asliJ) in lay; lay = lay.replace(polos(asliJ), polos(t[JL]))
     lay = badan + lay
     lay = lay.replace("var bukanOwner = function () { return false; };", "var bukanOwner = function (a) { return !!a && a.jenis !== 'owner'; };")
     for lama, baru in (("var bolehMintaOwner = function () { return ''; };", "var bolehMintaOwner = function () { return { boleh: true, kalimat: '' }; };"), ("var hakAkun = function () { return ''; };", "var hakAkun = function () { return 'owner'; };")):
         assert lama in lay, lama; lay = lay.replace(lama, baru)
     lay = lay.replace("var setTimeout = function () { return 0; };", "var setTimeout = function (f, ms) { if (!ms) Promise.resolve().then(f); return 0; };")
-    return ("var __lebar = { matches: true }; var matchMedia = function () { return __lebar; };\n" + RI.JAM_TETAP + JAM_KUNCI + js + C.PROKSI + lay + '\nvar KOTAK = ' + json.dumps(RI.KOTAK) + ';\n' + SKENARIO)
+    return ("var __lebar = { matches: true }; var matchMedia = function () { return __lebar; };\n" + RI.JAM_TETAP + JAM_KUNCI + js + C.PROKSI + lay + '\nvar KOTAK = ' + json.dumps(RI.KOTAK) + ';\n' + (skenario or SKENARIO))
 
 
 def periksa_statis(t):
@@ -244,7 +248,7 @@ MUTASI = [
     ('urutan laku terbalik', TL, "b.laku.baru - a.laku.baru ||", "a.laku.baru - b.laku.baru ||"),
     ('barang ke-12 hilang di halaman lain', TL, "awal += TJ_DEPAN;", "awal += TJ_DEPAN + 1;"),
     ('uang kurang tetap dicatat', TJ, "if (terima() < T.perlu) { ke('uangKurang'); return; }", ""),
-    ('lembaran hilang sesudah uang kurang', TJ, "  const ke = (layar, isi) => set({ tj: Object.assign({}, tj(), { layar }, isi || {}),", "  const ke = (layar, isi) => set({ uang: 0, tj: Object.assign({}, tj(), { layar }, isi || {}),"),
+    ('lembaran hilang sesudah uang kurang', TJ, "  const ke = (layar, isi) => set({ tj: Object.assign({}, tj(), { layar, dari: tj().layar === 'kabar' ? tj().dari : tj().layar }, isi || {}),", "  const ke = (layar, isi) => set({ uang: 0, tj: Object.assign({}, tj(), { layar, dari: tj().layar === 'kabar' ? tj().dari : tj().layar }, isi || {}),"),
     ('belum tercatat dilaporkan tercatat', TJ, "if (n && n.trxId && n.trxId !== lama) {", "if (true) {"),
     ('tebakan dari harga yang mirip saja', TL, "if (tjBulat(x.harga * q) !== h || x.habis", "if (Math.abs(tjBulat(x.harga * q) - h) > 5000 || x.habis"),
     ('tebakan melebihi stok', TL, " || q > x.sisa + 1e-9) return;", ") return;"),

@@ -1137,6 +1137,7 @@ baru/
   js/layar/jual.js          gambar & ketukan
   js/layar/toko-jualan.js, toko-jualan-logika.js, toko-gambar.js, css/toko-jualan.css   layar Jualan tablet bergambar ("layar = toko", owner 24 Des 2026): pembungkus
                         layar Jual — halaman & ketukan, hitungan tanpa DOM, gambar SVG; mesin nota tetap jual.js + jual-logika.js. Saklar owner, bawaan mati
+  js/layar/toko-kerja.js, toko-kerja-logika.js   Meja uang & Gudang bergambar (owner 25 Des 2026): halaman kerja di atas mesin layar lama; dipasang toko-jualan.js
   js/layar/wadah-panel.js   panel isi ulang wadah bersama Jual & Stok (takar demi takar sejak putaran 8; 39: tiga ketukan, kepala buku, pita tandai; 3c: blok sisa buku)
   js/layar/sisa-buku-logika.js   sisa buku karung (< 1 karung) → taruh di belakang wadah / tuang ke wadah literan, lalu bisa diarsipkan (owner 8 Des 2026, 3c), tanpa DOM
   js/layar/stok-logika.js, stok-catat-logika.js (ST1/ST3), stok-adukan-logika.js (ST2), stok-karantina-logika.js, stok-kantong-logika.js (ST4), stok-tempat-logika.js (ST5), stok-hpp-logika.js (ST6)   logika Stok tanpa DOM
@@ -5690,14 +5691,33 @@ tetap; `karyawan` TIDAK diganti (nama golongan). Tidak ada hak yang bertambah at
 - **Uji:** `uji_batas_penjaga.py` (jalur kirim asli + model rules; `--kontrol`), `periksa_rules.py` ★BT1–41, `uji_rules_emulator.py` bagian V34 (runner),
   `uji_faktur.py` & `uji_bon_eceran.py` (batas orang baru).
 
+## Meja uang & Gudang bergambar (owner 25 Des 2026: "layar bergambar tidak didesain penuh, hanya layar jualan saja"; cabang `fitur/layar-toko-penuh`)
+- **Isi:** Gudang = isi wadah (satu ketukan karung = satu serok), barang datang, bongkar karung. Meja uang = bayar utang, ambil uang laci, nota tadi, balikin / tukar beras,
+  kabari owner, tutup toko, dan Kerjaan lain (pintu ke tampilan lama). Saklarnya sama dengan layar Jualan.
+- **Tidak ada mesin catat baru:** `toko-kerja.js` memanggil `susunTakarWadah`, `mtSusunSimpan`, `susunSimpanAdukan`, `susunBayarBon`, `tpSusunLangsung` / `tpSusunMinta`, `susunRetur`,
+  `wbSusunCek`, `hlSusunKirim`, `tpSusunPesan`. Satu jalan menulis (`kirim`): gagal = halaman merah dan drafnya tetap ada. Draf = `tj.k`, tidak disimpan ke perangkat.
+- **Pertanyaan mesin** (`perluYakin`) jadi halaman "Sudah benar?" dengan dua tombol; suruhan "ketuk sekali lagi" dibuang dari kalimatnya (`tkjTanpaKetuk`).
+- **Isi wadah:** berhenti di wadah penuh dan di karung habis (karung baru tidak pernah terbuka sendiri: dipilih lewat "Ambil karung lain"). Wadah yang belum ditandai owner
+  tidak bisa diisi dari tablet (menandai isi = hak owner) → tombol Kabari owner.
+- **Barang datang:** harga per kilo ditulis dari nota (keputusan 22 Nov). Mulai Rp100.000 ditanya "harga sekarung?" lalu dibagi sendiri; beda ≥ 15 % dari harga terakhir ditanya TANPA menyebut
+  harga lamanya (rupiah beli ditutup untuk tablet). Sesudah tercatat diajak memotret nota (panel foto yang sama).
+- **Bongkar karung:** beras yang belum dibungkus lebih dari batas susut (15 %) tidak dianggap hilang: dibungkus lagi atau kembali ke karungnya.
+- **Bayar utang:** yang dicatat paling banyak utangnya, selebihnya kembalian; bukti & halaman cek bon lewat layar Pelanggan (`buktiDariToko`).
+- **Tukar beras** sekarang diselesaikan di layar Jualan (dulu pindah ke tampilan lama): satu nota, beras yang lebih murah = uang dikasih ke pembeli.
+- **Tutup toko:** hitung buta tetap; cek wadah = gambar isi menurut catatan, yang beda diketuk (dicatat "lupa isi ulang"), sisanya "sesuai".
+- **Uji:** `uji_toko_kerja.py` (layar asli diketuk di jsc, gerbang hak asli, tiap kiriman lewat penjaga kiriman; `--kontrol` 43 kerusakan).
+- **Dibetulkan waktu periksa ulang (25 Des):** karung baru merek yang karungnya masih terbuka di wadah itu tidak ditawarkan (bukunya satu, serokannya terhitung dari karung lama);
+  isian setengah jalan ikut ditanya waktu ganti orang (`adaIsi`) dan tidak hilang karena barcode ter-scan; jawaban owner (uang laci, batal nota) punya tanda di kepala Jualan &
+  Meja uang, sekali dibuka diingat perangkat; kuli / pemasok yang sudah dicatat hari itu ditanya sebelum dicatat lagi; permintaan hitung ulang owner terbaca di Tutup toko.
+
 ## Layar Jualan tablet bergambar (owner 23–24 Des 2026: "layar = toko"; cabang `fitur/layar-jualan-tablet`)
 - **Kenapa:** tampilan tablet lama terlalu rumit untuk orang yang jaga. Layar ini satu pertanyaan per halaman, tombol besar bergambar, dan harus bisa diselesaikan
   sendiri waktu owner tidak di toko: setiap halaman punya jalan yang bisa ditempuh yang jaga; "tanya owner" = kabar, bukan panggilan.
 - **Menyalakan:** Menu › Toko ini › Peran & persetujuan › tab Orang di tablet › **Layar Jualan bergambar** (`aturanToko/peran.layarToko`, bawaan **mati**). Hanya untuk akun aktif
   bukan-owner di layar mendatar (lebar ≥ 900, tinggi PERANGKAT ≥ 540 supaya papan ketik Android tidak mengganti layar); layar lain dan akun owner tetap memakai tampilan Jual lama.
 - **Pembungkus, bukan mesin kedua:** `toko-jualan.js` memanggil `masukkan`, `hitungTagihan`, `terapkanNego`, `gantiPelanggan`, `parkir`, `catatNota`, `mintaKredit`, `bnYa`
-  milik layar Jual. Keadaannya satu kunci `tj` di keadaan Jual, jadi belanjaan sama di dua tampilan. Pekerjaan yang belum punya halaman (Nota tadi, Balikin beras) membuka
-  tampilan lama. Ambil uang laci & Tutup toko langsung ke kartunya di Menu, Kabari owner membuka obrolan lonceng. Di semua layar lain ada tombol besar
+  milik layar Jual. Keadaannya satu kunci `tj` di keadaan Jual, jadi belanjaan sama di dua tampilan. Meja uang & Gudang punya halaman
+  sendiri sejak 25 Des (bagian berikutnya); yang belum (pesanan, antar, printer, tugas harian) lewat Meja uang › Kerjaan lain. Di semua layar lain ada tombol besar
   "← Kembali jualan" (`#pulangToko`), tampil hanya saat saklarnya nyala.
 - **Nama pembeli** (tombol di halaman uang): untuk nota tunai / QRIS, supaya harga pelanggan, cap, dan riwayat belanjanya ikut. Boleh dilewati.
 - **Isi toko** (`tjSusun`): delapan kotak depan = urutan Atur wadah owner; tiga karung terbuka = literan tanpa wadah yang paling laku; karung & bungkusan = yang ada stoknya,
