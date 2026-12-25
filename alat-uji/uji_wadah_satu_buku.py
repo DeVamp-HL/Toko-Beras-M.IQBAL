@@ -931,7 +931,7 @@ RUSAK = {
     'panel takar tidak menormalkan merek ke kunci karung belakang': ("return Object.assign({}, x, { merk: wbKunciKB(di, x.merk), merkAsal: x.merk, dari: di }); });", "return x; });"),
     'buka karung di belakang wadah aktif memakai jalur lama (buku tidak pindah)': ("if (di && wbAktif(di) && !wbBukuKhusus(merk)) {", "if (false) {"),
     'berat karung kunci belakang bukan berat merek asalnya': ("function beratKarungBuka(merk) { const asal = wbMerkAsal(merk);", "function beratKarungBuka(merk) { const asal = merk;"),
-    'samakan karung belakang dibatasi satu karung (buku 100 ditolak)': ("const penuh = bwS && bwS.jenis === 'belakang' ? Math.max(beratKarungBuka(merk), wdB2((hitungStokKarungPerMerk()[merk] || {}).sisaKg || 0)) : beratKarungBuka(merk);", "const penuh = beratKarungBuka(merk);"),
+    'samakan karung belakang dibatasi satu karung (buku 100 ditolak)': ("const penuh = bwS && bwS.jenis === 'belakang' ? Math.max(beratKarungBuka(merk), wdB2((ingatStokKarung()[merk] || {}).sisaKg || 0)) : beratKarungBuka(merk);", "const penuh = beratKarungBuka(merk);"),
     # putaran 39c: slot per wadah, hapus karung habis, kembalikan karung berbuku
     'kolam yang ditutup masih dianggap karung di belakang wadah': ("const hidup = Object.keys(perMerk).filter((m) => !tutup(perMerk[m])).map((m) => urut[m] || perMerk[m]);", "const hidup = Object.keys(perMerk).map((m) => urut[m] || perMerk[m]);"),
     'hapus karung yang masih berisi lolos': ("if (k.sisaMentahKg > 0.5) return { tolak: 'Karung ' + nama + ' ' + letak + ' belum habis", "if (false) return { tolak: 'Karung ' + nama + ' ' + letak + ' belum habis"),

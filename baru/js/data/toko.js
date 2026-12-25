@@ -12,7 +12,7 @@ import { kpSampai, kpTenggang, kpNilaiKiriman, kpKalimat, kpPotong, kpBulanDok, 
 // hari & hari tutup aktif (JAM_BATAS_TUTUP) untuk kunciLuarCache — satu aturan jam dengan Tutup hari & cek wadah
 import { hariIniIso, tanggalTutupAktif } from '../inti/format.js';
 // mesin beku, daftarGerakanKas & semuaMerkDikenal dipakai HANYA oleh ingatan di bawah (ingatStokKarung dkk.: hasil mesin diingat per versi cache)
-import { hitungStokKarungPerMerk, hitungStokKemasan, kasPada, hitungNeraca } from '../mesin/beku.js';
+import { hitungStokKarungPerMerk, hitungStokKemasan, hitungStokBahanKemasan, hitungStokBahanLiteran, kasPada, hitungNeraca } from '../mesin/beku.js';
 
 const _cache = {};
 KOLEKSI.forEach((k) => { _cache[k.cache] = []; });
@@ -59,52 +59,72 @@ function ingatanGantiHari() {
 // membaca kedua koleksi itu. Kini ingatan MENCATAT apakah hitungannya membaca cache denyut/jejak (lewat cacheMentah / dokDiCache — satu-satunya pintu ke
 // kedua cache itu): yang tidak membaca tetap berlaku melewati kabar denyut/jejak; yang membaca (mis. kisi perangkat Menu) dihitung ulang. Kabar koleksi lain
 // membuang semuanya seperti dulu. versiCache() tidak berubah artinya (naik untuk SEMUA koleksi).
-const CACHE_DENYUT = { perangkat: 1, log: 1 };
-const KOLEKSI_DENYUT = { perangkatStatus: 1, logAktivitas: 1 };
-let _versiBerat = 0, _versiDenyut = 0, _ingatDalam = 0, _ingatBacaDenyut = false;
-/** Versi isi cache DI LUAR denyut & jejak — rak Jual (yang tidak membaca keduanya) memakainya supaya denyut tidak menyusun ulang seluruh rak. */
-export const versiIsi = () => _versiBerat;
-function naikVersi(namaKoleksi) { _versiCache += 1; if (namaKoleksi && KOLEKSI_DENYUT[namaKoleksi]) _versiDenyut += 1; else _versiBerat += 1; }
-const tandaiBaca = (namaCache) => { if (_ingatDalam > 0 && CACHE_DENYUT[namaCache]) _ingatBacaDenyut = true; };
+// mulus Android paket 4 (kartu Kelancaran CPad 25 Des 2026: 995 "macet", skrip 96%): pola yang sama diperluas ke semua KOLEKSI RINGAN — sering ditulis, hampir tidak
+// ada hitungan yang membacanya (permintaan ke owner, struk keluar, absen jaga, centang rutin, ringkasan cek bon, …). Dulu satu pesan ke owner membuang buku
+// stok, kas, dan rak. Kini tiap ingatan mencatat koleksi ringan MANA yang dibacanya (satu bit per koleksi) dan hanya basi oleh kabar koleksi itu. Pencatatnya
+// ada di pintu _cache sendiri (getter di bawah), jadi tidak ada jalan baca yang terlewat. PENJUALAN ikut dilacak (tiap nota = kabar tersering): hitungan yang tidak
+// membacanya (karung di belakang wadah, setelan, peta merek …) tetap berlaku — tapi ia BUKAN ringan: rak Jual (versiIsi) tetap disusun ulang. Koleksi lain (stok,
+// katalog, setelan, uang …) tetap membuang semuanya. '__tanda' = tanda server (menunggu server / masih salinan perangkat): bukan koleksi, tapi hitungan yang membacanya ikut basi saat tandanya berubah.
+// Menambah koleksi ke daftar ini: pastikan rak Jual tidak membacanya (versiIsi) — dijaga alat-uji/uji_mulus_android_4.py. Paling banyak 30.
+const CACHE_RINGAN = ['perangkat', 'log', 'persetujuan', 'strukKeluar', 'jagaLog', 'rutinCek', 'dokumenCetak', 'cadangan', 'pengingat', 'bonPublik', 'hargaTerbit', 'hargaPasar',
+  'tagih', 'cekGudang', 'kepatuhanCek', 'permintaanAkses', 'aksesAkun', 'fotoTanda', 'dasborPublik', '__tanda'];
+const CACHE_DILACAK = CACHE_RINGAN.concat(['penjualan']);
+const _bitCache = {}; CACHE_DILACAK.forEach((c, i) => { _bitCache[c] = 1 << i; });
+const _bitKoleksi = { __tanda: _bitCache.__tanda }; KOLEKSI.forEach((k) => { if (_bitCache[k.cache]) _bitKoleksi[k.nama] = _bitCache[k.cache]; });
+const _capBit = CACHE_DILACAK.map(() => 0);   // cap kabar terakhir tiap koleksi yang dilacak
+let _versiBerat = 0, _versiIsi = 0, _capRingan = 0, _ingatDalam = 0, _ingatBaca = 0;
+const tandaiBaca = (namaCache) => { if (_ingatDalam > 0) _ingatBaca |= _bitCache[namaCache] || 0; };
+CACHE_DILACAK.forEach((c) => { if (c === '__tanda') return; let isi = _cache[c] || []; Object.defineProperty(_cache, c, { get() { tandaiBaca(c); return isi; }, set(v) { isi = v; }, enumerable: true, configurable: true }); });
+/** Versi isi cache DI LUAR koleksi ringan (denyut, jejak, permintaan ke owner, struk …) — rak Jual tidak membaca satu pun di antaranya, jadi kabarnya tidak menyusun ulang rak. */
+export const versiIsi = () => _versiIsi;
+/** Koleksi ringan? — pekerjaan latar yang tidak bergantung padanya tidak perlu dijadwalkan ulang oleh kabarnya. */
+export const koleksiRingan = (namaKoleksi) => !!_bitKoleksi[namaKoleksi] && namaKoleksi !== 'penjualan';
+function naikVersi(namaKoleksi) { _versiCache += 1; if (!koleksiRingan(namaKoleksi)) _versiIsi += 1; const b = _bitKoleksi[namaKoleksi] || 0; if (!b) { _versiBerat += 1; return; } _capRingan += 1; _capBit[31 - Math.clz32(b)] = _capRingan; }
+/** Ingatan x masih berlaku = tidak satu pun koleksi yang dilacak & dibacanya berkabar sesudah ia dihitung. */
+function ringanSama(x) {
+  if (!x.baca || x.cap === _capRingan) return true;
+  for (let i = 0; i < _capBit.length; i++) if ((x.baca & (1 << i)) && _capBit[i] > x.cap) return false;
+  x.cap = _capRingan; return true;
+}
 export function ingatPerVersi(kunci, f) {
   const I = _ingatan; if (I.mati) return f();
   if (ingatanGantiHari() || I.versi !== _versiBerat) { I.isi = new Map(); I.versi = _versiBerat; }
   const ada = I.isi.get(kunci);
-  if (ada && (!ada.denyut || ada.vd === _versiDenyut)) { if (ada.denyut && _ingatDalam > 0) _ingatBacaDenyut = true; return ada.h; }   // hitungan luar ikut bergantung pada denyut
-  const v = _versiCache; const luar = _ingatBacaDenyut; _ingatBacaDenyut = false; _ingatDalam += 1;
-  let h, denyut = false;
-  try { h = I.beku ? I.beku(f()) : f(); } finally { _ingatDalam -= 1; denyut = _ingatBacaDenyut; _ingatBacaDenyut = luar || denyut; }
-  if (v === _versiCache && I.versi === _versiBerat) I.isi.set(kunci, { h, denyut, vd: _versiDenyut });
+  if (ada && ringanSama(ada)) { if (_ingatDalam > 0) _ingatBaca |= ada.baca; return ada.h; }   // hitungan luar ikut bergantung pada koleksi ringan yang dibaca hitungan dalam
+  const v = _versiCache; const luar = _ingatBaca; _ingatBaca = 0; _ingatDalam += 1;
+  let h, baca = 0;
+  try { h = I.beku ? I.beku(f()) : f(); } finally { _ingatDalam -= 1; baca = _ingatBaca; _ingatBaca = luar | baca; }
+  if (v === _versiCache && I.versi === _versiBerat) I.isi.set(kunci, { h, baca, cap: _capRingan });
   return h;
 }
 /** Khusus alat uji: { mati: true } = hitung ulang tiap panggilan (pembanding); { beku: fn } = tiap hasil ingatan dilewatkan fn (pembeku). */
 export function setelIngatan(o) { _ingatan.mati = !!(o && o.mati); _ingatan.beku = (o && o.beku) || null; _ingatan.isi = new Map(); _ingatan.versi = -1; }
-/** Khusus alat uji: kunci yang sedang diingat + apakah hitungannya membaca cache denyut/jejak (uji_mulus_android_3.py). */
-export function isiIngatan() { const o = {}; _ingatan.isi.forEach((x, k) => { o[k] = { denyut: !!x.denyut }; }); return o; }
+/** Khusus alat uji: kunci yang sedang diingat + koleksi ringan (nama cache) yang dibaca hitungannya; denyut = membaca denyut/jejak (uji_mulus_android_3.py & _4.py). */
+export function isiIngatan() { const o = {}; _ingatan.isi.forEach((x, k) => { o[k] = { denyut: !!(x.baca & (_bitCache.perangkat | _bitCache.log)), baca: CACHE_DILACAK.filter((c) => x.baca & _bitCache[c]) }; }); return o; }
 /** Khusus alat uji: f dihitung TANPA ingatan (pembanding hitung ulang penuh); ingatan yang sudah ada tidak disentuh. */
 export function tanpaIngatan(f) { const m = _ingatan.mati; _ingatan.mati = true; try { return f(); } finally { _ingatan.mati = m; } }
 export function setelSumber(jenis, keterangan) { naikVersi(null); _sumber.jenis = jenis; _sumber.keterangan = keterangan || ''; _pendengar.forEach((f) => f('__sumber__')); }
 export function sumberData() { return Object.assign({}, _sumber); }
 export function dengarkan(f) { _pendengar.add(f); return () => _pendengar.delete(f); }
-export function cacheMentah(nama) { tandaiBaca(nama); return _cache[nama] || []; }
+export function cacheMentah(nama) { return _cache[nama] || []; }
 /** Dokumen satu koleksi (nama koleksi Firestore) menurut cache — dipakai penulis pusat untuk membedakan create dari update (putaran 23). */
-export function dokDiCache(koleksi, id) { const k = KOLEKSI.find((x) => x.nama === koleksi); if (k) tandaiBaca(k.cache); return k ? (_cache[k.cache] || []).find((d) => String(d.id) === String(id)) || null : null; }
+export function dokDiCache(koleksi, id) { const k = KOLEKSI.find((x) => x.nama === koleksi); return k ? (_cache[k.cache] || []).find((d) => String(d.id) === String(id)) || null : null; }
 // §8 no. 4 (tutup buku bertahap): dokumen yang masih MENUNGGU SERVER di perangkat ini — Firestore sudah menaruh tulisannya di cache (hasPendingWrites), server
 // belum mengaku (bisa saja nanti ditolak lalu dibuang). Diisi pendengar firebase.js per koleksi (nama Firestore); simulasi cadangan = selalu kosong.
 const _tertunda = {};
-export function setelTertunda(koleksi, ids) { _tertunda[koleksi] = (ids || []).map(String); }
-export function dokTertunda(koleksi, id) { const s = _tertunda[koleksi]; return !!s && s.indexOf(String(id)) >= 0; }
+export function setelTertunda(koleksi, ids) { const b = (ids || []).map(String); if ((_tertunda[koleksi] || []).join('|') !== b.join('|')) naikVersi('__tanda'); _tertunda[koleksi] = b; }
+export function dokTertunda(koleksi, id) { tandaiBaca('__tanda'); const s = _tertunda[koleksi]; return !!s && s.indexOf(String(id)) >= 0; }
 // Putaran 3 AAL4: koleksi yang jawaban terakhirnya dari SALINAN PERANGKAT (Firestore fromCache, belum dijawab server) — tutup buku tidak dilanjutkan / dibatalkan
 // dari data yang bisa basi. Diisi pendengar firebase.js per koleksi (nama Firestore); simulasi cadangan = selalu kosong.
 // (nama sengaja beda dari _dariCache firebase.js — uji jsc membundel keduanya dalam satu lingkup)
 const _salinanPerangkat = {};
-export function setelDariCache(koleksi, ya) { _salinanPerangkat[koleksi] = !!ya; }
-export function koleksiDariCache(koleksi) { return !!_salinanPerangkat[koleksi]; }
+export function setelDariCache(koleksi, ya) { if (!!_salinanPerangkat[koleksi] !== !!ya) naikVersi('__tanda'); _salinanPerangkat[koleksi] = !!ya; }
+export function koleksiDariCache(koleksi) { tandaiBaca('__tanda'); return !!_salinanPerangkat[koleksi]; }
 // Putaran 3 AAL5: HAPUS yang masih menunggu server di perangkat ini. Firestore langsung membuang dokumennya dari cache, jadi tanda per dokumen (hasPendingWrites,
 // setelTertunda) tidak pernah melihatnya. Diisi tulisBerkas firebase.js per kiriman sampai server mengaku / menolak; simulasi cadangan = selalu kosong.
 const _hapusTertunda = {};
-export function setelHapusTertunda(idKiriman, hapus) { if (hapus && hapus.length) _hapusTertunda[idKiriman] = hapus.map((x) => ({ koleksi: x.koleksi, id: String(x.id) })); else delete _hapusTertunda[idKiriman]; }
-export function hapusTertunda(koleksi) { return Object.keys(_hapusTertunda).reduce((n, k) => n + _hapusTertunda[k].filter((x) => x.koleksi === koleksi).length, 0); }
+export function setelHapusTertunda(idKiriman, hapus) { naikVersi('__tanda'); if (hapus && hapus.length) _hapusTertunda[idKiriman] = hapus.map((x) => ({ koleksi: x.koleksi, id: String(x.id) })); else delete _hapusTertunda[idKiriman]; }
+export function hapusTertunda(koleksi) { tandaiBaca('__tanda'); return Object.keys(_hapusTertunda).reduce((n, k) => n + _hapusTertunda[k].filter((x) => x.koleksi === koleksi).length, 0); }
 
 // ---- batas data untuk mesin beku (nama & bentuk = index.html) ----
 // TUTUP BUKU BERTAHAP (rancangan Okt 2026): saldo pembuka tahun yang berita acaranya BELUM terkunci ('berjalan' = kiriman pembuka belum semua masuk;
@@ -165,6 +185,11 @@ export function piutangPemasokPada(sampai) {
 }
 export function ambilBiayaBulanan() { return _cache.bulanan; }
 export function ambilPenjualanSemua() { return _cache.penjualan; }
+/** Semua baris penjualan (termasuk yang dibatalkan) per nomor nota: Map trxId → baris, urutan cache. Mulus Android paket 4: tombol Antar & Titipan di layar Jual
+ *  dulu menyisir SELURUH penjualan (14.200 baris, Des 2026) untuk tiap surat jalan & titipan di tiap gambar — sekarang satu kali susun per versi data. */
+export function barisPerNota() { return ingatPerVersi('barisPerNota', () => { const M = new Map(); ambilPenjualanSemua().forEach((p) => { const k = String((p && p.trxId) || ''); const a = M.get(k); if (a) a.push(p); else M.set(k, [p]); }); return M; }); }
+/** Baris satu nota ([] = tidak ada). */
+export function barisNota(trxId) { return barisPerNota().get(String(trxId || '')) || []; }
 export function ambilPenjualan() { return ingatPerVersi('ambilPenjualan', () => ambilPenjualanSemua().filter(penjualanMasihBerlaku)); }
 /** Nama yang dipakai SISTEM di kolom pemasok batch (stok awal, saldo pembuka tutup buku, lahir buku) — bukan pemasok: tidak punya kartu, bon, atau utang. */
 export const namaSistemPemasok = (nama) => { const n = String(nama || '').trim().toUpperCase(); return n === 'STOK AWAL' || n.startsWith('TUTUP BUKU') || n === 'LAHIR BUKU'; };
@@ -242,6 +267,9 @@ export function stokMerekSaja(stok) {
 // di atas, jadi hasilnya sama selama versi cache sama; `sampai` ikut kunci (kosong = semua). Mesin tetap membaca data lewat ambil*(); layar membaca buku
 // stok lewat sini. Rak Jual (susunRak, stokMaksJalur, ongkos yang dijaga uji Jual) dan jalur tulis tetap memanggil mesin langsung.
 export function ingatStokKarung(sampai) { return ingatPerVersi('stokKarung|' + (sampai || ''), () => hitungStokKarungPerMerk(sampai)); }
+// Mulus Android paket 4: buku kantong & karung kosong (rak Wadah, Label, Adukan memanggil mesinnya SEKALI PER JENIS wadah — ±10 ms Mac per susunan rak)
+export function ingatStokBahanKemasan() { return ingatPerVersi('stokBahanKemasan', () => hitungStokBahanKemasan()); }
+export function ingatStokBahanLiteran() { return ingatPerVersi('stokBahanLiteran', () => hitungStokBahanLiteran()); }
 export function ingatStokKemasan(sampai) { return ingatPerVersi('stokKemasan|' + (sampai || ''), () => hitungStokKemasan(sampai)); }
 // SBW-8: SATU daftar buku stok yang MINUS per tanggal — Neraca (kalimat tolak & tombol cocokkan), Stok › Tugas gudang (gdMinus), gerbang tutup buku (minusBuku),
 // HPP periode & Menu membacanya dengan ambang yang SAMA: beras ≤ −0,01 kg, kemasan < −0,001 kantong (ambang minusBuku sejak dulu). Kantong tidak ikut di sini (neraca
@@ -270,6 +298,10 @@ export function bukuMinusStok(sampai) { return ingatPerVersi('bukuMinusStok|' + 
 const OPNAME_CARI = 40;   // tanggal hitungan yang diperiksa mundur (cukup untuk ±1 tahun hitungan sebagian)
 const opKemarin = (iso) => { const d = new Date(String(iso) + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() - 1); return d.toISOString().slice(0, 10); };
 export function opnamePenuh() { return ingatPerVersi('opnamePenuh', opnamePenuhHitung); }
+let _opnameTanggal = [];   // tanggal yang diperiksa hitungan terakhir — bahan opnameLangkah
+/** Bahan opnamePenuh dipotong per tanggal & per buku (tiap potong ±10 ms Mac) untuk pekerjaan latar: buku stok akhir hari itu diingat, jadi opnamePenuh sesudahnya
+ *  tinggal membandingkan. Memakai tanggal hitungan sebelumnya; belum pernah dihitung = [] (opnamePenuh menghitung sendiri). */
+export function opnameLangkah() { const out = []; _opnameTanggal.forEach((D) => { const kmr = opKemarin(D); out.push(() => ingatStokKarung(kmr), () => ingatStokKemasan(kmr)); }); return out; }
 function opnamePenuhHitung() {
   const beras = {}, kemasan = {}; let sebagian = '';
   const tandai = (peta, t, k) => { if (!t || !k) return; (peta[t] = peta[t] || {})[k] = true; if (t > sebagian) sebagian = t; };
@@ -278,9 +310,9 @@ function opnamePenuhHitung() {
     [x.merk, x.stokWadah].concat(Object.keys(x.komposisi || {})).forEach((m) => { if (m) tandai(beras, t, String(m)); }); });
   ambilPenyesuaianKemasan().forEach((x) => { if (x && !x.dariRework) tandai(kemasan, String(x.tanggal || ''), kunciKemasan(x.namaProduk, x.ukuranKemasan)); });
   const tgl = Object.keys(Object.assign({}, beras, kemasan)).sort().reverse().slice(0, OPNAME_CARI);
-  let belum = null;
+  let belum = null; _opnameTanggal = [];
   for (let i = 0; i < tgl.length; i++) {
-    const D = tgl[i]; const kmr = opKemarin(D); const K = stokMerekSaja(ingatStokKarung(kmr)); const KM = ingatStokKemasan(kmr); const B = beras[D] || {}, M = kemasan[D] || {};
+    const D = tgl[i]; _opnameTanggal.push(D); const kmr = opKemarin(D); const K = stokMerekSaja(ingatStokKarung(kmr)); const KM = ingatStokKemasan(kmr); const B = beras[D] || {}, M = kemasan[D] || {};
     const kurang = Object.keys(K).filter((m) => (Number(K[m] && K[m].sisaKg) || 0) > 0.05 && !B[m]).sort()
       .concat(Object.keys(KM).filter((k) => (Number(KM[k] && KM[k].sisaUnit) || 0) > 0.0005 && !M[k]).sort().map((k) => k.replace('|', ' ') + ' kg'));
     if (!kurang.length) return { akhir: D, sebagian, belum: belum ? belum.slice(0, 6) : [], nBelum: belum ? belum.length : 0 };

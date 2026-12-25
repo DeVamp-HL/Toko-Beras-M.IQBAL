@@ -12,11 +12,10 @@
 // (lupa mencatat isi ulang) — tidak dijepit diam-diam; pemecah penjualan hanya membagi bagian yang positif.
 // Identitas yang dijaga uji: untuk tiap merek M, tumpukan(M) + karung terbuka(M) + Σ bagian M di semua wadah = buku(M) (− pindah nama lama).
 // Tanpa DOM; nama berawalan wb (bundel uji satu lingkup). Dijaga alat-uji/uji_wadah_bernama.py & uji_cocokkan_terpisah.py.
-import { hitungStokKarungPerMerk, hitungStokBahanLiteran, hitungStokBahanKemasan } from '../mesin/beku.js';
 // owner 15 Des 2026: karung bekas per merek & ukuran; karung adukan kembali ke buku kantongnya
 import { KB_CAMPUR, kbJenis, kbLabel, kbNilaiSetelan, kbSetelan, kbKelas, kbAdalah, kbUkuran } from './karung-bekas-logika.js';
 import { hargaKarungUtuh, cariHargaKarungPerKg, LABEL_BAHAN_KEMASAN } from '../mesin/pembantu.js';
-import { ambilPenjualan, ambilWadahLiteran, ambilHargaLiteran, ambilSemuaBatch, ambilProduksiBerlaku, ambilPenyesuaianStok, ambilBahanLiteran, ambilBahanKemasan, cacheMentah, tolakKunci, denganCacheSementara, kunciStokWadah, petaStokWadah, kunciKarungWadah, kunciKarungBelakang, merkAsalKunci, petaBukuWadah, petaUkuran, indukTerpisah, ingatStokKarung } from '../data/toko.js';
+import { ambilPenjualan, ambilWadahLiteran, ambilHargaLiteran, ambilSemuaBatch, ambilProduksiBerlaku, ambilPenyesuaianStok, ambilBahanLiteran, ambilBahanKemasan, cacheMentah, tolakKunci, denganCacheSementara, kunciStokWadah, petaStokWadah, kunciKarungWadah, kunciKarungBelakang, merkAsalKunci, petaBukuWadah, petaUkuran, indukTerpisah, ingatStokKarung, ingatPerVersi, ingatStokBahanKemasan, ingatStokBahanLiteran } from '../data/toko.js';
 import { aturWadah, karungUntukWadah, karungBelakang, semuaKarungTerbuka, wdSesudah, wdTerbaru, tinggiWadah, beratKarungBuka, DAFTAR_WADAH, kolamDitutup, wdLokasiDoc, wdLokasiSumber } from './jual-logika.js';
 import { RP, tanggalPendek } from '../inti/format.js';
 // owner 17 Nov (butir 5): berat 1 liter dari penentu bersama
@@ -136,7 +135,7 @@ export function wbKomposisiBaru(W, isiKg) {
   const ada = Object.keys(dasar).reduce((a, m) => a + dasar[m], 0); const out = {}; const alokasi = {};
   // audit 39b no. 5 (G2): buku wadah 0 / minus — selisihnya tetap jatuh ke buku wadah itu (dulu alokasi kosong: hitungan hilang, buku tetap 0)
   if (K.stokSendiri && !(ada > 0)) { if (isi > 0) out[K.kunci] = isi; const d = wbB2(isi - (K.totalKg || 0)); if (Math.abs(d) >= 0.005) alokasi[K.kunci] = d; return { komposisi: out, alokasi, dasar: K }; }
-  if (!K.diketahui || !(ada > 0)) { const m = K.diketahui ? wbMerkCadangan(W) : (hitungStokKarungPerMerk()[W] ? String(W) : wbMerkCadangan(W)); if (isi > 0) out[m] = isi; return { komposisi: out, alokasi, dasar: K }; }
+  if (!K.diketahui || !(ada > 0)) { const m = K.diketahui ? wbMerkCadangan(W) : (ingatStokKarung()[W] ? String(W) : wbMerkCadangan(W)); if (isi > 0) out[m] = isi; return { komposisi: out, alokasi, dasar: K }; }
   const urut = Object.keys(dasar).sort((a, b) => dasar[b] - dasar[a] || a.localeCompare(b)); let jalan = 0;
   urut.forEach((m, i) => { const k = i === urut.length - 1 ? wbB2(isi - jalan) : wbB2(isi * dasar[m] / ada); jalan = wbB2(jalan + k); if (k > 0) out[m] = k; });
   // alokasi selisih per merek = bagian baru − bagian lama (termasuk bagian minus yang dibuang ke nol)
@@ -169,7 +168,7 @@ export function wbDokLahir(baris, w) {
  * Nilai yang keluar = nilai yang masuk: laba dan neraca tidak berubah.
  */
 export function wbDokPindah(sumber, tujuan, w, ekstra, ambil) {
-  const stok = hitungStokKarungPerMerk();
+  const stok = ingatStokKarung();
   const list = (sumber || []).filter((x) => x && x.merk && Math.abs(Number(x.kg) || 0) >= 0.005).map((x) => ({ merk: String(x.merk), kg: wbB2(Number(x.kg)) }));
   // modal FIFO (owner 9 Okt 2026): kg yang ditakar dari karung = karung TERLAMA (mesin/modal-fifo.js), urut sumber; kg minus = kembali ke depan antrean.
   // Buku tujuan menerima kg ini sebagai SATU lapisan isi ulang bernilai `nilai` (SBW-3, owner 8 Des 2026: isi wadah ikut FIFO). Saklar mati = kg × modal
@@ -189,7 +188,7 @@ export function wbDokPindah(sumber, tujuan, w, ekstra, ambil) {
  * hanya = satu nama wadah saja (kosong = semua).
  */
 export function wbSusunPindahAwal(w, hanya) {
-  const A = aturWadah(); const peta = petaStokWadah(); const stok = hitungStokKarungPerMerk();
+  const A = aturWadah(); const peta = petaStokWadah(); const stok = ingatStokKarung();
   const calon = A.daftar.filter((W) => !wbAktif(W, peta) && (!hanya || hanya === W));
   if (!calon.length) return { tolak: hanya ? 'Wadah ' + hanya + ' sudah punya stok sendiri' : 'Semua wadah sudah punya stok sendiri' };
   const lewati = []; const jadi = [];
@@ -287,7 +286,7 @@ export function wbSusunBongkar(W, kgTimbang, alasan, w, yakin) {
   if (!wbAktif(W)) return { tolak: 'Wadah ' + W + ' belum punya stok sendiri — pindahkan isi wadah ke stok wadah dulu (Stok › Wadah literan)' };
   const X0 = wbAngkaKetik(kgTimbang); if (X0 === null) return { tolak: 'Timbang dulu hasil bongkarnya, lalu tulis kg-nya' };
   const X = wbB2(X0); if (!(X >= 0) || X > A.puncakKg + 20) return { tolak: 'Hasil timbang harus di antara 0 dan ' + wbKG(A.puncakKg + 20) };
-  const K = wbKomposisi(W); const buku = wbB2(K.totalKg); const sel = wbB2(X - buku); const st = hitungStokKarungPerMerk()[K.kunci]; const hpp = (st || {}).hppTerakhirPerKg || 0;
+  const K = wbKomposisi(W); const buku = wbB2(K.totalKg); const sel = wbB2(X - buku); const st = ingatStokKarung()[K.kunci]; const hpp = (st || {}).hppTerakhirPerKg || 0;
   // SBW-3 (owner 8 Des 2026): buku wadah FIFO — susut = isi TERLAMA (depan antrean), lebih = kembali ke depan; pindah ke karung wadahnya mulai sesudah itu
   // (ambilB), jadi susut + pindah = seluruh nilai buku wadah. Saklar mati = selisih × modal rata-rata seperti dulu.
   const rpSel = st && st.metode === 'fifo' ? Math.round(nilaiSelisihKg(st, sel)) : Math.round(sel * hpp); const ambilB = {}; if (Math.abs(sel) >= 0.005) ambilB[K.kunci] = -sel;
@@ -461,7 +460,7 @@ export function wbDokBukaKB(W, M, nKarung, w, opsi, sesudah) {
   // karung sebagian tidak melahirkan karung bekas saat habis (karung asalnya masih di gudang — wbKarungBekasKiriman)
   const berat = beratKarungBuka(M); const kgPilih = wbKgTaruh(opsi, berat); const n = kgPilih ? 1 : Math.max(1, Math.round(Number(nKarung) || 1)); const kg = kgPilih || wbB2(berat * n); const k = wbKunciKB(W, M);
   return denganCacheSementara(sesudah || [], () => {
-    const st = hitungStokKarungPerMerk()[M];
+    const st = ingatStokKarung()[M];
     if (!st) return { tolak: M + ' tidak ada di buku gudang — karung di belakang wadah diambil dari karung yang tercatat masuk gudang (catat barang masuknya dulu)' };
     const buku = wbB2(st.sisaKg || 0); const kurang = wbB2(kg - buku);
     if (kurang > 0.004 && !(opsi && opsi.tandai)) return { tolak: 'Buku ' + M + ' tinggal ' + wbKG(buku) + ', mau dibuka ' + n + ' karung (' + wbKG(kg) + ') — kurang ' + wbKG(kurang) + '. Catat barang masuk dulu, atau tandai untuk dicocokkan (buku ' + M + ' dibiarkan minus sampai dihitung)',
@@ -505,7 +504,7 @@ export function wbSusunIsiUlangTiga(W, M, takaran, w, s, opsi) {
   const kgMinta = kg; const seadanya = KB.bukuKg > 0.004 && KB.bukuKg + 0.004 < kg; if (seadanya) kg = wbB2(KB.bukuKg);
   const isiBaru = wbB2(tw.sisaNyataKg + kg);
   if (isiBaru > A.puncakKg + 0.0001) return { tolak: 'Kalau dituang ' + (seadanya ? 'sisa karung di belakangnya ' : '') + wbKG(kg) + ', wadah ' + W + ' jadi ±' + wbKG(isiBaru) + ' — melebihi ' + wbKG(A.puncakKg) + ' yang muat. Paling banyak ±' + wbKG(Math.max(0, A.puncakKg - tw.sisaNyataKg)) + ' (pilih takaran kg) — layar tidak memotong diam-diam' };
-  const stok0 = hitungStokKarungPerMerk(); const bukuM0 = stok0[merk] ? wbB2(stok0[merk].sisaKg || 0) : null;
+  const stok0 = ingatStokKarung(); const bukuM0 = stok0[merk] ? wbB2(stok0[merk].sisaKg || 0) : null;
   const dokumen = []; let dibuka = 0, kurang = 0, tandai = false;
   const butuhBuka = wbB2(kg - Math.max(0, KB.bukuKg));
   if (butuhBuka > 0.004) { const n = Math.ceil((butuhBuka - 0.0001) / berat); const b = wbDokBukaKB(W, merk, n, w, opsi, dokumen); if (b.tolak) return b; b.dokumen.forEach((d) => dokumen.push(d)); dibuka = n; kurang = b.kurang; tandai = b.tandai; }
@@ -689,7 +688,8 @@ function wbSisaKembaliLama(kunci, prod) {
  *              buku karung jadi = catatannya. Timbang karungnya sesudah itu lewat Cocokkan biasa (tinjauan putaran 2: alur timbang khusus dibuang).
  * Yang tidak utuh lagi (sudah dikembalikan dengan kode baru, termakan isi ulang, dsb.) TIDAK disentuh — urusan Cocokkan.
  */
-export function wbKarungTertinggal() {
+export function wbKarungTertinggal() { return ingatPerVersi('wbKarungTertinggal', wbKarungTertinggalHitung); }   // mulus Android paket 4: lembar Jumlah literan membacanya di tiap gambar
+function wbKarungTertinggalHitung() {
   const bw = petaBukuWadah(); const stok = ingatStokKarung(); const kolam = semuaKarungTerbuka(); const prod = ambilProduksiBerlaku(); const tertutup = []; const berdiri = [];
   Object.keys(bw).sort().forEach((k) => { const b = bw[k]; if (b.jenis !== 'belakang' || !b.merk || !stok[k]) return; const buku = wbB2(stok[k].sisaKg || 0); if (buku <= 0.004) return;
     const lama = wbSisaKembaliLama(k, prod); if (lama <= 0.05) return;
@@ -743,7 +743,7 @@ export const WB_KB_NILAI_MAKS = 100000;
 /** Nilai karung bekas: setelan owner (aturanToko/karungBekas.nilaiLembar; belum diatur → bawaan keputusan 15 Sep) ⇄ harga per lembar di buku mesin. */
 export function wbKbNilai() {
   const a = cacheMentah('aturan').find((d) => String(d.id) === 'karungBekas') || null; const n = a ? Math.round(Number(a.nilaiLembar)) : NaN; const diatur = isFinite(n) && n > 0;
-  const st = hitungStokBahanLiteran()[WB_KB_JENIS] || {}; const buku = Math.round(Number(st.hargaPerPcs) || 0); const setelan = diatur ? n : WB_KB_NILAI_BAWAAN;   // = kbSetelan()[50] (campur ikut nilai 50 kg)
+  const st = ingatStokBahanLiteran()[WB_KB_JENIS] || {}; const buku = Math.round(Number(st.hargaPerPcs) || 0); const setelan = diatur ? n : WB_KB_NILAI_BAWAAN;   // = kbSetelan()[50] (campur ikut nilai 50 kg)
   return { setelan, diatur, buku, selaras: buku === setelan, sisa: Math.round(Number(st.sisaPcs) || 0), totalBeli: Number(st.totalBeli) || 0, totalHargaBeli: Number(st.totalHargaBeli) || 0, dok: a };
 }
 /** Kalimat nilai di kabar kelahiran / pembatalan: harga buku, dan bila belum = setelan owner, selisihnya disebut (tidak ada status yang berbohong soal uang). */
@@ -803,8 +803,8 @@ export function wbKbNamaBuku(t) {
 }
 /** Harga & sisa satu buku tujuan sekarang (mesin beku). */
 function wbKbBuku(t) {
-  if (t.koleksi === 'stokBahanKemasan') { const s = hitungStokBahanKemasan()[t.jenis] || {}; return { harga: Math.round(Number(s.hppPerPcs) || 0), sisa: Math.round(Number(s.sisaPcs) || 0) }; }
-  const s = hitungStokBahanLiteran()[t.jenis] || {};
+  if (t.koleksi === 'stokBahanKemasan') { const s = ingatStokBahanKemasan()[t.jenis] || {}; return { harga: Math.round(Number(s.hppPerPcs) || 0), sisa: Math.round(Number(s.sisaPcs) || 0) }; }
+  const s = ingatStokBahanLiteran()[t.jenis] || {};
   return { harga: Math.round(Number(s.hargaPerPcs) || 0), sisa: Math.round(Number(s.sisaPcs) || 0), totalBeli: Number(s.totalBeli) || 0, totalHargaBeli: Number(s.totalHargaBeli) || 0 };
 }
 /**
@@ -959,7 +959,7 @@ export function wbSusunNilaiKarungBekas(ketik, w, yakin, kelas) {
   if (t !== '' && !/^\d{1,3}(\.\d{3})*$|^\d+$/.test(t)) return { tolak: 'Ketik nilai SATU lembar dalam rupiah, angka saja (mis. 1500)' };
   const v = t === '' ? setelan : Math.round(Number(t.replace(/\./g, '')));
   if (!(v >= 1 && v <= WB_KB_NILAI_MAKS)) return { tolak: 'Nilai satu lembar karung bekas harus ' + RP(1) + '–' + RP(WB_KB_NILAI_MAKS) };
-  const L = hitungStokBahanLiteran(); const buku = wbKbBukuKelas(K, L);
+  const L = ingatStokBahanLiteran(); const buku = wbKbBukuKelas(K, L);
   const beda = buku.filter((b) => b.harga !== v); const ubahSetelan = !diatur || setelan !== v; const ubahBuku = beda.length > 0;
   const namaK = K === 25 ? 'karung bekas 25 kg' : 'karung bekas';
   if (!ubahSetelan && !ubahBuku) return { tolak: 'Nilai ' + namaK + ' sudah ' + RP(v) + '/lembar — di setelan dan di buku' };
@@ -971,7 +971,7 @@ export function wbSusunNilaiKarungBekas(ketik, w, yakin, kelas) {
   const dokumen = [{ koleksi: 'aturanToko', data }]; let delta = 0; let rak = 0;
   beda.forEach((b) => { const N = wbKbDokNilai(b.jenis, v, w, b); N.dokumen.forEach((d) => dokumen.push(d)); delta += N.delta; rak += N.rak; });
   // diperiksa ulang lewat mesin beku: harga tiap buku = nilai, sisa tetap, Δ nilai rak (neraca) = Δ laba
-  if (ubahBuku) { const S1 = denganCacheSementara(dokumen, () => hitungStokBahanLiteran()); let dRak = 0; let salah = '';
+  if (ubahBuku) { const S1 = denganCacheSementara(dokumen, () => ingatStokBahanLiteran()); let dRak = 0; let salah = '';
     beda.forEach((b) => { const s1 = S1[b.jenis] || {}; const h1 = Math.round(Number(s1.hargaPerPcs) || 0); const n1 = Math.round(Number(s1.sisaPcs) || 0);
       if (h1 !== v || n1 !== b.sisa) salah = salah || kbLabel(b.jenis) + ' jadi ' + RP(h1) + ', sisa ' + n1; dRak += Math.max(0, n1) * h1 - Math.max(0, b.sisa) * b.harga; });
     if (salah || dRak !== delta) return { tolak: 'Hitungan penyetel nilai karung bekas tidak menutup (' + (salah || 'selisih rak ' + RP(dRak) + ' ≠ ' + RP(delta)) + ') — tidak ada yang dikirim' }; }
@@ -986,7 +986,7 @@ export function wbSusunNilaiKarungBekas(ketik, w, yakin, kelas) {
 }
 /** Buku karung bekas satu kelas nilai (50: campur + per merek > 25 kg · 25: per merek ≤ 25 kg) yang pernah bergerak: [{ jenis, harga, sisa, totalBeli, totalHargaBeli }]. */
 export function wbKbBukuKelas(kelas, L0) {
-  const L = L0 || hitungStokBahanLiteran(); const K = Number(kelas) === 25 ? 25 : 50;
+  const L = L0 || ingatStokBahanLiteran(); const K = Number(kelas) === 25 ? 25 : 50;
   return Object.keys(L).filter((j) => kbAdalah(j) && kbKelas(j) === K && (j === WB_KB_JENIS || Number(L[j].totalBeli) > 0 || Math.round(Number(L[j].sisaPcs) || 0) !== 0)).sort((a, b) => (a === WB_KB_JENIS ? -1 : b === WB_KB_JENIS ? 1 : a.localeCompare(b)))
     .map((j) => ({ jenis: j, harga: Math.round(Number(L[j].hargaPerPcs) || 0), sisa: Math.round(Number(L[j].sisaPcs) || 0), totalBeli: Number(L[j].totalBeli) || 0, totalHargaBeli: Number(L[j].totalHargaBeli) || 0 }));
 }

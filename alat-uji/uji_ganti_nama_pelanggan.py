@@ -191,7 +191,7 @@ KONTROL = [
     ('simpan kartu menghapus nama tampil', {PL: [("  if (ejaanTampil && kunciPelanggan(nama) !== kunci) data.namaTampil = nama;\n", "  delete data.namaTampil;\n")]}, ('jsc',)),
     ('pesan tagih WA menyebut nama tercatat', {'baru/js/layar/bon-logika.js': [("'Catatan belanja a.n. ' + ntTampil(b.nama)", "'Catatan belanja a.n. ' + b.nama")]}, ('jsc',)),
     ('halaman cek bon menyebut nama tercatat', {'baru/js/layar/bon-publik-logika.js': [("nama: String(ntTampil(b.nama || nama)).trim().slice(0, 60)", "nama: String(b.nama || nama).trim().slice(0, 60)")]}, ('jsc',)),
-    ('cek bon ditulis ulang lewat nama (sesudah ganti nama sisanya jadi 0)', {'baru/js/layar/bon-publik-logika.js': [("const R = bpRingkas(d.kunci || d.nama, kini) ||", "const R = bpRingkas(d.nama || d.kunci, kini) ||")]}, ('jsc',)),
+    ('cek bon ditulis ulang lewat nama (sesudah ganti nama sisanya jadi 0)', {'baru/js/layar/bon-publik-logika.js': [("const R = bpRingkas(d.kunci || d.nama, kini, siap) ||", "const R = bpRingkas(d.nama || d.kunci, kini, siap) ||")]}, ('jsc',)),
     ('struk menyebut nama tercatat', {'baru/js/layar/struk-logika.js': [("  const namaT = nota.nama ? ntTampil(nota.nama) : '';", "  const namaT = nota.nama || '';")]}, ('jsc',)),
     ('Jual memegang nama yang diketik (bukan nama tercatat)', {'baru/js/layar/jual-logika.js': [("const nm = ntSimpan(nama); const patch = { pelanggan: nm, capTukar: false };", "const nm = String(nama || '').trim(); const patch = { pelanggan: nm, capTukar: false };")]}, ('jsc',)),
     ('daftar nama Jual tidak bisa dicari lewat nama baru', {'baru/js/layar/jual-logika.js': [(" || kunciPelanggan(o.tampil).indexOf(c) >= 0)\n", ")\n")]}, ('jsc',)),

@@ -21,12 +21,12 @@
 //    sendiri, menambah omzet, buku kantong dipotong lewat dokumen `pakai` id+1); di Repack wadahnya dipilih (merek → ukuran), lembarnya bebas,
 //    DIJUAL (baris sendiri) atau DITANGGUNG toko (masuk HPP baris repack seperti biayaKemasanLiteran), upah repack per nota melekat ke baris
 //    repack (upahRepack, ikut hargaTotal seperti pembulatan). Logikanya di wadah-jual-logika.js; struknya di struk-logika.js.
-import { hitungStokKarungPerMerk, hitungStokKemasan, hitungStokBahanLiteran, hitungPiutang, stokMaksJalur, pembulatanTunai } from '../mesin/beku.js';
+import { hitungPiutang, pembulatanTunai } from '../mesin/beku.js';
 import { kunciKemasan, kunciPelanggan, bulatKeAtas500, bakuCaraBayar, merkPunyaKarungBerat, hargaKarungUtuh, cariHargaKarungPerKg,
   tentukanKemasanLiteran, jumlahKemasanLiteran, hargaBahanLiteranEfektif, catatanPelangganBerisi,
   pesananBelumTuntas, RASIO_DEFAULT, NEGO_LANTAI } from '../mesin/pembantu.js';
 import { ambilHargaKemasan, ambilHargaLiteran, ambilPenjualan, ambilPenjualanSemua, ambilPelangganCatatan, ambilPesanan, ambilRetur, ambilWadahLiteran, ambilPenyesuaianStok, ambilProduksiBerlaku, setelKeranjang,
-  wzDiKeranjangParkir, cacheMentah, versiIsi, ingatPerVersi, ambilSemuaBatch, stokMerekSaja, petaBukuWadah, kunciBukuAdukan, petaUkuran, indukTerpisah, ambilPenyesuaianKemasan, returUangPerHari, kreditLintas, ingatStokKarung, ingatStokKemasan, denganCacheSementara } from '../data/toko.js';
+  wzDiKeranjangAktif, wzDiKeranjangParkir, cacheMentah, versiIsi, ingatPerVersi, ambilSemuaBatch, stokMerekSaja, petaBukuWadah, kunciBukuAdukan, petaUkuran, indukTerpisah, ambilPenyesuaianKemasan, returUangPerHari, kreditLintas, ingatStokKarung, ingatStokKemasan, denganCacheSementara, ingatStokBahanLiteran } from '../data/toko.js';
 import { hariIniIso, RP, tanggalPendek, pecahLebih, kantongLewatOtomatis } from '../inti/format.js';
 import { returAwal, cekDrafTukar, dokumenKarantina, cekSusulan, tolakBatalReturBon, capModalKembali, uangKembaliBulat } from './retur-logika.js';
 import { tkSetTertaut, caraBayarKunci } from '../mesin/pembantu.js';
@@ -148,8 +148,8 @@ function setelBeratDom(berat) {
  */
 export function susunRak(s, opsi) {
   const identitas = !!(opsi && opsi.identitas);
-  const stokKarung = hitungStokKarungPerMerk();
-  const stokKemasan = hitungStokKemasan();
+  const stokKarung = ingatStokKarung();   // mulus Android paket 4: buku stok yang sama untuk rak, lonceng, dan lembar — dihitung sekali per versi data
+  const stokKemasan = ingatStokKemasan();
   const hargaKemasan = ambilHargaKemasan();
   const hargaLiteran = ambilHargaLiteran();
   const rak = { karung: [], kemasan: [], literan: [], repack: [], wadah: [] };
@@ -248,16 +248,27 @@ export function kelompokKemasanNama(daftar) {
 /** Owner 25 Des 2026: yang HABIS dijajarkan paling belakang (rak Kemasan & Karung, Literan, Repack), urutan lainnya tetap. `ada(x)` = masih bisa dijual. */
 export function habisDiBelakang(daftar, ada) { return daftar.filter((x) => ada(x)).concat(daftar.filter((x) => !ada(x))); }
 export const chipAda = (c) => c.sisa > 0 || !!c.tanpaBatas;
+/**
+ * Langit-langit stok karung & kemasan = rumus stokMaksJalur mesin beku, bukunya dari INGATAN (ingatStokKarung / ingatStokKemasan). Mulus Android paket 4: mesin
+ * menghitung ulang seluruh buku stok di tiap panggilan (±10 ms Mac / ±0,1 dtk tablet per chip). Mesin tidak disentuh; hasilnya dijaga sama persis dengan
+ * mesin untuk semua chip, dengan keranjang & struk parkir terisi (alat-uji/uji_mulus_android_4.py). berat = kg per karung (kosong = 50, sama dengan mesin).
+ */
+export function stokMaks(jalur, kunci, berat) {
+  if (!kunci) return null; const pegang = wzDiKeranjangAktif(jalur, kunci) + wzDiKeranjangParkir(jalur, kunci);
+  if (jalur === 'kemasan') { const s = ingatStokKemasan()[kunci]; return s ? Math.max(0, s.sisaUnit - pegang) : null; }
+  if (jalur === 'karung') { const s = ingatStokKarung()[kunci]; return s ? Math.max(0, Math.floor((s.sisaKg - pegang) / (parseFloat(berat) || 50) * 2) / 2) : null; }
+  return null;
+}
 // bagian chip yang bergantung pada keranjang aktif & struk parkir — SATU rumus untuk susun penuh dan susun lanjutan
 function geraKarung(merk, berat) {
   setelBeratDom(berat);
   // sudah dikurangi keranjang aktif + yang diparkir; Tahap 6: buku yang ikut timbang dihitung dari berat asli karung (49,8 kg per "50 kg" → 15 karung tetap 15)
-  const ba = baMaksKarung(merk, berat, kgDipegangKarung(merk)); const maks = ba !== null ? ba : stokMaksJalur('karung', merk); const m = maks === null ? 0 : maks;
+  const ba = baMaksKarung(merk, berat, kgDipegangKarung(merk)); const maks = ba !== null ? ba : stokMaks('karung', merk, berat); const m = maks === null ? 0 : maks;
   // owner 15 Des 2026: sisa susut di bawah ½ karung (≥ batas owner) = ½ karung lagi — chip menyebut kg sisanya
   const ss = maks === null ? null : sisaSetengahInfo({ jalur: 'karung', kunci: merk, berat }, m); const sisa = ss ? m + 0.5 : m;
   return { sisa, sisaTeks: sisa + ' karung' + (ss ? ' (½ dari sisa ' + String(ss.kg).replace('.', ',') + ' kg)' : ''), dipegang: wzDiKeranjangParkir('karung', merk) };
 }
-function geraKemasan(kunci) { const maks = stokMaksJalur('kemasan', kunci); const sisa = maks === null ? 0 : maks; return { sisa, sisaTeks: sisa + ' sisa', dipegang: wzDiKeranjangParkir('kemasan', kunci) }; }
+function geraKemasan(kunci) { const maks = stokMaks('kemasan', kunci); const sisa = maks === null ? 0 : maks; return { sisa, sisaTeks: sisa + ' sisa', dipegang: wzDiKeranjangParkir('kemasan', kunci) }; }
 function geraRepack(merk) { const sisaKg = bebasKg(merk); return { sisa: sisaKg, sisaTeks: '±' + DESIMAL2(sisaKg) + ' kg', dipegang: wzDiKeranjangParkir('karung', merk) }; }
 function geraLiteranLangsung(merk) { const sisaL = bebasLiter(merk, rasioMerk(merk)); return { sisa: sisaL, sisaTeks: '±' + sisaL.toString().replace('.', ',') + ' L', dipegang: wzDiKeranjangParkir('karung', merk) }; }
 function geraLiteranWadah(W, rasio, s, pakai) { const sisaL = bebasLiterWadah(W, rasio, s, pakai); return { sisa: sisaL, sisaTeks: '±' + sisaL.toString().replace('.', ',') + ' L', hppPerKg: wbModalPerKg(W, s) }; }
@@ -303,9 +314,8 @@ const SIDIK = {
 };
 function pasangIngatanRak(rak, s, ig) {
   if (!rakSelaras(s)) return;
-  // tinjauan 3 Okt: stokMaksJalur membaca berat karung dari #jualKarungBerat (tanpa isian = 50 kg). Rak yang disusun sebelum isian itu ada TIDAK diingat —
-  // susunan berikutnya penuh, jadi chip karung 25 kg tidak dipakai ulang dengan sisa hitungan 50 kg.
-  if (rak.karung.length && typeof document !== 'undefined' && !document.getElementById('jualKarungBerat')) return;
+  // tinjauan 3 Okt dulu menolak mengingat rak yang disusun sebelum isian #jualKarungBerat ada (mesin menganggapnya 50 kg). Mulus Android paket 4: langit-langit
+  // chip (stokMaks) menerima beratnya sendiri, tidak lagi membaca isian layar — bahayanya hilang, dijaga uji_rak_inkremental "tanpa isian berat karung".
   const J = jejakKeranjang(s);
   const sidik = { karung: rak.karung.map((c) => SIDIK.karung(c, J)), kemasan: rak.kemasan.map((c) => SIDIK.kemasan(c, J)), repack: rak.repack.map((c) => SIDIK.repack(c, J)),
     literan: rak.literan.map((c, i) => SIDIK.literan(c, J, ig.pakai[i])) };
@@ -419,7 +429,7 @@ function kantongBaris(k, fisik, bawaanTanpa) {
   if (bawaanTanpa && k && !k.otomatis && !(jenisWadah(k.jenis) && Number(k.lembar) > 0)) k = null;   // karung: "tanpa kantong" = bawaannya
   if (bawaanTanpa && !k) return { jenis: null, n: 0, biaya: 0, pilih: null };
   if (!k || k.otomatis) { const jenisK = tentukanKemasanLiteran(fisik); const nK = jenisK ? jumlahKemasanLiteran(fisik) : 0;
-    return { jenis: jenisK, n: nK, biaya: jenisK ? hargaBahanLiteranEfektif(jenisK, hitungStokBahanLiteran()) * nK : 0, pilih: k && bawaanTanpa ? KANTONG_OTOMATIS : null }; }
+    return { jenis: jenisK, n: nK, biaya: jenisK ? hargaBahanLiteranEfektif(jenisK, ingatStokBahanLiteran()) * nK : 0, pilih: k && bawaanTanpa ? KANTONG_OTOMATIS : null }; }
   const jenis = jenisWadah(k.jenis) ? String(k.jenis) : ''; const n = jenis ? Math.max(0, Math.round(Number(k.lembar) || 0)) : 0;
   const pilih = { jenis: n > 0 ? jenis : '', lembar: n, dijual: !!k.dijual && n > 0 };
   if (!n || pilih.dijual) return { jenis: null, n: 0, biaya: 0, pilih };
@@ -479,7 +489,7 @@ export function bangunBaris(chip, jumlah, s, ekstra) {
     // langit-langit stok; pemecahan pastinya dihitung ulang saat nota dicatat), modal = Σ modal kg tiap buku asal.
     // SBW-3 (owner 8 Des 2026, "Literan FIFO jangan pakai average"): modal tiap buku asal = isi yang PALING LAMA masuk dulu (buku wadah berlapis isi ulang),
     // mulai sesudah kg buku itu yang sudah dipegang baris keranjang di depannya (sudahPer = kgFifoSebelum). Saklar mati = kg × modal rata-rata seperti dulu.
-    if (chip.wadahLiteran) { const pc = wbPecah(chip.kunci, totalKg, s && s.keranjang ? s : null); const stok = hitungStokKarungPerMerk();
+    if (chip.wadahLiteran) { const pc = wbPecah(chip.kunci, totalKg, s && s.keranjang ? s : null); const stok = ingatStokKarung();
       const sudahPer = typeof e.sudahPer === 'function' ? e.sudahPer : () => 0;
       t.dariWadah = chip.kunci; t.pecahan = pc.bagian; t.merkSumber = pc.bagian.length ? pc.bagian[0].merk : wbMerkCadangan(chip.kunci);
       t.hppTotalSaatJual = Math.round(pc.bagian.reduce((a, x) => a + hppKeluar(stok[x.merk], x.kg, sudahPer(x.merk)), 0)) + biayaK; }
@@ -548,14 +558,14 @@ const tekBonus = (t) => (ngBonusBentuk(t) ? ' (termasuk bonus)' : '');
 /** Langit-langit stok untuk chip ini SEKARANG (keranjang aktif + parkir sudah dikurangi oleh mesin). */
 export function maksUntuk(chip) {
   if (chip.jalur === 'karung') { const m = maksKarungBiasa(chip); return m !== null && sisaSetengahInfo(chip, m) ? m + 0.5 : m; }   // owner 15 Des: + ½ dari sisa susut
-  if (chip.jalur === 'kemasan') return stokMaksJalur('kemasan', chip.kunci);
+  if (chip.jalur === 'kemasan') return stokMaks('kemasan', chip.kunci);
   if (chip.jalur === 'literan') return chip.wadahLiteran ? bebasLiterWadah(chip.kunci, chip.rasio, { keranjang: _keranjangKini, antrean: _antreanKini }) : bebasLiter(chip.kunci, chip.rasio || rasioMerk(chip.kunci));
   if (chip.jalur === 'repack') return bebasKg(chip.kunci);
   if (chip.jalur === 'wadah') return bebasWadah(chip.kunci, wadahDipegang(chip.kunci));   // null = hasil samping, tidak dibatasi buku
   return null;
 }
 /** Karung bebas (utuh & ½) menurut buku — keranjang aktif + parkir sudah dikurangi; buku bertimbang dihitung dari berat asli karungnya. */
-function maksKarungBiasa(chip) { setelBeratDom(chip.berat); const ba = baMaksKarung(chip.kunci, chip.berat, kgDipegangKarung(chip.kunci)); return ba !== null ? ba : stokMaksJalur('karung', chip.kunci); }
+function maksKarungBiasa(chip) { setelBeratDom(chip.berat); const ba = baMaksKarung(chip.kunci, chip.berat, kgDipegangKarung(chip.kunci)); return ba !== null ? ba : stokMaks('karung', chip.kunci, chip.berat); }
 /**
  * Owner 15 Des 2026 (Apple Notes "Catatan sistem", tangkapan merek habis "buku sisa 24 kg — bebas dijual 0 karung, diminta 0,5"): sisa buku karung yang KURANG dari ½ karung karena
  * susut pemasok (mis. 24 kg dari karung 50 kg) "bisa langsung dijual ke pembeli … termasuk 0,5 karung". Sisa sesudah karung utuh/½ yang bebas (m) = buku − dipegang
@@ -1658,7 +1668,7 @@ export function barisTembus(s) {
 }
 /** Kekurangan BUKU per merek asal satu literan wadah campuran: bagian − buku yang tersisa sesudah baris-baris sebelumnya (karung / literan / pecahan) — 39b no. 14. */
 function kurangPecahan(pecahan, sebelum) {
-  const stok = hitungStokKarungPerMerk(); const pakai = {};
+  const stok = ingatStokKarung(); const pakai = {};
   (sebelum || []).forEach((b) => { const t = b.trx || {}; if (t.dariWadah && Array.isArray(t.pecahan)) t.pecahan.forEach((x) => { pakai[x.merk] = (pakai[x.merk] || 0) + (Number(x.kg) || 0); }); else if (t.merkSumber) pakai[t.merkSumber] = (pakai[t.merkSumber] || 0) + (Number(t.totalKg) || 0); });
   return pecahan.map((x) => ({ merk: x.merk, kg: Math.round(Math.max(0, Math.min(x.kg, x.kg - Math.max(0, ((stok[x.merk] || {}).sisaKg || 0) - (pakai[x.merk] || 0)))) * 100) / 100 })).filter((x) => x.kg > 0.004);
 }
@@ -1924,7 +1934,7 @@ export function susunNotaDokumen(s, w) {
  * Baris lain dikembalikan apa adanya. Dipakai nota Jual dan rinci karcis kasir.
  */
 export function pecahItemsWadah(items, s) {
-  const out = []; const stok = hitungStokKarungPerMerk(); const sudah = []; const antrean = (s && s.antrean) || []; const pakai = {};
+  const out = []; const stok = ingatStokKarung(); const sudah = []; const antrean = (s && s.antrean) || []; const pakai = {};
   items.forEach((t, i) => {
     if (!(t.jenis === 'literan' && t.dariWadah)) {
       // Tahap 6 (owner 25 Nov 2026): kg PASTI nota karung utuh = berat asli karung yang keluar berikutnya dari buku (karung kedatangan terlama dulu), sesudah
@@ -2139,7 +2149,7 @@ export function susunHapusKarungHabis(merk, lokasi, w, yakin, opsi) {
   const bwS = petaBukuWadah()[merk]; const nama = bwS && bwS.jenis === 'belakang' && bwS.merk ? bwS.merk : merk;
   if (!k.diketahui) return { tolak: 'Karung ' + nama + ' itu belum pernah ditandai — tidak ada yang perlu dihapus' };
   if (k.sisaMentahKg > 0.5) return { tolak: 'Karung ' + nama + ' ' + letak + ' belum habis (sisa ±' + wdKG(k.sisaKg) + ') — samakan sisanya, atau kembalikan ke tumpukan gudang' };
-  const st = bwS && bwS.jenis === 'belakang' ? hitungStokKarungPerMerk()[merk] : null; const buku = st ? wdB2(st.sisaKg || 0) : 0;
+  const st = bwS && bwS.jenis === 'belakang' ? ingatStokKarung()[merk] : null; const buku = st ? wdB2(st.sisaKg || 0) : 0;
   const dokumen = [{ koleksi: 'wadahLiteran', data: Object.assign({ id: w.idUnik(), tanggal: w.tanggal, jam: w.jam, tipe: 'karungIsi', merk, isiKg: 0, selesai: true, sisaSebelumKg: k.sisaKg }, L ? { wadah: L } : { lepas: true }) }];
   // audit 39b no. 5: karung sudah tidak ada → bukunya WAJIB 0. Sisa kecil (≤ 0,5 kg) ikut dicatat tanpa ketukan kedua; buku MINUS (takar melebihi buku) dicatat LEBIH — dulu tertinggal selamanya
   if (Math.abs(buku) > 0.004) {
@@ -2349,7 +2359,7 @@ export function susunBukaKarung(merk, w, wadah, asal, opsi) {
 export function susunBukaKemasan(nama, ukuran, w, wadah) {
   const N = String(nama || '').trim(); const uk = Number(ukuran) || 0; const di = wadah && aturWadah().daftar.indexOf(wadah) >= 0 ? wadah : '';
   if (!N || !(uk > 0)) return { tolak: 'Pilih dulu kemasan hasil adukan yang dibuka' };
-  const km = hitungStokKemasan()[kunciKemasan(N, uk)];
+  const km = ingatStokKemasan()[kunciKemasan(N, uk)];
   if (!km || !((km.sisaUnit || 0) >= 1)) return { tolak: N + ' ' + uk + ' kg tidak ada di stok kemasan jadi — catat adukannya dulu' };
   const hppU = km.hppRataRataPerUnit || 0; const B = kunciBukuAdukan(N, uk); const dokumen = []; const lahir = wbDokLahir([{ merk: B, bukuAdukan: kunciKemasan(N, uk) }], w); if (lahir) dokumen.push(lahir);
   const idP = w.idUnik();
@@ -2382,7 +2392,7 @@ export function susunSamakanKarung(merk, isiKg, w, wadah, opsi) {
   if (!merk) return { tolak: 'Pilih dulu karung apa yang terbuka' };
   if (String(isiKg === undefined || isiKg === null ? '' : isiKg).trim() === '') return { tolak: 'Ketik dulu sisa karungnya (kg) — kotak isiannya masih kosong' };
   // putaran 39: buku karung belakang boleh memuat lebih dari satu karung (dua karung dibuka menumpuk) — batasnya = yang lebih besar antara satu karung dan bukunya
-  const bwS = petaBukuWadah()[merk]; const penuh = bwS && bwS.jenis === 'belakang' ? Math.max(beratKarungBuka(merk), wdB2((hitungStokKarungPerMerk()[merk] || {}).sisaKg || 0)) : beratKarungBuka(merk);
+  const bwS = petaBukuWadah()[merk]; const penuh = bwS && bwS.jenis === 'belakang' ? Math.max(beratKarungBuka(merk), wdB2((ingatStokKarung()[merk] || {}).sisaKg || 0)) : beratKarungBuka(merk);
   if (!(kg >= 0) || kg > penuh) return { tolak: 'Sisa karung harus di antara 0 dan ' + String(penuh).replace('.', ',') + ' kg' };
   const di = wadah && aturWadah().daftar.indexOf(wadah) >= 0 ? wadah : '';
   const diam = di && bwS && bwS.jenis !== 'wadah' && karungUntukWadah(di).merk !== merk ? { diamSlot: true } : {};   // audit 39b no. 5: karung kedua tidak jadi karung terdepan
@@ -2552,7 +2562,7 @@ function takarWadahInti(merk, baris, w, s, opsi) {
   // udara di buku wadah). Putaran 39: sumbernya buku KARUNG BELAKANG (lahir/diisi di kiriman ini juga terhitung — keadaan dihitung seolah sudah tertulis).
   if (aktifW) {
     const lahirKini = {}; dokumen.forEach((d) => { if (d.koleksi === 'batchMasuk') (d.data.merkList || []).forEach((r) => { lahirKini[r.merk] = true; }); });
-    const stokT = hitungStokKarungPerMerk(); const tanpa = h.sumber.filter((x) => !stokT[x.merk] && !lahirKini[x.merk]);
+    const stokT = ingatStokKarung(); const tanpa = h.sumber.filter((x) => !stokT[x.merk] && !lahirKini[x.merk]);
     if (tanpa.length) return { tolak: 'Karung ' + tanpa.map((x) => x.merkAsal || x.merk).join(', ') + ' tidak punya buku di gudang — catat barang masuknya dulu, baru takarnya bisa memindah buku ke stok wadah' };
     const idT = w.idUnik(); const kunci = wbKunci(merk); const namaS = (x) => x.merkAsal || x.merk;
     const pindah = denganCacheSementara(dokumen, () => wbDokPindah(h.sumber.map((x) => ({ merk: x.merk, kg: x.kg })), kunci, w, { takarId: idT, keterangan: 'Takar wadah ' + merk + ': ' + h.sumber.map((x) => namaS(x) + ' ' + wdKG(x.kg)).join(' + ') + ' → ' + kunci }));
@@ -2562,7 +2572,7 @@ function takarWadahInti(merk, baris, w, s, opsi) {
     dokumen.push(pindah);
     const lewatA = alasanBatasTakar(s, dokumen, h); if (lewatA) return { tolak: lewatA };
     const dibukaA = h.sumber.filter((x) => x.bukaKarung); const butaA = h.sumber.filter((x) => !x.karung.diketahui && !x.bukuBelakang);
-    const stokS = denganCacheSementara(dokumen.filter((d) => d.koleksi !== 'wadahLiteran' || d.data.id !== idT), () => hitungStokKarungPerMerk());
+    const stokS = denganCacheSementara(dokumen.filter((d) => d.koleksi !== 'wadahLiteran' || d.data.id !== idT), () => ingatStokKarung());
     const minusA = h.sumber.filter((x) => !x.bukuBelakang && ((stokS[x.merk] || {}).sisaKg || 0) - x.kg < -0.004);
     // owner 7 Okt: karung di belakang yang dituang habis = karung bekas +1 (akun bukan-owner: dititip, owner mencatatnya)
     return wbSertakanKarungBekas({ dokumen, hitung: h, gudang, pindahBuku: pindah.data, tandai: kurangTandai > 0.004, kurang: wdB2(kurangTandai),
@@ -2698,7 +2708,7 @@ export function susunKembalikanKarung(merk, lokasi, w, yakin, opsi) {
   const bersih = !berbuku && !dasar && buka.length && !adaTakar;
   // audit 39b no. 5: yang dipindah balik = BUKU karung belakang di tempat ini (dulu sisa catatan: selisih catatan vs buku tertinggal di buku yang karungnya sudah tidak ada).
   // Buku minus (takar melebihi buku) → dipindah dari buku merek asal supaya buku karung belakang tetap 0. Nilai stok & laba tidak bergeser (pindah buku, modal ikut).
-  const bukuKB = berbuku ? wdB2(((hitungStokKarungPerMerk()[merk] || {}).sisaKg || 0) - semuaKarungTerbuka().reduce((a, x) => a + (x.merk === merk && x.lokasi !== L ? (x.sisaMentahKg || 0) : 0), 0)) : 0;
+  const bukuKB = berbuku ? wdB2(((ingatStokKarung()[merk] || {}).sisaKg || 0) - semuaKarungTerbuka().reduce((a, x) => a + (x.merk === merk && x.lokasi !== L ? (x.sisaMentahKg || 0) : 0), 0)) : 0;
   const nama = berbuku ? bwS.merk : merk; const bedaKB = berbuku && Math.abs(bukuKB - k.sisaMentahKg) > 0.05;
   // tinjauan H6: ketukan pertama menyebut angka yang BENAR-BENAR dipindah (buku); catatannya disebut bila beda
   if (!yakin) return { tolak: 'Ketuk sekali lagi untuk mengembalikan karung ' + nama + ' (' + letak + ', sisa ±' + wdKG(k.sisaKg) + ') ke tumpukan gudang — ' + (bersih ? buka.length + ' catatan buka karungnya dihapus, tumpukan ' + merk + ' pulih ' + wdKG(buka.reduce((a, x) => a + (Number(x.kg) || KARUNG_BELAKANG_KG), 0)) : (berbuku ? 'buku karung belakang ' + wdKG(bukuKB) + ' dipindah balik ke buku ' + nama + (bedaKB ? ' (catatan karungnya ±' + wdKG(k.sisaKg) + ' — selisihnya ketahuan saat tumpukan ' + nama + ' dicocokkan)' : '') : 'sisanya ' + wdKG(k.sisaKg) + ' dihitung kembali ke tumpukan')), perluYakin: true };

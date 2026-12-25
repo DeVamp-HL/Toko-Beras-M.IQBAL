@@ -25,7 +25,7 @@ LAMA = "_rakChip = susunRak({ pelanggan: '', sekarang: null });"
 UKUR = r"""
 var __n = { stok: 0, maks: 0 };
 hitungStokKarungPerMerk = (function (f) { return function () { __n.stok++; return f.apply(this, arguments); }; })(hitungStokKarungPerMerk);
-stokMaksJalur = (function (f) { return function () { __n.maks++; return f.apply(this, arguments); }; })(stokMaksJalur);
+stokMaks = (function (f) { return function () { __n.maks++; return f.apply(this, arguments); }; })(stokMaks);
 """
 
 # skenario nota: dijalankan sama persis di bundel baru & lama → keluaran dibandingkan python
@@ -94,7 +94,7 @@ periksaRak('kotak pasir, keranjang + struk parkir memegang barang', Object.assig
 var s3 = Object.assign(keadaanAwal(), { sekarang: new Date(Date.now()) }); var rr = susunRak((sinkronKeranjang(s3), s3));
 [['karung', 0, 1], ['kemasan', 0, 1], ['literan', 0, 2]].forEach(function (x) { var c = rr[x[0]][x[1]]; if (!c) return; var m = masukkan(Object.assign({}, s3, { pilih: c }), x[2]); if (m.keranjang) s3 = Object.assign({}, s3, { keranjang: m.keranjang, urutBaris: m.urutBaris }); });
 s3 = Object.assign({}, s3, uangPas(s3));
-pasok('logAktivitas', [{ id: 'lx', pada: 'x' }]); __n.stok = 0; __n.maks = 0; var rN = simpanNota(s3, { tanggal: '2026-09-21', jam: '10:00', idUnik: function () { return Math.random(); } });
+pasok('penjualan', cacheMentah('penjualan').slice()); __n.stok = 0; __n.maks = 0; var rN = simpanNota(s3, { tanggal: '2026-09-21', jam: '10:00', idUnik: function () { return Math.random(); } });
 print(J({ lulus: lulus, gagal: gagal, ongkos: { stok: __n.stok, maks: __n.maks, baris: s3.keranjang.length, tolak: rN.tolak || '' } }));
 """
 CHIP_CAD = r"""
@@ -145,7 +145,9 @@ def jalan(ganti=None):
     oN, oO = hC['ongkos'], hCL['ongkos']
     # 19 Nov 2026 (mulus Android paket 2): batas liter/kg bebas kini membaca buku stok dari ingatan per versi, jadi CARA LAMA pun ikut turun (10×);
     # cara baru tetap paling banyak separuhnya — dulu pembandingnya sepertiga dari cara lama yang masih menghitung mesin tiap batas.
-    if not (oN['stok'] * 2 <= oO['stok'] and oN['maks'] < oO['maks'] and not oN['tolak'] and oN['baris'] >= 3):
+    # 25 Des 2026 (mulus Android paket 4): SEMUA pembaca buku stok di layar Jual lewat ingatan → satu nota = paling banyak 2 hitungan mesin (cara lama & baru
+    # sama-sama), jadi yang membedakan tinggal banyaknya langit-langit chip (stokMaks). "Data berubah" = kabar penjualan (jejak tidak lagi membasikan rak).
+    if not (oN['stok'] <= 2 and oN['stok'] <= oO['stok'] and oN['maks'] * 2 <= oO['maks'] and not oN['tolak'] and oN['baris'] >= 3):
         g.append('ONGKOS: simpanNota sesudah data berubah memanggil buku stok %d× (cara lama %d×), langit-langit %d× (lama %d×) — harus jauh lebih sedikit' % (oN['stok'], oO['stok'], oN['maks'], oO['maks']))
     else: l += 1
     return l, g, {'nota': len(kunci), 'dokumen': nDok, 'ongkos_baru': oN, 'ongkos_lama': oO}

@@ -329,7 +329,7 @@ RUSAK = [
     ('struk sisa bon tanpa batas jumlah nota', BKT, "export const BKT_NOTA_MAKS = 6;", "export const BKT_NOTA_MAKS = 99;"),
     ('tautan cek bon dibuat baru tiap kali (kode lama ditinggal)', BP, "  const D = bpUntuk(nama);\n  if (D) return { kode: String(D.id), baru: false,", "  const D = null;\n  if (D) return { kode: String(D.id), baru: false,"),
     ('tautan yang tidak berubah tetap ditulis ulang', BP, "dokumen: bpSama(D, R) ? [] : [{ koleksi: BP_KOLEKSI, data: Object.assign({ id: String(D.id) }, R, { diperbarui: w.kini }) }] };", "dokumen: [{ koleksi: BP_KOLEKSI, data: Object.assign({ id: String(D.id) }, R, { diperbarui: w.kini }) }] };"),
-    ('tautan massal juga untuk yang sudah lunas / sudah punya', BP, "return semuaBon(kini).filter((b) => b.sisa > 0 && !ada[b.kunci])", "return semuaBon(kini).filter((b) => true)"),
+    ('tautan massal juga untuk yang sudah lunas / sudah punya', BP, "const calon = semuaBon(kini).filter((b) => b.sisa > 0 && !ada[b.kunci])", "const calon = semuaBon(kini).filter((b) => true)"),
     ('QR cek bon boleh melewati batas panjang QR', BP, "  return e.length <= M ? e : t.length <= M ? t : '';", "  return e;"),
     ('pemindai tidak mengenal tautan cek bon', TK, "  if (bn) { const e = /&([tgi]):([^&\\s]+)/.exec(bn[2] || '');", "  if (false) { const e = /&([tgi]):([^&\\s]+)/.exec(bn[2] || '');"),
     ('pemindai mengabaikan kunci nota di tautan cek bon', TK, "return u && u.jenis === 'nota' ? Object.assign({}, u, { bon: bn[1] }) : { jenis: 'bon', kode: bn[1] }; }", "return { jenis: 'bon', kode: bn[1] }; }"),

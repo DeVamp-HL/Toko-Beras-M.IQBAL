@@ -73,12 +73,15 @@ function notaBaru() { var c = D.cacheMentah('penjualan').filter(function (p) { r
     fl['uji|f'] && !fl['uji|f'].denyut && fl['uji|g'].denyut && fl['uji|h'].denyut && fl['uji|o'].denyut, fl);
   var vi = D.versiIsi(), vc = D.versiCache(), g0 = g();
   denyutBaru(); var r1 = semua();
-  ok('denyut: kabar perangkatStatus — f TIDAK dihitung ulang; g, h, o dihitung ulang dan g/o segar (+1 perangkat)', c.f === 1 && c.g === 2 && c.h === 2 && c.o === 2 && r1[1] === g0 + 1 && r1[3] === g0 + 1001, [c, r1, g0]);
+  // paket 4 (25 Des 2026): dilacak PER KOLEKSI — h membaca jejak saja, jadi kabar denyut tidak lagi membasikannya
+  ok('denyut: kabar perangkatStatus — f & h TIDAK dihitung ulang; g, o dihitung ulang dan segar (+1 perangkat)', c.f === 1 && c.g === 2 && c.h === 1 && c.o === 2 && r1[1] === g0 + 1 && r1[3] === g0 + 1001, [c, r1, g0]);
   ok('denyut: versiIsi() tetap, versiCache() naik', D.versiIsi() === vi && D.versiCache() > vc, [vi, D.versiIsi(), vc, D.versiCache()]);
   jejakBaru(); var r2 = semua();
-  ok('jejak: kabar logAktivitas — f tetap; h melihat jejak baru (true); g, o dihitung ulang', c.f === 1 && c.h === 3 && r2[2] === true && c.g === 3 && c.o === 3, [c, r2]);
+  ok('jejak: kabar logAktivitas — h melihat jejak baru (true); f, g, o (tidak membaca jejak) tetap', c.f === 1 && c.h === 2 && r2[2] === true && c.g === 2 && c.o === 2, [c, r2]);
   penjualanSama(); semua();
-  ok('kabar koleksi lain (penjualan) membuang SEMUA ingatan seperti dulu', c.f === 2 && c.g === 4 && c.h === 4 && c.o === 4 && D.versiIsi() > vi, c);
+  ok('kabar penjualan — f (membaca penjualan) dihitung ulang, g h o tidak; versiIsi() naik (rak basi)', c.f === 2 && c.g === 2 && c.h === 2 && c.o === 2 && D.versiIsi() > vi, c);
+  D.pasok('aturanToko', D.cacheMentah('aturan').slice()); semua();
+  ok('kabar koleksi yang tidak dilacak (setelan) membuang SEMUA ingatan seperti dulu', c.f === 3 && c.g === 3 && c.h === 3 && c.o === 3, c);
   var lempar = ''; try { D.ingatPerVersi('uji|lempar', function () { D.cacheMentah('perangkat'); throw new Error('sengaja'); }); } catch (e) { lempar = e.message; }
   D.cacheMentah('perangkat');   // dibaca di luar hitungan: tidak boleh menandai apa pun
   var c2 = 0; D.ingatPerVersi('uji|sesudah', function () { c2++; return 1; });
@@ -223,13 +226,12 @@ def statis(ubah=None):
 
 RUSAK = [
     # (nama, ganti modul_es {berkas: [(lama, baru)]}, ubah statis [(berkas, lama, baru)])
-    ('cacheMentah tidak menandai bacaan denyut', {TK: [("export function cacheMentah(nama) { tandaiBaca(nama); return", "export function cacheMentah(nama) { return")]}, None),
-    ('dokDiCache tidak menandai bacaan denyut', {TK: [("if (k) tandaiBaca(k.cache); return k ?", "return k ?")]}, None),
-    ('ingatan bersarang yang membaca denyut tidak menular ke luar', {TK: [("if (ada.denyut && _ingatDalam > 0) _ingatBacaDenyut = true; return ada.h;", "return ada.h;")]}, None),
-    ('denyut kembali membuang semua ingatan (cara lama)', {TK: [("if (namaKoleksi && KOLEKSI_DENYUT[namaKoleksi]) _versiDenyut += 1; else _versiBerat += 1;", "_versiDenyut += 1; _versiBerat += 1;")]}, None),
-    ('denyut tidak membasikan hitungan yang membacanya', {TK: [("if (ada && (!ada.denyut || ada.vd === _versiDenyut))", "if (ada)")]}, None),
-    ('galat meninggalkan kedalaman hitungan', {TK: [("try { h = I.beku ? I.beku(f()) : f(); } finally { _ingatDalam -= 1; denyut = _ingatBacaDenyut; _ingatBacaDenyut = luar || denyut; }",
-                                                   "h = I.beku ? I.beku(f()) : f(); _ingatDalam -= 1; denyut = _ingatBacaDenyut; _ingatBacaDenyut = luar || denyut;")]}, None),
+    ('pintu cache tidak menandai bacaan', {TK: [("get() { tandaiBaca(c); return isi; }", "get() { return isi; }")]}, None),
+    ('ingatan bersarang yang membaca denyut tidak menular ke luar', {TK: [("if (_ingatDalam > 0) _ingatBaca |= ada.baca; return ada.h;", "return ada.h;")]}, None),
+    ('denyut kembali membuang semua ingatan (cara lama)', {TK: [("if (!b) { _versiBerat += 1; return; }", "_versiBerat += 1; if (!b) return;")]}, None),
+    ('denyut tidak membasikan hitungan yang membacanya', {TK: [("if (ada && ringanSama(ada))", "if (ada)")]}, None),
+    ('galat meninggalkan kedalaman hitungan', {TK: [("try { h = I.beku ? I.beku(f()) : f(); } finally { _ingatDalam -= 1; baca = _ingatBaca; _ingatBaca = luar | baca; }",
+                                                   "h = I.beku ? I.beku(f()) : f(); _ingatDalam -= 1; baca = _ingatBaca; _ingatBaca = luar | baca;")]}, None),
     ('kunci menit kembali di semua hitungan Ringkasan', {RG: [("(menit ? Math.floor(k.getTime() / 60000) : '')", "Math.floor(k.getTime() / 60000)")]}, None),
     ('pemanasan dasbor mati', {RG: [("    const token = ++_panas; let i = 0;", "    return; const token = ++_panas; let i = 0;")]}, None),
     ('pemanasan dasbor untuk bukan owner', {RG: [("if (!pemilik() || tampilan !== 'dasbor' ||", "if (tampilan !== 'dasbor' ||")]}, None),

@@ -5,7 +5,7 @@
 // satu dokumen asal tahu kodenya (halaman baru/bon.html, tanpa login), tidak ada yang bisa MENDAFTAR kodenya, yang menulis & mencabut hanya OWNER.
 // Isi ringkasan = angka penyusun yang sudah ada (semuaBon & pnNota bon-logika — menutup ke mesin), bukan hitungan baru. Ringkasan ditulis ulang oleh HP/Mac owner
 // begitu bonnya berubah (bpPerluTulis — app.js, sesudah semua data terbaca); jam "diperbarui" ikut tampil supaya pelanggan tahu kalau ringkasannya belum segar.
-import { cacheMentah, ambilPenjualan, kunciNota } from '../data/toko.js';
+import { cacheMentah, ambilPenjualan, kunciNota, ingatPerVersi } from '../data/toko.js';
 import { semuaBon, pnNota } from './bon-logika.js';
 import { kunciPelanggan } from '../mesin/pembantu.js';
 // B2 (owner 8 Des 2026): halaman cek bon menyebut nama TAMPIL pelanggan (ganti nama di kartu); kodenya tetap per kunci nama tercatat
@@ -29,11 +29,13 @@ export const bpKodeSah = (k) => /^[A-Za-z0-9]{20,64}$/.test(String(k || ''));
 export const bpSemua = () => (cacheMentah('bonPublik') || []).filter((d) => d && bpKodeSah(d.id));
 /** Dokumen cek bon satu pelanggan (kunci pelanggan), yang tertua kalau dobel. */
 export function bpUntuk(nama) { const k = kunciPelanggan(nama); return k ? bpSemua().filter((d) => d.kunci === k).sort((a, b) => String(a.id).localeCompare(String(b.id)))[0] || null : null; }
-/** Ringkasan bon satu pelanggan (tanpa jam — supaya bisa dibandingkan). null = nama tidak ada di buku bon. */
-export function bpRingkas(nama, kini) {
+/** Bahan bersama untuk banyak ringkasan sekaligus (mulus Android paket 4: dulu dihitung ulang per orang — 15 orang = 15 kali menyusun seluruh nota bon). */
+const bpSiap = (kini) => { const B = semuaBon(kini); return { B, P: pnNota(kini, B) }; };
+/** Ringkasan bon satu pelanggan (tanpa jam — supaya bisa dibandingkan). null = nama tidak ada di buku bon. siap = bpSiap(kini) bila menghitung banyak orang. */
+export function bpRingkas(nama, kini, siap) {
   const k = kunciPelanggan(nama); if (!k) return null;
-  const B = semuaBon(kini); const b = B.find((x) => x.kunci === k); if (!b) return null;
-  const P = pnNota(kini, B);
+  const B = siap ? siap.B : semuaBon(kini); const b = B.find((x) => x.kunci === k); if (!b) return null;
+  const P = siap ? siap.P : pnNota(kini, B);
   const nota = P.nota.filter((x) => x.orang === k).sort((a, c) => String(a.tanggal).localeCompare(String(c.tanggal)))
     .map((x) => ({ tanggal: String(x.tanggal || ''), sisa: Math.round(x.sisa), jatuhTempo: String(x.jatuhTempo || ''), faktur: String(x.faktur || '') })).slice(0, BP_NOTA_MAKS);
   return { kunci: k, nama: String(ntTampil(b.nama || nama)).trim().slice(0, 60), sisa: Math.max(0, Math.round(b.sisa)), nota, riwayat: bpRiwayatBon(b), wa: bpWaToko(), toko: 'Toko Beras M.IQBAL' };
@@ -48,7 +50,7 @@ function bpWaToko() {
 /** Riwayat ringkas satu orang untuk halaman cek bon (owner 16 Des 2026): bon (baris satu nota dijumlah), pembayaran, dan retur — terbaru dulu, paling banyak
  *  BP_RIWAYAT_MAKS. Hanya tanggal · apa · jumlah: tanpa jam, tanpa catatan kasir, tanpa hapus buku (keputusan dalam toko, bukan urusan halaman pelanggan). */
 function bpRiwayatBon(b) {
-  const baris = {}; ambilPenjualan().forEach((p) => { baris[String(p.id)] = p; }); const nota = {}; const out = [];
+  const baris = ingatPerVersi('bpBarisId', () => { const o = {}; ambilPenjualan().forEach((p) => { o[String(p.id)] = p; }); return o; }); const nota = {}; const out = [];
   (b.mutasi || []).forEach((m, i) => { const n = Math.round(Number(m.nominal) || 0); if (!(n > 0)) return; const t = String(m.tanggal || ''); const u = t + ' ' + String(m.jam || '') + ' ' + String(100000 + i);
     if (m.jenis === 'jual') { const p = baris[String(m.idTrx)]; const k = t + '|' + (p ? kunciNota(p) : 'r' + i); if (nota[k]) { nota[k].n += n; return; } nota[k] = { tanggal: t, apa: 'bon', n, u }; out.push(nota[k]); }
     else if (m.jenis === 'saldoAwal') out.push({ tanggal: t, apa: 'bon', n, u });
@@ -76,7 +78,8 @@ export function bpSusunCabut(nama) {
 }
 /** Ringkasan yang perlu ditulis ulang (owner, sesudah data berubah): dokumen yang isinya beda dari bon sekarang. Orang yang bonnya sudah tidak ada di buku → sisa 0. */
 export function bpPerluTulis(kini, w) {
-  return bpSemua().map((d) => { const R = bpRingkas(d.kunci || d.nama, kini) || { kunci: d.kunci, nama: d.nama, sisa: 0, nota: [], riwayat: Array.isArray(d.riwayat) ? d.riwayat : [], wa: bpWaToko(), toko: 'Toko Beras M.IQBAL' };
+  const D = bpSemua(); if (!D.length) return []; const siap = bpSiap(kini);
+  return D.map((d) => { const R = bpRingkas(d.kunci || d.nama, kini, siap) || { kunci: d.kunci, nama: d.nama, sisa: 0, nota: [], riwayat: Array.isArray(d.riwayat) ? d.riwayat : [], wa: bpWaToko(), toko: 'Toko Beras M.IQBAL' };
     return bpSama(d, R) ? null : { koleksi: BP_KOLEKSI, data: Object.assign({ id: String(d.id) }, R, { diperbarui: w.kini }) }; }).filter(Boolean);
 }
 // ---------- owner 16 Des 2026 ("bayar bon yang rapi"): tautan dibuat SENDIRI, halaman disegarkan dari perangkat yang mencatat pembayaran ----------
@@ -95,7 +98,8 @@ export function bpSusunSegar(nama, kini, w, acak) {
 /** Orang yang punya bon tetapi BELUM punya tautan → dokumen baru (paling banyak `maks` sekali jalan; sisanya di putaran berikut). */
 export function bpPerluBuat(kini, w, maks, acak) {
   const ada = {}; bpSemua().forEach((d) => { ada[d.kunci] = true; });
-  return semuaBon(kini).filter((b) => b.sisa > 0 && !ada[b.kunci]).slice(0, maks || 15).map((b) => { const R = bpRingkas(b.nama, kini); return R ? { koleksi: BP_KOLEKSI, data: Object.assign({ id: bpKodeBaru(acak) }, R, { diperbarui: w.kini }) } : null; }).filter(Boolean);
+  const calon = semuaBon(kini).filter((b) => b.sisa > 0 && !ada[b.kunci]).slice(0, maks || 15); if (!calon.length) return []; const siap = bpSiap(kini);
+  return calon.map((b) => { const R = bpRingkas(b.nama, kini, siap); return R ? { koleksi: BP_KOLEKSI, data: Object.assign({ id: bpKodeBaru(acak) }, R, { diperbarui: w.kini }) } : null; }).filter(Boolean);
 }
 /** Isi QR struk bon & bukti bayar: tautan cek bon; `ekor` (kunci nota 't:…' — dibaca tablet toko, diabaikan halaman) ikut bila masih muat di QR (maks huruf). */
 export function bpQr(kode, dasar, proyek, ekor, maks) {

@@ -6,7 +6,7 @@
 // Koleksi ambilBarang (rules v23), TAMBAH-SAJA: 'titip' (ditulis bersama nota: tiap baris karung/kemasan = { idBaris, jenis, nama, jumlah, satuan }) dan 'ambil'
 // (barang yang diserahkan: { idBaris, jumlah }). Catatannya BERDIRI SENDIRI (nama & jumlah ikut disalin) — nota bisa diarsip tutup buku, titipannya tetap terbaca.
 // Tidak ada rupiah, tidak menyentuh stok & uang (mesin beku tidak membaca koleksi ini).
-import { cacheMentah, ambilPenjualanSemua, ambilRetur } from '../data/toko.js';
+import { cacheMentah, ambilRetur, ingatPerVersi, barisNota } from '../data/toko.js';
 import { formatTanggal } from '../mesin/pembantu.js';
 
 export const AB_KOLEKSI = 'ambilBarang';
@@ -37,7 +37,7 @@ export function abSusunTitip(trxId, nama, isi, w) {
 const abSemua = () => (cacheMentah('ambilBarang') || []).filter((d) => d && (d.jenis === 'titip' || d.jenis === 'ambil'));
 /** Nota titipan yang SUDAH DIBATALKAN (semua barisnya ada di data & dibatalkan) — barangnya kembali ke toko, titipannya gugur. Nota yang sudah diarsip tutup buku
  *  (barisnya tidak ada lagi) TIDAK dianggap batal: titipannya tetap. */
-export function abNotaBatal(trxId) { const r = (ambilPenjualanSemua() || []).filter((p) => String(p.trxId) === String(trxId)); return r.length > 0 && r.every((p) => p.dibatalkan); }
+export function abNotaBatal(trxId) { const r = barisNota(trxId); return r.length > 0 && r.every((p) => p.dibatalkan); }
 /**
  * Keadaan titipan satu nota. null = nota ini tidak dititip. { trxId, nama, tanggal, jam, isi: [{ idBaris, nama, satuan, jumlah, diambil, diretur, sisa }], sisa
  * (Σ, satuan campur → hanya "ada / tidak"), habis (semua sudah diambil / diretur), diretur (Σ), riwayat: [{ tanggal, jam, teks, oleh }] }.
@@ -62,7 +62,8 @@ export function abKeadaan(trxId) {
     diretur: abAngka(isi.reduce((a, x) => a + x.diretur, 0)), riwayat, batal: abNotaBatal(t) };
 }
 /** Semua titipan yang masih ada barangnya, tertua dulu. */
-export function abDaftar() {
+export function abDaftar() { return ingatPerVersi('abDaftar', abDaftarHitung); }   // mulus Android paket 4: dibaca tombol Titipan di tiap gambar layar Jual
+function abDaftarHitung() {
   const ids = []; abSemua().filter((d) => d.jenis === 'titip').forEach((d) => { if (ids.indexOf(String(d.trxId)) < 0) ids.push(String(d.trxId)); });
   return ids.map(abKeadaan).filter((k) => k && !k.habis && !k.batal).sort((a, b) => String(a.tanggal + ' ' + a.jam).localeCompare(String(b.tanggal + ' ' + b.jam)));
 }

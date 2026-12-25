@@ -12,7 +12,8 @@ import { pasangLayarUang } from './layar/uang.js';
 import { pasangLayarLaporan } from './layar/laporan.js';
 import * as fb from './data/firebase.js';
 import { muatCadangan } from './data/cadangan.js';
-import { dengarkan, sumberData, tulisDokumen, dokDiCache, ingatPerVersi, cacheMentah, ingatStokKarung } from './data/toko.js';
+import { dengarkan, sumberData, tulisDokumen, dokDiCache, ingatPerVersi, cacheMentah, ingatStokKarung, ingatStokKemasan, opnamePenuh, opnameLangkah, koleksiRingan } from './data/toko.js';
+import { pekerjaanLuang } from './inti/luang.js';
 import { bolehLayar, bisaBekerja, teksMasukSebagai, peranKanon } from './data/akses.js';
 import { ssAtur, ssHakTablet, ssSerahLaci, ssLayarToko, ssBatasStaf, ssPasangBatalNota } from './layar/sistem-logika.js';
 import { tpSudahDalamBatas } from './layar/titipan-logika.js';   // owner 23 Des 2026: batas penjaga (rules v34)
@@ -197,7 +198,7 @@ const layar = pasangLayarJual(akar, { proyekId: () => ((fb.proyekUji && fb.proye
   bukaBayarBon: (orang, isi) => { if (pindah('pelanggan') && tabKini === 'pelanggan') pelanggan.buka('bon', orang, null, orang ? { bayar: isi } : { terima: true }); } });   // owner 16 Des 2026: tanpa orang = "Terima bayar bon" (cari nama)
 // owner 26 Nov 2026 (cek bon dari HP, rules v23): ringkasan bonPublik ditulis ulang dari perangkat OWNER begitu bon berubah — hanya sesudah SEMUA data terbaca
 // dari server (data separuh = sisa bon salah di HP pelanggan), tidak saat offline / simulasi cadangan; satu kiriman berisi hanya ringkasan yang berbeda.
-let _bpJam = 0; let _bpJalan = false;
+let _bpJalan = false;
 // owner 16 Des 2026 (bayar bon yang rapi, rules v31): karyawan (ben / karyawan) ikut MENYEGARKAN ringkasan yang sudah ada — tablet toko yang mencatat pembayaran
 // tidak lagi menunggu HP / Mac owner hidup; tautan BARU untuk orang yang punya bon tetapi belum punya tautan dibuat dari perangkat owner saja di sini (tablet
 // membuatnya saat mencetak bukti — pelanggan.js). Sebelum v31 terbit pendengar bonPublik karyawan ditolak server → cekBonBoleh() salah → tidak menulis apa pun.
@@ -206,17 +207,16 @@ function cekBonBoleh() {
   const a = akunKini(); if (!a) return false; if (a.jenis === 'owner') return true;
   return sumberData().jenis === 'firestore' && bisaBekerja(a) && (statusFb.ditolak || []).indexOf('bonPublik') < 0;
 }
-function sinkronCekBon() {
-  clearTimeout(_bpJam);
-  _bpJam = setTimeout(async () => {
+// Mulus Android paket 4: dulu ±40–140 ms (Mac; ±0,5–1,4 dtk tablet) tiap 8 detik sesudah kabar APA PUN — kini hanya sesudah kabar yang bisa mengubah bon, saat jari diam.
+const sinkronCekBon = pekerjaanLuang(() => [async () => {
     const a = akunKini(); if (_bpJalan || !a || !cekBonBoleh() || sumberData().jenis !== 'firestore' || statusFb.offline || !(statusFb.koleksiTotal > 0 && statusFb.koleksiSiap >= statusFb.koleksiTotal)) return;
     let d = []; try { const w = { kini: new Date().toISOString() }; d = BP.bpPerluTulis(new Date(), w); if (a.jenis === 'owner') d = d.concat(BP.bpPerluBuat(new Date(), w, BP_SEKALI)); d = d.slice(0, BP_SEKALI); } catch (e) { console.error('cek bon', e); return; }
     if (!d.length) return;
     _bpJalan = true; try { await tulisDokumen(d); } catch (e) { console.error('cek bon', e); } finally { _bpJalan = false; }
-  }, 8000);
-}
-dengarkan(sinkronCekBon);
-dengarkan(() => { versi += 1; setTimeout(periksaTablet,0); setTimeout(periksaKabarBaru, 0); setTimeout(simpanLokasiCuaca, 0); });   // T1-3: daftar orang / libur berubah → gerbang ikut
+  }], { jeda: 8000, diam: 2500, paling: 120000 });
+dengarkan((nama) => { if (!koleksiRingan(nama) || nama === BP.BP_KOLEKSI) sinkronCekBon(); });
+window.addEventListener('online', () => sinkronCekBon());   // internet kembali: jawaban server yang isinya sama tidak lagi berbunyi sebagai kabar data
+dengarkan((nama) => { versi += 1; setTimeout(periksaTablet,0); setTimeout(periksaKabarBaru, 0); setTimeout(simpanLokasiCuaca, 0); setTimeout(() => segarkanPengingat(nama), 0); });   // T1-3: daftar orang / libur berubah → gerbang ikut
 // owner 26 Nov 2026: lokasi cuaca gerbang (Menu › Sistem › Perangkat › Atur) disalin ke perangkat ini — gerbang tampil SEBELUM masuk akun, saat data toko belum
 // terbaca. Hanya bila dokumen setelannya SUDAH terbaca (cache kosong saat membuka ≠ owner mencabut lokasi).
 function simpanLokasiCuaca() { try { if (dokDiCache('aturanToko', 'perangkat')) langitSimpanLokasi(ssAtur('perangkat').cuaca); } catch (e) { /* setelan belum terbaca */ } }
@@ -344,9 +344,27 @@ const LC_JENIS = ['patuh', 'kemasan', 'minus'];
 LC_JENIS.push('anggaran', 'susut', 'hpp', 'harga', 'untungKg', 'kas');   // paket P3 (owner 27 Nov 2026): peringatan uang ikut berbunyi di lonceng (owner saja — sumbernya hanya dihitung untuk owner)
 LC_JENIS.push('kejutan');   // paket P5 (owner 27 Nov 2026): + opname kejutan (sumbernya hanya di perangkat owner)
 LC_JENIS.push('laci', 'jelaskan');   // paket P6 (owner 27 Nov 2026, A119 + A82): selisih laci berulang & belum dijelaskan (owner saja)
+// Mulus Android paket 4: menghitungnya ±50 ms Mac (akun tablet) / ±140 ms (owner) = separuh lebih dari tiap "macet" di tablet, padahal pengingat berubah dalam hitungan
+// hari. Pertama kali untuk akun & hari itu dihitung langsung (peta "sudah dibuka" lonceng butuh daftar utuh); sesudahnya lonceng memakai hasil terakhir, dan
+// kabar data menyegarkannya DI LATAR saat jari diam, dipotong per bahan (buku stok, kemasan, opname, kepatuhan, gudang).
+let _pgAda = { untuk: '', isi: [] };
+const pgUntuk = (a) => (a ? [a.uid || '', a.operatorId || '', a.nama || '', a.jenis, a.peran || '', (sekarangCadangan || new Date()).toDateString()].join('|') : '');
 function pengingatLonceng(a) {
+  const u = pgUntuk(a); if (_pgAda.untuk !== u) _pgAda = { untuk: u, isi: pengingatLoncengHitung(a) };
+  return _pgAda.isi;
+}
+const pengingatDiLatar = pekerjaanLuang(() => { const a = akunKini(); if (!a || _pgAda.untuk !== pgUntuk(a)) return [];   // belum pernah dihitung untuk akun ini: jalur langsung di atas
+  const B = {};
+  return [() => ingatStokKarung(), () => ingatStokKemasan()].concat(opnameLangkah(), [() => opnamePenuh(), () => { B.patuh = sumberPatuh(); }, () => { B.gudang = sumberGudang(); }, () => { B.peringatan = sumberPeringatan(); }, () => {
+    const b = akunKini(); const u = pgUntuk(b); if (_pgAda.untuk !== u) return; const isi = pengingatLoncengHitung(b, B);
+    if (JSON.stringify(isi) === JSON.stringify(_pgAda.isi)) return; _pgAda = { untuk: u, isi }; periksaKabarBaru(); }]); }, { jeda: 1200, diam: 1500, paling: 60000, renggang: 120000 });
+// koleksi ringan yang memang dibaca pengingat: keadaan pengingat, cek gudang, kepatuhan, cadangan, tagihan (janji), pesan ke owner
+const PENGINGAT_BACA = new Set(['pengingat', 'cekGudang', 'kepatuhanCek', 'cadanganCatatan', 'tagihPelanggan', 'persetujuan']);
+// nota & tulisan stok harian: paling sering tiap 2 menit; yang mengubah keadaan pengingat sendiri (diselesaikan, dicek, setelan) = sekarang juga, sesudah jari diam
+function segarkanPengingat(nama) { if (koleksiRingan(nama) && !PENGINGAT_BACA.has(nama)) return; pengingatDiLatar(nama === 'pengingat' || nama === 'cekGudang' || nama === 'kepatuhanCek' || nama === 'aturanToko' || nama === '__sumber__'); }
+function pengingatLoncengHitung(a, bahan) {   // bahan = sumber yang sudah dihitung pekerjaan latar; kosong = dihitung sekarang
   if (!a || !(a.jenis === 'owner' || a.jenis === 'aktif')) return []; const k = sekarangCadangan || new Date(); const nama = String(a.nama || '').trim().split(/\s+/)[0].toLowerCase();
-  try { return ingatPerVersi('lcPengingat|' + k.toISOString().slice(0, 10) + '|' + (a.uid || ''), () => ssPengingat(k, { peringatan: sumberPeringatan(), patuh: sumberPatuh(), gudang: sumberGudang() }).aktif
+  try { return ingatPerVersi('lcPengingat|' + k.toISOString().slice(0, 10) + '|' + (a.uid || '') + '|' + nama, () => ssPengingat(k, bahan || { peringatan: sumberPeringatan(), patuh: sumberPatuh(), gudang: sumberGudang() }).aktif
     .filter((p) => (LC_JENIS.indexOf(p.jenis) >= 0 || (a.jenis === 'owner' && String(p.id).indexOf('cadOto|') === 0)) && p.sisa <= 0 && (a.jenis === 'owner' || (p.ke || []).some((n) => String(n || '').trim().split(/\s+/)[0].toLowerCase() === nama)))
     .map((p) => ({ id: p.id, jenis: p.jenis, teks: p.teks, ket: p.ket || '', sisaTeks: p.sisaTeks, jatuh: p.jatuhEfektif || p.jatuh }))); } catch (e) { console.error('lonceng pengingat', e); return []; }
 }
@@ -827,7 +845,9 @@ function periksaKabarToko() {
     const dok = kbKabarToko(baru, stok, perlu, cacheMentah('persetujuan'), w, asli, a.nama).filter((x) => KT[x.data.jenis] !== false); if (dok.length) tulisDokumen(dok).catch((e) => console.error('kabar toko', e));
   } catch (e) { console.error('kabar toko', e); }
 }
-dengarkan(() => { clearTimeout(_ktTunda); _ktTunda = setTimeout(periksaKabarToko, 1500); });
+// Mulus Android paket 4: pemeriksaan PERTAMA tetap cepat (menandai nota yang sudah ada); sesudahnya hanya kabar penjualan, dan dikerjakan saat jari diam
+const kabarTokoDiLatar = pekerjaanLuang(() => [() => ingatStokKarung(), periksaKabarToko], { jeda: 1500, diam: 1500, paling: 45000 });
+dengarkan((nama) => { if (!_ktSiap) { clearTimeout(_ktTunda); _ktTunda = setTimeout(periksaKabarToko, 1500); } else if (nama === 'penjualan') kabarTokoDiLatar(); });
 /** Kembali ke "Siapa yang jaga?" (tombol Ganti orang, atau tidak disentuh 5 menit). Isian TIDAK dibuang. */
 function kunciOrang() {
   if (!_jaga) return; _jaga = null; _pilihOrang = ''; _pinKetik = ''; _tanyaGanti = null; pesanOrang(''); _intip = false;
