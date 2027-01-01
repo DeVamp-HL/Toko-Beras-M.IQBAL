@@ -45,7 +45,7 @@ function jrpBesar(B, s) {
     <div class="jr-baris awal"><span>Saldo akhir ${tanggalPendek(B.sampai)}</span><span></span><b data-gulir="${tanda * BB.akhir}">${RP(tanda * BB.akhir)}</b></div>${BB.cocok ? '' : h`<div class="pita-info awas">Saldo berjalan tidak sama dengan saldo akhir — laporkan.</div>`}</div>`;
 }
 function jrpCocok(B) {
-  const C = B.C; const ok = (b) => (b ? 'hijau' : 'merah'); const maks = Math.max(1, ...C.pecahan.map((r) => Math.abs(r.n)));
+  const C = B.C; const ok = (b) => (b ? 'hijau' : 'merah'); const maks = Math.max(1, ...C.pecahanLayar.map((r) => Math.abs(r.n)));
   return h`<div class="kartu" data-k="jr-cocok-uang" style="gap: 2px;"><div class="label">Uang per tempat · jurnal vs tempat uang (${C.uangAda ? 'patokan ' + tanggalPendek(B.J.akhir.patokan.tanggal) : 'belum ada patokan'})</div>
       ${C.uang.map((u) => h`<div class="jr-cek ${u.mesin === null ? '' : ok(u.cocok)}" data-k="jcu-${u.id}"><span>${u.nama}</span><span>${RP(u.jurnal)}</span><span>${u.mesin === null ? '—' : RP(u.mesin)}</span></div>`)}</div>
     <div class="kartu" data-k="jr-cocok-neraca" style="gap: 2px;"><div class="label">Neraca ${tanggalPendek(B.sampai)} · jurnal vs Laporan › Neraca</div>
@@ -55,7 +55,7 @@ function jrpCocok(B) {
       <div class="jr-cek ${ok(B.Lb.cocok)}"><span>Laba bersih</span><span data-gulir="${B.Lb.laba}">${RP(B.Lb.laba)}</span><span>${RP(B.Lb.laporan)}${B.Lb.koreksi ? ' + koreksi ' + RP(B.Lb.koreksi) : ''}</span></div>
       ${B.Lb.rinci.filter((r) => r.n).map((r) => h`<div class="jr-baris"><span>${r.nama}</span><span></span><span>${RP(r.n)}</span></div>`)}</div>
     <div class="kartu" data-k="jr-cocok-beda" style="gap: 4px;"><div class="label">Beda "belum terjelaskan buku" di Neraca ${C.selisihBuku === null ? '· belum bisa dihitung' : RP(C.selisihBuku) + ' = …'}</div>
-      ${C.pecahan.map((r, i) => h`<div class="jr-pecah" style="--urut: ${Math.min(i, 12)};" data-k="jp-${i}"><span>${r.nama}</span><b class="${r.n < 0 ? 'rugi' : ''}" data-gulir="${r.n}">${RP(r.n)}</b><div class="lp-pita"><span style="width: ${Math.round(Math.abs(r.n) / maks * 100)}%;"></span></div></div>`)}
+      ${C.pecahanLayar.map((r, i) => h`<div class="jr-pecah" style="--urut: ${Math.min(i, 12)};" data-k="jp-${i}"><span>${r.nama}</span><b class="${r.n < 0 ? 'rugi' : ''}" data-gulir="${r.n}">${RP(r.n)}</b><div class="lp-pita"><span style="width: ${Math.round(Math.abs(r.n) / maks * 100)}%;"></span></div></div>`)}
       ${C.selisihBuku === null ? '' : h`<div class="jr-cek ${ok(C.pecahCocok)}"><span>Jumlah</span><span>${RP(C.pecahanJumlah)}</span><span>${C.pecahCocok ? 'menutup' : 'tidak menutup'}</span></div>`}
       <div class="k2">Neraca Laporan menulis laba ditahan sebagai sisa (harta − utang − modal) lalu menyebut bedanya dengan laba kumulatif. Jurnal memecah beda itu jadi baris bernama: posisi awal saat mulai mencatat, uang yang dihitung ulang, stok yang dinilai harga modal terakhir, penjualan tanpa modal, upah & biaya yang belum dibayar, dan seterusnya.${C.bedaBuku ? ' Sisa yang belum bisa dijelaskan: ' + RP(C.bedaBuku) + ' (beda buku pembantu).' : ''}</div></div>`;
 }

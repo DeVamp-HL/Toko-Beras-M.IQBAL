@@ -78,6 +78,8 @@ Yang dijaga:
            acara per buku, langkah 4 & periksa ulang SAMA; per merek kg / rupiah / modal berikutnya / berat karung berikutnya sebelum = sesudah (tangan, 3 buku)
   S-PINDAH takar wadah tahun yang ditutup: dokumen pindah bukunya ikut arsip, takarnya tidak — tumpukan gudang tetap = sebelum ritual (1 Jan 2027: Cocokkan
            menampilkan tumpukan bayangan, koreksi owner ikut salah)
+  S-AWAL   layar yang membandingkan dengan 31 Des sesudah arsip: kekayaan saat titik kas, beda "belum terjelaskan" di Jurnal, dan stok awal HPP periode Januari
+           memakai neraca potret — bukan stok nol yang dibaca mesin (1 Jan 2027: kekayaan "naik" sebesar seluruh stok)
   S-A2     Beranda 3 Jan: tutup buku tahun lalu belum dikerjakan — kunci bulan menunggu (daftar periksa kunci bulan: uji_kunci_periode.py)
   ASAP SIAP 2027 (cadangan LOKAL, tidak di-commit; dilewati di CI): ritual penuh pada 1 Jan 2027 15.10 & 5 Jan 2027 (+ Batalkan) dengan putusan TIRUAN:
            semua baris sama persis, rak Jual, buku 25 kg, tanda buku, modal, upah, KR1 tiap pelanggan terdaftar, laju, daftar pelanggan, stok tiap buku sama.
@@ -96,7 +98,7 @@ import bundel_baru  # noqa: E402
 import uji_kunci_periode  # noqa: E402
 import uji_uang_baru  # noqa: E402
 JSC = uji_kunci_periode.JSC
-MODUL = uji_kunci_periode.MODUL + ['baru/js/layar/sistem-logika.js']
+MODUL = uji_kunci_periode.MODUL + ['baru/js/layar/sistem-logika.js', bundel_baru.JR_MODUL[0], bundel_baru.KR_MODUL, bundel_baru.SH_MODUL]
 JAM = "var __KINI = new Date('2027-01-05T10:00:00+07:00').getTime(); Date.now = function () { return __KINI; };\n"
 
 SKENARIO = r"""
@@ -1198,6 +1200,16 @@ coba('S-PINDAH', function () { kotak(3); W = jam('2027-01-05T10:00:00+07:00');
   terapkanKeCache([{ koleksi: 'wadahLiteran', data: takar('tk2', '2027-01-04', 12, 'pd-tak-ada') }]); var P2 = pindahNama();
   ok('S-PINDAH takar tahun BERJALAN tanpa dokumen pindah buku tetap dihitung pindah nama (aturan lama)', P2.keluar.Angsa === 12 && P2.masuk['Wadah Contoh'] === 12, J(P2)); });
 
+// ---- 1 Jan 2027 · pembanding 31 Des sesudah arsip = neraca potret, bukan stok nol (saldo pembuka bertanggal 1 Jan)
+coba('S-AWAL', function () { kotak(3); W = jam('2027-01-05T10:00:00+07:00'); var K = new Date(__KINI);
+  var T = ambilTitikKas(); pasok('tutupHari', [{ id: '2026-12-31', tanggal: '2026-12-31', jam: '21:00', selisihLaci: 0, titik: { laci: T.laci, brankas: T.brankas, rekening: T.rekening, amplop: T.amplop } }]);
+  var a0 = ingatNeraca('2026-12-31'); var R = ritualPenuh(2026, W); var N = neracaTanggal('2026-12-31', K); var mentah = ingatNeraca('2026-12-31');
+  ok('S-AWAL kotak pasir menguji hal yang benar: ada stok 31 Des, diarsip, dan mesin membacanya nol sesudah arsip', !R.tolak && tahunDiarsip('2026') && N.N.stok > 0 && mentah.stok === 0 && a0.stok === N.N.stok, J([R.tolak, a0.stok, N.N.stok, mentah.stok]));
+  var B = bandingKekayaan(K); ok('S-AWAL kekayaan saat titik kas 31 Des = neraca potret 31 Des', B.ada && B.titik.tanggal === '2026-12-31' && B.awal === N.N.total && B.selisih === B.kini - N.N.total, J([B, N.N.total]));
+  var C = jrCocok('2027-01-05', K), L = C.pecahanLayar; ok('S-AWAL Jurnal: pecahan lengkap tetap menutup; layar = beda yang sudah ada di neraca 31 Des + yang timbul sesudahnya, jumlahnya sama',
+    C.pecahCocok === true && /Sudah ada saat buku 2026 ditutup/.test((L[0] || {}).nama) && L[0].n === Math.round(N.selisihBuku) && Math.abs(L.reduce(function (a, x) { return a + x.n; }, 0) - C.selisihBuku) < 2, J([L, C.pecahan, C.selisihBuku, N.selisihBuku]));
+  var H = shHppPeriode('2027-01', K); ok('S-AWAL HPP periode Januari: stok awal = stok neraca 31 Des, saldo pembuka tidak dijumlah lagi', H.stokAwal === N.N.stok && H.dicatat === 0, J([H.stokAwal, H.dicatat, N.N.stok])); });
+
 // ---- A2 · Beranda: tutup buku tahun lalu yang belum selesai (owner) — kunci bulan menunggu
 coba('S-A2', function () { kotak(3); jam('2027-01-03T10:00:00+07:00');
   ok('A2 Beranda 3 Jan 2027 tanpa tutup buku: satu baris "Tutup buku 2026 belum dikerjakan — kunci bulan 2027 menunggu"', bkPerhatian(new Date(__KINI)).some(function (x) { return /Tutup buku 2026 belum dikerjakan/.test(x.teks) && /kunci bulan 2027 menunggu/.test(x.teks); }), J(bkPerhatian(new Date(__KINI)))); });
@@ -1440,6 +1452,10 @@ JAM_RESET_BARU = '\n'.join([
 JAM_RESET_LAMA = JAM_RESET_BARU.replace("if (j === 0) return 14; if (j === 23) return 15; }", "void j; }").replace("return d > minggu(2, 2) && d <= minggu(10, 1) ? 14 : 15;", "return d >= minggu(2, 2) && d < minggu(10, 1) ? 14 : 15;")
 
 RUSAK = [
+    ('S-AWAL · kekayaan saat titik kas dibaca mesin sesudah arsip (stok 31 Des nol)', 'baru/js/layar/laporan-logika.js', "lpTutup(t.tanggal) ? lpNeracaArsip(t.tanggal).N : ingatNeraca(t.tanggal)", "ingatNeraca(t.tanggal)"),
+    ('S-AWAL · Jurnal memajang angka silang saldo pembuka sebagai sebab', 'baru/js/layar/jurnal-logika.js', "const pecahanLayar = bawa === null ? pecahan :", "const pecahanLayar = true ? pecahan :"),
+    ('S-AWAL · HPP periode Januari: stok awal nol', 'baru/js/layar/susut-harga-logika.js', "(arsip ? NA : ingatNeraca(d))", "ingatNeraca(d)"),
+    ('S-AWAL · HPP periode Januari: saldo pembuka dijumlah dua kali', 'baru/js/layar/susut-harga-logika.js', " || (N0 && arsip && b.tutupBuku)", ""),
     ('S-PINDAH · takar tahun yang ditutup terhitung pindah nama lagi sesudah arsip (cacat 1 Jan 2027)', 'baru/js/layar/jual-logika.js', "const akhirTutup = era === null ? '' : era + '-12-31';\n  ambilWadahLiteran()", "const akhirTutup = '';\n  ambilWadahLiteran()"),
     # ---- owner 26 Nov 2026 ("Terima + tambal 31 Des"): catatan sesudah tutup hari 31 Des ikut titik tutup buku & kas akhir bulan
     ('Tambal 31 Des · 12 baris & titik tutup buku tanpa catatan susulan (cacat lama)', 'baru/js/layar/tutup-buku-logika.js', "const K = ugSaldoDenganSusulan(sampaiKas || sampai, titikPakai || null);", "const K = saldoKantong(sampaiKas || sampai, titikPakai);"),
