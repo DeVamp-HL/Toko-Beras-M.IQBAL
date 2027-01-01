@@ -76,6 +76,8 @@ Yang dijaga:
   S-MODAL  (owner 25 Nov 2026 "bangun per kedatangan" + "simpan apa adanya") saklar FIFO MENYALA, nota & kedatangan Januari SEBELUM ritual: saldo pembuka satu
            baris per irisan modal (terlama dulu, karung di baris pertama, berat asli dibagi per irisan), rupiah apa adanya (tanpa pembulatan), ringkasan berita
            acara per buku, langkah 4 & periksa ulang SAMA; per merek kg / rupiah / modal berikutnya / berat karung berikutnya sebelum = sesudah (tangan, 3 buku)
+  S-PINDAH takar wadah tahun yang ditutup: dokumen pindah bukunya ikut arsip, takarnya tidak — tumpukan gudang tetap = sebelum ritual (1 Jan 2027: Cocokkan
+           menampilkan tumpukan bayangan, koreksi owner ikut salah)
   S-A2     Beranda 3 Jan: tutup buku tahun lalu belum dikerjakan — kunci bulan menunggu (daftar periksa kunci bulan: uji_kunci_periode.py)
   ASAP SIAP 2027 (cadangan LOKAL, tidak di-commit; dilewati di CI): ritual penuh pada 1 Jan 2027 15.10 & 5 Jan 2027 (+ Batalkan) dengan putusan TIRUAN:
            semua baris sama persis, rak Jual, buku 25 kg, tanda buku, modal, upah, KR1 tiap pelanggan terdaftar, laju, daftar pelanggan, stok tiap buku sama.
@@ -1183,6 +1185,19 @@ coba('S-ERA', function () { kotak(3);
   ok('era satu tempat: cap era cadangan = eraBuku, juga bila tahun itu hanya punya pembuka modal owner', eraBuku() === 2030 && ssEraTutupBuku() === 2030 && ssBerkasCadangan(new Date(__KINI)).isi.eraTutupBuku === 2030, J([eraBuku(), ssEraTutupBuku()]));
   terapkanKeCache([{ koleksi: 'modalOwner', hapus: 'era-modal' }]); });
 
+// ---- 1 Jan 2027 · takar tahun yang ditutup tidak terhitung pindah nama dua kali (wadahLiteran tetap hidup, produksiKemasan pindah bukunya diarsip)
+coba('S-PINDAH', function () { kotak(3); W = jam('2027-01-05T10:00:00+07:00');
+  var pindah = function (id, tgl, kg) { return { id: id, tanggal: tgl, jam: '09:00', namaProduk: 'Wadah Contoh', merkTujuan: 'Wadah Contoh', jadiKarungUtuh: true, dariTakar: true, ukuranKemasan: kg, jumlahUnit: 1, kgDipakai: kg, sumberList: [{ merk: 'Angsa', kg: kg }], merkSumber: 'Angsa', hppSumberPerKgDipakai: 12000, hppPerUnit: kg * 12000, biayaKemasan: 0, upahRepacking: 0 }; };
+  var takar = function (id, tgl, kg, produksiId) { return { id: id, tanggal: tgl, jam: '09:00', tipe: 'takar', wadah: 'Wadah Contoh', takar: 2, kg: kg, produksiId: produksiId, sumber: [{ merk: 'Angsa', takar: 2, kg: kg, dari: '' }] }; };
+  var hit = { id: 'hit-angsa', tanggal: '2026-12-01', jam: '08:00', merk: 'Angsa', bagian: 'tumpukan', kgSistem: 0, kgFisik: 0, selisihKg: 0, nilaiRp: 0, alasan: 'kotak pasir' };
+  terapkanKeCache([{ koleksi: 'batchMasuk', data: { id: 'bp', tanggal: '2026-12-02', jam: '07:00', pemasok: 'Pemasok Contoh', merkList: [{ merk: 'Angsa', jumlahKarung: 20, beratKarung: 50, totalKg: 1000, hargaPerKg: 12000, subtotalHarga: 12000000 }], totalKg: 1000, totalHarga: 12000000, statusBayar: 'lunas' } },
+    { koleksi: 'penyesuaianStok', data: hit }, { koleksi: 'produksiKemasan', data: pindah('pd1', '2026-12-20', 30) }, { koleksi: 'wadahLiteran', data: takar('tk1', '2026-12-20', 30, 'pd1') }]); putusSemua();
+  var lihat = function () { var P = pindahNama(), G = tumpukanGudang('Angsa'); return J([P.keluar, P.masuk, G.bukuKg, G.kg]); }; var s0 = lihat(); var R = ritualPenuh(2026, W); var s1 = lihat();
+  ok('S-PINDAH sebelum ritual: takar 30 kg sudah pindah di buku, tidak ada yang dihitung pindah nama lagi', s0.indexOf('[{},{},') === 0, s0);
+  ok('S-PINDAH sesudah arsip (dokumen pindah bukunya tidak ada lagi, takarnya masih): tetap tidak ada pindah nama, buku & tumpukan Angsa = sebelum ritual', !R.tolak && !cacheMentah('produksi').some(function (x) { return x.id === 'pd1'; }) && ambilWadahLiteran().some(function (x) { return x.id === 'tk1'; }) && s1 === s0, J([R.tolak, s0, s1]));
+  terapkanKeCache([{ koleksi: 'wadahLiteran', data: takar('tk2', '2027-01-04', 12, 'pd-tak-ada') }]); var P2 = pindahNama();
+  ok('S-PINDAH takar tahun BERJALAN tanpa dokumen pindah buku tetap dihitung pindah nama (aturan lama)', P2.keluar.Angsa === 12 && P2.masuk['Wadah Contoh'] === 12, J(P2)); });
+
 // ---- A2 · Beranda: tutup buku tahun lalu yang belum selesai (owner) — kunci bulan menunggu
 coba('S-A2', function () { kotak(3); jam('2027-01-03T10:00:00+07:00');
   ok('A2 Beranda 3 Jan 2027 tanpa tutup buku: satu baris "Tutup buku 2026 belum dikerjakan — kunci bulan 2027 menunggu"', bkPerhatian(new Date(__KINI)).some(function (x) { return /Tutup buku 2026 belum dikerjakan/.test(x.teks) && /kunci bulan 2027 menunggu/.test(x.teks); }), J(bkPerhatian(new Date(__KINI)))); });
@@ -1425,6 +1440,7 @@ JAM_RESET_BARU = '\n'.join([
 JAM_RESET_LAMA = JAM_RESET_BARU.replace("if (j === 0) return 14; if (j === 23) return 15; }", "void j; }").replace("return d > minggu(2, 2) && d <= minggu(10, 1) ? 14 : 15;", "return d >= minggu(2, 2) && d < minggu(10, 1) ? 14 : 15;")
 
 RUSAK = [
+    ('S-PINDAH · takar tahun yang ditutup terhitung pindah nama lagi sesudah arsip (cacat 1 Jan 2027)', 'baru/js/layar/jual-logika.js', "const akhirTutup = era === null ? '' : era + '-12-31';\n  ambilWadahLiteran()", "const akhirTutup = '';\n  ambilWadahLiteran()"),
     # ---- owner 26 Nov 2026 ("Terima + tambal 31 Des"): catatan sesudah tutup hari 31 Des ikut titik tutup buku & kas akhir bulan
     ('Tambal 31 Des · 12 baris & titik tutup buku tanpa catatan susulan (cacat lama)', 'baru/js/layar/tutup-buku-logika.js', "const K = ugSaldoDenganSusulan(sampaiKas || sampai, titikPakai || null);", "const K = saldoKantong(sampaiKas || sampai, titikPakai);"),
     ('Tambal 31 Des · patokan hari ini saat kunci tanpa susulan titik sekarang (periksa ulang sesudah kunci TIDAK SAMA, gladi pintu)', 'baru/js/layar/tutup-buku-logika.js', "const K = ugSaldoDenganSusulan(sampaiKas || sampai, titikPakai || null);", "const K = titikPakai ? ugSaldoDenganSusulan(sampaiKas || sampai, titikPakai) : saldoKantong(sampaiKas || sampai);"),
