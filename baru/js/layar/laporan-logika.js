@@ -23,6 +23,8 @@ import { bkEra } from './tutup-buku-logika.js';
 import { notaDari, notaDariBaris, susunStruk, stAtur, namaBaris, namaBarisCari } from './struk-logika.js';
 import { riwayatUpah } from './upah-logika.js';
 import { semuaBon } from './bon-logika.js';
+// 2 Jan 2027: pembayaran menunjuk nota (lpJalanBon)
+import { fkPeta, fkTujuanBayar, fkDituju, fkKunciSaldo } from './faktur-logika.js';
 import { daftarPemasok, bukuBon } from './bon-pemasok-logika.js';
 // paket Barang masuk & mutu (owner 26 Nov 2026): surat catatan untuk pemasok
 import { cpIsiSurat, cpDaftar } from './stok-catat-logika.js';
@@ -133,7 +135,8 @@ export function lpRataNota(dari, sampai) {
 
 // ==================== LABA · tiga angka per bulan ====================
 /** 39b no. 39 (owner 30 Sep): margin bon DITAHAN dari "diterima tunai" sampai bonnya tertutup, dengan urutan potong yang SAMA dengan buku bon (mesin
- *  hitungPiutang / rincianBelumLunas): pembayaran & hapus buku memadamkan bon TERTUA dulu, uang lebih menunggu bon berikutnya, bon yang baru tertutup
+ *  hitungPiutang / rincianBelumLunas): pembayaran yang MENUNJUK nota / faktur menutup yang ditunjuknya dulu (owner 16 Des 2026; lebihnya, pembayaran lain &
+ *  hapus buku memadamkan bon TERTUA dulu), uang lebih menunggu bon berikutnya, bon yang baru tertutup
  *  sebagian melepas marginnya SEBANDING (bagian tertutup ÷ nilai bon). Saldo awal & baris tanpa modal = margin 0 (memang tidak pernah ditahan) — kecuali saldo
  *  pembuka tutup buku yang membawa bon asalnya (`marginBon`, Paket B: lpPecahSaldoAwal). Bon & penutup
  *  di hari yang sama: bon dulu (sama dengan buku bon per akhir hari). → margin yang lepas di [dari, sampai], dipisah `dibayar` (jadi uang) dan `dihapus`
@@ -141,7 +144,7 @@ export function lpRataNota(dari, sampai) {
  *  Audit 39b no. 37: `diretur` = bon yang ditutup barang yang kembali dari nota bon (mutasi retur) — laba sudah memotongnya lewat retur (penjualan turun,
  *  modal barang utuh kembali), jadi marginnya juga tidak ditahan lagi; urutan potongnya sama dengan mesin (tinjauan U37-U5: NOTA ASALNYA dulu, sisanya bon tertua). */
 export function lpMarginBonLepas(dari, sampai) { return lpJalanBon(dari, sampai).out; }
-/** Paket B (sanggahan): bon yang MASIH TERBUKA per pelanggan pada `batas` (urutan potong sama: tertua dulu) → { kunci: [{ sisa, nilai, margin, nota? }] }. Dibawa
+/** Paket B (sanggahan): bon yang MASIH TERBUKA per pelanggan pada `batas` (urutan potong sama) → { kunci: [{ sisa, nilai, margin, nota? }] }. Dibawa
  *  saldo pembuka tutup buku (tutup-buku-logika pembukaBuku → piutangMutasi saldoAwal.marginBon), supaya margin bon tahun lalu yang dibayar SESUDAH ritual tetap
  *  kembali ke "diterima tunai" bulan bayarnya — sama persis dengan sebelum ritual (dijaga uji_potret_tahun: Januari sebelum = sesudah). */
 export function lpBonTerbuka(batas) { return lpJalanBon('', '', batas).terbuka; }
@@ -152,7 +155,7 @@ function lpPecahSaldoAwal(d, dok) {
   const mutasi = []; d.mutasi.forEach((m) => { const x = m.jenis === 'saldoAwal' ? dok[String(m.idMutasi)] : null; const mb = x ? x.marginBon : null;
     if (!mb || Math.abs(mb.reduce((a, b) => a + (Number(b && b.sisa) || 0), 0) - (Number(m.nominal) || 0)) >= 1) { mutasi.push(m); return; }
     mb.forEach((b) => { const nota = b && b.nota !== undefined && b.nota !== null ? b.nota : null;
-      mutasi.push({ jenis: nota !== null ? 'jual' : 'saldoAwal', tanggal: m.tanggal, jam: m.jam, idTrx: nota, nominal: Number(b.nilai) || 0, sisaAwal: Number(b.sisa) || 0, margin: Number(b.margin) || 0, sub: true }); }); });
+      mutasi.push({ jenis: nota !== null ? 'jual' : 'saldoAwal', tanggal: m.tanggal, jam: m.jam, idTrx: nota, nominal: Number(b.nilai) || 0, sisaAwal: Number(b.sisa) || 0, margin: Number(b.margin) || 0, sub: true, saldo: fkKunciSaldo(m) }); }); });
   return Object.assign({}, d, { mutasi });
 }
 /** Satu jalan mesin margin bon untuk dua pembaca: margin yang lepas di [dari, sampai] (`out`) dan bon yang masih terbuka pada `batas` (`terbuka`). */
@@ -161,6 +164,8 @@ function lpJalanBon(dari, sampai, batas) {
   const dok = {}; ambilPiutangMutasi().forEach((m) => { if (m && m.tipe === 'saldoAwal' && Array.isArray(m.marginBon) && m.marginBon.length) dok[String(m.id)] = m; });
   const mg = (u) => { if (u.sub) return u.margin; const p = u.jenis === 'jual' ? baris[u.idTrx] : null; return p && hppTercatat(p) ? (p.hargaTotal || 0) - (p.hppTotalSaatJual || 0) : 0; };
   const out = { dibayar: 0, dihapus: 0, diretur: 0 }; const terbuka = {};
+  // pecahan saldo pembuka tutup buku (sub) dituju lewat kunci saldonya — nota asalnya sudah diarsip
+  const P = fkPeta(); const dituju = (u, tuju) => fkDituju(u, tuju, P) || (!!u.sub && tuju.indexOf(u.saldo) >= 0);
   hitungPiutang(batas || undefined).map((d) => lpPecahSaldoAwal(d, dok)).forEach((d) => {
     const utang = d.mutasi.filter((m) => m.jenis === 'jual' || m.jenis === 'saldoAwal').slice().sort((x, y) => String(x.tanggal || '').localeCompare(String(y.tanggal || '')));
     const tutup = d.mutasi.filter((m) => m.jenis === 'bayar' || m.jenis === 'hapusBuku' || m.jenis === 'retur').slice().sort((x, y) => String(x.tanggal || '').localeCompare(String(y.tanggal || '')) || String(x.jam || '').localeCompare(String(y.jam || '')));
@@ -184,6 +189,9 @@ function lpJalanBon(dari, sampai, batas) {
       if (c.jenis === 'hapusBuku' && n < 0) { balik(-n, t); return; }
       // tinjauan U37-U5: retur nota bon melepas margin NOTA ASALNYA dulu (sama dengan mesin hitungPiutang, MM1), sisanya bon tertua dulu
       if (c.jenis === 'retur' && c.notaAsalId != null) { const i = buka.findIndex((b) => b.u.jenis === 'jual' && String(b.u.idTrx) === String(c.notaAsalId)); if (i >= 0) { const b = buka[i]; const x = Math.min(n, b.sisa); pakai(b, x, 'retur', t); n -= x; if (b.sisa <= 0) buka.splice(i, 1); } }
+      // pembayaran yang menunjuk nota: nota itu dulu selama masih terbuka saat uangnya datang — bulan yang sudah lewat tidak berubah oleh pembayaran sesudahnya
+      const tuju = c.jenis === 'bayar' && n > 0 && buka.length ? fkTujuanBayar(P.bayar[String(c.idMutasi)], P) : [];
+      for (let i = 0; tuju.length && n > 0 && i < buka.length;) { const b = buka[i]; if (!dituju(b.u, tuju)) { i += 1; continue; } const x = Math.min(n, b.sisa); pakai(b, x, 'bayar', t); n -= x; if (b.sisa <= 0) buka.splice(i, 1); else i += 1; }
       while (n > 0 && buka.length) { const b = buka[0]; const x = Math.min(n, b.sisa); pakai(b, x, c.jenis, t); n -= x; if (b.sisa <= 0) buka.shift(); }
       if (n > 0) lebih.push({ n, jenis: c.jenis }); });
     lahir('\uffff');

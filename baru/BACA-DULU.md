@@ -5517,7 +5517,9 @@ Asal: analisis cadangan 16 Des — bon dibayar di meja saat belanja lagi, PER NO
 - **2 Jan 2027 — jalan tutup bon ikut membaca nota yang ditunjuk:** `bon-logika.js jalanTutupBon` dulu masih tertua-dulu murni, jadi bon yang disebut lunas di
   rata-rata hari bon tertagih (`tertagihBon`) dan kebiasaan bayar (`pnKebiasaanBayar`) bisa berbeda dari yang terbuka di buku bon. Kini sisa per bon = `fkAlokasi`
   dan pembayaran bertunjuk memesan nota itu lebih dulu (`fkDituju`, aturan yang sama). Total bon, kas, laba tidak berubah. Uji: `uji_pelanggan_baru.py` (Pak Contoh
-  Tunjuk + 2 kontrol). Kartu orang yang berganti nama bertanya ke gerbang kasir atas nama tercatat (`kartuOrang`, uji `uji_ganti_nama_pelanggan.py`).
+  Tunjuk + 2 kontrol). Dua pembaca lain ikut: tempo bayar di laba per pelanggan (`laba-pelanggan-logika.js pgTempo`) dan margin bon yang lepas ke "diterima tunai"
+  (`laporan-logika.js lpJalanBon`, juga bon terbuka yang dibawa saldo pembuka tutup buku). Keduanya membagi menurut waktu: nota yang ditunjuk dulu selama masih
+  terbuka saat uangnya datang, jadi bulan yang sudah lewat tidak berubah. Potret 2026 sudah beku, tidak ikut berubah. Kartu orang yang berganti nama bertanya ke gerbang kasir atas nama tercatat (`kartuOrang`, uji `uji_ganti_nama_pelanggan.py`).
 - **2 Jan 2027 — ASAP data toko sesudah tutup buku:** asap ritual 2026 (`uji_kunci_periode.py`, `uji_tutup_buku_bertahap.py`) dilewati bila cadangan ber-`eraTutupBuku`;
   asap stok, pelanggan, dan karcis menerima buku yang catatan tahunnya sudah diarsip. Ritual penuh atas cadangan sebelum tutup buku tetap lewat `--asap=`.
 - **Uang diterima kemarin (catatan susulan).** `susunBayarBon` opsi `diterima`: tanggal catatan = hari uang diterima (kas hari itu), jam KOSONG, `susulan` +
