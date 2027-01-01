@@ -680,12 +680,17 @@ print(JSON.stringify({ lulus: lulus, gagal: gagal }));
 # Replika FIFO MANDIRI (tidak memanggil modal-fifo.js; aturannya dari kepala berkas itu): lapisan pembuka = sisa buku sehari sebelum hari mulai × rata-rata
 # kedatangan SEBELUM hari mulai; lalu tiap kedatangan / adukan-jadi-karung sejak hari mulai (riwayatModal layar, lama → baru). Sisa diisi dari lapisan
 # TERBARU mundur (yang lama keluar duluan); sisa melebihi seluruh jejeran → kelebihannya harga lapisan pertama; sisa ≤ 0 → harga lapisan terakhir.
-# (Baris bertanggal sama diurutkan seperti riwayatModal; mesin mengurutkan tanggal lalu id — bila suatu hari satu buku menerima kedatangan DAN pindah buku
-#  berharga beda di tanggal yang sama dan garis sisa jatuh di antaranya, replika ini bisa berbunyi: periksa urutannya dulu.)
+# Baris bertanggal sama: urut id, aturan mesin (modal-fifo.js "berurutan (tanggal, id)"). 2 Jan 2027: dulu ikut urutan riwayatModal, dan satu buku yang menerima
+# pindah buku lalu kedatangan berharga beda di hari yang sama dilaporkan "HPP replika ≠ mesin" padahal mesinnya benar.
 ST6_JS = r"""
 function st6Kemarin(t) { var d = new Date(t + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() - 1); return d.toISOString().slice(0, 10); }
+function st6Baris(m) {   // baris riwayatModal dengan id dokumennya (pindah buku di riwayatModal tidak membawa id)
+  var R = riwayatModal(m), K = R.filter(function (r) { return r.jenis === 'kedatangan'; }).map(function (r) { return { tanggal: r.tanggal, id: Number(r.batchId) || 0, totalKg: r.totalKg, hppPerKg: r.hppPerKg }; });
+  ambilProduksiBerlaku().forEach(function (p) { var kg = (p.ukuranKemasan || 0) * (p.jumlahUnit || 0); if (p.jadiKarungUtuh && p.merkTujuan === m && kg > 0) K.push({ tanggal: p.tanggal || '', id: Number(p.id) || 0, totalKg: kg, hppPerKg: p.hppSumberPerKgDipakai || 0 }); });
+  return K.length === R.length ? K.sort(function (a, b) { return String(a.tanggal).localeCompare(String(b.tanggal)) || a.id - b.id; }) : null;
+}
 function st6Fifo(m, s) {
-  var mulai = s.fifoMulai, R = riwayatModal(m), kgL = 0, nilaiL = 0, L = [];
+  var mulai = s.fifoMulai, R = st6Baris(m), kgL = 0, nilaiL = 0, L = []; if (!R) return null;
   R.forEach(function (r) { if (r.tanggal < mulai) { kgL += r.totalKg; nilaiL += r.hppPerKg * r.totalKg; } });
   var buka = hitungStokKarungPerMerk(st6Kemarin(mulai))[m];
   if (buka && buka.sisaKg > 0) L.push({ kg: buka.sisaKg, harga: kgL > 0 ? nilaiL / kgL : 0 });
@@ -1149,7 +1154,8 @@ if __name__ == '__main__':
             b2 = h.get('bon2') or {}
             print('   39b no. 2 — kedatangan bon di data toko: %d bon · %d sudah dibayar bertunjuk (Rp%s) · terkunci %d · di bulan terkunci %d · lolos %s · bon belum dibayar yang salah dikunci %s · Σ sisa vs mesin selisih %s · bertunjuk ≠ mesin %s · ejaan pemasok yang digeser %s'
                   % (b2.get('bon', 0), b2.get('dibayar', 0), format(b2.get('rpDibayar', 0), ',').replace(',', '.'), b2.get('kunci', 0), b2.get('kunciPeriode', 0), b2.get('lolos') or 'nihil', b2.get('bebasSalah') or 'nihil', b2.get('selisihMesin'), b2.get('bedaMesin') or 'nihil', b2.get('ejaanGeser') or 'nihil'))
-            if not b2.get('bon') or b2.get('kunci') + b2.get('kunciPeriode', 0) < b2.get('dibayar') or b2.get('lolos') or b2.get('bebasSalah') or b2.get('selisihMesin') or b2.get('ejaanGeser'): g.append('asap 39b no. 2: ' + json.dumps(b2, ensure_ascii=False)[:400])
+            # sesudah tutup buku semua kedatangan tahun itu diarsip: nol bon di buku hidup = benar, bukan pemeriksaan yang kosong diam-diam
+            if (not b2.get('bon') and not c.get('eraTutupBuku')) or b2.get('kunci') + b2.get('kunciPeriode', 0) < b2.get('dibayar') or b2.get('lolos') or b2.get('bebasSalah') or b2.get('selisihMesin') or b2.get('ejaanGeser'): g.append('asap 39b no. 2: ' + json.dumps(b2, ensure_ascii=False)[:400])
         # paket brief 9 Okt: umur & putaran atas data toko — sisa = sumber Gudang, tiap buku menutup (bertanggal + tanpa tanggal = sisa), wadah = rata-rata
         hu, eu = jalan("var __KINI = new Date('%sT20:00:00+07:00').getTime(); Date.now = function () { return __KINI; };\n" % tgl + js + '\nvar CAD = ' + json.dumps(c) + ';\n' + ASAP_UMUR)
         if hu is None: print('ASAP UMUR: JSC JATUH ' + eu); g.append('asap umur')

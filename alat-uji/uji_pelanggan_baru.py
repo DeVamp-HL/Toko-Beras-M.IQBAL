@@ -145,6 +145,9 @@ TERTAGIH = {
 #              (tanggal lahirnya perkiraan)". Sebelum perbaikan (a) = 5 hari & "1 bon saldo awal (tanggal lahirnya perkiraan)".
 #   no. 11 Bu Contoh Nol: satu nota Kredit Rp0 (1 Sep) → tidak ada bon yang lunas → kosong "—" (sebelum: "Belum bisa dihitung: ." tanpa sebab).
 #          Bu Contoh Campur: bon 100 (1 Agu) dibayar 11 Agu (10 hari) + nota Kredit Rp0 (5 Sep) → 10 hari, 1 bon lunas (bukan 2).
+#   2 Jan 2027 Pak Contoh Tunjuk: bon 100 (1 Sep), 100 (10 Sep), 100 (14 Sep); bayar 50 (12 Sep, tanpa menunjuk) · 100 (15 Sep, menunjuk nota 10 Sep) · 120 (16 Sep,
+#          menunjuk nota 14 Sep; lebihnya 20 ke bon tertua) → bon 10 Sep lunas 15 Sep (5 hari), bon 14 Sep lunas 16 Sep (2 hari), bon 1 Sep masih 30.
+#          Rata-rata (100×5 + 100×2) / 200 = 3,5 hari. Sebelum perbaikan (tertua dulu murni): bon 1 & 10 Sep "lunas", 14 Sep yang terbuka.
 TINJAUAN = {
     'retur': {'penjualan': [_bon(3101, '2026-08-01', 'Pak Contoh Retur', 100000), _bon(3102, '2026-08-10', 'Pak Contoh Retur', 100000)],
               'piutangMutasi': [_m(4101, 'bayar', 'Pak Contoh Retur', 100000, '2026-08-05'), _m(4102, 'retur', 'Pak Contoh Retur', 100000, '2026-09-15', notaAsalId=3101, catatan='barang kembali')]},
@@ -153,6 +156,8 @@ TINJAUAN = {
                                    tutupBuku=True, tahunDari=2026, bertahap=True, marginBon=[{'sisa': 200000, 'nilai': 200000, 'margin': 20000, 'nota': 3201}]),
                                 _m(4202, 'bayar', 'Bu Contoh Tahun', 100000, '2027-01-08'), _m(4203, 'bayar', 'Bu Contoh Tahun', 200000, '2027-01-10')],
               'batchMasuk': [{'id': 'tb2026', 'tanggal': '2027-01-01', 'pemasok': 'TUTUP BUKU 2026', 'biayaBongkar': 0, 'stokAwal': True, 'merkList': [], 'tutupBuku': True, 'tahunDari': 2026, 'bertahap': True, 'penandaBuku': True}]},
+    'tunjuk': {'penjualan': [_bon(3401, '2026-09-01', 'Pak Contoh Tunjuk', 100000), _bon(3402, '2026-09-10', 'Pak Contoh Tunjuk', 100000), _bon(3403, '2026-09-14', 'Pak Contoh Tunjuk', 100000)],
+               'piutangMutasi': [_m(4401, 'bayar', 'Pak Contoh Tunjuk', 50000, '2026-09-12'), _m(4402, 'bayar', 'Pak Contoh Tunjuk', 100000, '2026-09-15'), _m(4403, 'bayar', 'Pak Contoh Tunjuk', 120000, '2026-09-16')]},
     'nol': {'penjualan': [_bon(3301, '2026-09-01', 'Bu Contoh Nol', 0), _bon(3311, '2026-08-01', 'Bu Contoh Campur', 100000), _bon(3312, '2026-09-05', 'Bu Contoh Campur', 0)],
             'piutangMutasi': [_m(4311, 'bayar', 'Bu Contoh Campur', 100000, '2026-08-11')]},
 }
@@ -648,6 +653,16 @@ ok('lembar orang: rincian 2 bon terbuka (yang pertama "dari Rp780.000"), riwayat
     && TR.keadaan === 'ada' && TR.rataHari === 4 && TR.rataTeks === '4 hari' && TR.tertagih.n === 1 && TR.tertagih.rp === 100000 && TR.retur.n === 1 && TR.retur.rp === 100000 && TR.lunas.n === 2 && TR.lunas.rp === 200000 && !/hari bon lahir/.test(TR.teks) && cocokR,
     JSON.stringify([JR, TR.rataHari, TR.teks]));
   pulih(s0);
+  // 2 Jan 2027 — pembayaran menunjuk nota (owner 16 Des 2026): bon yang lunas & tanggalnya mengikuti nota yang ditunjuk, sama dengan buku bon
+  var RT = JSON.parse(JSON.stringify(R.tunjuk)); [[1, 1], [2, 2]].forEach(function (x) { RT.piutangMutasi[x[0]].untukNota = ['n:' + kunciNota(RT.penjualan[x[1]])]; });
+  tambah(RT); var dT = buku('pak contoh tunjuk'); var JT = dT ? jalanTutupBon(dT) : []; var TT = tertagihBon(KINI, 'pak contoh tunjuk'); var KT = pnKebiasaanBayar(KINI)['pak contoh tunjuk'];
+  var bukaT = JT.filter(function (b) { return b.sisa > 1e-6; }).map(function (b) { return [b.tanggal, b.sisa]; });
+  ok('bayar menunjuk nota: bon 10 & 14 Sep yang ditunjuk lunas pada tanggal bayarnya (5 & 2 hari → 3,5 hari, 2 bon), lebihnya 20 rb ke bon tertua, bon 1 Sep masih terbuka 30 rb = rincianBelumLunas; potongan urut waktu; kebiasaan bayar membaca dua bon itu',
+    JSON.stringify(JT.map(ringkas)) === JSON.stringify([['2026-09-01', null, ['bayar:50000@2026-09-12/11', 'bayar:20000@2026-09-16/15']], ['2026-09-10', '2026-09-15', ['bayar:100000@2026-09-15/5']], ['2026-09-14', '2026-09-16', ['bayar:100000@2026-09-16/2']]])
+    && JSON.stringify(bukaT) === '[["2026-09-01",30000]]' && JSON.stringify(rincianBelumLunas(dT).map(function (r) { return [r.tanggal, r.sisa]; })) === JSON.stringify(bukaT)
+    && TT.rataHari === 3.5 && TT.tertagih.n === 2 && TT.tertagih.rp === 200000 && TT.lunas.n === 2 && !!KT && JSON.stringify(KT.bon.map(function (b) { return b.tanggal; })) === '["2026-09-14","2026-09-10"]',
+    JSON.stringify([JT.map(ringkas), bukaT, TT.rataHari, TT.tertagih, KT && KT.bon]));
+  pulih(s0);
   // no. 10 — dilihat 20 Jan 2027 sesudah tutup buku 2026 (batch penanda bertahap → era 2026)
   var K27 = new Date('2027-01-20T10:00:00+07:00'); var mb = function (x) { var y = JSON.parse(JSON.stringify(R.tahun)); if (x === null) delete y.piutangMutasi[0].marginBon; else y.piutangMutasi[0].marginBon = x; return y; };
   tambah(R.tahun); var Ta = tertagihBon(K27, 'bu contoh tahun'); pulih(s0); pasok('batchMasuk', b0);
@@ -689,13 +704,17 @@ Object.keys(CAD).forEach(function (n) { if (Array.isArray(CAD[n])) pasok(n, CAD[
 var KINI = new Date(Date.now()); var O = semuaOrang(KINI); var WX = { tanggal: '2026-09-22', jam: '10:00', kini: '2026-09-22T03:00:00.000Z', idUnik: function () { return Math.random(); } }; var asing = [];
 var berlaku = ambilPenjualan().filter(function (p) { return String(p.namaPelanggan || '').trim(); }); var pasangan = {}; berlaku.forEach(function (p) { pasangan[kunciPelanggan(p.namaPelanggan) + '|' + p.tanggal] = 1; });
 ambilPiutangMutasi().forEach(function (m) { if (m.tipe === 'bayar' && m.namaPelanggan) pasangan[kunciPelanggan(m.namaPelanggan) + '|' + m.tanggal] = 1; });
+// sesudah tutup buku catatan tahun itu diarsip dan layar membaca ringkasannya (ringkasArsip, siap 2027 A7) — baris nyata = catatan hidup + ringkasan orang yang
+// tidak punya catatan hidup ≤ 31 Des lagi
+var arsipRp = 0; (function () { var RA = ringkasArsip(); if (!RA || !RA.pelanggan) return; var hidup = {}; berlaku.concat(ambilPiutangMutasi().filter(function (m) { return m.tipe === 'bayar' && m.namaPelanggan; })).forEach(function (x) { if (String(x.tanggal || '') <= RA.cutoff) hidup[kunciPelanggan(x.namaPelanggan)] = 1; });
+  Object.keys(RA.pelanggan).forEach(function (k) { if (hidup[k]) return; var r = RA.pelanggan[k] || {}; Object.keys(r.hari || {}).forEach(function (t) { pasangan[k + '|' + t] = 1; }); arsipRp += Number(r.total) || 0; }); })();
 var kunjunganLayar = O.reduce(function (a, b) { return a + b.kunjungan; }, 0); var kunjunganNyata = Object.keys(pasangan).length;
-var belanjaLayar = O.reduce(function (a, b) { return a + b.total; }, 0); var belanjaNyata = berlaku.reduce(function (a, p) { return a + (p.hargaTotal || 0); }, 0);
+var belanjaLayar = O.reduce(function (a, b) { return a + b.total; }, 0); var belanjaNyata = arsipRp + berlaku.reduce(function (a, p) { return a + (p.hargaTotal || 0); }, 0);
 // PBP-8 (tinjauan 9 Des): di data toko, gerbang kasir yang dibaca SEKALI untuk banyak orang (fkPetaTerdaftar: kaki Kenali, pratinjau Bersihkan) = fkTerdaftar tiap orang
-var TD8 = (function () { var T = fkPetaTerdaftar(); var tanpa = O.filter(function (b) { return !b.dikenali; }); var tolak = tanpa.filter(function (b) { return !fkTerdaftar(b.nama); }).length; var Wt = susunWajah(KINI, '');
+var TD8 = (function () { var T = fkPetaTerdaftar(); var tanpa = O.filter(function (b) { return !b.dikenali; }); var tolak = tanpa.filter(function (b) { return !fkTerdaftar(b.namaSimpan); }).length; var Wt = susunWajah(KINI, '');   // namaSimpan: b.nama = nama TAMPIL (ganti nama pelanggan)
   var urut = function (ys) { return ys.slice().sort(function (a, b) { return bnStempel(b).localeCompare(bnStempel(a)); })[0] || null; }; var tagihS = cacheMentah('tagih');
   var terbaru = typeof bnTerbaru === 'function' ? bnTerbaru : function () { return 'tidak ada'; };
-  return { orang: O.length, tanpa: tanpa.length, tolak: tolak, peta: O.every(function (b) { return !!T[b.kunci] === fkTerdaftar(b.nama); }), kaki: Wt.kakiTeks === plKakiKenali(tanpa.length, O.length, tolak),
+  return { orang: O.length, tanpa: tanpa.length, tolak: tolak, peta: O.every(function (b) { return !!T[b.kunci] === fkTerdaftar(b.namaSimpan) && kartuOrang(KINI, b.kunci).terdaftar === !!T[b.kunci]; }), kaki: Wt.kakiTeks === plKakiKenali(tanpa.length, O.length, tolak),
     bon: semuaBon(KINI).every(function (b) { return b.terdaftar === fkTerdaftar(b.nama); }), terbaru: hitungPiutang().every(function (d) { var by = d.mutasi.filter(function (m) { return m.jenis === 'bayar'; }); var tg = tagihS.filter(function (x) { return x.kunci === d.kunci; });
       return terbaru(by) === urut(by) && terbaru(tg) === urut(tg); }) }; })();
 // paket brief 9 Okt: rata-rata hari bon tertagih & kelompok umur di data toko — dihitung SEBELUM kasus asap lain menyuntik apa pun
@@ -768,7 +787,10 @@ if __name__ == '__main__':
     if '--kontrol' in sys.argv:
         rusak = {
             # ---- paket brief 9 Okt (butir 1): kelompok umur diatur owner + rata-rata hari bon tertagih
-            'tertagih: FIFO dirusak — bon TERMUDA ditutup dulu': js.replace("bon.forEach((b) => { const nom = b.u.nominal - b.retur; if (pool >= nom)", "bon.slice().reverse().forEach((b) => { const nom = b.u.nominal - b.retur; if (pool >= nom)"),
+            'tertagih: FIFO dirusak — bon TERMUDA ditutup dulu': js.replace("const alok = fkAlokasi(d);", "const alok = fkAlokasi(d).reverse();"),   # jangkar disesuaikan 2 Jan 2027 (sisa per bon = fkAlokasi)
+            # 2 Jan 2027: pembayaran yang menunjuk nota (owner 16 Des 2026)
+            'tertagih: sisa per bon kembali loop tertua-dulu (tidak membaca nota yang ditunjuk)': js.replace("bon.forEach((b, i) => { b.sisa = alok[i].sisa; b.tutup = b.u.nominal - b.retur - b.sisa; });", "let pool = ev.reduce((a, e) => a + (e.asal ? 0 : e.n), 0); bon.forEach((b) => { const nom = b.u.nominal - b.retur; b.tutup = Math.min(pool, nom); pool -= b.tutup; b.sisa = nom - b.tutup; });"),
+            'tertagih: pembayaran bertunjuk tidak memesan notanya (rupiahnya dipakai bon lain)': js.replace("if (e.jenis !== 'bayar' || !(e.n > 1e-6)) return; const P = fkPeta();", "return; const P = fkPeta();"),
             'tertagih: pembayaran TERAKHIR dipasangkan ke rupiah bon tertua': js.replace("ev.sort((a, b) => a.tanggal.localeCompare(b.tanggal) || a.jam.localeCompare(b.jam) || a.urut - b.urut);", "ev.sort((a, b) => b.tanggal.localeCompare(a.tanggal) || b.jam.localeCompare(a.jam) || b.urut - a.urut);"),
             'tertagih: hapus buku ikut dihitung tertagih': js.replace("const k = p.jenis !== 'bayar' ? p.jenis : bsa ? sa", "const k = p.jenis !== 'bayar' && p.jenis !== 'hapusBuku' ? p.jenis : bsa ? sa"),   # jangkar disesuaikan tinjauan no. 10
             'tertagih: retur ikut dihitung tertagih': js.replace("const k = p.jenis !== 'bayar' ? p.jenis : bsa ? sa", "const k = p.jenis !== 'bayar' && p.jenis !== 'retur' ? p.jenis : bsa ? sa"),

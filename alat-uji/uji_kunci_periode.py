@@ -407,6 +407,11 @@ def jalan(js):
     return json.loads(r.stdout.strip().split('\n')[-1]), ''
 
 
+def era_cadangan(berkas):
+    """Tahun buku yang sudah ditutup di cadangan itu (eraTutupBuku), None = belum. Sesudah tutup buku 2026 asap ritual 2026 tidak punya bahan lagi."""
+    return json.load(open(berkas, encoding='utf-8')).get('eraTutupBuku') or None
+
+
 def satu_lingkup(js):
     """teksMargin lokal stok-hpp bertabrakan dengan export teksMargin harga-logika bila keduanya dibundel satu lingkup —
     dinamai ulang HANYA di bundel uji (berkas aslinya tidak disentuh)."""
@@ -543,7 +548,8 @@ if __name__ == '__main__':
     else: g.append('kalimat layar merujuk butir prosedur yang namanya tidak ada di docs/prosedur-pulih-darurat.md → ' + k1)
     print('KOTAK PASIR: %d lulus · %d gagal' % (l, len(g))); [print('   ✗ ' + x) for x in g]
     cad = sorted(glob.glob(os.path.join(AKAR, '_arsip-mockup', 'backup-batch-*.json')) + glob.glob(os.path.join(AKAR, '_privat', 'backup-batch-*.json')) + glob.glob(os.path.join(AKAR, 'backup-batch-*.json')), key=os.path.basename)
-    if cad and not g:
+    if cad and not g and era_cadangan(cad[-1]): print('ASAP DATA TOKO (%s): dilewati — buku %s sudah ditutup di cadangan ini (nota Agustus 2026 sudah diarsip)' % (os.path.basename(cad[-1]), era_cadangan(cad[-1])))
+    elif cad and not g:
         h, e = jalan(JAM_TETAP.replace("'2026-09-24T10:00:00+07:00'", "'2026-09-25T10:00:00+07:00'") + js + '\nvar CAD = ' + open(cad[-1], encoding='utf-8').read() + ';\n' + PUTUSAN_TIRUAN + ASAP)
         if h is None: print('ASAP JATUH: ' + e); sys.exit(2)
         print('ASAP DATA TOKO (%s): %s' % (os.path.basename(cad[-1]), json.dumps(h, ensure_ascii=False)))

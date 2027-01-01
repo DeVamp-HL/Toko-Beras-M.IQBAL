@@ -248,10 +248,13 @@ var terap = function (R) { if (R.hapus) terapkanKeCache(R.hapus.map(function (x)
 var K0 = kbS(), L0 = laba(), N0 = hitungNeraca().nilaiBahan, B0 = bukuSemua(); var salah = []; var hasil = []; var lahirSemua = 0;
 slotKarungWadah().forEach(function (x) { if (x.kosong || !x.karung.diketahui) return; var awal = x.karung.sisaMentahKg;
   var R = susunSamakanKarung(x.merk, '0', W, x.W); if (R.tolak) { salah.push(x.no + ' ditolak: ' + R.tolak); return; }
-  var l = (R.dokumen || []).filter(function (d) { return d.koleksi === 'stokBahanLiteran'; }).map(function (d) { return d.data; });
+  // owner 15 Des 2026: buku per merek & ukuran (karungbekas_<ukuran>_<merek>); buku yang belum berharga disetel dulu (saldoAwal +1 & opname −1 bertanda
+  // nilaiKarungBekas, sisa tetap) — bukan kelahiran, jadi tidak dihitung
+  var D = (R.dokumen || []).filter(function (d) { return d.koleksi === 'stokBahanLiteran'; }).map(function (d) { return d.data; }); var l = D.filter(function (d) { return d.lahirKarungBekas; });
+  var setel = D.filter(function (d) { return !d.lahirKarungBekas; }); if (setel.some(function (d) { return !d.nilaiKarungBekas; }) || setel.reduce(function (a, d) { return a + (Number(d.jumlah) || 0); }, 0) !== 0) salah.push(x.no + ' penyetel harga tidak netral');
   var berdiri = awal > 0.5 ? Math.max(1, Math.ceil((awal - 0.5) / beratKarungBuka(x.merk))) : 1;
   if (l.length > berdiri) salah.push(x.no + ' lahir ' + l.length + ' > karung berdiri ' + berdiri);
-  if (l.some(function (d) { return !d.lahirKarungBekas || d.jenis !== 'karungbekas' || d.jumlah !== 1 || d.tipe !== 'opname'; })) salah.push(x.no + ' bentuk dokumen');
+  if (l.some(function (d) { return !/^karungbekas(_\d+(\.\d+)?kg_.+)?$/.test(String(d.jenis)) || d.jumlah !== 1 || d.tipe !== 'opname'; })) salah.push(x.no + ' bentuk dokumen');
   terap(R); lahirSemua += l.length; hasil.push({ slot: x.no, merk: x.merkAsal, kg: Math.round(awal * 100) / 100, lahir: l.length }); });
 var K1 = kbS(), L1 = laba(), N1 = hitungNeraca().nilaiBahan;
 if (K1.sisa - K0.sisa !== lahirSemua) salah.push('stok karung bekas tidak naik sebesar kelahiran');

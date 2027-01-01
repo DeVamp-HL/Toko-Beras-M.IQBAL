@@ -12,7 +12,7 @@ Asap cadangan (_privat/, lokal): tiap hari omzet riwayat = rekapHari mesin, juml
     python3 alat-uji/uji_riwayat_penjualan.py            → N lulus · 0 gagal
     python3 alat-uji/uji_riwayat_penjualan.py --kontrol  → kerusakan wajib ketahuan (keluar 3 kalau ada yang diam)
 """
-import os, re, sys, json, glob, subprocess, tempfile
+import os, re, sys, json, glob, subprocess, tempfile, datetime
 SINI = os.path.dirname(os.path.abspath(__file__)); AKAR = os.path.abspath(os.path.join(SINI, '..'))
 sys.path.insert(0, SINI)
 import bundel_baru, uji_kunci_periode  # noqa: E402
@@ -240,6 +240,13 @@ def periksa_statis(t):
     return out
 
 
+def tanggal_wib(pada):
+    """'2026-12-31T21:24:50.901Z' → '2027-01-01': hari WIB cadangan diunduh. Dulu dipotong dari teks UTC — cadangan dini hari (00.00–07.00 WIB) terbaca sehari lebih
+    awal dan nota hari barunya dianggap belum terjadi."""
+    t = re.match(r'(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)', str(pada or ''))
+    return (datetime.datetime.strptime(t.group(1), '%Y-%m-%dT%H:%M:%S') + datetime.timedelta(hours=7)).strftime('%Y-%m-%d') if t else ''
+
+
 def semua(ganti=None, bagian=('statis', 'jsc'), pakai_cadangan=False):
     t = baca(ganti); out = []; asap = None; p = None
     if 'statis' in bagian: out += periksa_statis(t)
@@ -248,7 +255,7 @@ def semua(ganti=None, bagian=('statis', 'jsc'), pakai_cadangan=False):
         p = cadangan_toko() if pakai_cadangan else None
         if p:
             d = json.load(open(p, encoding='utf-8')); kol = re.findall(r"\{ nama: '(\w+)'", open(os.path.join(AKAR, 'baru/js/data/koleksi.js'), encoding='utf-8').read())
-            cad = json.dumps(dict((n, d[n]) for n in kol if isinstance(d.get(n), list))); tgl = str(d.get('diunduhPada', ''))[:10]
+            cad = json.dumps(dict((n, d[n]) for n in kol if isinstance(d.get(n), list))); tgl = tanggal_wib(d.get('diunduhPada'))
         js = uji_kunci_periode.satu_lingkup('\n'.join([bundel_baru.PRELUDE] + ['\n// ===== ' + m + ' =====\n' + bundel_baru.polos(t[m]) for m in MODUL]))
         h, e = jalan(JAM_TETAP + js + '\nvar KOTAK = ' + json.dumps(KOTAK) + ';\nvar CADANGAN = ' + cad + ';\nvar TGL_CAD = ' + json.dumps(tgl) + ';\n' + SKENARIO)
         if h is None: out.append(('jsc · JATUH: ' + e, False, ''))

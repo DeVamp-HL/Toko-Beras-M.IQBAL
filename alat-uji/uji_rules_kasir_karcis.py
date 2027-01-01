@@ -84,7 +84,8 @@ JANGKAR_FUNGSI = "    function stafJejak(peranBoleh) {\n"   # potongan fungsi di
 
 # kolom yang DITULIS OWNER ke karcis HP sesudah karcis itu sampai (rinci / koreksi / batal / lokasi) — dibuang dari karcis cadangan sebelum diputar ulang
 KOLOM_UBAHAN_OWNER = ['diubahPada', 'alasanKoreksi', 'diubahOleh', 'diubahPerangkat', 'dikoreksiOleh', 'diubahOlehUid', 'lokasi', 'nominalDibetulkan', 'alasanNominal',
-                      'dikoreksiPada', 'dibatalkan', 'dibatalkanPada', 'dilayaniOleh', 'dilayaniDiubahPada']
+                      'dikoreksiPada', 'dibatalkan', 'dibatalkanPada', 'dilayaniOleh', 'dilayaniDiubahPada',
+                      'pencatatAsli']   # kiriman yang ditulis ulang owner (audit 39b no. 45, antre-lokal.js susunTulisUlang)
 
 
 def baca(b):
@@ -195,6 +196,10 @@ def karcis_hp(berkas):
     return out
 
 
+def sudah_tutup_buku(berkas):
+    return bool(json.load(open(berkas, encoding='utf-8')).get('eraTutupBuku'))
+
+
 def _kepala(R, v):
     """Rules R dengan nomor versi kepala diganti v (None = kepala tanpa nomor versi)."""
     return re.sub(r'ATURAN FIRESTORE v\d+\b', 'ATURAN FIRESTORE' if v is None else 'ATURAN FIRESTORE v%d' % v, R, count=1)
@@ -239,7 +244,7 @@ def periksa(rules=None, potongan=None, create=None, berkas_cadangan=None):
             iso = (x.get('tanggal') or '2026-01-01') + 'T03:00:00Z'
             h = nilai(R, x, iso, 'kasir', str(x.get('id')))
             if not h.boleh: tolak.append({'id': x.get('id'), 'tanggal': x.get('tanggal'), 'kolom': sorted(x.keys()), 'galat': h.galat})
-        c.append(('cadangan %s: SETIAP karcis HP penjaga (%d, kolom buatan HP saja) DITERIMA pada jam tanggalnya' % (os.path.basename(berkas_cadangan), len(ks)), len(ks) > 0 and not tolak, tolak[:3]))
+        c.append(('cadangan %s: SETIAP karcis HP penjaga (%d, kolom buatan HP saja) DITERIMA pada jam tanggalnya' % (os.path.basename(berkas_cadangan), len(ks)), (len(ks) > 0 or sudah_tutup_buku(berkas_cadangan)) and not tolak, tolak[:3]))   # sesudah tutup buku karcis tahun itu diarsip: nol karcis = wajar
     else:
         c.append(('cadangan toko tidak ada di mesin ini — karcis sungguhan tidak diputar ulang (lokal saja)', True, ''))
     return c
