@@ -25,7 +25,7 @@ import { hitungPiutang, pembulatanTunai } from '../mesin/beku.js';
 import { kunciKemasan, kunciPelanggan, bulatKeAtas500, bakuCaraBayar, merkPunyaKarungBerat, hargaKarungUtuh, cariHargaKarungPerKg,
   tentukanKemasanLiteran, jumlahKemasanLiteran, hargaBahanLiteranEfektif, catatanPelangganBerisi,
   pesananBelumTuntas, RASIO_DEFAULT, NEGO_LANTAI } from '../mesin/pembantu.js';
-import { ambilHargaKemasan, ambilHargaLiteran, ambilPenjualan, ambilPenjualanSemua, ambilPelangganCatatan, ambilPesanan, ambilRetur, ambilWadahLiteran, ambilPenyesuaianStok, ambilProduksiBerlaku, setelKeranjang,
+import { eraBuku, ambilHargaKemasan, ambilHargaLiteran, ambilPenjualan, ambilPenjualanSemua, ambilPelangganCatatan, ambilPesanan, ambilRetur, ambilWadahLiteran, ambilPenyesuaianStok, ambilProduksiBerlaku, setelKeranjang,
   wzDiKeranjangAktif, wzDiKeranjangParkir, cacheMentah, versiIsi, ingatPerVersi, ambilSemuaBatch, stokMerekSaja, petaBukuWadah, kunciBukuAdukan, petaUkuran, indukTerpisah, ambilPenyesuaianKemasan, returUangPerHari, kreditLintas, ingatStokKarung, ingatStokKemasan, denganCacheSementara, ingatStokBahanLiteran } from '../data/toko.js';
 import { hariIniIso, RP, tanggalPendek, pecahLebih, kantongLewatOtomatis } from '../inti/format.js';
 import { returAwal, cekDrafTukar, dokumenKarantina, cekSusulan, tolakBatalReturBon, capModalKembali, uangKembaliBulat } from './retur-logika.js';
@@ -2444,8 +2444,11 @@ export function ckKalimatMundur(tanggal, daftar, apa) {
 export function pindahNama() {
   const cocokAkhir = {}; ambilPenyesuaianStok().forEach((o) => { if (o.merk && hitunganFisik(o) && (!cocokAkhir[o.merk] || wdSesudah(o, cocokAkhir[o.merk]))) cocokAkhir[o.merk] = o; });
   const keluar = {}; const masuk = {}; const diBuku = {}; ambilProduksiBerlaku().forEach((p) => { if (p.dariTakar) diBuku[String(p.id)] = 1; });
+  // 1 Jan 2027: tutup buku mengarsipkan produksiKemasan tahun itu, wadahLiteran TIDAK — dokumen pindah bukunya tidak lagi ada di memori, tetapi pindahnya sudah
+  // termuat di saldo pembuka. Tanpa ini semua takar tahun yang ditutup terhitung pindah nama SEKALI LAGI (tumpukan bayangan di Cocokkan).
+  const era = eraBuku(); const akhirTutup = era === null ? '' : era + '-12-31';
   ambilWadahLiteran().forEach((t) => { if (t.tipe !== 'takar' || !t.wadah) return;
-    if (t.produksiId !== undefined && t.produksiId !== null && diBuku[String(t.produksiId)]) return;   // sudah pindah di BUKU
+    if (t.produksiId !== undefined && t.produksiId !== null && (diBuku[String(t.produksiId)] || (t.tanggal && String(t.tanggal) <= akhirTutup))) return;   // sudah pindah di BUKU
     if (t.bukuAsal) return;   // putaran 27: takar model baru tidak memindah nama — kg-nya milik merek asal di komposisi wadah (wadah-bernama-logika.js)
     (t.sumber || []).forEach((x) => { const kg = Number(x.kg) || 0; if (!x.merk || x.merk === t.wadah || !(kg > 0)) return;
       if (!cocokAkhir[x.merk] || wdSesudah(t, cocokAkhir[x.merk])) keluar[x.merk] = wdB2((keluar[x.merk] || 0) + kg);
