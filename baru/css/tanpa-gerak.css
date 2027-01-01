@@ -68,6 +68,8 @@ html.tanpa-gerak .layar-laporan .pt-baris, html.tanpa-gerak .layar-laporan .pt-c
 html.tanpa-gerak .layar-laporan .as-baris, html.tanpa-gerak .layar-laporan .as-calon-baris, html.tanpa-gerak .layar-laporan .as-lembar { animation: none; }
 html.tanpa-gerak .layar-laporan .jr-akun, html.tanpa-gerak .layar-laporan .jr-entri, html.tanpa-gerak .layar-laporan .jr-buku, html.tanpa-gerak .layar-laporan .jr-pecah, html.tanpa-gerak .layar-laporan .jr-lembar, html.tanpa-gerak .layar-laporan .jr-lampu .merah i { animation: none; }
 html.tanpa-gerak .layar-laporan .lp-deret, html.tanpa-gerak .layar-laporan .lp-kg-mini i, html.tanpa-gerak .layar-laporan .lp-kg-pita, html.tanpa-gerak .layar-laporan .lp-batang.delapan i { animation: none; }
+html.tanpa-gerak .layar-laporan .ev-keadaan > i, html.tanpa-gerak .layar-laporan .ev-batang > div, html.tanpa-gerak .layar-laporan .ev-batang u, html.tanpa-gerak .layar-laporan .ev-asal { animation: none; }
+html.tanpa-gerak .layar-laporan .ev-batang u, html.tanpa-gerak .layar-laporan .ev-asal u { transition: none; }
 /* menu.css */
 html.tanpa-gerak .pr-titik::after { animation: none; opacity: 0; }
 html.tanpa-gerak .mn-baris, html.tanpa-gerak .mn-tanya, html.tanpa-gerak .mn-baris > .mn-j, html.tanpa-gerak main.layar-menu.masuk > header, html.tanpa-gerak main.layar-menu.masuk > .mn-gulir > .jalur, html.tanpa-gerak main.layar-menu.masuk > .mn-gulir > .mn-cari { animation: none; }

@@ -44,6 +44,7 @@ import { lbSumberPengingat } from './layar/label-logika.js';
 import { pwSumberPengingat } from './layar/peringatan-logika.js';
 // paket P6 (owner 27 Nov 2026, A119 + A82): selisih laci berulang & selisih belum dijelaskan → Pengingat & lonceng (owner saja) · B116: staf mendarat di halaman tugasnya
 import { lhSumberPengingat } from './layar/laci-logika.js';
+import { evSumberPengingat } from './layar/evaluasi-logika.js';   // owner 2 Jan 2027: evaluasi usaha
 import { tsMendarat } from './layar/tugas-staf-logika.js';
 import { ssPengingat } from './layar/sistem-logika.js';
 import { nanti, setelMuat } from './inti/jadwal.js';
@@ -336,13 +337,16 @@ function sumberGudang() { const a = akunKini(); if (!a || !(a.jenis === 'owner' 
   // opname kejutan: hanya owner (setelannya aturanToko/opnameKejutan tidak terbaca staf; yang dihitung tidak boleh tahu lebih dulu)
   if (a.jenis === 'owner') { try { sgSumberPengingat(k).forEach((x) => out.push(x)); } catch (e) { console.error('pengingat opname kejutan', e); } }
   return out; }
-function sumberPeringatan() { const a = akunKini(); if (!a || a.jenis !== 'owner') return []; try { return pwSumberPengingat(sekarangCadangan || new Date()).concat(sumberLaci()); } catch (e) { console.error('pengingat peringatan uang', e); return sumberLaci(); } }
+function sumberPeringatan() { const a = akunKini(); if (!a || a.jenis !== 'owner') return []; try { return pwSumberPengingat(sekarangCadangan || new Date()).concat(sumberLaci(), sumberEvaluasi()); } catch (e) { console.error('pengingat peringatan uang', e); return sumberLaci().concat(sumberEvaluasi()); } }
 // paket P6: selisih laci (laci-logika) ikut lokal.peringatan — owner saja (dipanggil dari sumberPeringatan sesudah pemeriksaan owner); galatnya tidak mematikan peringatan uang
 function sumberLaci() { try { return lhSumberPengingat(sekarangCadangan || new Date()); } catch (e) { console.error('pengingat selisih laci', e); return []; } }   // paket P3: angka uang = owner saja
+// owner 2 Jan 2027 (Laporan › Evaluasi): evaluasi yang belum ditulis & batas rencana B yang kena — owner saja (dipanggil dari sumberPeringatan sesudah pemeriksaan owner)
+function sumberEvaluasi() { try { return evSumberPengingat(sekarangCadangan || new Date()); } catch (e) { console.error('pengingat evaluasi', e); return []; } }
 // Lonceng: pengingat TIGA jenis paket ini yang sudah jatuh (lewat & hari ini), untuk orang yang diingatkan (Atur pengingat › ke) — owner melihat semuanya.
 const LC_JENIS = ['patuh', 'kemasan', 'minus'];
 LC_JENIS.push('anggaran', 'susut', 'hpp', 'harga', 'untungKg', 'kas');   // paket P3 (owner 27 Nov 2026): peringatan uang ikut berbunyi di lonceng (owner saja — sumbernya hanya dihitung untuk owner)
 LC_JENIS.push('kejutan');   // paket P5 (owner 27 Nov 2026): + opname kejutan (sumbernya hanya di perangkat owner)
+LC_JENIS.push('evaluasi');   // owner 2 Jan 2027: evaluasi usaha belum ditulis & batas rencana B (owner saja)
 LC_JENIS.push('laci', 'jelaskan');   // paket P6 (owner 27 Nov 2026, A119 + A82): selisih laci berulang & belum dijelaskan (owner saja)
 // Mulus Android paket 4: menghitungnya ±50 ms Mac (akun tablet) / ±140 ms (owner) = separuh lebih dari tiap "macet" di tablet, padahal pengingat berubah dalam hitungan
 // hari. Pertama kali untuk akun & hari itu dihitung langsung (peta "sudah dibuka" lonceng butuh daftar utuh); sesudahnya lonceng memakai hasil terakhir, dan

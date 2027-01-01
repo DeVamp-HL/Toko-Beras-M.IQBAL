@@ -11,7 +11,7 @@
 // pribadi/prive (kas −, laba tetap) · bukan urusan toko (tidak ditulis). Semua dokumen = bentuk sistem lama (pengeluaranHarian kategori toko/owner/
 // tokoDompet) + kolom `dari`. Kasbon owner = kasbonMutasi a.n. "Owner" (mesin kasbon, neraca & tutup buku sudah menghitungnya) bertanda owner: true.
 import { hitungKasbon, hitungLabaBersihRentang, bayaranBiayaBulanan } from '../mesin/beku.js';
-import { daftarModalOwner, kunciPelanggan, POS_BIAYA_BULANAN, namaBulanPanjang } from '../mesin/pembantu.js';
+import { daftarModalOwner, kasbonPotongGaji, kunciPelanggan, POS_BIAYA_BULANAN, namaBulanPanjang } from '../mesin/pembantu.js';
 import { ambilTitikKas, ambilAmplopLaba, ambilPindahUang, ambilPengeluaranHarian, ambilKasbonMutasi, ambilModalOwner, ambilUtangOwnerMutasi, ambilUtangPemasokMutasi, ambilBiayaBulanan, ambilPiutangMutasi, ambilBahanKemasan, ambilBahanLiteran, cacheMentah, ambilTutupHari, ingatGerakanKas, ingatKasPada , ingatPerVersi } from '../data/toko.js';
 import { RP, hariIniIso, tanggalPendek } from '../inti/format.js';
 import { TEMPAT_UANG, aturBon } from './bon-pemasok-logika.js';
@@ -188,6 +188,13 @@ export const ugEfekAset = (L) => Math.round((Number(L && L.asetDariBiaya) || 0) 
 export function modalTertanam(sampai) { return daftarModalOwner().reduce((a, m) => { if (m.pinjaman || (sampai && (m.tanggal || '') > sampai)) return a; const n = Number(m.nominal) || 0; return a + (m.tipe === 'setor' ? n : -n); }, 0); }
 /** Kasbon owner (owner berutang ke toko) — dibaca dari mesin kasbon a.n. Owner. */
 export function kasbonOwner(sampai) { const k = hitungKasbon(sampai || null).find((x) => x.kunci === kunciPelanggan(NAMA_KASBON_OWNER)); return { sisa: k ? Math.max(0, k.sisa) : 0, ambil: k ? k.ambil : 0, bayar: k ? k.bayar : 0, mutasi: k ? k.mutasi : [] }; }
+/** Kasbon owner yang MENGGERAKKAN uang toko dalam rentang (owner 2 Jan 2027, Laporan › Evaluasi): ambil = keluar, kembali = masuk. Yang dijadikan ambil pribadi /
+ *  saling lunas ('Potong gaji') tidak memindahkan uang — aturan yang sama dengan arus kas mesin. */
+export function kasbonOwnerKas(awal, akhir) {
+  let ambil = 0, kembali = 0; ambilKasbonMutasi().forEach((m) => { if (!ugKasbonOwner(m) || !m.tanggal || m.tanggal < awal || m.tanggal > akhir) return; const n = Number(m.nominal) || 0;
+    if (m.tipe === 'ambil') ambil += n; else if (m.tipe === 'bayar' && !kasbonPotongGaji(m)) kembali += n; });
+  return { ambil, kembali };
+}
 /** Ambil pribadi dalam rentang = prive dari laci (pengeluaranHarian owner) + kasbon owner yang dijadikan ambil pribadi + tarik modal (penjaga modal sistem lama). */
 export function priveRentang(awal, akhir) {
   const dlm = (t) => (t || '') >= awal && (t || '') <= akhir;
