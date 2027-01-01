@@ -20,7 +20,7 @@ import { barisSusutStok } from '../mesin/beku.js';
 import { ambilPenyesuaianStok, ambilPenyesuaianKemasan, ambilSemuaBatch, ambilBahanKemasan, ambilBahanLiteran, ambilProduksiBerlaku, ingatPerVersi, ingatNeraca, tahunDiarsip, catatanPertama, ambilAbsenKaryawan, bukuMinusStok } from '../data/toko.js';
 import { RP, KG, hariIniIso, tanggalPendek } from '../inti/format.js';
 import { ugAturDok, ugAngka, ugKosong, ugLabaBersih, ugTambahHari } from './uang-logika.js';
-import { aturMerek, merekBulan, susutRentang, lpPersenTeks, daftarBulan, lpNamaBulan, daftarMinggu } from './laporan-logika.js';
+import { aturMerek, merekBulan, susutRentang, lpPersenTeks, daftarBulan, lpNamaBulan, daftarMinggu, neracaTanggal } from './laporan-logika.js';
 import { kbBiayaKgBulan } from './kendali-biaya-logika.js';
 import { hgSemua } from './harga-logika.js';
 import { hetKatalog, hetAtur } from './het-logika.js';
@@ -244,17 +244,20 @@ function shHppPeriodeHitung(key, kini) {
   if (tahunDiarsip(key)) return { key, nama, diarsip: true, kalimat: 'Catatan ' + nama + ' ikut arsip tutup buku — HPP periode tidak bisa disusun.' };
   if (awal > iso) return { key, nama, depan: true, kalimat: nama + ' belum datang.' };
   const d = new Date(Date.UTC(Number(awal.slice(0, 4)), Number(awal.slice(5, 7)) - 1, 1) - 86400000).toISOString().slice(0, 10); const pertama = catatanPertama() || '';
-  const N0 = pertama && d >= pertama ? ingatNeraca(d) : null; const N1 = ingatNeraca(sampai); const dalam = (t) => !!t && t >= awal && t <= sampai;
+  // d = 31 Des tahun yang sudah diarsip: nilai stoknya dari neraca potret (beras, kemasan jadi, kantong & bahan) — mesin membaca nol, karena stoknya pindah ke saldo
+  // pembuka 1 Jan. Saldo pembuka itu sendiri lalu tidak dijumlah lagi sebagai "stok yang dicatat".
+  const NA = tahunDiarsip(d) ? neracaTanggal(d, kini).N : null; const arsip = !!NA && NA.stok !== null && NA.stok !== undefined;
+  const N0 = pertama && d >= pertama ? (arsip ? NA : ingatNeraca(d)) : null; const N1 = ingatNeraca(sampai); const dalam = (t) => !!t && t >= awal && t <= sampai;
   let beli = 0, dicatat = 0, nBeli = 0;
   // paket sisa sensus (owner 27 Nov 2026, B68): satu aturan nilai kedatangan dengan grafik pembelian (shNilaiKedatangan) — "+ Pembelian" = batang bulannya
-  ambilSemuaBatch().forEach((b) => { if (!dalam(b && b.tanggal)) return; const V = shNilaiKedatangan(b); if (V.jenis === 'lewat') return;
+  ambilSemuaBatch().forEach((b) => { if (!dalam(b && b.tanggal) || (N0 && arsip && b.tutupBuku)) return; const V = shNilaiKedatangan(b); if (V.jenis === 'lewat') return;
     if (V.jenis === 'dicatat') dicatat += V.rp; else { beli += V.rp; nBeli += 1; } });
   const bahan = ambilBahanKemasan().concat(ambilBahanLiteran()).reduce((a, x) => a + (x.tipe === 'beli' && dalam(x.tanggal) && Number(x.jumlah) > 0 ? Number(x.hargaTotal) || 0 : 0), 0);
   const upah = ambilProduksiBerlaku().reduce((a, p) => a + (dalam(p.tanggal) ? Number(p.upahRepacking) || 0 : 0), 0);
   const stokAwal = N0 ? N0.stok : 0; const stokAkhir = N1.stok; const hppPeriode = stokAwal + beli + dicatat + bahan + upah - stokAkhir;
   const L = ugLabaBersih(awal, sampai); const susut = -(L.susutStok || 0); const pembanding = L.hpp + susut; const beda = hppPeriode - pembanding;
   // SBW-8: buku minus awal & akhir periode = bukuMinusStok (daftar yang sama dengan Neraca, Tugas gudang & gerbang tutup buku), bukan sackMinus mesin
-  const M0 = N0 ? bukuMinusStok(d) : null; const M1 = bukuMinusStok(sampai);
+  const M0 = N0 && !arsip ? bukuMinusStok(d) : null; const M1 = bukuMinusStok(sampai);
   const minus = !!((M0 && M0.ada) || M1.ada); const nmMinus = [];
   [M0, M1].forEach((M) => { if (M) M.nama.forEach((n) => { if (nmMinus.indexOf(n) < 0) nmMinus.push(n); }); });
   return { key, nama, berjalan: sampai < akhirB, awal, sampai, sebelum: d, sebelumBuku: !N0, stokAwal, beli, nBeli, dicatat, bahan, upah, stokAkhir, hppPeriode, hppNota: L.hpp, returHpp: L.returHpp || 0, susut, pembanding, beda,
