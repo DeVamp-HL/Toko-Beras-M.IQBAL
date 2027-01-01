@@ -178,6 +178,9 @@ ASP_MODUL = 'baru/js/layar/aset-panel.js'
 ASP_PEMAKAI = ('laporan.js',)
 # Laporan › Jurnal (owner 26 Nov 2026, modul ERP no. 69): jurnal-logika.js + jurnal-panel.js ikut OTOMATIS di belakang bila laporan.js ada.
 JR_MODUL = ('baru/js/layar/jurnal-logika.js', 'baru/js/layar/jurnal-panel.js')
+# Laporan › Evaluasi (owner 2 Jan 2027): evaluasi-logika.js + evaluasi-panel.js ikut OTOMATIS di belakang bila laporan.js ada (sumbernya — kuartal, pondasi,
+# kpi-laba, laporan, uang, aset tetap — sudah ada di tiap bundel Laporan).
+EV_MODUL = ('baru/js/layar/evaluasi-logika.js', 'baru/js/layar/evaluasi-panel.js')
 
 # paket tanggal janji (owner 27 Nov 2026, rules v24): Dasbor (KPI), Stok › Tugas gudang, Laporan › Pondasi, Harga › Belanja & Barang masuk tablet memakai
 # janji-logika.js (membaca data/toko.js, pembantu, bon-pemasok-logika & pesanan-logika). Ikut OTOMATIS (sekali, di belakang) bila pemakainya ada, bersama
@@ -303,7 +306,7 @@ def lengkapi(daftar):
     if any(os.path.basename(x) in ASP_PEMAKAI for x in d) and not any(x.endswith('aset-panel.js') for x in d):
         d.append(ASP_MODUL)
     if any(os.path.basename(x) in ASP_PEMAKAI for x in d):
-        for m in JR_MODUL:
+        for m in JR_MODUL + EV_MODUL:
             if not any(x.endswith(m) for x in d): d.append(m)
     if any(os.path.basename(x) in GD_PEMAKAI for x in d):
         for m in GD_MODUL:

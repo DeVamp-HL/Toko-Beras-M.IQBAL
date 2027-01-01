@@ -202,15 +202,20 @@ const pjNama = (key) => namaBulanPanjang(key + '-01');
  * masih berlaku (baris yang sama yang dihitung mesin): potongan nota (potonganTransaksi) + tawar di BAWAH harga daftar (hargaAsliSatuan + negoSelisih < 0;
  * satuannya beda per jalur, jadi dihitung lewat RASIO harga daftar / harga jadi). Tawar ke atas bukan potongan. Retur tetap mengurangi kedua angka; unit bonus tidak dihitung.
  */
+/** Potongan nota & tawar SATU baris nota (rupiah) — satu rumus untuk per bulan, per hari, dan "laku tanpa potongan" per merek (Laporan › Evaluasi, owner 2 Jan 2027).
+ *  pot = potongan nota · tawar = selisih di bawah harga daftar · adaDaftar = baris itu menyimpan harga daftarnya. Tawar NAIK bukan potongan (0). */
+export function pjPotonganBaris(p) {
+  const pot = Math.max(0, Math.round(Number(p.potonganTransaksi) || 0)); const dasar = (Number(p.hargaTotal) || 0) - (Number(p.pembulatan) || 0) + pot;
+  const asli = Number(p.hargaAsliSatuan) || 0, sel = Number(p.negoSelisih) || 0;
+  return { pot, tawar: asli > 0 && sel < 0 && asli + sel > 0 && dasar > 0 ? Math.round(dasar * -sel / (asli + sel)) : 0, adaDaftar: asli > 0 };
+}
 export function pjPotonganBulan(key) { return ingatPerVersi('pjPotonganBulan|' + key, () => pjPotonganBulanHitung(key)); }
 function pjPotonganBulanHitung(key) {
   const Pt = potretBulan(key); if (Pt && Pt.potongan) return Object.assign({}, Pt.potongan);   // Paket B: tahun yang sudah ditutup buku
   let nota = 0, tawar = 0, n = 0, tanpaDaftar = 0;
   ambilPenjualan().forEach((p) => {
     if (!p.tanggal || bulanDari(p.tanggal) !== key || p.penggantiRetur) return;
-    const pot = Math.max(0, Math.round(Number(p.potonganTransaksi) || 0)); const dasar = (Number(p.hargaTotal) || 0) - (Number(p.pembulatan) || 0) + pot;
-    const asli = Number(p.hargaAsliSatuan) || 0, sel = Number(p.negoSelisih) || 0; if (!(asli > 0)) tanpaDaftar += 1;
-    const tw = asli > 0 && sel < 0 && asli + sel > 0 && dasar > 0 ? Math.round(dasar * -sel / (asli + sel)) : 0;
+    const B = pjPotonganBaris(p); const pot = B.pot, tw = B.tawar; if (!B.adaDaftar) tanpaDaftar += 1;
     if (pot || tw) n += 1; nota += pot; tawar += tw;
   });
   return { nota, tawar, jumlah: nota + tawar, n, tanpaDaftar };
@@ -223,9 +228,7 @@ function pjPotonganHarianHitung(key) {
   const hari = {}; let nota = 0, tawar = 0, n = 0;
   ambilPenjualan().forEach((p) => {
     if (!p.tanggal || bulanDari(p.tanggal) !== key || p.penggantiRetur) return;
-    const pot = Math.max(0, Math.round(Number(p.potonganTransaksi) || 0)); const dasar = (Number(p.hargaTotal) || 0) - (Number(p.pembulatan) || 0) + pot;
-    const asli = Number(p.hargaAsliSatuan) || 0, sel = Number(p.negoSelisih) || 0;
-    const tw = asli > 0 && sel < 0 && asli + sel > 0 && dasar > 0 ? Math.round(dasar * -sel / (asli + sel)) : 0;
+    const B = pjPotonganBaris(p); const pot = B.pot, tw = B.tawar;
     if (!pot && !tw) return; const h = hari[p.tanggal] || (hari[p.tanggal] = { nota: 0, tawar: 0, jumlah: 0, n: 0 });
     h.n += 1; h.nota += pot; h.tawar += tw; h.jumlah += pot + tw; n += 1; nota += pot; tawar += tw;
   });

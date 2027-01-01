@@ -5710,6 +5710,24 @@ tetap; `karyawan` TIDAK diganti (nama golongan). Tidak ada hak yang bertambah at
   isian setengah jalan ikut ditanya waktu ganti orang (`adaIsi`) dan tidak hilang karena barcode ter-scan; jawaban owner (uang laci, batal nota) punya tanda di kepala Jualan &
   Meja uang, sekali dibuka diingat perangkat; kuli / pemasok yang sudah dicatat hari itu ditanya sebelum dicatat lagi; permintaan hitung ulang owner terbaca di Tutup toko.
 
+## Evaluasi usaha — Laporan › Evaluasi (owner 2 Jan 2027; cabang `fitur/evaluasi-usaha`)
+- **Dari mana:** catatan owner "Pelaku Usaha Harus Paham Ini" (video MALAKA, Ferry Irwandi). Keputusan owner: akun owner = kantor belakang, evaluasi hanya di akun owner;
+  tiga angka + produk + tim + rencana B semuanya dibangun; irama tahunan + per kuartal (tinjauan bulanan di Pondasi tetap jalan).
+- **Modul:** `evaluasi-logika.js` (awalan `ev`, tanpa DOM) + `evaluasi-panel.js`. Tidak ada rumus uang baru: margin = `klMarginBulan`, modal bersih = `kwKekayaan`,
+  kas = `lpArusRentang`, posisi = `neracaPada`. Fungsi sumber yang dipecah supaya dipakai bersama: `pjPotonganBaris` (pajak), `kasbonOwnerKas` (uang),
+  `pdOrangRentang` (pondasi, juga dipakai Organisasi 30 hari), `lpPembeliMerek` (laporan).
+- **Hasil atas modal (ROE):** modal bersih nol / minus = "belum bisa" + kurangnya berapa + kapan jadi plus dari laba yang tinggal di toko. Tidak pernah persen palsu.
+- **Uang bebas (free cash flow):** kas bersih tanpa uang owner (setor modal, pinjaman, ambil pribadi, tarik modal, kasbon owner, bayar utang owner). Selalu tampil bersama asalnya:
+  laba · penyusutan · beli aset · stok · bon pemasok · piutang · kasbon pegawai · beda waktu bayar biaya · lebih/kurang laci · belum terjelaskan (menutup sampai rupiah).
+  Diperingatkan bila stok yang menipis + bon yang bertambah lebih besar dari labanya. Periode yang memuat hari pertama sistem dirinci mulai bulan berikutnya, dan itu disebut.
+- **Produk:** beli lagi = nama yang sama di dua HARI berbeda; hanya dari pembeli bernama, cakupannya disebut. **Tim:** angka per orang + catatan owner; janji periode lalu ditagih.
+- **Rencana B:** tujuan, syarat berhenti, tiga batas (bawaan mati, angkanya milik owner). Kena batas = disebut di layar & Pengingat; tidak ada yang dihentikan otomatis.
+- **Simpanan:** `aturanToko/evaluasi` (daftar + angka yang dibekukan saat pertama disimpan) dan `aturanToko/evaluasiRencana` — dua dokumen, yang satu tidak menimpa yang lain.
+  Tanpa rules baru: staf membaca aturanToko per id, dua id ini TIDAK boleh masuk daftar itu (dijaga uji). Periode yang masih berjalan tidak bisa disimpan.
+- **Sebelum tutup buku:** nota, kasbon, dan tutup hari ikut diarsip, jadi uang bebas, produk, dan tim tahun itu tidak bisa dihitung lagi. Tulis evaluasi tahunnya dulu.
+- **Pengingat** jenis `evaluasi` (khusus owner, lewat `lokal.peringatan`): 14 hari pertama sesudah kuartal berakhir; Januari menagih tahunnya saja.
+- **Uji:** `uji_evaluasi.py` (kotak pasir hitungan tangan + statis + `--kontrol` + asap cadangan toko).
+
 ## Susunan rapi di Jual & tablet (owner 25 Des 2026: "ada susunan yang kurang rapi dalam tata letak", 5 tangkapan layar)
 - **Tablet › Karung & Bungkusan yang mana:** satu halaman berjajar ukuran kecil → besar lalu murah → mahal (`tjJajar`). Yang paling laku tetap menentukan isi halaman pertama.
   Tombolnya "Yang lain" di semua halaman; kartu halaman berikutnya seukuran halaman pertama.

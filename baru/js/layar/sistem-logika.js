@@ -72,6 +72,10 @@ export const SS_JENIS_PENGINGAT = [['bon', 'Bon pemasok jatuh tempo', 'hariBon']
 // laci-logika (lhSumberPengingat, OWNER saja: angka uang) dan diteruskan app.js lewat lokal.peringatan. Baris sendiri supaya daftar di atas tidak bergeser.
 SS_JENIS_PENGINGAT.push({ id: 'laci', nama: 'Selisih laci berulang', kunci: 'hariLaci' }, { id: 'jelaskan', nama: 'Selisih laci belum dijelaskan', kunci: 'hariJelaskan' });
 export const SS_JENIS_LACI = ['laci', 'jelaskan'];   // = jenis lhSumberPengingat laci-logika
+// owner 2 Jan 2027 (Laporan › Evaluasi): evaluasi kuartal / tahun yang belum ditulis & batas rencana B yang kena — dihitung evaluasi-logika (evSumberPengingat, OWNER saja:
+// angka uang & catatan per orang) dan diteruskan app.js lewat lokal.peringatan
+SS_JENIS_PENGINGAT.push({ id: 'evaluasi', nama: 'Evaluasi usaha', kunci: 'hariEvaluasi' });
+export const SS_JENIS_EVALUASI = ['evaluasi'];
 export const SS_PENERIMA = ['Owner', 'Ben'];
 
 // ---------- ATUR SENDIRI — angka & daftar kebijakan owner, satu dokumen aturanToko per layar; bawaan = angka desain terkunci ----------
@@ -93,6 +97,8 @@ export const SS_ATUR_BAWAAN = {
 };
 // paket P6: bawaan dua jenis pengingat selisih laci — menyala, ke Owner, tanpa hari sebelum (pola peringatan uang P3)
 Object.assign(SS_ATUR_BAWAAN.pengingat.nyala, { laci: true, jelaskan: true }); Object.assign(SS_ATUR_BAWAAN.pengingat.ke, { laci: ['Owner'], jelaskan: ['Owner'] }); Object.assign(SS_ATUR_BAWAAN.pengingat, { hariLaci: 0, hariJelaskan: 0 });
+// owner 2 Jan 2027: pengingat evaluasi usaha — menyala, ke Owner, tanpa hari sebelum
+Object.assign(SS_ATUR_BAWAAN.pengingat.nyala, { evaluasi: true }); Object.assign(SS_ATUR_BAWAAN.pengingat.ke, { evaluasi: ['Owner'] }); Object.assign(SS_ATUR_BAWAAN.pengingat, { hariEvaluasi: 0 });
 const ssSalin = (x) => JSON.parse(JSON.stringify(x));
 // ---------- orang di tablet (putaran T1 langkah 3, owner 16 Nov 2026) — bentuk yang boleh ditulis; diatur lewat tablet-logika.js ----------
 export const SS_MAKS_ORANG_TABLET = 12;
@@ -278,6 +284,7 @@ export function susunAturSistem(id, isi0, w) {
   else if (id === 'pengingat') { tolak = angka('hariBon', 0, 60, 'hari') || angka('hariJanji', 0, 60, 'hari') || angka('hariKantong', 0, 90, 'hari') || angka('hariOpname', 0, 60, 'hari') || angka('hariCadangan', 0, 60, 'hari') || angka('hariPajak', 0, 14, 'hari') || angka('hariFaktur', 0, 30, 'hari') || angka('hariGudang', 0, 7, 'hari') || angka('hariKuartal', 0, 30, 'hari') || angka('hariTinjauan', 0, 14, 'hari') || angka('hariSetor', 0, 14, 'hari') || angka('hariRekening', 0, 14, 'hari') || angka('hariTagih', 0, 6, 'hari') || angka('hariPatuh', 0, 60, 'hari') || angka('hariKemasan', 0, 60, 'hari') || angka('hariMinus', 0, 7, 'hari') || angka('hariKejutan', 0, 7, 'hari') || angka('tundaHari', 1, 30, 'hari') || angka('maksTunda', 0, 10, 'kali') || angka('opnameTiap', 1, 90, 'hari') || angka('gudangTiap', 1, 30, 'hari');
     tolak = tolak || ['hariAnggaran', 'hariSusut', 'hariHpp', 'hariHarga', 'hariUntungKg', 'hariKas'].map((k) => angka(k, 0, 7, 'hari')).find((x) => x) || '';   // paket P3: jenis peringatan uang
     tolak = tolak || ['hariLaci', 'hariJelaskan'].map((k) => angka(k, 0, 7, 'hari')).find((x) => x) || '';   // paket P6: selisih laci
+    tolak = tolak || angka('hariEvaluasi', 0, 7, 'hari');   // owner 2 Jan 2027: evaluasi usaha
     o.nyala = Object.assign({}, A.nyala, isi.nyala || {}); o.ke = Object.assign({}, A.ke); Object.keys(isi.ke || {}).forEach((j) => { o.ke[j] = nama(isi.ke[j], 4); }); SS_JENIS_PENGINGAT.forEach((j) => { if (!tolak && o.nyala[j.id] && !(o.ke[j.id] || []).length) tolak = 'Minimal satu orang yang diingatkan untuk ' + j.nama.toLowerCase(); }); }
   else return { tolak: 'Setelan tidak dikenal' };
   if (tolak) return { tolak };
@@ -810,6 +817,8 @@ export function ssSumberPengingat(kini, lokal) {
   (lokal && Array.isArray(lokal.peringatan) ? lokal.peringatan : []).forEach((p) => { if (p && SS_JENIS_PERINGATAN.indexOf(p.jenis) >= 0 && /^\d{4}-\d{2}-\d{2}$/.test(String(p.jatuh || ''))) out.push(p); });
   // paket P6 (owner 27 Nov 2026, A119 + A82): selisih laci berulang & belum dijelaskan — laci-logika lewat lokal.peringatan (owner saja)
   (lokal && Array.isArray(lokal.peringatan) ? lokal.peringatan : []).forEach((p) => { if (p && SS_JENIS_LACI.indexOf(p.jenis) >= 0 && /^\d{4}-\d{2}-\d{2}$/.test(String(p.jatuh || ''))) out.push(p); });
+  // owner 2 Jan 2027: evaluasi usaha yang belum ditulis & batas rencana B — evaluasi-logika lewat lokal.peringatan (owner saja)
+  (lokal && Array.isArray(lokal.peringatan) ? lokal.peringatan : []).forEach((p) => { if (p && SS_JENIS_EVALUASI.indexOf(p.jenis) >= 0 && /^\d{4}-\d{2}-\d{2}$/.test(String(p.jatuh || ''))) out.push(p); });
   // SL-5 (sisa bug 4 Des 2026): id = nama dokumen keadaan pengingat — garis miring (nama pelanggan "Pak/Bu …", jenis kantong) memecah alamat Firestore, jadi
   // diganti '∕' seperti pwId peringatan-logika. Objek dari lokal.* milik modul lain: disalin, tidak diubah di tempat. Id tanpa '/' tetap.
   for (let i = 0; i < out.length; i++) { const id = String(out[i].id); if (id.indexOf('/') >= 0) out[i] = Object.assign({}, out[i], { id: id.replace(/\//g, '∕') }); }
@@ -902,7 +911,7 @@ export function ssPengingatKakiLihat(akun) {
 // (app.js: pajak, setor & rekening, peringatan uang, selisih laci, opname kejutan) TIDAK bertanda — kalimat & catatan owner-nya tidak terbaca akun tablet,
 // juga lewat alat developer. Tiap jenis SS_JENIS_PENGINGAT wajib ada di tepat satu daftar (uji_menu_baru K34-T): jenis baru tanpa tempat = uji gagal.
 export const SS_PENGINGAT_TABLET = ['bon', 'janji', 'kantong', 'opname', 'cadangan', 'faktur', 'gudang', 'kuartal', 'tinjauan', 'tagih', 'patuh', 'kemasan', 'minus', 'banding', 'bandingBulan'];
-export const SS_PENGINGAT_KHUSUS_OWNER = ['pajak', 'setor', 'rekening', 'kejutan'].concat(SS_JENIS_PERINGATAN, SS_JENIS_LACI);
+export const SS_PENGINGAT_KHUSUS_OWNER = ['pajak', 'setor', 'rekening', 'kejutan'].concat(SS_JENIS_PERINGATAN, SS_JENIS_LACI, SS_JENIS_EVALUASI);
 export const ssPengingatTablet = (jenis) => SS_PENGINGAT_TABLET.indexOf(jenis) >= 0;
 // sistem-lonceng-T1 (sisa bug 4 Des 2026; owner 4 Des: "salinan kecil tanpa rules"): setelan Pengingat owner (saklar, siapa yang diingatkan, hari sebelum) dulu
 // tidak sampai ke tablet — aturanToko/pengingat tidak boleh dibaca staf, ssAtur jatuh ke bawaan, lonceng tablet tetap berbunyi untuk jenis yang owner matikan

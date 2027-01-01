@@ -15,6 +15,7 @@ import * as PJ from './pajak-logika.js';
 import { kartuKalender, aksiPanelPatuh } from './patuh-panel.js';
 import { gambarAset, aksiPanelAset } from './aset-panel.js';   // owner 26 Nov 2026 (modul ERP no. 70): aset tetap & penyusutan
 import { gambarJurnal, aksiPanelJurnal } from './jurnal-panel.js';   // owner 26 Nov 2026 (modul ERP no. 69): jurnal berpasangan turunan + koreksi owner   // owner 26 Nov 2026 (A16 A38 A45): kalender kepatuhan, cek aturan bulanan, bentuk usaha
+import { gambarEvaluasi, aksiPanelEvaluasi } from './evaluasi-panel.js';   // owner 2 Jan 2027: evaluasi usaha per kuartal & tahun (tiga angka, produk, tim, rencana B, putusan)
 import * as KB from './kendali-biaya-logika.js';
 import * as RB from './rapor-bulan-logika.js';   // paket P2 (owner 27 Nov 2026): lembar KPI bulanan, anggaran vs aktual + sebab & tindakan, pecahan selisih, kotor vs bersih, arus kas
 import * as PG from './laba-pelanggan-logika.js';   // B5 (owner 18 Nov 2026): kartu Per pelanggan di Laba
@@ -62,9 +63,10 @@ export function pasangLayarLaporan(akar, opsi) {
     drafI: null, isiI: null, aturD: null, sibuk: false,
     drafPj: null, drafSetor: null, drafLuar: null, yakinPj: null, tahunPj: null,   // Paket B: tahun yang dibuka di Pajak (null = bawaan: Jan–Mar tahun lalu selama ada masa terutang)
     bulanK: null, bukaKb: {}, aturB: null, pilahK: null, raporM: 'laba', bukaHariKB: false, catAb: null,   // P2: saklar Laba | Kas rapor bulanan · potongan per hari · draf sebab & tindakan
-    bukaPd: {}, aturPd: null, aturJn: null, jnHari: JN.JN_HARI_BAWAAN, pcDraf: null, yakinPc: null, drafPribadi: null, phDraf: null, yakinPh: null, tjDraf: null, yakinTj: null, kuartalQ: null, aturTq: null });   // putaran 38: Biaya — bulan yang dilihat, baris yang dibuka, draf atur, keterangan yang sedang dipilah
+    bukaPd: {}, aturPd: null, aturJn: null, jnHari: JN.JN_HARI_BAWAAN, pcDraf: null, yakinPc: null, drafPribadi: null, phDraf: null, yakinPh: null, tjDraf: null, yakinTj: null, kuartalQ: null, aturTq: null,
+    evKey: null, evDraf: null, evRencanaDraf: null, yakinEv: null, evBuka: {} });   // putaran 38: Biaya — bulan yang dilihat, baris yang dibuka, draf atur, keterangan yang sedang dipilah
   const K = buatKeadaan(awal());
-  const ISIAN = pasangIsian(K, awal, ['ptAtur', ['ptCatatan', (v) => !!String(v || '').trim()], 'drafI', 'aturJn', 'drafPj', 'drafSetor', 'drafLuar', 'aturR', 'drafAs', 'drafJk', 'aturAs', 'aturD', 'aturB', 'catAb', 'aturM', 'aturPd', 'aturTq', 'pcDraf', 'drafPribadi', 'phDraf', 'tjDraf'], []);
+  const ISIAN = pasangIsian(K, awal, ['ptAtur', ['ptCatatan', (v) => !!String(v || '').trim()], 'drafI', 'aturJn', 'drafPj', 'drafSetor', 'drafLuar', 'aturR', 'drafAs', 'drafJk', 'aturAs', 'aturD', 'aturB', 'catAb', 'aturM', 'aturPd', 'aturTq', 'pcDraf', 'drafPribadi', 'phDraf', 'tjDraf', 'evDraf', 'evRencanaDraf'], []);
   const set = (p) => K.setel(p); const st = () => K.baca();
   let tampil = false; let _kotor = true;   /* owner 29 Sep (lag): permintaan gambar saat tersembunyi cukup MENANDAI; saat dibuka digambar hanya kalau kotor */ const kini = () => opsi.sekarang() || new Date(); const waktu = () => waktuSekarang(opsi.sekarang() || undefined); const iso = () => waktu().tanggal;
   // sanggahan layar mulus 7 Okt: dibuka lagi tanpa data baru tetap digambar ulang bila hari, hari tutup aktif (jam 12 siang) atau titik kas perangkat
@@ -250,6 +252,7 @@ export function pasangLayarLaporan(akar, opsi) {
   };
   Object.assign(AKSI, aksiPanelPatuh({ set, st, tulis, waktu, kini }));
   Object.assign(AKSI, aksiPanelAset({ set, st, tulis, waktu, kini, iso }));   // owner 26 Nov 2026: Laporan › Aset tetap
+  Object.assign(AKSI, aksiPanelEvaluasi({ set, st, tulis, waktu, kini }));   // owner 2 Jan 2027: Laporan › Evaluasi
   Object.assign(AKSI, aksiPanelJurnal({ set, st, tulis, waktu, kini, iso }));   // owner 26 Nov 2026: Laporan › Jurnal   // owner 26 Nov 2026: kalender kepatuhan (Laporan › Pajak)
   delegasi(akar, AKSI);
 
@@ -277,7 +280,7 @@ export function pasangLayarLaporan(akar, opsi) {
       </header>
       <div class="jalur rapat" data-k="keluarga">${LP.KELUARGA_LAPORAN.map(([id, nm]) => h`<div class="seg ${s.keluarga === id ? 'aktif' : ''}" data-aksi="keluarga" data-nama="${id}" data-k="kg-${id}">${nm}</div>`)}</div>
       ${s.kabar ? h`<div class="pita-info ${s.kabarAwas ? 'awas' : 'emas'}" data-k="kabar" data-aksi="tutupKabar" style="cursor: pointer;">${s.kabar}</div>` : ''}
-      ${s.keluarga === 'laba' ? gambarLaba(s, L) : s.keluarga === 'biaya' ? gambarBiaya(s, L) : s.keluarga === 'harian' ? gambarHarian(s, L) : s.keluarga === 'mingguan' ? gambarMingguan(s, L) : s.keluarga === 'bulanan' ? gambarBulanan(s, L) : s.keluarga === 'kuartal' ? gambarKuartal(s, L) : s.keluarga === 'hargabeli' ? gambarHargaBeli(s, L) : s.keluarga === 'pajak' ? gambarPajak(s, L) : s.keluarga === 'tahunan' ? gambarTahunan(s, L) : s.keluarga === 'neraca' ? gambarNeraca(s, L) : s.keluarga === 'aset' ? gambarAset(s, L, kini(), grid, LP.aturLaporan()) : s.keluarga === 'jurnal' ? gambarJurnal(s, L, kini(), LP.daftarBulan(kini(), 24), grid) : s.keluarga === 'pondasi' ? gambarPondasi(s, L) : s.keluarga === 'dokumen' ? gambarDokumen(s, L) : gambarSetelan(s, L)}
+      ${s.keluarga === 'laba' ? gambarLaba(s, L) : s.keluarga === 'biaya' ? gambarBiaya(s, L) : s.keluarga === 'harian' ? gambarHarian(s, L) : s.keluarga === 'mingguan' ? gambarMingguan(s, L) : s.keluarga === 'bulanan' ? gambarBulanan(s, L) : s.keluarga === 'kuartal' ? gambarKuartal(s, L) : s.keluarga === 'hargabeli' ? gambarHargaBeli(s, L) : s.keluarga === 'pajak' ? gambarPajak(s, L) : s.keluarga === 'tahunan' ? gambarTahunan(s, L) : s.keluarga === 'neraca' ? gambarNeraca(s, L) : s.keluarga === 'aset' ? gambarAset(s, L, kini(), grid, LP.aturLaporan()) : s.keluarga === 'jurnal' ? gambarJurnal(s, L, kini(), LP.daftarBulan(kini(), 24), grid) : s.keluarga === 'pondasi' ? gambarPondasi(s, L) : s.keluarga === 'evaluasi' ? gambarEvaluasi(s, L, kini(), grid) : s.keluarga === 'dokumen' ? gambarDokumen(s, L) : gambarSetelan(s, L)}
     `);
     gulirkan(akar, RP);
   }

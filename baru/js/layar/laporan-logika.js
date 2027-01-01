@@ -27,7 +27,7 @@ import { daftarPemasok, bukuBon } from './bon-pemasok-logika.js';
 // paket Barang masuk & mutu (owner 26 Nov 2026): surat catatan untuk pemasok
 import { cpIsiSurat, cpDaftar } from './stok-catat-logika.js';
 import { bukuOwner } from './owner-toko-logika.js';
-import { pjOmzetSistem, pjGabungRekap, pjTahun, PJ_LABEL } from './pajak-logika.js';
+import { pjOmzetSistem, pjGabungRekap, pjTahun, pjPotonganBaris, PJ_LABEL } from './pajak-logika.js';
 // owner 7 Okt: daftar harga & harga yang naik untuk pelanggan dibaca dari katalog yang dipakai kasir
 import { hgSemua, aturHarga } from './harga-logika.js';
 // owner 28 Nov 2026: harga beli per kelas + varian & terlaris per varian (Laporan › Harga beli)
@@ -37,7 +37,7 @@ import { ntTampil } from './nama-tampil-logika.js';
 // 3b (owner 8 Des 2026): Harga beli tanpa nama yang dihapus permanen
 import { arPemeriksaHapus } from './arsip-logika.js';
 
-export const KELUARGA_LAPORAN = [['laba', 'Laba'], ['biaya', 'Biaya'], ['harian', 'Harian'], ['mingguan', 'Mingguan'], ['bulanan', 'Bulanan'], ['kuartal', 'Kuartal'], ['hargabeli', 'Harga beli'], ['pajak', 'Pajak'], ['tahunan', 'Tahunan'], ['neraca', 'Neraca'], ['aset', 'Aset tetap'], ['jurnal', 'Jurnal'], ['pondasi', 'Pondasi'], ['dokumen', 'Dokumen'], ['setelan', 'Setelan']];   // Mingguan & Tahunan: owner 23 Sep · Biaya: kendali biaya, putaran 38 (kendali-biaya-logika.js) · Aset tetap & Jurnal: owner 26 Nov 2026 (aset-tetap-logika.js, jurnal-logika.js)
+export const KELUARGA_LAPORAN = [['laba', 'Laba'], ['biaya', 'Biaya'], ['harian', 'Harian'], ['mingguan', 'Mingguan'], ['bulanan', 'Bulanan'], ['kuartal', 'Kuartal'], ['hargabeli', 'Harga beli'], ['pajak', 'Pajak'], ['tahunan', 'Tahunan'], ['neraca', 'Neraca'], ['aset', 'Aset tetap'], ['jurnal', 'Jurnal'], ['pondasi', 'Pondasi'], ['evaluasi', 'Evaluasi'], ['dokumen', 'Dokumen'], ['setelan', 'Setelan']];   // Mingguan & Tahunan: owner 23 Sep · Biaya: kendali biaya, putaran 38 (kendali-biaya-logika.js) · Aset tetap & Jurnal: owner 26 Nov 2026 (aset-tetap-logika.js, jurnal-logika.js)
 export const JENIS_LAPORAN = [['labarugi', 'Laba-Rugi'], ['neraca', 'Neraca'], ['aruskas', 'Arus Kas']];
 export const RENTANG_LAPORAN = [[1, '1 bulan'], [3, '3 bulan'], [12, '12 bulan']];
 export const JENIS_KECIL = [['setor', 'Bukti setoran modal', 'dari catatan Owner & toko'], ['upah', 'Slip upah', 'dari buku upah'], ['piutang', 'Kartu piutang', 'per pelanggan'], ['bon', 'Rekap bon pemasok', 'per pemasok'], ['nota', 'Cetak ulang nota', 'SALINAN bercap'], ['pemasok', 'Catatan untuk pemasok', 'per kedatangan'],
@@ -409,6 +409,23 @@ function merekRentangHitung(awal, akhir) {
   const merek = {}; Object.keys(per).forEach((n) => { merek[n] = lpJadiMerek(per[n], false, 0); });
   const semua = lpGabungMerek(Object.keys(per).map((n) => merek[n]).concat(Object.keys(luar).map((k) => lpJadiMerek(luar[k], false, 0))), 'Seluruh toko', false, 0, false);
   return { awal, akhir, arsip: lpBulanDitutup(awal, akhir).length > 0, merek, semua };   // LH-6: SETIAP bulan di rentang, bukan dua ujungnya saja
+}
+/**
+ * Pembeli per merek untuk rentang tanggal (Laporan › Evaluasi, owner 2 Jan 2027 — "produknya dibeli lagi atau tidak"). Merek = peta yang SAMA dengan merekRentang.
+ * pembeli = nama berbeda yang pernah membeli merek itu · ulang = yang membelinya di ≥ 2 HARI berbeda (dua baris di hari yang sama bukan beli lagi) · tanpaPotongan =
+ * baris yang laku persis / di atas harga daftar dari nDaftar baris yang menyimpan harga daftarnya (pjPotonganBaris). Nota tanpa nama tidak bisa dihitung ulang-
+ * tidaknya → cakupan (omzet bernama ÷ omzet semua) ikut dibawa untuk DISEBUT. Pengganti retur (barang Rp0) bukan pembelian. Baca saja.
+ */
+export function lpPembeliMerek(awal, akhir) { return ingatPerVersi('lpPembeliMerek|' + String(awal) + '|' + String(akhir), () => lpPembeliMerekHitung(String(awal), String(akhir))); }
+function lpPembeliMerekHitung(awal, akhir) {
+  const P = lpPetaMerek(); const per = {}; let omzet = 0, bernama = 0, n = 0;
+  ambilPenjualan().forEach((p) => { if (!p.tanggal || p.tanggal < awal || p.tanggal > akhir || p.penggantiRetur) return; const M = lpMerekBaris(p, P); if (!M.merek) return;
+    const g = per[M.merek] = per[M.merek] || { merek: M.merek, nBaris: 0, omzet: 0, orang: {}, nDaftar: 0, tanpaPotongan: 0 }; const rp = Number(p.hargaTotal) || 0; g.nBaris += 1; g.omzet += rp; omzet += rp; n += 1;
+    const B = pjPotonganBaris(p); if (B.adaDaftar) { g.nDaftar += 1; if (!B.pot && !B.tawar) g.tanpaPotongan += 1; }
+    const k = kunciPelanggan(p.namaPelanggan); if (!k) return; bernama += rp; (g.orang[k] = g.orang[k] || {})[p.tanggal] = 1; });
+  const merek = Object.keys(per).map((m) => { const g = per[m]; const k = Object.keys(g.orang); return { merek: m, nBaris: g.nBaris, omzet: g.omzet, pembeli: k.length, ulang: k.filter((x) => Object.keys(g.orang[x]).length >= 2).length, nDaftar: g.nDaftar, tanpaPotongan: g.tanpaPotongan }; })
+    .sort((a, b) => b.omzet - a.omzet || a.merek.localeCompare(b.merek));
+  return { awal, akhir, merek, n, omzet, bernama, cakupan: omzet > 0 ? bernama / omzet * 100 : null, arsip: lpBulanDitutup(awal, akhir).length > 0 };
 }
 /**
  * SATU pengumpul per merek untuk rentang tanggal (paket Susut, owner 26 Nov 2026 — dulu badan merekBulan; sekarang dipakai merekBulan DAN susutRentang, jadi
