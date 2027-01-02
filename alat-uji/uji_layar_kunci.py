@@ -77,6 +77,7 @@ export const getDocFromServer = (ref) => Promise.resolve(snapDok(ref.id, ref.nam
 export const getCountFromServer = (q) => Promise.resolve({ data: () => ({ count: (DATA()[q.nama] || []).length }) });
 export const serverTimestamp = () => ({ __capServerPalsu: true }), CACHE_SIZE_UNLIMITED = -1, terminate = () => Promise.resolve();
 export const Timestamp = { fromMillis: (ms) => ({ toMillis: () => ms }) };
+export const documentId = () => '__name__';   // 3 Jan 2027: nota arsip dibaca sepotong lewat rentang id dokumen (Jual › Retur sesudah tutup buku)
 """,
 }
 

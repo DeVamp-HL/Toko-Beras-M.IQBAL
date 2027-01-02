@@ -542,6 +542,9 @@ if P.ada_ars3(open(os.path.join(AKAR, 'firestore.rules'), encoding='utf-8').read
 
 # v29 KD-2: tanggal karcis RELATIF terhadap hari ini (batas paling lambat besok WIB) — digeser sebagai selisih hari, bukan tahun
 KD_GESER = {P.KD_BESOK: 1, P.KD_LUSA: 2, P.KD_BULAN_DEPAN: 31}
+# 3 Jan 2027: "bulan yang sudah lewat tenggang" (★X15 ★Y14 ★RT11) juga RELATIF. Dulu cuma digeser setahun: sejak 1 Jan 2027 tanggal 20 Agu 2026 menjadi 20 Agu 2027 =
+# bulan DEPAN, kasusnya LOLOS dan job merah padahal rules benar. 50+ hari yang lalu = selalu lewat tenggang (bulan lalu sesudah tgl 3, atau lebih tua).
+LEWAT_GESER = {'2026-08-20': -50, '2026-08-15': -55}
 
 
 def geser(v, J, kunci=None):
@@ -561,7 +564,7 @@ def geser(v, J, kunci=None):
         if v == P.HARI_INI: return J.hari_ini
         if v.startswith(P.HARI_INI + 'T') or v.startswith(P.HARI_INI + ' '): return J.hari_ini + v[len(P.HARI_INI):]
         if v == P.DB_UJI_V7['pengaturan/titikKas']['tanggal']: return J.kemarin
-        if v in KD_GESER: return (datetime.date.fromisoformat(J.hari_ini) + datetime.timedelta(days=KD_GESER[v])).isoformat()   # v29 KD-2: besok / lusa / bulan depan
+        if v in KD_GESER or v in LEWAT_GESER: return (datetime.date.fromisoformat(J.hari_ini) + datetime.timedelta(days=KD_GESER[v] if v in KD_GESER else LEWAT_GESER[v])).isoformat()   # v29 KD-2: besok / lusa / bulan depan; lewat tenggang
         return geser_teks(v, J)
     return v
 
@@ -961,6 +964,28 @@ def jalur_kasir(v33, v32, aturan):
 def ringkas(daftar):
     n = len(daftar); ok = sum(1 for x in daftar if x['ok']); tt = sum(1 for x in daftar if x['hasil'] == 'TIDAK TERUKUR')
     return {'kasus': n, 'lulus': ok, 'gagal': n - ok - tt, 'tidakTerukur': tt}
+
+
+def bagian_arsip_potong():
+    """D (3 Jan 2027, Jual › Retur sesudah tutup buku): kueri yang dipakai firebase.js bacaArsipPotongBerkas — rentang ID DOKUMEN arsipTahun 'tahun|koleksi|<jam catat>' —
+    di server sungguhan: potongan tengah & potongan sampai ujung ('~') hanya berisi koleksi & jam itu, tanpa indeks tambahan; staf ditolak. Isi = CONTOH."""
+    c = []; ids = ['2026|penjualan|1798000000000.5', '2026|penjualan|1798100000000.25', '2026|penjualan|1798200000000.75', '2026|penjualanLain|1798100000000', '2026|retur|1798100000000.5',
+                   '2025|penjualan|1798100000000.5']
+    kosongkan(); isi_admin(dict({'arsipTahun/' + i: {'id': i, 'tahun': int(i[:4]), 'koleksi': i.split('|')[1], 'idAsli': i.split('|')[2], 'dok': {'hargaTotal': 1000}} for i in ids},
+                                **{'aksesAkun/uid-uji-b': P.DB_UJI_V7['aksesAkun/uid-uji-b']}))
+    def rentang(akun, kol, dari, sampai):
+        batas = lambda op, x: {'fieldFilter': {'field': {'fieldPath': '__name__'}, 'op': op, 'value': {'referenceValue': nama_dok('arsipTahun/2026|%s|%s' % (kol, x))}}}
+        q = {'structuredQuery': {'from': [{'collectionId': 'arsipTahun'}], 'where': {'compositeFilter': {'op': 'AND', 'filters': [batas('GREATER_THAN_OR_EQUAL', dari), batas('LESS_THAN', sampai)]}}}}
+        kode, isi = rest('POST', FS + '/v1/' + DB + '/documents:runQuery', q, {'Authorization': 'Bearer ' + token(P.AKUN_UJI[akun])})
+        return kode, [x['document']['name'].split('/documents/arsipTahun/')[1] for x in isi if 'document' in x] if kode == 200 and isinstance(isi, list) else isi
+    for nama, akun, kol, dari, sampai, harap in (('owner: potongan tengah', 'owner', 'penjualan', 1798050000000, 1798200000000, [ids[1]]),
+                                                 ('owner: potongan sampai ujung', 'owner', 'penjualan', 1798050000000, '~', [ids[1], ids[2]]),
+                                                 ('owner: retur sampai ujung', 'owner', 'retur', 1798000000000, '~', [ids[4]]),
+                                                 ('staf: ditolak rules', 'staf', 'penjualan', 1798050000000, '~', 403)):
+        try: kode, isi = rentang(akun, kol, dari, sampai); ok = (kode == harap and 'PERMISSION_DENIED' in json.dumps(isi)) if harap == 403 else (kode == 200 and isi == harap)
+        except Exception as e: kode, isi, ok = 0, str(e)[:300], False
+        c.append({'nama': 'arsip sepotong · ' + nama, 'ok': ok, 'ket': '' if ok else 'HTTP %s %s' % (kode, json.dumps(isi, ensure_ascii=False)[:300])})
+    return c
 
 
 def jalankan_emulator():
@@ -1610,6 +1635,9 @@ def jalankan_emulator():
     lap['kontrolKasir'] = {'nama': nama, 'sasaran': sasaran, 'gagal': sorted(gagal), 'berbunyi': set(sasaran) <= gagal and all(o for a, b, o, k in c if a not in sasaran)}
     print('  %s %s → gagal: %s' % ('BERBUNYI' if lap['kontrolKasir']['berbunyi'] else 'DIAM!!  ', nama, ', '.join(sorted(gagal)) or '-'), flush=True)
     pasang_aturan(v7)
+    # ---- D · arsip dibaca sepotong (retur sesudah tutup buku)
+    print('— D · arsipTahun dibaca sepotong lewat rentang id dokumen', flush=True); lap['arsipPotong'] = bagian_arsip_potong()
+    for x in lap['arsipPotong']: print('  %s %s %s' % ('✓' if x['ok'] else '✗', x['nama'], x['ket']), flush=True)
     lap['ringkas'] = {'v7': ringkas(A), 'wajibOwner': ringkas([x for x in A if x['no'] in P.WAJIB_V7]), 'opsional': ringkas([x for x in A if x['no'].startswith('★') and x['no'] not in P.WAJIB_V7]),
                       'model': ringkas([x for x in A if x['no'].startswith('M-')]), 'server': ringkas([x for x in A if x['no'].startswith('S-')]), 'buku': ringkas([x for x in A if x['no'] in BUKU]),
                       'v6': {'kasus': len(lap['v6']), 'sesuai': sum(1 for x in lap['v6'] if x['ok']), 'beda': sum(1 for x in lap['v6'] if x['hasilV6'] != x['hasilV7'])},
@@ -1672,6 +1700,7 @@ def jalankan_emulator():
                       'kontrolV34': {'jumlah': len(lap['kontrolV34']), 'berbunyi': sum(1 for x in lap['kontrolV34'] if x['berbunyi'])}}
     lap['lulus'] = (all(x['ok'] for x in A) and all(x['ok'] for x in lap['v6']) and all(x['berbunyi'] for x in lap['kontrol']) and lap['kontrolKasir']['berbunyi']
                     and all(x['ok'] for v in lap['kasir'].values() for x in v['cek'])
+                    and len(lap['arsipPotong']) == 4 and all(x['ok'] for x in lap['arsipPotong'])
                     and all(x['ok'] for x in lap['v8']) and all(x['ok'] for x in lap['v8lama']) and all(x['berbunyi'] for x in lap['kontrolV8'])
                     and all(x['ok'] for x in lap['v9']) and all(x['ok'] for x in lap['v9lama']) and all(x['berbunyi'] for x in lap['kontrolV9'])
                     and all(x['ok'] for x in lap['v10']) and all(x['ok'] for x in lap['v10lama']) and all(x['berbunyi'] for x in lap['kontrolV10'])
@@ -1773,6 +1802,7 @@ def ringkasan_md(lap):
     for label, v in lap['kasir'].items():
         out += ['', '### C · kasir darurat — rules %s' % label, ''] + ['- %s %s · %s%s' % ('✓' if x['ok'] else '✗', x['id'], x['nama'], '' if x['ok'] else ' — `' + json.dumps(x['ket'], ensure_ascii=False)[:400].replace('`', "'") + '`') for x in v['cek']]
         if v.get('galatNode'): out.append('- galat node: `%s`' % json.dumps(v['galatNode'], ensure_ascii=False)[:600].replace('`', "'"))
+    out += ['', '### D · arsip dibaca sepotong (rentang id dokumen)', ''] + ['- %s %s %s' % ('✓' if x['ok'] else '✗', x['nama'], x['ket']) for x in lap.get('arsipPotong', [])]
     return '\n'.join(out) + '\n'
 
 
@@ -2024,6 +2054,17 @@ def periksa(rules=None, dok=None, html=None):
             Mx = RM.Rules(rusak(R, ganti)); diam = [s for s in sasaran if nilai_model(Mx, per34[s]).boleh == per34[s][8]]
             c.append(('kontrol v34 "%s": jangkar tepat 1× & model membalik %s' % (nama, ', '.join(sasaran)), not diam, {'diam': diam}))
     except Exception as e: c.append(('model v34 (KASUS_V34)', False, str(e)[:300]))
+    try:   # 3 Jan 2027: semua kasus di jam tahun berikutnya (Januari = bulan sebelumnya di tahun lain) — job emulator tidak boleh merah hanya karena tahun berganti
+        Mk = RM.Rules(R); semua = [(n, K) for n in range(8, 35) for K in getattr(P, 'KASUS_V%d' % n, [])]; wajar = {(n, K[0]) for n, K in semua if nilai_model(Mk, K).boleh}
+        def simpang_di(iso):
+            Jx = Jam(TS.dari_iso(iso).ms); return sorted('v%d %s' % (n, K[0]) for n, K in semua if nilai_model(Mk, K, Jx).boleh != ((n, K[0]) in wajar))
+        s1 = {x: simpang_di(x) for x in ('2027-01-02T18:00:00Z', '2027-03-01T05:00:00Z')}
+        simpan = dict(LEWAT_GESER); LEWAT_GESER.clear()
+        try: tanpaGeser = simpang_di('2027-01-02T18:00:00Z')
+        finally: LEWAT_GESER.update(simpan)
+        c.append(('model di jam 2027: semua kasus = hasilnya di jam uji; tanpa LEWAT_GESER kasus "lewat tenggang" berbalik (kontrol)', not any(s1.values()) and tanpaGeser == ['v15 ★X15', 'v16 ★Y14', 'v33 ★RT11'],
+                  {'simpang': s1, 'kontrol': tanpaGeser}))
+    except Exception as e: c.append(('model di jam 2027', False, str(e)[:300]))
     # Kontrol v18–v27 & v33 dulu cuma dijalankan runner: jangkar yang basi karena rules berubah baru ketahuan sesudah push (PR #274, 24 Des 2026). Di sini tanpa emulator.
     Mkini = RM.Rules(R)
     for v in (18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 33):

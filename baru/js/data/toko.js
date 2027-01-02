@@ -428,6 +428,14 @@ export function satukanDokumen(daftar) {
   (daftar || []).forEach((d) => { if (!d || !d.data) { out.push(d); return; } const k = d.koleksi + '|' + String(d.data.id); if (k in ke) out[ke[k]] = d; else { ke[k] = out.length; out.push(d); } });
   return out;
 }
+/** Jalankan fn di atas cache yang isi koleksinya DIGANTI seluruhnya: isi = { namaKoleksi: [dokumen] } — dasar harga nota arsip dihitung di atas arsipnya sendiri,
+ *  tanpa mencampurnya ke catatan hidup. Tanpa memberi tahu pendengar; cache dikembalikan persis sesudahnya (pola denganCacheSaring di bawah). */
+export function denganCacheGanti(isi, fn) {
+  const simpan = {};
+  Object.keys(isi).forEach((n) => { const k = KOLEKSI.find((x) => x.nama === n); if (!k) return; simpan[k.cache] = _cache[k.cache]; _cache[k.cache] = urutkanTerbaru(isi[n].slice(), k.urut); });
+  naikVersi(null);
+  try { return fn(); } finally { Object.keys(simpan).forEach((c) => { _cache[c] = simpan[c]; }); naikVersi(null); }
+}
 /**
  * Paket C (siap 2027, 7 Okt 2026): jalankan fn di atas cache yang DISARING sementara — koleksi `nama` (nama Firestore) hanya menyisakan dokumen yang lolos
  * `lolos(dok, namaKoleksi)`; koleksi lain apa adanya. `ganti(dok, namaKoleksi)` (boleh tidak ada) = dokumen yang dipakai sebagai gantinya (salinan, mis. saldo
@@ -585,7 +593,8 @@ export async function perbaruiKolom(potongan, ringkas) {
 }
 
 // ---- ARSIP TAHUN (putaran 18, Tutup buku K6): dokumen tahun yang ditutup PINDAH ke koleksi arsipTahun, bukan dihapus ----
-// arsipTahun tidak pernah dimuat ke memori (ribuan dokumen tahun lalu); dibaca hanya saat "Batalkan tutup buku".
+// arsipTahun tidak pernah dimuat ke cache ini (ribuan dokumen tahun lalu); dibaca saat "Batalkan tutup buku" (semuanya) dan saat owner membuka nota lama di
+// Jual › Retur (sepotong demi sepotong, bacaArsipPotong — disimpan retur-logika.js, tidak ikut stok / laba / kas).
 // Simulasi cadangan: arsipnya disimpan di memori perangkat ini saja.
 let _arsip = [];
 export function arsipSimulasi() { return _arsip.slice(); }
@@ -610,6 +619,11 @@ function biayaPintu(ops) { const s = kunciSampai(); const P = pintuBuku(); const
 export async function bacaArsipTahun(tahun) {
   if (_penulis && _penulis.bacaArsip) return _penulis.bacaArsip(tahun);
   return _arsip.filter((a) => a.tahun === tahun).map((a) => ({ koleksi: a.koleksi, idAsli: a.idAsli, dok: a.dok }));
+}
+/** Sepotong arsip: catatan `koleksi` tahun itu yang DICATAT (jam di id-nya) dari dariMs sampai sebelum sampaiMs; sampaiMs null = sampai ujung. */
+export async function bacaArsipPotong(tahun, koleksi, dariMs, sampaiMs) {
+  if (_penulis && _penulis.bacaArsipPotong) return _penulis.bacaArsipPotong(tahun, koleksi, dariMs, sampaiMs);
+  return _arsip.filter((a) => a.tahun === tahun && a.koleksi === koleksi && Number(a.idAsli) >= dariMs && (sampaiMs === null || Number(a.idAsli) < sampaiMs)).map((a) => ({ koleksi: a.koleksi, idAsli: a.idAsli, dok: a.dok }));
 }
 /** Kebalikannya: dokumen arsip dikembalikan ke koleksinya, salinan arsipnya dihapus. */
 export async function pulihkanArsip(tahun, daftar, progres) {

@@ -16,7 +16,7 @@ uji_safari_webkit.py — cacat khas Safari/WebKit di /baru/ (owner 3 Okt 2026: /
              Firefox "doesn't provide an export", Chrome, dan gagal unduh — sekali saja; galat biasa tidak memuat ulang.
   7 JARAK    kerangka.css: body digeser env(safe-area-inset-left/right) (iPhone miring), aturan ≥1100 body padding-left 72px tetap menang;
              lembar tablet ikut jarak aman kanan.
-  8 MINUS    kolom yang menerima minus (#rtSelisih, placeholder "minus") tanpa inputmode angka — papan angka iPhone tidak punya '-'.
+  8 MINUS    kolom yang menerima minus (placeholder "minus") tanpa inputmode angka — papan angka iPhone tidak punya '-'.
              (owner 7 Okt, sanggahan E2) kolom TANGGAL (id …Tgl / …Tanggal, data-kolom tgl / tanggal) = pemilih tanggal type="date", tidak pernah kotak teks
              inputmode angka — format 2026-08-31 butuh '-'.
   9 GESTUR   Laporan keluarkan(): WA / dialog cetak dibuka SINKRON di ketukan, baru nomornya dicatat (jsc dengan pemblokir jendela ala Safari);
@@ -294,9 +294,10 @@ def periksa(t):
         if not b.endswith('.js'): continue
         for m in re.finditer(r'<input\b[^>]*>', t[b]):
             tag = m.group(0)
-            if ('id="rtSelisih"' in tag or re.search(r'placeholder="[^"]*\bminus\b', tag)) and re.search(r'inputmode="(numeric|decimal)"', tag): salah.append(b + ':' + str(t[b][:m.start()].count('\n') + 1))
-    ada = '<input class="ketik-nama" id="rtSelisih"' in t[JUAL]
-    c.append(('8 minus: #rtSelisih & kolom ber-placeholder "minus" tanpa inputmode angka (papan angka iPhone tanpa tanda minus)', ada and not salah, salah or ('rtSelisih ada' if ada else 'rtSelisih HILANG')))
+            if re.search(r'placeholder="[^"]*\bminus\b', tag) and re.search(r'inputmode="(numeric|decimal)"', tag): salah.append(b + ':' + str(t[b][:m.start()].count('\n') + 1))
+    # 3 Jan 2027: kolom selisih tukar bertanda minus (#rtSelisih) dihapus — arah uang tukar dihitung aplikasi; kolom minus baru (kalau ada) tetap dijaga
+    c.append(('8 minus: kolom ber-placeholder "minus" tanpa inputmode angka (papan angka iPhone tanpa tanda minus)', not salah, salah))
+    c.append(('8 minus: Jual tidak lagi menyuruh mengetik minus untuk arah uang tukar', 'rtSelisih' not in t[JUAL] and not re.search(r'placeholder="[^"]*\bminus\b', t[JUAL]), 'masih ada'))
     tgl = []; nTgl = 0
     for b in t:
         if not b.endswith('.js'): continue
@@ -394,7 +395,7 @@ KONTROL = [
     ('7 jarak: body tanpa jarak aman kiri/kanan (lama)', {KER: [('body { padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px); }\n', '')]}),
     ('7 jarak: aturan ≥1100 body padding-left 72px hilang (isi masuk ke bawah menu samping)', {KER: [('  body { padding-left: 72px; }\n', '')]}),
     ('7 jarak: lembar tablet tidak ikut jarak aman kanan', {KER: [('right: calc(14px + env(safe-area-inset-right, 0px)); top: 14px; bottom: 100px;', 'right: 14px; top: 14px; bottom: 100px;')]}),
-    ('8 minus: #rtSelisih diberi inputmode angka lagi (lama)', {JUAL: [('<input class="ketik-nama" id="rtSelisih" type="text" value=', '<input class="ketik-nama" id="rtSelisih" type="text" inputmode="numeric" value=')]}),
+    ('8 minus: arah uang tukar lewat tanda minus lagi, dengan papan angka (lama)', {JUAL: [('placeholder="Rp, menurut pembeli"', 'placeholder="selisih tukar (Rp) — minus = pembeli menambah"')]}),
     ('8 tanggal: tanggal bon lama di lembar Betulkan bon kembali ke kotak teks inputmode angka (sanggahan E2)', {HARGA: [('id="bpBetulTgl" type="date" value=', 'id="bpBetulTgl" type="text" inputmode="numeric" placeholder="2026-08-31" value=')]}),
     ('9 gestur: WA/cetak dibuka sesudah menunggu (gestur habis, seperti dulu)', {LAP: [('    let w = true;\n', '    await null; let w = true;\n')]}),
     ("9 gestur: bukaWa memakai 'noopener' lagi (selalu null → kabar ditahan palsu)", {LAP: [("encodeURIComponent(teks), '_blank'); if (w)", "encodeURIComponent(teks), '_blank', 'noopener'); if (w)")]}),

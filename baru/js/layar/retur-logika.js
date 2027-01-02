@@ -15,7 +15,7 @@
 //    retur + penjualan penggantinya lahir dalam SATU tulisan saat nota dicatat (jual-logika.js susunNotaDokumen).
 import { rtDasarNota, rtKalimatLebih, rtKunciNota, kunciPelanggan, kunciKemasan, bakuCaraBayar, formatTanggal, merkPunyaKarungBerat, namaSingkatTrx, tkApakahYatim, tkSetTertaut, tkTargetPengganti, tkPenjualanHidup, caraBayarKunci } from '../mesin/pembantu.js';
 import { hitungPiutang } from '../mesin/beku.js';
-import { ambilPenjualan, ambilRetur, tolakKunci, stokMerekSaja, petaUkuran, indukTerpisah, ingatStokKarung, ingatStokKemasan , ingatPerVersi } from '../data/toko.js';
+import { ambilPenjualan, ambilRetur, tolakKunci, stokMerekSaja, petaUkuran, indukTerpisah, ingatStokKarung, ingatStokKemasan , ingatPerVersi, tahunDiarsip, eraBerAcara, bacaArsipPotong, denganCacheGanti } from '../data/toko.js';
 import { hariIniIso, RP, DESIMAL, LEBIH_AMBANG } from '../inti/format.js';
 import { nilaiSelisihKg } from '../mesin/modal-fifo.js';
 // B3 (owner 18 Nov 2026): ongkir antar menempel di satu baris nota — nilai retur dihitung tanpa ongkir (antar-logika ajDasarRetur membungkus rtDasarNota beku)
@@ -46,7 +46,7 @@ export const ALASAN_RETUR = ['salah beli', 'kualitas kurang', 'kelebihan', 'kema
 export const returAwal = () => ({ rtCari: '', rtNotaId: null, rtKondisi: null, rtPenyelesaian: 'refund', rtAlasan: '', rtTimpa: false, rtNominal: '', rtAlasanTimpa: '',
   rtPerKg: false,   // owner 19 Des 2026: kemasan yang SUDAH DIBUKA diretur per kg (otomatis karantina)
   // PUTARAN 20: retur TANPA nota (ketik tangan) & tukar yatim
-  rtJenis: 'karung', rtBarang: '', rtBerat: 50, rtSelisih: '', rtYakin: false, rtPengganti: null });
+  rtJenis: 'karung', rtBarang: '', rtBerat: 50, rtYakin: false, rtPengganti: null });
 
 const angka = (teks) => parseFloat(String(teks || '').replace(',', '.')) || 0;
 const rupiah = (teks) => Math.round(Number(String(teks || '').replace(/[^\d]/g, '')) || 0);
@@ -118,26 +118,85 @@ export function daftarNotaRetur(s) {
 }
 function daftarNotaReturHitung(hari, c) {
   const batas = geser(hari, -60); const piutang = hitungPiutang();
-  return ambilPenjualan().filter((t) => (t.jenis === 'karung' || t.jenis === 'kemasan') && (t.tanggal || '') >= batas && !t.penggantiRetur)
+  return urutSaring(ambilPenjualan(), batas, c).slice(0, 40).map((t) => barisDaftar(t, rtDasarRetur(t), piutang));
+}
+function urutSaring(nota, batas, c) {
+  return nota.filter((t) => (t.jenis === 'karung' || t.jenis === 'kemasan') && (t.tanggal || '') >= batas && !t.penggantiRetur)
     .filter((t) => !c || (String(t.namaPelanggan || '') + ' ' + teksBarang(t)).toLowerCase().indexOf(c) >= 0)
-    .sort((a, b) => ((b.tanggal || '') + (b.jam || '')).localeCompare((a.tanggal || '') + (a.jam || ''))).slice(0, 40)
-    .map((t) => { const d = bonMasihAda(rtDasarRetur(t), piutang); return { id: String(t.id), tanggal: t.tanggal || '', jam: t.jam || '', nama: t.namaPelanggan || '', teks: teksBarang(t),
-      hargaTotal: t.hargaTotal || 0, cara: bakuCaraBayar(t.caraBayar), bisa: !!d.ok, sebab: d.ok ? '' : d.sebab, cadangan: !d.ok && !!d.cadangan, sisa: d.ok ? d.sisa : 0, satuan: d.ok ? d.satuan : '', bon: !!(d.ok && d.bon) }; });
+    .sort((a, b) => ((b.tanggal || '') + (b.jam || '')).localeCompare((a.tanggal || '') + (a.jam || '')));
+}
+function barisDaftar(t, dasar, piutang) {
+  const d = bonMasihAda(dasar, piutang); return { id: String(t.id), tanggal: t.tanggal || '', jam: t.jam || '', nama: t.namaPelanggan || '', teks: teksBarang(t),
+    hargaTotal: t.hargaTotal || 0, cara: bakuCaraBayar(t.caraBayar), bisa: !!d.ok, sebab: d.ok ? '' : d.sebab, cadangan: !d.ok && !!d.cadangan, sisa: d.ok ? d.sisa : 0, satuan: d.ok ? d.satuan : '', bon: !!(d.ok && d.bon) };
+}
+
+
+// ==================== NOTA SEBELUM TUTUP BUKU (3 Jan 2027) ====================
+// Tutup buku memindah semua nota tahun itu ke arsip, jadi sejak 1 Januari daftar Retur kehilangan nota Desember — pembeli yang mengembalikan belanjaan akhir
+// tahun terpaksa dicatat lewat "ketik tangan", tanpa nota yang menghitung harganya. Di sini owner membuka arsip itu SEMINGGU demi seminggu (batas 60 hari tetap):
+// ±1 bacaan server per baris nota, sekali selama aplikasi terbuka. Isinya disimpan DI SINI, bukan di cache data toko — stok, laba, kas & daftar lain tidak
+// melihatnya; yang lahir hanya dokumen retur bertanggal hari ini yang menunjuk nota itu. Dasar harganya = rtDasarRetur yang sama, dihitung di atas arsip (potongan
+// nota, ongkir & retur yang dicatat sebelum tutup buku ikut terbaca). Arsip hanya boleh dibaca owner (rules).
+const RT_ARSIP_HARI = 7;
+const arsipKosong = () => ({ tahun: 0, dari: '', jual: new Map(), retur: null, baris: new Map() });
+let _rtArsip = arsipKosong();
+/** Bagian arsip yang masih dalam batas 60 hari: null = tidak ada (tahun itu belum ditutup / sudah lewat); berikut = seminggu yang akan dibuka, null = semua sudah. */
+export function arsipRetur(sekarang) {
+  const hari = hariIniIso(sekarang); const batas = geser(hari, -60); const tahun = Number(batas.slice(0, 4));
+  if (!(tahun < Number(hari.slice(0, 4))) || !tahunDiarsip(tahun)) return null;
+  const dimuat = _rtArsip.tahun === tahun ? _rtArsip.dari : '';
+  const sampai = dimuat ? geser(dimuat, -1) : tahun + '-12-31';
+  const mulai = geser(sampai, 1 - RT_ARSIP_HARI);
+  return { tahun, dimuat, berikut: sampai < batas ? null : { dari: mulai < batas ? batas : mulai, sampai } };
+}
+/** Buka seminggu arsip berikutnya. Nota bertanggal T paling cepat DICATAT hari T, jadi potongan pertama dibaca sampai ujung (catatan susulan ikut). */
+export async function muatArsipRetur(sekarang) {
+  const A = arsipRetur(sekarang); if (!A || !A.berikut) return 0;
+  const jam = (iso) => new Date(iso + 'T00:00:00').getTime(); const dok = (x) => Object.assign({}, x.dok, { id: x.idAsli });
+  const lama = _rtArsip.tahun === A.tahun ? _rtArsip : arsipKosong();
+  const [jual, retur] = await Promise.all([bacaArsipPotong(A.tahun, 'penjualan', jam(A.berikut.dari), A.dimuat ? jam(A.dimuat) : null),
+    lama.retur || bacaArsipPotong(A.tahun, 'retur', jam(geser(hariIniIso(sekarang), -60)), null).then((d) => d.map(dok))]);
+  const baru = jual.map(dok); const semua = new Map(lama.jual); baru.forEach((t) => semua.set(String(t.id), t));
+  const baris = new Map(lama.baris);
+  denganCacheGanti({ penjualan: [...semua.values()], retur }, () => { const ada = new Set(baru.map((t) => String(t.id)));
+    ambilPenjualan().forEach((t) => { if (ada.has(String(t.id)) && (t.jenis === 'karung' || t.jenis === 'kemasan') && !t.penggantiRetur) baris.set(String(t.id), { t, d: rtDasarRetur(t) }); }); });
+  _rtArsip = { tahun: A.tahun, dari: A.berikut.dari, jual: semua, retur, baris };
+  return baru.length;
+}
+/** Dasar retur nota arsip SEKARANG: dasar dari arsip, dikurangi retur yang dicatat sesudah tutup buku. */
+function dasarArsip(x) {
+  if (!x.d.ok) return x.d;
+  const kembali = ambilRetur().filter((r) => r.notaAsalId != null && String(r.notaAsalId) === String(x.t.id)).reduce((a, r) => a + (r.jumlahDikembalikan || 0), 0);
+  if (!(kembali > 0)) return x.d;
+  const sudahDiretur = x.d.sudahDiretur + kembali; const sisa = Math.round((x.d.banyakNota - sudahDiretur) * 1000) / 1000;
+  return sisa > 0 ? Object.assign({}, x.d, { sudahDiretur, sisa }) : { ok: false, sebab: 'Nota ini sudah diretur seluruhnya: ' + DESIMAL(sudahDiretur) + ' dari ' + DESIMAL(x.d.banyakNota) + ' ' + x.d.satuan + '.' };
+}
+/** Nota menurut id: catatan hidup dulu, lalu arsip yang sudah dibuka. → { t, d } (d = rtDasarRetur) atau null. */
+function notaRetur(id) {
+  const t = ambilPenjualan().find((x) => String(x.id) === String(id)); if (t) return { t, d: rtDasarRetur(t) };
+  const a = tahunDiarsip(_rtArsip.tahun) ? _rtArsip.baris.get(String(id)) : null; return a ? { t: a.t, d: dasarArsip(a), arsip: true } : null;
+}
+/** Nota arsip yang sudah dibuka & cocok dengan kotak cari, terbaru dulu: { isi, lain } — lain = yang tidak tergambar (ketik nama / barang). */
+export function daftarNotaArsip(s) {
+  if (!arsipRetur(s.sekarang)) return { isi: [], lain: 0 };
+  const c = String(s.rtCari || '').trim().toLowerCase(); const batas = geser(hariIniIso(s.sekarang), -60); const piutang = hitungPiutang();
+  const D = urutSaring([..._rtArsip.baris.values()].map((x) => x.t), batas, c);
+  return { isi: D.slice(0, 40).map((t) => barisDaftar(t, dasarArsip(_rtArsip.baris.get(String(t.id))), piutang)), lain: Math.max(0, D.length - 40) };
 }
 
 /** Nota yang sedang ditunjuk + dasar hitungnya, dibaca ULANG tiap kali (nota bisa dibatalkan/dikoreksi/diretur dari perangkat lain). */
 export function notaDitunjuk(s) {
   if (!s.rtNotaId) return null;
-  const t = ambilPenjualan().find((x) => String(x.id) === String(s.rtNotaId));
-  if (!t) return { hilang: true };
-  const d = bonMasihAda(rtDasarRetur(t));
+  const N = notaRetur(s.rtNotaId);
+  if (!N) return { hilang: true };
+  const t = N.t; const d = bonMasihAda(N.d);
   // owner 19 Des 2026: kemasan yang SUDAH DIBUKA (5 kg tinggal 4,5) diretur per kg — yang diketik kg, yang dihitung tetap UNIT (pecahan) supaya sisa nota
   // (mesin beku rtDasarNota menjumlah jumlahDikembalikan dalam satuan nota) dan nilainya (kg × harga per unit ÷ ukuran) satu rumus dengan unit utuh
   const uk = t.jenis === 'kemasan' ? parseFloat(t.ukuranKemasan) || 0 : 0; const perKg = !!(s.rtPerKg && uk > 0 && d.ok && d.satuan === 'unit');
   const ketik = angka(s.ketik); const jml = perKg ? Math.round(ketik / uk * 10000) / 10000 : ketik;
   const bon = d.ok && d.bon ? bonPembeli(d) : null;
   const nilai = d.ok && jml > 0 ? (bon ? potongBulat(t, d, jml, nilaiRetur(t, d, jml), bon.sisa) : nilaiRetur(t, d, jml)) : 0;
-  return { t, d, jml, nilai, teks: teksBarang(t), bon, perKg, kg: perKg ? ketik : null, uk };
+  return { t, d, jml, nilai, teks: teksBarang(t), bon, perKg, kg: perKg ? ketik : null, uk, arsip: !!N.arsip };
 }
 
 /** Susun draf retur dari isian; {tolak} atau {draf, nilai, d, t}. Bentuk = simpanRetur() index.html cabang _rtNota (15856). */
@@ -170,6 +229,7 @@ function susunDraf(s, w) {
   Object.assign(draf, { notaAsalId: String(t.id), notaAsalTanggal: t.tanggal || '', notaAsalKunci: rtKunciNota(t), hargaPerSatuanNota: d.perSatuan,
     satuanNota: d.satuan, jumlahDikembalikan: jml, nilaiDikembalikan: nilai, dasarHargaNota: d.dasar,
     kondisi, penyelesaian: s.rtPenyelesaian === 'tukar' ? 'tukar' : 'refund', catatan, id: w.idUnik(), tanggal: w.tanggal, jam: w.jam });
+  if (n.arsip && t.namaPelanggan) draf.namaPelanggan = t.namaPelanggan;   // notanya tidak ada di data perangkat — nama pembelinya dibawa (struk bukti retur, laba per pelanggan)
   return { draf, nilai, d, t };
 }
 const ringkasDraf = (draf) => (draf.merkSumber || draf.namaProduk || 'barang') + ' ' + (draf.kemasanDibuka ? DESIMAL(draf.kgDikembalikan) + ' kg dari kemasan ' + DESIMAL(draf.ukuranKemasan) + ' kg yang sudah dibuka'
@@ -279,17 +339,22 @@ export function susunRetur(s, w) {
 
 /** Saat nota tukar dicatat: draf dibaca ULANG terhadap notanya (tkCekDraf 16891). null = masih sah. */
 export function cekDrafTukar(draf) {
-  const t = ambilPenjualan().find((x) => String(x.id) === String(draf.notaAsalId));
-  if (!t) return 'Nota yang ditunjuk tukar ini tidak ditemukan lagi (dibatalkan/dikoreksi/dihapus). Batal tukar, lalu ulangi dari Retur.';
-  const d = ajDasarRetur(t, rtDasarNotaBonus);
+  if (draf.tanpaNota) return null;   // ketik tangan: tidak ada nota yang bisa berubah
+  const N = notaRetur(draf.notaAsalId);
+  if (!N) return 'Nota yang ditunjuk tukar ini tidak ditemukan lagi (dibatalkan/dikoreksi/dihapus). Batal tukar, lalu ulangi dari Retur.';
+  const d = N.d;
   if (!d.ok) return d.sebab;
+  if (d.bon) return 'Nota itu sekarang BON — tidak bisa ditukar langsung. Batal tukar, catat returnya dulu (memotong bon), lalu jual penggantinya.';
   if ((draf.jumlahDikembalikan || 0) > d.sisa) return rtKalimatLebih(d, draf.jumlahDikembalikan);
   return null;
 }
 
 // ==================== PUTARAN 20 · RETUR TANPA NOTA (ketik tangan) ====================
 // Cabang simpanRetur() index.html TANPA _rtNota (15905–15943): barang dipilih (karung merek+berat / kemasan), jumlah diketik, nominal uang kembali DIKETIK (tidak ada nota
-// untuk menghitungnya), tukar = selisih diketik (positif = toko mengembalikan, negatif = pembeli menambah) dan penggantinya dijual sebagai baris "pengganti retur" (model A).
+// untuk menghitungnya). TUKAR (3 Jan 2027): yang diketik = harga yang DULU DIBAYAR pembeli, lalu DIIKAT ke keranjang seperti tukar bernota (kreditBarangGabung):
+// penggantinya dijual biasa, aplikasi yang menghitung siapa menambah uang, retur + penjualan penggantinya lahir dalam SATU kiriman. Dulu (model A) returnya langsung
+// tersimpan dengan selisih bertanda (minus = pembeli menambah) dan penggantinya ditandai sendiri dengan pil "pengganti retur" — pil terlupa = modal karung yang
+// kembali masuk margin tanpa modal penggantinya, laba kotor hari itu melonjak. Dokumen model A yang sudah ada tetap dibaca mesin seperti semula.
 // Penjaga sistem lama: retur melebihi yang pernah terjual − sudah diretur → confirm; di sini = ketukan kedua (rtYakin). Dokumen = bentuk lama + kolom `tanpaNota: true`.
 /** Barang yang bisa diretur tanpa nota: karung per merek & berat (yang pernah ada di buku), kemasan per produk; berikut yang pernah terjual & sudah diretur. */
 export function daftarBarangRetur() {
@@ -308,7 +373,7 @@ export function daftarBarangRetur() {
   return { karung, kemasan };
 }
 export function barangReturDipilih(s) { const D = daftarBarangRetur(); return s.rtJenis === 'kemasan' ? D.kemasan.find((x) => x.kunci === s.rtBarang) || null : D.karung.find((x) => x.kunci === s.rtBarang) || null; }
-/** Catat retur tanpa nota: {tolak[, perluYakin]} atau {dokumen, patch}. */
+/** Catat retur tanpa nota: {tolak[, perluYakin]}, {dokumen, patch} (uang kembali), atau {ikat, patch} (tukar — lahir bersama nota penggantinya). */
 export function susunReturTanpaNota(s, w) {
   const B = barangReturDipilih(s); if (!B) return { tolak: 'Pilih barang yang dikembalikan dulu' };
   const jml = angka(s.ketik); if (!(jml > 0)) return { tolak: 'Isi berapa ' + B.satuan + ' yang dikembalikan' };
@@ -317,15 +382,20 @@ export function susunReturTanpaNota(s, w) {
   const catatan = String(s.rtAlasan || '').trim(); if (!catatan) return { tolak: 'Pilih / isi alasan retur dulu (salah beli, kualitas, kelebihan, dll)' };
   if (s.rtKondisi !== 'utuh' && s.rtKondisi !== 'tidak_utuh') return { tolak: 'Jawab dulu: barang yang kembali BOLEH DIJUAL LAGI? Layak → kembali ke stok; rusak/diragukan → Karantina' };
   const bebas = B.terjual - B.diretur;
-  if (jml > bebas && !s.rtYakin) return { tolak: B.nama + ' cuma pernah terjual ' + String(B.terjual).replace('.', ',') + ' ' + B.satuan + ' (sudah diretur ' + String(B.diretur).replace('.', ',') + ') — retur ' + String(jml).replace('.', ',') + ' melebihi itu, mungkin salah ketik. Ketuk sekali lagi kalau memang benar.', perluYakin: true };
+  if (jml > bebas && !s.rtYakin) return { tolak: B.nama + ' cuma pernah terjual ' + String(B.terjual).replace('.', ',') + ' ' + B.satuan + (eraBerAcara() ? ' sejak tutup buku ' + eraBerAcara() : '') + ' (sudah diretur ' + String(B.diretur).replace('.', ',') + ') — retur ' + String(jml).replace('.', ',') + ' melebihi itu, mungkin salah ketik. Ketuk sekali lagi kalau memang benar.', perluYakin: true };
   const draf = s.rtJenis === 'kemasan' ? { jenisAsal: 'kemasan', namaProduk: B.namaProduk, ukuranKemasan: B.ukuran, jumlahUnit: jml, totalKg: B.ukuran * jml } : { jenisAsal: 'karung', merkSumber: B.merk, jumlahKarung: jml, beratKarungAcuan: B.berat, totalKg: baKgKembali(B.merk, B.berat, jml) };   // Tahap 6: berat asli karung yang terakhir keluar
   Object.assign(draf, { kondisi: s.rtKondisi, penyelesaian: s.rtPenyelesaian === 'tukar' ? 'tukar' : 'refund', catatan, id: w.idUnik(), tanggal: w.tanggal, jam: w.jam, tanpaNota: true });
-  let uang = 0;
-  if (draf.penyelesaian === 'refund') { const n = rupiah(s.rtNominal); if (!(n > 0)) return { tolak: 'Isi nominal uang yang dikembalikan — tanpa nota tidak ada yang bisa menghitungnya untukmu' }; draf.nominalRefund = n; uang = n; }
-  else { const t = String(s.rtSelisih || '').trim(); if (t === '') return { tolak: 'Isi selisih tukarnya — ketik 0 kalau memang tidak ada selisih' }; const n = Math.round(Number(t.replace(/\./g, '').replace(',', '.'))); if (!isFinite(n)) return { tolak: 'Selisih tukar bukan angka' }; draf.selisihHargaTukar = n; uang = Math.max(0, n); }
+  const ringkas = B.nama + ' × ' + String(jml).replace('.', ',') + ' ' + B.satuan; const uang = rupiah(s.rtNominal);
+  if (draf.penyelesaian === 'tukar') {
+    if (!(uang > 0)) return { tolak: 'Isi harga yang dulu dibayar pembeli untuk barang ini — selisihnya dengan barang pengganti dihitung aplikasi' };
+    Object.assign(draf, { nominalRefund: uang, selisihHargaTukar: 0, tukarModel: 'kreditBarangGabung' });
+    return { ikat: { returDraf: draf, kredit: uang, ringkas: ringkas + ' (tanpa nota)' }, patch: Object.assign(returAwal(), { lembar: null, ketik: '', jalur: 'sering',
+      kabar: 'Retur ' + ringkas + ' senilai ' + RP(uang) + ' diikat ke keranjang — sekarang pilih barang PENGGANTINYA seperti menjual biasa. Retur + penjualan pengganti tercatat BERSAMA saat nota dicatat.', kabarAwas: false }) };
+  }
+  if (!(uang > 0)) return { tolak: 'Isi nominal uang yang dikembalikan — tanpa nota tidak ada yang bisa menghitungnya untukmu' };
+  draf.nominalRefund = uang;
   const dokumen = [{ koleksi: 'retur', data: capModalKembali(draf) }]; if (draf.kondisi === 'tidak_utuh') dokumen.push(dokumenKarantina(draf));
-  const ringkas = B.nama + ' × ' + String(jml).replace('.', ',') + ' ' + B.satuan;
-  return { dokumen, patch: Object.assign(returAwal(), { lembar: null, ketik: '', kabar: 'Retur TANPA NOTA dicatat — ' + ringkas + (draf.penyelesaian === 'refund' ? ' · uang keluar ' + RP(uang) : ' · tukar, selisih ' + (draf.selisihHargaTukar >= 0 ? 'toko mengembalikan ' : 'pembeli menambah ') + RP(Math.abs(draf.selisihHargaTukar)) + ' — jual penggantinya dengan pil "pengganti retur" supaya tidak dihitung omzet dua kali') + (draf.kondisi === 'utuh' ? ' · barang kembali ke stok jual' : ' · barang masuk Gudang Karantina'), kabarAwas: false }) };
+  return { dokumen, patch: Object.assign(returAwal(), { lembar: null, ketik: '', kabar: 'Retur TANPA NOTA dicatat — ' + ringkas + ' · uang keluar ' + RP(uang) + (draf.kondisi === 'utuh' ? ' · barang kembali ke stok jual' : ' · barang masuk Gudang Karantina'), kabarAwas: false }) };
 }
 
 // ==================== PUTARAN 20 · TUKAR YATIM (penggantinya belum tercatat) ====================

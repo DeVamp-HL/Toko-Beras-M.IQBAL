@@ -559,6 +559,9 @@ jobs:
       - name: "Keranjang & struk parkir bertahan saat halaman dimuat ulang (owner 7 Okt): penyimpanan sesi per akun + hari ini, tanpa tukar/karcis/nota terakhir/uang, akun lain & hari lain dibuang, cermin stok ikut, dibersihkan sesudah nota & ganti orang, mode privat tidak jatuh (layar Jual asli di jsc + kontrol)"
         if: matrix.bagian == 3
         run: python3 alat-uji/uji_keranjang_tahan.py && python3 alat-uji/uji_keranjang_tahan.py --kontrol
+      - name: "Retur sesudah tutup buku & tukar tanpa nota (owner 3 Jan 2027): nota tahun yang ditutup dibuka owner seminggu demi seminggu dari arsip (batas 60 hari, catatan hidup tidak bergeser, tanpa internet = kabar, staf tidak); tukar ketik tangan diikat ke keranjang, satu kiriman dengan penggantinya, laba kotor bergerak sebesar selisih saja + kontrol"
+        if: matrix.bagian == 3
+        run: python3 alat-uji/uji_retur_tahun_lalu.py && python3 alat-uji/uji_retur_tahun_lalu.py --kontrol
       - name: "Simpan nota lebih cepat (owner 7 Okt): rak identitas = rak penuh tanpa sisa; pembanding dokumen nota cara baru vs lama byte-sama (karung, kemasan + bonus + nego, literan wadah, repack, wadah, ½ karung, bon, bayar sebagian, tembus); panggilan buku stok jauh lebih sedikit (kotak pasir + kontrol)"
         if: matrix.bagian == 1
         run: python3 alat-uji/uji_catat_nota_cepat.py && python3 alat-uji/uji_catat_nota_cepat.py --kontrol

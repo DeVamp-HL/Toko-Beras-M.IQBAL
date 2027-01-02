@@ -4,7 +4,7 @@
 // Proyek, koleksi, akun, dan atribusi (oleh/perangkat/diubah*) sama dengan index.html; jalan tanpa internet
 // diserahkan ke cache tetap Firestore (tulisan mengantre sendiri, terkirim begitu tersambung).
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.13.0/firebase-app.js';
-import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, onSnapshot, writeBatch, doc, setDoc, query, orderBy, limit, where, getDocs, waitForPendingWrites, connectFirestoreEmulator,
+import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, onSnapshot, writeBatch, doc, setDoc, query, orderBy, limit, where, getDocs, waitForPendingWrites, connectFirestoreEmulator, documentId,
   getDocsFromServer, getDocFromServer, getCountFromServer, serverTimestamp, Timestamp, CACHE_SIZE_UNLIMITED, terminate }
   from 'https://www.gstatic.com/firebasejs/10.13.0/firebase-firestore.js';
 import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, setPersistence, browserLocalPersistence, signOut, connectAuthEmulator }
@@ -153,7 +153,7 @@ export function mulai(saatAkun) {
     const tadi = status.akun; status.akun = akun; status.masuk = bisaBekerja(akun); status.email = akun.email || ''; segarkanLokal();   // DL-7: hitungan salinan antre per akun
     if (status.masuk) {
       if (!tadi || tadi.uid !== akun.uid || tadi.peran !== akun.peran) { cabutPendengar(); pasangPendengar(akun); }
-      setelSumber('firestore', 'Firestore toko'); setelPenulis({ tulis: tulisBerkas, arsipkan: arsipkanBerkas, bacaArsip: bacaArsipBerkas, pulihkan: pulihkanBerkas, perbarui: perbaruiBerkas });
+      setelSumber('firestore', 'Firestore toko'); setelPenulis({ tulis: tulisBerkas, arsipkan: arsipkanBerkas, bacaArsip: bacaArsipBerkas, bacaArsipPotong: bacaArsipPotongBerkas, pulihkan: pulihkanBerkas, perbarui: perbaruiBerkas });
       pasangDenyut(); pasangPenerbitKatalog();
       if (akun.jenis === 'owner') periksaNisanSah();
     } else { cabutPendengar(); }   // nonaktif / belum terdaftar / keluar: NOL pendengar koleksi toko, dan angka di memori dikosongkan
@@ -805,6 +805,18 @@ export async function arsipkanBerkas(tahun, daftar, progres, biaya) {
 export async function bacaArsipBerkas(tahun) {
   if (!db) throw new Error('belum tersambung');
   const snap = await getDocs(query(collection(db, KOLEKSI_ARSIP), where('tahun', '==', tahun)));
+  const out = []; snap.forEach((d) => { const a = d.data(); out.push({ koleksi: a.koleksi, idAsli: a.idAsli, dok: a.dok }); });
+  return out;
+}
+/**
+ * Retur nota sebelum tutup buku (3 Jan 2027): SEPOTONG arsip satu koleksi menurut jam catat. Id arsip = 'tahun|koleksi|' + id catatan, dan id catatan diawali jam
+ * catatnya (13 angka milidetik), jadi rentangnya dibaca lewat id dokumen saja: tanpa indeks gabungan, dan hanya potongan itu yang dibaca (bukan ribuan arsip
+ * setahun). sampaiMs null = sampai ujung koleksi itu. Dari SERVER (bukan salinan perangkat): tanpa internet = gagal terus terang, bukan daftar kosong.
+ */
+export async function bacaArsipPotongBerkas(tahun, koleksi, dariMs, sampaiMs) {
+  if (!db) throw new Error('belum tersambung');
+  const awal = tahun + '|' + koleksi + '|';
+  const snap = await getDocsFromServer(query(collection(db, KOLEKSI_ARSIP), where(documentId(), '>=', awal + dariMs), where(documentId(), '<', awal + (sampaiMs === null ? '~' : sampaiMs))));
   const out = []; snap.forEach((d) => { const a = d.data(); out.push({ koleksi: a.koleksi, idAsli: a.idAsli, dok: a.dok }); });
   return out;
 }
