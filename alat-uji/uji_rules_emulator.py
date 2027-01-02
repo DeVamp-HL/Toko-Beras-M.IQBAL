@@ -963,6 +963,28 @@ def ringkas(daftar):
     return {'kasus': n, 'lulus': ok, 'gagal': n - ok - tt, 'tidakTerukur': tt}
 
 
+def bagian_arsip_potong():
+    """D (3 Jan 2027, Jual › Retur sesudah tutup buku): kueri yang dipakai firebase.js bacaArsipPotongBerkas — rentang ID DOKUMEN arsipTahun 'tahun|koleksi|<jam catat>' —
+    di server sungguhan: potongan tengah & potongan sampai ujung ('~') hanya berisi koleksi & jam itu, tanpa indeks tambahan; staf ditolak. Isi = CONTOH."""
+    c = []; ids = ['2026|penjualan|1798000000000.5', '2026|penjualan|1798100000000.25', '2026|penjualan|1798200000000.75', '2026|penjualanLain|1798100000000', '2026|retur|1798100000000.5',
+                   '2025|penjualan|1798100000000.5']
+    kosongkan(); isi_admin(dict({'arsipTahun/' + i: {'id': i, 'tahun': int(i[:4]), 'koleksi': i.split('|')[1], 'idAsli': i.split('|')[2], 'dok': {'hargaTotal': 1000}} for i in ids},
+                                **{'aksesAkun/uid-uji-b': P.DB_UJI_V7['aksesAkun/uid-uji-b']}))
+    def rentang(akun, kol, dari, sampai):
+        batas = lambda op, x: {'fieldFilter': {'field': {'fieldPath': '__name__'}, 'op': op, 'value': {'referenceValue': nama_dok('arsipTahun/2026|%s|%s' % (kol, x))}}}
+        q = {'structuredQuery': {'from': [{'collectionId': 'arsipTahun'}], 'where': {'compositeFilter': {'op': 'AND', 'filters': [batas('GREATER_THAN_OR_EQUAL', dari), batas('LESS_THAN', sampai)]}}}}
+        kode, isi = rest('POST', FS + '/v1/' + DB + '/documents:runQuery', q, {'Authorization': 'Bearer ' + token(P.AKUN_UJI[akun])})
+        return kode, [x['document']['name'].split('/documents/arsipTahun/')[1] for x in isi if 'document' in x] if kode == 200 and isinstance(isi, list) else isi
+    for nama, akun, kol, dari, sampai, harap in (('owner: potongan tengah', 'owner', 'penjualan', 1798050000000, 1798200000000, [ids[1]]),
+                                                 ('owner: potongan sampai ujung', 'owner', 'penjualan', 1798050000000, '~', [ids[1], ids[2]]),
+                                                 ('owner: retur sampai ujung', 'owner', 'retur', 1798000000000, '~', [ids[4]]),
+                                                 ('staf: ditolak rules', 'staf', 'penjualan', 1798050000000, '~', 403)):
+        try: kode, isi = rentang(akun, kol, dari, sampai); ok = (kode == harap and 'PERMISSION_DENIED' in json.dumps(isi)) if harap == 403 else (kode == 200 and isi == harap)
+        except Exception as e: kode, isi, ok = 0, str(e)[:300], False
+        c.append({'nama': 'arsip sepotong · ' + nama, 'ok': ok, 'ket': '' if ok else 'HTTP %s %s' % (kode, json.dumps(isi, ensure_ascii=False)[:300])})
+    return c
+
+
 def jalankan_emulator():
     tunggu_emulator()
     J = Jam(); v7, v6 = baca('firestore.rules'), baca('firestore.rules.v6')
@@ -1610,6 +1632,9 @@ def jalankan_emulator():
     lap['kontrolKasir'] = {'nama': nama, 'sasaran': sasaran, 'gagal': sorted(gagal), 'berbunyi': set(sasaran) <= gagal and all(o for a, b, o, k in c if a not in sasaran)}
     print('  %s %s → gagal: %s' % ('BERBUNYI' if lap['kontrolKasir']['berbunyi'] else 'DIAM!!  ', nama, ', '.join(sorted(gagal)) or '-'), flush=True)
     pasang_aturan(v7)
+    # ---- D · arsip dibaca sepotong (retur sesudah tutup buku)
+    print('— D · arsipTahun dibaca sepotong lewat rentang id dokumen', flush=True); lap['arsipPotong'] = bagian_arsip_potong()
+    for x in lap['arsipPotong']: print('  %s %s %s' % ('✓' if x['ok'] else '✗', x['nama'], x['ket']), flush=True)
     lap['ringkas'] = {'v7': ringkas(A), 'wajibOwner': ringkas([x for x in A if x['no'] in P.WAJIB_V7]), 'opsional': ringkas([x for x in A if x['no'].startswith('★') and x['no'] not in P.WAJIB_V7]),
                       'model': ringkas([x for x in A if x['no'].startswith('M-')]), 'server': ringkas([x for x in A if x['no'].startswith('S-')]), 'buku': ringkas([x for x in A if x['no'] in BUKU]),
                       'v6': {'kasus': len(lap['v6']), 'sesuai': sum(1 for x in lap['v6'] if x['ok']), 'beda': sum(1 for x in lap['v6'] if x['hasilV6'] != x['hasilV7'])},
@@ -1672,6 +1697,7 @@ def jalankan_emulator():
                       'kontrolV34': {'jumlah': len(lap['kontrolV34']), 'berbunyi': sum(1 for x in lap['kontrolV34'] if x['berbunyi'])}}
     lap['lulus'] = (all(x['ok'] for x in A) and all(x['ok'] for x in lap['v6']) and all(x['berbunyi'] for x in lap['kontrol']) and lap['kontrolKasir']['berbunyi']
                     and all(x['ok'] for v in lap['kasir'].values() for x in v['cek'])
+                    and len(lap['arsipPotong']) == 4 and all(x['ok'] for x in lap['arsipPotong'])
                     and all(x['ok'] for x in lap['v8']) and all(x['ok'] for x in lap['v8lama']) and all(x['berbunyi'] for x in lap['kontrolV8'])
                     and all(x['ok'] for x in lap['v9']) and all(x['ok'] for x in lap['v9lama']) and all(x['berbunyi'] for x in lap['kontrolV9'])
                     and all(x['ok'] for x in lap['v10']) and all(x['ok'] for x in lap['v10lama']) and all(x['berbunyi'] for x in lap['kontrolV10'])
@@ -1773,6 +1799,7 @@ def ringkasan_md(lap):
     for label, v in lap['kasir'].items():
         out += ['', '### C · kasir darurat — rules %s' % label, ''] + ['- %s %s · %s%s' % ('✓' if x['ok'] else '✗', x['id'], x['nama'], '' if x['ok'] else ' — `' + json.dumps(x['ket'], ensure_ascii=False)[:400].replace('`', "'") + '`') for x in v['cek']]
         if v.get('galatNode'): out.append('- galat node: `%s`' % json.dumps(v['galatNode'], ensure_ascii=False)[:600].replace('`', "'"))
+    out += ['', '### D · arsip dibaca sepotong (rentang id dokumen)', ''] + ['- %s %s %s' % ('✓' if x['ok'] else '✗', x['nama'], x['ket']) for x in lap.get('arsipPotong', [])]
     return '\n'.join(out) + '\n'
 
 

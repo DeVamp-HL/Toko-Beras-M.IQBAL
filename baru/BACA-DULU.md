@@ -5679,7 +5679,7 @@ tetap; `karyawan` TIDAK diganti (nama golongan). Tidak ada hak yang bertambah at
   kiriman; batal nota menarik dua-duanya. Kolom selisih bertanda (`rtSelisih`) dan pil "pengganti retur" di keranjang tidak ditawarkan lagi; dokumen lama
   (`selisihHargaTukar` bertanda, `penggantiRetur`) tetap dibaca mesin seperti semula.
 - **Catatan lama tidak diubah** oleh perubahan ini.
-- **Uji:** `uji_retur_tahun_lalu.py` (+ kontrol), `uji_jual_baru.py` bagian T, `uji_safari_webkit.py` no. 8.
+- **Uji:** `uji_retur_tahun_lalu.py` (+ kontrol), `uji_jual_baru.py` bagian T, `uji_safari_webkit.py` no. 8; kueri arsipnya di server Firestore sungguhan (emulator): `uji_rules_emulator.py` bagian D.
 
 ## Retur dari tablet Penjaga laci (keputusan owner 19 Des 2026: hak retur dibuka untuk Penjaga laci; cabang `fitur/retur-penjaga-laci`; RULES v33)
 - **Cakupan yang diputus owner:** Penjaga laci boleh mencatat retur yang **menunjuk nota** — uang kembali (`refund`), nota bon memotong bonnya (`potongBon`,
