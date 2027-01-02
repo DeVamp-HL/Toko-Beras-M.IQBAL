@@ -1053,7 +1053,8 @@ export function pasangKantong(s, id, pilih) {
   const lewat = alasanBatasBaris(s, keranjang.length) || alasanBatasDokumen(s, keranjang); if (lewat) return { kabar: lewat, kabarAwas: true };
   return { keranjang, urutBaris: urut, lembar: null, kantongId: null, kabar: b.trx.label + ': ' + (karung ? 'bonus ' + DESIMAL2(b.trx.bonusLiter) + ' L — ' : '') + teks, kabarAwas: false };
 }
-/** Pengganti retur (cara lama, untuk tukar TANPA nota): omzet & kas baris ini Rp0, nilai barang jadi jejak; HPP tetap keluar. */
+/** Pengganti retur (cara lama, untuk tukar TANPA nota sampai 2 Jan 2027; sejak itu tukar tanpa nota diikat ke keranjang & pilnya hanya tampil di baris yang sudah
+ *  bertanda): omzet & kas baris ini Rp0, nilai barang jadi jejak; HPP tetap keluar. */
 export function togglePenggantiRetur(s, id) {
   const b = s.keranjang.find((x) => x.id === id); if (!b) return {};
   const chip = chipDariBaris(b.trx); if (!chip) return {};
@@ -1477,7 +1478,7 @@ export const kalimatKeranjangKeluar = (n) => 'Keranjang berisi ' + n + ' baris b
 // putaran 23d: isian Jual SELAIN keranjang — pesanan yang sedang diketik, retur (tanpa/dengan nota), repack, setelan struk/wadah yang terbuka, karcis yang dirinci, tukar
 // owner 7 Okt (JS2-C): alasan nego di bawah modal & alasan owner menolak permintaan nego = isian ketik juga
 const ISIAN_JUAL_LAIN = ['aturStruk', 'aturWadah', 'karcis', 'kcBatal', 'bnBuka', 'tukar', 'namaRepack', 'rpWadah', 'rpLembar', 'rpUpah', 'setengahHarga',
-  'rtNotaId', 'rtAlasan', 'rtNominal', 'rtAlasanTimpa', 'rtBarang', 'rtSelisih', 'rtPengganti', 'negoAlasan', 'ngAlasanTolak', 'ajTerima', 'ajAlasan', 'ajSetor', 'psDraf', 'psBuka', 'psDp', 'psAlasan', 'psJumlah', 'gpBuka', 'lbAtur', 'abIsi', 'abCatatan', 'bonLama'];   // 16 Des 2026: bon lama yang dicentang dibayar sekalian nota   // 27 Nov 2026: ketikan serah barang titipan   // 26 Nov 2026: draf Atur label (owner)   // B3: isian Antar · B4: isian Pesanan · 24 Nov: ganti pembeli
+  'rtNotaId', 'rtAlasan', 'rtNominal', 'rtAlasanTimpa', 'rtBarang', 'rtPengganti', 'negoAlasan', 'ngAlasanTolak', 'ajTerima', 'ajAlasan', 'ajSetor', 'psDraf', 'psBuka', 'psDp', 'psAlasan', 'psJumlah', 'gpBuka', 'lbAtur', 'abIsi', 'abCatatan', 'bonLama'];   // 16 Des 2026: bon lama yang dicentang dibayar sekalian nota   // 27 Nov 2026: ketikan serah barang titipan   // 26 Nov 2026: draf Atur label (owner)   // B3: isian Antar · B4: isian Pesanan · 24 Nov: ganti pembeli
 export function adaIsianLain(s) { const a = keadaanAwal(); return ISIAN_JUAL_LAIN.some((k) => JSON.stringify(s[k] === undefined ? null : s[k]) !== JSON.stringify(a[k] === undefined ? null : a[k])); }
 /** Keadaan Jual untuk orang berikutnya: keranjang, parkir, nama pembeli, potongan, retur tukar, karcis, pesanan, isian — dibuang semua; yang tinggal cuma
  *  "sekarang" (mode cadangan). Kunci yang tidak ada di keadaanAwal ikut dikosongkan. Cermin keranjang di lapisan data (stok yang dipegang) ikut dilepas. */

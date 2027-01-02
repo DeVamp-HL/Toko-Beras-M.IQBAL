@@ -99,6 +99,7 @@ export function pasangLayarJual(akar, opsi) {
   // dari lembar Struk. Daftar = karyawan aktif (Uang › Orang & upah) + orang di tablet — nama datang dari data toko, tidak tertulis di kode.
   // Akun bukan-owner (tablet) tidak pernah menulis kolom ini: orang yang jaga tablet memang yang melayani.
   const KUNCI_DILAYANI = 'miqbal_baru_dilayani_v1';
+  let _rtArsipSibuk = false;
   const akunOwner = () => !bukanOwner(opsi.akun ? opsi.akun() : null);
   const namaOwner = () => String(((opsi.akun ? opsi.akun() : null) || {}).nama || '').trim() || 'Owner';
   const daftarPelayan = () => {
@@ -350,12 +351,10 @@ export function pasangLayarJual(akar, opsi) {
       set(Object.assign(RT.returAwal(), { rtCari: S().rtCari, lembar: 'returTanpa', ketik: '' })); },
     rtJenis: ({ v }) => set({ rtJenis: v, rtBarang: '', rtYakin: false, ketik: '' }),
     rtBarang: ({ k }) => set({ rtBarang: k, rtYakin: false }),
-    // owner 3 Okt (iPhone): kolom #rtSelisih TANPA inputmode angka — papan angka iPhone tidak punya tanda minus, padahal minus = pembeli menambah
-    // (dibaca retur-logika). Papan ketik biasa punya '-' di lapisan 123.
-    rtSelisih: (v) => set({ rtSelisih: String(v || '').slice(0, 15) }),
     catatReturTanpa: async () => {
       const r = RT.susunReturTanpaNota(S(), L.waktuSekarang(S().sekarang || undefined));
       if (r.tolak) return set({ kabar: r.tolak, kabarAwas: true, rtYakin: !!r.perluYakin });
+      if (r.ikat) { const p = L.ikatTukar(S(), r.ikat); return set(p.kabar ? p : Object.assign({}, r.patch, p)); }   // 3 Jan 2027: tukar tanpa nota lahir bersama nota penggantinya
       set({ kabar: KABAR_MENYIMPAN, kabarAwas: false });   // paket B (2 Des 2026): kabar sejak ketukan pertama
       try { const h = await tulisDokumen(r.dokumen); if (h && h.gagal) return set({ kabar: 'DITOLAK, retur tidak tersimpan: ' + h.pesan, kabarAwas: true });
         set(Object.assign({}, r.patch, { kabar: kabarKiriman(h, r.patch.kabar) })); } catch (e) { set({ kabar: 'GAGAL mencatat retur: ' + (e && e.message ? e.message : e), kabarAwas: true }); }
@@ -438,6 +437,11 @@ export function pasangLayarJual(akar, opsi) {
     // rules v33: retur yang menunjuk nota — kisi SS2 'retur' (Penjaga laci boleh sendiri bawaannya; owner bisa memutarnya di Peran & persetujuan)
     tunjukNota: ({ id }) => { const tb = tombolAkun(opsi.akun ? opsi.akun() : null, 'retur'); if (!tb.boleh) return set({ kabar: tb.kalimat, kabarAwas: true });
       set(Object.assign(RT.returAwal(), { rtCari: S().rtCari, rtNotaId: id, lembar: 'retur', ketik: '' })); },
+    // 3 Jan 2027: nota sebelum tutup buku dibuka seminggu demi seminggu dari arsip (owner saja — rules)
+    rtArsipBuka: async () => { const A = RT.arsipRetur(S().sekarang); if (_rtArsipSibuk || !A || !A.berikut || !akunOwner()) return; _rtArsipSibuk = true;
+      set({ kabar: 'Membuka nota ' + A.tahun + ' dari arsip…', kabarAwas: false });
+      try { await RT.muatArsipRetur(S().sekarang); _rtArsipSibuk = false; set({ kabar: '' }); }
+      catch (e) { _rtArsipSibuk = false; set({ kabar: 'Arsip nota ' + A.tahun + ' tidak terbaca — perlu internet. Coba lagi. (' + (e && e.message ? e.message : e) + ')', kabarAwas: true }); } },
     rtKondisi: ({ v }) => set({ rtKondisi: v }),
     rtPerKg: ({ v }) => set({ rtPerKg: v === '1', ketik: '' }),   // owner 19 Des 2026: kemasan yang sudah dibuka diretur per kg (jumlah diketik ulang)
     rtPenyelesaian: ({ v }) => set({ rtPenyelesaian: v, rtTimpa: false }),
@@ -1029,7 +1033,7 @@ export function pasangLayarJual(akar, opsi) {
                 ${L.satuanBonusBaris(b.trx) ? h`<span class="pil ${NG.ngBonusBentuk(b.trx) && (b.trx.jenis !== 'kemasan' || b.trx.bonusUnit > 1) ? 'nyala' : ''}" data-aksi="bukaBonus" data-id="${b.id}" data-k="bonus-${b.id}" title="gratis untuk pembeli: stok & modal ikut, uang tidak">${NG.ngBonusBentuk(b.trx) && (b.trx.jenis !== 'kemasan' || b.trx.bonusUnit > 1) ? '✓ bonus ' + NG.ngBonusTeks(b.trx) : b.trx.jenis === 'kemasan' ? 'bonus lain…' : '+ bonus'}</span>` : ''}
                 ${(() => { const K = L.teksKantongBaris(b.trx); return K ? h`<span class="pil ${K.pilih ? 'nyala' : ''}" data-aksi="bukaKantong" data-id="${b.id}" data-k="kantong-${b.id}" title="${b.trx.jenis === 'karung' ? 'kantong untuk liter bonus: tanpa kantong toko (bawaan), gratis, atau dijual' : 'kantong literan: gratis atau dijual'}">${K.pil}</span>` : ''; })()}
                 ${b.trx.wadahGratis || L.bisaKarungGratis(b.trx) ? (() => { const PG = L.pilGratis(JG, !!b.trx.wadahGratis); return h`<span class="pil ${PG.kelas}" data-aksi="wadahGratis" data-id="${b.id}" data-k="gratis-${b.id}" title="${b.trx.wadahGratis ? 'ketuk untuk menjual biasa lagi' : 'karung bekas gratis untuk pembeli: uang Rp0, buku karung bekas & modalnya tetap tercatat'}">${PG.teks}</span>`; })() : ''}
-                <span class="pil awas ${b.trx.penggantiRetur ? 'nyala' : ''} ${s.penggantiTanya === b.id ? 'nyala' : ''}" data-aksi="penggantiRetur" data-id="${b.id}" title="tukar tanpa nota: omzet & kas Rp0, modal tetap keluar">${b.trx.penggantiRetur ? '✓ pengganti retur' : s.penggantiTanya === b.id ? 'ketuk lagi: pengganti retur' : 'pengganti retur'}</span>
+                ${b.trx.penggantiRetur ? h`<span class="pil awas nyala" data-aksi="penggantiRetur" data-id="${b.id}" title="cara lama tukar tanpa nota: omzet & kas Rp0, modal tetap keluar — ketuk untuk menjual penuh lagi">✓ pengganti retur</span>` : ''}
               </div>
             </div>`) : h`<div class="kosong">Ketuk barang di rak untuk mulai.</div>`}
           </div>
@@ -1083,16 +1087,20 @@ export function pasangLayarJual(akar, opsi) {
   }
 
   function gambarRetur(s) {
-    const daftar = RT.daftarNotaRetur(s); const yatim = RT.returYatim();
+    const daftar = RT.daftarNotaRetur(s); const yatim = RT.returYatim(); const A = RT.arsipRetur(s.sekarang); const arsip = A && akunOwner() ? RT.daftarNotaArsip(s) : { isi: [], lain: 0 };
+    const baris = (o) => h`<div class="baris-nota ${o.bisa ? '' : 'tak-bisa'}" ${o.bisa ? mentah('data-aksi="tunjukNota"') : ''} data-id="${o.id}">
+        <div class="atas"><span><b>${o.teks}</b>${o.nama ? ' · ' + ntTampil(o.nama) : ''}</span><span class="n">${RP(o.hargaTotal)}</span></div>
+        <div class="ket">${tanggalPendek(o.tanggal)} ${o.jam} · ${o.cara === 'Kredit' ? 'Bon' : o.cara}${o.bisa ? ' · boleh kembali ' + DESIMAL(o.sisa) + ' ' + o.satuan + (o.bon ? ' · memotong bon' : '') : ''}</div>
+        ${o.bisa ? '' : h`<div class="ket awas-teks">${o.sebab}${o.cadangan ? ' Yang seperti ini dicatat lewat “Tidak ada notanya? Retur ketik tangan” di atas — nominalnya diketik sendiri.' : ''}</div>`}
+      </div>`;
     return h`<div class="pita-info">Retur MENUNJUK NOTA: ketuk nota barangnya, isi berapa yang kembali — nilainya dihitung dari nota itu. Uang kembali atau tukar barang; nota BON memotong bonnya.</div>
       ${yatim.length ? h`<div class="kartu" data-k="yatim" style="gap: 6px; border-color: var(--awas);"><div class="label">Tukar yang penggantinya belum tercatat · ${yatim.length}</div>${yatim.map((y) => h`<div class="baris-nota" data-k="y-${y.id}" style="cursor: default;"><div class="atas"><span><b>${y.barang}</b> · tukar ${tanggalPendek(y.tanggal)} ${y.jam}</span><span class="n">${RP(y.nominal)}</span></div><div class="ket">${y.teks}</div><div class="tombol-baris" style="grid-template-columns: 1fr 1fr; margin-top: 4px;"><div class="kaca-btn aktif" data-aksi="tkSusul" data-id="${y.id}">catat penggantinya</div><div class="kaca-btn" data-aksi="tkSudahBuka" data-id="${y.id}">pengganti sudah tercatat</div></div></div>`)}<div class="ket">Selama penggantinya belum tercatat, kas tercatat KURANG dan Tutup Hari terbaca LEBIH. "Pengganti sudah tercatat" kalau penggantinya sudah dijual sebagai nota biasa — jangan dicatat dua kali.</div></div>` : ''}
       <div class="kaca-btn putus" data-aksi="rtTanpaBuka" data-k="tanpa-nota" style="min-height: 40px;">Tidak ada notanya? Retur ketik tangan ›</div>
       <input class="ketik-nama" id="rtCari" type="text" value="${s.rtCari}" data-ketik="rtCari" placeholder="cari nama pembeli / barang (60 hari terakhir)">
-      <div class="kartu daftar-nota">${daftar.map((o) => h`<div class="baris-nota ${o.bisa ? '' : 'tak-bisa'}" ${o.bisa ? mentah('data-aksi="tunjukNota"') : ''} data-id="${o.id}">
-        <div class="atas"><span><b>${o.teks}</b>${o.nama ? ' · ' + ntTampil(o.nama) : ''}</span><span class="n">${RP(o.hargaTotal)}</span></div>
-        <div class="ket">${tanggalPendek(o.tanggal)} ${o.jam} · ${o.cara === 'Kredit' ? 'Bon' : o.cara}${o.bisa ? ' · boleh kembali ' + DESIMAL(o.sisa) + ' ' + o.satuan + (o.bon ? ' · memotong bon' : '') : ''}</div>
-        ${o.bisa ? '' : h`<div class="ket awas-teks">${o.sebab}${o.cadangan ? ' Yang seperti ini dicatat lewat “Tidak ada notanya? Retur ketik tangan” di atas — nominalnya diketik sendiri.' : ''}</div>`}
-      </div>`)}${daftar.length ? '' : h`<div class="ket" style="padding: 10px 4px;">Tidak ada nota karung/kemasan yang cocok.</div>`}</div>`;
+      ${!A ? '' : !akunOwner() ? h`<div class="ket" data-k="rt-arsip-staf">Nota ${A.tahun} sudah masuk arsip tutup buku — returnya lewat owner.</div>`
+        : h`<div class="kartu daftar-nota" data-k="rt-arsip">${A.dimuat ? h`<div class="label">Nota ${A.tahun} · sejak ${tanggalPendek(A.dimuat)}</div>${arsip.isi.map(baris)}${arsip.isi.length ? '' : h`<div class="ket">Tidak ada nota ${A.tahun} yang cocok di tanggal itu.</div>`}${arsip.lain ? h`<div class="ket">${arsip.lain} nota lain tidak tergambar — ketik nama pembeli / barangnya.</div>` : ''}` : ''}
+        ${A.berikut ? h`<div class="kaca-btn" data-aksi="rtArsipBuka" data-k="rt-arsip-buka">${A.dimuat ? 'Lebih lama: ' : 'Beli sebelum tutup buku? Buka nota '}${tanggalPendek(A.berikut.dari)} – ${tanggalPendek(A.berikut.sampai)} ›</div>` : ''}</div>`}
+      <div class="kartu daftar-nota">${daftar.map(baris)}${daftar.length ? '' : h`<div class="ket" style="padding: 10px 4px;">Tidak ada nota karung/kemasan yang cocok.</div>`}</div>`;
   }
 
   // ---- RIWAYAT PENJUALAN (owner 28 Sep): semua nota sejak awal, per hari; ketuk nota = rincian + Struk / Retur baris yang boleh kembali
@@ -1385,10 +1393,10 @@ export function pasangLayarJual(akar, opsi) {
         <input class="ketik-nama" id="rtAlasan" type="text" value="${s.rtAlasan}" data-ketik="rtAlasan" placeholder="atau tulis alasannya">
         <div class="label">Diselesaikan dengan</div>
         <div class="tombol-baris"><div class="kaca-btn ${tukar ? '' : 'aktif'}" data-aksi="rtPenyelesaian" data-v="refund">Uang kembali</div><div class="kaca-btn ${tukar ? 'aktif' : ''}" data-aksi="rtPenyelesaian" data-v="tukar">Tukar barang</div></div>
-        ${tukar ? h`<input class="ketik-nama" id="rtSelisih" type="text" value="${s.rtSelisih}" data-ketik="rtSelisih" placeholder="selisih tukar (Rp) — 0 kalau tidak ada; minus = pembeli menambah"><div class="pita-info">Penggantinya dijual seperti biasa dengan pil <b>pengganti retur</b> di baris keranjang (omzet Rp0, modal tetap keluar).</div>`
+        ${tukar ? h`<input class="ketik-nama" id="rtNominal" type="text" inputmode="numeric" value="${s.rtNominal}" data-ketik="rtNominal" placeholder="harga yang dulu dibayar pembeli (Rp) — wajib"><div class="pita-info" data-k="rt-tukar-tanpa">Sesudah ini pilih barang penggantinya di keranjang, dijual seperti biasa. Aplikasi yang menghitung <b>pembeli menambah</b> atau <b>toko mengembalikan</b>. Retur baru tercatat saat notanya dicatat.</div>`
           : h`<input class="ketik-nama" id="rtNominal" type="text" inputmode="numeric" value="${s.rtNominal}" data-ketik="rtNominal" placeholder="uang yang dikembalikan (Rp) — wajib">`}
         ${pitaTolak(s, 'retur')}
-        <div class="utama ${s.rtYakin ? 'pegas' : ''}" data-aksi="catatReturTanpa">${s.rtYakin ? 'YA, MEMANG BENAR — CATAT' : tukar ? 'CATAT RETUR TUKAR (tanpa nota)' : 'CATAT RETUR · uang keluar ' + RP(L.angkaRupiah(s.rtNominal))}</div>
+        <div class="utama ${s.rtYakin ? 'pegas' : ''}" data-aksi="catatReturTanpa">${s.rtYakin ? 'YA, MEMANG BENAR — ' + (tukar ? 'IKAT KE KERANJANG' : 'CATAT') : tukar ? 'IKAT KE KERANJANG · pilih penggantinya' : 'CATAT RETUR · uang keluar ' + RP(L.angkaRupiah(s.rtNominal))}</div>
       </div>`;
     }
     if (s.lembar === 'pengganti') {
