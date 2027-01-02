@@ -29,7 +29,7 @@ import { gambarStruk as gambarStrukKanvas, siapkanHuruf } from '../inti/struk-ka
 import * as KC from './karcis-logika.js';   // PUTARAN 20: rinci karcis kasir darurat lewat keranjang
 import { kunciPelanggan } from '../mesin/pembantu.js';
 import { hariIniIso, tanggalTutupAktif } from '../inti/format.js';
-import { KABAR_MENYIMPAN, sumberData, dengarkan, tulisDokumen, tulisBertahap, tolakKunciTanggal, kabarKiriman, ambilTandaKenal, versiIsi } from '../data/toko.js';
+import { KABAR_MENYIMPAN, sumberData, dengarkan, tulisDokumen, tulisBertahap, tolakKunciTanggal, kabarKiriman, ambilTandaKenal, versiIsi, eraBerAcara } from '../data/toko.js';
 import { tombolAkun, tombolLuarKisi, batasBarisNota, batasDokumenKirim, bukanOwner, hakAkun, bolehMintaOwner } from './akses-layar.js';
 // owner 7 Okt (JS2-C): batas nego per orang + Buku Nego; keputusan owner atas permintaan nego = penyusun papan persetujuan yang sama (Menu › Sistem › Peran)
 import * as NG from './nego-logika.js';
@@ -1382,7 +1382,7 @@ export function pasangLayarJual(akar, opsi) {
         ${kepala('Retur tanpa nota', 'ketik tangan — tidak ada nota yang menghitungkan nilainya')}
         <div class="tombol-baris"><div class="kaca-btn ${s.rtJenis === 'karung' ? 'aktif' : ''}" data-aksi="rtJenis" data-v="karung">Karung</div><div class="kaca-btn ${s.rtJenis === 'kemasan' ? 'aktif' : ''}" data-aksi="rtJenis" data-v="kemasan">Kemasan</div></div>
         <div class="bendera">${daftar.map((x) => h`<span class="pil ${s.rtBarang === x.kunci ? 'nyala' : ''}" data-aksi="rtBarang" data-k="${x.kunci}">${x.nama}</span>`)}</div>
-        ${B ? h`<div class="ket">${B.nama}: pernah terjual ${DESIMAL(B.terjual)} ${B.satuan}, sudah diretur ${DESIMAL(B.diretur)}</div>` : h`<div class="ket">pilih barangnya</div>`}
+        ${B ? h`<div class="ket">${B.nama}: ${eraBerAcara() ? 'sejak tutup buku ' + eraBerAcara() + ' ' : 'pernah '}terjual ${DESIMAL(B.terjual)} ${B.satuan}, sudah diretur ${DESIMAL(B.diretur)}</div>` : h`<div class="ket">pilih barangnya</div>`}
         <div class="label">Berapa ${B ? B.satuan : ''} yang kembali</div>
         <div class="angka">${s.ketik || '0'} <span class="ket">${B ? B.satuan : ''}</span></div>
         ${tuts(null, '')}

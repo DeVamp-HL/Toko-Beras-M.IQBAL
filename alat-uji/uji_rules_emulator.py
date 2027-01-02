@@ -542,6 +542,9 @@ if P.ada_ars3(open(os.path.join(AKAR, 'firestore.rules'), encoding='utf-8').read
 
 # v29 KD-2: tanggal karcis RELATIF terhadap hari ini (batas paling lambat besok WIB) — digeser sebagai selisih hari, bukan tahun
 KD_GESER = {P.KD_BESOK: 1, P.KD_LUSA: 2, P.KD_BULAN_DEPAN: 31}
+# 3 Jan 2027: "bulan yang sudah lewat tenggang" (★X15 ★Y14 ★RT11) juga RELATIF. Dulu cuma digeser setahun: sejak 1 Jan 2027 tanggal 20 Agu 2026 menjadi 20 Agu 2027 =
+# bulan DEPAN, kasusnya LOLOS dan job merah padahal rules benar. 50+ hari yang lalu = selalu lewat tenggang (bulan lalu sesudah tgl 3, atau lebih tua).
+LEWAT_GESER = {'2026-08-20': -50, '2026-08-15': -55}
 
 
 def geser(v, J, kunci=None):
@@ -561,7 +564,7 @@ def geser(v, J, kunci=None):
         if v == P.HARI_INI: return J.hari_ini
         if v.startswith(P.HARI_INI + 'T') or v.startswith(P.HARI_INI + ' '): return J.hari_ini + v[len(P.HARI_INI):]
         if v == P.DB_UJI_V7['pengaturan/titikKas']['tanggal']: return J.kemarin
-        if v in KD_GESER: return (datetime.date.fromisoformat(J.hari_ini) + datetime.timedelta(days=KD_GESER[v])).isoformat()   # v29 KD-2: besok / lusa / bulan depan
+        if v in KD_GESER or v in LEWAT_GESER: return (datetime.date.fromisoformat(J.hari_ini) + datetime.timedelta(days=KD_GESER[v] if v in KD_GESER else LEWAT_GESER[v])).isoformat()   # v29 KD-2: besok / lusa / bulan depan; lewat tenggang
         return geser_teks(v, J)
     return v
 
@@ -2051,6 +2054,17 @@ def periksa(rules=None, dok=None, html=None):
             Mx = RM.Rules(rusak(R, ganti)); diam = [s for s in sasaran if nilai_model(Mx, per34[s]).boleh == per34[s][8]]
             c.append(('kontrol v34 "%s": jangkar tepat 1× & model membalik %s' % (nama, ', '.join(sasaran)), not diam, {'diam': diam}))
     except Exception as e: c.append(('model v34 (KASUS_V34)', False, str(e)[:300]))
+    try:   # 3 Jan 2027: semua kasus di jam tahun berikutnya (Januari = bulan sebelumnya di tahun lain) — job emulator tidak boleh merah hanya karena tahun berganti
+        Mk = RM.Rules(R); semua = [(n, K) for n in range(8, 35) for K in getattr(P, 'KASUS_V%d' % n, [])]; wajar = {(n, K[0]) for n, K in semua if nilai_model(Mk, K).boleh}
+        def simpang_di(iso):
+            Jx = Jam(TS.dari_iso(iso).ms); return sorted('v%d %s' % (n, K[0]) for n, K in semua if nilai_model(Mk, K, Jx).boleh != ((n, K[0]) in wajar))
+        s1 = {x: simpang_di(x) for x in ('2027-01-02T18:00:00Z', '2027-03-01T05:00:00Z')}
+        simpan = dict(LEWAT_GESER); LEWAT_GESER.clear()
+        try: tanpaGeser = simpang_di('2027-01-02T18:00:00Z')
+        finally: LEWAT_GESER.update(simpan)
+        c.append(('model di jam 2027: semua kasus = hasilnya di jam uji; tanpa LEWAT_GESER kasus "lewat tenggang" berbalik (kontrol)', not any(s1.values()) and tanpaGeser == ['v15 ★X15', 'v16 ★Y14', 'v33 ★RT11'],
+                  {'simpang': s1, 'kontrol': tanpaGeser}))
+    except Exception as e: c.append(('model di jam 2027', False, str(e)[:300]))
     # Kontrol v18–v27 & v33 dulu cuma dijalankan runner: jangkar yang basi karena rules berubah baru ketahuan sesudah push (PR #274, 24 Des 2026). Di sini tanpa emulator.
     Mkini = RM.Rules(R)
     for v in (18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 33):
