@@ -428,6 +428,14 @@ export function satukanDokumen(daftar) {
   (daftar || []).forEach((d) => { if (!d || !d.data) { out.push(d); return; } const k = d.koleksi + '|' + String(d.data.id); if (k in ke) out[ke[k]] = d; else { ke[k] = out.length; out.push(d); } });
   return out;
 }
+/** Jalankan fn di atas cache yang isi koleksinya DIGANTI seluruhnya: isi = { namaKoleksi: [dokumen] } — dasar harga nota arsip dihitung di atas arsipnya sendiri,
+ *  tanpa mencampurnya ke catatan hidup. Tanpa memberi tahu pendengar; cache dikembalikan persis sesudahnya (pola denganCacheSaring di bawah). */
+export function denganCacheGanti(isi, fn) {
+  const simpan = {};
+  Object.keys(isi).forEach((n) => { const k = KOLEKSI.find((x) => x.nama === n); if (!k) return; simpan[k.cache] = _cache[k.cache]; _cache[k.cache] = urutkanTerbaru(isi[n].slice(), k.urut); });
+  naikVersi(null);
+  try { return fn(); } finally { Object.keys(simpan).forEach((c) => { _cache[c] = simpan[c]; }); naikVersi(null); }
+}
 /**
  * Paket C (siap 2027, 7 Okt 2026): jalankan fn di atas cache yang DISARING sementara — koleksi `nama` (nama Firestore) hanya menyisakan dokumen yang lolos
  * `lolos(dok, namaKoleksi)`; koleksi lain apa adanya. `ganti(dok, namaKoleksi)` (boleh tidak ada) = dokumen yang dipakai sebagai gantinya (salinan, mis. saldo
@@ -438,14 +446,6 @@ export function denganCacheSaring(nama, lolos, fn, ganti) {
   const simpan = {};
   (nama || []).forEach((n) => { const k = KOLEKSI.find((x) => x.nama === n); if (!k || k.cache in simpan) return; simpan[k.cache] = _cache[k.cache];
     _cache[k.cache] = (_cache[k.cache] || []).filter((d) => lolos(d, n)).map((d) => (ganti ? ganti(d, n) : d)); });
-  naikVersi(null);
-  try { return fn(); } finally { Object.keys(simpan).forEach((c) => { _cache[c] = simpan[c]; }); naikVersi(null); }
-}
-/** Jalankan fn di atas cache yang isi koleksinya DIGANTI seluruhnya: isi = { namaKoleksi: [dokumen] } — dasar harga nota arsip dihitung di atas arsipnya sendiri,
- *  tanpa mencampurnya ke catatan hidup. Tanpa memberi tahu pendengar; cache dikembalikan persis sesudahnya (pola denganCacheSaring). */
-export function denganCacheGanti(isi, fn) {
-  const simpan = {};
-  Object.keys(isi).forEach((n) => { const k = KOLEKSI.find((x) => x.nama === n); if (!k) return; simpan[k.cache] = _cache[k.cache]; _cache[k.cache] = urutkanTerbaru(isi[n].slice(), k.urut); });
   naikVersi(null);
   try { return fn(); } finally { Object.keys(simpan).forEach((c) => { _cache[c] = simpan[c]; }); naikVersi(null); }
 }

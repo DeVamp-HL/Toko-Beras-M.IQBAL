@@ -122,7 +122,7 @@ var laba = function () { return BK.hitungLabaRentang(semuaHari).margin; }, kas =
 function ketikTangan() { baru(); JX.setel(Object.assign(RT.returAwal(), { jalur: 'retur', lembar: null, keranjang: [], tukar: null })); klik(JX.a, 'rtTanpaBuka');
   JX.setel({ rtJenis: 'karung', rtBarang: 'Kumala|50', ketik: '1', rtAlasan: 'kualitas kurang', rtKondisi: 'utuh', rtPenyelesaian: 'tukar', rtNominal: '600.000', rtYakin: true }); }
 ketikTangan(); var l0 = laba(), k0 = kas();
-ok('TUKAR lembarnya meminta harga yang dulu dibayar, tidak ada tanda minus & tidak ada pil "pengganti retur"', /harga yang dulu dibayar pembeli/.test(layar()) && !/minus/.test(layar()) && !/pengganti retur/.test(layar()));
+ok('TUKAR lembarnya meminta harga yang dulu dibayar, tidak ada tanda minus & tidak ada pil "pengganti retur"', /Harga yang dulu dibayar \(wajib\)/.test(layar()) && !/minus/.test(layar()) && !/pengganti retur/.test(layar()));
 klik(JX.a, 'catatReturTanpa'); maju(1500);
 ok('TUKAR sesudah diikat: BELUM ada yang tertulis, laba kotor & kas tidak bergerak', TULISAN.length === 0 && !!JX.s().tukar && laba() === l0 && kas() === k0, [TULISAN.length, laba() - l0]);
 pengganti('Angsa'); ok('TUKAR keranjang: penggantinya dijual penuh, pil "pengganti retur" tidak ditawarkan; pembeli menambah 100.000', JL.hitungTagihan(JX.s()).total === 100000 && !/data-aksi="penggantiRetur"/.test(layar()), JL.hitungTagihan(JX.s()));

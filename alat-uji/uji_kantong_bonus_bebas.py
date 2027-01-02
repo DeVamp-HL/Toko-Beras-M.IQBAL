@@ -1017,7 +1017,7 @@ RUSAK = [
     ('retur karung berbonus dihitung per kg fisik', RT, "if (t && t.jenis === 'karung' && (Number(t.bonusKarung) > 0 || Number(t.bonusLiter) > 0 || Number(t.bonusKg) > 0)) {", "if (false) {"),
     ('retur nota tunai melewati penjaga bonus karung', RT, "if (caraBayarKunci(t) !== 'kredit') return ajDasarRetur(t, rtDasarNotaBonus);", "if (caraBayarKunci(t) !== 'kredit') return ajDasarRetur(t, rtDasarNota);"),
     ('retur nota bon melewati penjaga bonus karung', RT, "const d = ajDasarRetur(Object.assign({}, t, { caraBayar: 'Tunai' }), rtDasarNotaBonus);", "const d = ajDasarRetur(Object.assign({}, t, { caraBayar: 'Tunai' }), rtDasarNota);"),
-    ('tukar tidak memeriksa ulang bonus karung', RT, "  const d = ajDasarRetur(t, rtDasarNotaBonus);\n  if (!d.ok) return d.sebab;", "  const d = ajDasarRetur(t, rtDasarNota);\n  if (!d.ok) return d.sebab;"),
+    ('tukar tidak memeriksa ulang bonus karung', RT, "  const d = N.d;\n  if (!d.ok) return d.sebab;", "  const d = ajDasarRetur(N.t, rtDasarNota);\n  if (!d.ok) return d.sebab;"),
     # ---- paket 9 Des (owner 9 Des 2026): kantong liter BONUS baris karung
     ('karung: liter bonus bawaannya berkantong otomatis (bukan tanpa kantong toko)', JL, "  if (bawaanTanpa && !k) return { jenis: null, n: 0, biaya: 0, pilih: null };\n", ""),
     ('karung: "tanpa kantong" jadi pilihan yang tersimpan (bukan bawaan)', JL, "  if (bawaanTanpa && k && !k.otomatis && !(jenisWadah(k.jenis) && Number(k.lembar) > 0)) k = null;", ""),

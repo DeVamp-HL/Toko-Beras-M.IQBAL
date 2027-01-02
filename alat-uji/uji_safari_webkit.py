@@ -395,7 +395,7 @@ KONTROL = [
     ('7 jarak: body tanpa jarak aman kiri/kanan (lama)', {KER: [('body { padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px); }\n', '')]}),
     ('7 jarak: aturan ≥1100 body padding-left 72px hilang (isi masuk ke bawah menu samping)', {KER: [('  body { padding-left: 72px; }\n', '')]}),
     ('7 jarak: lembar tablet tidak ikut jarak aman kanan', {KER: [('right: calc(14px + env(safe-area-inset-right, 0px)); top: 14px; bottom: 100px;', 'right: 14px; top: 14px; bottom: 100px;')]}),
-    ('8 minus: arah uang tukar lewat tanda minus lagi, dengan papan angka (lama)', {JUAL: [('placeholder="harga yang dulu dibayar pembeli (Rp) — wajib"', 'placeholder="selisih tukar (Rp) — minus = pembeli menambah"')]}),
+    ('8 minus: arah uang tukar lewat tanda minus lagi, dengan papan angka (lama)', {JUAL: [('placeholder="Rp, menurut pembeli"', 'placeholder="selisih tukar (Rp) — minus = pembeli menambah"')]}),
     ('8 tanggal: tanggal bon lama di lembar Betulkan bon kembali ke kotak teks inputmode angka (sanggahan E2)', {HARGA: [('id="bpBetulTgl" type="date" value=', 'id="bpBetulTgl" type="text" inputmode="numeric" placeholder="2026-08-31" value=')]}),
     ('9 gestur: WA/cetak dibuka sesudah menunggu (gestur habis, seperti dulu)', {LAP: [('    let w = true;\n', '    await null; let w = true;\n')]}),
     ("9 gestur: bukaWa memakai 'noopener' lagi (selalu null → kabar ditahan palsu)", {LAP: [("encodeURIComponent(teks), '_blank'); if (w)", "encodeURIComponent(teks), '_blank', 'noopener'); if (w)")]}),
