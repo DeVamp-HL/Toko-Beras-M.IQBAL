@@ -534,7 +534,10 @@ if (typeof belahUntuk === 'function') {
   var KH = kemasanHabisBelah(); var salah = 0, kembali = 0, tanpa = 0;
   KH.forEach(function (x) { var d = drafBelah(x.kunci, x.belah.kunci, W); if (d.tolak) { salah++; return; } var h = hitungAdukan(d.draf); var r = susunSimpanAdukan(d.draf, W, { bahan: true, kemasan: true, kantong: true, kantongKosong: true, susut: true, mundur: true });
     if (r.tolak || Math.abs(h.sahH.reduce(function (a, y) { return a + y.hppPerUnit * y.unit; }, 0) - h.total) > 1e-6 || h.total < 0) salah++; if (h.kembali.length) kembali++; else tanpa++; });
-  keluar.belah = { tombol: KH.length, salah: salah, kembali: kembali, tanpa: tanpa, kembaliDiData: ambilBahanKemasan().concat(ambilBahanLiteran()).filter(function (d) { return d.tipe === 'kembali'; }).length };
+  keluar.belah = { tombol: KH.length, salah: salah, kembali: kembali, tanpa: tanpa, kembaliDiData: 0, yatim: 0 };
+  // fitur ini dipakai toko sejak rules v30 (16 Des 2026): kantong kembali di data = wajar, tetapi tiap catatannya wajib menunjuk adukan yang masih ada
+  var AD = {}; ambilProduksi().forEach(function (p) { AD[String(p.batchProduksi || p.id)] = 1; });
+  ambilBahanKemasan().concat(ambilBahanLiteran()).forEach(function (d) { if (d.tipe !== 'kembali') return; keluar.belah.kembaliDiData++; if (!AD[String(d.batchProduksi)]) keluar.belah.yatim++; });
 }
 print(JSON.stringify(keluar));
 """
@@ -569,11 +572,11 @@ def asap():
         if h is None: return ['asap %s: JSC JATUH %s' % (sisi, str(e)[-600:])]
         hasil[sisi] = h
     sama = hasil['sebelum']['sidik'] == hasil['sesudah']['sidik']; B = hasil['sesudah'].get('belah') or {}
-    print('ASAP DATA TOKO (%s): laba · arus kas · neraca Agu–Nov 2026, buku kantong & kemasan, buku adukan (%s) — sebelum (main) vs sesudah: %s · tombol belah %d (draf Σ persis, %d dengan kantong kembali, %d tanpa; salah %d) · kantong kembali di data lama %d'
-          % (os.path.basename(cad[-1]), 'byte-sama' if sama else 'BEDA', 'byte-sama' if sama else 'BEDA', B.get('tombol', 0), B.get('kembali', 0), B.get('tanpa', 0), B.get('salah', 0), B.get('kembaliDiData', 0)))
+    print('ASAP DATA TOKO (%s): laba · arus kas · neraca Agu–Nov 2026, buku kantong & kemasan, buku adukan (%s) — sebelum (main) vs sesudah: %s · tombol belah %d (draf Σ persis, %d dengan kantong kembali, %d tanpa; salah %d) · kantong kembali di data %d (tanpa adukannya %d)'
+          % (os.path.basename(cad[-1]), 'byte-sama' if sama else 'BEDA', 'byte-sama' if sama else 'BEDA', B.get('tombol', 0), B.get('kembali', 0), B.get('tanpa', 0), B.get('salah', 0), B.get('kembaliDiData', 0), B.get('yatim', 0)))
     out = []
     if not sama: out.append('asap: laba / neraca / buku bulan lampau BERGESER oleh kode belah kemasan')
-    if B.get('salah') or B.get('kembaliDiData'): out.append('asap: draf belah atas data toko ditolak / Σ tidak persis / data lama sudah memuat kantong kembali: ' + json.dumps(B))
+    if B.get('salah') or B.get('yatim'): out.append('asap: draf belah atas data toko ditolak / Σ tidak persis / kantong kembali tanpa adukannya: ' + json.dumps(B))
     return out
 
 

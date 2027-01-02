@@ -13,7 +13,7 @@ import { cacheMentah, ambilTutupHari, ambilPiutangMutasi, eraBuku, ambilPenjuala
 import { RP, hariIniIso, LEBIH_AMBANG, kalimatLebih, pecahLebih } from '../inti/format.js';
 import { aturPelanggan, kartuTersimpan, hariKe, hariMingguKe, HARI_PANJANG, NAMA_HARI } from './pelanggan-logika.js';
 // B2 (owner 17 Nov 2026): pembayaran boleh menunjuk faktur tertentu — pembagian sisa ke baris bon dipusatkan di faktur-logika (fkAlokasi)
-import { fkRincian, fkAlokasi, fkAdaAlamat, fkTerbukaOrang, fkKartu, fkHariSah, fkSemua, fkPetaTerdaftar } from './faktur-logika.js';
+import { fkRincian, fkAlokasi, fkAdaAlamat, fkTerbukaOrang, fkKartu, fkHariSah, fkSemua, fkPetaTerdaftar, fkPeta, fkTujuanBayar, fkDituju } from './faktur-logika.js';
 // P1 (owner 27 Nov 2026, A116): lama piutang (DSO) — penjualan bon dihitung sejak catatan pertama toko
 import { catatanPertama } from '../data/toko.js';
 import { tkWaNomor } from './tanda-kenal-logika.js';
@@ -104,8 +104,9 @@ const BN_BAYAR_SAAT_BELI = 'Dibayar langsung saat beli';
 export const bnSaatBeli = () => new Set(ambilPiutangMutasi().filter((m) => m && m.tipe === 'bayar' && ((m.notaTrxId !== undefined && m.notaTrxId !== null && String(m.notaTrxId) !== '')
   || String(m.catatan || '').indexOf(BN_BAYAR_SAAT_BELI) === 0)).map((m) => String(m.id)));
 /**
- * JALAN TUTUP satu buku bon (baris hitungPiutang): bon mana ditutup catatan apa, dan kapan. Bagian yang tertutup per bon = PERSIS mesin hitungPiutang /
- * rincianBelumLunas (retur memadamkan NOTA ASALNYA dulu; pembayaran, hapus buku & sisa retur memadamkan bon TERTUA dulu). Lalu tiap rupiah penutup dipasangkan
+ * JALAN TUTUP satu buku bon (baris hitungPiutang): bon mana ditutup catatan apa, dan kapan. Bagian yang tertutup per bon = PERSIS rincianBelumLunas
+ * (fkAlokasi: retur memadamkan NOTA ASALNYA dulu; pembayaran yang MENUNJUK nota / faktur menutup yang ditunjuknya; sisanya, hapus buku & sisa retur
+ * memadamkan bon TERTUA dulu). Lalu tiap rupiah penutup dipasangkan
  * ke rupiah bon menurut waktu (dua antrean FIFO: rupiah pembayaran paling awal menutup rupiah bon paling tua; retur nota bon ke nota asalnya selama nota itu
  * masih terbuka saat retur, kalau tidak ke bon terbuka tertua — tinjauan no. 9). Hapus buku bernilai minus (Paket F2, dibalik)
  * menetralkan hapus buku SEBELUMNYA, yang terbaru dulu (sama dengan Laporan lpJalanBon). Uang yang datang sebelum bonnya lahir (kelebihan menunggu bon
@@ -119,7 +120,7 @@ export function jalanTutupBon(d, beli) {
     b.potong.push({ jenis, n, tanggal: tg, hari: tglSahBon(tb) && tg ? hariKe(tg) - hariKe(tb) : null, beli: !!diMeja }); };
   d.mutasi.forEach((m) => {
     const n = Number(m.nominal) || 0; const t = String(m.tanggal || ''); const j = String(m.jam || '');
-    if (m.jenis === 'bayar' || m.jenis === 'hapusBuku') ev.push({ jenis: m.jenis, n, tanggal: t, jam: j, urut: urut++, beli: !!(beli && m.jenis === 'bayar' && beli.has(String(m.idMutasi))) });
+    if (m.jenis === 'bayar' || m.jenis === 'hapusBuku') ev.push({ jenis: m.jenis, n, tanggal: t, jam: j, urut: urut++, id: m.idMutasi, beli: !!(beli && m.jenis === 'bayar' && beli.has(String(m.idMutasi))) });
     else if (m.jenis === 'retur') {
       // retur nota bon: nota asalnya dulu (beku.js hitungPiutang, audit 39b no. 37 MM1) — bagian itu memotong nilai nota sejak lahir (bagian tertutup per bon
       // = mesin); sisanya ikut antrean. Tinjauan no. 9 (9 Okt): bagian nota asal juga ikut antrean WAKTU (`asal`) — lihat pasangan di bawah
@@ -129,9 +130,9 @@ export function jalanTutupBon(d, beli) {
       if (n - x !== 0) ev.push({ jenis: 'retur', n: n - x, tanggal: t, jam: j, urut: urut++ });
     }
   });
-  // bagian tertutup per bon — loop rincianBelumLunas apa adanya (pool = pembayaran + hapus buku + sisa retur; bagian nota asal sudah memotong nilai notanya)
-  let pool = ev.reduce((a, e) => a + (e.asal ? 0 : e.n), 0);
-  bon.forEach((b) => { const nom = b.u.nominal - b.retur; if (pool >= nom) { b.tutup = nom; pool -= nom; } else { b.tutup = pool; pool = 0; } b.sisa = nom - b.tutup; });
+  // bagian tertutup per bon = rincianBelumLunas (fkAlokasi, urutan bon sama). 2 Jan 2027: dulu loop tertua-dulu sendiri — sejak pembayaran boleh menunjuk nota
+  // (owner 16 Des 2026) bon yang disebut lunas di sini berbeda dari yang masih terbuka di buku bon; rata-rata hari tertagih & perkiraan telat ikut meleset
+  const alok = fkAlokasi(d); bon.forEach((b, i) => { b.sisa = alok[i].sisa; b.tutup = b.u.nominal - b.retur - b.sisa; });
   ev.sort((a, b) => a.tanggal.localeCompare(b.tanggal) || a.jam.localeCompare(b.jam) || a.urut - b.urut);
   // hapus buku dibalik (minus) menetralkan hapus buku sebelumnya (terbaru dulu); kalau tidak ada, catatan penutup sebelumnya lalu sesudahnya — jumlah antrean = pool mesin
   // (bagian retur nota asal tidak ikut dinetralkan: rupiahnya milik nota itu, bukan pool)
@@ -148,8 +149,15 @@ export function jalanTutupBon(d, beli) {
   // padahal terbuka sampai retur 15 Sep.
   bon.forEach((b) => { b.perlu = Math.max(0, b.tutup) + b.retur; });
   const isi = (b, e, x) => { potong(b, e.jenis, x, e.tanggal, e.beli); e.n -= x; b.perlu -= x; };
+  // pembayaran yang menunjuk nota MEMESAN rupiah nota itu dulu (di luar bagian retur nota asal), supaya pembayaran tertua-dulu tidak memakainya; potongannya tetap
+  // dicatat menurut waktu di putaran bawah
+  ev.forEach((e) => {
+    if (e.jenis !== 'bayar' || !(e.n > 1e-6)) return; const P = fkPeta(); const tuju = fkTujuanBayar(P.bayar[String(e.id)], P); if (!tuju.length) return;
+    e.pesan = []; bon.forEach((b) => { const x = fkDituju(b.u, tuju, P) ? Math.min(e.n, b.perlu - b.retur) : 0; if (x > 1e-6) { e.pesan.push([b, x]); e.n -= x; b.perlu -= x; } });
+  });
   let k = 0;
   ev.forEach((e) => {
+    (e.pesan || []).forEach(([b, x]) => potong(b, e.jenis, x, e.tanggal, e.beli));
     if (e.asal && e.asal.perlu > 1e-6 && e.n > 1e-6) isi(e.asal, e, Math.min(e.n, e.asal.perlu));
     while (e.n > 1e-6 && k < bon.length) { const b = bon[k]; if (!(b.perlu > 1e-6)) { k += 1; continue; } isi(b, e, Math.min(e.n, b.perlu)); }
   });

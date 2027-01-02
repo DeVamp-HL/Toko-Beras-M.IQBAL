@@ -15,7 +15,7 @@
 // itu, persis sampai rupiah → kalau tidak, menutup: false + kalimat (angka per pelanggan jangan dipakai memutuskan).
 // "DILEPAS dari harga eceran" = keterangan, BUKAN pengurang laba (sudah melekat di hargaTotal): potongan tingkat (hargaEceranSatuan − hargaAsliSatuan) ×
 // jumlah, nego (− negoSelisih × jumlah; minus = harga dinaikkan), potongan nota (potonganTransaksi). Jumlah satuan = harga barang baris ÷ harga satuan akhir.
-// TEMPO dibaca dari buku piutang mesin yang sama (hitungPiutang) disusun menurut waktu: pembayaran yang DITUJU (faktur / pesanan, fkTujuanBayar) menutup
+// TEMPO dibaca dari buku piutang mesin yang sama (hitungPiutang) disusun menurut waktu: pembayaran yang DITUJU (nota / faktur / pesanan, fkTujuanBayar) menutup
 // barisnya dulu, retur menutup nota asalnya, sisanya menutup bon TERTUA dulu (= mesin). Baris nota periode itu yang lunas → hari sampai lunas, ditimbang
 // rupiah. Bon yang ditutup hapus buku tidak dihitung "dibayar".
 import { hitungPiutang } from '../mesin/beku.js';
@@ -24,7 +24,7 @@ import { ambilPenjualan, ambilPenjualanSemua, ambilRetur, ingatStokKarung, ingat
 import { RP, KG, hariIniIso, geserBulan } from '../inti/format.js';
 import { ugLabaBersih, ugBayaran } from './uang-logika.js';
 import { lpFinal, lpNamaBulan, lpBulanPendek, lpPersenTeks } from './laporan-logika.js';
-import { fkSemua, fkPeta, fkTujuanBayar } from './faktur-logika.js';
+import { fkSemua, fkPeta, fkTujuanBayar, fkDituju } from './faktur-logika.js';
 import { htAtur, htTingkat } from './harga-tingkat-logika.js';
 // B2 (owner 8 Des 2026): laporan menyebut nama TAMPIL pelanggan (ganti nama); pengelompokan tetap per kunci nama tercatat
 import { ntTampil } from './nama-tampil-logika.js';
@@ -33,7 +33,7 @@ export const PG_RENTANG = [[1, '1 bulan'], [3, '3 bulan'], [12, '12 bulan']].map
 export const PG_ECERAN = 'eceran';
 export const PG_TERATAS = 10;   // pelanggan usaha yang dirinci di kartu; sisanya di balik "lihat semua"
 export const PG_KALIMAT_DILEPAS = '"Dibanding eceran" = harga eceran katalog dibanding harga yang benar-benar dibayar: potongan tingkat, nego (turun atau naik), dan potongan nota. Sudah ada di dalam laba kotor (bukan pengurang kedua).';
-export const PG_KALIMAT_TEMPO = 'Rata-rata hari dibayar = nota bon periode ini yang sudah lunas, dihitung dari tanggal nota sampai lunas, ditimbang rupiah. Urutan bayar sama dengan buku bon: bayar yang ditujukan ke faktur / pesanan dulu, sisanya bon tertua dulu. Dibayar saat beli = 0 hari.';
+export const PG_KALIMAT_TEMPO = 'Rata-rata hari dibayar = nota bon periode ini yang sudah lunas, dihitung dari tanggal nota sampai lunas, ditimbang rupiah. Urutan bayar sama dengan buku bon: bayar yang ditujukan ke nota / faktur / pesanan dulu, sisanya bon tertua dulu. Dibayar saat beli = 0 hari.';
 const pgKey = (iso) => String(iso || '').slice(0, 7);
 const pgGeser = geserBulan;   // DB-13: satu rumus (inti/format.js)
 export const pgHariKe = (iso) => Math.round(Date.parse(String(iso || '').slice(0, 10) + 'T00:00:00Z') / 86400000);
@@ -92,7 +92,7 @@ export function pgTempo(d, dari, sampai, iso, P0) {
     if (n > 0) {
       let tuju = [];
       if (e.m.jenis === 'retur' && e.m.notaAsalId !== null && e.m.notaAsalId !== undefined) tuju = buka.filter((u) => u.m.jenis === 'jual' && String(u.m.idTrx) === String(e.m.notaAsalId));
-      else if (e.m.jenis === 'bayar') { const t = fkTujuanBayar(P.bayar[String(e.m.idMutasi)], P); if (t.length) tuju = buka.filter((u) => u.m.jenis === 'jual' && (t.indexOf(P.baris[String(u.m.idTrx)]) >= 0 || t.indexOf(P.trx[String(u.m.idTrx)]) >= 0)); }
+      else if (e.m.jenis === 'bayar') { const t = fkTujuanBayar(P.bayar[String(e.m.idMutasi)], P); if (t.length) tuju = buka.filter((u) => fkDituju(u.m, t, P)); }
       tuju.forEach((u) => { if (sisa > 0 && u.sisa > 0.5) sisa -= tutup(u, sisa, e); });
     }
     kolam += sisa; tuang(e);

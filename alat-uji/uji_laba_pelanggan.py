@@ -108,11 +108,17 @@ var D1 = pgDilepas({ hargaTotal: 685000 * 2 + 15000, ongkirAntar: 15000, hargaAs
 ok('D: dilepas: 2 karung eceran 700.000, tingkat 690.000, nego −5.000, ongkir 15.000 → tingkat 20.000, nego 10.000', Math.round(D1.tingkat) === 20000 && Math.round(D1.nego) === 10000 && D1.nota === 0, J(D1));
 var D2 = pgDilepas({ hargaTotal: 140000, potonganTransaksi: 4000, pembulatan: 0, hargaAsliSatuan: 72000 });
 ok('D: dilepas tanpa tingkat: potongan nota 4.000 saja (tanpa harga eceran tercatat = tingkat 0)', D2.tingkat === 0 && Math.round(D2.nego) === 0 && D2.nota === 4000, J(D2));
-var Pm = { bayar: { b2: { untukFaktur: ['F-2'] } }, baris: { u2: 'F-2' }, trx: {}, ps: {}, nota: {} };
+var Pm = { bayar: { b2: { untukFaktur: ['F-2'] } }, baris: { u2: 'F-2' }, trx: {}, ps: {}, nota: {}, nt: {} };
 var d1 = { sisa: 0, mutasi: [{ jenis: 'jual', tanggal: '2026-11-01', jam: '08:00', nominal: 100000, idTrx: 'u1' }, { jenis: 'jual', tanggal: '2026-11-03', jam: '08:00', nominal: 50000, idTrx: 'u2' },
   { jenis: 'bayar', tanggal: '2026-11-05', jam: '08:00', nominal: 50000, idMutasi: 'b2' }, { jenis: 'bayar', tanggal: '2026-11-09', jam: '08:00', nominal: 100000, idMutasi: 'b3' }] };
 var T1 = pgTempo(d1, '2026-11-01', '2026-11-30', '2026-11-18', Pm);
 ok('D: bayar ke faktur F-2 menutup F-2 dulu (2 hari), bon tertua lunas 9 Nov (8 hari) → rata (8×100 + 2×50)/150 = 6', T1.nLunas === 2 && Math.abs(T1.rata - 6) < 1e-9, J(T1));
+// 2 Jan 2027: bayar menunjuk NOTA (untukNota, owner 16 Des 2026) dan saldo awal — urutan yang sama dengan buku bon
+var Pn = { bayar: { b2: { untukNota: ['n:N2'] } }, baris: {}, trx: {}, ps: {}, nota: {}, nt: { u1: 'n:N1', u2: 'n:N2' } }; var T1n = pgTempo(d1, '2026-11-01', '2026-11-30', '2026-11-18', Pn);
+ok('D: bayar menunjuk nota N2 menutup N2 dulu (2 hari), bon tertua lunas 9 Nov (8 hari) → rata 6 — sama dengan menunjuk faktur', T1n.nLunas === 2 && Math.abs(T1n.rata - 6) < 1e-9, J(T1n));
+var ds = { sisa: 50000, mutasi: [{ jenis: 'jual', tanggal: '2026-11-01', jam: '08:00', nominal: 50000, idTrx: 'u1' }, { jenis: 'saldoAwal', tanggal: '2026-11-02', jam: '00:00', nominal: 60000, idMutasi: 'sa1' }, { jenis: 'bayar', tanggal: '2026-11-05', jam: '08:00', nominal: 60000, idMutasi: 'b6' }] };
+var Ts = pgTempo(ds, '2026-11-01', '2026-11-30', '2026-11-18', Object.assign({}, Pn, { bayar: { b6: { untukNota: ['sa:sa1'] } } }));
+ok('D: bayar menunjuk saldo awal menutup saldo awal itu — nota 1 Nov tetap terbuka (17 hari)', Ts.nLunas === 0 && Ts.nTerbuka === 1 && Ts.umurTertua === 17, J(Ts));
 var d2 = { sisa: 0, mutasi: [{ jenis: 'bayar', tanggal: '2026-11-01', jam: '08:00', nominal: 30000, idMutasi: 'dp' }, { jenis: 'jual', tanggal: '2026-11-02', jam: '08:00', nominal: 100000, idTrx: 'u3' },
   { jenis: 'bayar', tanggal: '2026-11-04', jam: '08:00', nominal: 70000, idMutasi: 'b4' }, { jenis: 'jual', tanggal: '2026-11-05', jam: '08:00', nominal: 40000, idTrx: 'u4' },
   { jenis: 'hapusBuku', tanggal: '2026-11-08', jam: '08:00', nominal: 40000, idMutasi: 'h1' }] };
@@ -173,6 +179,7 @@ RUSAK = [
     ('ongkir tidak masuk laba kotor pelanggan', PG, "(marginBarang || 0) + g.ongkirHitung;", "(marginBarang || 0);"),
     ('retur ikut nama di dokumen retur saja', PG, "kunciPelanggan(pa ? pa.namaPelanggan : r.namaPelanggan)", "kunciPelanggan(r.namaPelanggan)"),
     ('potongan tingkat terbalik', PG, "(ec - asli) * jml", "(asli - ec) * jml"),
+    ('tempo tidak mengenal bayar yang menunjuk nota / saldo awal', PG, "tuju = buka.filter((u) => fkDituju(u.m, t, P));", "tuju = buka.filter((u) => u.m.jenis === 'jual' && t.indexOf(P.baris[String(u.m.idTrx)]) >= 0);"),
     ('tempo mengabaikan bayar yang ditujukan', PG, "      tuju.forEach((u) => { if (sisa > 0 && u.sisa > 0.5) sisa -= tutup(u, sisa, e); });\n", ""),
     ('hapus buku dihitung dibayar', PG, "if (!dlm || u.hapus || !(u.nominal > 0)) return;", "if (!dlm || !(u.nominal > 0)) return;"),
     ('tingkat dicabut jatuh ke eceran', PG, "    if (!r) return null; const t2 = htTingkat(A, r.tingkatId);", "    return null; const t2 = htTingkat(A, r.tingkatId);"),

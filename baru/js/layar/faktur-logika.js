@@ -211,6 +211,9 @@ export function fkTujuanBayar(m, P) {
   if (m.untukPesanan !== undefined && m.untukPesanan !== null && String(m.untukPesanan) !== '') { const Q = P || fkPeta(); const t = Q.ps[String(m.untukPesanan)]; return t ? ['trx:' + t] : []; }
   const t = m.notaTrxId !== undefined && m.notaTrxId !== null ? (P || fkPeta()).nota[String(m.notaTrxId)] : null; return t ? [t] : [];
 }
+/** Baris utang `u` (rekaman mesin hitungPiutang) termasuk yang DITUJU? tuju = fkTujuanBayar. Satu aturan untuk pembagian sisa (fkAlokasi) & jalan tutup bon
+ *  (bon-logika jalanTutupBon). */
+export const fkDituju = (u, tuju, P) => tuju.indexOf(P.baris[String(u.idTrx)]) >= 0 || tuju.indexOf(P.trx[String(u.idTrx)]) >= 0 || tuju.indexOf(u.jenis === 'saldoAwal' ? fkKunciSaldo(u) : P.nt[String(u.idTrx)]) >= 0;
 /**
  * Utang per baris satu orang (rekaman mesin hitungPiutang) dengan pembayaran BERALAMAT lebih dulu: tiap pembayaran yang menuju faktur tertentu menutup
  * baris faktur itu (sisanya, kalau berlebih, ikut ke yang lain); semua yang tersisa — pembayaran lain, hapus buku, retur — menutup TERTUA dulu PERSIS
@@ -228,8 +231,7 @@ export function fkAlokasi(d, P0) {
     bayarBeralamat.forEach((m) => {
       const tuju = fkTujuanBayar(P.bayar[String(m.idMutasi)], P); if (!tuju.length) return;
       let n = Math.min(Number(m.nominal) || 0, Math.max(0, tertutup));
-      utang.forEach((u, i) => { if (n <= 0 || (tuju.indexOf(P.baris[String(u.idTrx)]) < 0 && tuju.indexOf(P.trx[String(u.idTrx)]) < 0
-        && tuju.indexOf(u.jenis === 'saldoAwal' ? fkKunciSaldo(u) : P.nt[String(u.idTrx)]) < 0)) return; const ambil = Math.min(Math.max(0, nom[i] - kurang[i]), n); kurang[i] += ambil; n -= ambil; tertutup -= ambil; });
+      utang.forEach((u, i) => { if (n <= 0 || !fkDituju(u, tuju, P)) return; const ambil = Math.min(Math.max(0, nom[i] - kurang[i]), n); kurang[i] += ambil; n -= ambil; tertutup -= ambil; });
     });
   }
   return utang.map((u, i) => {

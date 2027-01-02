@@ -365,7 +365,7 @@ export function susunHafalan(kini, kuis) {
 }
 // ====================== KARTU, ORANG BARU, GABUNG ======================
 export function kartuOrang(kini, kunci) {
-  const semua = semuaOrang(kini); const b = semua.find((x) => x.kunci === kunci); if (!b) return null; const terdaftar = fkTerdaftar(b.nama);
+  const semua = semuaOrang(kini); const b = semua.find((x) => x.kunci === kunci); if (!b) return null; const terdaftar = fkTerdaftar(b.namaSimpan);   // nama TERCATAT — b.nama = nama tampil (B2), kartunya tidak ketemu
   return Object.assign({}, b, { sk: sketsa(b), ringkas: b.kunjungan + ' kali datang · belanja ' + RP(b.total) + (b.utang > 0 ? ' · bon ' + RP(b.utang) : b.lebih > 0 ? ' · ' + ringkasLebih({ uang: b.lebihUang, hapus: b.lebihHapus }) : ''), datang: datangTeks(b) + (b.jam !== null ? ' · ' + b.waktu : ''), polaTeks: b.pola.slice(0, 3).map(plBarangNama).join(', '),
     terdaftar, bonTeks: plBonTeks(b.dikenali, terdaftar), ciriDaftar: aturPelanggan().ciriDaftar, arahDaftar: aturPelanggan().arahDaftar, benang: benangOrang(kini, kunci) });
 }

@@ -1682,7 +1682,9 @@ if __name__ == '__main__':
     for x in g: print('   ✗ ' + x[:400])
     print('TUTUP BUKU BERTAHAP (kotak pasir): %d lulus · %d gagal' % (l, len(g)))
     cad = sorted(glob.glob(os.path.join(bundel_baru.AKAR, '_privat', 'backup-batch-*.json')), key=os.path.basename)
-    if cad and not g:
+    era = uji_kunci_periode.era_cadangan(cad[-1]) if cad else None
+    if cad and not g and era: print('ASAP DATA TOKO (%s): dilewati — buku %s sudah ditutup di cadangan ini (ritual penuh atas cadangan SEBELUM tutup buku: --asap=…)' % (os.path.basename(cad[-1]), era))
+    elif cad and not g:
         a, e = jalan(JAM + js + '\nvar CAD = ' + open(cad[-1], encoding='utf-8').read() + ';\n' + uji_kunci_periode.PUTUSAN_TIRUAN + ASAP)
         if a is None: print('ASAP JATUH: ' + e); sys.exit(2)
         print('ASAP DATA TOKO (%s) pada 5 Jan 2027: %s' % (os.path.basename(cad[-1]), json.dumps(a, ensure_ascii=False)))

@@ -64,6 +64,10 @@ ok('sesudah: SEMUA catatan lama tetap atas nama tercatat (byte-sama), orangnya t
   namaJual() === N0 && semuaOrang(kini).length === nOrang0 && O1.nama === 'Ibu Contoh Baru' && O1.namaSimpan === 'Bu Contoh' && O1.kunjungan === O0.kunjungan && O1.total === O0.total && B1.sisa === B0.sisa && !orang('ibu contoh baru'), J([O1 && O1.nama, O1 && O1.kunjungan, B1 && B1.sisa]));
 ok('ntTampil: nama tercatat (ejaan apa pun) → nama baru; nama lain apa adanya; ntSimpan: nama baru (ejaan apa pun) → nama tercatat', ntTampil('BU CONTOH') === 'Ibu Contoh Baru' && ntTampil('Pak Lain') === 'Pak Lain' && ntSimpan('ibu contoh baru') === 'Bu Contoh' && ntSimpan('Pak Lain') === 'Pak Lain' && ntDiganti('bu contoh') && !ntDiganti('Pak Lain'));
 ok('Pelanggan: dicari lewat nama baru MAUPUN nama lama; kartuOrang membawa nama tercatat untuk mesin (faktur, cap, halaman)', susunWajah(kini, 'contoh baru').daftar.some(function (o) { return o.kunci === 'bu contoh'; }) && susunWajah(kini, 'bu contoh').daftar.some(function (o) { return o.kunci === 'bu contoh'; }) && kartuOrang(kini, 'bu contoh').namaSimpan === 'Bu Contoh' && kartuOrang(kini, 'bu contoh').nama === 'Ibu Contoh Baru');
+// 2 Jan 2027: kartu orang yang diganti namanya bertanya ke gerbang kasir atas nama TERCATAT — kartu tanpa ciri tetapi berbatas bon owner = boleh berbon
+var K0 = cacheMentah('pelangganCat').slice(); pasok('pelangganCatatan', K0.map(function (c) { return c.id === 'bu contoh' ? Object.assign({}, c, { ciri: '', cip: [], catatan: '', arah: '', rute: '', batasKredit: 500000 }) : c; }));
+var KB = kartuOrang(kini, 'bu contoh'); ok('kartu orang berganti nama tanpa ciri, batas bon diisi owner → terdaftar & "kasir BOLEH mencatat bon" (sama dengan gerbang kasir atas nama tercatat)', KB.nama === 'Ibu Contoh Baru' && !KB.dikenali && KB.terdaftar === true && KB.terdaftar === fkTerdaftar('Bu Contoh') && /kasir BOLEH mencatat bon/.test(KB.bonTeks), J([KB.nama, KB.dikenali, KB.terdaftar, KB.bonTeks]));
+pasok('pelangganCatatan', K0);
 // ---- 3 · nama baru tidak bisa dipakai orang lain / orang baru
 var T5 = susunGantiNama(kini, 'pak lain', 'IBU CONTOH BARU', W), T6 = susunOrangBaru(kini, 'Ibu Contoh Baru', W);
 ok('nama baru dijaga: orang lain tidak boleh diganti ke nama tampil itu; "orang baru" dengan nama itu ditolak (buka kartunya)', !!T5.tolak && /Ibu Contoh Baru/.test(T5.tolak) && !!T6.tolak && /sudah ada/.test(T6.tolak), J([T5, T6]));
@@ -179,6 +183,7 @@ def semua(ganti=None, bagian=('jsc', 'statis')):
 
 NT = 'baru/js/layar/nama-tampil-logika.js'; PL = 'baru/js/layar/pelanggan-logika.js'
 KONTROL = [
+    ('kartu orang bertanya ke gerbang kasir memakai nama TAMPIL', {PL: [("const terdaftar = fkTerdaftar(b.namaSimpan);", "const terdaftar = fkTerdaftar(b.nama);")]}, ('jsc',)),
     ('nama tampil tidak pernah dipakai (ntTampil = nama tercatat)', {NT: [("export function ntTampil(nama) { const t = ntPeta().tampil[kunciPelanggan(nama)]; return t ||", "export function ntTampil(nama) { const t = ''; return t ||")]}, ('jsc',)),
     ('nama baru yang diketik ditulis apa adanya (orangnya terbelah)', {NT: [("export function ntSimpan(nama) { const n = ntBersih(nama); const s = n ? ntPeta().simpan[kunciPelanggan(n)] : ''; return s || n; }", "export function ntSimpan(nama) { const n = ntBersih(nama); return n; }")]}, ('jsc',)),
     ('Pelanggan menampilkan nama tercatat (semuaOrang tanpa nama tampil)', {PL: [("    return { kunci: k, nama: ntTampil(o.nama), namaSimpan: o.nama, kunjungan,", "    return { kunci: k, nama: o.nama, namaSimpan: o.nama, kunjungan,")]}, ('jsc',)),
